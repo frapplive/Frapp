@@ -1,5 +1,11 @@
 import { type ReactNode, useState } from "react";
-import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import {
   AGENDA_PHONE_FOLD,
   AGENDA_WORDS,
@@ -25,12 +31,8 @@ import { Chip } from "@repo/ui/phone/chip";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import {
-  AddLine,
-  ShowAllLine,
-  Sortable,
-  type SortableRow,
-} from "../ui/sortable";
+import { AddLine } from "@repo/ui/phone/add-line";
+import { Sortable, type SortableRow } from "@repo/ui/phone/sortable";
 import { errorToast } from "@repo/ui/phone/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
@@ -200,6 +202,25 @@ function AgendaPart({
   );
 }
 
+/** Opens the rest of a folded list, or folds it again: its last row. */
+function ShowAllLine({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.showAll, pressed && styles.pressed]}
+    >
+      <Text style={styles.showAllText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** The symbol each of the agenda menu's entries draws on the phone. */
 const MENU_ICONS = {
   indent: "indent",
@@ -345,6 +366,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingTop: space[2],
   },
+  showAll: {
+    minHeight: size.rowCompact,
+    justifyContent: "center",
+    paddingHorizontal: size.controlInset,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.line,
+  },
+  showAllText: { ...text("meta", "semibold"), color: color.textMuted },
+  pressed: { backgroundColor: color.fillHover },
   /** Above the rows, where a heading's count would sit. */
   progress: { paddingTop: 0, paddingBottom: space[2] },
 });

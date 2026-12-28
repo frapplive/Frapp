@@ -7,15 +7,12 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
-  type ReactNode,
   type RefObject,
 } from "react";
 import { useAutoplayGifs } from "@repo/hooks";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { size } from "@repo/theme/tokens";
-import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { MessageGif, wholeBox } from "@repo/ui/web/message-files";
 
 /**
  * A still GIF's play: while the pointer is over it or the keyboard's focus
@@ -159,22 +156,8 @@ export function GifStill({
   );
 }
 
-/** The "GIF" mark on a still GIF's corner, while it isn't playing. */
-export function GifBadge() {
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="gif-badge"
-      className="fr:absolute fr:bottom-1.5 fr:left-1.5 fr:rounded-control fr:border fr:border-line-strong fr:bg-float fr:px-1.5 fr:py-0.5 fr:text-caption fr:text-text"
-    >
-      {MESSAGE_WORDS.gifBadge}
-    </span>
-  );
-}
-
 /**
- * A GIF message's GIF (#4631), at its own shape inside the lone photo's box
- * so the list doesn't jump as it loads. It plays on sight unless Play GIFs
+ * A GIF message's GIF (#4631). It plays on sight unless Play GIFs
  * automatically is off (`useAutoplayGifs`); then it holds its first frame
  * under a "GIF" mark and plays while hovered or focused, or from a tap
  * until the next one (#6817), as the phone's row holds it still until a
@@ -182,61 +165,44 @@ export function GifBadge() {
  */
 export function MessageGifImage({
   gif,
+  own,
 }: {
   gif: NonNullable<ChatMessage["gif"]>;
-}): ReactNode {
-  const autoplay = useAutoplayGifs();
-  const scale = Math.min(
-    1,
-    size.photoAlone / Math.max(gif.width, gif.height, 1),
-  );
-  const width = Math.round(gif.width * scale);
-  const height = Math.round(gif.height * scale);
-  if (autoplay) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- a GIF provider's URL; Next's image optimiser doesn't take animated GIFs.
-      <img
-        src={gif.url}
-        alt={gif.title}
-        width={width}
-        height={height}
-        className="fr:mt-1.5 fr:block fr:rounded-tile"
-      />
-    );
-  }
-  return <StillMessageGif gif={gif} width={width} height={height} />;
-}
-
-function StillMessageGif({
-  gif,
-  width,
-  height,
-}: {
-  gif: NonNullable<ChatMessage["gif"]>;
-  width: number;
-  height: number;
+  /** The viewer's own bubble: on the right. */
+  own?: boolean;
 }) {
+  const still = !useAutoplayGifs();
   const { playing, on, toggle } = useGifHover();
+  const { url, title } = gif;
+  const { width, height } = wholeBox(gif);
   return (
-    <button
-      type="button"
-      aria-label={MESSAGE_WORDS.gif(gif.title)}
-      aria-description={MESSAGE_WORDS.gifStillHint}
-      onClick={toggle}
-      className={cn(
-        "fr:relative fr:mt-1.5 fr:block fr:cursor-pointer fr:overflow-hidden fr:rounded-tile fr:border-0 fr:bg-fill-active fr:p-0",
-        FOCUS_CLASS,
-      )}
-      {...on}
+    <MessageGif
+      edges={gif}
+      title={title}
+      own={own}
+      still={still}
+      playing={playing}
+      on={on}
+      onToggle={toggle}
     >
-      <GifStill
-        url={gif.url}
-        width={width}
-        height={height}
-        playing={playing}
-        className="fr:block fr:size-full"
-      />
-      {playing ? null : <GifBadge />}
-    </button>
+      {still ? (
+        <GifStill
+          url={url}
+          width={width}
+          height={height}
+          playing={playing}
+          className="fr:block fr:size-full"
+        />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- a GIF provider's URL; Next's image optimiser doesn't take animated GIFs.
+        <img
+          src={url}
+          alt={title}
+          width={width}
+          height={height}
+          className="fr:block fr:size-full"
+        />
+      )}
+    </MessageGif>
   );
 }

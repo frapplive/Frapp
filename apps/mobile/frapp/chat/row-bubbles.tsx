@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { color, opacity, radius, space } from "@repo/theme/phone";
 import { useAccent } from "@repo/ui/phone/around";
-import { ReplyBubble } from "./reply-quote";
+import { ReplyBubble } from "@repo/ui/phone/reply-quote";
 import { RowByline, RowFace } from "./row-author";
 import { RowCard } from "./row-card";
 import type { RowFilesState } from "./row-files";

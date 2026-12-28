@@ -101,7 +101,9 @@ vi.mock("./recruitment-page", async () => {
   }
   return { RecruitmentPage };
 });
-vi.mock("../ui/scroll-within", () => ({ scrollWithin: state.scrollWithin }));
+vi.mock("@repo/ui/web/scroll-within", () => ({
+  scrollWithin: state.scrollWithin,
+}));
 vi.mock("./chapter-intelligence-page", () => ({
   ChapterIntelligencePage: () => <p>chapter intelligence page</p>,
 }));

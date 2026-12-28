@@ -159,7 +159,7 @@ import {
   PROFILE_RECORDS_WORDS,
   profileOpening,
 } from "@repo/hooks/profile-records";
-import { DateField } from "@/frapp/ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
 import { ProfileScreen } from "@/frapp/profile/profile-screen";
 import { ServiceEntryScreen } from "@/frapp/profile/service-entry-screen";
 import { color } from "@repo/theme/phone";

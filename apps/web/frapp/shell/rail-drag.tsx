@@ -18,8 +18,12 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { GRIP_CLASS, HELD_ROW_CLASS, SLIDING_ROW_CLASS } from "../ui/sortable";
-import { useSortableList } from "../ui/sortable-list";
+import {
+  GRIP_CLASS,
+  HELD_ROW_CLASS,
+  SLIDING_ROW_CLASS,
+  useDragList,
+} from "@repo/ui/web/drag-list";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 
@@ -56,7 +60,7 @@ export const RAIL_LEAD_UNDER_GRIP_CLASS =
  * changes under the pointer, since a member passes over these rows far
  * more often than anyone arranges them (Paul, 2026-12-14: the grip that
  * took the #'s place on hover went). The rows it passes slide out of its
- * way (the kit's `useSortableList`, as Settings' categories drag), and a
+ * way (the kit's `useDragList`, as Settings' categories drag), and a
  * channel dropped under another heading moves into that category. A grip
  * over the # shows only when the keyboard reaches it, and on a touch
  * screen a finger drags by it (unseen, over the #): its up and down
@@ -107,7 +111,7 @@ export function useRailDrag({
     grip?.focus();
   }, [channels]);
 
-  const sortable = useSortableList({
+  const sortable = useDragList({
     count: items.length,
     disabled: !enabled || waiting,
     onMove: (from, to) => {
@@ -178,7 +182,7 @@ export function useRailDrag({
             {...handle}
             data-rail-grip={item.id}
             className={cn(
-              "fr:absolute fr:top-0 fr:left-1 fr:h-nav-row-dense",
+              "fr:absolute fr:top-0 fr:left-1 fr:h-nav-row-dense fr:text-text-faint",
               GRIP_CLASS,
               // A mouse drags the row and clicks through to it; a touch
               // screen, with no hover to show anything, drags by this grip.

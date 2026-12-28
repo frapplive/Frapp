@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type ComponentPropsWithRef, useId } from "react";
 import { FOCUS_CLASS, REACH_CLASS } from "../focus/focus.web";
 import { useGreyedReason } from "../greyed-reason/greyed-reason.web";
@@ -14,25 +15,24 @@ const uiClass = webLook<LinkButtonLook>("link-button");
 
 const PLACE_CLASS = `fr:inline-flex fr:text-left ${FOCUS_CLASS} ${REACH_CLASS}`;
 
-/**
- * What a link to a page of its own wears ("All classes"), for the app's own
- * `Link`: quiet, with a row's arrow, as a `LinkButton` that `opens`.
- */
-export function pageLink(label: string) {
-  const { rest, live } = linkPicks({ opens: true });
-  return {
-    className: uiClass(
-      "frame",
-      { ...rest, ...live },
-      `${PLACE_CLASS} fr:no-underline`,
-    ),
-    children: (
-      <>
-        <span className={uiClass("label")}>{label}</span>
-        <Symbol name="open" size="small" />
-      </>
-    ),
-  };
+/** The same words where they go to an address: "All classes", "Open event". */
+export function WordLink({
+  label,
+  opens = false,
+  track = label,
+  href,
+}: Pick<Said, "label" | "opens" | "track"> & { href: string }) {
+  const { rest, live } = linkPicks({ opens });
+  return (
+    <Link
+      {...pressAttributes(track)}
+      href={href}
+      className={uiClass("frame", { ...rest, ...live }, PLACE_CLASS)}
+    >
+      <span className={uiClass("label")}>{label}</span>
+      {opens ? <Symbol name="open" size="small" /> : null}
+    </Link>
+  );
 }
 
 /**

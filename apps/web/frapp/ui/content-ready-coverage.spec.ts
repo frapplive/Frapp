@@ -30,14 +30,9 @@ const NOT_A_PAGE: Record<string, string> = {
   "ask/ask-card.tsx": "an answer streaming in after the page is there",
   "ask/ask-sources.tsx": "an answer's sources, after the page is there",
   "events/event-page.tsx":
-    "how many came, on a page that is there without it; the page's own bars are `RecordBars`",
+    "how many came, on a page that is there without it; the page's own bars are `SkeletonRecord`",
   "ui/in-place.tsx": "a line on an open page dimming as its change saves",
-  "ui/task-card.tsx": "a card's Claim or Confirm in flight",
   "chat/composer.tsx": "the composer sending or uploading",
-  "chat/composer-card.tsx": "a card in the composer dimming as it sends",
-  "chat/composer-gif.tsx": "a GIF in the composer dimming as it sends",
-  "chat/composer-uploads.tsx":
-    "a photo waiting in the composer while it goes up",
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
   "chat/emoji-picker.tsx": "a picker's panel, inside an open sheet",
   "chat/album-offer.tsx":

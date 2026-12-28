@@ -13,11 +13,11 @@ import {
   PLAN_CANCEL_REASONS,
   type PlanCancelReason,
 } from "@repo/validation";
-import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Field, TextArea } from "@repo/ui/web/field";
 import { errorToast } from "@repo/ui/web/toast";
+import { AnswerPills } from "@repo/ui/web/answer-pills";
 
 /**
  * Canceling the plan (#8877), on one screen: when it ends, why if they want

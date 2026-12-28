@@ -42,13 +42,12 @@ import type { MenuEntry } from "@repo/ui/phone/menu";
 import { PickOne } from "@repo/ui/phone/picker";
 import { usePickerList } from "@repo/ui/phone/picker-opens";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { RecordBars } from "../ui/record-bars";
 import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
+import { Skeleton, SkeletonRecord, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { TASK_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
 import { DuplicateCard } from "./duplicate";
@@ -95,7 +94,7 @@ export function ProspectScreen({ candidateId }: { candidateId: string }) {
   const candidate = data?.candidates.find((c) => c.id === candidateId) ?? null;
 
   if (!candidate || !data || !entry.show) {
-    const loading = <RecordBars label={RUSH_BOARD_WORDS.loading} />;
+    const loading = <SkeletonRecord label={RUSH_BOARD_WORDS.loading} />;
     let body: ReactNode;
     if (!entry.settled) {
       body = loading;

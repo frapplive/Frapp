@@ -1,9 +1,12 @@
 import { StyleSheet, View } from "react-native";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { color, radius, size, space, useNarrowPhone } from "@repo/theme/phone";
-import { NameCardBars } from "../ui/name-card-bars";
 import { Group } from "@repo/ui/phone/group";
-import { Skeleton, SkeletonWords } from "@repo/ui/phone/skeleton";
+import {
+  Skeleton,
+  SkeletonNameCard,
+  SkeletonWords,
+} from "@repo/ui/phone/skeleton";
 
 /** Your numbers, on their way: the strip they stand in. */
 export function FigureBars() {
@@ -45,7 +48,7 @@ export function ProfileBars() {
   return (
     <Skeleton label={OWN_PROFILE_WORDS.loading}>
       <View style={styles.top}>
-        <NameCardBars />
+        <SkeletonNameCard />
         <FigureBars />
       </View>
     </Skeleton>

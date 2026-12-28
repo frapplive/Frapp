@@ -4,8 +4,7 @@ import { MORE_CARD_WORDS } from "@repo/validation";
 
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMentionChips } from "@repo/hooks/mention-chips";
-import { ChatCard } from "@repo/ui/web/chat-card";
-import { CardType } from "../ui/message-card";
+import { CardType, ChatCard } from "@repo/ui/web/chat-card";
 import { MessageBody } from "./message-body";
 
 /**

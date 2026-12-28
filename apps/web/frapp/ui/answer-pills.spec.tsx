@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { AnswerPills } from "./answer-pills";
+import { AnswerPills } from "@repo/ui/web/answer-pills";
 
 /** A question's answers as pills: a vote's Yes, No and Abstain (#7674). */
 const OPTIONS = [

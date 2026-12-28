@@ -33,7 +33,7 @@ const given = vi.hoisted(() => ({
 }));
 vi.mock("./message-card", () => ({ MessageCard: () => <div>the card</div> }));
 vi.mock("./message-files", () => ({
-  MessageFiles: (props: { onReply?: () => void }) => {
+  MessageAttachments: (props: { onReply?: () => void }) => {
     given.files = props;
     return null;
   },
@@ -47,7 +47,7 @@ vi.mock("./chat-hint-line", () => ({
 vi.mock("./forwarded-card", () => ({
   ForwardedCard: () => <div>the forwarded card</div>,
 }));
-vi.mock("./reply-quote", () => ({
+vi.mock("@repo/ui/web/reply-quote", () => ({
   ReplyBubble: () => null,
   ReplyLine: (props: { from: number; to: number }) => {
     given.anchor = props;
@@ -115,7 +115,9 @@ function draw(
     forwardOf: () => null,
     nameOf: () => "Jordan Hale",
     reactionsOf: (from) => from.reactions,
-    menuOf: () => [{ label: "Copy text", icon: "copy" as const, onSelect: vi.fn() }],
+    menuOf: () => [
+      { label: "Copy text", icon: "copy" as const, onSelect: vi.fn() },
+    ],
     canReply: true,
     startReply: vi.fn(),
     toggleReaction: vi.fn(),
@@ -202,9 +204,8 @@ describe("chipsRideBubble (#8029)", () => {
       } as Partial<ChatMessage>),
       { density: "bubbles" },
     );
-    expect(document.querySelector('[data-slot="reactions"]')).toHaveAttribute(
-      "data-overlap",
-      "true",
+    expect(document.querySelector(".ui-reaction-chip-row")).toHaveClass(
+      "ui-reaction-chip-row--at-bubble",
     );
   });
 });
@@ -382,13 +383,12 @@ it.each(["cozy", "compact"] as const)(
 
 it("sits a message's reactions where its layout puts them", () => {
   draw(reacted(), { density: "bubbles" });
-  expect(document.querySelector('[data-slot="reactions"]')).toHaveAttribute(
-    "data-overlap",
-    "true",
+  expect(document.querySelector(".ui-reaction-chip-row")).toHaveClass(
+    "ui-reaction-chip-row--at-bubble",
   );
   cleanup();
   draw(reacted(), { density: "cozy" });
-  expect(document.querySelector('[data-slot="reactions"]')).not.toHaveAttribute(
-    "data-overlap",
+  expect(document.querySelector(".ui-reaction-chip-row")).not.toHaveClass(
+    "ui-reaction-chip-row--at-bubble",
   );
 });

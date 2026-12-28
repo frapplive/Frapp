@@ -14,7 +14,7 @@ import {
 import { CONTROL_WORDS, RECRUITMENT_TERM_MAX } from "@repo/validation";
 import { CompareTable } from "../recruitment/compare-table";
 import { Button } from "@repo/ui/web/button";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";

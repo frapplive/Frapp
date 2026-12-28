@@ -1,5 +1,27 @@
 "use client";
 
+import { LinkCard } from "@repo/ui/web/link-card";
+import {
+  FilesFailed,
+  MessageFile,
+  MessageGif,
+  MessagePhoto,
+} from "@repo/ui/web/message-files";
+import {
+  ReactionAdd,
+  ReactionChip,
+  ReactionRow,
+  ReactionTotal,
+} from "@repo/ui/web/reaction-chip";
+import { ReplyBubble, ReplyLine } from "@repo/ui/web/reply-quote";
+import { linkCardStates } from "@repo/ui/states/link-card";
+import {
+  messageFileStates,
+  messageGifStates,
+  messagePhotoStates,
+} from "@repo/ui/states/message-files";
+import { reactionChipStates } from "@repo/ui/states/reaction-chip";
+import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
@@ -11,6 +33,18 @@ import { iconButtonStates } from "@repo/ui/states/icon-button";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
+import { composerQuoteStates } from "@repo/ui/states/composer-quote";
+import { heldLineStates } from "@repo/ui/states/held-line";
+import { waitingCardStates } from "@repo/ui/states/waiting-card";
+import {
+  SAMPLE_PICTURE,
+  waitingGifStates,
+  waitingUploadStates,
+} from "@repo/ui/states/waiting-picture";
+import { ComposerQuote } from "@repo/ui/web/composer-quote";
+import { HeldLine } from "@repo/ui/web/held-line";
+import { WaitingCard } from "@repo/ui/web/waiting-card";
+import { UploadTiles, WaitingGif } from "@repo/ui/web/waiting-picture";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
@@ -64,7 +98,12 @@ import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { Adding } from "@repo/ui/web/adding";
 import { TickBox } from "@repo/ui/web/box";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import { ClassCard } from "@repo/ui/web/class-card";
 import { CodeCard } from "@repo/ui/web/code-card";
 import { CodeStage } from "@repo/ui/web/code-stage";
@@ -73,7 +112,7 @@ import { Decision } from "@repo/ui/web/decision";
 import { EventTicket } from "@repo/ui/web/event-ticket";
 import { FileTile } from "@repo/ui/web/file-tile";
 import { DensityPicture } from "@repo/ui/web/density-picture";
-import type { ShapeSetName } from "@repo/theme/tokens";
+import { type ShapeSetName, size } from "@repo/theme/tokens";
 import { KindBar, KindDay, KindTicket } from "@repo/ui/web/kind-mark";
 import { Figures } from "@repo/ui/web/figures";
 import { History } from "@repo/ui/web/history";
@@ -100,7 +139,6 @@ import {
 import { Tally, TallyTile } from "@repo/ui/web/tally";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
-import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox, Radio } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
@@ -108,12 +146,9 @@ import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
-import { FactRow, Facts } from "../ui/fact-row";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
-import { CopyButton } from "../ui/copy-button";
 import { IconButton, IconLink } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { floatPanelClass } from "@repo/ui/web/float";
@@ -124,16 +159,18 @@ import {
   MenuRowBody,
 } from "@repo/ui/web/menu-row";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
+import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/web/radio";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
+import { LinkButton, WordLink } from "@repo/ui/web/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
-import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
-import { Choice, Tabs, ViewSwitch } from "../ui/segments";
+import { AddLine } from "@repo/ui/web/add-line";
+import { Sortable, type SortableRow } from "@repo/ui/web/sortable";
+import { Choice, Tabs, ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -158,12 +195,15 @@ import { StatusSymbol, WordMark } from "@repo/ui/web/word-mark";
 import { StatusGlyph } from "@repo/ui/web/status";
 import { Switch } from "@repo/ui/web/switch";
 import { Picker } from "@repo/ui/web/picker";
-import { Plate, PlatePicks, PlateRow, PlateTile } from "../ui/plate";
+import { Plate, PlatePicks, PlateRow, PlateTile } from "@repo/ui/web/plate";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
 import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
+import { AnswerPills } from "@repo/ui/web/answer-pills";
+import { FactRow, Facts } from "@repo/ui/web/fact";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 /**
  * The gallery's sections: every component of the new web tree in every
@@ -341,7 +381,7 @@ function MessageCards() {
             Friday · 8:00 – 10:00 PM · Chapter house · 5 points
           </CardLine>
           <div className="fr:mt-2.5 fr:flex fr:justify-end">
-            <CardLink href="#">Open event</CardLink>
+            <WordLink label="Open event" href="#" />
           </div>
         </ChatCard>
       </Sample>
@@ -415,6 +455,158 @@ function Codes() {
       {Object.entries(codeStageStates).map(([state, { props }]) => (
         <Sample key={state} stack label={`${state}, full screen`}>
           <CodeStage {...props} />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+/** What stands in the message box over the words, or in their place. */
+function MessageBoxParts() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(composerQuoteStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <ComposerQuote {...props} onRemove={noop} />
+        </Sample>
+      ))}
+      {Object.entries(waitingCardStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <WaitingCard
+            {...props}
+            popKey={state}
+            onEdit={noop}
+            onRemove={noop}
+          />
+        </Sample>
+      ))}
+      {Object.entries(waitingCardStates)
+        .slice(0, 1)
+        .map(([state, { props }]) => (
+          <Sample key={state} stack label={`${state}, its form open`}>
+            <WaitingCard
+              {...props}
+              editing
+              popKey={state}
+              onEdit={noop}
+              onRemove={noop}
+            />
+          </Sample>
+        ))}
+      {Object.entries(waitingGifStates).map(([state, gif]) => (
+        <Sample key={state} stack label={state}>
+          <WaitingGif
+            {...gif}
+            popKey={state}
+            picking={false}
+            onChange={noop}
+            onRemove={noop}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- a data URI sample. */}
+            <img
+              src={gif.picture.url}
+              alt=""
+              className="fr:block fr:size-full fr:object-cover"
+            />
+          </WaitingGif>
+        </Sample>
+      ))}
+      {Object.entries(waitingUploadStates).map(
+        ([state, { upload, retries }]) => (
+          <Sample key={state} stack label={state}>
+            <UploadTiles
+              uploads={[upload]}
+              onRemove={noop}
+              onRetry={retries ? noop : undefined}
+            />
+          </Sample>
+        ),
+      )}
+      {Object.entries(heldLineStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <HeldLine {...props} />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+/** A picture for the parts of a message that hold one. */
+function SamplePicture() {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a data URI sample.
+    <img
+      src={SAMPLE_PICTURE}
+      alt=""
+      className="fr:block fr:size-full fr:object-cover"
+    />
+  );
+}
+
+/** What a message draws around its words, in every state. */
+function MessageParts() {
+  const replyLine = { from: size.faceLarge / 2, to: size.faceLarge + 12 };
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(replyQuoteStates).map(([state, { quote }]) => (
+        <Sample key={state} stack label={`a reply's quote, ${state}`}>
+          <div className="fr:relative">
+            <ReplyLine {...replyLine} quote={quote} onOpen={noop} />
+          </div>
+          <ReplyBubble quote={quote} onOpen={noop} />
+        </Sample>
+      ))}
+      <Sample stack label="reactions">
+        <ReactionRow>
+          {Object.entries(reactionChipStates).map(([state, chip]) => (
+            <ReactionChip key={state} {...chip} who={state} onClick={noop} />
+          ))}
+          {Object.entries(reactionChipStates)
+            .slice(0, 1)
+            .map(([state, { emoji, count, label }]) => (
+              <ReactionTotal
+                key={state}
+                emoji={emoji}
+                count={count}
+                label={label}
+              />
+            ))}
+          <ReactionAdd label="Add a reaction" />
+        </ReactionRow>
+      </Sample>
+      {Object.entries(messagePhotoStates).map(([state, photo]) => (
+        <Sample key={state} stack label={state}>
+          <MessagePhoto {...photo} name={state} onOpen={noop}>
+            <SamplePicture />
+          </MessagePhoto>
+        </Sample>
+      ))}
+      {Object.entries(messageGifStates).map(([state, gif]) => (
+        <Sample key={state} stack label={state}>
+          <MessageGif {...gif} onToggle={noop}>
+            <SamplePicture />
+          </MessageGif>
+        </Sample>
+      ))}
+      {Object.entries(messageFileStates).map(([state, file]) => (
+        <Sample key={state} stack label={state}>
+          <MessageFile {...file} href="#file" />
+        </Sample>
+      ))}
+      <Sample stack label="files that couldn't be read">
+        <FilesFailed count={2} />
+      </Sample>
+      {Object.entries(linkCardStates).map(([state, { props, picture }]) => (
+        <Sample key={state} stack label={state}>
+          <LinkCard
+            {...props}
+            href="#link"
+            picture={
+              picture === "none" ? undefined : picture === "there" ? (
+                <SamplePicture />
+              ) : null
+            }
+          />
         </Sample>
       ))}
     </div>
@@ -849,7 +1041,7 @@ function FactRows() {
           <FactRow
             label="Birthday"
             value="April 12"
-            mark="Only you see this"
+            mark={{ symbol: "hidden", word: "Only you see this" }}
             onPress={noop}
           />
           <FactRow
@@ -2268,6 +2460,8 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },
   { name: "Message card", body: <MessageCards /> },
+  { name: "In a message", body: <MessageParts /> },
+  { name: "In the message box", body: <MessageBoxParts /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },
   { name: "A code to scan", body: <Codes /> },

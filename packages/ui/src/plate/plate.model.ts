@@ -61,6 +61,8 @@ export function plateCut(color: string, writing = false) {
   return {
     stub,
     near,
+    /** What a control on its colored end stands on (`PlateSide`). */
+    side: ink === "dark" ? "day" : "night",
     /** The dark part, lit from its near side as a ticket's is. */
     light: `linear-gradient(90deg, ${near}, ${far})`,
     picks: { ink, field: writing ? "name" : undefined },

@@ -50,7 +50,7 @@ const files = vi.hoisted(() => ({
   confirmed: null as boolean | null,
 }));
 vi.mock("./message-files", () => ({
-  MessageFiles: ({ confirmed }: { confirmed: boolean }) => {
+  MessageAttachments: ({ confirmed }: { confirmed: boolean }) => {
     files.confirmed = confirmed;
     return files.tiles.map((id) => (
       <button
@@ -236,7 +236,7 @@ describe("an imported message's reactions (#7870)", () => {
         },
       }),
     );
-    const chips = document.querySelectorAll("[data-slot=imported-reaction]");
+    const chips = document.querySelectorAll("span.ui-reaction-chip-chip");
     expect(chips).toHaveLength(2);
     expect(chips[0]).toHaveAttribute(
       "aria-label",
@@ -249,7 +249,7 @@ describe("an imported message's reactions (#7870)", () => {
   it("draws none for a message that wasn't imported", () => {
     draw(message({ payload: { reactions: [{ emoji: PARTY, count: 3 }] } }));
     expect(
-      document.querySelectorAll("[data-slot=imported-reaction]"),
+      document.querySelectorAll("span.ui-reaction-chip-chip"),
     ).toHaveLength(0);
   });
 });
@@ -462,6 +462,9 @@ describe("what every layout keeps", () => {
     } as Partial<ChatMessage>);
   const slot = (name: string) =>
     document.querySelector<HTMLElement>(`[data-slot="${name}"]`);
+  const reactions = () =>
+    document.querySelector<HTMLElement>(".ui-reaction-chip-row");
+  const ON_BUBBLE = "ui-reaction-chip-row--at-bubble";
 
   it.each(["cozy", "compact"] as const)(
     "greys the words of a message still sending in %s, and not a sent one's",
@@ -523,13 +526,13 @@ describe("what every layout keeps", () => {
     draw(card({ reactions: { [`reaction:${THUMBS}`]: ["member-3"] } }), {
       density: "bubbles",
     });
-    expect(slot("reactions")).not.toBeNull();
-    expect(slot("reactions")).not.toHaveAttribute("data-overlap");
+    expect(reactions()).not.toBeNull();
+    expect(reactions()).not.toHaveClass(ON_BUBBLE);
   });
 
   it("rides the bubble's corner with chips that are still coming", () => {
     draw(message(), { density: "bubbles", reactionsComing: () => 2 });
-    expect(slot("reactions")).toHaveAttribute("data-overlap", "true");
+    expect(reactions()).toHaveClass(ON_BUBBLE);
   });
 
   it("holds the row and its toolbar while the picker after its reactions is open", async () => {
@@ -542,7 +545,7 @@ describe("what every layout keeps", () => {
     expect(row).not.toHaveClass("fr:bg-fill-hover");
     expect(toolbar()).toHaveClass("fr:hidden");
     await user.click(
-      within(slot("reactions")!).getByRole("button", {
+      within(reactions()!).getByRole("button", {
         name: MESSAGE_MENU_WORDS.react,
       }),
     );
@@ -558,7 +561,7 @@ describe("reactions that wait for the block list (#7607)", () => {
       reactionsComing: () => 2,
       canReact: false,
     });
-    const chips = document.querySelector('[data-slot="reactions"]')!;
+    const chips = document.querySelector(".ui-reaction-chip-row")!;
     expect(chips.children).toHaveLength(2);
     expect(chips).toHaveTextContent("");
     expect(screen.queryByRole("button", { name: /reacted with/ })).toBeNull();
@@ -757,7 +760,7 @@ describe("what today's chat draws on a row (#7590)", () => {
       embed: null,
     };
     draw(message({ link_preview: preview } as Partial<ChatMessage>));
-    const card = document.querySelector('[data-slot="link-preview-card"]');
+    const card = document.querySelector(".ui-link-card-frame");
     expect(card).not.toBeNull();
     expect(
       within(card as HTMLElement).getByRole("link", {
@@ -771,9 +774,7 @@ describe("what today's chat draws on a row (#7590)", () => {
         is_deleted: true,
       } as Partial<ChatMessage>),
     );
-    expect(
-      document.querySelector('[data-slot="link-preview-card"]'),
-    ).toBeNull();
+    expect(document.querySelector(".ui-link-card-frame")).toBeNull();
   });
 
   it("says Pinned after the words of a pinned message", () => {
@@ -1064,8 +1065,8 @@ describe("what today's chat draws on a row (#7590)", () => {
         } as Partial<ChatMessage>),
         { density: "bubbles" },
       );
-      const reactions = document.querySelector('[data-slot="reactions"]');
-      expect(reactions?.className).toContain("fr:justify-end");
+      const reactions = document.querySelector(".ui-reaction-chip-row");
+      expect(reactions).toHaveClass("ui-reaction-chip-row--side-own");
       // Under the bubble, not inside it.
       expect(bubble("own")?.contains(reactions!)).toBe(false);
     });
@@ -1080,16 +1081,18 @@ describe("what today's chat draws on a row (#7590)", () => {
           } as Partial<ChatMessage>),
           { density: "bubbles" },
         );
-        const reactions = document.querySelector('[data-slot="reactions"]')!;
+        const reactions = document.querySelector(".ui-reaction-chip-row")!;
         expect(reactions.className).toContain("fr:-mt-2");
-        expect(reactions.className.includes("fr:justify-end")).toBe(own);
+        expect(
+          reactions.classList.contains("ui-reaction-chip-row--side-own"),
+        ).toBe(own);
         // The bubble makes room under its words for the chips' 8, and each
         // chip sits on an opaque base so the bubble doesn't show through.
         expect(bubble(own ? "own" : "theirs")!.className).toContain(
           "fr:pb-3.5",
         );
         expect(
-          reactions.querySelectorAll('[data-slot="chip-base"]').length,
+          reactions.querySelectorAll(".ui-reaction-chip-base").length,
         ).toBeGreaterThan(0);
         cleanup();
       }
@@ -1108,9 +1111,9 @@ describe("what today's chat draws on a row (#7590)", () => {
           reactions: { [`reaction:${THUMBS}`]: ["member-3"] },
         } as Partial<ChatMessage>),
       );
-      const reactions = document.querySelector('[data-slot="reactions"]')!;
-      expect(reactions.className).toContain("fr:mt-1.5");
-      expect(reactions.className).not.toContain("fr:-mt-2");
+      const reactions = document.querySelector(".ui-reaction-chip-row")!;
+      expect(reactions).toHaveClass("ui-reaction-chip-row--at-under");
+      expect(reactions).not.toHaveClass("fr:-mt-2");
     });
 
     it("draws a card bare on the speaker's side, with no bubble", () => {
@@ -1632,7 +1635,7 @@ describe("old cached rows and lazy menus", () => {
 
 describe("a reply's quote, in every state both apps draw (#8205)", () => {
   const quoteOf = () =>
-    document.querySelector<HTMLElement>('[data-slot="reply-quote"]');
+    document.querySelector<HTMLElement>(".ui-reply-quote-frame");
 
   for (const density of ["cozy", "compact", "bubbles"] as const) {
     for (const state of REPLY_QUOTE_STATES) {
@@ -1646,7 +1649,7 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         const quote = quoteOf();
         expect(quote).not.toBeNull();
         expect(quote).toHaveTextContent(state.shows.text);
-        const name = quote?.querySelector('[data-slot="quote-name"]');
+        const name = quote?.querySelector(".ui-reply-quote-name");
         expect(name?.textContent ?? null).toBe(state.shows.name);
         // Named: their role's colour and their small face; unnamed: neither.
         expect((name as HTMLElement | null)?.style.color ?? null).toBe(
@@ -1655,11 +1658,11 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         expect(!!quote?.querySelector(".ui-face-frame--size-tiny")).toBe(
           state.shows.name !== null,
         );
-        const words = quote?.querySelector('[data-slot="quote-words"]');
+        const words = quote?.querySelector(".ui-reply-quote-line");
         expect(words?.className.includes("fr:italic")).toBe(state.quiet);
         // Cozy and Compact join the quote to the row with a line; Bubbles
         // draws it as a bubble of its own.
-        expect(!!quote?.querySelector('[data-slot="reply-line"]')).toBe(
+        expect(!!quote?.querySelector(".ui-reply-quote-elbow")).toBe(
           density !== "bubbles",
         );
         const button = within(quote!).queryByRole("button");
@@ -1686,7 +1689,7 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
     expect(
       quote.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    const line = quote.querySelector<HTMLElement>('[data-slot="reply-line"]')!;
+    const line = quote.querySelector<HTMLElement>(".ui-reply-quote-elbow")!;
     expect(line.style.left).toBe("19px");
     expect(quote.style.paddingLeft).toBe("54px");
   });

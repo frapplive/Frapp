@@ -28,7 +28,7 @@ import { TypingRow } from "./typing-row";
  * as wrong is `@repo/hooks/chat-checks`' to say and to test; here each is made
  * wrong on the page once, and the ways a right one could look it.
  */
-vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+vi.mock("./message-files", () => ({ MessageAttachments: () => null }));
 vi.mock("../ask/ask-in-channel", () => ({
   useChannelAskTurns: () => [],
   ChannelAskTurn: () => null,
@@ -351,7 +351,7 @@ describe("the messages in order, and everyone by name", () => {
       message(2, { sender_id: ME, reply_to_id: "m1" }),
     ];
     const quoted = () =>
-      document.querySelector('[data-slot="quote-name"]')?.textContent;
+      document.querySelector(".ui-reply-quote-name")?.textContent;
     const LEFT = "3b5d2e00-0000-4000-8000-000000000003";
 
     it("says a stand-in is drawn there, though the message's own row is right", async () => {

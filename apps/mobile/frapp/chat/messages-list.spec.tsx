@@ -184,7 +184,7 @@ import {
 import type { BarSearch } from "@repo/ui/phone/bar-middle";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
-import { ViewWord } from "@/frapp/ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";

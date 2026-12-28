@@ -14,7 +14,7 @@ import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "@repo/ui/phone/face";
 import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { useOpenMember } from "../directory/use-open-member";
 import type { PersonFace } from "./row-people";
 

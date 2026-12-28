@@ -7,8 +7,13 @@ import {
   minutesCardLine,
   type MinutesCardPayload,
 } from "@repo/validation";
-import { ChatCard } from "@repo/ui/web/chat-card";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
+import { WordLink } from "@repo/ui/web/link-button";
 
 /**
  * Posted minutes sent to a channel (#7285, board R15Meetings "The card a
@@ -34,13 +39,12 @@ export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
       <CardType>{MINUTES_CARD_WORDS.type}</CardType>
       {title ? <CardTitle text={title} /> : null}
       <div className="fr:mt-1 fr:flex fr:items-center fr:gap-3">
-        <CardLine className="fr:min-w-0 fr:flex-1">
-          {minutesCardLine(payload)}
-        </CardLine>
+        <CardLine place="fills">{minutesCardLine(payload)}</CardLine>
         {payload.event_id ? (
-          <CardLink href={eventWebHref(payload.event_id)}>
-            {MINUTES_CARD_WORDS.open}
-          </CardLink>
+          <WordLink
+            label={MINUTES_CARD_WORDS.open}
+            href={eventWebHref(payload.event_id)}
+          />
         ) : null}
       </div>
     </ChatCard>

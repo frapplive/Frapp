@@ -14,7 +14,6 @@ import { space } from "@repo/theme/phone";
 import { asRoute } from "@/lib/href";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { minutesPath } from "../shell/places";
-import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { Header } from "../ui/header";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
@@ -24,6 +23,7 @@ import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { errorToast } from "@repo/ui/phone/toast";
+import { MeetingStack, PressedMeeting } from "@repo/ui/phone/day-ticket";
 
 /**
  * New minutes on the phone (#8191), web's pane over Resources

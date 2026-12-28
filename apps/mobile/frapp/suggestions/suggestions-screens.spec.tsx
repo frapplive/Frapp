@@ -23,7 +23,7 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 // Frapp's mark, a picture Metro loads and Vite would try to parse.
 vi.mock("@/frapp/chat/system-avatar", () => ({ systemAvatar: () => 1 }));
-vi.mock("@/frapp/ui/copy", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/copy", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   copyText: state.copy,
 }));

@@ -17,14 +17,13 @@ import {
 import type { RepeatDraft, RepeatEditSeries } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { NumberField } from "@repo/ui/web/number-field";
 import { Picker } from "@repo/ui/web/picker";
 import { PickerPill } from "@repo/ui/web/picker-pill";
 import { menuRowClass, OptionBody } from "@repo/ui/web/menu-row";
 import { Popover } from "@repo/ui/web/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Choice } from "../ui/segments";
 
 /**
  * Repeats: a pill that says how it repeats ("Does not repeat", "Every week
@@ -152,15 +151,21 @@ export function RepeatPicker({
             </div>
           ) : null}
           {monthly && monthly.choices.length > 1 ? (
-            <Choice
-              label={REPEAT_PANEL_WORDS.on}
-              value={monthly.picked}
-              options={monthly.choices.map((choice) => ({
-                value: choice.by,
-                label: choice.label,
-              }))}
-              onChange={(by) => onChange(repeatPanel.monthly(draft, by))}
-            />
+            <div className="fr:flex fr:items-center fr:gap-2">
+              <span className="fr:text-label fr:text-text-muted">
+                {REPEAT_PANEL_WORDS.on}
+              </span>
+              <Picker
+                size="small"
+                label={REPEAT_PANEL_WORDS.on}
+                value={monthly.picked}
+                options={monthly.choices.map((choice) => ({
+                  value: choice.by,
+                  label: choice.label,
+                }))}
+                onChange={(by) => onChange(repeatPanel.monthly(draft, by))}
+              />
+            </div>
           ) : null}
           {repeats ? (
             <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">

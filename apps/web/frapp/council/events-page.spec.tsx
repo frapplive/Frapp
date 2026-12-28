@@ -60,7 +60,7 @@ vi.mock("../shell/use-shell-access", () => ({
     },
   }),
 }));
-vi.mock("../ui/copy", () => ({ copyText: state.copied }));
+vi.mock("@repo/ui/web/copy", () => ({ copyText: state.copied }));
 
 const { CouncilEventsPage } = await import("./events-page");
 

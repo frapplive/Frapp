@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks/meeting-capture";
 
 const copy = vi.hoisted(() => vi.fn());
-vi.mock("../ui/copy", () => ({ copyText: copy }));
+vi.mock("@repo/ui/web/copy", () => ({ copyText: copy }));
 
 import { RecordingNotes } from "./notes";
 

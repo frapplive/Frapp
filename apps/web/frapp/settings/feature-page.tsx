@@ -25,7 +25,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Tabs } from "../ui/segments";
+import { Tabs } from "@repo/ui/web/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 import { PermissionView, WhoCanGroup } from "./who-can";

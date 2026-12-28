@@ -16,7 +16,7 @@ import {
   type ActionItemWho,
   toastLine,
 } from "@repo/validation";
-import { WrittenTask } from "@repo/ui/phone/task-card";
+import { PressedTask, TaskStack, WrittenTask } from "@repo/ui/phone/task-card";
 import { TickBox } from "@repo/ui/phone/box";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -27,10 +27,12 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { errorToast, tellNoticeAs, toast } from "@repo/ui/phone/toast";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { CutSection } from "./cut-section";
+import { memberFace } from "@repo/hooks/member-face";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { Face } from "@repo/ui/phone/face";
 
 const copy = MINUTES_PAGE_COPY.tasks;
 const notify = tellNoticeAs("minutes-tasks: line");
@@ -150,6 +152,7 @@ function MadeTask({
   row: MinutesTaskRow;
   box: ReturnType<ReturnType<typeof useYoursBoxes>> | null;
 }) {
+  const names = useMemberDisplayNames();
   const router = useRouter();
   const who = faces[0];
   const opens = event ? eventPath(event.id) : taskId ? taskPath(taskId) : null;
@@ -161,7 +164,9 @@ function MadeTask({
       late={status === "overdue"}
       box={event ? null : (box ?? (status === null ? "free" : null))}
       symbol={event ? "calendar" : who ? undefined : "people"}
-      {...(!event && who ? { lead: <TaskFace userId={who} /> } : {})}
+      {...(!event && who
+        ? { lead: <Face size="medium" {...memberFace(names, who)} /> }
+        : {})}
       onOpen={opens ? () => router.push(asRoute(opens)) : undefined}
     />
   );

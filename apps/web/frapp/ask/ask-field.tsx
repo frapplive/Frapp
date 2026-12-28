@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import {
   acceptAttribute,
   ASK_ATTACH_COPY,
@@ -8,7 +8,7 @@ import {
   ASK_QUESTION_MAX_LENGTH,
   type AskAttachedKind,
 } from "@repo/validation";
-import { SendButton } from "../ui/send-button";
+import { SendButton } from "@repo/ui/web/send-button";
 import {
   AskAttachedChips,
   AskAttachPicker,
@@ -63,7 +63,6 @@ export function AskField({
   /** What the plus offers (`useAskAttachKinds`). */
   attachKinds: readonly AskAttachedKind[];
 }) {
-  const reasonId = useId();
   const [picking, setPicking] = useState<AskAttachedKind | null>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const uploadOf = useAskPhotoUpload();
@@ -88,20 +87,12 @@ export function AskField({
   };
 
   const send = onStop ? (
-    <SendButton
-      label={ASK_COPY.stop}
-      glyph="stop"
-      blocked={false}
-      reason={null}
-      reasonId={reasonId}
-      onClick={onStop}
-    />
+    <SendButton label={ASK_COPY.stop} glyph="stop" onClick={onStop} />
   ) : (
     <SendButton
       label={ASK_COPY.send}
-      blocked={blocked}
-      reason={waiting}
-      reasonId={reasonId}
+      ready={!blocked}
+      why={waiting}
       onClick={() => {
         if (!blocked) onSend();
       }}
@@ -181,9 +172,6 @@ export function AskField({
         {words}
         {send}
       </div>
-      <span id={reasonId} hidden>
-        {waiting}
-      </span>
       <input
         ref={filePicker}
         type="file"

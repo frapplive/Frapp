@@ -23,7 +23,7 @@ import { size } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { Sortable, type SortableRow } from "../ui/sortable";
+import { Sortable, type SortableRow } from "@repo/ui/phone/sortable";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { errorToast } from "@repo/ui/phone/toast";

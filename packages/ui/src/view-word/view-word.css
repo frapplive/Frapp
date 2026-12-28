@@ -1,0 +1,69 @@
+/* GENERATED from view-word.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-view-word-word {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-view-word-word {
+    max-width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-chip);
+    color: var(--fr-color-text);
+  }
+  .ui-view-word-word:where(.ui-view-word-word--filtered-on) {
+    color: var(--accent-text, #e7c86b);
+  }
+  .ui-view-word-word:where(.ui-view-word-word--on-band) {
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-view-word-word:where(.ui-view-word-word--press-word:active:not(:disabled, [aria-disabled="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
+  .ui-view-word-word:where(.ui-view-word-word--open-word:is([data-state="open"], [aria-pressed="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
+  .ui-view-word-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-view-word-words {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    flex-shrink: 1;
+  }
+  .ui-view-word-chevron {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-view-word-chevron {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-view-word-chevron:where(.ui-view-word-chevron--filtered-on) {
+    color: var(--accent-text, #e7c86b);
+  }
+  .ui-view-word-chevron:where(.ui-view-word-chevron--on-band) {
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-view-word-waits {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-view-word-waits {
+    width: var(--fr-spacing-dot);
+    height: var(--fr-spacing-dot);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-warn);
+  }
+}

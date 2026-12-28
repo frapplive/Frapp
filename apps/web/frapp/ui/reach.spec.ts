@@ -45,8 +45,8 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "a choice made by its picture, far bigger than a finger",
   },
   {
-    file: "date-field.tsx",
-    marker: "DAY_CLASS",
+    file: "month.web.tsx",
+    marker: "dayClass",
     why: "a day in the month grid sits 36 from the next, edge to edge: a 44 box would take the neighbour's press; the whole cell is the target",
   },
   {
@@ -60,19 +60,64 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "an empty place's picture, 82 tall or more and hidden from a screen reader; the button beside it does the same",
   },
   {
-    file: "day-ticket.tsx",
-    marker: "{...pressed}",
-    why: "a meeting's ticket: the whole of it is the target, 72 tall or more",
+    file: "card-press.web.tsx",
+    marker: "{...worn}",
+    why: "a meeting's ticket or a task's card: the whole of it is the target, 48 tall or more",
   },
   {
-    file: "task-card.tsx",
-    marker: "{...pressed}",
-    why: "a task's card: the whole of it is the target, 48 tall or more",
+    file: "box.web.tsx",
+    marker: "OVER_CLASSES",
+    why: "a card's end with its box, as tall as the card: a reach past it would take the card's own press",
   },
   {
-    file: "task-card.tsx",
+    file: "take.web.tsx",
     marker: "OVER_CLASS",
-    why: "a card's cream end or its gold button, as tall as the card: a reach past it would take the card's own press",
+    why: "a card's gold button, as tall as the card: a reach past it would take the card's own press",
+  },
+  {
+    file: "waiting-card.web.tsx",
+    marker: "composer-card: open",
+    why: "a card waiting in the message box: the whole of it is the target, with the pencil beside it",
+  },
+  {
+    file: "waiting-picture.web.tsx",
+    marker: "RETRY_CLASS",
+    why: "a waiting photo's Try again: the whole tile, 64 square",
+  },
+  {
+    file: "waiting-picture.web.tsx",
+    marker: "composer-gif: change",
+    why: "a waiting GIF: the whole picture, 48 or more a side",
+  },
+  {
+    file: "message-files.web.tsx",
+    marker: 'uiClass("photo"',
+    why: "a sent photo or GIF: the whole picture, 132 square among others",
+  },
+  {
+    file: "message-files.web.tsx",
+    marker: "download={name}",
+    why: "a sent file: the whole row, 44 tall",
+  },
+  {
+    file: "reply-quote.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a reply's quote: 44 tall, all of it upward",
+  },
+  {
+    file: "link-card.web.tsx",
+    marker: "CARD_TARGET_CLASS",
+    why: "a link card's title: on a touch screen, the whole card",
+  },
+  {
+    file: "link-card.web.tsx",
+    marker: 'uiClass("picture"',
+    why: "a link's whole picture, hidden from a screen reader; its title does the same",
+  },
+  {
+    file: "link-card.web.tsx",
+    marker: "onPlay",
+    why: "a video's whole picture",
   },
 ];
 

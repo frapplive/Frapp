@@ -13,7 +13,7 @@ import { Picker } from "@repo/ui/web/picker";
 import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
-import { Choice, Tabs, ViewSwitch } from "./segments";
+import { Choice, Tabs, ViewSwitch } from "@repo/ui/web/segments";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import {

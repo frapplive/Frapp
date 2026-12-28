@@ -1,0 +1,123 @@
+/* GENERATED from message-files.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-message-files-all {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-files-all {
+    align-self: stretch;
+    gap: var(--fr-spacing-1_5);
+    margin-top: var(--fr-spacing-1_5);
+  }
+  .ui-message-files-photos {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-files-photos {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-message-files-photos:where(.ui-message-files-photos--side-own) {
+    align-self: flex-end;
+    justify-content: flex-end;
+  }
+  .ui-message-files-photo {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-files-photo {
+    align-self: flex-start;
+    overflow: hidden;
+    border-radius: var(--fr-radius-tile);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-message-files-photo:where(.ui-message-files-photo--side-own) {
+    align-self: flex-end;
+  }
+  .ui-message-files-photo:where(.ui-message-files-photo--of-square) {
+    width: var(--fr-spacing-photo);
+    height: var(--fr-spacing-photo);
+  }
+  .ui-message-files-photo:where(.ui-message-files-photo--alone-gif) {
+    margin-top: var(--fr-spacing-1_5);
+  }
+  .ui-message-files-file {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-files-file {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    height: var(--fr-spacing-row-compact);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-control);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-message-files-file:where(.ui-message-files-file--side-own) {
+    align-self: flex-end;
+  }
+  @media (hover: hover) {
+    .ui-message-files-file:where(.ui-message-files-file--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-active);
+    }
+  }
+  .ui-message-files-file:where(.ui-message-files-file--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-message-files-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-files-name {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text);
+  }
+  .ui-message-files-size {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-files-size {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-message-files-failed {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-files-failed {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    margin-top: var(--fr-spacing-1);
+    color: var(--fr-color-bad);
+  }
+  .ui-message-files-failed:where(.ui-message-files-failed--side-own) {
+    text-align: right;
+  }
+}

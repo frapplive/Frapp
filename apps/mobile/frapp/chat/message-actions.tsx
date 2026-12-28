@@ -71,7 +71,6 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { CAMERA_ROLL_NAME, canSavePhotos, savePhotos } from "@/lib/save-photos";
 import { offerPhotosSettings, tellSave } from "@/lib/use-save-photos";
 import { Button } from "@repo/ui/phone/button";
-import { copyText as copyToClipboard } from "../ui/copy";
 import { copyImage } from "../ui/copy-image";
 import { Dialog } from "@repo/ui/phone/dialog";
 import type { Box } from "@repo/ui/phone/popover";
@@ -88,6 +87,7 @@ import {
 import { useReactionPicker } from "./reaction-picker";
 import { BlockDialog, MuteSheet, TimeOutSheet } from "./moderation-sheets";
 import { ReportSheet } from "./report-sheet";
+import { copyText as copyToClipboard } from "@repo/ui/phone/copy";
 
 /** What the open conversation lets the viewer do, beyond each message. */
 export type MessageActionsInput = {

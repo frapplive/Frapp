@@ -2,7 +2,8 @@ import { createElement, type ComponentType, type ReactNode } from "react";
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper, ticket } from "@repo/theme/paper";
 import { opacity } from "@repo/theme/phone";
-import { describe, expect, it } from "vitest";
+import { Pressable } from "react-native";
+import { describe, expect, it, vi } from "vitest";
 import {
   draw,
   partsOnPhone,
@@ -11,6 +12,7 @@ import {
   words,
 } from "../../testing/parts";
 import { boxLook } from "../box/box.look";
+import { HoverWords } from "../hover-word/hover-word.web";
 import { takeLook } from "../take/take.look";
 import { taskCardLook } from "./task-card.look";
 import * as phone from "./task-card.phone";
@@ -21,6 +23,21 @@ import {
   writtenTaskStates,
 } from "./task-card.states";
 import * as web from "./task-card.web";
+
+vi.mock("next/link", () => ({ default: "a" }));
+vi.mock("../haptics/haptics.phone", () => ({
+  commitHaptic: vi.fn(),
+  selectionHaptic: vi.fn(),
+}));
+// Their menus open over the page, which there is none of here.
+vi.mock("../menu/menu.web", () => ({
+  ContextMenu: ({ children }: { children: ReactNode }) => children,
+  MoreMenu: () => null,
+}));
+vi.mock("../menu/menu.phone", () => ({
+  MoreMenu: () => null,
+  useThingMenu: () => ({ has: false, isOpen: false, node: null }),
+}));
 
 type State = { props: object; draws: string[] };
 const DRAWN = [
@@ -136,4 +153,73 @@ it("reads from one end to the other", () => {
         contrastRatio(parseHex(ink)!, parseHex(under)!),
         `${ink} on ${under}`,
       ).toBeGreaterThanOrEqual(AA_NORMAL);
+});
+
+describe("a card under the pointer or a finger", () => {
+  const TITLE = "Set up tables";
+  const act = { track: "tasks: card", title: TITLE, line: "Due Friday" };
+  const box = {
+    done: false,
+    label: "Tick Set up tables",
+    track: "task: tick",
+    onPress: vi.fn(),
+  };
+  const onWeb = (props: object) => draw(web.PressedTask, { ...act, ...props });
+  const onPhone = (props: object) =>
+    draw(phone.PressedTask, { ...act, ...props });
+
+  it("is one press that says all of it, with its box beside and not inside", () => {
+    const onOpen = vi.fn();
+    const card = onWeb({ onOpen, box }).findAllByType("button");
+    expect(card.map(({ props }) => props["aria-label"])).toEqual([
+      "Set up tables, Due Friday",
+      box.label,
+    ]);
+    expect(card[0]!.findAllByType("button")).toHaveLength(1);
+    const press = onPhone({ onOpen, box }).findAllByType(Pressable);
+    expect(press.map(({ props }) => props.accessibilityLabel)).toEqual([
+      "Set up tables, Due Friday",
+      box.label,
+    ]);
+    card[0]!.props.onClick();
+    press[0]!.props.onPress();
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes to an address on web, and says when it is the one open", () => {
+    const at = onWeb({ href: "/events", current: true }).findByType("a").props;
+    expect(at).toMatchObject({ href: "/events", "aria-current": true });
+    expect(at.className).toContain("--ring-current");
+    expect(
+      onPhone({ onOpen: vi.fn(), current: true }).findByType(Pressable).props
+        .accessibilityState.selected,
+    ).toBe(true);
+  });
+
+  it("is only read with nothing to open and no menu", () => {
+    expect(onWeb({}).findAllByType("button")).toHaveLength(0);
+    const read = onPhone({}).findByType(Pressable).props;
+    expect(read.accessibilityRole).toBeUndefined();
+    expect(read.accessibilityState.disabled).toBe(true);
+  });
+
+  it("greys its button while that can't be pressed", () => {
+    const take = {
+      word: "Claim",
+      label: "Claim Set up tables",
+      track: "task: claim",
+      unmet: "Not your chapter",
+      pending: false,
+      onPress: vi.fn(),
+    };
+    const greyed = (
+      root: ReturnType<typeof onWeb>,
+      card: typeof web.TaskCard,
+    ) => root.findByType(card).props.held;
+    const drawn = draw(HoverWords, {
+      children: createElement(web.PressedTask, { ...act, take }),
+    });
+    expect(greyed(drawn, web.TaskCard)).toBe(true);
+    expect(greyed(onPhone({ take }), phone.TaskCard as never)).toBe(true);
+  });
 });

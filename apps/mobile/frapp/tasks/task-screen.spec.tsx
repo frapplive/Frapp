@@ -2,6 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import type { TaskPage } from "@repo/hooks/use-task-page";
+import { Face } from "@repo/ui/phone/face";
 import { OpenedTask } from "@repo/ui/phone/task-card";
 
 /**
@@ -160,7 +161,7 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
-    nameFor: () => null,
+    nameFor: (id: string) => (id === "sam" ? "Sam Reed" : null),
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -188,7 +189,6 @@ import { askThreadPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
 import { HeaderMenu } from "@/frapp/ui/header-menu";
 import { FrappUi } from "@/frapp/ui/provider";
-import { TaskFace } from "@/frapp/ui/task-card";
 import { screenText } from "@/test/screen-text";
 
 type Ready = Extract<TaskPage, { status: "ready" }>;
@@ -335,11 +335,11 @@ describe("a task's screen on the phone", () => {
     const card = () => tree!.root.findByType(OpenedTask);
     expect(card().props.box).toBeNull();
     // Their face says whose it is, once they have done it too.
-    expect(card().findByType(TaskFace).props.userId).toBe("sam");
+    expect(card().findByType(Face).props.name).toBe("Sam Reed");
     state.page = ready({ assignee_id: "sam", status: "COMPLETED" });
     await draw();
     expect(card().props.box).toBeNull();
-    expect(card().findByType(TaskFace).props.userId).toBe("sam");
+    expect(card().findByType(Face).props.name).toBe("Sam Reed");
     expect(
       labelled(TASK_VIEW_WORDS.tick("Submit your spring housing form")),
     ).toEqual([]);

@@ -32,7 +32,7 @@ vi.mock("../haptics/haptics.phone", () => ({ commitHaptic: vi.fn() }));
 const presses = vi.fn();
 beforeEach(() => void vi.clearAllMocks());
 
-type Sized = ButtonProps & { size?: "small" | "large" | "stage" };
+type Sized = ButtonProps & { size?: "small" | "large" | "stage" | "answer" };
 
 /** A greyed button's word floats, so web's stands in the window's provider. */
 const web = (props: Sized, { onHouse = false }: ButtonStands = {}) =>

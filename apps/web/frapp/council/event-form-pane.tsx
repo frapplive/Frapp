@@ -30,7 +30,7 @@ import {
 import { EventTimes } from "../events/event-when";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { TextArea, TextField } from "@repo/ui/web/field";
 import {
   FormPane,
@@ -42,7 +42,7 @@ import { NumberField } from "@repo/ui/web/number-field";
 import { MultiPicker, type PickerOption } from "@repo/ui/web/picker";
 import { Option, OptionList } from "@repo/ui/web/option-list";
 import { Popover } from "@repo/ui/web/popover";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { toast } from "@repo/ui/web/toast";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { MemberMark } from "./recruitment-tables";
@@ -168,13 +168,14 @@ export function CouncilEventFormPane({
       </PropertyRow>
       {councilOnly ? null : (
         <PropertyRow label={WORDS.eachSends} stacked>
-          <Choice
-            label={WORDS.eachSends}
-            options={COUNCIL_EVENT_NEED_OPTIONS}
-            value={draft.needKind}
-            onChange={(needKind) => set({ needKind })}
-            className="fr:self-start"
-          />
+          <div className="fr:flex fr:self-start">
+            <Choice
+              label={WORDS.eachSends}
+              options={COUNCIL_EVENT_NEED_OPTIONS}
+              value={draft.needKind}
+              onChange={(needKind) => set({ needKind })}
+            />
+          </div>
           {draft.needKind === "number" ? (
             <NumberField
               label={WORDS.number}

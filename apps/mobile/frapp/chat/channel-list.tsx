@@ -81,7 +81,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { ThreadRows } from "./thread-rows";
 import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
-import { ShownWord } from "../ui/view-word";
+import { ShownWord } from "@repo/ui/phone/view-word";
 
 /**
  * A fold or a filter that didn't save: the hook re-reads what is saved,
@@ -397,7 +397,7 @@ export function useChannelList({
         ref={filterButton}
         words={showing}
         lit={filtersOn}
-        label={`${CHANNEL_LIST_WORDS.list}, ${showing}`}
+        label={CHANNEL_LIST_WORDS.list}
         track="Channel list view"
         open={filterMenu.at !== null}
         onPress={(event) => filterMenu.openAt(event, filterButton.current)}

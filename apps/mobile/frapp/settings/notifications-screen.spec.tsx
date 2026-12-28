@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { TimeField } from "@/frapp/ui/date-field";
+import { TimeField } from "@repo/ui/phone/time-field";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
 

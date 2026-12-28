@@ -17,12 +17,12 @@ import { Button } from "@repo/ui/web/button";
 import { Radio } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { ToField } from "@repo/ui/web/to-field";
-import { useCopying } from "../ui/copy";
-import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { PickerPill } from "@repo/ui/web/picker-pill";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { RoleToggleList } from "./member-roles";
+import { useCopying } from "@repo/ui/web/copy";
+import { CopyWordsButton } from "@repo/ui/web/copy-button";
 
 /** Ticking a role here saves nothing until Send, so no row waits. */
 const NONE_PENDING: ReadonlySet<string> = new Set();

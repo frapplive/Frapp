@@ -20,11 +20,11 @@ import {
 import { UNCOLORED } from "@repo/theme/paper";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "@repo/ui/web/button";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { Plate, PlateRow } from "../ui/plate";
+import { Plate, PlateRow } from "@repo/ui/web/plate";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

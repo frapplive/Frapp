@@ -8,11 +8,11 @@ import {
 import type { SuggestionCard, SuggestionComment } from "@repo/validation";
 import { AskFirst } from "../chat/moderation-dialogs";
 import { ReportForm } from "../chat/report-dialog";
-import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { MergeDialog } from "./merge-dialog";
+import { copyText } from "@repo/ui/web/copy";
 
 /** Each row's symbol, and whether what it opens takes the focus. */
 const LOOKS: Record<

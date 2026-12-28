@@ -2,9 +2,8 @@
 
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { useSharedEvent } from "@repo/hooks/shared-event";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import { CardLine, ChatCard } from "@repo/ui/web/chat-card";
 import { cn } from "../ui/cn";
-import { CardLine } from "../ui/message-card";
 import { EventCard } from "./event-card";
 import { Symbol } from "@repo/ui/web/symbol";
 

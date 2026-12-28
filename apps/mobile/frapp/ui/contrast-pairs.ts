@@ -1,11 +1,8 @@
 import { mixHex, type ContrastPair, type Paint } from "@repo/color";
 import { accent, color, glass, size, space, wash } from "@repo/theme/phone";
 import { sectionHeaderLook } from "@repo/ui/looks/section-header";
-import {
-  DROP_QUIET_INK,
-  CONVERSATION_QUIET_INK,
-  WASH_FADE_STOPS,
-} from "./on-wash";
+import { DROP_QUIET_INK, CONVERSATION_QUIET_INK } from "./on-wash";
+import { WASH_FADE_STOPS } from "@repo/ui/phone/wash";
 
 /**
  * The phone's text over the wash and over glass, measured (#6679). Text on

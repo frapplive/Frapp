@@ -89,7 +89,7 @@ export type Style = {
   /** Gives way, so words in a row wrap rather than run past it. */
   flexShrink?: 1;
   alignItems?: "center" | "flex-start" | "flex-end";
-  alignSelf?: "flex-start" | "center" | "stretch";
+  alignSelf?: "flex-start" | "center" | "flex-end" | "stretch";
   justifyContent?: "center" | "flex-start" | "flex-end";
   gap?: Space;
   /** The two gaps of a row that wraps, where they differ. */
@@ -126,8 +126,8 @@ export type Style = {
   /** Nothing picked yet, or a guess. */
   borderStyle?: "dashed";
   /** One side's line alone: a rule under a row, or between two tabs. */
-  borderTopWidth?: "hair";
-  borderLeftWidth?: "hair";
+  borderTopWidth?: "hair" | "pen";
+  borderLeftWidth?: "hair" | "pen";
   borderRightWidth?: "hair";
   borderBottomWidth?: "hair" | "pen";
   borderRadius?: Radius;
@@ -138,6 +138,8 @@ export type Style = {
   borderBottomRightRadius?: Radius;
   /** Its own by name, or what a lifted layer casts, with its lit top edge. */
   shadow?: keyof typeof shadow | `lift.${LiftLevel}`;
+  /** A line round a part and clear of it: the one of a few this is about. */
+  ring?: Colour;
   opacity?: keyof typeof opacity;
   overflow?: "hidden";
   /** A part of words: the type role they are set in, whole. */

@@ -27,7 +27,7 @@ vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/ui/phone/toast")>()),
   toast: spies.toast,
 }));
-vi.mock("@/frapp/ui/copy", () => ({ copyText: spies.copyText }));
+vi.mock("@repo/ui/phone/copy", () => ({ copyText: spies.copyText }));
 vi.mock("@/frapp/chat/open-link", () => ({
   openBodyLink: spies.openBodyLink,
   openLinkedPath: spies.openLinkedPath,

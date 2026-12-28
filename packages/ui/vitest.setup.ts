@@ -39,8 +39,11 @@ vi.mock("react-native-reanimated", () => ({
   ),
   cancelAnimation: vi.fn(),
   Easing: { linear: "linear", bezier: () => "bezier" },
+  ReduceMotion: { Never: "never" },
   interpolate: (at: number, from: number[], to: number[]) =>
     to[from.indexOf(at)],
+  // There is one thread here: a call to the other one runs at once.
+  runOnJS: (call: unknown) => call,
   useAnimatedStyle: (styleOf: () => object) => styleOf(),
   useSharedValue: (first: unknown) => {
     let held = first;
@@ -76,3 +79,10 @@ vi.mock("expo-glass-effect", () => ({
 
 // A picture is an element of its name, as on the phone's own suite.
 vi.mock("expo-image", () => ({ Image: "ExpoImage" }));
+
+// The phone's own calendar and clock: an element of its name, and Android's
+// dialog as a spy.
+vi.mock("@react-native-community/datetimepicker", () => ({
+  default: "DateTimePicker",
+  DateTimePickerAndroid: { open: vi.fn() },
+}));

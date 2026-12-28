@@ -88,7 +88,7 @@ describe("GifPicker tiles", () => {
     expect(tile.querySelector('[data-slot="gif-still"]')).not.toBeNull();
     expect(tile.querySelector("img")).toBeNull();
     // A tap sends, so the tile carries no GIF mark.
-    expect(tile.querySelector('[data-slot="gif-badge"]')).toBeNull();
+    expect(tile.querySelector(".ui-picture-mark-frame")).toBeNull();
 
     fireEvent.pointerEnter(tile);
     expect(tile.querySelector("img")).toHaveAttribute(

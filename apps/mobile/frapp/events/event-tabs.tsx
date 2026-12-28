@@ -8,7 +8,7 @@ import {
   type EventPageTab,
 } from "@repo/hooks/event-page-tabs";
 import { space } from "@repo/theme/phone";
-import { ViewSections } from "../ui/view-word";
+import { ViewSections } from "@repo/ui/phone/view-word";
 import { AgendaTabPanel } from "./event-agenda";
 
 /**

@@ -27,12 +27,12 @@ import { Header } from "../ui/header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { Wash } from "../ui/wash";
 import { type WayBack, WayBackPlace } from "@repo/ui/phone/way-back";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
 import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
 import { useResourceMenu } from "./resource-menu";
+import { Wash } from "@repo/ui/phone/wash";
 
 /**
  * A file opened from Resources on the phone (3C8, #7300; R4Phones2), at

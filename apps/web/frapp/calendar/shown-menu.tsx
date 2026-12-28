@@ -18,7 +18,7 @@ import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Switch } from "@repo/ui/web/switch";
 import { RowArrow } from "@repo/ui/web/row";
-import { ShownWord } from "../ui/view-word";
+import { ShownWord } from "@repo/ui/web/view-word";
 
 const SCOPES = [
   { value: "mine", label: CALENDAR_WORDS.mine },

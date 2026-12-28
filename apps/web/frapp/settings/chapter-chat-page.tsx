@@ -63,7 +63,7 @@ import { Picker } from "@repo/ui/web/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";

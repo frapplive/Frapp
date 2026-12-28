@@ -27,7 +27,7 @@ import {
   menuRowClass,
 } from "@repo/ui/web/menu-row";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AttachmentLead } from "./attachment-lead";

@@ -37,11 +37,12 @@ export type ComposerSurface = "web" | "phone";
 /**
  * The parts each surface's spec measures, and the size each is (#7629): web's
  * by its key in `composerAnatomy`, the phone's by its key in the theme's
- * `size`, because its box is its bar (#9140) and Send is the bar's main button.
+ * `size`, because its box is its bar (#9140). Send is one part for both
+ * (`send-button` in `@repo/ui`), measured in its own spec.
  */
 export const COMPOSER_SIZED_PARTS = {
-  web: { send: "control", plus: "control", box: "height" },
-  phone: { send: "barControl", plus: "control", box: "barControl" },
+  web: { plus: "control", box: "height" },
+  phone: { plus: "control", box: "barControl" },
 } as const;
 
 /**

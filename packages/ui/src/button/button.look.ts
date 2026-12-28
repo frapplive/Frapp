@@ -18,7 +18,7 @@ const PRESSED = {
 export const buttonLook = look({
   name: "button",
   variants: {
-    size: ["small", "folded", "large", "stage"],
+    size: ["small", "folded", "large", "stage", "answer"],
     kind: [
       "main",
       "accent",
@@ -61,6 +61,7 @@ export const buttonLook = look({
           },
           large: { height: "controlLarge", paddingLeft: 5, paddingRight: 5 },
           stage: { height: "barRow", paddingLeft: 5, paddingRight: 5 },
+          answer: { height: "barRow", paddingLeft: 2, paddingRight: 2 },
         },
         kind: {
           main: { backgroundColor: "mainButton", color: "onMainButton" },
@@ -105,6 +106,7 @@ export const buttonLook = look({
         size: {
           large: { text: "body", textWeight: "bold" },
           stage: { text: "title", textWeight: "bold" },
+          answer: { text: "title", textWeight: "bold" },
         },
       },
     },
@@ -114,6 +116,7 @@ export const buttonLook = look({
         size: {
           large: { text: "body", textWeight: "bold" },
           stage: { text: "title", textWeight: "bold" },
+          answer: { text: "title", textWeight: "bold" },
         },
       },
     },

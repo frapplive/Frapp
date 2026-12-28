@@ -30,16 +30,21 @@ import {
   SIGNUP_ANSWER_NOTE_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { color, radius, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { TextField } from "@repo/ui/phone/field";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "@repo/ui/phone/toast";
 import type { RowKit } from "./row-kit";
+import { LinkButton } from "@repo/ui/phone/link-button";
 
 /**
  * A sign-up sheet in a conversation (`kind: "signup"`, #3926), today's
@@ -134,7 +139,7 @@ export function SignupCard({
       <CardType>{signupCardEyebrow(payload, tally, now)}</CardType>
       <CardTitle text={payload.title} />
       {payload.note ? (
-        <CardLine>{emojiText(payload.note, "meta")}</CardLine>
+        <CardLine over="near">{emojiText(payload.note, "meta")}</CardLine>
       ) : null}
       <View style={styles.slots}>
         {payload.slots.map((slot) => {
@@ -200,7 +205,7 @@ export function SignupCard({
       {headcount && canClaim && tally.mine.length > 0 ? (
         noteDraft === null ? (
           <View style={styles.link}>
-            <CardLink
+            <LinkButton
               label={
                 myNote ? MORE_CARD_WORDS.editNote : MORE_CARD_WORDS.addNote
               }
@@ -222,8 +227,8 @@ export function SignupCard({
                 returnKeyType="done"
               />
             </View>
-            <CardLink label={MORE_CARD_WORDS.saveNote} onPress={saveNote} />
-            <CardLink
+            <LinkButton label={MORE_CARD_WORDS.saveNote} onPress={saveNote} />
+            <LinkButton
               label={MORE_CARD_WORDS.cancel}
               onPress={() => setNoteDraft(null)}
             />
@@ -236,7 +241,7 @@ export function SignupCard({
       </CardLine>
       {showExport ? (
         <View style={styles.link}>
-          <CardLink
+          <LinkButton
             label={
               exporting ? MORE_CARD_WORDS.exporting : MORE_CARD_WORDS.exportList
             }

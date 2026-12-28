@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   RECORDING_SCREEN_WORDS,
   noteListRows,
@@ -8,12 +8,12 @@ import {
   type RecordingScreen,
 } from "@repo/hooks/meeting-capture";
 import { cn } from "../ui/cn";
-import { copyText } from "../ui/copy";
 import { growField } from "@repo/ui/web/grow-field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { SendButton } from "../ui/send-button";
-import { Sortable } from "../ui/sortable";
+import { SendButton } from "@repo/ui/web/send-button";
+import { Sortable } from "@repo/ui/web/sortable";
 import { Symbol } from "@repo/ui/web/symbol";
+import { copyText } from "@repo/ui/web/copy";
 
 /**
  * The notes taken with a recording, and the line that adds one (#8011), the
@@ -87,7 +87,6 @@ function NoteLine({
   onAdded: () => void;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
-  const reasonId = useId();
   const { draft } = screen;
   useEffect(() => growField(field.current), [draft]);
   const add = () => {
@@ -128,13 +127,7 @@ function NoteLine({
           className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:border-0 fr:bg-transparent fr:px-0 fr:py-1.5 fr:font-sans fr:text-body fr:text-text fr:caret-accent-text fr:outline-none fr:placeholder:text-text-muted"
         />
         {draft.trim() ? (
-          <SendButton
-            label={RECORDING_SCREEN_WORDS.saveNote}
-            blocked={false}
-            reason={null}
-            reasonId={reasonId}
-            onClick={add}
-          />
+          <SendButton label={RECORDING_SCREEN_WORDS.saveNote} onClick={add} />
         ) : null}
       </div>
     </div>

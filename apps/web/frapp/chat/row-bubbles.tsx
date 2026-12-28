@@ -4,7 +4,7 @@ import { cn } from "../ui/cn";
 import { MessageBody } from "./message-body";
 import { MessageCard } from "./message-card";
 import { OnAccentContext } from "./on-accent";
-import { ReplyBubble } from "./reply-quote";
+import { ReplyBubble } from "@repo/ui/web/reply-quote";
 import { RowByline, RowFace } from "./row-author";
 import { EditedMark, PinnedMark, showsPinned } from "./row-marks";
 import {

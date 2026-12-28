@@ -26,12 +26,16 @@ import {
   recordMentionToken,
 } from "@repo/validation";
 import { AnswerMark } from "@repo/ui/phone/answer-mark";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -88,10 +92,12 @@ export function FindTimeCard({
       <ChatCard>
         <CardType>{view.type}</CardType>
         <CardTitle text={payload.title} />
-        <CardLine style={styles.when}>{when}</CardLine>
+        <CardLine over="near" ink="words">
+          {when}
+        </CardLine>
         {counts ? <CardLine>{counts}</CardLine> : null}
         <View style={styles.link}>
-          <CardLink
+          <LinkButton
             label={FIND_TIME_CARD_WORDS.viewEvent}
             onPress={() => openBodyLink(recordMentionToken("event", eventId))}
           />
@@ -108,7 +114,7 @@ export function FindTimeCard({
         <CardLine>{emojiText(payload.note, "meta")}</CardLine>
       ) : null}
       <View style={styles.head}>
-        <CardLine style={styles.facts}>{view.facts}</CardLine>
+        <CardLine place="fills">{view.facts}</CardLine>
         {/* Each button says its own answer to a screen reader. */}
         <View
           accessibilityElementsHidden
@@ -158,7 +164,9 @@ export function FindTimeCard({
           />
         ))}
       </View>
-      <CardLine style={styles.footer}>{view.footer}</CardLine>
+      <View style={styles.footer}>
+        <CardLine>{view.footer}</CardLine>
+      </View>
       {view.ask ? <Ask ask={view.ask} onMake={make} /> : null}
     </ChatCard>
   );
@@ -196,7 +204,7 @@ function TimeRow({
           <Text style={styles.day}>{row.day}</Text>
           {/* The chevron is on this line, so "Wednesday, December 30" fits. */}
           <View style={styles.countsLine}>
-            <CardLine style={styles.counts}>
+            <CardLine place="gives">
               <Text style={styles.clock}>{row.time}</Text> · {row.counts}
             </CardLine>
             <Symbol
@@ -309,10 +317,8 @@ const ANSWER_REACH = touchReach(size.controlSmall, {
 });
 
 const styles = StyleSheet.create({
-  when: { color: color.text, marginTop: space[1] },
   link: { flexDirection: "row", marginTop: space[2] },
   head: { flexDirection: "row", alignItems: "flex-end", gap: space[2.5] },
-  facts: { flex: 1, minWidth: 0 },
   answers: { flexDirection: "row", gap: ANSWER_GAP },
   // Centred over its button; "If needed" is wider than one.
   heading: { width: size.controlSmall },
@@ -339,7 +345,6 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: color.fillActive },
   day: { ...text("label", "semibold"), color: color.text },
   countsLine: { flexDirection: "row", alignItems: "center", gap: space[1] },
-  counts: { flexShrink: 1 },
   clock: { color: color.text },
   bar: { marginTop: space[1] },
   answer: { borderRadius: radius.full },

@@ -12,7 +12,7 @@ import {
 } from "@repo/hooks/event-page-tabs";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { replaceAddress } from "@/lib/address/address";
-import { Tabs } from "../ui/segments";
+import { Tabs } from "@repo/ui/web/segments";
 import { AgendaTabPanel } from "./event-agenda";
 
 const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;

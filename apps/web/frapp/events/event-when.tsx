@@ -11,9 +11,9 @@ import {
   type EventFormTimes,
 } from "@repo/chat-core/event-form";
 import type { EventTiming } from "@repo/validation";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { Picker } from "@repo/ui/web/picker";
-import { TimeField } from "../ui/time-field";
+import { TimeField } from "@repo/ui/web/time-field";
 
 /** When's three shapes (#7897), today's editor's. */
 const TIMING_OPTIONS: readonly { value: EventTiming; label: string }[] = [

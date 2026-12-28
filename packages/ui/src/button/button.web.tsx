@@ -62,7 +62,9 @@ function useDrawn<Props extends WebSaid>({
   const picks = buttonPicks({ variant, ...rest }, { onHouse });
   const step = folded ? "folded" : (size ?? (onHouse ? "large" : "base"));
   const text =
-    step === "large" || step === "stage" ? ({ size: step } as const) : {};
+    step === "large" || step === "stage" || step === "answer"
+      ? ({ size: step } as const)
+      : {};
   const inside: ReactNode = folded ? (
     <>
       <Symbol name={foldsTo} size="regular" />
@@ -107,6 +109,7 @@ export function Button(props: ButtonProps) {
   const { className, folded, inside, rest: said } = useDrawn(props);
   const {
     says,
+    picked,
     unmet,
     pending = false,
     track = props.label,
@@ -146,6 +149,7 @@ export function Button(props: ButtonProps) {
           )}
           type={type ?? "button"}
           aria-label={says}
+          aria-pressed={picked}
           aria-disabled={unmet ? true : undefined}
           // Not only while the word shows, so a screen reader moving by its
           // own cursor or by touch hears the reason too.

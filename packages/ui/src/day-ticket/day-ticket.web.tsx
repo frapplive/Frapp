@@ -1,9 +1,17 @@
+"use client";
+
+import { moreLabel } from "@repo/validation";
+import { Children, type ReactNode } from "react";
+import { CardPress, CardRead } from "../card-press/card-press.web";
+import { EmojiText } from "../emoji/emoji.web";
 import { Glyph } from "../glyph/glyph.web";
 import { Labels } from "../label/label.web";
 import { asDrawn } from "../look/slot";
 import { webLook } from "../look/web";
+import { ContextMenu, type MenuEntry, MoreMenu } from "../menu/menu.web";
 import { Now } from "../now/now.web";
-import { Take } from "../take/take.web";
+import { movedToRadio } from "../roving/roving.web";
+import { type CardTake, Take, TakePress } from "../take/take.web";
 import { Tear } from "../tear/tear.web";
 import type { DayTicketLook } from "./day-ticket.look";
 import {
@@ -138,6 +146,136 @@ export function OpenedDay(props: OpenedDayProps<string>) {
         {children}
       </div>
       {menu ? <div className={uiClass("menu")}>{menu}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * A meeting's ticket under the pointer: it goes to `href`, a right click is its
+ * menu, and its button and its ⋯ are presses of their own beside it. One of a
+ * few to pick from (`pick`, in a `MeetingPicks`) is a radio, ringed while it
+ * is the one. With neither it is only read.
+ */
+export function PressedMeeting({
+  track,
+  title,
+  named,
+  label,
+  take,
+  menu = [],
+  href,
+  replace,
+  pick,
+  ...drawn
+}: {
+  track: string;
+  title: string;
+  /** What its ⋯ is said to be for: a name alone is every week's meeting. */
+  named: string;
+  /** All it says, in one line. */
+  label: string;
+  take?: CardTake | null;
+  /** Its right click, and its ⋯. */
+  menu?: readonly MenuEntry[];
+  href?: string;
+  /** It takes this page's place, which Back then never comes to again. */
+  replace?: boolean;
+  pick?: {
+    value: string;
+    picked: boolean;
+    /** Tab stops on it: the one picked, or each while none is. */
+    stop: boolean;
+    onPick: () => void;
+  };
+} & Pick<DayTicketProps, "day" | "line" | "points" | "color" | "quiet">) {
+  const has = menu.length > 0;
+  const ticket = (
+    <DayTicket
+      {...drawn}
+      title={<EmojiText text={title} />}
+      take={take?.word}
+      held={take ? take.unmet !== null || take.pending : undefined}
+      picked={pick?.picked}
+      corner={has ? "menu" : undefined}
+    />
+  );
+  const card = (
+    <div className="fr:relative fr:min-w-0">
+      {pick ? (
+        <CardPress
+          track={track}
+          label={label}
+          ring={pick.picked ? "picked" : undefined}
+          role="radio"
+          aria-checked={pick.picked}
+          data-value={pick.value}
+          tabIndex={pick.stop ? 0 : -1}
+          onClick={pick.onPick}
+        >
+          {ticket}
+        </CardPress>
+      ) : href ? (
+        <CardPress track={track} label={label} href={href} replace={replace}>
+          {ticket}
+        </CardPress>
+      ) : (
+        <CardRead label={label}>{ticket}</CardRead>
+      )}
+      {take ? <TakePress take={take} /> : null}
+      {has ? (
+        <span className="fr:absolute fr:top-1.5 fr:right-2">
+          <MoreMenu size="small" label={moreLabel(named)} entries={menu} />
+        </span>
+      ) : null}
+    </div>
+  );
+  return has ? (
+    <ContextMenu entries={menu} label={moreLabel(named)}>
+      {card}
+    </ContextMenu>
+  ) : (
+    card
+  );
+}
+
+const STACK_CLASS = "fr:flex fr:max-w-ticket-column fr:flex-col fr:gap-2.5";
+
+/** Tickets, one under another, no wider than their words need. */
+export function MeetingStack({ children }: { children: ReactNode }) {
+  return (
+    <div role="list" className={STACK_CLASS}>
+      {Children.map(children, (child) => (
+        <div role="listitem" className="fr:min-w-0">
+          {child}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Tickets to pick one from: the arrow keys move the pick, as in any radio group. */
+export function MeetingPicks({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={(event) => {
+        const picked = movedToRadio(event);
+        if (picked !== undefined && picked !== value) onChange(picked);
+      }}
+      className={STACK_CLASS}
+    >
+      {children}
     </div>
   );
 }

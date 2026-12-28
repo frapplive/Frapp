@@ -22,9 +22,8 @@ import {
   type MinutesDraftTaskRow,
 } from "@repo/validation";
 import { ActionItemWhoChip } from "../events/action-item-who";
-import { AddMore } from "../ui/add-more";
-import { BulletBox } from "../ui/bullet-box";
-import { DateField } from "../ui/date-field";
+import { BulletBox } from "@repo/ui/web/bullet-box";
+import { DateField } from "@repo/ui/web/date-field";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { growField } from "@repo/ui/web/grow-field";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -35,10 +34,13 @@ import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { TaskFace } from "../ui/task-card";
 import { MinutesColumns } from "./minutes-columns";
 import { ComingUp, MinutesSection } from "./minutes-read";
 import { WrittenTell } from "./minutes-tell";
+import { memberFace } from "@repo/hooks/member-face";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { Face } from "@repo/ui/web/face";
+import { AddMore } from "@repo/ui/web/adding";
 
 const LINES_CLASS = "fr:flex fr:flex-col fr:gap-3";
 const CARDS_CLASS = "fr:flex fr:flex-col fr:gap-2.5";
@@ -389,12 +391,19 @@ function WrittenItem({
   item: Writing["item"];
   isNew: boolean;
 }) {
+  const names = useMemberDisplayNames();
   const label = MINUTES_EDITOR_COPY.actionItem.label(n);
   const named = title || label;
   const [first] = who.kind === "people" ? who.userIds : [];
   return (
     <WrittenTask
-      lead={first ? <TaskFace userId={first} /> : <TickBox state="free" />}
+      lead={
+        first ? (
+          <Face size="medium" {...memberFace(names, first)} />
+        ) : (
+          <TickBox state="free" />
+        )
+      }
       title={(atClass) => (
         <PaperField
           at={atClass}

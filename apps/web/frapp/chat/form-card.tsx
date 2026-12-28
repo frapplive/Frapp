@@ -15,10 +15,14 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import { Button } from "@repo/ui/web/button";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { RowKit } from "./row-kit";
 
@@ -67,21 +71,21 @@ export function FormCard({
       <CardType>{MORE_CARD_WORDS.form}</CardType>
       <CardTitle text={payload.title} />
       {description ? (
-        <CardLine className="fr:mt-1 fr:line-clamp-3 fr:whitespace-pre-wrap fr:break-words">
+        <CardLine over="near" lines="three">
           <EmojiText text={description} />
         </CardLine>
       ) : null}
-      <CardLine className="fr:mt-1">
+      <CardLine over="near">
         {cardFacts(
           formQuestionCountLine(payload),
           formDeadlineLine(payload, now),
         )}
       </CardLine>
       {answered ? (
-        <CardLine className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1 fr:font-semibold fr:text-text">
+        <div className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1.5">
           <Symbol name="check" size="small" />
-          {MORE_CARD_WORDS.formAnswered}
-        </CardLine>
+          <CardLine ink="done">{MORE_CARD_WORDS.formAnswered}</CardLine>
+        </div>
       ) : null}
       {openForm ? (
         <div className="fr:mt-2.5 fr:flex fr:flex-wrap fr:gap-2">

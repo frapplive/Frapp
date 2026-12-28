@@ -7,7 +7,7 @@ import { TaskStep } from "@repo/ui/web/task-card";
 import { TASK_SUBTASK_TITLE_MAX_LENGTH } from "@repo/validation";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { BoxPress } from "../ui/task-card";
+import { BoxPress } from "@repo/ui/web/box";
 
 /**
  * The steps on an opened task, the phone's `TaskSteps`: a press ticks one, its

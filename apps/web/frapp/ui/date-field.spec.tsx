@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS } from "@repo/validation";
-import { DateField } from "./date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { Field } from "@repo/ui/web/field";
 
 /** Thursday, December 3, 2026, as R2Month's "today". */
@@ -182,8 +182,8 @@ describe("DateField", () => {
     await user.click(screen.getByRole("button", { name: /Due/ }));
     const outside = cell("Monday, November 30");
     expect(outside).not.toHaveAttribute("aria-disabled");
-    expect(outside).toHaveClass("fr:text-text-faint");
-    expect(outside).not.toHaveClass("fr:text-text-off");
+    expect(outside).toHaveClass("ui-month-day--is-outside");
+    expect(outside).not.toHaveClass("ui-month-day--is-off");
     await user.click(outside);
     expect(onChange).toHaveBeenCalledExactlyOnceWith("2026-11-30");
   });
@@ -192,8 +192,8 @@ describe("DateField", () => {
     const user = userEvent.setup();
     render(<Due min="2026-12-10" max="2026-12-14" />);
     await user.click(screen.getByRole("button", { name: /Due/ }));
-    expect(cell("Tuesday, December 15")).toHaveClass("fr:text-text-off");
-    expect(cell("Monday, November 30")).toHaveClass("fr:text-text-off");
+    expect(cell("Tuesday, December 15")).toHaveClass("ui-month-day--is-off");
+    expect(cell("Monday, November 30")).toHaveClass("ui-month-day--is-off");
   });
 
   it("keeps the keyboard and the press inside min and max", async () => {

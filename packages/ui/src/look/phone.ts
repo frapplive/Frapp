@@ -100,8 +100,17 @@ const castBy = (key: NonNullable<Style["shadow"]>) => {
     : elevation(family as Parameters<typeof elevation>[0]);
 };
 
+/** As far from the part, and as thick, as web draws it (`web-css.ts`). */
+const ringed = (outlineColor: string): PartStyle => ({
+  outlineStyle: "solid",
+  outlineWidth: 2,
+  outlineOffset: 2,
+  outlineColor,
+});
+
 /** The keys that become a style of another name, or several. */
-type Spread = "text" | "typed" | "textWeight" | "paper" | "shadow" | "overlap";
+type Spread =
+  "text" | "typed" | "textWeight" | "paper" | "shadow" | "ring" | "overlap";
 /** What each other key becomes, by its own name. */
 const RESOLVE: {
   [K in Exclude<keyof Style, Spread>]-?: (
@@ -144,8 +153,8 @@ const RESOLVE: {
   borderColor: colour,
   borderWidth: line,
   borderStyle: asIs,
-  borderTopWidth: () => StyleSheet.hairlineWidth,
-  borderLeftWidth: () => StyleSheet.hairlineWidth,
+  borderTopWidth: line,
+  borderLeftWidth: line,
   borderRightWidth: () => StyleSheet.hairlineWidth,
   borderBottomWidth: line,
   borderRadius: corner,
@@ -167,6 +176,7 @@ const resolve = (
     textWeight,
     paper: cut,
     shadow,
+    ring,
     overlap,
     ...style
   }: Style,
@@ -178,6 +188,7 @@ const resolve = (
   ...(textWeight && { fontFamily: font[textWeight] }),
   ...(cut && cutFrom(cut)),
   ...(shadow && castBy(shadow)),
+  ...(ring && ringed(colour(ring, accent))),
   ...(overlap && { marginLeft: -space[overlap] }),
   ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [

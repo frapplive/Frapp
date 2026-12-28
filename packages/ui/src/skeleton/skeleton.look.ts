@@ -132,6 +132,22 @@ export const skeletonLook = look({
         backgroundColor: "fillHover",
       },
     },
+    /** A name card: a face beside its name, its line and its status. */
+    nameCard: {
+      base: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 3.5,
+        paddingVertical: 4,
+        paddingLeft: 4,
+        paddingRight: 4,
+        borderRadius: "pane",
+        backgroundColor: "fillHover",
+      },
+    },
+    /** One record's page: its head over its first section. */
+    record: { base: { gap: 5 } },
+    recordPart: { base: { gap: 1 } },
     control: {
       base: {
         width: "full",

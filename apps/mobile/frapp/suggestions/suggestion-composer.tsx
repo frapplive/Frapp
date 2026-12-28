@@ -5,7 +5,7 @@ import {
 } from "@repo/validation";
 import { DropFoot } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
-import { SendButton } from "../ui/send-button";
+import { SendButton } from "@repo/ui/phone/send-button";
 import { tellAs } from "@repo/ui/phone/toast";
 
 const TELL = tellAs("suggestions: comment");
@@ -32,7 +32,6 @@ export function SuggestionComposer({
           <SendButton
             label={WORDS.send}
             track={asFrapp ? "Send answer" : "Send comment"}
-            glyph="send"
             ready={ready}
             why={comment.reason}
             inert={!ready}

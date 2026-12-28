@@ -20,7 +20,6 @@ import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { asRoute } from "@/lib/href";
 import { minutesPath } from "../shell/places";
 import { space } from "@repo/theme/phone";
-import { MeetingStack } from "../ui/day-ticket";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -31,6 +30,7 @@ import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
 import { ResourceFileRow, ResourceFolderRow } from "./resource-rows";
 import { Section } from "./section";
+import { MeetingStack } from "@repo/ui/phone/day-ticket";
 
 /**
  * The chapter's meetings on the phone, web's `resources/resources-minutes.tsx`

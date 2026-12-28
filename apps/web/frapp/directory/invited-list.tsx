@@ -17,7 +17,6 @@ import {
 } from "@repo/hooks/use-join-requests";
 import { JOIN_REQUEST_WORDS, mintJoinUrl } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { copyText } from "../ui/copy";
 import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
@@ -28,6 +27,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
+import { copyText } from "@repo/ui/web/copy";
 
 /**
  * Who has not joined yet (R15Directory; Paul, 2026-11-30, 2:38 PM: "In

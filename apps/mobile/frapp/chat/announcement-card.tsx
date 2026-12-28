@@ -2,8 +2,7 @@ import { MORE_CARD_WORDS } from "@repo/validation";
 import { useMemo } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMentionChips } from "@repo/hooks/mention-chips";
-import { ChatCard } from "@repo/ui/phone/chat-card";
-import { CardType } from "../ui/message-card";
+import { CardType, ChatCard } from "@repo/ui/phone/chat-card";
 import { MessageBody, parseMessageBody, type ChipPress } from "./message-body";
 
 /**

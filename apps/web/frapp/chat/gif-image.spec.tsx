@@ -55,7 +55,7 @@ describe("MessageGifImage", () => {
 
     fireEvent.pointerEnter(gif);
     expect(gif.querySelector("img")).toHaveAttribute("src", GIF.url);
-    expect(gif.querySelector('[data-slot="gif-badge"]')).toBeNull();
+    expect(gif.querySelector(".ui-picture-mark-frame")).toBeNull();
     // The still stays mounted under the playing GIF.
     expect(gif.querySelector('[data-slot="gif-still"]')).not.toBeNull();
 

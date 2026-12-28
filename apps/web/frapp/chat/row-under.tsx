@@ -17,7 +17,7 @@ import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { ChatHintLine } from "./chat-hint-line";
 import { MessageGifImage } from "./gif-image";
 import { LinkPreviewCard } from "./link-preview";
-import { MessageFiles } from "./message-files";
+import { MessageAttachments } from "./message-files";
 import { ReadLine } from "./read-check";
 import type { RowAuthor } from "./row-author";
 import type { RowKit } from "./row-kit";
@@ -64,8 +64,9 @@ export function UnderWords({
   return (
     <>
       {message.attachment_count > 0 ? (
-        <MessageFiles
+        <MessageAttachments
           message={message}
+          own={own}
           confirmed={message._status === "confirmed"}
           sender={author}
           onReply={kit.canReply ? () => kit.startReply(message) : undefined}
@@ -103,7 +104,7 @@ export function UnderWords({
           onOpen={kit.agenda.onOpen}
         />
       ) : null}
-      {message.gif ? <MessageGifImage gif={message.gif} /> : null}
+      {message.gif ? <MessageGifImage gif={message.gif} own={own} /> : null}
       <Reactions
         message={message}
         kit={kit}

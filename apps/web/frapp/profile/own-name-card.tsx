@@ -17,7 +17,7 @@ import { ownStatusEntries, type useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
-import { PAPER_PART_CLASS } from "../ui/paper";
+import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -67,7 +67,7 @@ export function OwnNameCard({
               type="button"
               {...pressAttributes(WORDS.changePhoto)}
               aria-label={WORDS.changePhoto}
-              className={cn(PAPER_PART_CLASS, "fr:shrink-0 fr:rounded-full")}
+              className={cn(PART_PRESS_CLASS, "fr:shrink-0 fr:rounded-full")}
             >
               <Face
                 size="card"
@@ -111,7 +111,7 @@ export function OwnNameCard({
                 type="button"
                 {...pressAttributes(WORDS.setStatus)}
                 aria-label={`${WORDS.status}: ${status?.word}`}
-                className={cn(PAPER_PART_CLASS, "fr:rounded-chip")}
+                className={cn(PART_PRESS_CLASS, "fr:rounded-chip")}
               >
                 {drawn}
               </button>
@@ -127,7 +127,7 @@ export function OwnNameCard({
                   roles.map((role) => role.name).join(", ") || WORDS.addRole
                 }`}
                 onClick={onRoles}
-                className={cn(PAPER_PART_CLASS, "fr:rounded-chip")}
+                className={cn(PART_PRESS_CLASS, "fr:rounded-chip")}
               >
                 {drawn}
               </button>

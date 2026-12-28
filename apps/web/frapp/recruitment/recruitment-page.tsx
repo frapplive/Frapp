@@ -1,7 +1,6 @@
 "use client";
 
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { RecordBars } from "../ui/record-bars";
 import { RecruitmentBars } from "./recruitment-bars";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -57,13 +56,14 @@ import {
   useSettleHere,
 } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
+import { FilterRowsBody } from "@repo/ui/web/filters";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { SearchField } from "@repo/ui/web/field";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Pane, PaneBody } from "../ui/pane";
-import { ViewSwitch } from "../ui/segments";
+import { ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { BidVotePage } from "./bid-vote-page";
@@ -76,6 +76,7 @@ import { ProspectList } from "./list";
 import { PROSPECT_WIDTH_CLASS, ProspectPane } from "./prospect-pane";
 import { RecruitmentSignups } from "./signups";
 import { RecruitmentSummary } from "./summary";
+import { SkeletonRecord } from "@repo/ui/web/skeleton";
 
 const PROSPECT_PARAM = WEB_ADDRESS_PARAMS.rush.prospect;
 const VIEW_PARAM = WEB_ADDRESS_PARAMS.rush.view;
@@ -383,7 +384,7 @@ function Pipeline() {
             {gone ? (
               <EmptyLine line={RUSH_BOARD_WORDS.gone} />
             ) : (
-              <RecordBars label={RUSH_BOARD_WORDS.loading} />
+              <SkeletonRecord label={RUSH_BOARD_WORDS.loading} />
             )}
           </PaneBody>
         </Pane>

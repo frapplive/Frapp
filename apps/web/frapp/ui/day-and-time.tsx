@@ -1,8 +1,8 @@
 "use client";
 
-import { DateField } from "./date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { Field } from "@repo/ui/web/field";
-import { TimeField } from "./time-field";
+import { TimeField } from "@repo/ui/web/time-field";
 
 /**
  * A day and a time picked side by side, for one moment: when a message goes,

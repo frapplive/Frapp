@@ -3,10 +3,15 @@
 import { sharedRecordShown, useRecordMention } from "@repo/hooks";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { COMPOSER_CARD_WORDS, documentWebHref } from "@repo/validation";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import { cn } from "../ui/cn";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "@repo/ui/web/symbol";
+import { WordLink } from "@repo/ui/web/link-button";
 /**
  * A document sent with Send in chat (#8187; the Send in chat design, Paul
  * 2026-12-17, board "The document card"). Each reader asks for its name
@@ -50,15 +55,14 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
               {shown.title}
             </p>
           )}
-          {shown.line ? (
-            <CardLine className="fr:truncate">{shown.line}</CardLine>
-          ) : null}
+          {shown.line ? <CardLine lines="one">{shown.line}</CardLine> : null}
         </div>
         {ok ? (
           <div className="fr:self-center">
-            <CardLink href={documentWebHref(payload.record_id)}>
-              {COMPOSER_CARD_WORDS.openDocument}
-            </CardLink>
+            <WordLink
+              label={COMPOSER_CARD_WORDS.openDocument}
+              href={documentWebHref(payload.record_id)}
+            />
           </div>
         ) : null}
       </div>

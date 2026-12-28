@@ -2238,7 +2238,9 @@ describe("a channel on the phone", () => {
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
-    const box = tree!.root.findByProps({ testID: "composer-why" });
+    const box = tree!.root.findAllByProps({
+      testID: "held-line.row",
+    })[0]!;
     expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
     expect(screenText(tree!)).toContain("42 minutes left");
     expect(screenText(tree!)).toContain("Roses at 5, on Friday");
@@ -2658,7 +2660,7 @@ describe("a channel on the phone", () => {
       // Held on the PDF, there is no picture to copy (#8634).
       const pdf = tree!.root.findAll(
         (node) =>
-          node.props.testID === "message-file" &&
+          node.props.testID === "message-files.file" &&
           typeof node.props.onLongPress === "function",
       )[0]!;
       await act(async () => pdf.props.onLongPress());
@@ -2716,7 +2718,7 @@ describe("a channel on the phone", () => {
       expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
       const held = tree!.root.findAll(
         (node) =>
-          node.props.testID === "message-photo" &&
+          node.props.testID === "message-files.photo" &&
           typeof node.props.onLongPress === "function" &&
           typeof node.type === "string",
       );
@@ -3399,7 +3401,8 @@ describe("a channel on the phone", () => {
       expect(said).toContain("Not everyone here can open: Cabinet.");
       const send = tree!.root.find(
         (node) =>
-          typeof node.type === "string" && node.props.testID === "send-button",
+          typeof node.type === "string" &&
+          node.props.testID === "send-button.frame",
       );
       expect(send.props.accessibilityLabel).toBe(ASK_POST_COPY.post_anyway);
       await act(async () => send.props.onPress());
@@ -4837,7 +4840,7 @@ describe("a channel on the phone", () => {
       await draw();
       const [quote] = tree!.root.findAll(
         (node) =>
-          node.props.testID === "reply-quote-words" &&
+          node.props.testID === "reply-quote.quote" &&
           typeof node.props.onPress === "function",
       );
       expect(quote).toBeDefined();

@@ -13,7 +13,6 @@ import {
 } from "@repo/hooks";
 import { minutesEditorWebHref } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { MeetingPicks, PressedMeeting } from "../ui/day-ticket";
 import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -24,6 +23,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
+import { MeetingPicks, PressedMeeting } from "@repo/ui/web/day-ticket";
 
 /**
  * New minutes over Resources (#7713), at

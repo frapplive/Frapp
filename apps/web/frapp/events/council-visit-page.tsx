@@ -41,7 +41,6 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { RecordBars } from "../ui/record-bars";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -49,6 +48,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { tellAs } from "@repo/ui/web/toast";
+import { SkeletonRecord } from "@repo/ui/web/skeleton";
 
 type Actions = ReturnType<typeof useCouncilVisitActions>;
 
@@ -87,7 +87,7 @@ export function CouncilVisitPage({
       />
     );
   } else {
-    body = <RecordBars label={WORDS.loading} />;
+    body = <SkeletonRecord label={WORDS.loading} />;
   }
 
   return (

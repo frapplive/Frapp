@@ -26,7 +26,6 @@ import {
 } from "@repo/theme/phone";
 import { Ballot, BallotSteps } from "@repo/ui/phone/ballot";
 import { Note } from "@repo/ui/phone/note";
-import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
@@ -38,6 +37,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonWords } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { useTopName } from "@repo/ui/phone/way-back";
+import { AnswerPills } from "@repo/ui/phone/answer-pills";
 
 /** Presses a runner's control: the screen asks first where the step says so. */
 export type TakeBidVoteAction = (action: RushBidVoteAction) => void;

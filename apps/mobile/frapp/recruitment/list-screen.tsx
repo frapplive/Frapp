@@ -39,7 +39,7 @@ import { bidVotePath, prospectPath, SHELL_PATHS, TABS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { size, space } from "@repo/theme/phone";
 import { StageDot } from "@repo/ui/phone/prospect";
-import { ActiveFilterChips } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/phone/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
@@ -55,14 +55,14 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
-import { PressedTask, TaskStack } from "../ui/task-card";
 import { AddProspectSheet } from "./add-prospect-sheet";
 import { BidVoteStartSheet } from "./bid-vote-start-sheet";
 import { RUSH_SAYS } from "./failed";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { PeopleCards, PeopleRows } from "./people";
-import { ViewWord, ViewWordComing } from "../ui/view-word";
+import { ViewWord, ViewWordComing } from "@repo/ui/phone/view-word";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
+import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
 
 type ListView = "yours" | "everyone";
 

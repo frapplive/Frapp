@@ -1,0 +1,68 @@
+import { gifBoxSize } from "@repo/chat-core/types";
+import { size } from "@repo/theme/tokens";
+import { MESSAGE_WORDS } from "@repo/validation";
+import type { ReactNode } from "react";
+
+export type PictureEdges = { width: number; height: number };
+
+export type MessagePhotoProps = {
+  /** What it measures, when it is the only one: it keeps its own shape. */
+  whole?: PictureEdges | null;
+  /** A video, by its first frame. */
+  video?: boolean;
+  /** How long a video runs: "0:42". */
+  length?: string | null;
+  /** The picture. Without one it holds its place. */
+  children?: ReactNode;
+};
+
+export type MessageGifProps = {
+  edges: PictureEdges;
+  title: string;
+  /** Held on its first frame, by the member's own setting. */
+  still: boolean;
+  /** Playing, where it is held still. */
+  playing: boolean;
+  children: ReactNode;
+};
+
+export type MessageFileProps = {
+  /** Without one it holds a file's place. */
+  name?: string;
+  /** How large it is: "240 KB". */
+  size?: string | null;
+};
+
+/**
+ * What came with a message, in one column. `own` is the viewer's own message
+ * in Bubbles, which sits on the right.
+ */
+export type OwnSide = { own?: boolean };
+
+const ALONE = { width: size.photoAlone, height: size.photoAlone };
+
+/** The size a lone picture of this shape is drawn at, at its largest. */
+export const wholeBox = (edges: PictureEdges) => gifBoxSize(edges, ALONE);
+
+/**
+ * The same, held to the room the row has: past it, the width gives and the
+ * shape holds.
+ */
+export function wholeShape(edges: PictureEdges) {
+  return {
+    width: wholeBox(edges).width,
+    maxWidth: "100%",
+    // A banner of a picture still answers a finger.
+    minHeight: size.touch,
+    aspectRatio: edges.width / edges.height,
+  } as const;
+}
+
+/** What a photo or a video says, before a press opens it. */
+export const photoSays = (
+  name: string,
+  { video, length }: Pick<MessagePhotoProps, "video" | "length">,
+) =>
+  video
+    ? MESSAGE_WORDS.playVideo(name, length ?? null)
+    : MESSAGE_WORDS.openPhoto(name);

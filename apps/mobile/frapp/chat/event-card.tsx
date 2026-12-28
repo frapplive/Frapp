@@ -1,12 +1,12 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { EventPayload } from "@repo/chat-core/cards";
 import { askDrawnDetails } from "@repo/hooks/ask-symbols";
 import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
 import { recordMentionToken } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
-import { opacity, size, space } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { Ticket } from "@repo/ui/phone/ticket";
-import { pressTag } from "@repo/ui/phone/press-name";
+import { CardPress } from "@repo/ui/phone/card-press";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { openBodyLink } from "./open-link";
 
@@ -25,10 +25,11 @@ export function PostedEvent({
 }) {
   const { gone, ticket, details, label } = useChatEventCard(payload);
   return (
-    <Pressable
-      {...pressTag("Chat event")}
+    <CardPress
+      track="Chat event"
       accessibilityRole={gone ? undefined : "button"}
-      accessibilityLabel={label}
+      label={label}
+      corners="control"
       accessibilityState={gone ? { disabled: true } : undefined}
       onPress={
         gone
@@ -36,7 +37,6 @@ export function PostedEvent({
           : () => openBodyLink(recordMentionToken("event", payload.event_id))
       }
       onLongPress={onHold}
-      style={({ pressed }) => pressed && !gone && styles.pressed}
     >
       <Ticket
         {...ticket}
@@ -44,7 +44,7 @@ export function PostedEvent({
           <Symbol name={name} size="small" tint={paper.inkLightMuted} />
         ))}
       />
-    </Pressable>
+    </CardPress>
   );
 }
 
@@ -60,5 +60,4 @@ export function EventCard(props: Parameters<typeof PostedEvent>[0]) {
 const styles = StyleSheet.create({
   // As a `ChatCard` stands under its sender.
   card: { marginTop: space[1.5], width: "100%", maxWidth: size.dialog },
-  pressed: { opacity: opacity.pressed },
 });

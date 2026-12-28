@@ -15,7 +15,7 @@ import { Menu, type MenuEntry, useMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { TaskStack } from "../ui/task-card";
+import { TaskStack } from "@repo/ui/phone/task-card";
 
 /** An answer's symbol, in the menu that changes it. */
 const ANSWER_SYMBOLS: Record<RushBidVoteAnswer, SymbolName> = {

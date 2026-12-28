@@ -17,10 +17,10 @@ import { usePaneHeaderNarrow } from "@repo/ui/web/pane-fold";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { RecordBars } from "../ui/record-bars";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
+import { SkeletonRecord } from "@repo/ui/web/skeleton";
 
 /**
  * A channel's next meeting beside its conversation (#7689): what it is,
@@ -79,7 +79,7 @@ export function MeetingPane({
       />
       <PaneBody>
         {page.status === "loading" ? (
-          <RecordBars label={EVENT_PAGE_WORDS.loading} />
+          <SkeletonRecord label={EVENT_PAGE_WORDS.loading} />
         ) : page.status === "gone" ? (
           <EmptyLine line={EVENT_PAGE_WORDS.gone} />
         ) : page.status === "error" ? (

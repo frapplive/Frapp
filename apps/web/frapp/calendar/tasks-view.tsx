@@ -38,21 +38,22 @@ import {
 } from "./calendar-panel";
 import { taskPagePath } from "../tasks/task-paths";
 import { cn } from "../ui/cn";
-import { DayHeading } from "../ui/day-list";
 import { useElementWidth } from "../ui/element-width";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import {
   dismissToast,
   errorToast,
   tellNoticeAs,
   toast,
 } from "@repo/ui/web/toast";
+import { PressedTask, TaskStack } from "@repo/ui/web/task-card";
+import { memberFace } from "@repo/hooks/member-face";
+import { DayHeading } from "@repo/ui/web/day-section";
 
 const TOASTS = { toast, errorToast, dismissToast };
 const TELL_TICKED = tellNoticeAs("tasks-view: tick");
@@ -400,6 +401,7 @@ function PersonCard({
   onTick: (task: TaskRowModel) => void;
   onUntick: (task: TaskRowModel) => void;
 }) {
+  const names = useMemberDisplayNames();
   // No press while a change can't be saved (offline, or the chapter's plan
   // holds it), so a card never moves for a write that fails.
   const held = usePaidWriteHold().hold !== null;
@@ -409,7 +411,9 @@ function PersonCard({
       track={lead.kind === "face" ? "Tasks person task" : "Tasks own task"}
       box={taskLeadBox(lead, { held, onTick, onUntick })}
       lead={
-        lead.kind === "face" ? <TaskFace userId={lead.userId} /> : undefined
+        lead.kind === "face" ? (
+          <Face size="medium" {...memberFace(names, lead.userId)} />
+        ) : undefined
       }
       title={row.title}
       line={row.meta}

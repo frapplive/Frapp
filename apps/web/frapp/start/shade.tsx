@@ -1,7 +1,7 @@
 "use client";
 
 import { color, startShade, timing } from "@repo/theme/tokens";
-import { shareOf } from "../ui/photo-fade";
+import { shareOf } from "@repo/ui/web/photo-fade";
 
 const { over, into, line, words } = startShade;
 

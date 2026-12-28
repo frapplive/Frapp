@@ -11,13 +11,13 @@ import {
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_FOLLOW_UP_NOTE_MAX } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { DateField } from "../ui/date-field";
-import { AddMore } from "../ui/add-more";
+import { DateField } from "@repo/ui/phone/date-field";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { Sheet } from "@repo/ui/phone/sheet";
-import { PressedTask, TaskStack } from "../ui/task-card";
 import { failed, RUSH_SAYS } from "./failed";
+import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
+import { AddMore } from "@repo/ui/phone/adding";
 
 /**
  * Their follow-up as the task it is: what to do and by when, with a box that

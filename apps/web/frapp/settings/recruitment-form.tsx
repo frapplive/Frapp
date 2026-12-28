@@ -32,7 +32,6 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
 import { Button } from "@repo/ui/web/button";
-import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { ConfirmDelete } from "./roles-parts";
@@ -45,7 +44,7 @@ import { Row, RowArrow } from "@repo/ui/web/row";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { AddLine } from "../ui/sortable";
+import { AddLine } from "@repo/ui/web/add-line";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
@@ -54,6 +53,7 @@ import { tellAs } from "@repo/ui/web/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { Footnote } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 /**
  * Settings › Chapter › Recruitment › Interest form on web (3F9, #7451):
