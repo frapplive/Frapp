@@ -169,11 +169,11 @@ describe("the scheduled line and its list", () => {
     expect(line()).toHaveTextContent(SCHEDULE_COPY.notSent(1));
     const list = await openList(user);
     const items = within(list).getAllByRole("listitem");
-    expect(
-      items.map((item) => item.getAttribute("data-scheduled-row")),
-    ).toEqual(["failed", "pending", "pending"]);
+    expect(items).toHaveLength(3);
+    // The one that didn't send says so, and still which one it is.
+    expect(items[0]).toHaveTextContent("Not sent.photos from formal");
     expect(items[1]).toHaveTextContent("house meeting moved to 8");
-    expect(items[0]).toHaveTextContent("Not sent.");
+    expect(items[2]).toHaveTextContent("composites in one hour");
     expect(list).toHaveTextContent(SCHEDULE_COPY.listNote);
   });
 

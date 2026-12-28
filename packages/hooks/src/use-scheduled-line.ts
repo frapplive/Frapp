@@ -3,11 +3,13 @@
 import { useMemo, useState } from "react";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import {
+  editMentionPicks,
   mentionPicksIn,
   recordTokensAsLabels,
   type MentionPick,
   type MentionRolePick,
 } from "@repo/validation";
+import { useComposerMentions } from "./composer-mentions";
 import { failureLine } from "./error-copy";
 import {
   SCHEDULE_COPY,
@@ -121,6 +123,8 @@ export function useScheduledEdit(
 ) {
   const update = useUpdateScheduledMessage();
   const failed = row.status === "failed";
+  const mentions = useComposerMentions(row.channel_id);
+  const { members, roles } = mentions;
   const linkLabelFor = useRecordMentionLabelFor();
   const [opened] = useState(() => {
     const shown = recordTokensAsLabels(
@@ -155,6 +159,19 @@ export function useScheduledEdit(
     /** It didn't send, so an empty time sends it at once. */
     failed,
     opened,
+    /** Who its `@` can reach, for each app's `useMentionList`. */
+    mentions,
+    /** The people, roles and records its words already name, kept as picks. */
+    reached: {
+      of: row.id,
+      rostered: members.length > 0 || roles.length > 0,
+      links: opened.links,
+      ...editMentionPicks(
+        opened.text,
+        { people: row.mention_picks },
+        { members, roles },
+      ),
+    },
     text,
     /** Writes the words, which clears what a save said failed. */
     write: (next: string) => {

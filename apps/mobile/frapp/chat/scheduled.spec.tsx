@@ -167,7 +167,7 @@ const press = async (label: string) => {
   await act(async () => found[found.length - 1]!.props.onPress());
 };
 const line = () =>
-  tree!.root.findAll((node) => node.props.testID === "scheduled-line")[0];
+  tree!.root.findAll((node) => node.props.testID === "scheduled-count.row")[0];
 const rows = () => tree!.root.findAllByType(Row);
 const pressRow = (index: number) =>
   act(async () =>
@@ -249,6 +249,7 @@ describe("the scheduled line and its list on the phone", () => {
       "bad",
       "muted",
     ]);
+    expect(rows()[0]!.props.detail).toBe("house meeting moved to 8");
     expect(rows()[1]!.props.meta).toBe("composites in one hour");
   });
 
