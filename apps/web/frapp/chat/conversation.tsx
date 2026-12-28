@@ -239,7 +239,7 @@ export function Conversation({
     ? ARCHIVED_CHANNEL_LINE
     : isAuditLog
       ? AUDIT_LOG_COMPOSER_NOTE
-      : COMPOSER_WORDS.readOnly(title);
+      : COMPOSER_WORDS.readOnly;
   const canReply = channelAllowsReplies({
     can_post: canPost,
     is_read_only: channel.is_read_only,

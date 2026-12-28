@@ -418,11 +418,9 @@ describe("postRefusalHint", () => {
   // so every refusal past archived is a who-can-post list.
   it("explains every other refusal as read-only", () => {
     expect(postRefusalHint(capability({ isReadOnly: true }))).toBe(
-      "This channel is read-only for your role.",
+      "Only some roles post here.",
     );
-    expect(postRefusalHint(capability({}))).toBe(
-      "This channel is read-only for your role.",
-    );
+    expect(postRefusalHint(capability({}))).toBe("Only some roles post here.");
   });
 });
 

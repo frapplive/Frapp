@@ -1064,7 +1064,7 @@ describe("a thread on the phone", () => {
     ];
     scheduled.line = "Roses at 5, on Friday";
     await draw();
-    expect(screenText(tree!)).toContain(COMPOSER_WORDS.readOnly("general"));
+    expect(screenText(tree!)).toContain(COMPOSER_WORDS.readOnly);
     expect(screenText(tree!)).toContain("Roses at 5, on Friday");
     expect(
       tree!.root.findAll(
@@ -1457,7 +1457,7 @@ describe("a thread on the phone", () => {
       },
     ];
     await draw();
-    expect(screenText(tree!)).toContain(COMPOSER_WORDS.readOnly("audit"));
+    expect(screenText(tree!)).toContain(COMPOSER_WORDS.readOnly);
   });
 
   it("says when a reaction didn't land", async () => {

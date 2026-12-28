@@ -16,6 +16,7 @@ import { channelDescription } from "@repo/hooks/channel-start";
 import {
   ARCHIVED_CHANNEL_LINE,
   channelTakesCardAnswers,
+  COMPOSER_WORDS,
   isDirectChannel as isDirectChannelType,
 } from "@repo/validation";
 import { isRecord } from "@/lib/more/narrow";
@@ -291,7 +292,7 @@ export function postRefusalHint(
   if (capability.isArchived) {
     return ARCHIVED_CHANNEL_LINE;
   }
-  return "This channel is read-only for your role.";
+  return COMPOSER_WORDS.readOnly;
 }
 
 /**

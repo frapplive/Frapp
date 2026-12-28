@@ -737,7 +737,7 @@ function Thread({
                     <ComposerHeld hold={held} over={scheduled} />
                   ) : (
                     <ComposerRefusal
-                      line={COMPOSER_WORDS.readOnly(where)}
+                      line={COMPOSER_WORDS.readOnly}
                       over={scheduled}
                     />
                   )
