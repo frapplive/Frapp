@@ -70,6 +70,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Pinned messages show people by their chat nicknames.",
       "A chat set to Compact now loads in the shape of its messages.",
       "In Settings, your chapter's interest form is now called the Sign-up form.",
+      "Settings and the cards in chat hold their place while they load.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",
