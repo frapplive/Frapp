@@ -74,6 +74,21 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     marker: "OVER_CLASS",
     why: "a card's gold button, as tall as the card: a reach past it would take the card's own press",
   },
+  {
+    file: "waiting-card.web.tsx",
+    marker: "composer-card: open",
+    why: "a card waiting in the message box: the whole of it is the target, with the pencil beside it",
+  },
+  {
+    file: "waiting-picture.web.tsx",
+    marker: "RETRY_CLASS",
+    why: "a waiting photo's Try again: the whole tile, 64 square",
+  },
+  {
+    file: "waiting-picture.web.tsx",
+    marker: "composer-gif: change",
+    why: "a waiting GIF: the whole picture, 48 or more a side",
+  },
 ];
 
 /** The opening tags of the controls in one file's source. */

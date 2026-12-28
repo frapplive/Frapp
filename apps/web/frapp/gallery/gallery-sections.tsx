@@ -11,6 +11,17 @@ import { iconButtonStates } from "@repo/ui/states/icon-button";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
+import { composerQuoteStates } from "@repo/ui/states/composer-quote";
+import { heldLineStates } from "@repo/ui/states/held-line";
+import { waitingCardStates } from "@repo/ui/states/waiting-card";
+import {
+  waitingGifStates,
+  waitingUploadStates,
+} from "@repo/ui/states/waiting-picture";
+import { ComposerQuote } from "@repo/ui/web/composer-quote";
+import { HeldLine } from "@repo/ui/web/held-line";
+import { WaitingCard } from "@repo/ui/web/waiting-card";
+import { UploadTiles, WaitingGif } from "@repo/ui/web/waiting-picture";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
@@ -421,6 +432,76 @@ function Codes() {
       {Object.entries(codeStageStates).map(([state, { props }]) => (
         <Sample key={state} stack label={`${state}, full screen`}>
           <CodeStage {...props} />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+/** What stands in the message box over the words, or in their place. */
+function MessageBoxParts() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(composerQuoteStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <ComposerQuote {...props} onRemove={noop} />
+        </Sample>
+      ))}
+      {Object.entries(waitingCardStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <WaitingCard
+            {...props}
+            popKey={state}
+            onEdit={noop}
+            onRemove={noop}
+          />
+        </Sample>
+      ))}
+      {Object.entries(waitingCardStates)
+        .slice(0, 1)
+        .map(([state, { props }]) => (
+          <Sample key={state} stack label={`${state}, its form open`}>
+            <WaitingCard
+              {...props}
+              editing
+              popKey={state}
+              onEdit={noop}
+              onRemove={noop}
+            />
+          </Sample>
+        ))}
+      {Object.entries(waitingGifStates).map(([state, gif]) => (
+        <Sample key={state} stack label={state}>
+          <WaitingGif
+            {...gif}
+            popKey={state}
+            picking={false}
+            onChange={noop}
+            onRemove={noop}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- a data URI sample. */}
+            <img
+              src={gif.picture.url}
+              alt=""
+              className="fr:block fr:size-full fr:object-cover"
+            />
+          </WaitingGif>
+        </Sample>
+      ))}
+      {Object.entries(waitingUploadStates).map(
+        ([state, { upload, retries }]) => (
+          <Sample key={state} stack label={state}>
+            <UploadTiles
+              uploads={[upload]}
+              onRemove={noop}
+              onRetry={retries ? noop : undefined}
+            />
+          </Sample>
+        ),
+      )}
+      {Object.entries(heldLineStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <HeldLine {...props} />
         </Sample>
       ))}
     </div>
@@ -2274,6 +2355,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },
   { name: "Message card", body: <MessageCards /> },
+  { name: "In the message box", body: <MessageBoxParts /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },
   { name: "A code to scan", body: <Codes /> },

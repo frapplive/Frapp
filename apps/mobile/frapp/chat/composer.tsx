@@ -1,5 +1,11 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type LayoutChangeEvent, type TextInput, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  StyleSheet,
+  type TextInput,
+  View,
+} from "react-native";
+import { space } from "@repo/theme/phone";
 import { composerModel } from "@repo/chat-core/composer-model";
 import {
   composerTargetKey,
@@ -39,15 +45,16 @@ import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import type { ComposerAttach } from "./composer-attach";
 import { DictationHeard, DictationLevel, DictationStop } from "../ui/dictation";
+import { dropParts } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
 import { MentionList } from "./mention-list";
 import { useFieldChips } from "./field-chips";
 import { useFootFloat } from "./screen-channel";
 import { ComposerUploads } from "./composer-uploads";
-import { WaitingCard } from "./composer-card";
-import { ComposerQuote } from "./composer-quote";
+import { WaitingCard } from "@repo/ui/phone/waiting-card";
+import { ComposerQuote } from "@repo/ui/phone/composer-quote";
 import { composerQuote } from "@repo/chat-core/composer-quote";
-import { WaitingGif } from "./composer-gif";
+import { ComposerGif } from "./composer-gif";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
@@ -603,7 +610,7 @@ export function Composer({
   const waitingCard =
     model.card && cardWaiting ? (
       waitingPicture ? (
-        <WaitingGif
+        <ComposerGif
           key="card"
           card={cardWaiting}
           picture={waitingPicture}
@@ -614,32 +621,42 @@ export function Composer({
           onRemove={() => card?.onRemove()}
         />
       ) : (
-        <WaitingCard
+        <View
           key="card"
-          card={cardWaiting}
-          popKey={composerCardKey(cardWaiting)}
-          sending={sending === "forward"}
-          // As on web, the words field is ready for its message.
-          onLand={() => field.current?.focus()}
-          warn={card?.warn ?? null}
-          onEdit={() => card?.onEdit()}
-          onRemove={() => card?.onRemove()}
-        />
+          style={[dropParts.card, styles.card]}
+          testID="composer-card"
+        >
+          <WaitingCard
+            card={cardWaiting}
+            popKey={composerCardKey(cardWaiting)}
+            sending={sending === "forward"}
+            // As on web, the words field is ready for its message.
+            onLand={() => field.current?.focus()}
+            warn={card?.warn ?? null}
+            onEdit={() => card?.onEdit()}
+            onRemove={() => card?.onRemove()}
+          />
+        </View>
       )
     ) : null;
   const quote =
     model.quote && target && target.kind !== "card" ? (
-      <ComposerQuote
+      <View
         key="quote"
-        quote={composerQuote(target)}
-        notes={target.kind === "ask" ? (askPost?.lines ?? []) : []}
-        // Its remove waits while its own forward or post is out.
-        waits={forwardOut && (passing !== null || answer !== null)}
-        onRemove={() => {
-          composer.hold(null);
-          onCancelTarget?.();
-        }}
-      />
+        style={[dropParts.card, styles.quote]}
+        testID="composer-quote"
+      >
+        <ComposerQuote
+          quote={composerQuote(target)}
+          notes={target.kind === "ask" ? (askPost?.lines ?? []) : []}
+          // Its remove waits while its own forward or post is out.
+          waits={forwardOut && (passing !== null || answer !== null)}
+          onRemove={() => {
+            composer.hold(null);
+            onCancelTarget?.();
+          }}
+        />
+      </View>
     ) : null;
   const uploads =
     model.uploads && attach ? (
@@ -717,3 +734,8 @@ const COMPOSER_TOASTS: ComposerToasts = {
   schedule: (line, { lasting }) =>
     errorToast({ line, track: "composer: schedule failed", lasting }),
 };
+
+const styles = StyleSheet.create({
+  card: { marginBottom: space[2] },
+  quote: { marginBottom: space[1.5] },
+});

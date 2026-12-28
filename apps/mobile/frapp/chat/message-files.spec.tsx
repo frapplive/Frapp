@@ -642,7 +642,7 @@ describe("a GIF message on the phone (#7570)", () => {
     expect(rowOf(drawn).props.accessibilityLabel).toContain(
       MESSAGE_WORDS.gif("Happy dance"),
     );
-    expect(byTestId(drawn, "message-gif-still")).toHaveLength(0);
+    expect(byTestId(drawn, "picture-mark.frame")).toHaveLength(0);
   });
 
   it("holds still under its mark with Play GIFs automatically off, and a tap plays it", () => {
@@ -650,9 +650,9 @@ describe("a GIF message on the phone (#7570)", () => {
     const drawn = draw(message({ gif }));
     const [tile] = byTestId(drawn, "message-gif");
     expect(tile!.findByType("ExpoImage" as never).props.autoplay).toBe(false);
-    expect(byTestId(drawn, "message-gif-still")).toHaveLength(1);
+    expect(byTestId(drawn, "picture-mark.frame")).toHaveLength(1);
     act(() => tile!.props.onPress());
-    expect(byTestId(drawn, "message-gif-still")).toHaveLength(0);
+    expect(byTestId(drawn, "picture-mark.frame")).toHaveLength(0);
   });
 
   it("offers a still GIF's play and pause to a screen reader on the row", () => {
@@ -672,7 +672,7 @@ describe("a GIF message on the phone (#7570)", () => {
         nativeEvent: { actionName: "toggle-gif" },
       }),
     );
-    expect(byTestId(drawn, "message-gif-still")).toHaveLength(0);
+    expect(byTestId(drawn, "picture-mark.frame")).toHaveLength(0);
     expect(actions()).toContainEqual({
       name: "toggle-gif",
       label: MESSAGE_WORDS.pauseGifAction,

@@ -1,0 +1,112 @@
+/* GENERATED from waiting-picture.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-waiting-picture-place {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-picture-place:where(.ui-waiting-picture-place--of-square) {
+    width: var(--fr-spacing-16);
+    height: var(--fr-spacing-16);
+  }
+  .ui-waiting-picture-place:where(.ui-waiting-picture-place--of-whole) {
+    align-self: flex-start;
+  }
+  .ui-waiting-picture-place:where(.ui-waiting-picture-place--now-sending) {
+    opacity: var(--fr-opacity-in-flight);
+  }
+  .ui-waiting-picture-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-picture-frame {
+    overflow: hidden;
+    border-radius: var(--fr-radius-tile);
+    border-width: 1px;
+    border-color: var(--fr-color-line-strong);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-waiting-picture-frame:where(.ui-waiting-picture-frame--of-square) {
+    width: var(--fr-spacing-16);
+    height: var(--fr-spacing-16);
+  }
+  .ui-waiting-picture-file {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-picture-file {
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+  }
+  .ui-waiting-picture-file-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-picture-file-name {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    max-width: 100%;
+    text-align: center;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-waiting-picture-cover {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-picture-cover {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    bottom: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+    right: var(--fr-spacing-0);
+    align-items: center;
+    justify-content: center;
+    background-color: var(--fr-color-scrim);
+  }
+  .ui-waiting-picture-remove {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-picture-remove {
+    position: absolute;
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+    border-width: 1px;
+    border-color: var(--fr-color-line-strong);
+    background-color: var(--fr-color-float);
+  }
+  @media (hover: hover) {
+    .ui-waiting-picture-remove:where(.ui-waiting-picture-remove--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-active);
+    }
+  }
+  .ui-waiting-picture-remove:where(.ui-waiting-picture-remove--press-down:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+}

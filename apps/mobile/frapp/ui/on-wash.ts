@@ -66,7 +66,6 @@ export const DROP_QUIET_MARK = color.textFaint;
  * from `apps/mobile/frapp`, and so never faint.
  */
 export const ON_GLASS_FILES = [
-  "chat/composer-box.tsx",
   "chat/composer-strips.tsx",
   "chat/mention-list.tsx",
   "chat/scheduled.tsx",

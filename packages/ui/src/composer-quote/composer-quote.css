@@ -1,0 +1,95 @@
+/* GENERATED from composer-quote.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-composer-quote-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-composer-quote-frame {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    padding-left: var(--fr-spacing-3_5);
+  }
+  .ui-composer-quote-frame:where(.ui-composer-quote-frame--on-box) {
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-reply-fill);
+  }
+  .ui-composer-quote-frame:where(.ui-composer-quote-frame--on-glass) {
+    border-radius: var(--fr-radius-pane);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-composer-quote-says {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-composer-quote-says {
+    flex: 1 1 0%;
+    padding-block: var(--fr-spacing-1);
+  }
+  .ui-composer-quote-top {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-composer-quote-top {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-composer-quote-lead {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-composer-quote-lead {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-composer-quote-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-composer-quote-name {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-composer-quote-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-composer-quote-line {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-composer-quote-note {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-composer-quote-note {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    margin-top: var(--fr-spacing-1);
+    color: var(--fr-color-text);
+  }
+}

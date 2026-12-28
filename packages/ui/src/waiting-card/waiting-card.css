@@ -1,0 +1,144 @@
+/* GENERATED from waiting-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-waiting-card-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-frame {
+    width: 100%;
+    max-width: var(--fr-spacing-dialog);
+    border-radius: var(--fr-radius-group);
+    border-width: 1px;
+    border-color: var(--fr-color-card-waiting-edge);
+    background-color: var(--fr-color-held);
+    box-shadow: var(--fr-shadow-card-waiting);
+  }
+  .ui-waiting-card-frame:where(.ui-waiting-card-frame--now-sending) {
+    opacity: var(--fr-opacity-in-flight);
+  }
+  .ui-waiting-card-frame:where(.ui-waiting-card-frame--now-editing) {
+    box-shadow: 0 0 0 2px var(--fr-color-pane), 0 0 0 4px var(--accent-border, #5f522c);
+  }
+  .ui-waiting-card-top {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-top {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .ui-waiting-card-says {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-says {
+    flex: 1 1 0%;
+    flex-direction: row;
+    gap: var(--fr-spacing-2_5);
+    padding-block: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-3_5);
+  }
+  .ui-waiting-card-says:where(.ui-waiting-card-says--holds-striped) {
+    padding-left: var(--fr-spacing-6);
+  }
+  .ui-waiting-card-words {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-words {
+    flex: 1 1 0%;
+  }
+  .ui-waiting-card-options {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-options {
+    margin-top: var(--fr-spacing-1_5);
+    gap: var(--fr-spacing-1);
+  }
+  .ui-waiting-card-option {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-option {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-waiting-card-option-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-option-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text);
+  }
+  .ui-waiting-card-buttons {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-buttons {
+    flex-direction: row;
+    gap: var(--fr-spacing-1);
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+  }
+  .ui-waiting-card-foot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-foot {
+    padding-bottom: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+  }
+  .ui-waiting-card-warn {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-warn {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2_5);
+    padding-top: var(--fr-spacing-2_5);
+    border-top-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-waiting-card-warn-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-waiting-card-warn-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-warn);
+  }
+}

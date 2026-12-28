@@ -23,6 +23,7 @@ import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
+import { PictureMark } from "@repo/ui/phone/picture-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "@repo/ui/phone/toast";
 
@@ -370,15 +371,6 @@ function fit(width: number, height: number) {
   };
 }
 
-/** The "GIF" mark on a still GIF's corner, while it isn't playing. */
-export function GifBadge({ testID }: { testID: string }) {
-  return (
-    <View testID={testID} pointerEvents="none" style={styles.badge}>
-      <Text style={styles.badgeText}>{MESSAGE_WORDS.gifBadge}</Text>
-    </View>
-  );
-}
-
 /** A still GIF's tap, for the row to offer a screen reader. */
 export type GifControl = { playing: boolean; toggle: () => void };
 
@@ -439,7 +431,9 @@ export function MessageGifTile({
         autoplay={playing}
         accessible={false}
       />
-      {still && !played ? <GifBadge testID="message-gif-still" /> : null}
+      {still && !played ? (
+        <PictureMark says="kind" words={MESSAGE_WORDS.gifBadge} />
+      ) : null}
     </Pressable>
   );
 }
@@ -475,16 +469,4 @@ const styles = StyleSheet.create({
   // On a 5% fill, near enough the wash: the conversation's quiet ink (#6909).
   fileSize: { ...text("small"), color: CONVERSATION_QUIET_INK },
   failed: { ...text("meta"), color: color.bad, marginTop: space[1] },
-  badge: {
-    position: "absolute",
-    left: space[1.5],
-    bottom: space[1.5],
-    paddingHorizontal: space[1.5],
-    paddingVertical: space[0.5],
-    borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.lineStrong,
-    backgroundColor: color.float,
-  },
-  badgeText: { ...text("caption"), color: color.text },
 });

@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import type {
   ComposerBoxPart,
   ComposerModel,
 } from "@repo/chat-core/composer-model";
-import { color, composerAnatomy, size, space, text } from "@repo/theme/phone";
 import { DropFoot } from "../ui/drop-foot";
-import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
+import { HeldLine, type HeldLineProps } from "@repo/ui/phone/held-line";
 
 /**
  * The composer's box: the phone's bar, holding the words (`DropFoot`). The
@@ -58,27 +57,17 @@ export function ComposerBox({
   );
 }
 
-/** What stands in the well where nothing can be written: a symbol and why. */
+/** What stands in the well where nothing can be written, and why. */
 function InPlaceOfWords({
-  symbol,
-  label,
-  children,
-}: {
-  symbol: SymbolName;
-  label?: string;
-  children: ReactNode;
-}) {
+  over,
+  ...why
+}: { over?: ReactNode } & HeldLineProps) {
   return (
-    <View
-      accessible
-      accessibilityRole="text"
-      accessibilityLabel={label}
-      style={styles.why}
-      testID="composer-why"
-    >
-      <Symbol name={symbol} size="small" tint={color.textMuted} />
-      {children}
-    </View>
+    <DropFoot over={over}>
+      <View style={styles.why} testID="composer-why">
+        <HeldLine {...why} />
+      </View>
+    </DropFoot>
   );
 }
 
@@ -95,20 +84,13 @@ export function ComposerRefusal({
   line: string;
   over?: ReactNode;
 }) {
-  return (
-    <DropFoot over={over}>
-      <InPlaceOfWords symbol="lock">
-        <Text style={styles.words}>{line}</Text>
-      </InPlaceOfWords>
-    </DropFoot>
-  );
+  return <InPlaceOfWords line={line} over={over} />;
 }
 
 /**
  * The foot while the member is timed out or muted where they are (#8299,
  * `composerHold`): what holds it and how long is left, and no plus or Send.
  * The draft stays with the screen, so it is back in the box when this goes.
- * Web's is `ComposerHeld` in its `composer-held.tsx`.
  */
 export function ComposerHeld({
   hold,
@@ -117,36 +99,7 @@ export function ComposerHeld({
   hold: ComposerHold;
   over?: ReactNode;
 }) {
-  return (
-    <DropFoot over={over}>
-      <InPlaceOfWords
-        symbol={hold.kind === "timeout" ? "time" : "mute"}
-        label={hold.label}
-      >
-        <Text style={styles.words}>{hold.title}</Text>
-        {hold.detail ? <Text style={styles.left}>{hold.detail}</Text> : null}
-      </InPlaceOfWords>
-    </DropFoot>
-  );
+  return <InPlaceOfWords hold={hold} over={over} />;
 }
 
-const styles = StyleSheet.create({
-  why: {
-    flex: 1,
-    minHeight: size.control,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-  },
-  words: {
-    ...text("body"),
-    color: color.textMuted,
-    flex: 1,
-    paddingVertical: composerAnatomy.fieldPad,
-  },
-  left: {
-    ...text("body"),
-    color: color.textMuted,
-    fontVariant: ["tabular-nums"],
-  },
-});
+const styles = StyleSheet.create({ why: { flex: 1 } });

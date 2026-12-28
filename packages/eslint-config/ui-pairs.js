@@ -39,23 +39,16 @@ export const UI_PAIRS = [
       shells: [
         "apps/web/frapp/chat/composer.tsx",
         "apps/web/frapp/chat/composer-plus.tsx",
-        "apps/web/frapp/chat/composer-uploads.tsx",
-        "apps/web/frapp/chat/composer-gif.tsx",
-        "apps/web/frapp/chat/composer-quote.tsx",
       ],
       contract: "apps/web/frapp/chat/composer-files.spec.tsx",
     },
     phone: {
       shells: [
         "apps/mobile/frapp/chat/composer.tsx",
-        "apps/mobile/frapp/chat/composer-box.tsx",
         "apps/mobile/frapp/chat/composer-strips.tsx",
         "apps/mobile/frapp/chat/composer-tools.tsx",
         "apps/mobile/frapp/ui/drop-foot.tsx",
         "apps/mobile/frapp/ui/drop-words.tsx",
-        "apps/mobile/frapp/chat/composer-uploads.tsx",
-        "apps/mobile/frapp/chat/composer-gif.tsx",
-        "apps/mobile/frapp/chat/composer-quote.tsx",
       ],
       contract: "apps/mobile/frapp/chat/composer.spec.tsx",
     },

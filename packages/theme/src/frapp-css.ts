@@ -300,11 +300,6 @@ export function frappThemeVars(): readonly (readonly [
           "fieldMax",
           "rowGap",
           "lines",
-          "quoteX",
-          "quoteY",
-          "uploadTile",
-          "uploadGap",
-          "uploadRing",
         ] as const
       ).map(
         (key) =>

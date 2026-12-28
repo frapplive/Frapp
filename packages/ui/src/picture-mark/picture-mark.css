@@ -1,0 +1,49 @@
+/* GENERATED from picture-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-picture-mark-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-picture-mark-frame {
+    position: absolute;
+    bottom: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+    background-color: var(--fr-color-float);
+  }
+  .ui-picture-mark-frame:where(.ui-picture-mark-frame--says-kind) {
+    left: var(--fr-spacing-1_5);
+    padding-block: var(--fr-spacing-0_5);
+    border-radius: var(--fr-radius-control);
+    border-width: 1px;
+    border-color: var(--fr-color-line-strong);
+  }
+  .ui-picture-mark-frame:where(.ui-picture-mark-frame--says-length) {
+    right: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-chip);
+  }
+  .ui-picture-mark-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-picture-mark-words {
+    color: var(--fr-color-text);
+  }
+  .ui-picture-mark-words:where(.ui-picture-mark-words--says-kind) {
+    font-size: var(--fr-text-caption);
+    line-height: var(--fr-text-caption--line-height);
+    letter-spacing: var(--fr-text-caption--letter-spacing);
+    font-weight: var(--fr-text-caption--font-weight);
+  }
+  .ui-picture-mark-words:where(.ui-picture-mark-words--says-length) {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+  }
+}

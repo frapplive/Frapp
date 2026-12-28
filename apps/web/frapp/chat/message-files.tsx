@@ -10,7 +10,7 @@ import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PlayMark } from "../ui/play-mark";
-import { VideoLength } from "../ui/video-length";
+import { PictureMark } from "@repo/ui/web/picture-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import {
   FILE_ROW_ATTRIBUTE,
@@ -196,7 +196,7 @@ function Photo({
         />
       ) : null}
       {video ? <PlayMark /> : null}
-      <VideoLength length={length} />
+      {length ? <PictureMark says="length" words={length} /> : null}
     </button>
   );
 }
