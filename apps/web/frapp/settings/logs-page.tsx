@@ -5,7 +5,8 @@ import {
   useChapterLogsSettings,
 } from "@repo/hooks/chapter-logs-settings";
 import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
+import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Button } from "@repo/ui/web/button";
 import { FilterButton } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";

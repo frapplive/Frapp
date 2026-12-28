@@ -261,6 +261,8 @@ it("no phone drawing reads a look with the chapter's color through phoneLook", (
   expect(inChapterColor).not.toEqual([]);
   for (const path of inChapterColor) {
     const drawing = sources[path.replace(/look\.ts$/, "phone.tsx")];
+    // The month grid is web's alone: the phone opens its own calendar.
+    if (drawing === undefined) continue;
     expect(drawing, path).toContain("chapterLook(");
     expect(drawing, path).not.toContain("phoneLook(");
   }

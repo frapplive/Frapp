@@ -59,7 +59,7 @@ import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { tellAs } from "@repo/ui/phone/toast";
 
 const tell = tellAs("chapters-screen: line");

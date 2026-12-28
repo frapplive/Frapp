@@ -3,34 +3,15 @@ import {
   clearFilters,
   filterValueLabel,
   filtersOn,
-  type FilterRow,
 } from "@repo/hooks/filter-rows";
 import { CONTROL_WORDS } from "@repo/validation";
-import { PickerList } from "@repo/ui/phone/picker";
-import { Group } from "@repo/ui/phone/group";
-import { Row } from "@repo/ui/phone/row";
-import { Sheet } from "@repo/ui/phone/sheet";
+import { PickerList } from "../picker/picker.phone";
+import { Group } from "../group/group.phone";
+import { Row } from "../row/row.phone";
+import { Sheet } from "../sheet/sheet.phone";
+import { filterPicks, type PageFilter } from "./filters.model";
 
-/** A page's or a list's filters. */
-export type PageFilter = {
-  /** In order, a sort among them (`isSort`). */
-  rows: readonly FilterRow[];
-  /** How many the list now holds, beside the way out: "12 of 41". */
-  fact?: string;
-};
-
-/** A row that is picked: a filter, or one end of a range. */
-type Pick = { row: FilterRow; label: string };
-
-/** Each filter as a row; a range (`ends`) as its From and its To. */
-const picksOf = (rows: readonly FilterRow[]): Pick[] =>
-  rows.flatMap(
-    (row) =>
-      row.ends?.map((end) => ({
-        row: end,
-        label: `${row.label}, ${end.label.toLowerCase()}`,
-      })) ?? [{ row, label: row.label }],
-  );
+export type { PageFilter } from "./filters.model";
 
 /**
  * The filters, where web opens a popover: a row for each with what it is set
@@ -48,7 +29,7 @@ export function FilterSheet({
   onClose: () => void;
 }) {
   const [picking, setPicking] = useState<string | null>(null);
-  const picks = picksOf(filter.rows);
+  const picks = filter.rows.flatMap(filterPicks);
   const lone = picks.length === 1;
   const picked = lone ? picks[0] : picks.find(({ row }) => row.key === picking);
   const back = () => setPicking(null);

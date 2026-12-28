@@ -2,7 +2,7 @@ import { useState } from "react";
 import { filtersOn } from "@repo/hooks/filter-rows";
 import { CONTROL_WORDS, filterButtonLabel } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
-import { FilterSheet, type PageFilter } from "./filter-sheet";
+import { FilterSheet, type PageFilter } from "@repo/ui/phone/filters";
 
 /**
  * The Filter button in a row of controls inside a page (#8315): a page's own

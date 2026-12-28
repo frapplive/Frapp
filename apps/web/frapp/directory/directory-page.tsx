@@ -43,7 +43,8 @@ import {
   useSettleHere,
 } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
+import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField } from "@repo/ui/web/field";
@@ -56,7 +57,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "@repo/ui/web/picker";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { ViewSwitch } from "../ui/segments";
+import { ViewSwitch } from "@repo/ui/web/segments";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { DirectoryBars } from "./directory-bars";

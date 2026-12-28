@@ -51,7 +51,7 @@ export function startOfMonth(date: Date): Date {
  *
  * Mobile's Events calendar draws it (#3792), leaving off any week at the
  * end with no day of the month (#4987), and so does web's date field
- * month (`apps/web/components/ui/date-field.tsx`, #3937), and the new
+ * month (`Month` in `packages/ui`, #3937), and the new
  * Calendar's Month on both apps (`calendarMonth` in `@repo/hooks`, #7003).
  * Built by
  * calendar date rather than by adding 24 hours, which a DST change would knock

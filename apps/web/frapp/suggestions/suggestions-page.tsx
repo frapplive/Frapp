@@ -31,7 +31,7 @@ import { PaneHeaderFoldContext } from "@repo/ui/web/pane-fold";
 import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
 import { NewButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
-import { ViewSwitch } from "../ui/segments";
+import { ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
@@ -213,19 +213,20 @@ function Board({
           // Four views, for Frapp's team, are wider than a phone's window.
           value={tight && views.length > 3 ? "narrow" : "wide"}
         >
-          <ViewSwitch
-            label={WORDS.title}
-            none={WORDS.allViews}
-            track="Suggestion views"
-            views={views}
-            // A search is over all of them, so none is held; one pressed ends it.
-            value={typed.trim() ? null : view}
-            onChange={(next) => {
-              onType("");
-              replaceAddress({ [PARAMS.view]: next });
-            }}
-            className="fr:shrink-0 fr:self-start"
-          />
+          <div className="fr:flex fr:shrink-0 fr:self-start">
+            <ViewSwitch
+              label={WORDS.title}
+              none={WORDS.allViews}
+              track="Suggestion views"
+              views={views}
+              // A search is over all of them, so none is held; one pressed ends it.
+              value={typed.trim() ? null : view}
+              onChange={(next) => {
+                onType("");
+                replaceAddress({ [PARAMS.view]: next });
+              }}
+            />
+          </div>
         </PaneHeaderFoldContext>
         <div className={tight ? undefined : "fr:w-sidebar"}>
           <SearchField

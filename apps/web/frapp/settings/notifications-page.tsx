@@ -47,7 +47,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonControl, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { TimeField } from "../ui/time-field";
+import { TimeField } from "@repo/ui/web/time-field";
 import { clearFailure, errorToast } from "@repo/ui/web/toast";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 

@@ -1,3 +1,10 @@
+import { filtersOn } from "@repo/hooks/filter-rows";
+import { size, space } from "@repo/theme/phone";
+import {
+  CONTROL_WORDS,
+  filterButtonLabel,
+  filtersOn as filtersOnWords,
+} from "@repo/validation";
 import { type ReactNode, type Ref, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
@@ -6,21 +13,20 @@ import {
   Text,
   View,
 } from "react-native";
-import { filtersOn } from "@repo/hooks/filter-rows";
-import {
-  CONTROL_WORDS,
-  filterButtonLabel,
-  filtersOn as filtersOnWords,
-} from "@repo/validation";
-import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
-import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
-import { FilterSheet, type PageFilter } from "./filter-sheet";
-import { PickerList, type PickerOption } from "@repo/ui/phone/picker";
-import { emojiText } from "@repo/ui/phone/emoji";
-import { pressTag } from "@repo/ui/phone/press-name";
-import { useAccent } from "@repo/ui/phone/around";
-import { SkeletonLine } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { AtInset } from "../edge/edge.phone";
+import { emojiText } from "../emoji/emoji.phone";
+import { FilterSheet, type PageFilter } from "../filters/filters.phone";
+import { chapterLook, colorsOf } from "../look/phone";
+import { MenuLine, menuRow, OptionBody } from "../menu-row/menu-row.phone";
+import { PickerList, type PickerOption } from "../picker/picker.phone";
+import { type Box, openBeside, Popover } from "../popover/popover.phone";
+import { pressTag } from "../press-name/press-name.phone";
+import { SkeletonLine } from "../skeleton/skeleton.phone";
+import { Symbol } from "../symbol/symbol.phone";
+import { viewWordLook } from "./view-word.look";
+import { type ShownWordSaid, shownWordSays } from "./view-word.model";
+
+const useLook = chapterLook(viewWordLook);
 
 /**
  * One of a page's views: how many are in it, whether they wait on someone
@@ -32,85 +38,73 @@ export type ViewOption<T extends string> = Pick<
   "value" | "label" | "count" | "countTone" | "detail"
 >;
 
-type ViewWordProps<T extends string> = {
-  /** Fewer than two and there is nothing to pick: only the filter is left. */
-  views?: readonly ViewOption<T>[];
-  value?: T;
-  onChange?: (value: T) => void;
-  /** The one already shown, picked again. */
-  onAgain?: () => void;
-  /** What the views are of, for a screen reader: "Calendar views". */
-  label: string;
-  /** Its recorded name when the label is built at runtime (`press-name`). */
-  track?: string;
-  /** The page's filters, the last row of the same list. */
-  filter?: PageFilter;
-};
-
 /**
  * What is showing, as a word with a chevron: `ViewWord`'s own, and the word of
- * a list whose choices are a menu (Chat's channels). `lit` is the chapter's
- * color, while a filter narrows it. On colored card (Calendar's month) it is
- * `ink`, and a filter is a symbol before it.
+ * a list whose choices are a menu (Chat's channels). On a band of colored card
+ * (Calendar's month) a filter is a symbol before it, since the word keeps the
+ * card's ink.
  */
 export function ShownWord({
   ref,
   words,
   lit = false,
-  ink,
+  onBand = false,
   waits = false,
   label,
+  says = shownWordSays({ label, words }),
   track,
   open,
   onPress,
-}: {
+}: ShownWordSaid & {
   ref: Ref<View>;
-  words: string;
-  lit?: boolean;
-  ink?: string;
-  /** A dot: another view has something waiting on someone. */
+  onBand?: boolean;
+  /** Another view has something waiting on someone: a dot. */
   waits?: boolean;
-  label: string;
-  track: string;
+  /** What a screen reader hears, when it is more than that. */
+  says?: string;
   /** Its list is open. */
   open: boolean;
   onPress: (event: GestureResponderEvent) => void;
 }) {
-  const accent = useAccent();
+  const ui = useLook();
+  const picks = {
+    filtered: lit ? "on" : undefined,
+    on: onBand ? "band" : undefined,
+  } as const;
+  const at = (pressed: boolean) =>
+    ui("word", {
+      ...picks,
+      press: pressed ? "word" : undefined,
+      open: open ? "word" : undefined,
+    });
+  const { color: ink } = colorsOf(at(false));
+  const said = ui("words");
+  const chevron = ui("chevron", picks);
   return (
     <View
       ref={ref}
       collapsable={false}
-      style={[styles.anchor, ink !== undefined && styles.onBand]}
+      style={[styles.anchor, onBand && styles.onBand]}
     >
       <Pressable
-        testID="view-word"
+        testID={at(false).testID}
         {...pressTag(track)}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={says}
         accessibilityState={{ expanded: open }}
         onPress={onPress}
-        style={({ pressed }) => [
-          styles.word,
-          (pressed || open) && styles.pressed,
-        ]}
+        style={({ pressed }) => [at(pressed).style, styles.touch]}
       >
-        {ink && lit ? <Symbol name="filter" size="small" tint={ink} /> : null}
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.words,
-            ink ? { color: ink } : lit && { color: accent.text },
-          ]}
-        >
+        {onBand && lit ? (
+          <Symbol name="filter" size="small" tint={ink} />
+        ) : null}
+        <Text {...said} numberOfLines={1} style={[said.style, { color: ink }]}>
           {emojiText(words, "body")}
         </Text>
-        <Symbol
-          name="expand"
-          size="small"
-          tint={ink ?? (lit ? accent.text : color.textMuted)}
-        />
-        {waits ? <View style={styles.waits} /> : null}
+        <View {...chevron}>
+          <Symbol name="expand" size="small" tint={colorsOf(chevron).color} />
+        </View>
+        {waits ? <View {...ui("waits")} /> : null}
       </Pressable>
     </View>
   );
@@ -135,9 +129,21 @@ export function ViewWord<T extends string>({
   label,
   track,
   filter,
-}: ViewWordProps<T>) {
+}: {
+  /** Fewer than two and there is nothing to pick: only the filter is left. */
+  views?: readonly ViewOption<T>[];
+  value?: T;
+  onChange?: (value: T) => void;
+  /** The one already shown, picked again. */
+  onAgain?: () => void;
+  /** What the views are of, for a screen reader: "Calendar views". */
+  label: string;
+  /** Its recorded name when the label is built at runtime (`press-name`). */
+  track?: string;
+  /** The page's filters, the last row of the same list. */
+  filter?: PageFilter;
+}) {
   const word = useRef<View>(null);
-  const accent = useAccent();
   const [at, setAt] = useState<Box | null>(null);
   const [filtering, setFiltering] = useState(false);
   const picks = views.length > 1;
@@ -160,7 +166,8 @@ export function ViewWord<T extends string>({
         words={words.join(" · ")}
         lit={on > 0}
         waits={waits !== undefined}
-        label={[
+        label={label}
+        says={[
           picks ? label : null,
           ...words,
           waits ? `${waits.label} ${waits.count}` : null,
@@ -185,24 +192,25 @@ export function ViewWord<T extends string>({
           }}
         />
         {filter ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={filterButtonLabel(on)}
-            {...pressTag("Filter")}
-            onPress={() => {
-              close();
-              openFilter();
-            }}
-            style={({ pressed }) => [styles.filter, pressed && styles.held]}
-          >
-            <Text style={styles.filterWords}>{CONTROL_WORDS.filter}</Text>
-            {on > 0 ? (
-              <Text style={[styles.filterCount, { color: accent.text }]}>
-                {on}
-              </Text>
-            ) : null}
-            <Symbol name="filter" size="small" tint={color.textMuted} />
-          </Pressable>
+          <>
+            <MenuLine />
+            <Pressable
+              {...menuRow()}
+              {...pressTag("Filter")}
+              accessibilityRole="button"
+              accessibilityLabel={filterButtonLabel(on)}
+              onPress={() => {
+                close();
+                openFilter();
+              }}
+            >
+              <OptionBody
+                label={CONTROL_WORDS.filter}
+                count={on > 0 ? on : undefined}
+                end="filter"
+              />
+            </Pressable>
+          </>
         ) : null}
       </Popover>
       {filter ? (
@@ -219,7 +227,7 @@ export function ViewWord<T extends string>({
 /** Its place, held, while what a page's views are is still on its way. */
 export function ViewWordComing() {
   return (
-    <View style={[styles.word, styles.coming]}>
+    <View style={[styles.touch, styles.coming]}>
       <SkeletonLine width="short" />
     </View>
   );
@@ -245,7 +253,7 @@ export function ViewSections<T extends string>({
   const shown = sections.find((section) => section.value === value);
   return (
     <View style={styles.sections}>
-      <View style={styles.inset}>
+      <AtInset>
         <ViewWord
           label={label}
           track={track}
@@ -253,7 +261,7 @@ export function ViewSections<T extends string>({
           value={value}
           onChange={onChange}
         />
-      </View>
+      </AtInset>
       {shown?.content}
     </View>
   );
@@ -264,37 +272,7 @@ const styles = StyleSheet.create({
   anchor: { alignSelf: "flex-start", maxWidth: "100%" },
   // On a band it is level with the month.
   onBand: { alignSelf: "center" },
-  word: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1],
-    minHeight: size.touch,
-  },
-  pressed: { opacity: opacity.pressed },
-  words: { flexShrink: 1, ...text("body", "semibold"), color: color.text },
-  waits: {
-    width: size.dot,
-    height: size.dot,
-    borderRadius: radius.full,
-    backgroundColor: color.warn,
-  },
-  coming: { width: "40%" },
-  filter: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    minHeight: size.controlLarge,
-    marginTop: space[1],
-    paddingHorizontal: space[3.5],
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
-  },
-  held: { backgroundColor: color.fillHover },
-  filterWords: { flex: 1, ...text("bodyLarge", "medium"), color: color.text },
-  filterCount: {
-    ...text("bodyLarge", "semibold"),
-    fontVariant: ["tabular-nums"],
-  },
+  touch: { minHeight: size.touch },
+  coming: { width: "40%", justifyContent: "center" },
   sections: { gap: space[2] },
-  inset: { paddingHorizontal: size.screenInset },
 });

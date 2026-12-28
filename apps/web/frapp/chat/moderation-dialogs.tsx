@@ -28,7 +28,7 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field } from "@repo/ui/web/field";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
 
 const TOASTS: ModerationToasts = {

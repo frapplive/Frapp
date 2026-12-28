@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { anyFilterRow, type FilterRow } from "@repo/hooks/filter-rows";
-import { ActiveFilterChips, FilterRowsBody } from "./active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
+import { FilterRowsBody } from "@repo/ui/web/filters";
 
 afterEach(cleanup);
 

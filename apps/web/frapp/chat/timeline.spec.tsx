@@ -30,7 +30,7 @@ import {
 } from "@repo/validation";
 import type { ConversationChecks } from "./conversation-checks";
 import type { RowKit } from "./message-row";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { Timeline } from "./timeline";
 
 /**
@@ -51,7 +51,7 @@ vi.mock("../ask/ask-in-channel", () => ({
   ),
 }));
 // jsdom has no layout: the open's landing scrolls the list with this.
-vi.mock("../ui/scroll-within", () => ({ scrollWithin: vi.fn() }));
+vi.mock("@repo/ui/web/scroll-within", () => ({ scrollWithin: vi.fn() }));
 
 const VIEWER = "viewer-1";
 

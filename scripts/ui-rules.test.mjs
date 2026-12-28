@@ -973,24 +973,9 @@ test("web new tree: controls side by side in a row share one height (#8315)", as
   );
 });
 
-test("new tree: a file held back for #6911 is excused from its one rule only", async () => {
+test("new tree: a file excused from one rule keeps the others", async () => {
   // Each excused file keeps every other new-tree rule, the token rules first.
   const RAW = 'export const s = { color: "#0b0a0d" };';
-  assert.ok(
-    has(await fenceHits("web", "frapp/ui/date-field.tsx", RAW), COLOUR),
-    "web's date field lost the token rules",
-  );
-  assert.ok(
-    has(
-      await fenceHits(
-        "web",
-        "frapp/ui/date-field.tsx",
-        "export const A = () => <M sideOffset={6} />;",
-      ),
-      NUMBER_PROP,
-    ),
-  );
-  await expectNone("web", "frapp/ui/date-field.tsx", [div("fr:size-4.5")]);
   assert.ok(
     has(await fenceHits("mobile", "frapp/dev/glass-test.tsx", RAW), COLOUR),
     "mobile frapp/dev/glass-test.tsx lost the token rules",

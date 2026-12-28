@@ -63,7 +63,7 @@ import { AttendanceMarking } from "./take-attendance";
 import { useMinutesStartButton } from "./minutes-start";
 import { StartNow } from "./start-now";
 import { useMinutesMenu } from "../minutes/minutes-menu";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { EventPeople } from "./event-people";
 import { eventFullPagePath, loneEntry, useEventMenu } from "./event-menu";
 import { IconButton } from "@repo/ui/web/icon-button";

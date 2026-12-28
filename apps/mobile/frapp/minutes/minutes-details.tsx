@@ -11,10 +11,11 @@ import {
   STANDARDS_MEETING_NOTE,
 } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
-import { DateField, TimeField } from "../ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
+import { TimeField } from "@repo/ui/phone/time-field";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { TextField } from "@repo/ui/phone/field";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/phone/segments";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { tellAs } from "@repo/ui/phone/toast";
 

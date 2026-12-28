@@ -41,7 +41,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "@repo/ui/web/picker";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { MoreSentinel } from "../ui/more-sentinel";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
@@ -256,13 +256,14 @@ export function AddPhotosPane({
         <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
           {PHOTOS_COPY.addPhotos}
         </p>
-        <Choice
-          label={PHOTOS_COPY.addPhotos}
-          options={SOURCES}
-          value={source}
-          onChange={setSource}
-          className="fr:self-start"
-        />
+        <div className="fr:flex fr:self-start">
+          <Choice
+            label={PHOTOS_COPY.addPhotos}
+            options={SOURCES}
+            value={source}
+            onChange={setSource}
+          />
+        </div>
         <div
           className={cn(busy && "fr:pointer-events-none fr:opacity-disabled")}
         >

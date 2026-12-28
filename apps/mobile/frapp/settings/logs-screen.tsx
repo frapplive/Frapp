@@ -5,7 +5,7 @@ import {
 } from "@repo/hooks/chapter-logs-settings";
 import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
 import { space } from "@repo/theme/phone";
-import { ActiveFilterChips } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/phone/active-filter-chips";
 import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
@@ -17,7 +17,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { settingTestId } from "@repo/hooks/settings-search";
 
 /**

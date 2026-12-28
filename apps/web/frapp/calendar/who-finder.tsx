@@ -15,7 +15,7 @@ import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
 import { MenuRowBody, menuRowClass } from "@repo/ui/web/menu-row";
 import { Popover } from "@repo/ui/web/popover";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 
 /**

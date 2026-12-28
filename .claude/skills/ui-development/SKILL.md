@@ -93,19 +93,19 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 
 | Job                          | Web (`apps/web/frapp/ui/`)                                        | Phone (`apps/mobile/frapp/ui/`)                                  |
 | ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `view-word.tsx` `ViewWord` for its views and filters; the main action and search: `screen.tsx` `Screen`'s `bar`; Back: `Screen` draws it |
+| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `@repo/ui` `ViewWord` for its views and filters; the main action and search: `screen.tsx` `Screen`'s `bar`; Back: `Screen` draws it |
 | A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `@repo/ui` `Sheet` |
 | Row and action menu          | `@repo/ui` `Menu`, `MoreMenu`, `ContextMenu`                      | `@repo/ui` `Menu`, `MoreMenu`, `LongPress`                       |
 | A pick from options          | `@repo/ui` `Picker`; a list of another kind, `OptionList`         | `@repo/ui` `Picker`, `PickerList`                                |
-| Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
+| Date and time                | `@repo/ui` `DateField`, `TimeField`                               | `@repo/ui` `DateField`, `TimeField`                              |
 | Grouped list                 | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`          | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`         |
 | Loading, error, a plain line | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                   | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                  |
 | Nothing here yet, nothing found | `@repo/ui` `EmptyPlace`, `NothingFound`                        | `@repo/ui` `EmptyPlace`, `NothingFound`                          |
 | A failed action              | `@repo/ui` `useFailureToast`, `errorToast`                        | `@repo/ui` `useFailureToast`, `errorToast`                       |
 | A question or a destructive confirm | `@repo/ui` `Dialog`                                        | `@repo/ui` `Dialog`                                              |
 | Unsaved work                 | `@repo/ui` `useUnsavedGuard`                                      | `@repo/ui` `useUnsavedGuard`; `Sheet`'s `changed`                |
-| A page's views, a short pick | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                     | `view-word.tsx` `ViewWord`, `ViewSections`; `segments.tsx` `Choice` |
-| Filtering a list             | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`    | `ViewWord`'s `filter` + `active-filter-chips.tsx` `ActiveFilterChips` |
+| A page's views, a short pick | `@repo/ui` `ViewSwitch`, `Choice`, `Tabs`                         | `@repo/ui` `ViewWord`, `ViewSections`, `Choice`                  |
+| Filtering a list             | `FilterButton` + `@repo/ui` `ActiveFilterChips`                   | `ViewWord`'s `filter` + `@repo/ui` `ActiveFilterChips`           |
 
 Where frontend code lives and the conventions that aren't obvious from reading it. For realtime subscriptions, connection
 state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SKILL.md).

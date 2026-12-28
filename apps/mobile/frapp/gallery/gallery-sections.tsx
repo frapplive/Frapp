@@ -101,14 +101,15 @@ import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Checkbox, Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
-import { DateField, TimeField } from "../ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
+import { TimeField } from "@repo/ui/phone/time-field";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { FaceStack } from "@repo/ui/phone/face-stack";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { FilterButton } from "../ui/filter-button";
-import type { PageFilter } from "../ui/filter-sheet";
+import type { PageFilter } from "@repo/ui/phone/filters";
 import { Glass, type GlassMode } from "@repo/ui/phone/glass";
 import { Bar, type BarPlace } from "@repo/ui/phone/bar";
 import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
@@ -138,7 +139,7 @@ import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/phone/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
@@ -163,8 +164,8 @@ import { StatusSymbol, WordMark } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "@repo/ui/phone/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
-import { ViewSections } from "../ui/view-word";
-import { ViewWord } from "../ui/view-word";
+import { ViewSections } from "@repo/ui/phone/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import {
   Line,
   Note,

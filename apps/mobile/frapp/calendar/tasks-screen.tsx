@@ -21,7 +21,7 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { TaskMenuHost } from "../tasks/task-menu";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { TasksView } from "./tasks-view";
 
 /**

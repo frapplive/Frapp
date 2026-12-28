@@ -44,7 +44,7 @@ import { MoreMenu } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { ReasonDialog } from "../tasks/task-dialogs";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";

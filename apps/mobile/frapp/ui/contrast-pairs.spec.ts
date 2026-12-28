@@ -12,8 +12,9 @@ import { CONVERSATION_ON_WASH_FILES, ON_GLASS_FILES } from "./on-wash";
 /**
  * #6679: the phone's text over the wash and over glass clears 4.5:1,
  * measured with the same compositing as web's list (`@repo/color`). The
- * second half keeps the list from going stale: every `color.text*` a
- * `frapp/ui` component names is measured here or exempt with its reason.
+ * second half keeps the list from going stale: every `text*` color a
+ * `frapp/ui` component or a shared look (`packages/ui`) names is measured here
+ * or exempt with its reason.
  */
 const label = (pair: PhoneContrastPair) =>
   `${pair.what}: ${pair.textToken} on ${pair.on}`;
@@ -56,8 +57,18 @@ function sources(dir: string): string[] {
   });
 }
 
+const SHARED = path.join(__dirname, "../../../../packages/ui/src");
+
 function textColoursUsed(): Map<string, string> {
   const used = new Map<string, string>();
+  for (const file of sources(SHARED)) {
+    if (!file.endsWith(".look.ts")) continue;
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/color: "(text[A-Za-z]*)"/g)) {
+      const name = match[1] ?? "";
+      if (!used.has(name)) used.set(name, path.basename(file));
+    }
+  }
   for (const file of sources(__dirname)) {
     const source = readFileSync(file, "utf8");
     for (const match of source.matchAll(/\bcolor\.(text[A-Za-z]*)\b/g)) {

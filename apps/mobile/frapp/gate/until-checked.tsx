@@ -11,7 +11,7 @@ import { ProfileBars } from "../profile/profile-bars";
 import { ResourcesBars } from "../resources/resources-bars";
 import { LoadingScreen } from "../shell/loading-screen";
 import { RecordBars } from "../ui/record-bars";
-import { ViewWordComing } from "../ui/view-word";
+import { ViewWordComing } from "@repo/ui/phone/view-word";
 
 /**
  * The routes that draw themselves from what the phone kept while the access

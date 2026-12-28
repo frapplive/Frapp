@@ -46,7 +46,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { ViewWord, ViewWordComing } from "../ui/view-word";
+import { ViewWord, ViewWordComing } from "@repo/ui/phone/view-word";
 import {
   useGiveRoleBar,
   useGiveRoleMode,

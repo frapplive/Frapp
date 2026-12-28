@@ -37,7 +37,7 @@ import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { tellAs } from "@repo/ui/phone/toast";
 import { useLogHoursSheet } from "./log-hours-sheet";
 import { useEntryActions } from "./service-entry-screen";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { RecordPage } from "./record-page";
 import { StudyList } from "./study-list";
 

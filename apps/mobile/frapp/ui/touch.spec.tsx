@@ -24,7 +24,7 @@ import { PickerPill } from "@repo/ui/phone/picker-pill";
 import { FrappUi } from "@/frapp/ui/provider";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Choice } from "@/frapp/ui/segments";
+import { Choice } from "@repo/ui/phone/segments";
 import { touchReach } from "@repo/ui/phone/touch";
 import { flatStyle } from "@/test/flat-style";
 

@@ -48,7 +48,7 @@ const emoji = [
 
 const NATIVE_DATE_TIME = "/^(date|time|datetime-local|month|week)$/";
 const NATIVE_DATE_TIME_MESSAGE =
-  "No native date or time input on web (owner rulings 2026-11-12, 11-16, 11-19). Use DateField and TimeField from the kit (frapp/ui/date-field.tsx, frapp/ui/time-field.tsx).";
+  "No native date or time input on web (owner rulings 2026-11-12, 11-16, 11-19). Use DateField and TimeField from the kit (@repo/ui/web/date-field, @repo/ui/web/time-field).";
 
 const BROWSER_DIALOG_MESSAGE =
   "No browser confirm/alert/prompt. Use the Dialog from @repo/ui for a destructive step, and keep a form's draft (useUnsavedGuard) instead of asking (owner rulings 2026-11-06, 2026-11-13).";
@@ -620,7 +620,7 @@ const newTreeWebRules = {
     {
       selector:
         "CallExpression > MemberExpression.callee[property.name='scrollIntoView']",
-      message: `Scroll a row with scrollWithin from frapp/ui/scroll-within.ts in the new tree ${FENCE}: scrollIntoView also scrolls the window frame and the panes around the list, and the whole app shifts.`,
+      message: `Scroll a row with scrollWithin from @repo/ui/web/scroll-within in the new tree ${FENCE}: scrollIntoView also scrolls the window frame and the panes around the list, and the whole app shifts.`,
     },
   ],
   // One symbol per meaning, the same on web and the phone (Paul,

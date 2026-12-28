@@ -6,7 +6,7 @@ import { Face } from "@repo/ui/web/face";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { ViewSwitch } from "../ui/segments";
+import { ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { GALLERY_DEFAULT_SECTIONS } from "./gallery-defaults";
 import { GALLERY_FIELD_SECTIONS } from "./gallery-fields";

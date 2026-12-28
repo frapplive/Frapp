@@ -13,7 +13,7 @@ import { Field } from "@repo/ui/web/field";
 import { NumberField } from "@repo/ui/web/number-field";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { Switch } from "@repo/ui/web/switch";
 import {
   TypesListView,
