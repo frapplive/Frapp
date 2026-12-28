@@ -169,25 +169,6 @@ describe("decorateThread — runs", () => {
     ).toEqual([true, false]);
   });
 
-  it("keeps a flagged audit line in its stack", () => {
-    // The client offers no flag on an audit line, but the server accepts one.
-    const audit = (minute: number, flag: string | null = null) =>
-      visible(
-        msg({
-          sender_id: "system",
-          kind: "system_audit",
-          payload: { action: "chapter_config_updated", diff: {} },
-          created_at: at(28, 17, minute),
-          flag,
-        }),
-      );
-    expect(runs([audit(11), audit(12, "important"), audit(13)])).toEqual([
-      true,
-      false,
-      false,
-    ]);
-  });
-
   it("starts a run on a card, and after one", () => {
     expect(
       runs([
@@ -206,27 +187,6 @@ describe("decorateThread — runs", () => {
         visible(msg({ created_at: at(28, 17, 17) })),
       ]),
     ).toEqual([true, true, true]);
-  });
-
-  it("stacks audit lines under each other, and starts a run after the stack", () => {
-    const audit = (minute: number) =>
-      visible(
-        msg({
-          sender_id: "system",
-          kind: "system_audit",
-          payload: { action: "chapter_config_updated", diff: {} },
-          created_at: at(28, 17, minute),
-        }),
-      );
-    expect(
-      runs([
-        visible(msg({ created_at: at(28, 17, 10) })),
-        audit(11),
-        // Hours apart still stacks: each line carries its own time.
-        audit(59),
-        visible(msg({ created_at: at(28, 18, 0) })),
-      ]),
-    ).toEqual([true, true, false, true]);
   });
 
   it("groups the imported kind like text", () => {

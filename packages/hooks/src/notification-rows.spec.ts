@@ -5,11 +5,11 @@ import {
 } from "@repo/validation";
 import {
   groupNotificationsBySource,
-  notificationBadgeLook,
+  notificationBadge,
   notificationChatTarget,
   notificationDestination,
   notificationItemTarget,
-  notificationNoticeGlyph,
+  notificationSymbol,
   isTileKind,
   NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
@@ -843,25 +843,25 @@ describe("splitNotificationsByDay (#6447)", () => {
 });
 
 /** What a row's badge and notice tile draw, for both apps (#6672). */
-describe("notificationBadgeLook and notificationNoticeGlyph", () => {
-  it("gives a person kind its mark or glyph, and a tile kind no badge", () => {
-    expect(notificationBadgeLook("mention")).toEqual({ mark: "@" });
-    expect(notificationBadgeLook("join")).toEqual({ mark: "+" });
-    expect(notificationBadgeLook("dm")).toEqual({ glyph: "direct" });
-    expect(notificationBadgeLook("group")).toEqual({ glyph: "chat" });
-    expect(notificationBadgeLook("announcement")).toEqual({
-      glyph: "announcement",
+describe("notificationBadge and notificationSymbol", () => {
+  it("gives a person kind its mark or symbol, and a tile kind no badge", () => {
+    expect(notificationBadge("mention")).toEqual({ mark: "@" });
+    expect(notificationBadge("join")).toEqual({ mark: "+" });
+    expect(notificationBadge("dm")).toEqual({ symbol: "messages" });
+    expect(notificationBadge("group")).toEqual({ symbol: "chat" });
+    expect(notificationBadge("announcement")).toEqual({
+      symbol: "announcement",
     });
-    expect(notificationBadgeLook("billing")).toBeNull();
+    expect(notificationBadge("billing")).toBeNull();
   });
 
-  it("gives a notice its tile's glyph, else the megaphone or the bell", () => {
-    expect(notificationNoticeGlyph("billing")).toBe("billing");
-    expect(notificationNoticeGlyph("import")).toBe("folder");
-    expect(notificationNoticeGlyph("bid-vote")).toBe("vote");
-    expect(notificationNoticeGlyph("suggestions")).toBe("frapp");
-    expect(notificationNoticeGlyph("announcement")).toBe("announcement");
-    expect(notificationNoticeGlyph("chat")).toBe("notifications");
+  it("gives a notice its tile's symbol, else the megaphone or the bell", () => {
+    expect(notificationSymbol("billing")).toBe("billing");
+    expect(notificationSymbol("import")).toBe("folder");
+    expect(notificationSymbol("bid-vote")).toBe("vote");
+    expect(notificationSymbol("suggestions")).toBeNull();
+    expect(notificationSymbol("announcement")).toBe("announcement");
+    expect(notificationSymbol("chat")).toBe("notifications");
   });
 });
 

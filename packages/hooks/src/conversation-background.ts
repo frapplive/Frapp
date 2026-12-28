@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
 import {
   conversationBackgroundOf,
-  type ConversationBackground,
+  type DrawnChatBackground,
 } from "@repo/chat-core/chat-backgrounds";
 import { CHAT_BACKGROUND_PHOTO, isDirectChannel } from "@repo/validation";
-import { chapterMarkFor } from "./chapter-identity";
 import {
   useChapterChatBackgroundWhile,
   useChatBackground,
@@ -13,7 +12,7 @@ import {
   useKeepChatBackground,
   useKeptChatBackground,
 } from "./kept-chat-backgrounds";
-import { useCurrentChapter } from "./use-chapters";
+import { useLetteredBackground } from "./lettered-background";
 
 /**
  * What a conversation's screen knows of its channel from the channel list:
@@ -57,7 +56,7 @@ export interface BackgroundChannel {
  */
 export function useConversationBackground(
   channel: BackgroundChannel | null,
-): ConversationBackground | null {
+): DrawnChatBackground | null {
   const channelId = channel?.id ?? null;
   const { data } = useChatBackground(channelId);
   const direct =
@@ -74,7 +73,7 @@ export function useConversationBackground(
   const url = useSamePhotoAddress(
     stored !== undefined ? data?.photo_url : chapter?.photo_url,
   );
-  return useMemo(() => {
+  const background = useMemo(() => {
     if (stored !== undefined) {
       return conversationBackgroundOf({ paint: stored, photo_url: url });
     }
@@ -89,6 +88,7 @@ export function useConversationBackground(
       ? conversationBackgroundOf({ paint: chapter.paint, photo_url: url })
       : kept;
   }, [stored, url, channelId, direct, own, chapter, kept]);
+  return useLetteredBackground(background);
 }
 
 /** A signed photo address without its signature: the file it names. */
@@ -109,15 +109,4 @@ function useSamePhotoAddress(
   const same = !!address && !!kept && photoFile(address) === photoFile(kept);
   if (!same && address !== kept) setKept(address);
   return same ? kept : address;
-}
-
-/**
- * The chapter's letters for the Letters background on the new chat: its
- * mark as text (`chapterMarkFor`, the rule every crest reads), so a chapter
- * whose organization keeps letters off shows its initials. Nothing until the
- * chapter has loaded.
- */
-export function useChapterLetters(): string {
-  const { data } = useCurrentChapter();
-  return useMemo(() => (data ? chapterMarkFor(data).text : ""), [data]);
 }

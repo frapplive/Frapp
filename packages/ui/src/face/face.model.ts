@@ -44,6 +44,8 @@ export type FaceProps<Photo = string> = {
    * says the kind in words, so this says nothing to a screen reader.
    */
   badge?: ReactNode;
+  /** Frapp's own mark, a thing with a gold edge over its picture. */
+  gold?: boolean;
   /** What a badged face stands on, where that is no page. */
   on?: "float";
 };

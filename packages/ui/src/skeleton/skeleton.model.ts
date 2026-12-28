@@ -34,7 +34,8 @@ export const BAR_OF: Record<
 };
 
 export type SkeletonFaceProps = {
-  size?: "small" | "medium" | "large" | "strip" | "card";
+  /** `base` is a message's on the phone. */
+  size?: "small" | "base" | "medium" | "large" | "strip" | "card";
 };
 
 export type SkeletonRowProps = {

@@ -1,0 +1,58 @@
+/* GENERATED from note-bar.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-note-bar-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-bar-frame {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    padding-right: var(--fr-spacing-1_5);
+  }
+  .ui-note-bar-frame:where(.ui-note-bar-frame--on-page) {
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-note-bar-lines {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-bar-lines {
+    flex: 1 1 0%;
+  }
+  .ui-note-bar-line {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-bar-line {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2_5);
+    min-height: var(--fr-spacing-touch);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-note-bar-line:where(.ui-note-bar-line--line-next) {
+    border-top-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-note-bar-says {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-bar-says {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-text-muted);
+  }
+}

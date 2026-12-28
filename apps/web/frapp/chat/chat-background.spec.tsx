@@ -47,7 +47,7 @@ import {
   clearKeptChatBackgrounds,
   keepChatBackgroundsInThisBrowser,
 } from "@/lib/chat/kept-chat-backgrounds";
-import { ChatBackground } from "./chat-background";
+import { ChatBackground } from "@repo/ui/web/chat-background";
 
 /**
  * A conversation's background on web's new chat (#7590): the channel's own,

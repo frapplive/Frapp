@@ -1,0 +1,306 @@
+import { type ReactNode, useEffect } from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
+import { Image } from "expo-image";
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient,
+  Pattern,
+  RadialGradient,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from "react-native-svg";
+import {
+  CHAT_BACKGROUND_LETTERS_FACE,
+  CHAT_BACKGROUND_PHOTO_BLUR_PX,
+  CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
+  type DrawnChatBackground,
+} from "@repo/chat-core/chat-backgrounds";
+import { color } from "@repo/theme/phone";
+import { useUi } from "../around/around.phone";
+import {
+  fallTime,
+  paintOf,
+  type ChatBackgroundProps,
+  type SnowLayer,
+} from "./chat-background.model";
+
+/**
+ * Bands and rules repeat down the conversation only, so their tile is a
+ * strip one unit wide: the pattern stretches it across.
+ */
+const STRIP = 1;
+
+/**
+ * A conversation's background on the phone (#6851), filling its parent
+ * behind the messages and taking no touches. The paints are the ones every
+ * renderer draws (`@repo/chat-core/chat-backgrounds`), as SVG; a photo sits
+ * blurred under a scrim of this look's ground. Every text colour the
+ * conversation draws over it is measured in
+ * `chat-background-contrast.spec.ts`.
+ */
+export function ChatBackground({ background }: ChatBackgroundProps) {
+  if (!background) return null;
+  if (background.kind === "photo") {
+    return (
+      <View
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        testID="chat-background-photo"
+      >
+        <Image
+          source={{ uri: background.url }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          blurRadius={CHAT_BACKGROUND_PHOTO_BLUR_PX}
+        />
+        <View
+          testID="chat-background-scrim"
+          style={[StyleSheet.absoluteFill, styles.scrim]}
+        />
+      </View>
+    );
+  }
+  return <Paint background={background} />;
+}
+
+function Paint({
+  background,
+}: {
+  background: Extract<DrawnChatBackground, { kind: "paint" }>;
+}) {
+  const { key: name, letters } = background;
+  const { paint, snow } = paintOf(name);
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        styles.clipped,
+        { backgroundColor: paint.base },
+      ]}
+      testID={`chat-background-${name}`}
+    >
+      <Svg width="100%" height="100%">
+        {paint.layers.map((layer, index) => {
+          const id = `chat-background-${name}-${index}`;
+          switch (layer.kind) {
+            case "linear": {
+              // CSS angles: 0deg points up, clockwise.
+              const turn = (layer.angle * Math.PI) / 180;
+              const dx = Math.sin(turn) / 2;
+              const dy = -Math.cos(turn) / 2;
+              return (
+                <Fill key={id} id={id}>
+                  <LinearGradient
+                    id={id}
+                    x1={0.5 - dx}
+                    y1={0.5 - dy}
+                    x2={0.5 + dx}
+                    y2={0.5 + dy}
+                  >
+                    {layer.stops.map((stop) => (
+                      <Stop
+                        key={stop.offset}
+                        offset={stop.offset}
+                        stopColor={stop.color}
+                      />
+                    ))}
+                  </LinearGradient>
+                </Fill>
+              );
+            }
+            case "radial":
+              return (
+                <Fill key={id} id={id}>
+                  <RadialGradient
+                    id={id}
+                    cx={layer.cx}
+                    cy={layer.cy}
+                    rx={layer.rx}
+                    ry={layer.ry}
+                    fx={layer.cx}
+                    fy={layer.cy}
+                  >
+                    <Stop
+                      offset={0}
+                      stopColor={layer.color}
+                      stopOpacity={layer.alpha}
+                    />
+                    <Stop
+                      offset={layer.fade}
+                      stopColor={layer.color}
+                      stopOpacity={0}
+                    />
+                  </RadialGradient>
+                </Fill>
+              );
+            case "bands":
+              return (
+                <Fill key={id} id={id}>
+                  <Pattern
+                    id={id}
+                    patternUnits="userSpaceOnUse"
+                    width={STRIP}
+                    height={layer.height * 2}
+                  >
+                    <Rect
+                      width={STRIP}
+                      height={layer.height}
+                      fill={layer.colors[1]}
+                    />
+                    <Rect
+                      y={layer.height}
+                      width={STRIP}
+                      height={layer.height}
+                      fill={layer.colors[0]}
+                    />
+                  </Pattern>
+                </Fill>
+              );
+            case "rules":
+              return (
+                <Fill key={id} id={id}>
+                  <Pattern
+                    id={id}
+                    patternUnits="userSpaceOnUse"
+                    width={STRIP}
+                    height={layer.every}
+                  >
+                    <Rect
+                      width={STRIP}
+                      height={layer.thickness}
+                      fill={layer.color}
+                      fillOpacity={layer.alpha}
+                    />
+                  </Pattern>
+                </Fill>
+              );
+            case "letters":
+              if (!letters) return null;
+              return (
+                <Fill key={id} id={id}>
+                  <Pattern
+                    id={id}
+                    patternUnits="userSpaceOnUse"
+                    width={layer.width}
+                    height={layer.height}
+                  >
+                    {layer.marks.map((mark, at) => (
+                      <SvgText
+                        key={at}
+                        x={mark.x}
+                        y={mark.y}
+                        fontFamily={CHAT_BACKGROUND_LETTERS_FACE}
+                        fontSize={layer.fontSize}
+                        fill={layer.color}
+                        fillOpacity={layer.alphas[at]}
+                        letterSpacing={layer.tracking}
+                      >
+                        {letters}
+                      </SvgText>
+                    ))}
+                  </Pattern>
+                </Fill>
+              );
+            case "snow":
+              // Drawn by `Snowfall`, over the still layers.
+              return null;
+          }
+        })}
+      </Svg>
+      {snow ? (
+        <Snowfall layer={snow} id={`chat-background-${name}-snow`} />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The season's snow, drifting down one tile every `fallSeconds`: the pace is
+ * the paint's own, the same on every renderer, slow enough to sit behind
+ * the reading. One SVG drawn once and moved by a transform on the UI thread,
+ * so the falling costs no JS work and no re-render. It holds still for
+ * someone who asked their phone for less motion.
+ */
+function Snowfall({ layer, id }: { layer: SnowLayer; id: string }) {
+  const { reduceMotion } = useUi();
+  const fall = useSharedValue(0);
+  useEffect(() => {
+    if (reduceMotion) {
+      fall.set(0);
+      return;
+    }
+    fall.set(
+      withRepeat(
+        withTiming(1, {
+          duration: fallTime(layer),
+          easing: Easing.linear,
+        }),
+        -1,
+        false,
+      ),
+    );
+  }, [fall, reduceMotion, layer]);
+  const fallStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: fall.get() * layer.tile }],
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      testID="chat-background-snowfall"
+      // One tile taller than the conversation, so the tile that drifts in
+      // at the top is already drawn.
+      style={[styles.snow, { top: -layer.tile }, fallStyle]}
+    >
+      <Svg width="100%" height="100%">
+        <Fill id={id}>
+          <Pattern
+            id={id}
+            patternUnits="userSpaceOnUse"
+            width={layer.tile}
+            height={layer.tile}
+          >
+            {layer.flakes.map((flake) => (
+              <Circle
+                key={`${flake.x}-${flake.y}`}
+                cx={flake.x}
+                cy={flake.y}
+                r={flake.r}
+                fill={layer.color}
+                fillOpacity={layer.alpha}
+              />
+            ))}
+          </Pattern>
+        </Fill>
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/** One full-bleed rect painted with the definition it wraps. */
+function Fill({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <>
+      <Defs>{children}</Defs>
+      <Rect width="100%" height="100%" fill={`url(#${id})`} />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  clipped: { overflow: "hidden" },
+  scrim: {
+    backgroundColor: color.ground,
+    opacity: CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
+  },
+  snow: { position: "absolute", left: 0, right: 0, bottom: 0 },
+});

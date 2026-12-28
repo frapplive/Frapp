@@ -5,10 +5,8 @@ import { usePathname } from "next/navigation";
 import {
   WHATS_NEW_HOST_WORDS,
   formatReleaseNoteDate,
-  releaseNoteChangeMeta,
   releaseNoteChangesByDate,
   whatsNewPreview,
-  type ReleaseNotePlace,
 } from "@repo/validation";
 import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
@@ -16,6 +14,7 @@ import { useHouseOverApp } from "../house/house";
 import { cn } from "../ui/cn";
 import { Dialog } from "@repo/ui/web/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { ReleaseLine } from "@repo/ui/web/release-line";
 import { PAGE_PATHS } from "./pages";
 
 /** The notes themselves: never opened over. */
@@ -78,15 +77,11 @@ export function WhatsNewHost() {
             >
               {formatReleaseNoteDate(day.date)}
             </h3>
-            <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
+            <div role="list" className="fr:flex fr:flex-col fr:gap-2">
               {day.changes.map((change) => (
-                <WhatsNewChange
-                  key={change.line}
-                  line={change.line}
-                  place={change.place}
-                />
+                <ReleaseLine key={change.line} change={change} />
               ))}
-            </ul>
+            </div>
           </section>
         ))}
         <Link
@@ -98,23 +93,5 @@ export function WhatsNewHost() {
         </Link>
       </div>
     </Dialog>
-  );
-}
-
-/** One change: what part of the app it touched, and the line itself. */
-function WhatsNewChange({
-  line,
-  place,
-}: {
-  line: string;
-  place: ReleaseNotePlace;
-}) {
-  return (
-    <li className="fr:flex fr:flex-col fr:gap-0.5">
-      <span className="fr:text-small fr:text-text-muted">
-        {releaseNoteChangeMeta(line, place)}
-      </span>
-      <span className="fr:text-body fr:text-text">{line}</span>
-    </li>
   );
 }

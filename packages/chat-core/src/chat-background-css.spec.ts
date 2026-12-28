@@ -55,13 +55,11 @@ describe("chatBackgroundCss", () => {
     expect(svg).toContain(">bAB</text>");
   });
 
-  it("leaves Holiday's snow out for a conversation, which moves it itself", () => {
-    const still = chatBackgroundCss(PAINTS.holiday, "");
-    const moving = chatBackgroundCss(PAINTS.holiday, "", { snow: false });
+  it("leaves Holiday's snow out, which moves on its own", () => {
     const tile = chatBackgroundSnowTile(snowOf(PAINTS.holiday.layers));
-    expect(still.backgroundImage!.startsWith(tile)).toBe(true);
-    expect(moving.backgroundImage).not.toContain(tile);
-    expect(still.backgroundSize!.startsWith("160px 160px")).toBe(true);
+    const { backgroundImage } = chatBackgroundCss(PAINTS.holiday, "");
+    expect(backgroundImage).toBeDefined();
+    expect(backgroundImage).not.toContain(tile);
   });
 });
 

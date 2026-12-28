@@ -33,9 +33,9 @@ import { taskPagePath } from "../tasks/task-paths";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import type { SymbolName } from "@repo/ui/web/symbol";
+import { FoldLine } from "@repo/ui/web/fold-line";
 import { errorToast, tellNoticeAs } from "@repo/ui/web/toast";
 import { HomePlace } from "./home-place";
-import { QuietLine } from "./home-row";
 import { ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
 import { bidVoteAddress } from "./pages";
@@ -257,28 +257,27 @@ export function NeedsYou() {
                 {rows.map((drawn) => draw(drawn, true))}
               </div>
               {more > 0 ? (
-                <QuietLine
+                <FoldLine
+                  small
                   track={all ? "Needs you show less" : "Needs you show more"}
-                  icon={all ? "collapse" : "expand"}
-                  expanded={all}
-                  onClick={() => setAll(!all)}
-                  className="fr:px-3"
-                >
-                  {all
-                    ? CHANNELS_HOME_WORDS.showLess
-                    : CHANNELS_HOME_WORDS.showMore(more)}
-                </QuietLine>
+                  label={
+                    all
+                      ? CHANNELS_HOME_WORDS.showLess
+                      : CHANNELS_HOME_WORDS.showMore(more)
+                  }
+                  open={all}
+                  onPress={() => setAll(!all)}
+                />
               ) : null}
               {reminders.length > 0 ? (
-                <QuietLine
+                <FoldLine
+                  small
                   track="Needs you reminders set"
-                  icon={"remind"}
-                  expanded={ahead}
-                  onClick={() => setAhead(!ahead)}
-                  className="fr:px-3"
-                >
-                  {CHANNELS_HOME_WORDS.remindersSet(reminders.length)}
-                </QuietLine>
+                  symbol="remind"
+                  label={CHANNELS_HOME_WORDS.remindersSet(reminders.length)}
+                  open={ahead}
+                  onPress={() => setAhead(!ahead)}
+                />
               ) : null}
               {ahead ? (
                 <div className={CARDS_CLASS}>

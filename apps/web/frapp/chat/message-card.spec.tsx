@@ -9,7 +9,6 @@ import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
-import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The event, poll, task and minutes cards in a conversation (R6Cards,
@@ -903,21 +902,6 @@ describe("every other card", () => {
     expect(
       within(row).queryByRole("radio", { name: /, \d+ votes?, \d+%$/ }),
     ).toBeNull();
-  });
-});
-
-describe("emoji in people's names (#6796)", () => {
-  it("draws an audit line's actor in Noto, keeping the characters", () => {
-    draw(
-      message({
-        kind: "system_audit",
-        payload: { action: "chapter.updated", actor_user_id: "🏈", diff: {} },
-      }),
-    );
-    // The mocked name is "Person <id>", so this actor reads "Person 🏈".
-    const line = screen.getByText(/^Person/, { selector: "p" });
-    expect(line).toHaveTextContent("Person 🏈");
-    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
   });
 });
 

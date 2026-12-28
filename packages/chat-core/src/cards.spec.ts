@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  auditLineText,
-  isAuditLine,
   hoursSentence,
   pointsSentence,
   readAnnouncementBody,
@@ -9,7 +7,6 @@ import {
   readHoursPayload,
   readPointsPayload,
   readRushPayload,
-  readSystemAuditPayload,
   readTaskPayload,
 } from "./cards";
 import type { ChatMessage } from "./types";
@@ -84,12 +81,6 @@ const RUSH = {
 };
 
 /** The shape `ChatBridgeWorkerService` mirrors into `#chapter-audit`. */
-const AUDIT = {
-  action: "role_updated",
-  actor_user_id: "user-a",
-  diff: { permissions: { added: ["tasks:manage"], removed: [] } },
-};
-
 describe("readEventPayload", () => {
   it("reads the payload the server posts", () => {
     expect(readEventPayload(withPayload(EVENT))).toEqual(EVENT);
@@ -370,40 +361,6 @@ describe("readHoursPayload", () => {
   });
 });
 
-describe("readSystemAuditPayload", () => {
-  it("reads the payload the audit mirror posts", () => {
-    expect(readSystemAuditPayload(withPayload(AUDIT))).toEqual(AUDIT);
-  });
-
-  it("returns null for the server's payload-less notices and a blank action", () => {
-    expect(readSystemAuditPayload(withPayload(null))).toBe(null);
-    expect(readSystemAuditPayload(withPayload({ ...AUDIT, action: "" }))).toBe(
-      null,
-    );
-    expect(
-      readSystemAuditPayload(withPayload({ ...AUDIT, action: "  " })),
-    ).toBe(null);
-    expect(readSystemAuditPayload(withPayload({ ...AUDIT, action: 3 }))).toBe(
-      null,
-    );
-  });
-
-  it("reads a missing actor as the system and a non-object diff as none", () => {
-    expect(
-      readSystemAuditPayload(
-        withPayload({ action: "chapter_config_updated", diff: ["name"] }),
-      ),
-    ).toEqual({
-      action: "chapter_config_updated",
-      actor_user_id: null,
-      diff: {},
-    });
-    expect(
-      readSystemAuditPayload(withPayload({ ...AUDIT, diff: "name" }))?.diff,
-    ).toEqual({});
-  });
-});
-
 describe("readAnnouncementBody", () => {
   const message = (content: unknown, payload: unknown) =>
     ({ content, payload }) as unknown as ChatMessage;
@@ -423,71 +380,6 @@ describe("readAnnouncementBody", () => {
   it("returns null with neither", () => {
     expect(readAnnouncementBody(message("", { body: "" }))).toBe(null);
     expect(readAnnouncementBody(message("", null))).toBe(null);
-  });
-});
-
-describe("auditLineText", () => {
-  const audit = (action: string, diff: Record<string, unknown>) => ({
-    action,
-    actor_user_id: null,
-    diff,
-  });
-
-  it("says what a known action did in words, and lists the fields as words", () => {
-    expect(
-      auditLineText(audit("chapter_profile_updated", { accent_color: {} })),
-    ).toEqual({
-      phrase: "updated the chapter profile",
-      detail: "accent color",
-    });
-    expect(
-      auditLineText(audit("role_updated", { permissions: {}, name: {} })),
-    ).toEqual({ phrase: "edited a role", detail: "permissions, name" });
-  });
-
-  it("never draws an unknown action as its key", () => {
-    expect(auditLineText(audit("dues_schedule_changed", {})).phrase).toBe(
-      "dues schedule changed",
-    );
-  });
-
-  it("has no detail when the change touched no field", () => {
-    expect(auditLineText(audit("member_removed", {})).detail).toBe(null);
-  });
-
-  it("reads a rename as the old and new names (#5801)", () => {
-    expect(
-      auditLineText(
-        audit("member_renamed", {
-          display_name: { from: "Ethan Smith", to: "Paul" },
-        }),
-      ),
-    ).toEqual({ phrase: "changed their name", detail: "Ethan Smith to Paul" });
-    expect(
-      auditLineText(
-        audit("member_profile_corrected", {
-          display_name: { from: "Paul", to: "Ethan Smith" },
-          graduation_year: { from: null, to: 2027 },
-        }),
-      ).detail,
-    ).toBe("Paul to Ethan Smith, graduation year");
-  });
-
-  it("falls back to the field when a name diff isn't two names", () => {
-    expect(
-      auditLineText(audit("member_renamed", { display_name: { to: "Paul" } }))
-        .detail,
-    ).toBe("display name");
-  });
-});
-
-describe("isAuditLine", () => {
-  it("is a system_audit row with a readable payload, and nothing else", () => {
-    const payload = { action: "chapter_config_updated", diff: {} };
-    expect(isAuditLine({ kind: "system_audit", payload })).toBe(true);
-    // The server's own notices carry no payload: they stay sentences.
-    expect(isAuditLine({ kind: "system_audit", payload: null })).toBe(false);
-    expect(isAuditLine({ kind: "text", payload })).toBe(false);
   });
 });
 

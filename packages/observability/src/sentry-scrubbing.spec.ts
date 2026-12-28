@@ -273,6 +273,7 @@ describe("browser path — no salt available", () => {
       responseMs: 41,
       contentMs: 312,
       seenBefore: false,
+      swiped: true,
       pageRequests: 0,
       apiReads: 3,
     });

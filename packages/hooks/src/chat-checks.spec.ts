@@ -98,11 +98,6 @@ describe("messages in order", () => {
           forwarded_from: {} as ChatMessage["forwarded_from"],
         }),
         row(7, { content: "", kind: "poll" }),
-        row(8, {
-          content: "",
-          kind: "system_audit",
-          payload: { action: "member_renamed" },
-        }),
         row(9, { content: "", is_deleted: true }),
         // What somebody blocked wrote is held back.
         { ...row(10, { content: "" }), visibility: "tombstone" },

@@ -1,0 +1,57 @@
+/* GENERATED from conversation-skeleton.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-conversation-skeleton-words {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-conversation-skeleton-words {
+    flex: 1 1 0%;
+    gap: var(--fr-spacing-2);
+    padding-top: var(--fr-spacing-1);
+  }
+  .ui-conversation-skeleton-leads {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-conversation-skeleton-leads {
+    flex: 1 1 0%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    height: var(--fr-spacing-6);
+  }
+  .ui-conversation-skeleton-time {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-conversation-skeleton-time {
+    width: var(--fr-spacing-8);
+    height: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-conversation-skeleton-name {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-conversation-skeleton-name {
+    width: 25%;
+  }
+  .ui-conversation-skeleton-line {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-conversation-skeleton-line {
+    flex: 1 1 0%;
+  }
+}

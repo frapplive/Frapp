@@ -2,13 +2,21 @@ import { useEffect } from "react";
 import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
 import { setRecorder } from "@repo/observability/identified-posthog";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { AppState, Text, View } from "react-native";
 import { usePathname, useGlobalSearchParams, useSegments } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contentAway, forgetMovesSent, movesSent } from "../ui/content-ready";
 import { Skeleton } from "@repo/ui/phone/skeleton";
+import { Layer } from "@repo/ui/phone/layer";
+import { FrappUi } from "../ui/provider";
 import { MoveTiming } from "./move-timer";
+import { swipeBackListeners } from "./stack";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
@@ -43,6 +51,32 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+/** A finger lands on what carries `testID`; what the views above it answered. */
+function touch(testID: string) {
+  let node: ReactTestInstance | null = tree!.root.findAll(
+    (found) => found.props.testID === testID,
+  )[0]!;
+  const heard: unknown[] = [];
+  for (; node; node = node.parent) {
+    // Each view once: its component and what that draws share their props.
+    if (typeof node.type !== "string") continue;
+    const hear = node.props.onStartShouldSetResponderCapture as
+      (() => unknown) | undefined;
+    if (hear) heard.push(hear());
+  }
+  return heard;
+}
+
+/** Where the app is, as its router says it. */
+function at(screen: "chat" | "channel", channel = "5f0c") {
+  const chat = screen === "chat";
+  vi.mocked(useSegments).mockReturnValue(
+    (chat ? ["(app)", "(tabs)"] : ["(app)", "channel"]) as never,
+  );
+  vi.mocked(usePathname).mockReturnValue(`/${screen}`);
+  vi.mocked(useGlobalSearchParams).mockReturnValue(chat ? {} : { channel });
+}
+
 function Screen({ loading }: { loading: boolean }) {
   return loading ? (
     <Skeleton label="Loading the channel">
@@ -53,12 +87,21 @@ function Screen({ loading }: { loading: boolean }) {
   );
 }
 
-async function draw(loading: boolean) {
+async function draw(loading: boolean, menu = false) {
   await act(async () => {
     const element = (
-      <MoveTiming>
-        <Screen loading={loading} />
-      </MoveTiming>
+      <FrappUi>
+        <MoveTiming>
+          <View testID="screen">
+            <Screen loading={loading} />
+          </View>
+          {menu ? (
+            <Layer onBack={() => undefined} onOutside={() => undefined}>
+              <View testID="choice" />
+            </Layer>
+          ) : null}
+        </MoveTiming>
+      </FrappUi>
     );
     if (tree) tree.update(element);
     else tree = create(element);
@@ -70,17 +113,10 @@ async function draw(loading: boolean) {
 
 /** From Chat home, a touch that opens a channel still on its skeleton. */
 async function openChannelLoading(channel: string) {
-  vi.mocked(useSegments).mockReturnValue(["(app)", "(tabs)"] as never);
-  vi.mocked(usePathname).mockReturnValue("/chat");
-  vi.mocked(useGlobalSearchParams).mockReturnValue({});
+  at("chat");
   await draw(false);
-  const root = tree!.root.findAll(
-    (node) => typeof node.props.onStartShouldSetResponderCapture === "function",
-  )[0]!;
-  root.props.onStartShouldSetResponderCapture();
-  vi.mocked(useSegments).mockReturnValue(["(app)", "channel"] as never);
-  vi.mocked(usePathname).mockReturnValue("/channel");
-  vi.mocked(useGlobalSearchParams).mockReturnValue({ channel });
+  touch("screen");
+  at("channel", channel);
   await draw(true);
 }
 
@@ -92,19 +128,11 @@ function appStateChanges(to: string) {
 
 describe("click to content on the phone (#7604)", () => {
   it("times a touch to the next route's content, waiting out its skeleton", async () => {
-    vi.mocked(useSegments).mockReturnValue(["(app)", "(tabs)"] as never);
-    vi.mocked(usePathname).mockReturnValue("/chat");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({});
+    at("chat");
     await draw(false);
-    const root = tree!.root.findAll(
-      (node) =>
-        typeof node.props.onStartShouldSetResponderCapture === "function",
-    )[0]!;
     // The touch is watched, never taken.
-    expect(root.props.onStartShouldSetResponderCapture()).toBe(false);
-    vi.mocked(useSegments).mockReturnValue(["(app)", "channel"] as never);
-    vi.mocked(usePathname).mockReturnValue("/channel");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ channel: "5f0c" });
+    expect(touch("screen")).toEqual([false]);
+    at("channel");
     await draw(true);
     expect(movesSent()).toEqual([]);
     await act(async () => {
@@ -119,6 +147,62 @@ describe("click to content on the phone (#7604)", () => {
       pageRequests: 0,
     });
     expect(movesSent()[0]!.contentMs).toBeGreaterThanOrEqual(30);
+  });
+
+  it("times a menu's choice from the choice, not from the tap that opened the menu", async () => {
+    at("chat");
+    await draw(false);
+    touch("screen");
+    await draw(false, true);
+    await act(async () => {
+      vi.advanceTimersByTime(4_000); // reading it
+    });
+    expect(touch("choice")).toEqual([false]);
+    at("channel");
+    await draw(false);
+    expect(movesSent()).toHaveLength(1);
+    expect(movesSent()[0]!.responseMs).toBeLessThan(100);
+  });
+
+  /** What the stack says of the open screen, or of one the route has left. */
+  const stack = (isOpen = true) =>
+    swipeBackListeners({ navigation: { isFocused: () => isOpen } });
+  /** Out of a channel, 3 s after `gesture` began, and the move that made. */
+  async function backToChatAfter(gesture: () => void) {
+    at("channel");
+    await draw(false);
+    touch("screen");
+    gesture();
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+    });
+    at("chat");
+    await draw(false);
+    expect(movesSent()).toHaveLength(1);
+    return movesSent()[0]!;
+  }
+
+  it("doesn't count a swipe back as a wait", async () => {
+    const move = await backToChatAfter(() =>
+      stack().transitionStart({ data: { closing: true } }),
+    );
+    expect(move).toMatchObject({ responseMs: 0, swiped: true });
+    expect(move.contentMs).toBeLessThan(100);
+  });
+
+  it("still counts the wait after a swipe that was let go, and after a press", async () => {
+    const letGo = await backToChatAfter(() => {
+      stack().transitionStart({ data: { closing: true } });
+      stack().gestureCancel();
+    });
+    expect(letGo.swiped).toBe(false);
+    expect(letGo.responseMs).toBeGreaterThanOrEqual(3_000);
+    forgetMovesSent();
+    // A press has changed the route by the time its screen slides away.
+    const pressed = await backToChatAfter(() =>
+      stack(false).transitionStart({ data: { closing: true } }),
+    );
+    expect(pressed.swiped).toBe(false);
   });
 
   it("tells the recorder of a screen before the screen records anything", async () => {

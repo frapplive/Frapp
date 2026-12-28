@@ -1,5 +1,8 @@
 import type { ViewerImage } from "@repo/chat-core/attachments";
-import type { ChatDensity } from "@repo/chat-core/density";
+import {
+  type ChatDensity,
+  DEFAULT_CHAT_DENSITY,
+} from "@repo/chat-core/density";
 import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { FormPageView } from "@repo/chat-core/forms";
 import type { HolidayFlair } from "@repo/chat-core/holiday-flair";
@@ -154,3 +157,7 @@ export type RowKit = {
    */
   openForm?: ((message: ChatMessage, view: FormPageView) => void) | null;
 };
+
+/** The density a row draws in: Cozy where none is set. */
+export const densityOf = (kit: RowKit): ChatDensity =>
+  kit.density ?? DEFAULT_CHAT_DENSITY;

@@ -40,11 +40,11 @@ export const progressStepsStates: States<ProgressStepsProps> = {
 
 export const progressRingStates: States<ProgressRingProps> = {
   "a ring with nothing done": {
-    props: { share: 0, size: 20, line: 3, tone: "chapter" },
+    props: { share: 0, size: 20, line: 3 },
     draws: ["track"],
   },
   "a ring half done": {
-    props: { share: 0.5, size: 20, line: 3, tone: "chapter" },
+    props: { share: 0.5, size: 20, line: 3 },
     draws: ["track", "drawn"],
   },
   "a photo going up": {

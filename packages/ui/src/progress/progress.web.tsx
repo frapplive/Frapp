@@ -42,7 +42,7 @@ export function ProgressSteps(props: ProgressStepsProps) {
 
 /** How far along something is, as a ring filled from the top, clockwise. */
 export function ProgressRing(props: ProgressRingProps) {
-  const { size, tone, on } = props;
+  const { size, on } = props;
   const { view, circle, drawn } = ringOf(props);
   return (
     <svg
@@ -57,7 +57,7 @@ export function ProgressRing(props: ProgressRingProps) {
         <circle
           {...circle}
           {...drawn}
-          className={uiClass("drawn", { tone }, MOVES_CLASS)}
+          className={uiClass("drawn", {}, MOVES_CLASS)}
         />
       ) : null}
     </svg>

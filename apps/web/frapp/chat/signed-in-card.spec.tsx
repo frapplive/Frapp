@@ -24,10 +24,9 @@ vi.mock("@repo/hooks/signed-in-card", async (importOriginal) => ({
     state.settled = options.settled;
     state.onSignedOut = options.onSignedOut;
     return {
-      other: null,
+      note: null,
       back: false,
       failed: false,
-      signingOut: false,
       signOutOther: state.signOutOther,
       close: state.close,
       ...state.card,
@@ -35,6 +34,7 @@ vi.mock("@repo/hooks/signed-in-card", async (importOriginal) => ({
   },
 }));
 
+import { signedInNote } from "@repo/hooks/signed-in-card";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { SignedInCard } from "./signed-in-card";
 import {
@@ -43,14 +43,16 @@ import {
 } from "./signed-in-memory";
 
 const KEY = "frapp.web.accounts-held";
-const OLD = { session_id: "old", label: "iPhone 13" };
+const noteOn = (label: string) =>
+  signedInNote(label, { pending: false, onPress: state.signOutOther });
+const OLD = noteOn("iPhone 13");
 const button = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
   resetSignedInMemoryForTests();
-  state.card = { other: OLD, back: true };
+  state.card = { note: OLD, back: true };
 });
 
 describe("just signed in on this browser", () => {
@@ -74,7 +76,7 @@ describe("just signed in on this browser", () => {
     expect(said.toast).toHaveBeenCalledWith(
       expect.objectContaining({ line: "Your iPhone 13 is signed out." }),
     );
-    state.card = { other: OLD, failed: true };
+    state.card = { note: OLD, failed: true };
     render(<SignedInCard />);
     expect(said.toast).toHaveBeenLastCalledWith(
       expect.objectContaining({

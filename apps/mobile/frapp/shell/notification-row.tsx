@@ -1,79 +1,12 @@
 import { useCallback, useRef } from "react";
 import { useFocusEffect } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
-import {
-  notificationBadgeLook,
-  notificationNoticeGlyph,
-  notificationPromise,
-  type NotificationBadgeGlyph,
-  type NotificationKind,
-  type NotificationNoticeGlyph,
-} from "@repo/hooks/notification-rows";
+import { notificationPromise } from "@repo/hooks/notification-rows";
 import type { NotificationItem } from "@repo/hooks/use-notification-list";
 import { getRecorder } from "@repo/observability/identified-posthog";
-import { color, size, space, text } from "@repo/theme/phone";
-import { FrappFace } from "../suggestions/parts";
-import { Face } from "@repo/ui/phone/face";
-import { Row } from "@repo/ui/phone/row";
-import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { UnreadDot } from "@repo/ui/phone/unread";
+import { Notification } from "@repo/ui/phone/notification";
+import { systemAvatar } from "../chat/system-avatar";
 import { notificationPath, screensOf } from "./notification-path";
 import { ONE_PRESS, useShellNav } from "./use-shell-nav";
-
-/**
- * The phone's symbol for each glyph a notice can wear
- * (`notificationNoticeGlyph` in `@repo/hooks`): the shared rule says which
- * glyph a kind wears, and this says how the new tree draws it, the same
- * meanings as web's `NOTICE_SYMBOLS`, so a new glyph is added once (#6672).
- */
-const NOTICE_SYMBOLS: Record<
-  Exclude<NotificationNoticeGlyph, "frapp">,
-  SymbolName
-> = {
-  tasks: "task",
-  events: "event",
-  billing: "billing",
-  points: "points",
-  service: "hours",
-  reports: "reports",
-  folder: "folder",
-  activity: "activity",
-  announcement: "announcement",
-  notifications: "notifications",
-  recruitment: "recruitment",
-  council: "council",
-  vote: "vote",
-};
-
-/** The phone's symbol for each badge glyph (`notificationBadgeLook`). */
-const BADGE_SYMBOLS: Record<NotificationBadgeGlyph, SymbolName> = {
-  direct: "messages",
-  chat: "chat",
-  announcement: "announcement",
-};
-
-/** The face of a notice no person is behind: its symbol, or Frapp's mark. */
-function NoticeFace({ kind }: { kind: NotificationKind }) {
-  const glyph = notificationNoticeGlyph(kind);
-  return glyph === "frapp" ? (
-    <FrappFace size="medium" />
-  ) : (
-    <Face
-      name={null}
-      shape="notice"
-      size="medium"
-      symbol={NOTICE_SYMBOLS[glyph]}
-    />
-  );
-}
-
-/** What a person's face wears on its corner for a kind, or nothing. */
-function kindBadge(kind: NotificationKind) {
-  const badge = notificationBadgeLook(kind);
-  if (!badge) return undefined;
-  if ("mark" in badge) return badge.mark;
-  return <Symbol name={BADGE_SYMBOLS[badge.glyph]} size="badge" />;
-}
 
 /**
  * What a press on a notification does: it is read, and the place it belongs
@@ -116,40 +49,12 @@ export function NotificationRow({
   item: NotificationItem;
   onPress: ReturnType<typeof useOpenNotification>;
 }) {
-  const { unread, person, time } = item;
   const path = item.destination && notificationPath(item.destination);
   return (
-    <Row
-      size="large"
-      emphasis={unread ? "unread" : "read"}
-      lead={
-        <View style={styles.lead}>
-          <View style={styles.dotSlot}>{unread ? <UnreadDot /> : null}</View>
-          {person ? (
-            <Face
-              name={person.name}
-              src={person.src}
-              tint={person.tint}
-              size="medium"
-              badge={kindBadge(item.kind)}
-            />
-          ) : (
-            <NoticeFace kind={item.kind} />
-          )}
-        </View>
-      }
-      wrap
-      title={item.title}
-      meta={item.body ?? undefined}
-      trailing={time ? <Text style={styles.when}>{time}</Text> : undefined}
-      label={item.label}
-      onOpen={path || unread ? () => onPress(item, path) : undefined}
+    <Notification
+      item={item}
+      crest={systemAvatar()}
+      onPress={path || item.unread ? () => onPress(item, path) : undefined}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  lead: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  dotSlot: { width: size.dot, alignItems: "center" },
-  when: { ...text("small"), color: color.textFaint },
-});

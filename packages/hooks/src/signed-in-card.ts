@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { useGateOpen } from "./kept-gate";
 import {
   useSignedInDevices,
@@ -98,9 +99,23 @@ export interface SettledAccounts {
 }
 
 /**
- * The card's state: whether this member has just signed in here, the other
- * phone, and signing it out, which tells `onSignedOut` its label once it is
- * out. `close` is for good. The devices list is read only while it is still a
+ * The note over the message box: which phone is still signed in, and the way
+ * to sign it out.
+ */
+export const signedInNote = (
+  label: string,
+  signOut: { pending: boolean; onPress: () => void },
+) =>
+  ({
+    symbol: "phoneApp",
+    says: SIGNED_IN_CARD_WORDS.stillSignedIn(label),
+    action: { label: SIGNED_IN_CARD_WORDS.signOut, ...signOut },
+  }) as const;
+
+/**
+ * The card's state: whether this member has just signed in here, the note on
+ * their other phone, and signing it out, which tells `onSignedOut` its label
+ * once it is out. `close` is for good. The devices list is read only while it is still a
  * question, so not for an account that has settled it.
  */
 export function useSignedInCard({
@@ -134,20 +149,25 @@ export function useSignedInCard({
   const signOut = useSignOutDevice();
   const [failed, setFailed] = useState(false);
   const other = signedInAt === null ? null : otherSignedInPhone(list);
+  const signOutOther = () => {
+    if (!other) return;
+    setFailed(false);
+    signOut.mutate(other.session_id, {
+      onSuccess: () => onSignedOut(other.label),
+      onError: () => setFailed(true),
+    });
+  };
   return {
-    other,
+    note:
+      other &&
+      signedInNote(other.label, {
+        pending: signOut.isPending,
+        onPress: signOutOther,
+      }),
     /** Back in a chapter that was there before, not one started since. */
     back: signedInAt !== null && madeAt < signedInAt,
     failed,
-    signingOut: signOut.isPending,
-    signOutOther: () => {
-      if (!other) return;
-      setFailed(false);
-      signOut.mutate(other.session_id, {
-        onSuccess: () => onSignedOut(other.label),
-        onError: () => setFailed(true),
-      });
-    },
+    signOutOther,
     close: () => {
       if (viewerId) settle(viewerId);
     },

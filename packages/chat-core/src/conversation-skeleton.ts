@@ -10,7 +10,7 @@ type SkeletonBarWidth = "short" | "medium" | "long" | "full";
 
 export interface SkeletonMessageShape {
   name: SkeletonBarWidth;
-  words: readonly SkeletonBarWidth[];
+  words: readonly [SkeletonBarWidth, ...SkeletonBarWidth[]];
 }
 
 const SHAPES: readonly SkeletonMessageShape[] = [
@@ -29,8 +29,10 @@ const SHAPES: readonly SkeletonMessageShape[] = [
 ];
 
 /** One pass is about 770 px on web; three fill a 4K window. */
-export const CONVERSATION_SKELETON_SHAPES: readonly SkeletonMessageShape[] = [
-  ...SHAPES,
-  ...SHAPES,
-  ...SHAPES,
-];
+const TALL = [...SHAPES, ...SHAPES, ...SHAPES];
+/** Compact's are one line each, so it takes twice as many. */
+const SHORT = [...TALL, ...TALL];
+
+export const conversationShapes = (
+  compact: boolean,
+): readonly SkeletonMessageShape[] => (compact ? SHORT : TALL);

@@ -168,8 +168,8 @@ describe("the bell", () => {
       name: NOTIFICATIONS_WORDS.today,
     });
     expect(
-      within(today).getByRole("button", { name: /Reminder 1/ }),
-    ).toHaveTextContent("Unread");
+      within(today).getByRole("button", { name: /^Unread, .*Reminder 1/ }),
+    ).toBeInTheDocument();
   });
 
   it("draws emoji in a row's line as Noto's, keeping the words (#6735)", async () => {

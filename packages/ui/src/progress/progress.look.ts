@@ -1,12 +1,12 @@
 import { look } from "../look/look";
 
 /** What a share means, in the one color it is drawn in. */
-const inEachTone = <K extends "backgroundColor" | "stroke">(key: K) => ({
-  others: { [key]: "controlMark" },
-  good: { [key]: "ok" },
-  late: { [key]: "warn" },
-  chapter: { [key]: "accent.primary" },
-});
+const IN_EACH_TONE = {
+  others: { backgroundColor: "controlMark" },
+  good: { backgroundColor: "ok" },
+  late: { backgroundColor: "warn" },
+  chapter: { backgroundColor: "accent.primary" },
+} as const;
 
 /** How far along something is: a bar, a bar in steps, or a ring. */
 export const progressLook = look({
@@ -30,7 +30,7 @@ export const progressLook = look({
     },
     fill: {
       base: { height: "full", borderRadius: "bar", backgroundColor: "text" },
-      when: { tone: inEachTone("backgroundColor") },
+      when: { tone: IN_EACH_TONE },
     },
     steps: { base: { flexDirection: "row", gap: 1 } },
     step: {
@@ -46,10 +46,7 @@ export const progressLook = look({
       base: { stroke: "lineStrong" },
       when: { on: { photo: { stroke: "textOff" } } },
     },
-    drawn: {
-      base: { stroke: "text" },
-      when: { tone: inEachTone("stroke") },
-    },
+    drawn: { base: { stroke: "text" } },
   },
 });
 export type ProgressLook = typeof progressLook;

@@ -1,0 +1,53 @@
+/* GENERATED from fold-line.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-fold-line-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-fold-line-frame {
+    width: 100%;
+    min-height: var(--fr-spacing-control);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+    border-radius: var(--fr-radius-control);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-fold-line-frame:where(.ui-fold-line-frame--size-small) {
+    min-height: var(--fr-spacing-nav-row-dense);
+    gap: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2_5);
+  }
+  @media (hover: hover) {
+    .ui-fold-line-frame:where(.ui-fold-line-frame--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+      color: var(--fr-color-text);
+    }
+  }
+  .ui-fold-line-frame:where(.ui-fold-line-frame--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-fold-line-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-fold-line-words {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex: 1 1 0%;
+  }
+  .ui-fold-line-words:where(.ui-fold-line-words--size-small) {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+  }
+}

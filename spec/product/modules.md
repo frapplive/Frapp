@@ -239,7 +239,7 @@ Enabling paid ops modules is never a gate — it is surfaced as a dismissible in
 
 ## Setup checklist
 
-A new chapter's officers get one **First steps** list instead of an officer half on every empty screen (#6563, `pdcarlson`, 2026-12-21). It is one row above the channels, on web and phone, with how far along it is; the row opens its own page, which lists the lines. Each line opens the screen where the thing gets made, and is done once the real thing exists:
+A new chapter's officers get one **First steps** list instead of an officer half on every empty screen (#6563, `pdcarlson`, 2026-12-21). It is one task's card with how far along it is, above the channels on web and in the Chapter tab on the phone; it opens its own page, which lists the lines. Each line opens the screen where the thing gets made, and is done once the real thing exists:
 
 | Line                       | Shown to holders of                                                                                                                                           | Module      | Done when                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------- |
@@ -260,7 +260,7 @@ A council's officers get their own lines (#8757):
 
 - An officer sees only the lines they can do, in a chapter's or a council's first 60 days.
 - It goes for good once every line of theirs is done, or when they press Hide first steps, which has one Undo. Deleting the only event later doesn't bring it back. Both are kept per officer per chapter, as `setup-checklist` in `members.dismissed_ops_nudges`.
-- The row draws nothing until its read has loaded, and nothing when it fails; the page says it failed and offers a retry.
+- The card draws nothing until its read has loaded, and nothing when it fails; the page says it failed and offers a retry.
 
 ## Not-set-up features
 

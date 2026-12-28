@@ -48,7 +48,11 @@ describe("a conversation waiting for the channel list (#8037)", () => {
     const { result } = renderHook(() => useWaitingBackground("c-letters"), {
       wrapper: wrapper(pending()),
     });
-    expect(result.current).toEqual({ kind: "paint", key: "letters" });
+    expect(result.current).toEqual({
+      kind: "paint",
+      key: "letters",
+      letters: "",
+    });
   });
 
   it("stays drawn once the conversation's kept messages are up", () => {
@@ -60,6 +64,7 @@ describe("a conversation waiting for the channel list (#8037)", () => {
     expect(open({ id: "c-letters", type: "PUBLIC" })).toEqual({
       kind: "paint",
       key: "letters",
+      letters: "",
     });
     // Nothing kept, nothing guessed.
     expect(open({ id: "c-new", type: "PUBLIC" })).toBeNull();
@@ -80,7 +85,7 @@ describe("a conversation waiting for the channel list (#8037)", () => {
     });
     expect(result.current).toBeNull();
     await waitFor(() =>
-      expect(result.current).toEqual({ kind: "paint", key: "letters" }),
+      expect(result.current).toMatchObject({ kind: "paint", key: "letters" }),
     );
     expect(keptChatBackground("user-1", "chapter-1", "c-new")).toBe("letters");
   });
@@ -103,7 +108,11 @@ describe("a conversation waiting for the channel list (#8037)", () => {
         ["c-letters", "letters"],
       ]),
     );
-    expect(result.current).toEqual({ kind: "paint", key: "letters" });
+    expect(result.current).toEqual({
+      kind: "paint",
+      key: "letters",
+      letters: "",
+    });
   });
 
   it("keeps nothing for another member or chapter, and forgets at sign-out", () => {
@@ -143,6 +152,10 @@ describe("a conversation waiting for the channel list (#8037)", () => {
     const { result } = renderHook(() => useWaitingBackground("c-letters"), {
       wrapper: wrapper(pending()),
     });
-    expect(result.current).toEqual({ kind: "paint", key: "letters" });
+    expect(result.current).toEqual({
+      kind: "paint",
+      key: "letters",
+      letters: "",
+    });
   });
 });

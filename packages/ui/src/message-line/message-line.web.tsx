@@ -41,7 +41,7 @@ export function MessageLine({
         </span>
       ) : null}
       {actions.map((action) => (
-        <Action key={action.label} {...action} />
+        <LineAction key={action.label} {...action} />
       ))}
       {dismiss ? (
         <IconButton
@@ -55,7 +55,8 @@ export function MessageLine({
   );
 }
 
-function Action(action: MessageLineAction | Goes) {
+/** The few words that do something about a line, as one press. */
+export function LineAction(action: MessageLineAction | Goes) {
   const { label, track = label } = action;
   const words = <span className={uiClass("label")}>{label}</span>;
   if ("href" in action)

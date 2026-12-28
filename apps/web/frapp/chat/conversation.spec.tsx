@@ -102,6 +102,7 @@ import { PLUS_MENU_RECONNECT } from "@repo/chat-core/plus-menu";
 import { taskPagePath } from "../tasks/task-paths";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
 import { PanelBesideContext } from "../shell/use-window-form";
+import { ConversationFrame } from "./conversation-frame";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
 import {
   CHAT_DENSITY_STORAGE_KEY,
@@ -186,6 +187,7 @@ const page = vi.hoisted(() => ({
   panel: { close: vi.fn() },
   permissions: [] as string[],
   messages: [] as unknown[],
+  loading: false,
   hasOlder: false,
   loadError: null as Error | null,
   isCatchingUp: false,
@@ -675,7 +677,7 @@ vi.mock("@/lib/chat/viewer-id", () => ({
 vi.mock("@/lib/chat/use-chat-channel", () => ({
   useChatChannel: () => ({
     messages: page.messages,
-    isLoading: false,
+    isLoading: page.loading,
     loadError: page.loadError,
     isReadingNewest: false,
     isCatchingUp: page.isCatchingUp,
@@ -2036,7 +2038,7 @@ describe("going to a message", () => {
     await act(async () => found());
     const row = document.querySelector('[data-message-id="older"]')!;
     // The colour of a message just gone to.
-    expect(row.classList).not.toContain("fr:bg-fill-active");
+    expect(row.classList).not.toContain("ui-message-frame-row--fill-jump");
   });
 });
 
@@ -2338,6 +2340,21 @@ describe("the conversation's density", () => {
     render(<Conversation channel={CHANNEL} />);
     expect((page.kit as RowKit).density).toBe("compact");
     expect((page.threadTools as ThreadTools).density).toBe("compact");
+  });
+
+  it("loads in this browser's pick, before the channel is known and after", () => {
+    window.localStorage.setItem(CHAT_DENSITY_STORAGE_KEY, "compact");
+    resetChatDensityForTests();
+    page.loading = true;
+    page.messages = [];
+    // Compact's loading rows have a time where Cozy's have a face.
+    const times = (root: HTMLElement) =>
+      root.querySelectorAll(".ui-conversation-skeleton-time").length;
+    const waiting = render(<ConversationFrame channelId="c1" />);
+    expect(times(waiting.container)).toBeGreaterThan(0);
+    const loading = render(<Conversation channel={CHANNEL} />);
+    expect(times(loading.container)).toBe(times(waiting.container));
+    page.loading = false;
   });
 
   it("draws Cozy, the formal display, in an Always-formal channel", () => {

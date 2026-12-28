@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { flagMark } from "@repo/chat-core/message-marks";
 import { Bubble } from "@repo/ui/web/bubble";
+import { MessageLead } from "@repo/ui/web/message-frame";
 import { ReplyBubble } from "@repo/ui/web/reply-quote";
 import { cn } from "../ui/cn";
 import { RowByline, RowFace } from "./row-author";
@@ -54,14 +55,9 @@ export function BubbleRow({
   return (
     <>
       {own ? null : (
-        // The face's gutter is held on every row of theirs, so a stack's
-        // bubbles line up; the face itself sits beside the last.
-        <span
-          data-slot="bubble-gutter"
-          className="fr:flex fr:w-face-large fr:shrink-0 fr:items-end"
-        >
+        <MessageLead density="bubbles">
           {endsRun ? <RowFace parts={parts} /> : null}
-        </span>
+        </MessageLead>
       )}
       <div
         data-slot="bubble-stack"

@@ -20,7 +20,7 @@ export const skeletonLook = look({
       "meta",
     ],
     centered: ["line"],
-    face: ["small", "large", "strip", "card"],
+    face: ["small", "base", "large", "strip", "card"],
     shape: ["thing"],
     row: ["base", "compact"],
     ticket: ["next", "small", "meeting"],
@@ -72,6 +72,7 @@ export const skeletonLook = look({
       when: {
         face: {
           small: { width: "faceSmall", height: "faceSmall" },
+          base: { width: "face", height: "face" },
           large: { width: "faceLarge", height: "faceLarge" },
           strip: { width: "faceStrip", height: "faceStrip" },
           card: { width: "faceCard", height: "faceCard" },

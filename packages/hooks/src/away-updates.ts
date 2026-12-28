@@ -4,6 +4,7 @@ import {
   AWAY_AFTER_MS,
   AWAY_CARD_WORDS,
   AWAY_SUMMARY_MIN_MESSAGES,
+  CHANNELS_HOME_WORDS,
   awaySummaryKind,
   isAnnouncementChannel,
   type AwaySummaryPointKind,
@@ -218,3 +219,33 @@ export function awaySummarySkip(input: {
   if (!input.consented) return "not_turned_on";
   return input.unread < AWAY_SUMMARY_MIN_MESSAGES ? "few_messages" : null;
 }
+
+/** Each line's symbol, by what it is about. */
+export const AWAY_LINE_SYMBOL = {
+  for_you: "mention",
+  decision: "done",
+  date: "event",
+  topic: "chat",
+} as const satisfies Record<AwaySummaryPointKind, string>;
+
+/** Each channel's symbol, where there is no summary. */
+export const AWAY_ROW_SYMBOL = {
+  mention: "mention",
+  announcement: "announcement",
+  busy: "channel",
+} as const satisfies Record<AwayRow["kind"], string>;
+
+/** The line that shows the rest, or folds it; `null` with no more than fit. */
+export const awayMore = (more: number, all: boolean, onPress: () => void) =>
+  more > 0
+    ? {
+        label: all
+          ? CHANNELS_HOME_WORDS.showLess
+          : CHANNELS_HOME_WORDS.showMore(more),
+        track: all
+          ? "While you were away show less"
+          : "While you were away show more",
+        open: all,
+        onPress,
+      }
+    : null;
