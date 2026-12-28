@@ -24,6 +24,7 @@ import { AuditLine } from "@repo/ui/phone/audit-line";
 import { Bubble } from "@repo/ui/phone/bubble";
 import { Byline, LeadName } from "@repo/ui/phone/byline";
 import { ChannelFact } from "@repo/ui/phone/channel-fact";
+import { SuggestList } from "@repo/ui/phone/suggest-list";
 import {
   MessageCode,
   MessageEmphasis,
@@ -156,7 +157,8 @@ import { faceStates } from "@repo/ui/states/face";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
-import { menuRowStates } from "@repo/ui/states/menu-row";
+import { menuRowStates, optionStates } from "@repo/ui/states/menu-row";
+import { suggestListStates } from "@repo/ui/states/suggest-list";
 import { rowStates } from "@repo/ui/states/row";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
@@ -226,6 +228,7 @@ import {
   MenuLine,
   menuRow,
   MenuRowBody,
+  OptionBody,
   MenuTile,
   MenuTiles,
 } from "@repo/ui/phone/menu-row";
@@ -2509,8 +2512,23 @@ export function Layers({ say }: { say: Say }) {
                 <MenuRowBody {...props} />
               </Pressable>
             ))}
+            {Object.entries(optionStates).map(([state, { props }]) => (
+              <Pressable key={state} accessible={false} {...menuRow(props)}>
+                <OptionBody {...props} />
+              </Pressable>
+            ))}
           </View>
         </AtInset>
+        {Object.entries(suggestListStates).map(([state, { label, rows }]) => (
+          <View key={state}>
+            <Note>{`As you type: ${state}`}</Note>
+            <SuggestList
+              label={label}
+              rows={rows}
+              onPick={() => say("Picked")}
+            />
+          </View>
+        ))}
         <Note>The same rows from the More button and from a long press</Note>
         <View style={styles.pane}>
           <LongPress

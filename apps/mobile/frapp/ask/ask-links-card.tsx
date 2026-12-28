@@ -108,7 +108,7 @@ function LinkItem({
         return {
           label: ASK_LINK_WORDS.attachTo(item.task!.title),
           track: ASK_LINK_WORDS.attachToTask,
-          icon: "done",
+          icon: "task",
           disabled: item.attaching,
           onSelect: item.attach,
         };

@@ -122,7 +122,7 @@ import { useReceipt } from "@repo/hooks/conversation-receipt";
 import { MemberPopout, useMemberPopout } from "./member-popout";
 import { useRowPeople } from "./row-people";
 import type { ThreadTools } from "./thread-pane";
-import { useComposerMentions } from "./composer-mentions";
+import { useComposerMentions } from "@repo/hooks/composer-mentions";
 import { Timeline } from "./timeline";
 import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";

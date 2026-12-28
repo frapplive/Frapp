@@ -27,6 +27,7 @@ import { AuditLine } from "@repo/ui/web/audit-line";
 import { Bubble } from "@repo/ui/web/bubble";
 import { Byline, LeadName } from "@repo/ui/web/byline";
 import { ChannelFact } from "@repo/ui/web/channel-fact";
+import { SuggestList } from "@repo/ui/web/suggest-list";
 import {
   MessageCode,
   MessageLink,
@@ -222,6 +223,7 @@ import {
   MenuLine,
   menuRowClass,
   MenuRowBody,
+  OptionBody,
 } from "@repo/ui/web/menu-row";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
@@ -254,7 +256,8 @@ import {
 import { ProgressBar } from "@repo/ui/web/progress";
 import { lockedStates } from "@repo/ui/states/locked";
 import { rowStates } from "@repo/ui/states/row";
-import { menuRowStates } from "@repo/ui/states/menu-row";
+import { menuRowStates, optionStates } from "@repo/ui/states/menu-row";
+import { suggestListStates } from "@repo/ui/states/suggest-list";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
 import { StatusSymbol, WordMark } from "@repo/ui/web/word-mark";
 import { StatusGlyph } from "@repo/ui/web/status";
@@ -2092,12 +2095,30 @@ function Menus() {
               <MenuRowBody {...props} />
             </div>
           ))}
+          {Object.entries(optionStates).map(([state, { props }]) => (
+            <div key={state} className={menuRowClass(props)}>
+              <OptionBody {...props} />
+            </div>
+          ))}
           <MenuLine />
           <div className={menuRowClass({ picked: true })}>
             <MenuRowBody icon="people" label="Ticked in a list" checked />
           </div>
         </div>
       </Sample>
+      {Object.entries(suggestListStates).map(([state, listed]) => (
+        <Sample key={state} label={`SuggestList, as you type: ${state}`}>
+          <div className="fr:relative fr:mb-photo-alone fr:w-popover">
+            <SuggestList
+              {...listed}
+              id={`suggest-${listed.rows[0]?.key}`}
+              lit={0}
+              onPick={noop}
+              below
+            />
+          </div>
+        </Sample>
+      ))}
       <Sample label="MoreMenu: the ... of a row or a header. Most used first, three groups at most, Delete red, last and confirmed.">
         <MoreMenu
           label={moreLabel("Spring budget")}

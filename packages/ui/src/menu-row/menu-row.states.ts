@@ -1,5 +1,5 @@
 import type { menuRowLook } from "./menu-row.look";
-import type { MenuRowSaid, MenuRowSteps } from "./menu-row.model";
+import type { MenuRowSaid, MenuRowSteps, OptionSaid } from "./menu-row.model";
 
 type Part = keyof typeof menuRowLook.parts;
 
@@ -79,5 +79,27 @@ export const menuRowStates: Record<
     props: { label: "Move", icon: "folder", disabled: true },
     draws: ["row", "symbol", "words", "label"],
     symbols: ["folder"],
+  },
+};
+
+/** What only a row in a list to pick from says. */
+export const optionStates: Record<
+  string,
+  { props: OptionSaid; draws: Part[]; symbols: string[] }
+> = {
+  "told apart by what follows its name": {
+    props: { label: "Maya Kim", after: "Recruitment Chair" },
+    draws: ["row", "words", "label", "after"],
+    symbols: [],
+  },
+  "a task past its day": {
+    props: { label: "Book the van", after: "Due December 4", late: true },
+    draws: ["row", "words", "label", "late", "after"],
+    symbols: ["problem"],
+  },
+  "a task that is done": {
+    props: { label: "Pay the deposit", after: "Done", quiet: true },
+    draws: ["row", "words", "label", "after"],
+    symbols: [],
   },
 };

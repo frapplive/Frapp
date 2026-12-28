@@ -39,7 +39,7 @@ import { NewThreadButton } from "./ask-thread-pane";
 /** The symbol each kind of thing a thread made shows as (R11History). */
 const MADE_ICONS: Record<AskHistoryMade, SymbolName> = {
   event: "calendar",
-  task: "done",
+  task: "task",
   points: "star",
 };
 

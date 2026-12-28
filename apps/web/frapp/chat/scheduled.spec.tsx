@@ -34,23 +34,6 @@ const hooks = vi.hoisted(() => ({
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useRecordMentionsOn: () => ({
-    tasks: hooks.task !== null,
-    events: false,
-    documents: false,
-    any: hooks.task !== null,
-  }),
-  useRecordMentionOptions: (query: string | null, now: Date) => ({
-    options:
-      query === null || !hooks.task
-        ? []
-        : recordMentionSuggestions(
-            { tasks: [hooks.task], events: [], documents: [] },
-            query,
-            now,
-          ),
-    isLoading: false,
-  }),
 }));
 
 vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
@@ -69,13 +52,31 @@ vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
 
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
+  useRecordMentionsOn: () => ({
+    tasks: hooks.task !== null,
+    events: false,
+    documents: false,
+    any: hooks.task !== null,
+  }),
+  useRecordMentionOptions: (query: string | null, now: Date) => ({
+    options:
+      query === null || !hooks.task
+        ? []
+        : recordMentionSuggestions(
+            { tasks: [hooks.task], events: [], documents: [] },
+            query,
+            now,
+          ),
+    isLoading: false,
+  }),
   useRecordMentionLabelFor: () => () => "+Task",
 }));
 
 const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
 const TASK_ID = "11111111-1111-4111-8111-111111111111";
 
-vi.mock("./composer-mentions", () => ({
+vi.mock("@repo/hooks/composer-mentions", () => ({
   useComposerMentions: () => ({
     members: hooks.named
       ? [{ user_id: "u3", display_name: "Maya Kim", avatar_url: null }]

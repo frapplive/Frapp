@@ -765,7 +765,7 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ),
 }));
 vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
-vi.mock("./composer-mentions", () => ({
+vi.mock("@repo/hooks/composer-mentions", () => ({
   useComposerMentions: () => page.mentions,
 }));
 // The scheduled line and Send later read the API; `scheduled.spec.tsx`

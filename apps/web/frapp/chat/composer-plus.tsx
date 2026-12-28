@@ -23,7 +23,7 @@ const CREATE_ICONS: Record<CreateKind, SymbolName> = {
   poll: "poll",
   event: "calendar",
   find_time: "findTime",
-  task: "done",
+  task: "task",
 };
 
 /**

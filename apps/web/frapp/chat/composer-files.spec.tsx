@@ -81,14 +81,6 @@ const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => hooks.gifs,
-  // The `+` list's reads (#6450 step 3e), which need a query client.
-  useRecordMentionsOn: () => ({
-    tasks: false,
-    events: false,
-    documents: false,
-    any: false,
-  }),
-  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRequestChatUploadUrls: () => ({ mutateAsync: hooks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
   useAutoplayGifs: () => true,
@@ -115,6 +107,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 // An edit's `+` links read as the label a pick writes (#6990).
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => taskLabelForStub,
 }));
 // What went out, for the tasks it links (#7062).

@@ -18,11 +18,7 @@ import {
   useScheduledEdit,
   useScheduledLine,
 } from "@repo/hooks/use-scheduled-line";
-import {
-  editMentionPicks,
-  type MentionPick,
-  type MentionRolePick,
-} from "@repo/validation";
+import { editMentionPicks } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { DayAndTime } from "../ui/day-and-time";
@@ -39,9 +35,10 @@ import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Popover } from "@repo/ui/web/popover";
 import { Symbol } from "@repo/ui/web/symbol";
 import { dismissToast, errorToast, toast } from "@repo/ui/web/toast";
-import { useComposerMentions } from "./composer-mentions";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
-import { MentionList, mentionOptionId, useMentionList } from "./mention-list";
+import { useComposerMentions } from "@repo/hooks/composer-mentions";
+import { MentionList } from "./mention-list";
+import { useMentionList } from "./use-mention-list";
 import { ownOrigins } from "./own-link";
 
 const TOASTS = { toast, errorToast, dismissToast };
@@ -246,39 +243,19 @@ function EditScheduled({
   const field = useRef<HTMLTextAreaElement | null>(null);
   const listId = useMemo(() => `scheduled-${row.id}-mentions`, [row.id]);
   const mentions = useComposerMentions(row.channel_id);
-  // The people and roles it already reaches stay picks, drawn as chips and
-  // kept on save (#8371): read once the chapter's names are here.
-  const [links] = useState(() => ({
-    scope: scope(row.id),
-    tasks: opened.links,
-  }));
-  const [seed, setSeed] = useState<
-    typeof links & {
-      people?: readonly MentionPick[];
-      roles?: readonly MentionRolePick[];
-    }
-  >(links);
-  if (
-    seed === links &&
-    mentions &&
-    (mentions.members.length > 0 || mentions.roles.length > 0)
-  ) {
-    setSeed({
-      ...links,
-      ...editMentionPicks(
-        opened.text,
-        { people: row.mention_picks },
-        { members: mentions.members, roles: mentions.roles },
-      ),
-    });
-  }
+  const roster = { members: mentions.members, roles: mentions.roles };
   const mention = useMentionList({
     field,
     text,
     write: edit.write,
     mentions,
-    scope: scope(row.id),
-    seed,
+    listId,
+    edit: {
+      of: row.id,
+      rostered: roster.members.length > 0 || roster.roles.length > 0,
+      links: opened.links,
+      ...editMentionPicks(opened.text, { people: row.mention_picks }, roster),
+    },
   });
   // Its picked @s drawn as the chips the message draws, as in the composer;
   // while it saves, the field draws its own words, muted.
@@ -329,12 +306,8 @@ function EditScheduled({
             }}
             {...mention.fieldProps}
             aria-autocomplete="list"
-            aria-controls={mention.open ? listId : undefined}
-            aria-activedescendant={
-              mention.activeRow
-                ? mentionOptionId(listId, mention.activeRow)
-                : undefined
-            }
+            aria-controls={mention.popup?.controls}
+            aria-activedescendant={mention.popup?.active}
             onKeyDown={onKeyDown}
             style={fieldChipsStyle(chips)}
           />
@@ -344,16 +317,7 @@ function EditScheduled({
             chips={chips}
             roles={mentions?.roles ?? []}
           />
-          {mention.open ? (
-            <MentionList
-              id={listId}
-              rows={mention.rows}
-              current={mention.current}
-              mentions={mentions}
-              onPick={mention.pick}
-              below
-            />
-          ) : null}
+          <MentionList list={mention} below />
         </div>
       </Field>
       <DayAndTime
@@ -383,9 +347,4 @@ function EditScheduled({
       </div>
     </form>
   );
-}
-
-/** A scheduled message's edit holds its own `@` picks. */
-function scope(id: string): string {
-  return `scheduled:${id}`;
 }

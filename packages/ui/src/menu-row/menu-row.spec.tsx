@@ -1,5 +1,5 @@
 import { color, size } from "@repo/theme/phone";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { act } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -16,21 +16,19 @@ import { Symbol as PhoneSymbol } from "../symbol/symbol.phone";
 import { Symbol as WebSymbol } from "../symbol/symbol.web";
 import { unreadLook } from "../unread/unread.look";
 import { menuRowLook } from "./menu-row.look";
-import type { MenuRowSaid, MenuRowSteps, OptionSaid } from "./menu-row.model";
+import type { MenuRowSaid, OptionSaid } from "./menu-row.model";
 import * as onPhone from "./menu-row.phone";
-import { menuRowStates } from "./menu-row.states";
+import { menuRowStates, optionStates } from "./menu-row.states";
 import * as onWeb from "./menu-row.web";
 
-type Said = MenuRowSaid & MenuRowSteps;
-
-const Web = (said: Said) => (
+const Web = (said: OptionSaid) => (
   <button type="button" className={onWeb.menuRowClass(said)}>
-    <onWeb.MenuRowBody {...said} />
+    <onWeb.OptionBody {...said} />
   </button>
 );
-const Phone = (said: Said) => (
+const Phone = (said: OptionSaid) => (
   <Pressable {...onPhone.menuRow(said)}>
-    <onPhone.MenuRowBody {...said} />
+    <onPhone.OptionBody {...said} />
   </Pressable>
 );
 
@@ -140,6 +138,42 @@ it("draws the line and the heading of a run of rows alike", () => {
 });
 
 describe("an option in a list", () => {
+  it.each(Object.entries(optionStates))(
+    "draws %s alike on both",
+    (_, { props, draws, symbols }) => {
+      const web = draw(Web, props);
+      const phone = draw(Phone, props);
+      expect(partsOnWeb(menuRowLook, web)).toEqual(draws);
+      expect(partsOnPhone(menuRowLook, phone)).toEqual(draws);
+      expect(words(web)).toEqual(words(phone));
+      const names = (at: { props: { name?: string } }[]) =>
+        at.map(({ props: { name } }) => name);
+      expect(names(web.findAllByType(WebSymbol))).toEqual(symbols);
+      expect(names(phone.findAllByType(PhoneSymbol))).toEqual(symbols);
+      const { onWeb: ours, onPhone: theirs } = drawnAlike(
+        menuRowLook,
+        web,
+        phone,
+        undefined,
+        { by: "touch" },
+      );
+      expect(ours).toEqual(theirs);
+    },
+  );
+
+  it("draws a mark of its own for its name, which a reader hears in words", () => {
+    const web = draw(onWeb.OptionBody, {
+      label: "Frapp Intelligence",
+      wordmark: <i>mark</i>,
+    });
+    expect(words(web)).toEqual(["Frapp Intelligence", "mark"]);
+    const phone = draw(onPhone.OptionBody, {
+      label: "Frapp Intelligence",
+      wordmark: <Text>mark</Text>,
+    });
+    expect(words(phone)).toEqual(["mark"]);
+  });
+
   const inkOf = (said: Partial<OptionSaid>) =>
     styleOnPhone(
       menuRowLook,
@@ -214,23 +248,50 @@ it("cuts a long list through a row, and only a long one", () => {
     children: ["a", "b", "c", "d"].map((row) => <Text key={row}>{row}</Text>),
   });
   const scroll = () => list.findAllByProps({ testID: "menu-rows" })[0]!;
-  const laid = (y: number, height: number) => ({
-    nativeEvent: { layout: { x: 0, y, width: 200, height } },
+  const rows = () =>
+    list
+      .findAllByType(View)
+      .filter(({ props }) => props.onLayout)
+      .slice(-4);
+  const laid = (height: number) => ({
+    nativeEvent: { layout: { x: 0, y: 0, width: 200, height } },
   });
   const cut = () => styleMax(scroll().props.style);
   act(() => {
-    list
-      .findAll(
-        ({ props: { onLayout, testID }, type }) =>
-          onLayout && testID === undefined && typeof type !== "string",
-      )
-      .forEach((row, at) => row.props.onLayout(laid(at * 44, 44)));
+    rows().forEach((row) => row.props.onLayout(laid(44)));
     scroll().props.onContentSizeChange(200, 176);
-    scroll().props.onLayout(laid(0, 176));
+    scroll().props.onLayout(laid(176));
   });
   expect(cut()).toBeUndefined();
-  act(() => scroll().props.onLayout(laid(0, 132)));
+  act(() => scroll().props.onLayout(laid(132)));
   expect(cut()).toBe(110);
+  // Two more rows: measured in all the room again, then cut again.
+  act(() => scroll().props.onContentSizeChange(200, 264));
+  expect(cut()).toBeUndefined();
+  act(() => scroll().props.onLayout(laid(120)));
+  expect(cut()).toBe(110);
+  // And when a name in one wraps after that, which moves those under it.
+  act(() => rows()[1]!.props.onLayout(laid(66)));
+  expect(cut()).toBeUndefined();
+  act(() => scroll().props.onLayout(laid(140)));
+  expect(cut()).toBe(132);
+});
+
+it("mutes the name of what is done", () => {
+  const ink = (quiet: boolean) => {
+    const row = { label: "Pay the deposit", quiet };
+    return styleOnPhone(menuRowLook, draw(Phone, row), "row").color;
+  };
+  expect(ink(true)).toBe(color.textMuted);
+  expect(ink(false)).toBe(color.text);
+  expect(onWeb.menuRowClass({ quiet: true })).toContain(
+    "ui-menu-row-row--tone-quiet",
+  );
+});
+
+/** It is read on glass, over whatever a conversation holds (WCAG 1.4.3). */
+it("has no faint words", () => {
+  expect(JSON.stringify(menuRowLook.parts)).not.toContain("textFaint");
 });
 const styleMax = (style: unknown) =>
   [style]
