@@ -3,7 +3,7 @@
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { cn } from "../ui/cn";
 import { COMPOSER_BOX_CLASS, COMPOSER_PLACE_CLASS } from "./composer-look";
-import { Symbol } from "@repo/ui/web/symbol";
+import { HeldLine } from "@repo/ui/web/held-line";
 
 /** Said in place of the composer where the member can't post. */
 export function ComposerClosed({ line }: { line: string }) {
@@ -27,27 +27,16 @@ export function ComposerHeld({
   hold: ComposerHold;
   className?: string;
 }) {
-  const symbol = hold.kind === "timeout" ? "time" : "mute";
   return (
     <div className={cn("fr:shrink-0", className)}>
       <div
-        role="status"
-        aria-label={hold.label}
         data-part="held"
         className={cn(
-          "fr:flex fr:items-center fr:gap-2.5 fr:px-composer-field-start",
+          "fr:flex fr:items-center fr:px-composer-field-start",
           COMPOSER_BOX_CLASS,
         )}
       >
-        <Symbol name={symbol} size="small" className="fr:text-text-muted" />
-        <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-semibold fr:text-text">
-          {hold.title}
-        </span>
-        {hold.detail ? (
-          <span className="fr:shrink-0 fr:text-body fr:tabular-nums fr:text-text-muted">
-            {hold.detail}
-          </span>
-        ) : null}
+        <HeldLine hold={hold} />
       </div>
     </div>
   );

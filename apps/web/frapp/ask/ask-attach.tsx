@@ -120,7 +120,7 @@ export function AskQuestionPhotos({
             href={photo.url}
             target="_blank"
             rel="noreferrer"
-            className="fr:block fr:size-composer-upload-tile fr:overflow-hidden fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active"
+            className="fr:block fr:size-16 fr:overflow-hidden fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- a blob: URL or a signed storage link, which Next's image optimiser can't load. */}
             <img

@@ -2238,7 +2238,9 @@ describe("a channel on the phone", () => {
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
-    const box = tree!.root.findByProps({ testID: "composer-why" });
+    const box = tree!.root.findAllByProps({
+      testID: "held-line.row",
+    })[0]!;
     expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
     expect(screenText(tree!)).toContain("42 minutes left");
     expect(screenText(tree!)).toContain("Roses at 5, on Friday");

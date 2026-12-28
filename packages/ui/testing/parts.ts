@@ -59,6 +59,17 @@ function refuseClassesOver(it: Look, part: string, worn: readonly string[]) {
       );
     }
   }
+  // The reach's own `relative` is a class too, so a part its look places has
+  // to say so again beside it.
+  const moved =
+    said.has("position") &&
+    worn.includes("fr:[:where(&)]:relative") &&
+    !worn.includes("fr:absolute");
+  if (moved) {
+    throw new Error(
+      `${it.name}.${part} wears the reach, which undoes the look's position: add fr:absolute`,
+    );
+  }
 }
 
 /** Each part a web drawing shows, in order, and the options it wears. */

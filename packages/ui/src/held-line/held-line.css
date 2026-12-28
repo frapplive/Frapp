@@ -1,0 +1,44 @@
+/* GENERATED from held-line.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-held-line-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-held-line-row {
+    flex: 1 1 0%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-held-line-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-held-line-words {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-held-line-words:where(.ui-held-line-words--why-held) {
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-held-line-left {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-held-line-left {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

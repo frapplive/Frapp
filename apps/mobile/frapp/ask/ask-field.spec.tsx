@@ -164,7 +164,9 @@ describe("Ask's field with photos on the phone", () => {
       unmet: ASK_ATTACH_COPY.photoUploading,
     });
     expect(
-      tree!.root.findAllByProps({ testID: "composer-upload-going" }),
+      tree!.root.findAll(
+        (node) => node.props.accessibilityState?.busy === true,
+      ),
     ).not.toHaveLength(0);
     expect(send().props.accessibilityState).toMatchObject({ disabled: true });
   });

@@ -29,7 +29,6 @@ const NOT_A_SCREEN: Record<string, string> = {
   "chat/away-card.tsx":
     "what a member missed being summarized, over a channel list that is there",
   "ui/drop-words.tsx": "a message's own send in flight",
-  "chat/composer-uploads.tsx": "a photo uploading in the composer",
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
   "chat/album-offer.tsx":
     "the album offer's Keep in flight and its dialog's photos, after the conversation is there",

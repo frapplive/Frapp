@@ -3,26 +3,28 @@
 import {
   composerCardLanded,
   markComposerCardLanded,
-  type ComposerCard,
 } from "@repo/chat-core/composer-card";
 import { composerAnatomy, curve, motion } from "@repo/theme/tokens";
-import { useEffect, useRef, type Ref } from "react";
-import { cn } from "../ui/cn";
-import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
+import { type RefObject, useEffect, useRef } from "react";
+import { webLook } from "../look/web";
+import { usePrefersReducedMotion } from "../reduced-motion/reduced-motion.web";
+import type { LandingLook } from "./landing.look";
+import type { LandingAround, Lands } from "./landing.model";
+
+const uiClass = webLook<LandingLook>("landing");
 
 const SETTLE = `cubic-bezier(${curve[motion.signature.curve].join(", ")})`;
 const OUT = `cubic-bezier(${curve[motion.micro.curve].join(", ")})`;
 const LANDING = composerAnatomy.landing;
 
 /**
- * How what waits in the composer's box arrives (#8187), a card or a GIF: up
- * and a little past, to rest, over the first half of the signature beat,
- * with a ring in the chapter colour that fades over the whole of it. Under
- * reduced motion it only fades in. Each new card and each Update pops again
- * (`popKey`). Put `body` on what pops and `ring` on the {@link LandingRing}
- * inside it. The phone's twin: `apps/mobile/frapp/chat/card-landing.tsx`.
+ * How what waits in the message box arrives (#8187), a card or a GIF: up and
+ * a little past, to rest, over the first half of the signature beat, with a
+ * ring in the chapter's color that fades over the whole of it. Under reduced
+ * motion it only fades in. Put `body` on what pops and `ring` on the
+ * {@link LandingRing} inside it.
  */
-export function useCardLanding(card: ComposerCard, popKey: string) {
+export function useLanding({ card, popKey }: Lands) {
   const body = useRef<HTMLDivElement | null>(null);
   const ring = useRef<HTMLSpanElement | null>(null);
   const reduced = usePrefersReducedMotion();
@@ -69,22 +71,22 @@ export function useCardLanding(card: ComposerCard, popKey: string) {
   return { body, ring };
 }
 
-/** The ring it lands with, in the chapter colour, fading out. */
+/** The ring it lands with, just outside its edge. */
 export function LandingRing({
-  ref,
-  corner,
+  ringRef,
+  around,
 }: {
-  ref: Ref<HTMLSpanElement>;
-  /** The corner of what it goes round. */
-  corner: "card" | "tile";
+  ringRef: RefObject<HTMLSpanElement | null>;
+  around: LandingAround;
 }) {
   return (
     <span
-      ref={ref}
+      ref={ringRef}
       aria-hidden="true"
-      className={cn(
-        "fr:pointer-events-none fr:absolute fr:-inset-px fr:opacity-hidden fr:ring-4 fr:ring-accent-subtle-bg fr:outline fr:outline-accent-border",
-        corner === "card" ? "fr:rounded-group" : "fr:rounded-tile",
+      className={uiClass(
+        "ring",
+        { around },
+        "fr:pointer-events-none fr:-inset-0.5 fr:opacity-hidden",
       )}
     />
   );

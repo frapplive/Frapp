@@ -1,0 +1,22 @@
+/* GENERATED from landing.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-landing-ring {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-landing-ring {
+    position: absolute;
+    border-width: 2px;
+    border-color: var(--accent-border, #5f522c);
+    background-color: var(--accent-subtle-bg, #342b11);
+  }
+  .ui-landing-ring:where(.ui-landing-ring--around-card) {
+    border-radius: var(--fr-radius-group);
+  }
+  .ui-landing-ring:where(.ui-landing-ring--around-tile) {
+    border-radius: var(--fr-radius-tile);
+  }
+}

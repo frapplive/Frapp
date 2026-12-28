@@ -63,9 +63,9 @@ import {
 } from "@repo/hooks/use-composer";
 import { composerQuote } from "@repo/chat-core/composer-quote";
 import { ComposerUploads } from "./composer-uploads";
-import { ComposerQuote } from "./composer-quote";
-import { WaitingCard } from "./composer-card";
-import { WaitingGif } from "./composer-gif";
+import { ComposerQuote } from "@repo/ui/web/composer-quote";
+import { WaitingCard } from "@repo/ui/web/waiting-card";
+import { ComposerGif } from "./composer-gif";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
@@ -652,7 +652,7 @@ export function Composer({
       data-part="box"
       data-shape={model.shape}
       className={cn(
-        "fr:relative fr:flex fr:min-h-composer fr:flex-col fr:justify-end fr:gap-composer-upload-gap fr:rounded-composer fr:border fr:bg-fill-field fr:py-composer-inset fr:pr-composer-inset fr:focus-within:border-control-mark",
+        "fr:relative fr:flex fr:min-h-composer fr:flex-col fr:justify-end fr:gap-2 fr:rounded-composer fr:border fr:bg-fill-field fr:py-composer-inset fr:pr-composer-inset fr:focus-within:border-control-mark",
         insetStart ? "fr:pl-composer-inset" : "fr:pl-composer-field-start",
         dragging ? "fr:border-control-mark" : "fr:border-field-edge",
       )}
@@ -668,16 +668,18 @@ export function Composer({
         />
       ) : null}
       {model.quote && target && target.kind !== "card" ? (
-        <ComposerQuote
-          quote={composerQuote(target)}
-          notes={target.kind === "ask" ? (askPost?.lines ?? []) : []}
-          waits={quoteWaits}
-          onRemove={cancelTarget}
-        />
+        <div data-part="quote">
+          <ComposerQuote
+            quote={composerQuote(target)}
+            notes={target.kind === "ask" ? (askPost?.lines ?? []) : []}
+            waits={quoteWaits}
+            onRemove={cancelTarget}
+          />
+        </div>
       ) : null}
       {model.card && cardWaiting ? (
         cardWaiting.face.picture ? (
-          <WaitingGif
+          <ComposerGif
             card={cardWaiting}
             picture={cardWaiting.face.picture}
             popKey={composerCardKey(cardWaiting)}
@@ -688,15 +690,17 @@ export function Composer({
             onRemove={removeCard}
           />
         ) : (
-          <WaitingCard
-            card={cardWaiting}
-            popKey={composerCardKey(cardWaiting)}
-            editing={card?.editing ?? false}
-            sending={composer.sending === "forward"}
-            warn={card?.warn ?? null}
-            onEdit={() => card?.onEdit()}
-            onRemove={removeCard}
-          />
+          <div data-part="card" className="fr:px-1.5 fr:pt-1.5">
+            <WaitingCard
+              card={cardWaiting}
+              popKey={composerCardKey(cardWaiting)}
+              editing={card?.editing ?? false}
+              sending={composer.sending === "forward"}
+              warn={card?.warn ?? null}
+              onEdit={() => card?.onEdit()}
+              onRemove={removeCard}
+            />
+          </div>
         )
       ) : null}
       {model.uploads ? (
@@ -707,7 +711,10 @@ export function Composer({
             staged.remove(key);
             field.current?.focus();
           }}
-          onRetry={staged.retry}
+          onRetry={(key) => {
+            staged.retry(key);
+            field.current?.focus();
+          }}
         />
       ) : null}
       <div

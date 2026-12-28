@@ -1329,17 +1329,9 @@ describe("a message waiting to be forwarded on the phone", () => {
     expect(field().props.editable).toBe(false);
     expect(sendButton().props.disabled).toBe(true);
     const [remove] = byLabel(COMPOSER_WORDS.stopForwarding);
-    let holder = remove!.parent;
-    while (holder && holder.props.pointerEvents === undefined) {
-      holder = holder.parent;
-    }
-    expect(holder?.props.pointerEvents).toBe("none");
-    // Out of a screen reader's reach too, and deaf to a press that gets
-    // through anyway.
-    expect(holder?.props.accessibilityElementsHidden).toBe(true);
-    expect(holder?.props.importantForAccessibility).toBe("no-hide-descendants");
-    await act(async () => remove!.props.onPress?.({ nativeEvent: {} }));
-    expect(onCancelTarget).not.toHaveBeenCalled();
+    // A screen reader hears it can't be pressed.
+    expect(remove!.props.disabled).toBe(true);
+    expect(remove!.props.accessibilityState).toMatchObject({ disabled: true });
     await act(async () => land());
     expect(onCancelTarget).toHaveBeenCalledOnce();
     expect(field().props.editable).toBe(true);
@@ -2966,12 +2958,15 @@ describe("the card waiting in the phone's box", () => {
         node.props.testID === "drop-placeholder",
     );
     expect(hint.children).toContain(COMPOSER_CARD_WORDS.placeholder);
-    // The card itself and its pencil both open it to change it.
-    const edits = tree!.root.findAll(
+    // The card itself and its pencil both open it to change it; a screen
+    // reader has the pencil.
+    const card = tree!.root.findAllByProps({ testID: "composer-card" })[0]!;
+    const edits = card.findAll(
       (each) =>
         typeof each.type === "string" &&
-        each.props.accessibilityLabel === COMPOSER_CARD_WORDS.edit("poll") &&
-        typeof each.props.onPress === "function",
+        typeof each.props.onPress === "function" &&
+        (each.props.accessible === false ||
+          each.props.accessibilityLabel === COMPOSER_CARD_WORDS.edit("poll")),
     );
     expect(edits).toHaveLength(2);
     for (const edit of edits) await act(async () => edit.props.onPress());

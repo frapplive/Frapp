@@ -1,3 +1,8 @@
+import {
+  composerCardLanded,
+  markComposerCardLanded,
+} from "@repo/chat-core/composer-card";
+import { composerAnatomy, curve, motion, space } from "@repo/theme/phone";
 import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import Animated, {
@@ -8,20 +13,13 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import {
-  composerCardLanded,
-  markComposerCardLanded,
-  type ComposerCard,
-} from "@repo/chat-core/composer-card";
-import { selectionHaptic } from "@repo/ui/phone/haptics";
-import {
-  composerAnatomy,
-  curve,
-  motion,
-  radius,
-  space,
-} from "@repo/theme/phone";
-import { useAccent, useUi } from "@repo/ui/phone/around";
+import { useUi } from "../around/around.phone";
+import { selectionHaptic } from "../haptics/haptics.phone";
+import { chapterLook } from "../look/phone";
+import { landingLook } from "./landing.look";
+import type { LandingAround, Lands } from "./landing.model";
+
+const useLook = chapterLook(landingLook);
 
 const SETTLE = Easing.bezier(...curve[motion.signature.curve]);
 const OUT = Easing.bezier(...curve[motion.micro.curve]);
@@ -29,19 +27,20 @@ const BEAT = motion.signature.duration;
 const LANDING = composerAnatomy.landing;
 
 /**
- * How what waits in the composer's box arrives (#8187), a card or a GIF, as
- * web's `useCardLanding` does it: up and a little past, to rest over the
- * first half of the signature beat, with a ring in the chapter colour that
- * fades over the whole of it, and one light tick. With reduced motion on it
- * only fades in. Each new card and each Update pops again (`popKey`). Put
- * `pop` on what pops and `glow` on the {@link LandingRing} inside it.
+ * How what waits in the message box arrives (#8187), a card or a GIF: up and
+ * a little past, to rest, over the first half of the signature beat, with a
+ * ring in the chapter's color that fades over the whole of it, and one light
+ * tick. With reduced motion on it only fades in. Put `pop` on what pops and
+ * `glow` on the {@link LandingRing} inside it.
  */
-export function useCardLanding(
-  card: ComposerCard,
-  popKey: string,
+export function useLanding({
+  card,
+  popKey,
+  onLand,
+}: Lands & {
   /** Runs once as it lands: the words field takes the focus. */
-  onLand?: () => void,
-) {
+  onLand?: () => void;
+}) {
   const { reduceMotion } = useUi();
   const scale = useSharedValue(1);
   const shown = useSharedValue(1);
@@ -87,38 +86,29 @@ export function useCardLanding(
   return { pop, glow };
 }
 
-/** The ring it lands with, in the chapter colour, fading out. */
+/** The ring it lands with, just outside its edge. */
 export function LandingRing({
   glow,
-  corner,
+  around,
 }: {
-  glow: ReturnType<typeof useCardLanding>["glow"];
-  /** The corner of what it goes round. */
-  corner: "card" | "tile";
+  glow: ReturnType<typeof useLanding>["glow"];
+  around: LandingAround;
 }) {
-  const accent = useAccent();
+  const ring = useLook()("ring", { around });
   return (
     <Animated.View
+      {...ring}
       pointerEvents="none"
-      style={[
-        styles.ring,
-        corner === "card" ? styles.card : styles.tile,
-        { borderColor: accent.border, backgroundColor: accent.subtleBg },
-        glow,
-      ]}
+      style={[ring.style, styles.ring, glow]}
     />
   );
 }
 
 const styles = StyleSheet.create({
   ring: {
-    position: "absolute",
     top: -space[0.5],
     bottom: -space[0.5],
     left: -space[0.5],
     right: -space[0.5],
-    borderWidth: 2,
   },
-  card: { borderRadius: radius.group + space[0.5] },
-  tile: { borderRadius: radius.tile + space[0.5] },
 });

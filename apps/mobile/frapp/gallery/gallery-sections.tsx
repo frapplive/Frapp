@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from "react";
+import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CONTROL_WORDS, moreLabel, TOAST_UNDO_WORD } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
@@ -43,6 +44,17 @@ import { iconButtonStates } from "@repo/ui/states/icon-button";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
+import { composerQuoteStates } from "@repo/ui/states/composer-quote";
+import { heldLineStates } from "@repo/ui/states/held-line";
+import { waitingCardStates } from "@repo/ui/states/waiting-card";
+import {
+  waitingGifStates,
+  waitingUploadStates,
+} from "@repo/ui/states/waiting-picture";
+import { ComposerQuote } from "@repo/ui/phone/composer-quote";
+import { HeldLine } from "@repo/ui/phone/held-line";
+import { WaitingCard } from "@repo/ui/phone/waiting-card";
+import { UploadTiles, WaitingGif } from "@repo/ui/phone/waiting-picture";
 import { decisionStates } from "@repo/ui/states/decision";
 import { historyStates } from "@repo/ui/states/history";
 import { noteStates } from "@repo/ui/states/note";
@@ -1407,6 +1419,65 @@ export function Forms({ say }: { say: Say }) {
           />
         </Line>
         <Note>Change the major, then Cancel: it asks first</Note>
+      </Section>
+
+      <Section title="In the message box">
+        <AtInset>
+          <Stack>
+            {Object.entries(composerQuoteStates).map(([state, { props }]) => (
+              <View key={state}>
+                <ComposerQuote {...props} onRemove={() => say(state)} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(waitingCardStates).map(([state, { props }]) => (
+              <View key={state}>
+                <WaitingCard
+                  {...props}
+                  popKey={state}
+                  onEdit={() => say("Opens its form")}
+                  onRemove={() => say("Taken off")}
+                />
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(waitingGifStates).map(([state, gif]) => (
+              <View key={state}>
+                <WaitingGif
+                  {...gif}
+                  popKey={state}
+                  onChange={() => say("Picks another")}
+                  onRemove={() => say("Taken off")}
+                >
+                  <Image
+                    source={{ uri: gif.picture.url }}
+                    style={StyleSheet.absoluteFill}
+                    accessible={false}
+                  />
+                </WaitingGif>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(waitingUploadStates).map(
+              ([state, { upload, retries }]) => (
+                <View key={state}>
+                  <UploadTiles
+                    uploads={[upload]}
+                    onRemove={() => say("Taken off")}
+                    onRetry={retries ? () => say("Tries again") : undefined}
+                  />
+                  <Note>{state}</Note>
+                </View>
+              ),
+            )}
+            {Object.entries(heldLineStates).map(([state, { props }]) => (
+              <View key={state}>
+                <HeldLine {...props} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+          </Stack>
+        </AtInset>
       </Section>
 
       <Section title="Bullet box">

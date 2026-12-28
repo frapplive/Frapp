@@ -1,26 +1,9 @@
 "use client";
 
 import { formatTimer } from "@repo/formatting";
-import { COMPOSER_WORDS } from "@repo/validation";
-import { composerAnatomy } from "@repo/theme/tokens";
+import { UploadTiles } from "@repo/ui/web/waiting-picture";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
-import { pressAttributes } from "@repo/ui/web/press-name";
-import { ProgressRing } from "@repo/ui/web/progress";
-import { Symbol } from "@repo/ui/web/symbol";
-import { VideoLength } from "../ui/video-length";
 import type { StagedFile } from "./staged-files";
-
-/**
- * What a tile draws: a photo or file staged in a chat's composer, or a
- * photo on Ask's field (#8327), which goes up the same way. One that `failed`
- * stays grey with no ring until its X takes it off, or with the retry symbol
- * in the ring's place where `onRetry` is given (the chat composer, #8544).
- */
-export type UploadTileFile = Pick<
-  StagedFile,
-  "key" | "filename" | "previewUrl" | "progress" | "seconds" | "status"
->;
 
 /** What comes first in the row under a waiting picture. */
 export type UnderPictures = "plus" | "words";
@@ -28,7 +11,7 @@ export type UnderPictures = "plus" | "words";
 /**
  * The room round the pictures waiting in the box: the corner's remove stands
  * half outside its picture, and the first one starts level with the words.
- * Photos, files and a GIF (`WaitingGif`) share it.
+ * Photos, files and a GIF (`ComposerGif`) share it.
  */
 export const pictureRowClass = (under: UnderPictures): string =>
   cn(
@@ -38,184 +21,38 @@ export const pictureRowClass = (under: UnderPictures): string =>
   );
 
 /**
- * The photos and files waiting for the next send, inside the composer's box
- * over the words (#8179; Paul, 2026-12-17, after ChatGPT's, Gemini's and
- * X's composers), the phone's `ComposerUploads` on web. Each is a square
- * with its own remove on the corner. While it goes up it is grey, under the
- * scrim, with a ring in its middle that fills with what has gone up; once
- * it is in, the scrim and ring fade and it is at full brightness. Send
- * stays grey until every one is in (the shared composer model).
+ * The photos and files waiting for the next send (`UploadTiles`), at the top
+ * of the box: a chat's, or a photo on Ask's field (#8327), which goes up the
+ * same way. Without `onRetry` one that failed stays grey until its X takes it
+ * off.
  */
 export function ComposerUploads({
   files,
-  onRemove,
-  onRetry,
   under,
-}: {
-  files: readonly UploadTileFile[];
-  onRemove: (key: string) => void;
-  /** Tries one that didn't upload again: a click on its retry symbol. */
-  onRetry?: (key: string) => void;
-  under: UnderPictures;
-}) {
-  return (
-    <ul
-      data-part="uploads"
-      className={cn(
-        "fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-composer-upload-gap fr:p-0",
-        pictureRowClass(under),
-      )}
-    >
-      {files.map((file) => (
-        <UploadTile
-          key={file.key}
-          file={file}
-          onRemove={() => onRemove(file.key)}
-          onRetry={onRetry ? () => onRetry(file.key) : undefined}
-        />
-      ))}
-    </ul>
-  );
-}
-
-/** One waiting photo or file: the photo itself, or a file's symbol and name. */
-function UploadTile({
-  file,
   onRemove,
   onRetry,
 }: {
-  file: UploadTileFile;
-  onRemove: () => void;
-  onRetry?: () => void;
+  files: readonly Pick<
+    StagedFile,
+    "key" | "filename" | "previewUrl" | "progress" | "seconds" | "status"
+  >[];
+  under: UnderPictures;
+  onRemove: (key: string) => void;
+  /** Tries one that didn't upload again (#8544). */
+  onRetry?: (key: string) => void;
 }) {
-  const waiting = file.status !== "ready";
-  const uploading = file.status === "uploading";
-  const failed = file.status === "failed";
-  const percent = Math.round(file.progress * 100);
-  const length = file.seconds != null ? formatTimer(file.seconds) : null;
   return (
-    <li
-      aria-busy={uploading || undefined}
-      className="fr:relative fr:size-composer-upload-tile fr:shrink-0"
-    >
-      <span className="fr:relative fr:block fr:size-full fr:overflow-hidden fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active">
-        {file.previewUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of the picked file, which Next's image optimiser can't load.
-          <img
-            src={file.previewUrl}
-            alt={
-              uploading
-                ? COMPOSER_WORDS.uploading(file.filename)
-                : file.filename
-            }
-            className="fr:block fr:size-full fr:object-cover"
-          />
-        ) : (
-          <span className="fr:flex fr:size-full fr:flex-col fr:items-center fr:justify-center fr:gap-1 fr:px-1.5 fr:text-small fr:text-text-muted">
-            <Symbol name="attachment" size="small" />
-            <span className="fr:w-full fr:truncate fr:text-center">
-              {uploading
-                ? COMPOSER_WORDS.uploading(file.filename)
-                : file.filename}
-            </span>
-          </span>
-        )}
-        {/* Grey until it is in: the scrim over it and the ring in its
-            middle, fading as it lands. */}
-        <span
-          aria-hidden={(!uploading && !(failed && onRetry)) || undefined}
-          className={cn(
-            "fr:absolute fr:inset-0 fr:grid fr:place-items-center fr:bg-scrim fr:transition-opacity fr:duration-standard fr:motion-reduce:transition-none",
-            waiting
-              ? "fr:opacity-shown"
-              : "fr:pointer-events-none fr:opacity-hidden",
-          )}
-        >
-          {uploading ? (
-            <UploadRing progress={file.progress} percent={percent} />
-          ) : failed && onRetry ? (
-            <button
-              type="button"
-              aria-label={COMPOSER_WORDS.uploadFailed(file.filename)}
-              data-part="upload-retry"
-              onClick={onRetry}
-              className={cn(
-                "fr:grid fr:size-full fr:cursor-pointer fr:place-items-center fr:border-0 fr:bg-transparent fr:p-0 fr:text-bad",
-                FOCUS_CLASS,
-              )}
-            >
-              <Symbol name="retry" size="regular" />
-            </button>
-          ) : null}
-        </span>
-        <VideoLength length={length} />
-      </span>
-      <PictureRemove
-        label={COMPOSER_WORDS.removeFile(file.filename)}
-        track="composer-uploads: remove"
-        onClick={onRemove}
+    <div data-part="uploads" className={pictureRowClass(under)}>
+      <UploadTiles
+        uploads={files.map(({ filename, previewUrl, seconds, ...file }) => ({
+          ...file,
+          name: filename,
+          picture: previewUrl ?? null,
+          length: seconds != null ? formatTimer(seconds) : null,
+        }))}
+        onRemove={onRemove}
+        onRetry={onRetry}
       />
-    </li>
-  );
-}
-
-/** The remove on the corner of a picture waiting in the box: a photo, a file, a GIF. */
-export function PictureRemove({
-  label,
-  track,
-  disabled = false,
-  onClick,
-}: {
-  label: string;
-  /** Its recorded name (`press-name`): the label names the picture. */
-  track: string;
-  /** While it is on its way with Send: a press does nothing. */
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      {...pressAttributes(track)}
-      type="button"
-      aria-label={label}
-      aria-disabled={disabled || undefined}
-      onClick={disabled ? undefined : onClick}
-      className={cn(
-        "fr:absolute fr:-top-1.5 fr:-right-1.5 fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border fr:border-line-strong fr:bg-float fr:p-0 fr:text-text fr:hover:bg-fill-active fr:aria-disabled:cursor-default",
-        // Answers a finger across 44 (#8085); it stays absolute, since
-        // the reach's `relative` is written under `:where()`.
-        REACH_CLASS,
-        FOCUS_CLASS,
-      )}
-    >
-      <Symbol name={composerAnatomy.glyph.remove} size="small" />
-    </button>
-  );
-}
-
-/** The ring over a file going up, never quite empty so it reads as started. */
-function UploadRing({
-  progress,
-  percent,
-}: {
-  progress: number;
-  percent: number;
-}) {
-  return (
-    <span
-      role="progressbar"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
-      aria-label={COMPOSER_WORDS.uploadProgress}
-      data-part="upload-ring"
-    >
-      <ProgressRing
-        share={Math.max(composerAnatomy.uploadRingLeast, progress)}
-        size={composerAnatomy.uploadRing}
-        line={composerAnatomy.uploadRingLine}
-        on="photo"
-      />
-    </span>
+    </div>
   );
 }
