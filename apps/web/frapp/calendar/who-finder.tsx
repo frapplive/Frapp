@@ -13,7 +13,7 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
-import { MenuRowBody, menuRowClass } from "@repo/ui/web/menu-row";
+import { MenuHeading, MenuRowBody, menuRowClass } from "@repo/ui/web/menu-row";
 import { Popover } from "@repo/ui/web/popover";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -232,14 +232,9 @@ export function WhoFinder({
               return (
                 <li key={`${choice.kind}:${choice.id}`}>
                   {heading ? (
-                    <p
-                      className={cn(
-                        "fr:m-0 fr:px-2.5 fr:pb-1 fr:text-meta fr:text-text-muted",
-                        index > 0 && "fr:pt-2.5",
-                      )}
-                    >
-                      {heading}
-                    </p>
+                    <div className={index > 0 ? "fr:pt-1.5" : undefined}>
+                      <MenuHeading>{heading}</MenuHeading>
+                    </div>
                   ) : null}
                   <WhoLine
                     id={lineId(index)}

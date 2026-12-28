@@ -10,9 +10,16 @@ import { START_WORDS } from "@repo/validation";
 import { cn } from "../../ui/cn";
 import { SearchField } from "@repo/ui/web/field";
 import { Skeleton, SkeletonWords } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { useAround, WithResults } from "../stage";
-import { Card, CardRow, LinkWords, Opens, RowWords } from "./cards";
+import {
+  FindAdd,
+  FindPill,
+  FindRow,
+  FindWords,
+  Opens,
+} from "@repo/ui/web/find-card";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { Card } from "./cards";
 import { useLitLine } from "./lit-line";
 
 /** One search over every chapter Frapp knows, with what it found. */
@@ -111,19 +118,14 @@ function Results({
   return (
     <Card
       foot={
-        <CardRow
+        <FindAdd
           id={lineId(rows.length)}
           track="find-chapter: add your chapter"
           label={START_WORDS.add(add)}
           lit={lit === rows.length}
           ruled={!none && !asking}
           onClick={flow.addByHand}
-        >
-          <Symbol name="plus" size="regular" className="fr:text-text-muted" />
-          <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-medium">
-            {START_WORDS.add(add)}
-          </span>
-        </CardRow>
+        />
       }
     >
       {state === "failed" ? (
@@ -134,9 +136,13 @@ function Results({
           <span className="fr:min-w-0 fr:flex-1 fr:text-label fr:text-text-muted">
             {START_WORDS.searchFailed}
           </span>
-          <LinkWords track="find-chapter: search again" onClick={onAskAgain}>
-            {START_WORDS.tryAgain}
-          </LinkWords>
+          <LinkButton
+            tone="words"
+            underlined
+            label={START_WORDS.tryAgain}
+            track="find-chapter: search again"
+            onClick={onAskAgain}
+          />
         </div>
       ) : null}
       {none ? (
@@ -188,7 +194,7 @@ function Found({
 }) {
   const status = onFrapp ? START_WORDS.onFrapp : START_WORDS.notOnFrapp;
   return (
-    <CardRow
+    <FindRow
       {...row}
       track={
         onFrapp
@@ -197,14 +203,8 @@ function Found({
       }
       label={[name, detail, status].filter(Boolean).join(", ")}
     >
-      <RowWords title={name} detail={detail} status={status} />
-      {onFrapp ? (
-        <Opens />
-      ) : (
-        <span className="fr:shrink-0 fr:rounded-full fr:bg-main-button fr:px-3.5 fr:py-1.5 fr:text-meta fr:font-bold fr:text-on-main-button">
-          {START_WORDS.setUp}
-        </span>
-      )}
-    </CardRow>
+      <FindWords title={name} detail={detail} status={status} />
+      {onFrapp ? <Opens /> : <FindPill label={START_WORDS.setUp} />}
+    </FindRow>
   );
 }

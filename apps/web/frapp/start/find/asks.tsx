@@ -14,7 +14,7 @@ import { Field, TextField } from "@repo/ui/web/field";
 import type { Leaving } from "../leaving";
 import { StepForm } from "../sign-in-steps";
 import { Aside, useAround, WithResults } from "../stage";
-import { LinkWords } from "./cards";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { useLitLine } from "./lit-line";
 import { Schools } from "./schools";
 
@@ -256,9 +256,14 @@ export function AnotherSignIn({
         {who ? <p className="fr:m-0 fr:wrap-anywhere">{who}</p> : null}
         <p className="fr:m-0">
           {ask ? `${ask} ` : null}
-          <LinkWords quiet held={leaving.busy} onClick={leaving.out}>
-            {START_WORDS.otherSignIn}
-          </LinkWords>
+          <LinkButton
+            tone="words"
+            underlined
+            size="meta"
+            label={START_WORDS.otherSignIn}
+            pending={leaving.busy}
+            onClick={leaving.out}
+          />
         </p>
       </div>
     </Aside>

@@ -4,7 +4,11 @@ import {
   type RecorderState,
   type RecordingSubject,
 } from "./recorder-machine";
-import { recorderBarLive, recorderBarView } from "./recorder-bar-view";
+import {
+  recorderBarDot,
+  recorderBarLive,
+  recorderBarView,
+} from "./recorder-bar-view";
 
 /**
  * The recorder's bar at the foot of a meeting's page, state by state
@@ -149,6 +153,24 @@ describe("recorderBarLive", () => {
       expect(recorderBarLive(bar(state))).toBe(false);
     }
     expect(recorderBarLive(null)).toBe(false);
+  });
+});
+
+describe("recorderBarDot", () => {
+  it("says it records only while sound is being written", () => {
+    const dot = (state: RecorderState) => recorderBarDot(bar(state)!);
+    expect(dot(recording())).toEqual({ tone: "live", label: "Recording" });
+    expect(dot({ phase: "starting", subject } as RecorderState)).toEqual({
+      tone: "paused",
+      label: "Getting the microphone ready",
+    });
+    for (const more of [
+      { paused: "user" },
+      { paused: "interrupted" },
+      { seconds: 0, stalled: true },
+    ] as const) {
+      expect(dot(recording(more))).toEqual({ tone: "paused", label: "Paused" });
+    }
   });
 });
 

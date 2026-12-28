@@ -35,7 +35,7 @@ import { FLOAT_ENTER_CLASS } from "@repo/ui/web/float";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { useAskHost } from "../ask/ask-host";
-import { WithMark } from "../ask/wordmark";
+import { WithMark } from "@repo/ui/web/intelligence-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { PLACE_PATHS, memberAddress } from "./pages";
 import { useShellPanel } from "./shell-panel";

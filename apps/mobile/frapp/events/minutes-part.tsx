@@ -27,7 +27,7 @@ import {
   type MinutesTopic,
   type TranscriptTurn,
 } from "@repo/validation";
-import { color, radius, space, text } from "@repo/theme/phone";
+import { color, space, text } from "@repo/theme/phone";
 import { Point } from "@repo/ui/phone/points";
 import { asRoute } from "@/lib/href";
 import { MinutesTasks } from "../minutes/minutes-tasks";
@@ -38,8 +38,8 @@ import { Chip } from "@repo/ui/phone/chip";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
-import { useAccent } from "@repo/ui/phone/around";
 import { Screen } from "../ui/screen";
+import { LitMark } from "@repo/ui/phone/lit";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -341,8 +341,6 @@ function Transcript({
   speakers: ReadonlyMap<string, TranscriptSpeaker>;
   query: string;
 }) {
-  const accent = useAccent();
-  const mark = { backgroundColor: accent.subtleBg, color: accent.text };
   const found = transcriptFind(turns, query);
   return (
     <>
@@ -361,9 +359,7 @@ function Transcript({
               <Text style={styles.line}>
                 {turn.pieces.map((piece, index) =>
                   piece.found ? (
-                    <Text key={index} style={[styles.mark, mark]}>
-                      {piece.text}
-                    </Text>
+                    <LitMark key={index}>{piece.text}</LitMark>
                   ) : (
                     <Fragment key={index}>{piece.text}</Fragment>
                   ),
@@ -418,5 +414,4 @@ const styles = StyleSheet.create({
   chip: { alignSelf: "flex-start" },
   speaker: { flexDirection: "row", alignItems: "center", gap: space[2] },
   speakerName: { ...text("label", "semibold"), color: color.text },
-  mark: { borderRadius: radius.mark },
 });

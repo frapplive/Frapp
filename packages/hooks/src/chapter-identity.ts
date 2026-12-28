@@ -252,9 +252,9 @@ export function directoryMatchMarkFields(
  * inside the chapter's ("Phi Gamma Delta Tau Nu"), and it can hide letters,
  * never show them.
  *
- * One function for every crest web draws, in the current app
+ * One function for every crest drawn, in the current app
  * (`components/layout/crest-tile.tsx`) and the new one
- * (`frapp/shell/chapter-mark.tsx`), so the two never disagree (#6447).
+ * (`packages/ui/src/chapter-mark`), so the two never disagree (#6447).
  */
 export function chapterMarkFor(chapter: {
   name: string | null | undefined;

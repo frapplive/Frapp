@@ -5,6 +5,7 @@ import { createHookWrapper } from "./test-utils";
 import {
   askLinkRows,
   useAskLinkActions,
+  useAskLinkPicture,
   useAskLinks,
   useAskLinkTask,
 } from "./use-ask-links";
@@ -118,6 +119,39 @@ describe("askLinkRows", () => {
     });
     expect(named!.from).toBe("Jordan Lee in #cabinet");
     expect(form).toMatchObject({ mark: "form", site: "forms.gle" });
+  });
+});
+
+describe("useAskLinkPicture", () => {
+  const message = { channelId: "c1", messageId: "m1" };
+  const read = (has_image: boolean, posted: typeof message | null) => {
+    const GET = vi.fn(() =>
+      Promise.resolve(ok({ m1: "https://signed.example.test/p.jpg" })),
+    );
+    const { result } = renderHook(
+      () =>
+        useAskLinkPicture({
+          link: { ...link(FORM), has_image },
+          message: posted,
+        }),
+      { wrapper: createHookWrapper({ client: { GET }, chapterId: "chap-1" }) },
+    );
+    return { GET, result };
+  };
+
+  it("is on its way, then the picture from the message", async () => {
+    const { result } = read(true, message);
+    expect(result.current).toBeNull();
+    await waitFor(() =>
+      expect(result.current).toBe("https://signed.example.test/p.jpg"),
+    );
+  });
+
+  it("asks for nothing where there is none to show", () => {
+    for (const { GET, result } of [read(false, message), read(true, null)]) {
+      expect(result.current).toBeUndefined();
+      expect(GET).not.toHaveBeenCalled();
+    }
   });
 });
 

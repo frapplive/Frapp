@@ -19,13 +19,11 @@ import {
   type AskTurnsStore,
   type ChannelAskCore,
 } from "@repo/hooks";
-import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
+import { ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
-import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
-import { Crest } from "@repo/ui/phone/crest";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { IconButton } from "@repo/ui/phone/icon-button";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { ChannelTurn } from "@repo/ui/phone/channel-turn";
 import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
 import {
@@ -34,7 +32,6 @@ import {
   sayCantOpenSource,
 } from "./ask-sources";
 import { useMeetGate } from "./meet-sheet";
-import { FrappIntelligenceMark } from "./wordmark";
 
 /**
  * `@Frapp` in a channel of the phone's new chat, answered to the asker alone
@@ -207,49 +204,30 @@ const ChannelAskTurn = memo(function ChannelAskTurn({ id }: { id: string }) {
   const exchange = useAskTurnIn(useContext(StoreContext), id);
   if (!core || !exchange) return null;
   return (
-    <View testID={`ask-channel-turn-${exchange.id}`} style={styles.frame}>
-      <View style={styles.head}>
-        <View
-          style={styles.names}
-          accessible
-          accessibilityRole="header"
-          accessibilityLabel={`${ASK_COPY.name}. ${ASK_COPY.only_you}.`}
-        >
-          <View style={styles.name}>
-            <Crest />
-            <FrappIntelligenceMark size="body" />
-          </View>
-          <View style={styles.private}>
-            <Symbol name="lock" size="small" tint={color.textMuted} />
-            <Text style={styles.caption}>{ASK_COPY.only_you}</Text>
-          </View>
-        </View>
-        {exchange.phase === "working" ? null : (
-          <View style={styles.dismiss}>
-            <IconButton
-              symbol="close"
-              label={ASK_COPY.dismiss}
-              hint="Takes this answer out of the channel. It stays in Frapp Intelligence."
-              onPress={() => core.conversation.dismissFromChannel(exchange.id)}
-            />
-          </View>
-        )}
-      </View>
-      <AskTurn
-        here={exchange.origin?.channelId}
-        exchange={exchange}
-        cards={core.conversation}
-        busy={
-          exchange.phase !== "working" &&
-          core.busyChannels.has(exchange.origin?.channelId ?? "")
+    <View testID={`ask-channel-turn-${exchange.id}`} style={styles.place}>
+      <ChannelTurn
+        onDismiss={
+          exchange.phase === "working"
+            ? undefined
+            : () => core.conversation.dismissFromChannel(exchange.id)
         }
-        onRetry={() => core.retry(exchange.id)}
-        onThinkHarder={() => core.retry(exchange.id, true)}
-        onAnswerConsent={() => core.retry(exchange.id)}
-      />
-      {exchange.phase === "working" ? null : (
-        <PostTurn exchange={exchange} stage={stage} />
-      )}
+      >
+        <AskTurn
+          here={exchange.origin?.channelId}
+          exchange={exchange}
+          cards={core.conversation}
+          busy={
+            exchange.phase !== "working" &&
+            core.busyChannels.has(exchange.origin?.channelId ?? "")
+          }
+          onRetry={() => core.retry(exchange.id)}
+          onThinkHarder={() => core.retry(exchange.id, true)}
+          onAnswerConsent={() => core.retry(exchange.id)}
+        />
+        {exchange.phase === "working" ? null : (
+          <PostTurn exchange={exchange} stage={stage} />
+        )}
+      </ChannelTurn>
     </View>
   );
 });
@@ -287,25 +265,8 @@ function PostTurn({
 }
 
 const styles = StyleSheet.create({
-  frame: {
-    // The messages' own inset, so it spans their width.
-    marginHorizontal: size.screenInset,
-    marginVertical: space[2],
-    gap: space[3],
-    borderRadius: radius.pane,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.houseGoldLine,
-    backgroundColor: color.pane,
-    ...elevation("askGlow"),
-    paddingHorizontal: space[4],
-    paddingVertical: space[3.5],
-  },
-  head: { flexDirection: "row", alignItems: "flex-start" },
-  // Its picture stands on the name's line and the card's edge.
-  dismiss: { marginTop: -space[2.5], marginRight: -space[2.5] },
-  names: { flex: 1, gap: space[1] },
-  name: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  private: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
+  // The messages' own inset, so it spans their width.
+  place: { marginHorizontal: size.screenInset, marginVertical: space[2] },
   caption: { ...text("meta"), color: color.textMuted },
   post: { flexDirection: "row" },
 });

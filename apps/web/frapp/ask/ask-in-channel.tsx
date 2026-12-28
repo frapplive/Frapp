@@ -19,14 +19,11 @@ import {
   type AskTurnsStore,
   type ChannelAskCore,
 } from "@repo/hooks";
-import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
-import { Crest } from "@repo/ui/web/crest";
+import { ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { IconButton } from "@repo/ui/web/icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { ChannelTurn } from "@repo/ui/web/channel-turn";
 import { AskTurn } from "./ask-answer";
 import { useMeetGate } from "./meet-dialog";
-import { FrappIntelligenceMark } from "./wordmark";
 
 /**
  * `@Frapp` in a channel of the new chat, answered to the asker alone
@@ -156,44 +153,31 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
   const working =
     !!exchange.origin && channel.busyChannels.has(exchange.origin.channelId);
   return (
-    <article
+    <div
       data-ask-channel-turn={exchange.id}
-      aria-label={`${ASK_COPY.name}. ${ASK_COPY.only_you}.`}
-      className="fr:mt-1.5 fr:mb-2 fr:ml-10 fr:flex fr:max-w-ask-column fr:flex-col fr:gap-3 fr:rounded-pane fr:border fr:border-house-gold-line fr:bg-pane fr:px-4 fr:py-3.5 fr:shadow-ask-glow"
+      className="fr:mt-1.5 fr:mb-2 fr:ml-10 fr:max-w-ask-column"
     >
-      <header className="fr:flex fr:items-start fr:gap-2">
-        <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-1">
-          <p className="fr:m-0 fr:flex fr:items-center fr:gap-2">
-            <Crest />
-            <FrappIntelligenceMark size="body" />
-          </p>
-          <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:text-meta fr:text-text-muted">
-            <Symbol name="lock" size="small" />
-            {ASK_COPY.only_you}
-          </p>
-        </div>
+      <ChannelTurn
+        onDismiss={
+          exchange.phase === "working"
+            ? undefined
+            : () => channel.conversation.dismissFromChannel(exchange.id)
+        }
+      >
+        <AskTurn
+          here={exchange.origin?.channelId}
+          exchange={exchange}
+          cards={channel.conversation}
+          busy={working && exchange.phase !== "working"}
+          onRetry={() => channel.retry(exchange.id)}
+          onThinkHarder={() => channel.retry(exchange.id, true)}
+          onAnswerConsent={() => channel.retry(exchange.id)}
+        />
         {exchange.phase === "working" ? null : (
-          <IconButton
-            symbol="close"
-            size="small"
-            label={ASK_COPY.dismiss}
-            onClick={() => channel.conversation.dismissFromChannel(exchange.id)}
-          />
+          <PostTurn exchange={exchange} stage={post} />
         )}
-      </header>
-      <AskTurn
-        here={exchange.origin?.channelId}
-        exchange={exchange}
-        cards={channel.conversation}
-        busy={working && exchange.phase !== "working"}
-        onRetry={() => channel.retry(exchange.id)}
-        onThinkHarder={() => channel.retry(exchange.id, true)}
-        onAnswerConsent={() => channel.retry(exchange.id)}
-      />
-      {exchange.phase === "working" ? null : (
-        <PostTurn exchange={exchange} stage={post} />
-      )}
-    </article>
+      </ChannelTurn>
+    </div>
   );
 });
 

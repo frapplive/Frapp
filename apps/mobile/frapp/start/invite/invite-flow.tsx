@@ -34,7 +34,8 @@ import { NameStep } from "../name-step";
 import { JOIN_FLOW_PATH, joinFlowPath, SIGN_IN_FLOW_PATH } from "../paths";
 import { SignInSteps, usePhoneSignIn } from "../sign-in-steps";
 import { Stage } from "../stage";
-import { Later, Says, TermsLine } from "../words";
+import { Later } from "@repo/ui/phone/start-later";
+import { Says, TermsLine } from "../words";
 import { DoorStep, Invited, InviteAnswer, PasteStep } from "./invite-steps";
 import { NotificationsStep } from "./notifications-step";
 

@@ -69,16 +69,29 @@ export type RowSaid = MenuRowWords &
 /** A row that is one choice of several, which a symbol needn't lead. */
 export type OptionSaid = Omit<RowSaid, "danger" | "unread" | "steps">;
 
+/** Its name's own color: a person's, in their role's. */
+export type MenuRowTint = { tint?: string };
+
+/** What a row wears for what it is. */
+export type MenuRowWorn = Pick<RowSaid, "danger" | "disabled" | "quiet"> & {
+  /** Ticked in a list that stays open: filled until it is unticked. */
+  picked?: boolean;
+};
+
 /** What a row wears, worked out once for both drawings. */
 export function menuRowPicks({
   danger,
   disabled,
   steps,
   quiet,
-}: Pick<RowSaid, "danger" | "disabled" | "steps" | "quiet">) {
+  picked,
+}: MenuRowWorn & MenuRowSteps) {
   const tone = disabled ? "off" : danger ? "danger" : undefined;
   return {
-    row: { tone: tone ?? (quiet ? "quiet" : undefined) },
+    row: {
+      tone: tone ?? (quiet ? "quiet" : undefined),
+      picked: picked ? "row" : undefined,
+    },
     symbol: { tone },
     label: { head: steps === "back" ? "back" : undefined },
     /** What it wears while it is used. One that can't be done answers nothing. */

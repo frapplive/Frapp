@@ -1,5 +1,5 @@
 import { accent, color, size } from "@repo/theme/phone";
-import { Pressable } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import { act } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -61,7 +61,7 @@ describe.each(Object.entries(linkButtonStates))(
       const at = (live?: Live) =>
         drawnAlike(linkButtonLook, web(props), phone(props), live);
       const rest = at().onWeb;
-      const off = Boolean(props.disabled || props.unmet);
+      const off = Boolean(props.disabled || props.pending || props.unmet);
       expect(at("press").onPhone).toEqual(at("press").onWeb);
       for (const live of ["hover", "press"] as const)
         if (off) expect(at(live).onWeb).toEqual(rest);
@@ -117,4 +117,25 @@ it("says why it can't be done yet", () => {
   expect(words(link)).toContain(unmet);
   expect(web(props).findByType("button").props["aria-disabled"]).toBe(true);
   expect(words(web(props))).toContain(unmet);
+});
+
+it("is underlined at rest where nothing else says it is a press", () => {
+  const underlined = { label: "Add your chapter", underlined: true };
+  const line = (props: LinkButtonProps) => ({
+    web: web(props).findByType("button").props.className.includes("line-under"),
+    phone: StyleSheet.flatten(
+      phone(props).findByProps({ children: props.label }).props.style,
+    ).textDecorationLine,
+  });
+  expect(line(underlined)).toEqual({ web: true, phone: "underline" });
+  expect(line({ label: "Add" })).toEqual({ web: false, phone: undefined });
+});
+
+it("keeps its place and says it is busy while it is on its way", () => {
+  const busy = { label: "Not me", pending: true };
+  expect(pressable(busy)).toMatchObject({
+    disabled: true,
+    accessibilityState: { disabled: true, busy: true },
+  });
+  expect(web(busy).findByType("button").props.disabled).toBe(true);
 });

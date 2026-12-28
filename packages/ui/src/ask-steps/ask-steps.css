@@ -1,0 +1,67 @@
+/* GENERATED from ask-steps.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-ask-steps-line {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ask-steps-line {
+    align-self: flex-start;
+    max-width: 100%;
+    height: var(--fr-spacing-7);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-ask-steps-line:where(.ui-ask-steps-line--now-thinking) {
+    gap: var(--fr-spacing-2_5);
+    color: var(--fr-color-house-gold);
+  }
+  @media (hover: hover) {
+    .ui-ask-steps-line:where(.ui-ask-steps-line--hover-words:hover:not(:disabled, [aria-disabled="true"])) {
+      color: var(--fr-color-text);
+    }
+  }
+  .ui-ask-steps-line:where(.ui-ask-steps-line--press-fade:active:not(:disabled, [aria-disabled="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
+  .ui-ask-steps-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ask-steps-words {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex-shrink: 1;
+  }
+  .ui-ask-steps-words:where(.ui-ask-steps-words--now-thinking) {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    font-weight: var(--fr-font-weight-medium);
+  }
+  .ui-ask-steps-steps {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ask-steps-steps {
+    padding-top: var(--fr-spacing-2);
+  }
+  .ui-ask-steps-symbol {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ask-steps-symbol {
+    color: var(--fr-color-text-muted);
+  }
+}

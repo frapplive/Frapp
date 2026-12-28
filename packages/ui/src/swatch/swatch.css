@@ -1,0 +1,76 @@
+/* GENERATED from swatch.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-swatch-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-swatch-frame {
+    flex-direction: row;
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-swatch-frame:where(.ui-swatch-frame--size-cell) {
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  .ui-swatch-frame:where(.ui-swatch-frame--size-control) {
+    width: var(--fr-spacing-control-large);
+    height: var(--fr-spacing-control-large);
+  }
+  .ui-swatch-frame:where(.ui-swatch-frame--size-share) {
+    width: 100%;
+    max-width: var(--fr-spacing-10);
+    max-height: var(--fr-spacing-10);
+    aspect-ratio: 1;
+  }
+  .ui-swatch-frame:where(.ui-swatch-frame--inset-paint) {
+    padding-block: var(--fr-spacing-0_5);
+    padding-left: var(--fr-spacing-0_5);
+    padding-right: var(--fr-spacing-0_5);
+  }
+  .ui-swatch-frame:where(.ui-swatch-frame--ring-off) {
+    border-width: 2px;
+    border-color: var(--fr-color-clear);
+  }
+  .ui-swatch-frame:where(.ui-swatch-frame--ring-on) {
+    border-width: 2px;
+    border-color: var(--fr-color-text);
+  }
+  .ui-swatch-frame:where(.ui-swatch-frame--ring-dark) {
+    border-width: 2px;
+    border-color: var(--fr-color-text);
+    background-color: var(--fr-color-ground);
+  }
+  .ui-swatch-frame:where(.ui-swatch-frame--ring-filled) {
+    background-color: var(--fr-color-text);
+  }
+  .ui-swatch-paint {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-swatch-paint {
+    flex: 1 1 0%;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-swatch-paint:where(.ui-swatch-paint--edge-line) {
+    border-width: 1px;
+    border-color: var(--fr-color-control-edge);
+  }
+  .ui-swatch-check {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-swatch-check {
+    color: var(--fr-color-text);
+  }
+  .ui-swatch-check:where(.ui-swatch-check--ink-dark) {
+    color: var(--fr-color-ground);
+  }
+}

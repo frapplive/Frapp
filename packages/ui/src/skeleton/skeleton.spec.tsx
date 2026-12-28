@@ -54,6 +54,7 @@ it.each([
   ["pageName", 20],
   ["displayLarge", 20],
   ["display", 20],
+  ["heading", 10],
   ["title", 10],
   ["body", 10],
   ["label", 8],

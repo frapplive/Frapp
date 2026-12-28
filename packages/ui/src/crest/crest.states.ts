@@ -10,6 +10,10 @@ export const crestStates: Record<string, { props: CrestProps; draws: Part[] }> =
       props: { light: true },
       draws: ["frame", "light", "fade", "mark", "shape"],
     },
+    "while it thinks": {
+      props: { light: "breathing" },
+      draws: ["frame", "light", "fade", "mark", "shape"],
+    },
     "in a row, at rest": { props: {}, draws: ["frame", "mark", "shape"] },
     "under an answer": {
       props: { size: "end" },

@@ -1,19 +1,9 @@
-import { useEffect, useState } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import { MEETING_RECORDER_COPY } from "@repo/validation";
 import type { RecordingStatus } from "@repo/hooks/recorder-row-view";
 import { RECORDER_LEVEL_SAMPLES } from "@repo/hooks/recorder-row";
-import {
-  color,
-  motion,
-  opacity,
-  radius,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
-import { useUi } from "@repo/ui/phone/around";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 
@@ -22,9 +12,6 @@ import { Symbol } from "@repo/ui/phone/symbol";
  * the bar at the foot of a meeting's page while this phone records it, and
  * in the page's status once it has stopped (#8045).
  */
-
-const full = opacity.shown;
-const dim = opacity.disabled;
 
 /**
  * The recording notice on the phone (`spec/behavior/meetings.md` §
@@ -69,58 +56,6 @@ export function RecordAsk({
         <Text style={styles.noticeText}>{RECORDING_SCREEN_WORDS.askLine}</Text>
       </View>
     </Sheet>
-  );
-}
-
-/** Recording: a red dot that breathes; paused: grey and still. */
-export function LiveDot({
-  paused,
-  label,
-}: {
-  paused: boolean;
-  /** Said in place of Recording or Paused: a start under way. */
-  label?: string;
-}) {
-  const { reduceMotion } = useUi();
-  const [fade] = useState(() => new Animated.Value(full));
-  useEffect(() => {
-    if (paused || reduceMotion) {
-      fade.setValue(full);
-      return;
-    }
-    // A slow breath, the signature class's pace each way.
-    const breathe = Animated.loop(
-      Animated.sequence([
-        Animated.timing(fade, {
-          toValue: dim,
-          duration: motion.signature.duration,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fade, {
-          toValue: full,
-          duration: motion.signature.duration,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    breathe.start();
-    return () => breathe.stop();
-  }, [fade, paused, reduceMotion]);
-  return (
-    <Animated.View
-      accessible
-      accessibilityLabel={
-        label ??
-        (paused
-          ? RECORDING_SCREEN_WORDS.paused
-          : RECORDING_SCREEN_WORDS.recording)
-      }
-      style={[
-        styles.liveDot,
-        paused && styles.liveDotPaused,
-        { opacity: fade },
-      ]}
-    />
   );
 }
 
@@ -230,13 +165,6 @@ const STILL = Array.from(
 );
 
 const styles = StyleSheet.create({
-  liveDot: {
-    width: size.liveDot,
-    height: size.liveDot,
-    borderRadius: radius.full,
-    backgroundColor: color.bad,
-  },
-  liveDotPaused: { backgroundColor: color.textMuted },
   statusRow: {
     flexDirection: "row",
     alignItems: "flex-start",

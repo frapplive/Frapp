@@ -13,7 +13,7 @@ import {
 } from "@repo/hooks/council-recruitment";
 import { isCouncilRecruitmentOff } from "@repo/hooks/use-council-recruitment";
 import { useCouncilRecruitmentList } from "@repo/hooks/use-council-recruitment-page";
-import { WarnStrip } from "../recruitment/warn-strip";
+import { WarnStrip } from "@repo/ui/phone/warn-strip";
 import {
   councilCandidatePath,
   councilRecruitmentChapterPath,

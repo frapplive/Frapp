@@ -227,6 +227,8 @@ export const PHONE_CONTRAST_PAIRS: readonly PhoneContrastPair[] = pairs;
 export const PHONE_CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   textOff:
     "Only on something that can't be used: a disabled segment, menu row or link. A quiet button held back or pending is still pressable, so its label is textFaint, measured on the solid surfaces in web's list (issue 6924).",
+  textOnPhoto:
+    "An album's count and lock, on its cover's dark foot, which web's list measures on the same tokens.",
   textFaint:
     "Placeholders, a row's arrow and a symbol that is held back, on the solid surfaces web's list measures it on. The files that draw on the wash and on glass name none (`contrast-pairs.spec.ts`).",
 };

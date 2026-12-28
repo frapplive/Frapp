@@ -23,6 +23,9 @@
   .ui-link-button-frame:where(.ui-link-button-frame--ink-off) {
     color: var(--fr-color-text-off);
   }
+  .ui-link-button-frame:where(.ui-link-button-frame--line-under) {
+    text-decoration-line: underline;
+  }
   @media (hover: hover) {
     .ui-link-button-frame:where(.ui-link-button-frame--hover-quiet:hover:not(:disabled, [aria-disabled="true"])) {
       color: var(--fr-color-text);
@@ -31,6 +34,11 @@
   @media (hover: hover) {
     .ui-link-button-frame:where(.ui-link-button-frame--hover-line:hover:not(:disabled, [aria-disabled="true"])) {
       text-decoration-line: underline;
+    }
+  }
+  @media (hover: hover) {
+    .ui-link-button-frame:where(.ui-link-button-frame--hover-under:hover:not(:disabled, [aria-disabled="true"])) {
+      color: var(--fr-color-text-muted);
     }
   }
   .ui-link-button-frame:where(.ui-link-button-frame--press-down:active:not(:disabled, [aria-disabled="true"])) {

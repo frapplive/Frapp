@@ -31,8 +31,8 @@ import {
   type AlbumTitleAsk,
   type ConfirmAsk,
 } from "./album-dialogs";
-import { AlbumTile, AlbumTileBars } from "./album-tile";
-import { gridRows } from "./photo-square";
+import { AlbumTile, AlbumTileBar } from "@repo/ui/phone/album-tile";
+import { AlbumImage, gridRows } from "./album-image";
 
 /** Albums a line under the newest, as Google Photos and Apple Photos list them. */
 const ALBUM_COLUMNS = 2;
@@ -133,10 +133,21 @@ export function PhotosScreen() {
     const tile = (album: PhotoAlbumSummary, lead = false) => (
       <AlbumTile
         key={album.id}
-        album={album}
+        title={album.title}
+        photos={album.photo_count}
+        limitedTo={album.limited_to?.name}
         lead={lead}
+        cover={
+          album.cover ? (
+            <AlbumImage
+              image={album.cover}
+              cacheId={album.cover_photo_id ?? `cover:${album.id}`}
+              focus={album.cover_focus}
+            />
+          ) : null
+        }
         entries={entriesFor(album)}
-        onOpen={() => open(albumPath(album.id))}
+        onPress={() => open(albumPath(album.id))}
         onPressIn={() => warm({ kind: "album", id: album.id })}
       />
     );
@@ -186,10 +197,10 @@ function AlbumsSkeleton() {
   return (
     <Skeleton label={PHOTOS_COPY.loadingAlbums}>
       <View style={styles.grid}>
-        <AlbumTileBars lead />
+        <AlbumTileBar lead />
         <View style={styles.line}>
-          <AlbumTileBars />
-          <AlbumTileBars />
+          <AlbumTileBar />
+          <AlbumTileBar />
         </View>
       </View>
     </Skeleton>

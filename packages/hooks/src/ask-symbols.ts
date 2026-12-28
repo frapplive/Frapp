@@ -1,5 +1,6 @@
 import type { SymbolName } from "@repo/theme/symbols";
 import type {
+  AskLinkMark,
   AskSource,
   AskSourceKind,
   AskStepKind,
@@ -52,6 +53,16 @@ const SUGGESTION_SYMBOLS: Record<AskSuggestionKind, SymbolName> = {
   minutes: "minutes",
   points: "points",
   request: "plus",
+};
+
+/** What a link goes to, but for Drive, which has a mark of its own. */
+export const ASK_LINK_SYMBOLS: Record<
+  Exclude<AskLinkMark, "drive">,
+  SymbolName
+> = {
+  form: "document",
+  frapp: "link",
+  page: "public",
 };
 
 /** The server may name a kind this build doesn't know. */

@@ -1,5 +1,5 @@
 import { SuggestList } from "@repo/ui/web/suggest-list";
-import { FrappIntelligenceMark } from "../ask/wordmark";
+import { IntelligenceMark } from "@repo/ui/web/intelligence-mark";
 import type { useMentionList } from "./use-mention-list";
 
 /** The `@` and `+` list a field opens (`useMentionList`). */
@@ -17,9 +17,7 @@ export function MentionList({
       id={popup.controls}
       label={said.label}
       rows={said.rows.map(({ asks, ...row }) =>
-        asks
-          ? { ...row, wordmark: <FrappIntelligenceMark size="label" /> }
-          : row,
+        asks ? { ...row, wordmark: <IntelligenceMark size="label" /> } : row,
       )}
       lit={current}
       onPick={(index) => {

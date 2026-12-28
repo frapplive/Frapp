@@ -2,6 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Text } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WhoChoice } from "@repo/hooks/event-who-choices";
+import { color } from "@repo/theme/phone";
 import { WhoFinder } from "./who-finder";
 import { flatStyle } from "@/test/flat-style";
 
@@ -66,6 +67,45 @@ describe("the phone WhoFinder's lines", () => {
     expect(texts.some((props) => props.children === "Treasurer")).toBe(true);
     act(() => sam.props.onPress());
     expect(onToggle).toHaveBeenCalledWith(CHOICES[1], true);
+  });
+
+  it("fills the picked line, and greys one that can't be changed", () => {
+    act(() => {
+      tree = create(
+        <WhoFinder
+          label="People"
+          choices={CHOICES}
+          loading={false}
+          picked={() => true}
+          held={(choice) => choice.id === "u-sam"}
+          onToggle={() => undefined}
+        />,
+      );
+    });
+    const drawn = (label: string) => {
+      const line = tree!.root.find(
+        (node) =>
+          node.props.accessibilityLabel === label &&
+          typeof node.props.style === "function",
+      );
+      return {
+        state: line.props.accessibilityState,
+        frame: flatStyle(line.props.style({ pressed: false })),
+        name: flatStyle(
+          line
+            .findAllByType(Text)
+            .find((node) => node.props.children === label)!.props.style,
+        ).color,
+      };
+    };
+    const rush = drawn("Rush Chair");
+    const sam = drawn("Sam Lee");
+    expect(rush.state).toEqual({ checked: true });
+    expect(rush.frame.backgroundColor).toBe(color.fillActive);
+    expect(sam.state).toEqual({ checked: true, disabled: true });
+    expect(sam.frame.backgroundColor).not.toBe(color.fillActive);
+    expect(sam.name).toBe(color.textOff);
+    expect(rush.name).not.toBe(color.textOff);
   });
 
   it("draws the Everyone line like the others, with the chapter's mark", () => {

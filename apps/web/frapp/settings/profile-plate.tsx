@@ -18,13 +18,15 @@ import {
 } from "@repo/hooks/chapter-tab";
 import { settingMark } from "@repo/hooks/settings-search";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { ChapterMark } from "../shell/chapter-mark";
-import { FOCUS_ON_END_CLASS } from "@repo/ui/web/focus";
+import { cn } from "../ui/cn";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
+import { FOCUS_CLASS, FOCUS_ON_END_CLASS } from "@repo/ui/web/focus";
 import { LockedValue } from "@repo/ui/web/locked";
 import { PickerPill } from "@repo/ui/web/picker-pill";
 import { Plate, PlateRow } from "@repo/ui/web/plate";
 import { Popover } from "@repo/ui/web/popover";
 import { SectionHeader } from "@repo/ui/web/section-header";
+import { Swatch } from "@repo/ui/web/swatch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { SavedField, SavedOnPlate } from "./saved-field";
@@ -177,7 +179,7 @@ function Colors({ accent }: { accent: ReturnType<typeof useAccentPicker> }) {
             className="fr:flex fr:flex-wrap fr:gap-2"
           >
             {swatches.map((swatch) => (
-              <Swatch
+              <ColorPick
                 key={`${swatch.name}-${swatch.hex}`}
                 swatch={swatch}
                 picked={accent.picked(swatch)}
@@ -204,7 +206,7 @@ function Colors({ accent }: { accent: ReturnType<typeof useAccentPicker> }) {
  * One color, named for a screen reader and on hover, with a check when
  * picked. The founder's colour step offers the same swatches (#6562).
  */
-function Swatch({
+function ColorPick({
   swatch,
   picked,
   disabled,
@@ -222,21 +224,12 @@ function Swatch({
       aria-pressed={picked}
       disabled={disabled}
       onClick={onPick}
-      className="fr:flex fr:size-control-large fr:items-center fr:justify-center fr:rounded-full fr:border-2 fr:border-transparent fr:p-0.5 fr:aria-pressed:border-text fr:disabled:cursor-default fr:disabled:opacity-disabled"
+      className={cn(
+        "fr:rounded-full fr:disabled:cursor-default fr:disabled:opacity-disabled",
+        FOCUS_CLASS,
+      )}
     >
-      <span
-        className="fr:flex fr:size-full fr:items-center fr:justify-center fr:rounded-full"
-        // A swatch paints the color it offers, as stored.
-        style={{ backgroundColor: swatch.hex }}
-      >
-        {picked ? (
-          <Symbol
-            name="check"
-            size="small"
-            className="fr:text-text fr:mix-blend-difference"
-          />
-        ) : null}
-      </span>
+      <Swatch hex={swatch.hex} picked={picked} as="ticked" />
     </button>
   );
 }

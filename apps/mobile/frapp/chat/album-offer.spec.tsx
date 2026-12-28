@@ -48,7 +48,7 @@ import {
   CONTROL_WORDS,
   PHOTOS_COPY,
 } from "@repo/validation";
-import { AudienceLine } from "@/frapp/photos/audience-line";
+import { AudienceLine } from "@repo/ui/phone/audience-line";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";

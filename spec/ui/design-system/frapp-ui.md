@@ -492,7 +492,7 @@ Who someone is, on a card in their own color: `NameCard` in [`packages/ui/src/na
 - Then their bio, and their first three roles, highest first, each with its color as a dot, and a count of the rest (one more is shown, not counted). Actives and Alumni get no chip, because they say nothing there. The dot is the only color a role brings.
 - `around` is what a press does: on your own, the face, the status and the roles each open what changes them. The card holds no press itself.
 
-Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../../packages/ui/src/figures)), one box of up to three numbers that each open their page. Then `Fact` ([`packages/ui/src/fact`](../../../packages/ui/src/fact)), a label and its value, whose press each app's `FactRow` gives it. Nothing on a fact says "edit", though pressing one of your own does; an arrow means it opens a page.
+Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../../packages/ui/src/figures)), one box of up to three numbers that each open their page (`FigureBars` while they load, in the same box). Then `Fact` ([`packages/ui/src/fact`](../../../packages/ui/src/fact)), a label and its value, whose press each app's `FactRow` gives it. Nothing on a fact says "edit", though pressing one of your own does; an arrow means it opens a page.
 
 `Person` ([`packages/ui/src/person`](../../../packages/ui/src/person)) is someone in a row of them, a face over a first name and a line: the officers atop the Directory, over the list of everyone else. Someone an officer still has to see to wears the yellow clock on their face, as their row would.
 
@@ -564,6 +564,21 @@ The lines between messages and under them, and what floats over them, each one l
 - [`ReadMark`](../../../packages/ui/src/read-mark) is whether your last direct message was read: one check for sent, two in the chapter's color for read. `ReadLine` has its word too, under the message, and turns to Read while the conversation is open.
 - [`MovedInTile`](../../../packages/ui/src/moved-in) is someone who just joined, their face in a lit room.
 
+### Small marks
+
+Whose something is and how it stands, each one look on web and the phone:
+
+- [`ChapterMark`](../../../packages/ui/src/chapter-mark) is a chapter's picture, or its letters on its color. It is `wide` for another chapter's in a list, where its letters are never cut, and `neutral` there too, because the space's own color marks only its own mark.
+- [`WarnStrip`](../../../packages/ui/src/warn-strip) is an amber strip on top of a page that says what waits, with the one button that answers it: a sign-up form that is closed. On web the button drops under the words where both don't fit.
+- [`SaidCard`](../../../packages/ui/src/said-card) is what someone said about something, in their own words on a group's surface: a task sent back, a task handed in, an excuse and how it stands.
+- [`UpvoteTile`](../../../packages/ui/src/upvote) is a suggestion's upvote before its row's words, an arrow over the count, in the chapter's color once yours is one of them. `UpvoteButton` is the same on the suggestion's own page.
+- [`LiveDot`](../../../packages/ui/src/live-dot) says whether something is being recorded now: red and breathing while it is, gray while paused, amber while it still has to be sent. It holds still under reduced motion.
+- [`DoneMark`](../../../packages/ui/src/done-mark) is before each step of getting set up: an empty ring, or a green one with a tick once it is done.
+- [`DriveMark`](../../../packages/ui/src/drive-mark) is the Drive symbol in Resources' header with how its copy stands on the corner: a check, a clock or an exclamation mark, each in its own color.
+- [`KindTile`](../../../packages/ui/src/kind-tile) shows or hides one kind of thing on the calendar: its picture, its name and the dot it has on the days, filled while it shows.
+- [`Swatch`](../../../packages/ui/src/swatch) is one color to pick, with a ring round the picked one: `whole` in a role's grid, `ticked` for the chapter's color in Settings, `ringed` in the founder's color step. The check is dark on a pale color and white on a dark one.
+- [`CompareTable`](../../../packages/ui/src/compare-table) is two records that may be one person, side by side, with what merging drops crossed out: a real table on web, rows that scroll under the two names on the phone.
+
 ### Round the page
 
 What the app itself has to say, each one look on web and the phone ([#9152](https://github.com/frapplive/Frapp/issues/9152)):
@@ -572,6 +587,9 @@ What the app itself has to say, each one look on web and the phone ([#9152](http
 - [`Recap`](../../../packages/ui/src/recap) is While you were away: a line for each thing that happened, red where it asks for you, or the channels with something new where there is no summary. `small` is the one in web's sidebar.
 - [`FoldLine`](../../../packages/ui/src/fold-line) is the quiet line that shows the rest of a short list, "Show 3 more", and folds it away.
 - [`ReleaseLine`](../../../packages/ui/src/release-line) is one line of What's new, bold where the reader's last update brought it in.
+- [`ConversationRow`](../../../packages/ui/src/conversation-row) is one conversation in the list, with its last words, and [`ThreadRow`](../../../packages/ui/src/thread-row) a thread hanging from the channel or face it is in.
+- [`FoundMessage`](../../../packages/ui/src/found-message) is a message a search found, and [`LitWords`](../../../packages/ui/src/lit) marks what was typed in it, as it does wherever a search shows its results.
+- [`AlbumTile`](../../../packages/ui/src/album-tile) is an album by its cover, [`PhotoSquare`](../../../packages/ui/src/photo-square) a photo in a grid, and [`AudienceLine`](../../../packages/ui/src/audience-line) who will see photos from a locked channel.
 
 ### Frapp Intelligence
 
@@ -580,6 +598,7 @@ A conversation with Frapp Intelligence, drawn from the same looks in web's panel
 - **Its light is gold.** It rises from the foot of the page, under the field it is asked in (`askLight`): brightest before the first question, a little less while it thinks, and low after that. The field has the same light round it (`askGlow`).
 - **`Crest`** ([`packages/ui/src/crest`](../../../packages/ui/src/crest)) is Frapp's mark on Frapp's own words: large over the greeting, small beside what it is doing, and before the line that says it can be wrong. Its light breathes while Frapp thinks, and holds still under reduced motion. Nothing else on the page moves by itself.
 - **The parts of a turn** are in [`packages/ui/src/turn`](../../../packages/ui/src/turn). `Question` is the member's words in a grey bubble, folded at six lines with Show more. The answer has no frame. `ReadStep` is one thing it read, `Source` one place an answer came from, `Offer` the gold edge round what it would make, and `Done` the line once that is made.
+- [`IntelligenceMark`](../../../packages/ui/src/intelligence-mark) is its name, wherever it is named. [`AskSuggestion`](../../../packages/ui/src/ask-suggestion) is a question to start with, [`AskSteps`](../../../packages/ui/src/ask-steps) how long it thought and what it read, and [`ChannelTurn`](../../../packages/ui/src/channel-turn) the dark card in a channel. [`DoneLink`](../../../packages/ui/src/done-link) opens what it made, and [`LinkPicture`](../../../packages/ui/src/link-picture) stands before a link.
 - While it thinks it says what it is reading, in gold ("Reading your tasks"); then how long it thought, which opens to what it read, a line for each kind of thing.
 - A sentence's source is a small gold number after it. The sources themselves fold into a count at the end of the row under the answer, and open in place.
 - **What it offers to make is the thing itself:** a task's [`TaskCard`](#taskcard) or an event's [`Ticket`](#ticket), in `Offer`, over Create in the chapter's colour, Edit, and a "..." with Dismiss and Report this. What it still needs is asked in words over the card with the answers to press (`AnswerPills` at `reply`), and Create is greyed until then. Edit is New event's or New task's own form: in the card's place on web, over the conversation on the phone. Once it is made the gold goes and the card stays, with who was told under it. A change to an event strikes what was and shows what would be in green.
@@ -754,7 +773,7 @@ An emailed code typed one box a digit (`packages/ui/src/code-boxes`): the intere
 [`packages/ui/src/checkbox`](../../../packages/ui/src/checkbox): `Checkbox`, one thing agreed to or picked, and `Radio`, one answer of several where only one is.
 
 - Its words are its label, and a link among them still opens on web.
-- Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour, because a tick is an answer given and not a thing that is on.
+- Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour, because a tick is an answer given and not a thing that is on. Over a photo the ring is white on a dark ground, so it reads on any picture (`ChoiceMark`, `on`).
 - On web it is the browser's own control drawn by hand, so a keyboard and a screen reader get it for free. On the phone the whole row takes the press, words and all.
 - One that can't change now has a faded mark, and its words stay as they are to read.
 
@@ -864,9 +883,11 @@ Signing in, joining, finding and starting a chapter, agreeing to new Terms and p
 
 `Stage` (`apps/web/frapp/start/stage.tsx`, `apps/mobile/frapp/start/stage.tsx`) is one step over the house: the words at the foot, or on a computer in a column on the left with the house beside them.
 
-- `Says` is a step's title and line, `Later` the quiet way on under its main button, `Refused` what was wrong with a code, on a line that is there before it says anything. A labelled field says it in its label's place (`Field`'s `wrong`), so nothing under the field moves.
+- `Says` is a step's title and line, [`Later`](../../../packages/ui/src/start-later) the quiet way on under its main button, [`Refused`](../../../packages/ui/src/refused) what was wrong with a code, on a line that is there before it says anything. A labelled field says it in its label's place (`Field`'s `wrong`), so nothing under the field moves.
 - With a phone's keyboard up the step stands on it, and what isn't needed to type (`Aside`) steps away. `FieldRelay` hands the keyboard from one step's field to the next, so it never goes down in between.
 - A field and its results never move while someone types: the results lie over the house (`WithResults`).
+- [`FindCard`](../../../packages/ui/src/find-card) is what they lie in: a line for each chapter, school, council or invite, with `LinkWords` for a press in a line of words.
+- [`MadeRows`](../../../packages/ui/src/made-rows) ticks off what a new chapter gets, [`InviteCard`](../../../packages/ui/src/invite-card) is its link as a chat shows it, and [`FrappLockup`](../../../packages/ui/src/frapp-lockup) is Frapp's crest and name.
 
 ## On the phone
 

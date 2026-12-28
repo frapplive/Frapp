@@ -11,10 +11,10 @@ import {
   ASK_SOURCE_OPEN_FAILED,
 } from "@repo/validation";
 import { askSourceOpening } from "@/lib/ask/source-route";
-import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import { color, opacity, space, text } from "@repo/theme/phone";
+import { Button } from "@repo/ui/phone/button";
 import { Source } from "@repo/ui/phone/turn";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { touchReach } from "@repo/ui/phone/touch";
 import { askSourceSymbol } from "@repo/hooks/ask-symbols";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { errorToast } from "@repo/ui/phone/toast";
@@ -198,21 +198,14 @@ export function AskSourcesButton({
   open: boolean;
   onToggle: () => void;
 }) {
-  const count = ASK_COPY.sources_count(sources.length);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={count}
-      accessibilityState={{ expanded: open }}
-      hitSlop={PILL_REACH}
+    <Button
+      label={ASK_COPY.sources_count(sources.length)}
+      size="small"
+      track="Ask sources"
+      unfolded={open}
       onPress={onToggle}
-      style={({ pressed }) => [
-        styles.pill,
-        (open || pressed) && styles.pillPressed,
-      ]}
-    >
-      <Text style={styles.count}>{count}</Text>
-    </Pressable>
+    />
   );
 }
 
@@ -260,8 +253,6 @@ export function AskSourcesFold({ sources }: { sources: readonly AskSource[] }) {
   );
 }
 
-const PILL_REACH = touchReach(size.controlSmall);
-
 const styles = StyleSheet.create({
   marker: {
     ...text("small", "semibold"),
@@ -271,15 +262,6 @@ const styles = StyleSheet.create({
   list: { alignItems: "stretch", gap: space[2] },
   fold: { alignItems: "flex-start", gap: space[2] },
   pressed: { opacity: opacity.pressed },
-  pill: {
-    height: size.controlSmall,
-    justifyContent: "center",
-    paddingHorizontal: space[3],
-    borderRadius: radius.button,
-    backgroundColor: color.fillControl,
-  },
-  pillPressed: { backgroundColor: color.fillControlPressed },
-  count: { ...text("body", "medium"), color: color.text },
 });
 
 /** Says that a source didn't open (`useAskSourceOpener`'s `failed`). */

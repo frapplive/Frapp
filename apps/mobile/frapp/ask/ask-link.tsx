@@ -5,18 +5,13 @@ import {
   type AskLink,
   type AskLinkMark,
 } from "@repo/validation";
+import { ASK_LINK_SYMBOLS } from "@repo/hooks/ask-symbols";
 import { openBodyLink } from "../chat/open-link";
 import { color, font, size, space } from "@repo/theme/phone";
 import { BrandMark } from "@repo/ui/phone/brand-mark";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-
-const MARK_SYMBOLS: Record<Exclude<AskLinkMark, "drive">, SymbolName> = {
-  form: "document",
-  frapp: "link",
-  page: "public",
-};
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /** What a link goes to, by its address: Drive's own mark, or a symbol. */
 export function AskLinkSymbol({
@@ -31,7 +26,7 @@ export function AskLinkSymbol({
   return mark === "drive" ? (
     <BrandMark name="googleDrive" size={step} />
   ) : (
-    <Symbol name={MARK_SYMBOLS[mark]} size={step} tint={tint} />
+    <Symbol name={ASK_LINK_SYMBOLS[mark]} size={step} tint={tint} />
   );
 }
 

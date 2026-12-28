@@ -2,9 +2,8 @@
 
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
-import { MadeRows } from "../made-rows";
 import { Stage } from "../stage";
-import { Says } from "../words";
+import { MadeRows, Says } from "../words";
 
 /**
  * The chapter being made: a row for each thing it gets, ticked when it has it,

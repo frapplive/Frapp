@@ -21,6 +21,19 @@ export const linkButtonStates: Record<
     props: { label: "Settings", tone: "words" },
     draws: ["frame", "label"],
   },
+  "in a card, with nothing else to say it is a press": {
+    props: { label: "Try again", tone: "words", underlined: true },
+    draws: ["frame", "label"],
+  },
+  "on its way": {
+    props: {
+      label: "Try another sign-in",
+      tone: "words",
+      underlined: true,
+      pending: true,
+    },
+    draws: ["frame", "label"],
+  },
   "to a page of its own": {
     props: { label: "All meetings", opens: true },
     draws: ["frame", "label"],

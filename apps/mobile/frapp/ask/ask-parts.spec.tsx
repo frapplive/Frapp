@@ -1,16 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AskMarker } from "@repo/chat-core/ask-markdown";
-import type { AskSource, AskWorkStep } from "@repo/validation";
-
-// The chapter's word for points (#7551): "points" unless a test sets its own.
-const pointWords = vi.hoisted(() => ({
-  current: { point: "point", points: "points" },
-}));
-vi.mock("@repo/hooks/use-point-words", () => ({
-  usePointWords: () => pointWords.current,
-  pointWordsOf: () => pointWords.current,
-}));
+import type { AskSource } from "@repo/validation";
 
 vi.mock("@repo/hooks", async () => ({
   useChapterAccent: () => null,
@@ -24,7 +15,6 @@ import { drawnText, screenText } from "@/test/screen-text";
 import { FrappUi } from "../ui/provider";
 import { SHELL_PATHS, PLACE_PATHS, channelPath } from "../shell/places";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
-import { AskSteps } from "./ask-steps";
 import { askSourcePath } from "./source-path";
 
 let tree: ReactTestRenderer | undefined;
@@ -39,16 +29,6 @@ function draw(node: React.ReactNode) {
   });
   return tree!;
 }
-
-const labelled = (label: string | RegExp) =>
-  tree!.root.findAll(
-    (node) =>
-      typeof node.type === "string" &&
-      typeof node.props.accessibilityLabel === "string" &&
-      (typeof label === "string"
-        ? node.props.accessibilityLabel === label
-        : label.test(node.props.accessibilityLabel)),
-  );
 
 const marker = (placed: AskMarker) => (
   <Text testID="marker">{placed.source + 1}</Text>
@@ -130,51 +110,6 @@ describe("AskMarkdown on the phone", () => {
   it("holds an unclosed bold back while it streams", () => {
     draw(<AskPreviewMarkdown text="Formal **moved" />);
     expect(screenText(tree!)).not.toContain("**");
-  });
-});
-
-const read = (fields: Partial<AskWorkStep>): AskWorkStep => ({
-  key: "call:1",
-  kind: "minutes",
-  label: "Reading minutes",
-  state: "done",
-  found: 2,
-  names: ["Chapter", "Cabinet"],
-  ...fields,
-});
-
-/** The line above an answer (R6AskSteps3), as web's. */
-describe("AskSteps on the phone", () => {
-  it("says Thinking while Frapp works, and nothing for a turn not sent yet", () => {
-    draw(
-      <AskSteps turn={{ phase: "working", step: "search", answer: null }} />,
-    );
-    expect(screenText(tree!)).toContain("Thinking");
-    act(() =>
-      tree!.update(
-        <FrappUi>
-          <AskSteps turn={{ phase: "working", step: null, answer: null }} />
-        </FrappUi>,
-      ),
-    );
-    expect(screenText(tree!)).toBe("");
-  });
-
-  it("says how long it thought, and its caret opens and closes what it read", () => {
-    draw(
-      <AskSteps
-        turn={{
-          phase: "done",
-          thoughtMs: 12_000,
-          answer: { status: "answered" },
-          steps: [read({})],
-        }}
-      />,
-    );
-    const caret = labelled("Thought for 12 seconds. Show what it read")[0]!;
-    expect(labelled(/^Read 2 meetings. minutes$/)).toHaveLength(0);
-    act(() => caret.props.onPress());
-    expect(labelled(/^Read 2 meetings. minutes$/)).toHaveLength(1);
   });
 });
 

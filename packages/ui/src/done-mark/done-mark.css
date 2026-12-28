@@ -1,0 +1,23 @@
+/* GENERATED from done-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-done-mark-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-done-mark-frame {
+    width: var(--fr-spacing-face-small);
+    height: var(--fr-spacing-face-small);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+    border-width: 2px;
+    border-color: var(--fr-color-control-mark);
+    color: var(--fr-color-ground);
+  }
+  .ui-done-mark-frame:where(.ui-done-mark-frame--state-done) {
+    border-color: var(--fr-color-ok);
+    background-color: var(--fr-color-ok);
+  }
+}

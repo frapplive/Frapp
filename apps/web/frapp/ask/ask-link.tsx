@@ -7,18 +7,13 @@ import {
   type AskLink,
   type AskLinkMark,
 } from "@repo/validation";
+import { ASK_LINK_SYMBOLS } from "@repo/hooks/ask-symbols";
 import { ownPath } from "../chat/own-link";
 import { BrandMark } from "@repo/ui/web/brand-mark";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-
-const MARK_SYMBOLS: Record<Exclude<AskLinkMark, "drive">, SymbolName> = {
-  form: "document",
-  frapp: "link",
-  page: "public",
-};
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** What a link goes to, by its address: Drive's own mark, or a symbol. */
 export function AskLinkSymbol({
@@ -29,7 +24,7 @@ export function AskLinkSymbol({
   size?: "small" | "regular";
 }) {
   if (mark === "drive") return <BrandMark name="googleDrive" size={size} />;
-  const icon = MARK_SYMBOLS[mark];
+  const icon = ASK_LINK_SYMBOLS[mark];
   return <Symbol name={icon} size={size} />;
 }
 

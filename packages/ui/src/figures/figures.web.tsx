@@ -1,7 +1,8 @@
 import { Fragment } from "react";
 import { webLook } from "../look/web";
+import { SkeletonWords } from "../skeleton/skeleton.web";
 import type { FiguresLook } from "./figures.look";
-import type { FiguresProps } from "./figures.model";
+import { cellPicks, type FiguresProps, USUAL } from "./figures.model";
 
 const uiClass = webLook<FiguresLook>("figures");
 
@@ -13,16 +14,28 @@ export function Figures({ figures, around }: FiguresProps) {
         <Fragment key={each.key}>
           {around(
             each,
-            <span
-              className={uiClass("cell", {
-                place: at > 0 ? "next" : undefined,
-              })}
-            >
+            <span className={uiClass("cell", cellPicks(at))}>
               <span className={uiClass("figure")}>{each.figure}</span>
               <span className={uiClass("label")}>{each.label}</span>
             </span>,
           )}
         </Fragment>
+      ))}
+    </div>
+  );
+}
+
+/** The same numbers on their way. */
+export function FigureBars() {
+  return (
+    <div aria-hidden="true" className={uiClass("frame")}>
+      {USUAL.map((at) => (
+        <span key={at} className="fr:min-w-0 fr:flex-1">
+          <span className={uiClass("cell", cellPicks(at))}>
+            <SkeletonWords size="heading" width="short" centered />
+            <SkeletonWords size="label" width="medium" centered />
+          </span>
+        </span>
       ))}
     </div>
   );

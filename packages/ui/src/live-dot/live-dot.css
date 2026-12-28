@@ -1,0 +1,23 @@
+/* GENERATED from live-dot.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-live-dot-dot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-live-dot-dot {
+    width: var(--fr-spacing-live-dot);
+    height: var(--fr-spacing-live-dot);
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-live-dot-dot:where(.ui-live-dot-dot--tone-live) {
+    background-color: var(--fr-color-bad);
+  }
+  .ui-live-dot-dot:where(.ui-live-dot-dot--tone-paused) {
+    background-color: var(--fr-color-text-muted);
+  }
+  .ui-live-dot-dot:where(.ui-live-dot-dot--tone-kept) {
+    background-color: var(--fr-color-warn);
+  }
+}

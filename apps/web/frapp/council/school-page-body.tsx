@@ -21,7 +21,7 @@ import type {
   SchoolPageChapter,
   SchoolPiece,
 } from "@repo/validation";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { useElementWidth } from "../ui/element-width";
 import { Face } from "@repo/ui/web/face";
 import { Group } from "@repo/ui/web/group";

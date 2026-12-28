@@ -2,9 +2,15 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
-import { color, size, space, text } from "@repo/theme/phone";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Card, CardRow, Opens, RowWords } from "../find/over-panel";
+import {
+  FindCard,
+  FindLine,
+  FindRow,
+  FindWords,
+  Opens,
+} from "@repo/ui/phone/find-card";
 
 /**
  * The councils a school can have: the ones on Frapp already, each asked to
@@ -13,26 +19,26 @@ import { Card, CardRow, Opens, RowWords } from "../find/over-panel";
 export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
   const { existing, types } = flow;
   const start = (
-    <Card>
+    <FindCard>
       {types.map(({ type, label }, index) => (
-        <CardRow
+        <FindRow
           key={type}
           track="start-council: pick a council"
           label={label}
           ruled={index > 0}
           onPress={() => flow.pickType(type)}
         >
-          <RowWords title={label} />
+          <FindWords title={label} />
           <Opens />
-        </CardRow>
+        </FindRow>
       ))}
-    </Card>
+    </FindCard>
   );
   if (existing.length === 0) return start;
   return (
     <>
       <Named title={START_WORDS.councilsThere}>
-        <Card>
+        <FindCard>
           {existing.map((council, index) => {
             const { id, name, started_by_name: by, standing } = council;
             const mine = standing === "member";
@@ -42,8 +48,8 @@ export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
                 ? START_WORDS.asked
                 : START_WORDS.ask;
             return (
-              <View key={id} style={[styles.row, index > 0 && styles.ruled]}>
-                <RowWords
+              <FindLine key={id} ruled={index > 0}>
+                <FindWords
                   title={name}
                   detail={by ? START_WORDS.startedBy(by) : null}
                 />
@@ -62,10 +68,10 @@ export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
                     mine ? flow.enterOther(council) : flow.ask(council)
                   }
                 />
-              </View>
+              </FindLine>
             );
           })}
-        </Card>
+        </FindCard>
       </Named>
       <Named title={START_WORDS.councilsNew}>{start}</Named>
     </>
@@ -90,14 +96,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[3.5],
     color: color.textMuted,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    minHeight: size.composer,
-    paddingVertical: space[2.5],
-    paddingLeft: space[3.5],
-    paddingRight: space[2],
-  },
-  ruled: { borderTopWidth: 1, borderTopColor: color.line },
 });

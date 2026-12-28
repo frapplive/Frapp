@@ -24,7 +24,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
-import { ChapterMark } from "./chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { START_COUNCIL_PATH } from "../routes";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";

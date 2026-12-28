@@ -12,7 +12,7 @@ import {
   type CouncilStat,
 } from "@repo/hooks/council-recruitment";
 import type { KeptChapter } from "@repo/hooks/kept-shell";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
 import { Group } from "@repo/ui/phone/group";

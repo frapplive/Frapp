@@ -17,7 +17,7 @@ import type { PictureName } from "@repo/theme/pictures";
 import { size, space } from "@repo/theme/phone";
 import { tenantRowBody } from "@/lib/tenant-kind";
 import { CouncilNotice } from "../council/council-notice";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { useChapterDoors } from "../shell/chapter-doors";
 import {
   albumPath,
@@ -111,7 +111,7 @@ export function ChapterTab() {
           title={name}
           lead={
             <ChapterMark
-              size="house"
+              size="large"
               name={chapter?.name}
               logoUrl={chapter?.logo_url}
               branding={chapter?.branding}

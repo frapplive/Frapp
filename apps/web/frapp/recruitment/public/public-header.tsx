@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { chapterInitials } from "@repo/validation";
-import { ChapterMark } from "../../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 
 /**
  * The top of the interest form (R14Signups, R15Recruit "The email check"):

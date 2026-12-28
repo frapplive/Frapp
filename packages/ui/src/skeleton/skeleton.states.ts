@@ -35,6 +35,10 @@ export const skeletonWordsStates: States<SkeletonWordsProps> = {
     draws: ["words", "line"],
   },
   "a card's name": { props: { size: "display" }, draws: ["words", "line"] },
+  "a figure over its label": {
+    props: { size: "heading", centered: true },
+    draws: ["words", "line"],
+  },
   "a title": { props: { size: "title" }, draws: ["words", "line"] },
   "a name under a face": {
     props: { size: "label", centered: true },

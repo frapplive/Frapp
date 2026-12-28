@@ -26,7 +26,7 @@ import { OnHouseProvider } from "@repo/ui/web/stands-on";
 import { Window } from "../ui/window";
 import { useAway } from "./away";
 import { type BrowserBack, useBrowserBack } from "./browser-back";
-import { FrappLockup } from "./frapp-lockup";
+import { FrappLockup } from "@repo/ui/web/frapp-lockup";
 import { Shade } from "./shade";
 import { useSeen, type Seen } from "./use-seen";
 import { useWalkIn } from "./walk-in";
@@ -219,7 +219,7 @@ export function Stage({
                 <AroundContext value={around}>
                   {brand && beside ? (
                     <div className="fr:mb-3">
-                      <FrappLockup large />
+                      <FrappLockup size="large" />
                     </div>
                   ) : null}
                   {beside || !above ? (

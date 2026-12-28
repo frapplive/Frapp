@@ -1,0 +1,96 @@
+/* GENERATED from found-message.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-found-message-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-found-message-frame {
+    width: 100%;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--fr-spacing-3);
+    padding-block: var(--fr-spacing-2);
+    padding-left: var(--fr-spacing-2);
+    padding-right: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-control);
+  }
+  @media (hover: hover) {
+    .ui-found-message-frame:where(.ui-found-message-frame--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-found-message-frame:where(.ui-found-message-frame--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-found-message-main {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-found-message-main {
+    flex: 1 1 0%;
+  }
+  .ui-found-message-head {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-found-message-head {
+    flex-direction: row;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-found-message-author {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-found-message-author {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex: 1 1 0%;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-found-message-day {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-found-message-day {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-faint);
+  }
+  .ui-found-message-place {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-found-message-place {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-faint);
+  }
+  .ui-found-message-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-found-message-words {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

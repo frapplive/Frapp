@@ -1,0 +1,55 @@
+/* GENERATED from frapp-lockup.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-frapp-lockup-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-frapp-lockup-frame {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-frapp-lockup-frame:where(.ui-frapp-lockup-frame--size-large) {
+    gap: var(--fr-spacing-2_5);
+  }
+  .ui-frapp-lockup-mark {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-frapp-lockup-mark {
+    width: var(--fr-spacing-control-small);
+    height: var(--fr-spacing-control-small);
+  }
+  .ui-frapp-lockup-mark:where(.ui-frapp-lockup-mark--by-touch) {
+    width: var(--fr-spacing-6);
+    height: var(--fr-spacing-7);
+  }
+  .ui-frapp-lockup-mark:where(.ui-frapp-lockup-mark--size-large) {
+    width: var(--fr-spacing-control);
+    height: var(--fr-spacing-control);
+  }
+  .ui-frapp-lockup-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-frapp-lockup-name {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-frapp-lockup-name:where(.ui-frapp-lockup-name--size-large) {
+    font-size: var(--fr-text-display);
+    line-height: var(--fr-text-display--line-height);
+    letter-spacing: var(--fr-text-display--letter-spacing);
+    font-weight: var(--fr-text-display--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+}

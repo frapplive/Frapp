@@ -1,0 +1,59 @@
+/* GENERATED from compare-table.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-compare-table-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-compare-table-name {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-compare-table-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-compare-table-line {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-compare-table-label {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-compare-table-label {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-compare-table-value {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-compare-table-value {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text);
+  }
+  .ui-compare-table-value:where(.ui-compare-table-value--value-none) {
+    color: var(--fr-color-text-faint);
+  }
+  .ui-compare-table-value:where(.ui-compare-table-value--value-dropped) {
+    color: var(--fr-color-text-faint);
+    text-decoration-line: line-through;
+  }
+}

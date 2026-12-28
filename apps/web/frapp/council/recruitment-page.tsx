@@ -26,7 +26,7 @@ import {
   replaceAddress,
 } from "@/lib/address/address";
 import { downloadBlob } from "../download";
-import { WarnStrip } from "../recruitment/warn-strip";
+import { WarnStrip } from "@repo/ui/web/warn-strip";
 import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
 import { useRecordBack, useSettleHere } from "../shell/place-address";
 import { ReadOnlyRow } from "../shell/read-only-row";
@@ -43,7 +43,6 @@ import { ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { CouncilFormPage } from "./form-page";
 import { CouncilCompareDialog, SeasonDialog } from "./recruitment-dialogs";
 import { CandidatePane, ChapterPane } from "./recruitment-panes";
@@ -491,7 +490,7 @@ export function CouncilRecruitmentPage() {
           ) : null}
           {view === "candidates" && pairsFailed && people ? (
             <WarnStrip
-              symbol={<Symbol name="possibleDuplicate" />}
+              symbol="possibleDuplicate"
               lead={WORDS.cantCheck}
               action={
                 <Button
@@ -505,7 +504,7 @@ export function CouncilRecruitmentPage() {
           ) : null}
           {view === "candidates" && pairs.length > 0 && people && manage ? (
             <WarnStrip
-              symbol={<Symbol name="possibleDuplicate" />}
+              symbol="possibleDuplicate"
               lead={councilDuplicatesLine(pairs.length)}
               action={
                 <Button

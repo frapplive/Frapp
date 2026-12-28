@@ -24,7 +24,9 @@ import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { clearFailure, errorToast } from "@repo/ui/phone/toast";
 import { FieldRelay, Stage } from "./stage";
-import { Later, Refused, Says, TermsLine } from "./words";
+import { Later } from "@repo/ui/phone/start-later";
+import { Refused } from "@repo/ui/phone/refused";
+import { Says, TermsLine } from "./words";
 
 /** Apple or Google didn't open, until another try or another way in. */
 const PROVIDER_FAILED = "sign-in: provider failed";

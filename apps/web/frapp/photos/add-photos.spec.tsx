@@ -116,6 +116,12 @@ describe("Add photos (#7694)", () => {
       jpeg("two.jpg"),
     ]);
     await pickChannelPhoto("Photo 2 of 2");
+    // The one picked wears the tick, and says so.
+    const photo = (name: string) => screen.getByRole("button", { name });
+    expect(photo("Photo 2 of 2")).toHaveAttribute("aria-pressed", "true");
+    expect(photo("Photo 2 of 2").querySelector("svg")).not.toBeNull();
+    expect(photo("Photo 1 of 2")).toHaveAttribute("aria-pressed", "false");
+    expect(photo("Photo 1 of 2").querySelector("svg")).toBeNull();
     // Back on Upload, its picks are still there.
     await userEvent.click(screen.getByRole("radio", { name: "Upload" }));
     expect(

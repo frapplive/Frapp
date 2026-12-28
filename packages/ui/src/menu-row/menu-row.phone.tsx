@@ -19,6 +19,8 @@ import {
   menuRowPicks,
   type MenuRowSaid,
   type MenuRowSteps,
+  type MenuRowTint,
+  type MenuRowWorn,
   type OptionSaid,
   type RowSaid,
 } from "./menu-row.model";
@@ -31,7 +33,7 @@ const ui = (part: Parameters<typeof look>[0], picks?: Picks) =>
 
 /** What a row wears, for a list that floats like a menu but isn't one. */
 export function menuRow(
-  said: Pick<RowSaid, "danger" | "disabled" | "quiet"> = {},
+  said: MenuRowWorn = {},
 ): Pick<PressableProps, "testID" | "style"> {
   const { row, live } = menuRowPicks(said);
   return {
@@ -57,7 +59,7 @@ export const sheetRow = (
 });
 
 /** What is in a menu's row: its symbol, its words, and what is at its end. */
-export const MenuRowBody = (said: MenuRowSaid & MenuRowSteps) => (
+export const MenuRowBody = (said: MenuRowSaid & MenuRowSteps & MenuRowTint) => (
   <Body {...said} />
 );
 
@@ -65,11 +67,11 @@ export const MenuRowBody = (said: MenuRowSaid & MenuRowSteps) => (
  * What is in a picker's row: the same, with a count, and any lead or none.
  * Beside its pill it `reads` what a choice means whole.
  */
-export const OptionBody = (said: OptionSaid & { reads?: boolean }) => (
-  <Body {...said} />
-);
+export const OptionBody = (said: OptionSaid & Drawn) => <Body {...said} />;
 
-function Body({ reads = false, ...said }: RowSaid & { reads?: boolean }) {
+type Drawn = MenuRowTint & { reads?: boolean };
+
+function Body({ reads = false, tint, ...said }: RowSaid & Drawn) {
   const { icon, mark, label, wordmark, detail, hint, after, unread, count } =
     said;
   const picks = menuRowPicks(said);
@@ -91,7 +93,7 @@ function Body({ reads = false, ...said }: RowSaid & { reads?: boolean }) {
       <View {...ui("words")}>
         <Text
           {...words}
-          style={[words.style, { color: ink }]}
+          style={[words.style, { color: said.disabled ? ink : (tint ?? ink) }]}
           numberOfLines={2}
         >
           {wordmark ?? emojiText(label, "bodyLarge")}

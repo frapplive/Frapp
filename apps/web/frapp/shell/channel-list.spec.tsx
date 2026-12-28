@@ -1122,7 +1122,7 @@ describe("the channel list", () => {
         screen.getByRole("button", {
           name: "Thread: grill is in my garage, in #everyone, 2 new",
         }),
-      ).toHaveClass("fr:font-bold");
+      ).toHaveClass("ui-thread-row-frame--is-unread");
       expect(screen.getByRole("button", { name: "everyone" })).toBeVisible();
       expect(
         screen.queryByRole("button", { name: "announcements" }),
@@ -1139,7 +1139,7 @@ describe("the channel list", () => {
         screen.getByRole("button", {
           name: "Thread: grill is in my garage, in #everyone, muted",
         }),
-      ).toHaveClass("fr:text-text-faint");
+      ).toHaveClass("ui-thread-row-frame--is-muted");
     });
   });
 });

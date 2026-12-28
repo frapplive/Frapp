@@ -20,6 +20,10 @@
   .ui-choice-mark-frame:where(.ui-choice-mark-frame--shape-square) {
     border-radius: var(--fr-radius-mark);
   }
+  .ui-choice-mark-frame:where(.ui-choice-mark-frame--on-photo) {
+    border-color: var(--fr-color-main-button);
+    background-color: var(--fr-color-scrim);
+  }
   .ui-choice-mark-frame:where(.ui-choice-mark-frame--state-checked) {
     border-color: var(--fr-color-main-button);
     background-color: var(--fr-color-main-button);

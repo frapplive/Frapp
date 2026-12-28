@@ -49,7 +49,8 @@ import {
 } from "./album-viewer";
 import { SquaresSkeleton } from "./add-photos";
 import { CoverDrag } from "./cover-drag";
-import { PHOTO_CORNER_CLASS, PhotoSquare } from "./photo-square";
+import { PhotoSquare } from "@repo/ui/web/photo-square";
+import { AlbumImage, PHOTO_CORNER_CLASS } from "./album-image";
 import { TileMenu } from "./tile-menu";
 
 const failed = (what: string, error: unknown) =>
@@ -285,7 +286,7 @@ export function AlbumPane({
                       FOCUS_CLASS,
                     )}
                   >
-                    <PhotoSquare photo={photo} />
+                    <PhotoSquare picture={<AlbumImage photo={photo} />} />
                   </button>
                 </TileMenu>
               );

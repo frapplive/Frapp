@@ -5,7 +5,7 @@ import type { FormCode } from "@repo/hooks/form-code";
 import { CONTROL_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { CodeStage } from "@repo/ui/phone/code-stage";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Layer } from "@repo/ui/phone/layer";
 import { BACK_TOP } from "@repo/ui/phone/way-back";

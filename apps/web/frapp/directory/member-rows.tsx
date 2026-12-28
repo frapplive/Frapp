@@ -13,7 +13,7 @@ import {
   type DirectoryColumn,
 } from "@repo/hooks/directory-views";
 import { emailReach } from "@repo/validation";
-import { lit } from "../chat/search-pane";
+import { LitWords } from "@repo/ui/web/lit";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
@@ -291,7 +291,11 @@ export function MemberRow({
       }
       title={
         <>
-          {words.length > 0 ? lit(row.name, words, true) : row.name}
+          {words.length > 0 ? (
+            <LitWords text={row.name} words={words} tight />
+          ) : (
+            row.name
+          )}
           {spoken ? <span className="fr:sr-only">, {spoken}</span> : null}
         </>
       }

@@ -1,7 +1,8 @@
 "use client";
 
 import type { FindSchools, FoundSchool } from "@repo/hooks/use-typed-school";
-import { Card, CardRow, RowWords } from "./cards";
+import { FindRow, FindWords } from "@repo/ui/web/find-card";
+import { Card } from "./cards";
 
 /**
  * The schools on Frapp's own list that what is typed could be. A press is the
@@ -22,7 +23,7 @@ export function Schools({
     <Card>
       <div data-testid="find-schools" aria-busy={behind}>
         {rows.map((school, index) => (
-          <CardRow
+          <FindRow
             key={school.id}
             id={lineId(index)}
             track="find-chapter: pick a school"
@@ -31,8 +32,8 @@ export function Schools({
             ruled={index > 0}
             onClick={() => onPick(school)}
           >
-            <RowWords title={school.name} detail={school.short} />
-          </CardRow>
+            <FindWords title={school.name} detail={school.short} />
+          </FindRow>
         ))}
       </div>
     </Card>

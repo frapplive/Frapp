@@ -5,7 +5,9 @@ export const linkButtonLook = look({
   variants: {
     size: ["meta"],
     ink: ["quiet", "words", "off"],
-    hover: ["quiet", "line"],
+    /** Underlined at rest, where nothing else says it is a press. */
+    line: ["under"],
+    hover: ["quiet", "line", "under"],
     press: ["down"],
   },
   parts: {
@@ -24,9 +26,11 @@ export const linkButtonLook = look({
           words: { color: "text" },
           off: { color: "textOff" },
         },
+        line: { under: { textDecorationLine: "underline" } },
         hover: {
           quiet: { color: "text" },
           line: { textDecorationLine: "underline" },
+          under: { color: "textMuted" },
         },
         press: { down: { opacity: "pressed" } },
       },

@@ -1564,17 +1564,12 @@ describe("Google Drive (3C11)", () => {
   });
 
   it.each([
-    ["Drive up to date", {}, "current", "fr:text-ok"],
-    ["Copying from Drive", { syncing: true }, "copying", "fr:text-warn"],
-    [
-      "Drive folder unreachable",
-      { status: "no_access" },
-      "lost",
-      "fr:text-bad",
-    ],
+    ["Drive up to date", {}, "current"],
+    ["Copying from Drive", { syncing: true }, "copying"],
+    ["Drive folder unreachable", { status: "no_access" }, "lost"],
   ] as const)(
     "marks the symbol's corner by its state: %s (#8631)",
-    (name, patch, mark, tone) => {
+    (name, patch, mark) => {
       state.data = resources(officerLibrary());
       state.drive = {
         available: true,
@@ -1589,8 +1584,9 @@ describe("Google Drive (3C11)", () => {
       );
       expect(drawn).toContain(DRIVE_STATE_MARK.paths[mark]);
       // The mark holds its colour; on the button, the button's own colour won.
-      expect(button).not.toHaveClass(tone);
-      expect(button.firstElementChild).toHaveClass(tone);
+      expect(button.firstElementChild).toHaveClass(
+        `ui-drive-mark-frame--state-${mark}`,
+      );
     },
   );
 

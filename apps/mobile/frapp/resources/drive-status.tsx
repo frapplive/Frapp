@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
-import Svg, { Circle, Path } from "react-native-svg";
 import {
   useChatOnly,
-  DRIVE_STATE_MARK,
   DRIVE_STATUS_WORDS,
   RESOURCES_WORDS,
   driveFolderLine,
@@ -13,7 +11,6 @@ import {
   useConnectGoogleDrive,
   useGoogleDriveStatus,
   useSyncGoogleDrive,
-  type DriveSyncState,
 } from "@repo/hooks";
 import { errorCopy, failureLine } from "@repo/hooks/error-copy";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
@@ -23,18 +20,13 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { DriveMark } from "@repo/ui/phone/drive-mark";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { touchReach } from "@repo/ui/phone/touch";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { errorToast, toast } from "@repo/ui/phone/toast";
-
-const STATE_TINT: Record<DriveSyncState, string> = {
-  current: color.ok,
-  copying: color.warn,
-  lost: color.bad,
-};
 
 /**
  * The Drive symbol in Resources' header on the phone (3C11, #7303): web's
@@ -67,6 +59,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
     <>
       {/* The symbol in its state's colour and mark; the words open with it. */}
       <Pressable
+        {...pressTag("Drive status")}
         accessibilityRole="button"
         accessibilityLabel={DRIVE_STATUS_WORDS.states[state]}
         hitSlop={touchReach(size.controlLarge, { width: size.controlLarge })}
@@ -125,42 +118,6 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
         </View>
       </Sheet>
     </>
-  );
-}
-
-/** The mark's drawing against the symbol's side. */
-const MARK_SIDE =
-  `${(DRIVE_STATE_MARK.box / DRIVE_STATE_MARK.symbolBox) * 100}%` as const;
-
-/** The triangle with its state's mark on the corner (`DRIVE_STATE_MARK`). */
-function DriveMark({ state }: { state: DriveSyncState }) {
-  const { box, center, radius, gap, strokeWidth, paths } = DRIVE_STATE_MARK;
-  return (
-    <View>
-      <Symbol name="drive" tint={STATE_TINT[state]} />
-      <Svg viewBox={`0 0 ${box} ${box}`} style={styles.mark}>
-        <Circle
-          cx={center.x}
-          cy={center.y}
-          r={radius + gap}
-          fill={color.ground}
-        />
-        <Circle
-          cx={center.x}
-          cy={center.y}
-          r={radius}
-          fill={STATE_TINT[state]}
-        />
-        <Path
-          d={paths[state]}
-          fill="none"
-          stroke={color.ground}
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-    </View>
   );
 }
 
@@ -259,13 +216,6 @@ const styles = StyleSheet.create({
     height: size.controlLarge,
     alignItems: "center",
     justifyContent: "center",
-  },
-  mark: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: MARK_SIDE,
-    height: MARK_SIDE,
   },
   body: { gap: space[1.5] },
   line: { ...text("meta"), color: color.textMuted },
