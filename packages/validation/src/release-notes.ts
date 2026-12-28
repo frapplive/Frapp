@@ -66,6 +66,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "The cards in a chat look the same on the web and on the phone.",
+      "Linking a task or an event in chat now shows its details under its name.",
     ],
     phone: [
       "A direct message now says under it whether it was read.",
