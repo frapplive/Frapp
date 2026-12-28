@@ -120,7 +120,7 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * Typing `+` (#6450 step 3e) lists the tasks the member can see, wherever
  * the chapter has Tasks on, the New message pane included (`mention-list.tsx`):
  * a pick writes `+` and the title, and the send writes the task's token in
- * its place, which the message draws as a pill (`task-pill.tsx`).
+ * its place, which the message draws as a pill (`record-pills.tsx`).
  *
  * `@Frapp` in a channel's message (#4713, 3E9 #7370) asks Frapp Intelligence
  * instead of posting, for a member with Ask (`ask`): nothing is sent, and

@@ -8,6 +8,7 @@ vi.mock("react-native", async () => {
 vi.mock("./open-link", () => ({ openBodyLink: vi.fn() }));
 
 import { recordMentionToken } from "@repo/validation";
+import { drawsNothing } from "@repo/chat-core/message-marks";
 import { parseMessageBody } from "./message-body";
 
 const ID = "11111111-2222-4333-8444-555555555555";
@@ -36,4 +37,12 @@ describe("parseMessageBody on the build's own origin", () => {
     const parsed = parseMessageBody(`see ${href}`, noChips);
     expect(parsed.links.map((link) => link.href)).toEqual([href]);
   });
+});
+
+/** Web decides before it parses, the phone after: the two agree. */
+it.each([
+  ...["---", "* * *", "#", "> #", "-", "1.", "- -", "```\n```", "~~~~", "#\n#"],
+  ...["...", "--", "# a", "- a", "**", "==", "a\n---", "####### "],
+])("draws nothing for %j, or something, as web does", (content) => {
+  expect(parseMessageBody(content, noChips).empty).toBe(drawsNothing(content));
 });

@@ -139,7 +139,7 @@ import { HeldConversation } from "./message-menu";
 import { TypingRow } from "./typing-row";
 import { useMessageJump } from "@repo/hooks/message-jump";
 import type { RowKit } from "./message-row";
-import { OverBackgroundContext } from "./over-background";
+import { OnBackground } from "@repo/ui/phone/message-words";
 import { useReactorsSheet } from "./reactors-sheet";
 import { useRowPeople } from "./row-people";
 import {
@@ -688,7 +688,7 @@ function Conversation({
 
   // What sits behind the messages, from the first frame the skeleton shows
   // (#8028). A task's pill and code paint an opaque fill over it
-  // (`OverBackgroundContext` says why).
+  // (`OnBackground` says why).
   const background = useConversationBackground(channel);
   // A reply's quote (#8205), each row reading its own parent.
   const quotes = useReplyQuotes<string | number>({
@@ -1059,11 +1059,11 @@ function Conversation({
           )
         }
       >
-        <OverBackgroundContext.Provider value={background !== null}>
+        <OnBackground.Provider value={background !== null}>
           <ChannelAskStage stage={channelAsk.send ? askPostStage : null}>
             {body}
           </ChannelAskStage>
-        </OverBackgroundContext.Provider>
+        </OnBackground.Provider>
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
         <BlockListLine
           status={blockList.status}

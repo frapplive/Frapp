@@ -65,7 +65,7 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, dismissToast, toast } from "@repo/ui/web/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";
-import { Fact } from "./fact";
+import { ChannelFact } from "@repo/ui/web/channel-fact";
 import { notificationEntries } from "./notification-entries";
 
 /** How this pane says a change was made, or failed. */
@@ -78,7 +78,7 @@ const SAY: DetailsSay = {
 const FACES_SHOWN = 6;
 
 const SETTING_ROW_CLASS =
-  "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-4 fr:py-2 fr:first:border-t-0";
+  "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2 fr:first:border-t-0";
 
 /**
  * A channel's details (R15Messages), from the three dots in its header, a
@@ -151,7 +151,7 @@ export function DetailsPane({
     pills,
     letEveryonePost,
   }: typeof details.see) => (
-    <Fact label={label}>
+    <ChannelFact label={label}>
       {privately !== null ? (
         <span className="fr:text-label">{privately}</span>
       ) : letEveryonePost ? (
@@ -167,7 +167,7 @@ export function DetailsPane({
       ) : (
         <RolePills {...pills} />
       )}
-    </Fact>
+    </ChannelFact>
   );
   const links = onSeeList ? () => onSeeList("links") : null;
 
@@ -295,7 +295,7 @@ export function DetailsPane({
             <dl className="fr:m-0">
               {access(details.see)}
               {access(details.post)}
-              <Fact label={SIDE_PANE_WORDS.category}>
+              <ChannelFact label={SIDE_PANE_WORDS.category}>
                 {category.coming ? (
                   <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
                     {editing ? (
@@ -316,13 +316,13 @@ export function DetailsPane({
                 ) : (
                   <span className="fr:text-label">{category.name}</span>
                 )}
-              </Fact>
+              </ChannelFact>
               {matching?.coming ? (
-                <Fact label={CHANNEL_SETTINGS_COPY.access}>
+                <ChannelFact label={CHANNEL_SETTINGS_COPY.access}>
                   <SkeletonWords size="label" width="medium" />
-                </Fact>
+                </ChannelFact>
               ) : matching ? (
-                <Fact label={CHANNEL_SETTINGS_COPY.access}>
+                <ChannelFact label={CHANNEL_SETTINGS_COPY.access}>
                   <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
                     <StatusSymbol {...matching.status} />
                     {matching.match ? (
@@ -335,7 +335,7 @@ export function DetailsPane({
                       />
                     ) : null}
                   </span>
-                </Fact>
+                </ChannelFact>
               ) : null}
             </dl>
           </Group>

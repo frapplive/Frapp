@@ -55,6 +55,7 @@ export type Space = keyof typeof space;
 /** How much of the width there is a part takes. */
 export const SHARES = {
   quarter: "25%",
+  third: "33.3333%",
   twoFifths: "40%",
   half: "50%",
   threeFifths: "60%",
@@ -164,6 +165,8 @@ export type Picks<V extends Variants> = {
 };
 
 export type Part<V extends Variants> = {
+  /** A run inside a line of words: it takes that line's size and flow. */
+  run?: true;
   base: Style;
   when?: { readonly [K in keyof V]?: { readonly [O in V[K][number]]?: Style } };
 };
@@ -202,9 +205,14 @@ export function look<
 
 /**
  * What a part is, by any of its rules: a box, which lays out its children as a
- * view does, words, or a shape inside a drawing, which lays out nothing.
+ * view does, words, or what lays out nothing: a run in a line of words, a
+ * shape inside a drawing.
  */
-export const kindOf = (it: Look, part: string): "box" | "words" | "shape" => {
+export const kindOf = (
+  it: Look,
+  part: string,
+): "box" | "words" | "run" | "shape" => {
+  if (it.parts[part]!.run) return "run";
   const says = (key: "text" | "typed" | "fill" | "stroke") =>
     rulesOf(it, part).some(({ style }) => style[key] !== undefined);
   if (says("text") || says("typed")) return "words";

@@ -148,7 +148,8 @@ import {
 import { eventTypeColor, opacity } from "@repo/theme/phone";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
-import { screenText } from "@/test/screen-text";
+import { bubblesOf } from "@/test/bubbles";
+import { drawnText, screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -944,9 +945,13 @@ describe("a card in the row", () => {
       } as Partial<ChatMessage>),
       { openThread: vi.fn() },
     );
-    const [marks] = tree!.root.findAllByProps({ testID: "row-marks" });
+    const [marks] = tree!.root.findAllByProps({
+      testID: "message-words.marks",
+    });
     expect(marks).toBeDefined();
-    expect(text()).toContain(`${MESSAGE_WORDS.edited} ${MESSAGE_WORDS.pinned}`);
+    expect(drawnText(marks!)).toBe(
+      `${MESSAGE_WORDS.edited}${MESSAGE_WORDS.pinned}`,
+    );
     // Said once, by the carrier, not again from the line.
     expect(marks!.props.importantForAccessibility).toBe("no-hide-descendants");
     const [carrier] = tree!.root.findAllByProps({
@@ -984,7 +989,7 @@ describe("a card in the row", () => {
     expect(
       tree!.root.findAllByProps({ testID: "chat-card.frame" }),
     ).not.toEqual([]);
-    expect(tree!.root.findAllByProps({ testID: "bubble-theirs" })).toEqual([]);
+    expect(bubblesOf(tree!.root, "theirs")).toEqual([]);
   });
 });
 
@@ -1039,9 +1044,9 @@ describe("a document sent with Send in chat (#8187)", () => {
       draw(sent("Read section 4"), { density });
       expect(text().split("Risk management policy")).toHaveLength(2);
       expect(text().split("Read section 4")).toHaveLength(2);
-      expect(tree!.root.findAllByProps({ testID: "document-pill" })).toEqual(
-        [],
-      );
+      expect(
+        tree!.root.findAllByProps({ testID: "record-pill.frame" }),
+      ).toEqual([]);
     }
   });
 
@@ -1128,9 +1133,7 @@ describe("the minutes card (#7285)", () => {
       }),
       { density: "bubbles" },
     );
-    expect(
-      tree!.root.findAllByProps({ testID: "bubble-theirs" }).length,
-    ).toBeGreaterThan(0);
+    expect(bubblesOf(tree!.root, "theirs")).toHaveLength(1);
     expect(
       tree!.root.findAllByProps({ testID: "chat-card.frame" }),
     ).toHaveLength(1);

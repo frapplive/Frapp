@@ -84,9 +84,7 @@ const OPAQUE_TO_MENTIONS = new Set(["link", "linkReference", "definition"]);
  * `value` on this node — with a `value` and no children the fallback would
  * produce an empty element and the handle would vanish from the message.
  *
- * Web's paint rides `hProperties` (the `properties` option, its `MENTION_CHIP`
- * class), so the element arrives fully formed there. Mobile draws a `Text`, not
- * a class, so it passes none and paints the chip in its `mark` component.
+ * Each app draws the `mark` as `MessageMention` (`@repo/ui`).
  *
  * `data-mention` carries the *token* the tokenizer read, which is not always
  * what the reader sees: `@jane.` leaves the stop outside the chip. Kept as an
@@ -98,24 +96,24 @@ interface MentionChipNode extends MdastNode {
   children: [{ type: "text"; value: string }];
   data: {
     hName: "mark";
-    hProperties: MentionChipProperties & { "data-mention": string };
+    hProperties: MentionRole & { "data-mention": string };
   };
 }
 
-/** Attributes every chip element carries, besides its `data-mention`. */
-type MentionChipProperties = Record<string, string>;
+/** What a picked role's chip carries besides its `data-mention`. */
+type MentionRole = { "data-role"?: "true"; "data-role-color"?: string };
 
 function mentionChip(
   raw: string,
   token: string,
-  properties: MentionChipProperties,
+  role: MentionRole = {},
 ): MentionChipNode {
   return {
     type: "mentionChip",
     children: [{ type: "text", value: raw }],
     data: {
       hName: "mark",
-      hProperties: { ...properties, "data-mention": token },
+      hProperties: { ...role, "data-mention": token },
     },
   };
 }
@@ -131,7 +129,6 @@ function mentionChip(
 function splitTextNode(
   value: string,
   addressed: ReadonlySet<string>,
-  properties: MentionChipProperties,
   names: readonly string[],
   roles: ReadonlyMap<string, MentionRoleChip> | undefined,
 ): MdastNode[] {
@@ -155,15 +152,10 @@ function splitTextNode(
     parts.push(
       role
         ? mentionChip(`@${role.name}`, span.token, {
-            ...properties,
             "data-role": "true",
             ...(role.color ? { "data-role-color": role.color } : null),
           })
-        : mentionChip(
-            value.slice(span.start, span.end),
-            span.token,
-            properties,
-          ),
+        : mentionChip(value.slice(span.start, span.end), span.token),
     );
     cursor = span.end;
   }
@@ -192,7 +184,6 @@ function splitTextNode(
 function transform(
   root: MdastNode,
   addressed: ReadonlySet<string>,
-  properties: MentionChipProperties,
   names: readonly string[],
   roles: ReadonlyMap<string, MentionRoleChip> | undefined,
 ): void {
@@ -205,9 +196,7 @@ function transform(
     const next: MdastNode[] = [];
     for (const child of node.children) {
       if (!opaque && child.type === "text" && child.value !== undefined) {
-        next.push(
-          ...splitTextNode(child.value, addressed, properties, names, roles),
-        );
+        next.push(...splitTextNode(child.value, addressed, names, roles));
         continue;
       }
       stack.push({
@@ -227,8 +216,6 @@ export interface MentionChipOptions {
    * one that can say whether a handle was really addressed; see the header.
    */
   content: string;
-  /** Attributes for every chip element, such as web's chip class. */
-  properties?: MentionChipProperties;
   /**
    * Whether a token the API read really pinged someone (`mentionChipFilter`
    * in `@repo/validation`, fed the message's resolved `mentions`). Left out,
@@ -240,7 +227,6 @@ export interface MentionChipOptions {
 }
 
 export function remarkMentionChips(options: MentionChipOptions) {
-  const properties = options.properties ?? {};
   // Folded once per message rather than per text node: a body is one string and
   // a bubble can hold many nodes.
   const chips: MentionChipTest = options.chips ?? (() => true);
@@ -255,6 +241,6 @@ export function remarkMentionChips(options: MentionChipOptions) {
     // Nothing was addressed, so nothing can be chipped and the tree does not
     // need walking — the overwhelmingly common case for a chat message.
     if (addressed.size === 0) return;
-    transform(tree, addressed, properties, names, chips.roles);
+    transform(tree, addressed, names, chips.roles);
   };
 }

@@ -8,6 +8,7 @@ import type { ForwardedFrom } from "@repo/chat-core/types";
 import { formatMessageTime } from "@repo/formatting";
 import type { ForwardedFacts } from "@repo/hooks/chat-row-facts";
 import { ForwardedCard as Forwarded } from "@repo/ui/phone/forwarded-card";
+import { MessageWords } from "@repo/ui/phone/message-words";
 import { MessageBody, parseMessageBody } from "./message-body";
 
 export type { ForwardedFacts };
@@ -49,7 +50,11 @@ export function ForwardedCard({
       instead={placeholder}
       files={forwardedAttachmentLabel(forwarded.attachment_count)}
     >
-      {words && !words.empty ? <MessageBody parsed={words} /> : null}
+      {words && !words.empty ? (
+        <MessageWords>
+          <MessageBody parsed={words} />
+        </MessageWords>
+      ) : null}
       {forwarded.gif ? gif(forwarded.gif) : null}
     </Forwarded>
   );

@@ -2,9 +2,7 @@
  * The Holiday season's flair (#6149, Winston 2026-11-27): a Santa hat on the
  * chapter crest and on each message author's photo, and a holly sprig after
  * each author's name. Drawn glyphs, never emoji (the app draws none), as data
- * both apps render: web as inline SVG
- * (`apps/web/frapp/chat/flair.tsx`), the phone with react-native-svg
- * (`apps/mobile/frapp/chat/flair.tsx`).
+ * `packages/ui/src/flair` draws on both apps.
  *
  * Here and not in `@repo/theme` since #6851: all of that package but its
  * token modules is fenced from the new tree (`spec/ui/cutover.md` § The
@@ -25,6 +23,14 @@ const BERRY_RED = "#D3263E";
 const MENORAH_SILVER = "#C9D1DC";
 const CANDLE_BLUE = "#7FA7F5";
 const FLAME_GOLD = "#F5C54A";
+
+/** The season as a conversation wears it, read once for all its rows. */
+export type HolidayFlair = {
+  /** The season is on for this chapter today. */
+  on: boolean;
+  /** Lit candles during Hanukkah, else null: holly. */
+  candles: number | null;
+};
 
 export interface FlairGlyph {
   viewBox: { width: number; height: number };

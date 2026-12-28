@@ -1075,7 +1075,7 @@ describe("the audit log's line", () => {
         },
       } as unknown as Partial<ChatMessage>),
     );
-    const [line] = tree!.root.findAllByProps({ testID: "audit-line" });
+    const [line] = tree!.root.findAllByProps({ testID: "audit-row" });
     expect(line).toBeDefined();
     expect(text()).toContain("Person u1 updated the chapter profile");
     expect(text()).toContain("accent color");
@@ -1097,7 +1097,7 @@ describe("the audit log's line", () => {
   const auditLine = () => {
     const [line] = tree!.root.findAll(
       (node) =>
-        typeof node.type === "string" && node.props.testID === "audit-line",
+        typeof node.type === "string" && node.props.testID === "audit-row",
     );
     if (!line) throw new Error("no audit line");
     return line;
@@ -1187,7 +1187,7 @@ describe("the audit log's line", () => {
         payload: AUDIT.payload,
       } as Partial<ChatMessage>),
     );
-    expect(tree!.root.findAllByProps({ testID: "audit-line" })).toEqual([]);
+    expect(tree!.root.findAllByProps({ testID: "audit-row" })).toEqual([]);
     expect(text()).toContain("a chapter change, typed");
   });
 
@@ -1198,7 +1198,7 @@ describe("the audit log's line", () => {
         content: "This poll has closed.",
       } as Partial<ChatMessage>),
     );
-    expect(tree!.root.findAllByProps({ testID: "audit-line" })).toEqual([]);
+    expect(tree!.root.findAllByProps({ testID: "audit-row" })).toEqual([]);
     expect(text()).toContain("This poll has closed.");
   });
 });

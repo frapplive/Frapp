@@ -38,7 +38,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { ChatBackground } from "./chat-background";
 import { ConversationSkeleton } from "./conversation-skeleton";
-import { OverBackgroundContext } from "./over-background";
+import { OnBackground } from "@repo/ui/phone/message-words";
 import { Wash } from "@repo/ui/phone/wash";
 
 /*
@@ -381,9 +381,9 @@ function WaitingOn({ channelId }: { channelId?: string }) {
   return (
     <View style={styles.fill}>
       <ChatBackground background={background} />
-      <OverBackgroundContext.Provider value={background !== null}>
+      <OnBackground.Provider value={background !== null}>
         <Waiting />
-      </OverBackgroundContext.Provider>
+      </OnBackground.Provider>
     </View>
   );
 }

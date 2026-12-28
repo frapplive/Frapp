@@ -532,6 +532,21 @@ A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that tak
 A Find a time's times (#9181) each have three `AnswerMark`s ([`packages/ui/src/answer-mark`](../../../packages/ui/src/answer-mark)), Yes, If needed and No, under one set of headings: a small round button that fills in its answer's colour when it holds the viewer's. Its touch target is 44 though it is drawn at 32. The time beside them opens who gave which answer, so names never crowd the card.
 Web and the phone draw the frame and the lines inside it from that one look, worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
 
+### A message
+
+Who sent a message, its words and what can stand in them, each one look on web and the phone ([#9145](https://github.com/frapplive/Frapp/issues/9145)). Cozy leads a run with the face and the byline, Compact puts the name on the words' first line with no face, and Bubbles holds the words in a bubble.
+
+- [`SenderFace`](../../../packages/ui/src/sender-face) is the face beside it, in the season's hat or not. [`Byline`](../../../packages/ui/src/byline) is the name, in the color of the role that marks it, and when; over your own bubble it is the time alone. `LeadName` is the name where it leads the words themselves, one step above them.
+- [`MessageWords`](../../../packages/ui/src/message-words) is what it says, at the size of a page or (`size="row"`) of a list. In it stand `MessageTitle`, `MessageCode`, `MessageLink` and `MessageMention`, in the chapter's color or a role's. Over a picture, or on your own bubble, a fill in the words is solid, so it can be read.
+- `MessageMarks` is what marks it: Edited, Pinned, then its flag, red where it is important. They follow the last word, or stand under a message with no words. In a bubble the flag is on the byline instead, since red can't be read on the chapter's color.
+- [`Bubble`](../../../packages/ui/src/bubble) holds the words in the Bubbles layout. Its corners are round, except on the speaker's side toward another of the same stack.
+- [`RecordPill`](../../../packages/ui/src/record-pill) is an event, a task or a document linked in the words: its name, then a fact or two. Someone who can't open it reads "an event".
+- [`AuditLine`](../../../packages/ui/src/audit-line) is one quiet line for a change to the chapter, in its log.
+
+### ChannelFact and RoleDot
+
+[`ChannelFact`](../../../packages/ui/src/channel-fact) is a label and its answer, a third and two thirds of the row: a channel's details, and who can see and post in a category. The answer is words, a control centered on the row, or pills under the label. [`RoleDot`](../../../packages/ui/src/role-dot) is a role's color before its name, and an empty ring for one with none.
+
 ### Round a message
 
 The lines between messages and under them, and what floats over them, each one look on web and the phone ([#9145](https://github.com/frapplive/Frapp/issues/9145)):

@@ -139,7 +139,7 @@ const VIEW = [
 /** And what it gives words: a block of them, with no room of its own. */
 const WORDS = ["margin: 0", "flex-shrink: 0", "min-width: 0"];
 
-const BASE = { box: VIEW, words: WORDS };
+const BASE = { box: VIEW, words: WORDS, run: [], shape: [] };
 
 /**
  * React Native also places every view for what is laid over it. Here only a
@@ -181,11 +181,9 @@ export function cssOf(it: Look): string {
   const placed = placesParts(it) ? [PLACED] : [];
   const rules = Object.keys(it.parts).flatMap((part) => {
     const at = partClass(it.name, part);
-    const kind = kindOf(it, part);
+    const base = BASE[kindOf(it, part)];
     return [
-      ...(kind === "shape"
-        ? []
-        : [block(`.${at}`, [...placed, ...BASE[kind]])]),
+      ...(base.length ? [block(`.${at}`, [...placed, ...base])] : []),
       ...rulesOf(it, part)
         .filter(({ style }) => Object.keys(style).length > 0)
         .map(({ of, style }) => {

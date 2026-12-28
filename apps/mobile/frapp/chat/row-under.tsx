@@ -6,6 +6,7 @@ import type { ChatHintState } from "@repo/hooks/chat-hints";
 import type { ThreadReplies } from "@repo/hooks/thread-replies";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { MessageLine } from "@repo/ui/phone/message-line";
+import { MessageMarks } from "@repo/ui/phone/message-words";
 import { ReadLine } from "@repo/ui/phone/read-mark";
 import { ThreadSummary } from "@repo/ui/phone/thread-summary";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
@@ -15,7 +16,6 @@ import { LinkPreviewCard } from "./link-preview";
 import { MessageGifTile } from "./message-files";
 import { RowFiles, type RowFilesState } from "./row-files";
 import type { RowKit } from "./row-kit";
-import { MarksLine } from "./row-marks";
 import {
   hasReactions,
   ReactionChips,
@@ -65,7 +65,13 @@ export function UnderWords({
       ) : null}
       <RowFiles parts={parts} files={files} />
       {albumOffer ? <AlbumOfferLine offer={albumOffer} own={own} /> : null}
-      <MarksLine parts={parts} />
+      <MessageMarks
+        marks={parts.marks.under}
+        own={own}
+        under
+        // `RowSpoken` says these where the row is read in turn.
+        hidden={parts.inTurn}
+      />
       {hasReactions(reactions) ? (
         <ReactionChips
           message={message}

@@ -6,6 +6,7 @@ import {
   CONVERSATION_READ_STATUS_LABEL,
   type ConversationReadStatus,
 } from "@repo/chat-core/channel-preview";
+import { messageMarks } from "@repo/chat-core/message-marks";
 import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { spokenReplies, type ThreadReplies } from "@repo/hooks/thread-replies";
 import { MESSAGE_WORDS } from "@repo/validation";
@@ -39,9 +40,9 @@ export function spokenRow(
   const { message, author, time, quote, forward, parsed } = parts;
   const thread = replies ? spokenReplies(replies) : null;
   const who = [author.name, time];
+  const marks = parts.quiet ? [] : messageMarks(message, parts.flag);
   const marked = [
-    parts.edited ? MESSAGE_WORDS.edited : null,
-    parts.pinned ? MESSAGE_WORDS.pinned : null,
+    ...marks.map(({ says }) => says),
     pinged ? MESSAGE_WORDS.mentionsYou : null,
   ];
   const said = parts.inTurn
@@ -51,7 +52,7 @@ export function spokenRow(
         quote
           ? MESSAGE_WORDS.replyingTo(quote.author?.name ?? null, quote.text)
           : null,
-        parsed ? parsed.spoken : parts.words,
+        parsed ? parsed.spoken : parts.said,
         files.any ? spokenFiles(message, files.shown) : null,
         files.gif ? MESSAGE_WORDS.gif(files.gif.title) : null,
         forward && message.forwarded_from

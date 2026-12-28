@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  isValidElement,
-  memo,
-  useContext,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
-import Link from "next/link";
+import { memo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import {
@@ -22,47 +15,31 @@ import {
   remarkRecordMentions,
   rehypeEmojiImages,
   skipsMarkdownParse,
+  textOf,
   type HastNode,
 } from "@repo/chat-core/markdown";
 import { isSafeHref } from "@repo/validation";
-import { OnAccentContext, useOpaqueFill } from "./on-accent";
-import { ownOrigins, ownPath } from "./own-link";
-import { cn } from "../ui/cn";
 import { Emoji } from "@repo/ui/web/emoji";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { RecordPill } from "./record-pill";
-import { TaskPill } from "./task-pill";
+import {
+  MessageCode,
+  MessageLink,
+  MessageMention,
+  MessageTitle,
+} from "@repo/ui/web/message-words";
+import { ownOrigins, ownPath } from "./own-link";
+import { LinkedPill, TaskPill } from "./record-pills";
 
 /**
- * A message's words, as today's chat draws them (#6450): the same parse, the
- * same few elements (bold, italic, code, links, a typed title) and the same
- * chips for the people and roles a message really pinged, drawn in the new
- * look. The rules all live in `@repo/chat-core/markdown`, which today's web
- * and the phone read too, so a message reads the same everywhere.
- *
- * A task a message mentions (#6485) draws as a pill that opens it
- * (`TaskPill`, #6450 step 3e), and so do an event and a document
- * (`RecordPill`, #6843).
+ * What a message's words say, for `MessageWords` to hold: bold, italic, code,
+ * links, a typed title, the people and roles it really pinged, and the records
+ * it links. The rules live in `@repo/chat-core/markdown`, which the phone reads
+ * too, so a message reads the same everywhere.
  */
 
 const ALLOWED = new Set(MESSAGE_RENDER_ELEMENTS);
 
 /** The words' own elements, and the one an emoji becomes (#6735). */
 const RENDERED = [...MESSAGE_RENDER_ELEMENTS, MESSAGE_EMOJI_ELEMENT];
-
-const TITLE_CLASS = "fr:m-0 fr:inline-block fr:w-full fr:align-top";
-export const MENTION_CLASS =
-  "fr:rounded-bar fr:bg-transparent fr:font-semibold fr:text-accent-text";
-/**
- * A mention on the viewer's own bubble: an opaque pair of its own, never the
- * accent's text on the accent (`OnAccentContext`).
- */
-const MENTION_ON_ACCENT_CLASS =
-  "fr:rounded-bar fr:bg-raised fr:px-0.5 fr:font-semibold fr:text-accent-text";
-const CODE_CLASS =
-  "fr:rounded-mark fr:px-1 fr:py-0.5 fr:font-mono fr:text-meta";
-const CODE_BLOCK_CLASS =
-  "fr:inline-block fr:w-full fr:overflow-x-auto fr:rounded-tile fr:px-3 fr:py-2 fr:align-top fr:font-mono fr:text-meta fr:whitespace-pre";
 
 /** Lays the parsed body out the way the shared rules say (`layOutMessageBody`). */
 function rehypeMessageFlow({ source }: { source: string }) {
@@ -91,53 +68,78 @@ function EmojiElement({
 }
 
 /**
- * Code, on its own fill: an opaque one over a chat background
- * (`OverBackgroundContext` says why) and on the viewer's own bubble, where
- * it takes the page's own text too (`OnAccentContext`).
- */
-function Code({ children }: { children?: ReactNode }) {
-  const opaque = useOpaqueFill();
-  const onAccent = useContext(OnAccentContext);
-  return (
-    <code
-      className={cn(
-        /\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS,
-        opaque ? "fr:bg-raised" : "fr:bg-fill-active",
-        // On the accent it takes the page's own text, not the bubble's.
-        onAccent && "fr:text-text",
-      )}
-    >
-      {children}
-    </code>
-  );
-}
-
-/**
  * How a paragraph and code draw in a message's words, shared with an Ask
- * answer (`frapp/ask/ask-markdown.tsx`) so the two read alike. A fenced
- * block and inline code both arrive as `code`; only a block holds a line
- * break, and its `pre` adds nothing.
+ * answer (`frapp/ask/ask-markdown.tsx`). A fenced block and inline code both
+ * arrive as `code`; only a block holds a line break, and its `pre` adds
+ * nothing.
  */
 export const WORD_ELEMENTS: Components = {
   p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
-  code: ({ children }) => <Code>{children}</Code>,
+  code: ({ children }) => <MessageCode>{children}</MessageCode>,
   pre: ({ children }) => <>{children}</>,
 };
 
-const LINK_CLASS =
-  "fr:break-words fr:text-accent-text fr:underline fr:underline-offset-2";
-/** A link on the viewer's own bubble keeps the words' colour and its underline. */
-const LINK_ON_ACCENT_CLASS =
-  "fr:break-words fr:text-inherit fr:underline fr:underline-offset-2";
+/** What a press on an `@` name does, or `null` for one that opens no one. */
+export type OpensMention = (
+  handle: string,
+) => ((at: HTMLElement) => void) | null;
 
-/** The words a chip draws, for `onChip`: its text, through any emoji. */
-function textOf(node: ReactNode): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join("");
-  if (isValidElement<{ children?: ReactNode; alt?: string }>(node)) {
-    return node.props.alt ?? textOf(node.props.children);
+/**
+ * An `@` word that pinged someone. A role someone picked takes its role's
+ * color, and never a press, since a role isn't a person.
+ */
+function Mention({
+  onChip,
+  node,
+  children,
+}: {
+  onChip?: OpensMention;
+  node?: unknown;
+  children?: ReactNode;
+}) {
+  const { properties } = node as HastNode;
+  if (properties?.["data-role"] !== undefined) {
+    const tint = properties["data-role-color"];
+    return (
+      <MessageMention tint={typeof tint === "string" ? tint : null}>
+        {children}
+      </MessageMention>
+    );
   }
-  return "";
+  return (
+    <MessageMention onOpen={onChip?.(textOf(node as HastNode))}>
+      {children}
+    </MessageMention>
+  );
+}
+
+/** A record's pill: `remarkRecordMentions` alone makes a `data`. */
+function Linked({
+  value,
+  children,
+  ...rest
+}: {
+  value?: unknown;
+  children?: ReactNode;
+}) {
+  const kind = (rest as Record<string, unknown>)["data-record-mention"];
+  if (typeof value === "string" && value) {
+    if (kind === "task") return <TaskPill taskId={value} />;
+    if (kind === "event" || kind === "document") {
+      return <LinkedPill kind={kind} id={value} />;
+    }
+  }
+  return <>{children}</>;
+}
+
+function Anchor({ href, children }: { href?: string; children?: ReactNode }) {
+  if (!href || !isSafeHref(href)) return <>{children}</>;
+  const inPlace = ownPath(href);
+  return (
+    <MessageLink href={inPlace ?? href} inPlace={!!inPlace}>
+      {children}
+    </MessageLink>
+  );
 }
 
 export const MessageBody = memo(function MessageBody({
@@ -149,18 +151,12 @@ export const MessageBody = memo(function MessageBody({
   /** Which `@` words pinged someone (`useMentionChips`). */
   chips: (token: string) => boolean;
   /**
-   * What a press on an `@` chip does, from its words (`@Alex Brandt`): open
-   * who it names (#3726, `mentionedUserId`). `null` for a chip that names
-   * no one (a role, someone who left), which stays a plain mark, as does
-   * every chip without it.
+   * Opens who an `@` chip names, from its words (`@Alex Brandt`). `null` for
+   * one that names no one (a role, someone who left).
    */
-  onChip?: (
-    handle: string,
-  ) => ((event: MouseEvent<HTMLButtonElement>) => void) | null;
+  onChip?: OpensMention;
 }) {
   const flatten = skipsMarkdownParse(content);
-  const onAccent = useContext(OnAccentContext);
-  const linkClass = onAccent ? LINK_ON_ACCENT_CLASS : LINK_CLASS;
   return (
     <ReactMarkdown
       remarkPlugins={[
@@ -171,10 +167,7 @@ export const MessageBody = memo(function MessageBody({
         [remarkRecordMentions, { origins: ownOrigins() }],
         [remarkBareUrls, { content }],
         remarkBreaks,
-        [
-          remarkMentionChips,
-          { content, chips, properties: { className: MENTION_CLASS } },
-        ],
+        [remarkMentionChips, { content, chips }],
       ]}
       rehypePlugins={[
         [rehypeMessageFlow, { source: flatten ? "" : content }],
@@ -184,79 +177,16 @@ export const MessageBody = memo(function MessageBody({
       unwrapDisallowed
       components={{
         ...WORD_ELEMENTS,
-        // Only `remarkRecordMentions` makes a `data`: a mentioned record's
-        // pill, its kind in `data-record-mention`.
-        data: ({ value, children, ...rest }) => {
-          const kind = (rest as Record<string, unknown>)["data-record-mention"];
-          if (typeof value !== "string" || !value) return <>{children}</>;
-          if (kind === "task") return <TaskPill taskId={value} />;
-          if (kind === "event" || kind === "document") {
-            return <RecordPill kind={kind} id={value} />;
-          }
-          return <>{children}</>;
-        },
-        h1: ({ children }) => (
-          <h1 className={cn(TITLE_CLASS, "fr:text-heading")}>{children}</h1>
+        data: Linked,
+        h1: ({ children }) => <MessageTitle level={1}>{children}</MessageTitle>,
+        h2: ({ children }) => <MessageTitle level={2}>{children}</MessageTitle>,
+        h3: ({ children }) => <MessageTitle level={3}>{children}</MessageTitle>,
+        a: Anchor,
+        mark: ({ node, children }) => (
+          <Mention node={node} onChip={onChip}>
+            {children}
+          </Mention>
         ),
-        h2: ({ children }) => (
-          <h2 className={cn(TITLE_CLASS, "fr:text-title")}>{children}</h2>
-        ),
-        h3: ({ children }) => (
-          <h3 className={cn(TITLE_CLASS, "fr:font-semibold")}>{children}</h3>
-        ),
-        a: ({ href, children }) => {
-          if (!href || !isSafeHref(href)) return <>{children}</>;
-          const inPlace = ownPath(href);
-          return inPlace ? (
-            <Link href={inPlace} prefetch={false} className={linkClass}>
-              {children}
-            </Link>
-          ) : (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={linkClass}
-            >
-              {children}
-            </a>
-          );
-        },
-        mark: ({ className: given, children, ...rest }) => {
-          const attributes = rest as Record<string, unknown>;
-          const isChip = given === MENTION_CLASS;
-          const className =
-            onAccent && isChip ? MENTION_ON_ACCENT_CLASS : given;
-          // A saved role pick's chip (#7614): its role's colour when it
-          // paints one, and never a press, since a role isn't a person.
-          if (attributes["data-role"] !== undefined) {
-            const tint = attributes["data-role-color"];
-            return (
-              <mark
-                className={className}
-                data-role="true"
-                style={typeof tint === "string" ? { color: tint } : undefined}
-              >
-                {children}
-              </mark>
-            );
-          }
-          const open = onChip && isChip ? onChip(textOf(children)) : null;
-          return open ? (
-            <button
-              type="button"
-              onClick={open}
-              className={cn(
-                "fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:hover:underline",
-                FOCUS_CLASS,
-              )}
-            >
-              <mark className={className}>{children}</mark>
-            </button>
-          ) : (
-            <mark className={className}>{children}</mark>
-          );
-        },
         [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
       }}
     >

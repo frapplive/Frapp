@@ -1,0 +1,18 @@
+/* GENERATED from role-dot.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-role-dot-dot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-role-dot-dot {
+    width: var(--fr-spacing-dot);
+    height: var(--fr-spacing-dot);
+    border-radius: var(--fr-radius-button);
+  }
+  .ui-role-dot-dot:where(.ui-role-dot-dot--paint-none) {
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+}

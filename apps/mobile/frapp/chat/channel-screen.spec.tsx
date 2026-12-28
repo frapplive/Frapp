@@ -943,6 +943,7 @@ import {
 import { AskCardForms } from "../ask/ask-card-forms";
 import { overMessages } from "./over-messages";
 import { keyboardDismissFor, Timeline } from "./timeline";
+import { bubblesOf } from "@/test/bubbles";
 import { flatStyle } from "@/test/flat-style";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
@@ -1943,6 +1944,17 @@ describe("a channel on the phone", () => {
     expect(drawn("dues")).toHaveLength(1);
   });
 
+  it("draws a message's flag, with who flagged it", async () => {
+    (state.chat.messages as ChatMessage[]).push(
+      message("u2", "dues are in", "2026-12-04T18:06:00Z", {
+        flag: "important",
+        flagged_by: "u1",
+      } as Partial<ChatMessage>),
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("Important · flagged by Jordan Ellis");
+  });
+
   it("dresses each run's first face for the Holiday season, but never the system's posts", async () => {
     state.flairOn = true;
     (state.chat.messages as ChatMessage[]).push(
@@ -1955,8 +1967,8 @@ describe("a channel on the phone", () => {
         (node) =>
           (node.type as unknown) === "View" && node.props.testID === testID,
       );
-    expect(glyphs("flair-hat")).toHaveLength(2);
-    expect(glyphs("flair-holly")).toHaveLength(2);
+    expect(glyphs("flair.hat")).toHaveLength(2);
+    expect(glyphs("flair.mark")).toHaveLength(2);
   });
 
   it("is kept as the channel the swipe left on Chat brings back", async () => {
@@ -2616,7 +2628,7 @@ describe("a channel on the phone", () => {
         const holdable = pressables().filter(
           (node) =>
             typeof node.props.onLongPress === "function" &&
-            node.props.testID !== "row-face",
+            node.props.testID !== "sender-face",
         );
         expect(holdable).toHaveLength(messages.length - 1);
         await expect(holdOn("Count me in")).rejects.toThrow();
@@ -3062,25 +3074,19 @@ describe("a channel on the phone", () => {
     expect(row.props.accessibilityLabel).toBe("Jordan Ellis is typing");
   });
 
-  const byTestID = (testID: string) =>
-    tree!.root.findAll(
-      (node) =>
-        (node.type as unknown) === "View" && node.props.testID === testID,
-    );
-
   it("draws this phone's density, and the channel's own over it", async () => {
     setChatDensity("compact");
     await draw();
     // Compact draws no face at all, where Cozy draws one per run.
-    expect(byTestID("bubble-own")).toHaveLength(0);
+    expect(bubblesOf(tree!.root, "own")).toHaveLength(0);
     expect(tree!.root.findAllByType(Face)).toHaveLength(0);
     act(() => tree?.unmount());
 
     setChannelDensity("ch1", "bubbles");
     await draw();
     // The viewer (u2) sent "Count me in": their own bubble, on the right.
-    expect(byTestID("bubble-own")).toHaveLength(1);
-    expect(byTestID("bubble-theirs")).toHaveLength(2);
+    expect(bubblesOf(tree!.root, "own")).toHaveLength(1);
+    expect(bubblesOf(tree!.root, "theirs")).toHaveLength(2);
   });
 
   /**
@@ -4032,11 +4038,12 @@ describe("a channel on the phone", () => {
     // Jordan's first bubble ends its stack at the line, his second starts
     // one, and Sam's is its own: a face beside each.
     expect(tree!.root.findAllByType(Face)).toHaveLength(3);
-    const corners = byTestID("bubble-theirs").map((node) =>
+    const corners = bubblesOf(tree!.root, "theirs").map((node) =>
       flatStyle(node.props.style),
     );
     for (const each of corners) {
-      expect(each.borderBottomLeftRadius).toBe(radius.bubble);
+      expect(each.borderBottomLeftRadius).toBeUndefined();
+      expect(each.borderRadius).toBe(radius.bubble);
     }
   });
 
@@ -4053,8 +4060,8 @@ describe("a channel on the phone", () => {
     setChatDensity("bubbles");
     setChannelDensity("ch1", "bubbles");
     await draw();
-    expect(byTestID("bubble-own")).toHaveLength(0);
-    expect(byTestID("bubble-theirs")).toHaveLength(0);
+    expect(bubblesOf(tree!.root, "own")).toHaveLength(0);
+    expect(bubblesOf(tree!.root, "theirs")).toHaveLength(0);
     expect(count("Jordan Ellis")).toBe(1);
     expect(count("Sam Rivera")).toBe(1);
   });

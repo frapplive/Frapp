@@ -2,14 +2,7 @@ import { createElement } from "react";
 import { Pressable } from "react-native";
 import type { ReactTestInstance } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
-import {
-  draw,
-  drawnAlike,
-  partsOnPhone,
-  partsOnWeb,
-  styleOnPhone,
-  words,
-} from "../../testing/parts";
+import { draw, drawnAlike, styleOnPhone, words } from "../../testing/parts";
 import { PictureMark as PhoneMark } from "../picture-mark/picture-mark.phone";
 import { PictureMark as WebMark } from "../picture-mark/picture-mark.web";
 import { PlayMark as PhonePlay } from "../play-mark/play-mark.phone";
@@ -206,9 +199,14 @@ it("is out of a screen reader's way on the phone while it is read", () => {
     ).length > 0;
   expect(phone(true)).toBe(true);
   expect(phone(false)).toBe(false);
-  expect(
-    partsOnWeb(messageFilesLook, draw(webParts.MessageFiles, { children })),
-  ).toEqual(
-    partsOnPhone(messageFilesLook, draw(phoneParts.MessageFiles, { children })),
-  );
+});
+
+it.each([false, true])("dims while sending (%s), on both", (sending) => {
+  const files = { sending, children: createElement("i") };
+  const web = draw(webParts.MessageFiles, files);
+  const phone = draw(phoneParts.MessageFiles, files);
+  const { onWeb, onPhone } = drawnAlike(messageFilesLook, web, phone);
+  expect(onWeb).toEqual(onPhone);
+  const dimmed = styleOnPhone(messageFilesLook, phone, "all").opacity;
+  expect(dimmed !== undefined).toBe(sending);
 });

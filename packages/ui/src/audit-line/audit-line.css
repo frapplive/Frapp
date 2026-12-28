@@ -1,0 +1,23 @@
+/* GENERATED from audit-line.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-audit-line-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-audit-line-line {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-audit-line-aside {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

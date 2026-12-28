@@ -34,6 +34,7 @@ import {
 } from "@/lib/chat/chat-density";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, size, space, text } from "@repo/theme/phone";
+import { ChannelFact } from "@repo/ui/phone/channel-fact";
 import { AboutMark, StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
@@ -51,7 +52,6 @@ import { channelLinksPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { RolePills } from "./role-pills";
 import type { ScreenChannel } from "./screen-channel";
-import { Fact } from "./fact";
 import { NotificationSheet } from "./notification-sheet";
 
 /** How these details say a change was made, or failed. */
@@ -116,9 +116,9 @@ export function ChannelDetails({
     letEveryonePost,
   }: typeof details.see) =>
     privately !== null ? (
-      <Fact label={label} value={privately} />
+      <ChannelFact label={label} value={privately} />
     ) : (
-      <Fact
+      <ChannelFact
         label={label}
         // Read only, the row is read out as one: what it is, then the roles.
         spoken={
@@ -138,7 +138,7 @@ export function ChannelDetails({
             onPress={letEveryonePost}
           />
         ) : null}
-      </Fact>
+      </ChannelFact>
     );
 
   const { description } = details;
@@ -237,17 +237,17 @@ export function ChannelDetails({
           {access(details.see)}
           {access(details.post)}
           {category.coming ? (
-            <Fact
+            <ChannelFact
               label={SIDE_PANE_WORDS.category}
               spoken={CHANNEL_EDIT_WORDS.categoryLoading}
-              center
+              answer="control"
             >
               <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
                 <SkeletonControl size="chip" width="pill" />
               </Skeleton>
-            </Fact>
+            </ChannelFact>
           ) : editing ? (
-            <Fact label={SIDE_PANE_WORDS.category} center>
+            <ChannelFact label={SIDE_PANE_WORDS.category} answer="control">
               <Picker<string>
                 size="small"
                 label={SIDE_PANE_WORDS.category}
@@ -256,16 +256,19 @@ export function ChannelDetails({
                 options={category.options}
                 onChange={category.onChange}
               />
-            </Fact>
+            </ChannelFact>
           ) : (
-            <Fact label={SIDE_PANE_WORDS.category} value={category.name} />
+            <ChannelFact
+              label={SIDE_PANE_WORDS.category}
+              value={category.name}
+            />
           )}
           {matching?.coming ? (
-            <Fact label={CHANNEL_SETTINGS_COPY.access} center>
+            <ChannelFact label={CHANNEL_SETTINGS_COPY.access} answer="control">
               <SkeletonControl size="chip" width="pill" />
-            </Fact>
+            </ChannelFact>
           ) : matching ? (
-            <Fact label={CHANNEL_SETTINGS_COPY.access} center>
+            <ChannelFact label={CHANNEL_SETTINGS_COPY.access} answer="control">
               <View style={styles.trailing}>
                 <StatusSymbol {...matching.status} />
                 {matching.match ? (
@@ -278,7 +281,7 @@ export function ChannelDetails({
                   />
                 ) : null}
               </View>
-            </Fact>
+            </ChannelFact>
           ) : null}
         </Group>
       </View>

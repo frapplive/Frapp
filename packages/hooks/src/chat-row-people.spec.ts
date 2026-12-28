@@ -47,6 +47,35 @@ describe("chatRowPeople", () => {
     });
     expect(people().faceOf("gone").src).toBeNull();
   });
+
+  it("names who flagged a message, unless the viewer blocked them", () => {
+    const flagged = row({
+      sender_id: "u2",
+      flag: "important",
+      flagged_by: "u3",
+    });
+    const flagOf = (blocked: string[]) =>
+      chatRowPeople({
+        nameFor: (id) => (id === "u3" ? "Sam Rivera" : null),
+        avatarFor: () => null,
+        avatarTintFor: () => TINT,
+        roleColorFor: () => null,
+        imported: undefined,
+        channels: [],
+        viewerId: "u1",
+        systemAvatar: () => "crest",
+      }).flagOf(flagged, {
+        status: "ready",
+        ids: new Set(blocked),
+        unblocked: new Set(),
+        cleared: new Set(),
+      });
+    expect(flagOf([])).toMatchObject({
+      label: "Important",
+      flaggedBy: "Sam Rivera",
+    });
+    expect(flagOf(["u3"])?.flaggedBy).toBeNull();
+  });
 });
 
 describe("chatRowPeople with nicknames (#8231)", () => {

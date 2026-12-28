@@ -7,20 +7,15 @@ import type { RowParts } from "./use-row-parts";
 
 /**
  * A message's card, in place of its words or under its note. One still
- * sending is dimmed (Bubbles has no bubble to dim, so the card takes it) and
- * says so to a screen reader, as web's row does: a row with a card isn't one
- * element, so its label isn't read.
+ * sending is dimmed and says so to a screen reader: a row with a card isn't
+ * one element, so its label isn't read.
  */
 export function RowCard({ parts }: { parts: RowParts }) {
   const { message, kit, card, own, sending, onChip, menu } = parts;
   if (!card) return null;
   return (
     <View
-      style={[
-        styles.card,
-        own && styles.cardOwn,
-        kit.density === "bubbles" && sending && styles.sending,
-      ]}
+      style={[styles.card, own && styles.cardOwn, sending && styles.sending]}
     >
       <MessageCard
         message={message}

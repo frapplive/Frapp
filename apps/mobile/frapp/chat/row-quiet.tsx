@@ -1,11 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { auditLineText, type SystemAuditPayload } from "@repo/chat-core/cards";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatMessageTime } from "@repo/formatting";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { color, space, text } from "@repo/theme/phone";
-import { emojiText } from "@repo/ui/phone/emoji";
+import { space } from "@repo/theme/phone";
+import { AuditLine } from "@repo/ui/phone/audit-line";
 import { accessibilityActionProps, messageActionsAction } from "./row-actions";
 import type { RowKit } from "./row-kit";
 import { dismissKeyboard, useRowHold } from "./row-press";
@@ -14,8 +14,8 @@ import { rowStyles } from "./row-styles";
 /**
  * A chapter change the `#chapter-audit` mirror wrote (`kind:
  * "system_audit"` with a payload): one quiet line, who did what and to
- * which fields, then the time (`auditLineText`), web's `AuditLine` on the
- * phone, and Pinned after it when it is. The server's other notices carry
+ * which fields, then the time (`auditLineText`), and Pinned after it when it
+ * is. The server's other notices carry
  * no payload and stay messages from Frapp.
  *
  * It is still a message: press and hold opens its menu, where a pinned or
@@ -40,40 +40,29 @@ export function AuditRow({
   useLocalDay();
   const time = formatMessageTime(message.created_at);
   const pinned = !message.is_deleted && message.is_pinned;
+  const asides = pinned ? [time, MESSAGE_WORDS.pinned] : [time];
   const { box, open, hold } = useRowHold(message, kit);
   const line = actor ? `${actor} ${phrase}` : phrase;
   return (
     <Pressable
       ref={box}
-      testID="audit-line"
+      testID="audit-row"
       accessible
       onPress={dismissKeyboard}
       onLongPress={hold}
-      accessibilityLabel={[
-        line,
-        detail,
-        time,
-        pinned ? MESSAGE_WORDS.pinned : null,
-      ]
-        .filter(Boolean)
-        .join(", ")}
+      accessibilityLabel={[line, detail, ...asides].filter(Boolean).join(", ")}
       {...accessibilityActionProps(open ? [messageActionsAction(open)] : [])}
       style={[rowStyles.row, styles.row, lit && rowStyles.lit]}
     >
       <View style={rowStyles.lead} />
-      <Text style={styles.audit}>
-        {emojiText(line, "meta")}
-        {detail ? `: ${detail}` : null}
-        <Text style={rowStyles.small}>{`  ${time}`}</Text>
-        {pinned ? (
-          <Text style={rowStyles.small}>{`  ${MESSAGE_WORDS.pinned}`}</Text>
-        ) : null}
-      </Text>
+      <View style={styles.line}>
+        <AuditLine says={line} detail={detail} asides={asides} />
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: { paddingVertical: space[1] },
-  audit: { ...text("meta"), color: color.textMuted, flex: 1, minWidth: 0 },
+  line: { flex: 1, minWidth: 0 },
 });

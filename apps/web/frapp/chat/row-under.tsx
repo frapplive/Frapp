@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
-import type { ChatDensity } from "@repo/chat-core/density";
 import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { threadReplies } from "@repo/hooks/thread-replies";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
+import { MessageMarks } from "@repo/ui/web/message-words";
 import { MessageLine } from "@repo/ui/web/message-line";
 import { ReadLine } from "@repo/ui/web/read-mark";
 import { ThreadSummary } from "@repo/ui/web/thread-summary";
@@ -16,21 +16,17 @@ import { ChatHintLine } from "./chat-hint-line";
 import { MessageGifImage } from "./gif-image";
 import { LinkPreviewCard } from "./link-preview";
 import { MessageAttachments } from "./message-files";
-import type { RowAuthor } from "./row-author";
 import type { RowKit } from "./row-kit";
 import { Reactions } from "./row-reactions";
+import type { RowParts } from "./use-row-parts";
 
 /**
  * Everything a message draws under its words, in every density: its files,
- * its link's card, the offers, its GIF, reactions, thread and state. On the
+ * its link's card, the offers, its GIF, marks, reactions, thread and state. On the
  * speaker's side in Bubbles.
  */
 export function UnderWords({
-  message,
-  kit,
-  author,
-  lead,
-  own,
+  parts: { message, kit, author, lead, own, sending, marks },
   albumOffer,
   agendaOffer,
   agendaPending,
@@ -40,12 +36,7 @@ export function UnderWords({
   hints,
   receipt,
 }: {
-  message: ChatMessage;
-  kit: RowKit;
-  author: RowAuthor;
-  lead: ChatDensity;
-  /** The viewer's own bubble. */
-  own: boolean;
+  parts: RowParts;
   albumOffer: AlbumOfferKit | null;
   /** The message may offer itself to the next meeting's agenda. */
   agendaOffer: boolean;
@@ -102,7 +93,10 @@ export function UnderWords({
           onOpen={kit.agenda.onOpen}
         />
       ) : null}
-      {message.gif ? <MessageGifImage gif={message.gif} own={own} /> : null}
+      {message.gif ? (
+        <MessageGifImage gif={message.gif} own={own} sending={sending} />
+      ) : null}
+      <MessageMarks marks={marks.under} own={own} under />
       <Reactions
         message={message}
         kit={kit}
