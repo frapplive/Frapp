@@ -15,8 +15,8 @@ import { setContentGate, setKeyPress } from "@repo/ui/phone/hold-content";
 /**
  * Click to content on the phone (#7604, `spec/behavior/observability.md`
  * § Speed budget), the web's twin (`apps/web/frapp/ui/content-ready.ts`): a
- * touch starts the timer (`shell/move-timer.tsx`), the route's marker and
- * the shared skeleton (`@repo/ui/phone/hold-content`, in `Skeleton`) end it, and each
+ * touch starts the timer (`touch-timing.tsx`), the route's marker
+ * (`shell/move-timer.tsx`) and the shared skeleton (`@repo/ui/phone/hold-content`, in `Skeleton`) end it, and each
  * finished move goes to Sentry as one `ui.move` span. A screen still
  * loading 5 s after a touch brought it up goes as one "Screen stalled on
  * loading" event (#8053), which is what an alert can read.

@@ -65,6 +65,11 @@ export interface MoveRecord {
   pageRequests: number;
   /** API requests sent during the move (a batched trip counts once). */
   apiReads: number;
+  /**
+   * A swipe back brought the screen, so the move is timed from the screen's
+   * arrival ({@link MoveTimer.swiping}) and `responseMs` is 0.
+   */
+  swiped: boolean;
 }
 
 /** What the timer needs from its app. */
@@ -93,6 +98,13 @@ export interface MoveTimer {
    * while nothing has answered the first.
    */
   press: () => void;
+  /**
+   * A swipe back is taking the open screen away, or (`false`) let go of it.
+   * The screen follows the finger, and an iPhone changes the address only once
+   * the slide has ended, so the next address is timed from its arrival: the
+   * swipe itself is nobody waiting.
+   */
+  swiping: (away: boolean) => void;
   /** The first frame that answered the press (only the first counts). */
   responded: () => void;
   /**
@@ -161,6 +173,8 @@ export interface OpenMove {
   apiFailed: number;
   /** A screen is loading for it (`keep`): it outlives the abandon limit. */
   kept: boolean;
+  /** A swipe back brought its screen, and `pressedAt` is when that arrived. */
+  swiped: boolean;
 }
 
 export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
@@ -168,6 +182,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
   const slowLimit = options.slowLimitMs ?? MOVE_SLOW_LIMIT_MS;
   let move: OpenMove | null = null;
   let lastPressAt: number | null = null;
+  let swipedAway = false;
   let current: string | null = null;
   let currentAddress: string | null = null;
   let inFlight = 0;
@@ -181,7 +196,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
     }
     return move;
   };
-  const start = (pressedAt: number): void => {
+  const start = (pressedAt: number, swiped = false): void => {
     move = {
       pressedAt,
       respondedAt: null,
@@ -190,6 +205,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       apiReads: 0,
       apiFailed: 0,
       kept: false,
+      swiped,
     };
   };
 
@@ -205,11 +221,19 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       if (live()?.respondedAt != null) return;
       start(at);
     },
+    swiping(away) {
+      swipedAway = away;
+    },
     responded() {
       const open = live();
       if (open && open.respondedAt === null) open.respondedAt = options.now();
     },
     movedOn() {
+      if (swipedAway) {
+        swipedAway = false;
+        start(options.now(), true);
+        return;
+      }
       const open = live();
       // A press nothing answered yet: this address is its answer.
       if (!open || open.respondedAt === null) return;
@@ -268,6 +292,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
         seenBefore,
         pageRequests,
         apiReads: open.apiReads,
+        swiped: open.swiped,
       });
     },
     readdressed(from, to) {
@@ -293,6 +318,7 @@ export function moveSpanAttributes(
     "move.seen_before": move.seenBefore,
     "move.page_requests": move.pageRequests,
     "move.api_reads": move.apiReads,
+    "move.swiped": move.swiped,
   };
 }
 

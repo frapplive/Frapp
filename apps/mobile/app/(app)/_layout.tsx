@@ -27,7 +27,11 @@ import {
   RESOURCES_FOLDER_PARAM,
 } from "@/frapp/shell/places";
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
-import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
+import {
+  NEW_FRAPP_SCREEN,
+  channelScreenOptions,
+  swipeBackListeners,
+} from "@/frapp/shell/stack";
 import { WhatsNewHost } from "@/frapp/shell/whats-new-host";
 import { AskHost } from "@/frapp/ui/ask-host";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -123,6 +127,7 @@ export default function AppLayout() {
             <Stack
               screenOptions={NEW_FRAPP_SCREEN}
               screenLayout={frappStackScreenLayout}
+              screenListeners={swipeBackListeners}
             >
               <Stack.Screen name="channel" options={channelScreenOptions} />
               <Stack.Screen name="resources" getId={resourcesScreenId} />

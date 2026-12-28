@@ -502,10 +502,11 @@ describe("one step over the house", () => {
   });
 
   describe("taps", () => {
+    /** The step hears a tap when no view above it keeps the tap. */
     const takes = () =>
       !tree!.root
-        .findAll((node) => !!node.props.onStartShouldSetResponderCapture)[0]!
-        .props.onStartShouldSetResponderCapture();
+        .findAll((node) => !!node.props.onStartShouldSetResponderCapture)
+        .some((node) => node.props.onStartShouldSetResponderCapture());
 
     it("lets go of the second half of a double tap, and of nothing after it", () => {
       draw();

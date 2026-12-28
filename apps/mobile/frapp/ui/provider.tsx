@@ -5,6 +5,7 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { KeyboardAvoidingArea, useKeyboardRoom } from "@/lib/keyboard";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { FacePaint } from "../face-paint";
+import { TouchTiming } from "./touch-timing";
 import { accent as houseAccent } from "@repo/theme/phone";
 import { type Ui, UiContext } from "@repo/ui/phone/around";
 import { type Keyboard, KeyboardContext } from "@repo/ui/phone/keyboard";
@@ -100,9 +101,11 @@ export function FrappUi({
       <OnePressContext value={once}>
         <KeyboardContext value={KEYBOARD}>
           <FacePaint>
-            <LayerHost over={over} plainDim={reduceTransparency}>
-              {children}
-            </LayerHost>
+            <TouchTiming>
+              <LayerHost over={over} plainDim={reduceTransparency}>
+                {children}
+              </LayerHost>
+            </TouchTiming>
           </FacePaint>
         </KeyboardContext>
       </OnePressContext>
