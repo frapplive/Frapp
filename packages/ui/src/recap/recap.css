@@ -1,0 +1,239 @@
+/* GENERATED from recap.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-recap-card {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-card {
+    padding-bottom: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-group);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-raised);
+    overflow: hidden;
+  }
+  .ui-recap-head {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-head {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--fr-spacing-2);
+    padding-top: var(--fr-spacing-2);
+    padding-bottom: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-1);
+  }
+  .ui-recap-head:where(.ui-recap-head--size-small) {
+    padding-top: var(--fr-spacing-1);
+    padding-bottom: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-2_5);
+  }
+  .ui-recap-named {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-named {
+    flex: 1 1 0%;
+  }
+  .ui-recap-named:where(.ui-recap-named--size-small) {
+    padding-top: var(--fr-spacing-1);
+  }
+  .ui-recap-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-title {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-recap-title:where(.ui-recap-title--size-small) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-recap-quiet {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-quiet {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-recap-quiet:where(.ui-recap-quiet--size-small) {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+  }
+  .ui-recap-line {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-line {
+    width: 100%;
+    min-height: var(--fr-spacing-touch);
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--fr-spacing-3);
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+  }
+  .ui-recap-line:where(.ui-recap-line--size-small) {
+    min-height: var(--fr-spacing-nav-row-dense);
+    gap: var(--fr-spacing-2_5);
+    padding-block: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2_5);
+  }
+  @media (hover: hover) {
+    .ui-recap-line:where(.ui-recap-line--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-recap-line:where(.ui-recap-line--open-fill:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-recap-symbol {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-symbol {
+    width: var(--fr-spacing-icon-small);
+    height: var(--fr-text-body--line-height);
+    align-items: center;
+    justify-content: center;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-recap-symbol:where(.ui-recap-symbol--size-small) {
+    height: var(--fr-text-label--line-height);
+  }
+  .ui-recap-symbol:where(.ui-recap-symbol--ink-bad) {
+    color: var(--fr-color-bad);
+  }
+  .ui-recap-words {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-words {
+    flex: 1 1 0%;
+  }
+  .ui-recap-says {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-says {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-medium);
+    color: var(--fr-color-text);
+  }
+  .ui-recap-says:where(.ui-recap-says--size-small) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-medium);
+  }
+  .ui-recap-says:where(.ui-recap-says--says-channel) {
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-recap-count {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-count {
+    align-self: center;
+  }
+  .ui-recap-blank {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-blank {
+    height: var(--fr-text-meta--line-height);
+  }
+  .ui-recap-blank:where(.ui-recap-blank--size-small) {
+    height: var(--fr-text-small--line-height);
+  }
+  .ui-recap-mark {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-mark {
+    width: var(--fr-spacing-icon-small);
+    height: var(--fr-spacing-icon-small);
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-recap-foot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-foot {
+    min-height: var(--fr-spacing-control);
+    flex-direction: row;
+    align-items: center;
+    padding-right: var(--fr-spacing-control-inset);
+  }
+  .ui-recap-foot:where(.ui-recap-foot--size-small) {
+    min-height: var(--fr-spacing-nav-row-dense);
+    padding-right: var(--fr-spacing-2_5);
+  }
+  .ui-recap-more {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-more {
+    flex: 1 1 0%;
+  }
+  .ui-recap-whose {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-recap-whose {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-faint);
+  }
+}

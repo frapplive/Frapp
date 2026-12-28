@@ -3,14 +3,11 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useHideSetup, useSetupRow, useSetupRowState } from "@repo/hooks";
 import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
-import { cn } from "../ui/cn";
-import { EmojiText } from "@repo/ui/web/emoji";
-import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { ContextMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { pressAttributes } from "@repo/ui/web/press-name";
-import { ProgressRing } from "@repo/ui/web/progress";
+import type { MenuEntry } from "@repo/ui/web/menu";
+import { PressedTask } from "@repo/ui/web/task-card";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { HomePlace } from "./home-place";
+import { cn } from "../ui/cn";
 import { PAGE_PATHS } from "./pages";
 
 const sayHide = tellNoticeAs("setup-row: line");
@@ -26,8 +23,8 @@ export function useHideSetupEntry(): MenuEntry {
 }
 
 /**
- * The officer setup checklist over the sidebar's channels (#6563, as drawn
- * 12-21): one row with how far along it is, which opens its page. When it
+ * The officer setup checklist over the sidebar's channels (#6563): the task
+ * it is, as the phone's Chapter tab draws it, which opens its page. When it
  * shows is `useSetupRow`'s, one rule with the phone.
  */
 export function SetupRow() {
@@ -45,37 +42,19 @@ export function SetupRow() {
   }
   return (
     <HomePlace part="setup" state={state}>
-      <ContextMenu entries={[hide]} label={row.title}>
-        <button
-          type="button"
-          {...pressAttributes("Setup")}
-          aria-current={open ? "page" : undefined}
-          onClick={() => router.push(PAGE_PATHS.setup)}
-          className={cn(
-            "fr:flex fr:w-full fr:min-w-0 fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:px-3 fr:py-1.5 fr:text-left fr:transition-colors",
-            open ? "fr:bg-held" : "fr:bg-fill-hover fr:hover:bg-fill-active",
-            FOCUS_INSIDE_CLASS,
-          )}
-        >
-          <ProgressRing
-            share={row.list.done / row.list.total}
-            size={RING}
-            line={RING_LINE}
-            tone="chapter"
-          />
-          <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
-            <span className="fr:truncate fr:text-label fr:font-semibold fr:text-text">
-              <EmojiText text={row.title} />
-            </span>
-            <span className="fr:truncate fr:text-meta fr:text-text-muted">
-              {row.list.progress}
-            </span>
-          </span>
-        </button>
-      </ContextMenu>
+      {/* The ring round it stands outside the card, and the list cuts there. */}
+      <div className={cn("fr:py-1", open && "fr:px-1")}>
+        <PressedTask
+          small
+          track="Setup"
+          title={row.title}
+          line={row.list.progress}
+          icon="task"
+          current={open && "page"}
+          menu={[hide]}
+          onOpen={() => router.push(PAGE_PATHS.setup)}
+        />
+      </div>
     </HomePlace>
   );
 }
-
-const RING = 20;
-const RING_LINE = 3;

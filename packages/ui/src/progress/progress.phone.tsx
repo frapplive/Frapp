@@ -47,15 +47,13 @@ export function ProgressSteps(props: ProgressStepsProps) {
 
 /** How far along something is, as a ring filled from the top, clockwise. */
 export function ProgressRing(props: ProgressRingProps) {
-  const { size, tone, on } = props;
+  const { size, on } = props;
   const { view, circle, drawn } = ringOf(props);
   const ui = useLook();
   return (
     <Svg width={size} height={size} viewBox={view}>
       <Circle {...circle} {...ui("track", { on })} />
-      {drawn ? (
-        <Circle {...circle} {...drawn} {...ui("drawn", { tone })} />
-      ) : null}
+      {drawn ? <Circle {...circle} {...drawn} {...ui("drawn")} /> : null}
     </Svg>
   );
 }

@@ -6,6 +6,7 @@ import {
 } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/frapp/chat/system-avatar", () => ({ systemAvatar: () => 1 }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,

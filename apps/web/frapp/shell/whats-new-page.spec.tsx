@@ -25,7 +25,9 @@ const notes = vi.hoisted(() => [
   },
 ]);
 vi.mock("@repo/validation", async () => ({
-  ...(await vi.importActual<typeof import("@repo/validation")>("@repo/validation")),
+  ...(await vi.importActual<typeof import("@repo/validation")>(
+    "@repo/validation",
+  )),
   RELEASE_NOTES: Object.freeze(notes),
 }));
 
@@ -61,8 +63,7 @@ describe("WhatsNewPage", () => {
   });
 
   const total = allReleaseNoteChanges(RELEASE_NOTES).length;
-  const search = () =>
-    screen.getByPlaceholderText(`Search ${total} changes`);
+  const search = () => screen.getByPlaceholderText(`Search ${total} changes`);
 
   it("lists every change under its day, newest day first", () => {
     render(<WhatsNewPage />);
@@ -90,7 +91,9 @@ describe("WhatsNewPage", () => {
 
     fireEvent.change(search(), { target: { value: "zzqx no such change" } });
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
-    expect(screen.getByText('Nothing for "zzqx no such change"')).toBeInTheDocument();
+    expect(
+      screen.getByText('Nothing for "zzqx no such change"'),
+    ).toBeInTheDocument();
   });
 
   it("closes to chat, as every page that closes does", () => {
@@ -109,7 +112,7 @@ describe("WhatsNewPage", () => {
     render(<WhatsNewPage />);
     expect(screen.getByText(FRESH_RELEASE_NOTE_CAPTION)).toBeInTheDocument();
     const line = screen.getAllByText(newest)[0]!;
-    expect(line).toHaveClass("fr:font-semibold");
+    expect(line).toHaveClass("ui-release-line-says--ink-fresh");
     expect(line.textContent).toContain("New: ");
   });
 });

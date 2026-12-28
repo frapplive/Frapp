@@ -8,7 +8,6 @@ import {
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { size, space } from "@repo/theme/phone";
-import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { councilVisitPath, eventPath } from "../shell/places";
 import { useHomeReads } from "../shell/use-home-reads";
 import { HomePlace } from "./home-place";
@@ -57,16 +56,14 @@ function HomeTicket({
 }) {
   const warm = useWarmRecord();
   const { eventId, council } = row;
-  const open =
-    useGuardedBySwipe(() =>
-      onOpenPath(council ? councilVisitPath(eventId) : eventPath(eventId)),
-    ) ?? undefined;
   return (
     <CardPress
       track={on ? "Now event" : "Up next event"}
       label={homeEventLabel(row)}
       corners="control"
-      onPress={open}
+      onPress={() =>
+        onOpenPath(council ? councilVisitPath(eventId) : eventPath(eventId))
+      }
       onPressIn={
         council ? undefined : () => warm({ kind: "event", id: eventId })
       }

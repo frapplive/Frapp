@@ -41,7 +41,7 @@ vi.mock("@repo/hooks/use-council-review", async (importOriginal) => ({
 
 import { CouncilNoticeBar } from "./council-notice-bar";
 
-const draw = () => render(<CouncilNoticeBar className="" />);
+const draw = () => render(<CouncilNoticeBar />);
 const review = (status: string, over = {}) => ({
   status,
   decided_at: null,

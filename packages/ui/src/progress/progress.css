@@ -71,16 +71,4 @@
   .ui-progress-drawn {
     stroke: var(--fr-color-text);
   }
-  .ui-progress-drawn:where(.ui-progress-drawn--tone-others) {
-    stroke: var(--fr-color-control-mark);
-  }
-  .ui-progress-drawn:where(.ui-progress-drawn--tone-good) {
-    stroke: var(--fr-color-ok);
-  }
-  .ui-progress-drawn:where(.ui-progress-drawn--tone-late) {
-    stroke: var(--fr-color-warn);
-  }
-  .ui-progress-drawn:where(.ui-progress-drawn--tone-chapter) {
-    stroke: var(--accent-primary, #ddb844);
-  }
 }

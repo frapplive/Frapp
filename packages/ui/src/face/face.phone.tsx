@@ -22,7 +22,7 @@ const ui = phoneLook(faceLook);
 
 /** The picture of a person or of a thing. */
 export function Face(props: FaceProps) {
-  const { name, src, away = null, symbol, badge, on } = props;
+  const { name, src, away = null, symbol, badge, gold, on } = props;
   const { photo, without, onLoad, onError } = usePhoto(src);
   const { picks, fill, ink, symbolSize, letters } = faceDrawn(props);
   const painted = fill ? { backgroundColor: fill } : null;
@@ -67,6 +67,7 @@ export function Face(props: FaceProps) {
           importantForAccessibility="no"
         />
       ) : null}
+      {gold ? <View {...ui("gold")} pointerEvents="none" /> : null}
     </View>
   );
   if (!badge) return face;

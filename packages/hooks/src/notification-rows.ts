@@ -138,44 +138,48 @@ export const NOTIFICATION_BADGE: Record<
   chat: { glyph: "chat" },
 };
 
-/**
- * The glyph a person row's badge draws when it is not a typed mark: Direct
- * messages' for a DM, Chat's for the rest, the megaphone for an
- * announcement. Each UI tree keeps a `Record` from these names to its own
- * symbols, so a new badge glyph fails both type checks until it is drawn.
- */
-export type NotificationBadgeGlyph = "direct" | "chat" | "announcement";
+/** What each glyph is drawn with, on both apps. */
+const NOTICE_SYMBOLS = {
+  tasks: "task",
+  events: "event",
+  billing: "billing",
+  points: "points",
+  service: "hours",
+  reports: "reports",
+  folder: "folder",
+  activity: "activity",
+  recruitment: "recruitment",
+  council: "council",
+  vote: "vote",
+} as const satisfies Record<
+  Exclude<(typeof NOTIFICATION_TILE_GLYPH)[NotificationTileKind], "frapp">,
+  string
+>;
 
 /**
- * What a kind wears on a person's face (#6672): a typed mark, a badge glyph,
- * or nothing for a tile kind.
+ * What a kind wears on a person's face (#6672): a typed mark, a symbol, or
+ * nothing for a tile kind.
  */
-export function notificationBadgeLook(
-  kind: NotificationKind,
-): { mark: string } | { glyph: NotificationBadgeGlyph } | null {
+export function notificationBadge(kind: NotificationKind) {
   if (isTileKind(kind)) return null;
   const badge = NOTIFICATION_BADGE[kind];
-  if ("mark" in badge) return { mark: badge.mark };
-  if ("announcement" in badge) return { glyph: "announcement" };
-  return { glyph: badge.glyph };
+  if ("mark" in badge) return badge;
+  if ("announcement" in badge) return { symbol: "announcement" } as const;
+  return {
+    symbol: badge.glyph === "direct" ? "messages" : "chat",
+  } as const;
 }
 
-/** The glyph of a notice no person is behind: the tile's, or a fallback. */
-export type NotificationNoticeGlyph =
-  | (typeof NOTIFICATION_TILE_GLYPH)[NotificationTileKind]
-  | "announcement"
-  | "notifications";
-
 /**
- * The glyph a notice no person is behind draws (#6672): its tile's, the
+ * The symbol a notice no person is behind draws (#6672): its tile's, the
  * megaphone for an announcement no member sent, or the bell for any other
- * message no member sent.
+ * message no member sent. `null` for one from Frapp, which wears its mark.
  */
-export function notificationNoticeGlyph(
-  kind: NotificationKind,
-): NotificationNoticeGlyph {
-  if (isTileKind(kind)) return NOTIFICATION_TILE_GLYPH[kind];
-  return kind === "announcement" ? "announcement" : "notifications";
+export function notificationSymbol(kind: NotificationKind) {
+  if (!isTileKind(kind))
+    return kind === "announcement" ? "announcement" : "notifications";
+  const glyph = NOTIFICATION_TILE_GLYPH[kind];
+  return glyph === "frapp" ? null : NOTICE_SYMBOLS[glyph];
 }
 
 /**

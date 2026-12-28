@@ -154,6 +154,21 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     marker: "onPlay",
     why: "a video's whole picture",
   },
+  {
+    file: "fold-line.web.tsx",
+    marker: "uiClass(",
+    why: "Show 3 more: as wide as the list and edge to edge with its rows: a 44 box would take the neighbour's press",
+  },
+  {
+    file: "recap.web.tsx",
+    marker: "LINE_CLASS",
+    why: "a line of While you were away: 44 tall over a page, and in the sidebar edge to edge with the next",
+  },
+  {
+    file: "notification.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a notification: the whole row, two lines and its face",
+  },
 ];
 
 /** The opening tags of the controls in one file's source. */

@@ -220,8 +220,8 @@ export function PressedTask({
   menuLabel?: string;
   /** Its menu has a ⋯ on it too. */
   more?: boolean;
-  /** What it goes to is open beside it, or it is the one a link named. */
-  current?: boolean;
+  /** What it goes to is open beside it, or it is the one a link named; `"page"` where that is the page itself. */
+  current?: boolean | "page";
   /** One in the sidebar. */
   small?: boolean;
   href?: string;
@@ -266,6 +266,7 @@ export function PressedTask({
           track={track}
           // Its menu's, where it opens nothing: a keyboard finds it here.
           aria-disabled={onOpen ? undefined : true}
+          aria-current={current || undefined}
           {...warm}
           onClick={onOpen}
         >

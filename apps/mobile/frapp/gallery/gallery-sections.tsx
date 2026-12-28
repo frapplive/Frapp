@@ -24,6 +24,13 @@ import { Bubble } from "@repo/ui/phone/bubble";
 import { ConversationSkeleton } from "@repo/ui/phone/conversation-skeleton";
 import { MessageFrame, MessageLead } from "@repo/ui/phone/message-frame";
 import { NoteBar } from "@repo/ui/phone/note-bar";
+import { FoldLine } from "@repo/ui/phone/fold-line";
+import {
+  Recap,
+  RecapFoot,
+  RecapLine,
+  RecapLoading,
+} from "@repo/ui/phone/recap";
 import { Byline, LeadName } from "@repo/ui/phone/byline";
 import { ChannelFact } from "@repo/ui/phone/channel-fact";
 import { SuggestList } from "@repo/ui/phone/suggest-list";
@@ -43,6 +50,15 @@ import { bubbleStates } from "@repo/ui/states/bubble";
 import { conversationSkeletonStates } from "@repo/ui/states/conversation-skeleton";
 import { messageFrameStates } from "@repo/ui/states/message-frame";
 import { noteBarStates } from "@repo/ui/states/note-bar";
+import { foldLineStates } from "@repo/ui/states/fold-line";
+import { recapStates, type RecapState } from "@repo/ui/states/recap";
+import { systemAvatar } from "../chat/system-avatar";
+import { NoticeStrip } from "@repo/ui/phone/notice-strip";
+import { noticeStripStates } from "@repo/ui/states/notice-strip";
+import { Notification } from "@repo/ui/phone/notification";
+import { notificationStates } from "@repo/ui/states/notification";
+import { ReleaseLine } from "@repo/ui/phone/release-line";
+import { releaseLineStates } from "@repo/ui/states/release-line";
 import { bylineStates } from "@repo/ui/states/byline";
 import { channelFactStates } from "@repo/ui/states/channel-fact";
 import {
@@ -2008,6 +2024,53 @@ export function Forms({ say }: { say: Say }) {
                 <Note>{`a note over the box: ${state}`}</Note>
               </View>
             ))}
+            {PHONE_RECAPS.map(([state, recap]) => (
+              <View key={state}>
+                <RecapSample {...recap} />
+                <Note>{`while you were away: ${state}`}</Note>
+              </View>
+            ))}
+            <Recap {...recapStates["what mattered"]!}>
+              <RecapLoading label="Loading what you missed" />
+            </Recap>
+            {Object.entries(foldLineStates).map(([state, line]) => (
+              <View key={state}>
+                <FoldLine {...line} />
+                <Note>{`a line that folds: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(noticeStripStates).map(([state, notice]) => (
+              <View key={state}>
+                <NoticeStrip
+                  {...notice}
+                  asks={
+                    <Button
+                      size="small"
+                      variant="main"
+                      label="Open"
+                      onPress={() => {}}
+                    />
+                  }
+                />
+                <Note>{`a notice: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(notificationStates).map(([state, item]) => (
+              <View key={state}>
+                <Notification
+                  item={item}
+                  crest={systemAvatar()}
+                  onPress={() => {}}
+                />
+                <Note>{`a notification: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(releaseLineStates).map(([state, change]) => (
+              <View key={state}>
+                <ReleaseLine {...change} />
+                <Note>{`what's new: ${state}`}</Note>
+              </View>
+            ))}
           </Stack>
         </AtInset>
       </Section>
@@ -2841,3 +2904,19 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
 });
+
+/** Those at the size of web's sidebar are only drawn there. */
+const PHONE_RECAPS = Object.entries(recapStates).filter(
+  ([, recap]) => !recap.small,
+);
+
+function RecapSample({ lines, foot, ...card }: RecapState) {
+  return (
+    <Recap {...card}>
+      {lines.map((line) => (
+        <RecapLine key={line.says} {...line} small={card.small} />
+      ))}
+      {foot ? <RecapFoot {...foot} small={card.small} /> : null}
+    </Recap>
+  );
+}

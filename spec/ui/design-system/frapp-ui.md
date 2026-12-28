@@ -257,7 +257,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 [`packages/ui/src/face`](../../../packages/ui/src/face), and several side by side, [`FaceStack`](../../../packages/ui/src/face-stack): who or what a row is about.
 A circle is a person; a rounded square is a thing or a place; a notice (a notification no person is behind) is a thing drawn round, as R10Bell's and R10Phones' `.fk` tiles are (#6672).
 A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in what the face stands on (`pane`, or `float` in the bell's panel); its fill is the `faceBadge` colour and its round is the `count` size, ring inside.
-Which kind wears which mark or symbol is `notificationBadgeLook` and `notificationNoticeGlyph` in `@repo/hooks/notification-rows`, read by both apps.
+Which kind wears which mark or symbol is `notificationBadge` and `notificationSymbol` in `@repo/hooks/notification-rows`, and the row itself is [`packages/ui/src/notification`](../../../packages/ui/src/notification), the same on both apps: a press opens what it is about, or reads it, and one that does neither is not a press. A dot is before what is unread; the phone's list also has it white and bold.
 The badge is decorative: the row says the kind in words.
 The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.
 It draws a photo, else the person's initials on their own tint, else a thing's symbol. A photo that is slow, or can't be read, has the initials or the symbol stand in for it.
@@ -563,6 +563,15 @@ The lines between messages and under them, and what floats over them, each one l
 - [`MessageNotice`](../../../packages/ui/src/message-notice) is one line about the whole conversation at the top of its messages: an important message still unseen, a jump that is looking, messages held back.
 - [`ReadMark`](../../../packages/ui/src/read-mark) is whether your last direct message was read: one check for sent, two in the chapter's color for read. `ReadLine` has its word too, under the message, and turns to Read while the conversation is open.
 - [`MovedInTile`](../../../packages/ui/src/moved-in) is someone who just joined, their face in a lit room.
+
+### Round the page
+
+What the app itself has to say, each one look on web and the phone ([#9152](https://github.com/frapplive/Frapp/issues/9152)):
+
+- [`NoticeStrip`](../../../packages/ui/src/notice-strip) is something to know over a page, with what to do about it: a role being viewed as, a presidency to claim on web, a council still being checked. It is a bar on the ground its app floats it on, and `card` stands it in the page by itself: Get the app in a phone's browser, the phone's notifications being off, and a council still being checked on the phone.
+- [`Recap`](../../../packages/ui/src/recap) is While you were away: a line for each thing that happened, red where it asks for you, or the channels with something new where there is no summary. `small` is the one in web's sidebar.
+- [`FoldLine`](../../../packages/ui/src/fold-line) is the quiet line that shows the rest of a short list, "Show 3 more", and folds it away.
+- [`ReleaseLine`](../../../packages/ui/src/release-line) is one line of What's new, bold where the reader's last update brought it in.
 
 ### Frapp Intelligence
 
