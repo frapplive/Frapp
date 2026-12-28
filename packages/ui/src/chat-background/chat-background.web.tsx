@@ -4,30 +4,19 @@ import { useEffect, useRef } from "react";
 import {
   CHAT_BACKGROUND_PHOTO_BLUR_PX,
   CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
-  chatBackgroundPaints,
-  type ChatBackgroundLayer,
-  type ChatBackgroundPickedKey,
-  type ConversationBackground,
+  type DrawnChatBackground,
 } from "@repo/chat-core/chat-backgrounds";
 import {
   chatBackgroundCss,
   chatBackgroundSnowTile,
 } from "@repo/chat-core/chat-background-css";
-import { useChapterLetters } from "@repo/hooks/conversation-background";
-import { color } from "@repo/theme/tokens";
-import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
-
-/**
- * The built-in paints in the new look: the shared ones, with Plain as this
- * look's own ground, the phone's too, so the phone's AA guard
- * (`apps/mobile/frapp/chat/chat-background-contrast.spec.ts`, over the same
- * tokens) measures every pixel web draws here.
- */
-const PAINTS = chatBackgroundPaints(color.ground);
-
-const MS_IN_SECOND = 1000;
-
-type SnowLayer = Extract<ChatBackgroundLayer, { kind: "snow" }>;
+import { usePrefersReducedMotion } from "../reduced-motion/reduced-motion.web";
+import {
+  fallTime,
+  paintOf,
+  type ChatBackgroundProps,
+  type SnowLayer,
+} from "./chat-background.model";
 
 /**
  * A conversation's background on web (#7590), filling its positioned parent
@@ -36,11 +25,7 @@ type SnowLayer = Extract<ChatBackgroundLayer, { kind: "snow" }>;
  * under a scrim of this look's ground, overscanned so the blur's soft edge
  * never shows at the sides.
  */
-export function ChatBackground({
-  background,
-}: {
-  background: ConversationBackground | null;
-}) {
+export function ChatBackground({ background }: ChatBackgroundProps) {
   if (!background) return null;
   if (background.kind === "photo") {
     return (
@@ -65,23 +50,21 @@ export function ChatBackground({
       </div>
     );
   }
-  return <Paint paintKey={background.key} />;
+  return <Paint background={background} />;
 }
 
-function Paint({ paintKey }: { paintKey: ChatBackgroundPickedKey }) {
-  const paint = PAINTS[paintKey];
-  const letters = useChapterLetters();
-  const snow = paint.layers.find(
-    (layer): layer is SnowLayer => layer.kind === "snow",
-  );
-  // The snow is its own moving layer (`Snowfall`), not part of the paint.
-  const css = chatBackgroundCss(paint, letters, { snow: false });
+function Paint({
+  background,
+}: {
+  background: Extract<DrawnChatBackground, { kind: "paint" }>;
+}) {
+  const { paint, snow } = paintOf(background.key);
   return (
     <div
       aria-hidden="true"
-      data-chat-background={paintKey}
+      data-chat-background={background.key}
       className="fr:pointer-events-none fr:absolute fr:inset-0 fr:overflow-hidden"
-      style={css}
+      style={chatBackgroundCss(paint, background.letters)}
     >
       {snow ? <Snowfall layer={snow} /> : null}
     </div>
@@ -107,13 +90,13 @@ function Snowfall({ layer }: { layer: SnowLayer }) {
         { transform: `translateY(${layer.tile}px)` },
       ],
       {
-        duration: layer.fallSeconds * MS_IN_SECOND,
+        duration: fallTime(layer),
         iterations: Infinity,
         easing: "linear",
       },
     );
     return () => fall.cancel();
-  }, [reduced, layer.tile, layer.fallSeconds]);
+  }, [reduced, layer]);
   return (
     <div
       ref={ref}

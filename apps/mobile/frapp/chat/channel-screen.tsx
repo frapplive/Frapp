@@ -119,7 +119,7 @@ import { useChapterModules } from "./chapter-modules";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { errorToast, tellAs, toast } from "@repo/ui/phone/toast";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
-import { ChatBackground } from "./chat-background";
+import { ChatBackground } from "@repo/ui/phone/chat-background";
 import { useConnection } from "@/lib/connection/use-connection";
 import { Composer, type ComposerSend } from "./composer";
 import { ComposerHeld, ComposerRefusal } from "./composer-box";

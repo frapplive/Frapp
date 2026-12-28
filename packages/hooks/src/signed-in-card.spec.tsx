@@ -134,7 +134,9 @@ describe("useSignedInCard", () => {
 
   it("names the old phone for someone back in their chapter", async () => {
     const { result, settle } = draw();
-    await waitFor(() => expect(result.current.other?.label).toBe("iPhone 13"));
+    await waitFor(() =>
+      expect(result.current.note?.says).toContain("iPhone 13"),
+    );
     await waitFor(() => expect(result.current.back).toBe(true));
     expect(settle).not.toHaveBeenCalled();
   });
@@ -145,7 +147,7 @@ describe("useSignedInCard", () => {
       await waitFor(() => expect(client.GET).toHaveBeenCalled());
       await act(async () => undefined);
       expect(asked()).toBe(false);
-      expect(result.current.other).toBeNull();
+      expect(result.current.note).toBeNull();
       expect(result.current.back).toBe(false);
     }
   });
@@ -157,7 +159,7 @@ describe("useSignedInCard", () => {
     expect(asked()).toBe(false);
     gate.open = true;
     rerender();
-    await waitFor(() => expect(result.current.other).not.toBeNull());
+    await waitFor(() => expect(result.current.note).not.toBeNull());
   });
 
   it("settles an older session without a word", async () => {
@@ -165,7 +167,7 @@ describe("useSignedInCard", () => {
       devices: [{ ...here, signed_in_at: ago(JUST_SIGNED_IN_MS * 2) }, old],
     });
     await waitFor(() => expect(settle).toHaveBeenCalledWith("u1"));
-    expect(result.current.other).toBeNull();
+    expect(result.current.note).toBeNull();
     expect(result.current.back).toBe(false);
   });
 
@@ -173,20 +175,22 @@ describe("useSignedInCard", () => {
     const { result, settle, asked } = draw({ devices: null });
     await waitFor(() => expect(asked()).toBe(true));
     await act(async () => undefined);
-    expect(result.current.other).toBeNull();
+    expect(result.current.note).toBeNull();
     expect(settle).not.toHaveBeenCalled();
   });
 
   it("whoever just started the chapter isn't back in it, and still hears of an old phone", async () => {
     const { result } = draw({ madeAt: new Date().toISOString() });
-    await waitFor(() => expect(result.current.other?.label).toBe("iPhone 13"));
+    await waitFor(() =>
+      expect(result.current.note?.says).toContain("iPhone 13"),
+    );
     await act(async () => undefined);
     expect(result.current.back).toBe(false);
   });
 
   it("signs the old phone out and says which", async () => {
     const { result, client, onSignedOut } = draw();
-    await waitFor(() => expect(result.current.other).not.toBeNull());
+    await waitFor(() => expect(result.current.note).not.toBeNull());
     act(() => result.current.signOutOther());
     await waitFor(() => expect(onSignedOut).toHaveBeenCalledWith("iPhone 13"));
     expect(client.DELETE).toHaveBeenCalledWith(
@@ -200,16 +204,16 @@ describe("useSignedInCard", () => {
     const { result, onSignedOut } = draw({
       signOut: { error: { status: 500 }, response: { status: 500 } },
     });
-    await waitFor(() => expect(result.current.other).not.toBeNull());
+    await waitFor(() => expect(result.current.note).not.toBeNull());
     act(() => result.current.signOutOther());
     await waitFor(() => expect(result.current.failed).toBe(true));
-    expect(result.current.other?.label).toBe("iPhone 13");
+    expect(result.current.note?.says).toContain("iPhone 13");
     expect(onSignedOut).not.toHaveBeenCalled();
   });
 
   it("closing it is for good", async () => {
     const { result, settle } = draw();
-    await waitFor(() => expect(result.current.other).not.toBeNull());
+    await waitFor(() => expect(result.current.note).not.toBeNull());
     act(() => result.current.close());
     expect(settle).toHaveBeenCalledWith("u1");
   });

@@ -575,14 +575,14 @@ describe("what every layout keeps", () => {
     const toolbar = () =>
       screen.getByRole("button", { name: MESSAGE_MENU_WORDS.reply })
         .parentElement!;
-    expect(row).not.toHaveClass("fr:bg-fill-hover");
+    expect(row).not.toHaveClass("ui-message-frame-row--fill-held");
     expect(toolbar()).toHaveClass("fr:hidden");
     await user.click(
       within(reactions()!).getByRole("button", {
         name: MESSAGE_MENU_WORDS.react,
       }),
     );
-    expect(row).toHaveClass("fr:bg-fill-hover");
+    expect(row).toHaveClass("ui-message-frame-row--fill-held");
     expect(row.querySelector(".fr\\:shadow-bar")).not.toHaveClass("fr:hidden");
   });
 });
@@ -902,8 +902,7 @@ describe("what today's chat draws on a row (#7590)", () => {
 
     it("leads with the time in its gutter and the name before the words, with no face", () => {
       draw(message(), { density: "compact", authorOf: member });
-      const time = document.querySelector('[data-slot="compact-time"]');
-      expect(time).not.toBeNull();
+      const lead = screen.getByRole("listitem").firstElementChild;
       // The name leads the words' own block, floated so they wrap under it.
       const name = document.querySelector(".fr\\:float-left");
       expect(name).toHaveTextContent("Jordan Hale");
@@ -912,8 +911,8 @@ describe("what today's chat draws on a row (#7590)", () => {
         color: "rgb(200, 30, 30)",
       });
       // The row leads with the time, where Cozy draws the face.
-      const row = screen.getByRole("listitem");
-      expect(row.firstElementChild).toBe(time);
+      expect(lead?.querySelector("time")).not.toBeNull();
+      expect(lead?.className).not.toContain("opacity");
     });
 
     it("puts the name on a line of its own above a card", () => {
@@ -931,7 +930,7 @@ describe("what today's chat draws on a row (#7590)", () => {
 
     it("draws Cozy's face and name line by default", () => {
       draw(message(), { authorOf: member });
-      expect(document.querySelector('[data-slot="compact-time"]')).toBeNull();
+      expect(document.querySelector(".ui-message-frame-lead time")).toBeNull();
       expect(document.querySelector(".ui-byline-row")).toHaveTextContent(
         "Jordan Hale",
       );
@@ -961,16 +960,15 @@ describe("what today's chat draws on a row (#7590)", () => {
       ).toContain("fr:items-start");
       // The face sits in the gutter beside the bubble, the name above it.
       expect(
-        document
-          .querySelector('[data-slot="bubble-gutter"]')
-          ?.contains(faces()[0]!),
+        document.querySelector(".ui-message-frame-lead")?.contains(faces()[0]!),
       ).toBe(true);
       expect(document.querySelector('[data-slot="author-name"]')).toHaveStyle({
         color: "rgb(200, 30, 30)",
       });
       // A stack starts 16 below the row above, the bubble its own padding.
-      expect(screen.getByRole("listitem").className).toContain("fr:mt-4");
-      expect(screen.getByRole("listitem").className).toContain("fr:py-0");
+      expect(screen.getByRole("listitem")).toHaveClass(
+        "ui-message-frame-row--space-bubbles",
+      );
     });
 
     it("holds the gutter but draws no face on a stack's first, and tucks its bottom", () => {
@@ -980,9 +978,7 @@ describe("what today's chat draws on a row (#7590)", () => {
         { endsRun: false },
       );
       expect(faces()).toHaveLength(0);
-      expect(
-        document.querySelector('[data-slot="bubble-gutter"]'),
-      ).not.toBeNull();
+      expect(document.querySelector(".ui-message-frame-lead")).not.toBeNull();
       expect(screen.getByText("Jordan Hale")).toBeInTheDocument();
       expect(bubble("theirs")).toHaveClass("ui-bubble-frame--below-theirs");
       expect(bubble("theirs")).not.toHaveClass("ui-bubble-frame--above-theirs");
@@ -999,7 +995,9 @@ describe("what today's chat draws on a row (#7590)", () => {
         "ui-bubble-frame--above-theirs",
         "ui-bubble-frame--below-theirs",
       );
-      expect(screen.getByRole("listitem").className).toContain("fr:mt-0.5");
+      expect(screen.getByRole("listitem")).toHaveClass(
+        "ui-message-frame-row--space-stacked",
+      );
     });
 
     it("tucks the viewer's own stack on the right", () => {
@@ -1033,7 +1031,7 @@ describe("what today's chat draws on a row (#7590)", () => {
       expect(screen.getByText("Jordan Hale").className).toContain("fr:sr-only");
       expect(document.querySelector("time")).not.toBeNull();
       expect(faces()).toHaveLength(0);
-      expect(document.querySelector('[data-slot="bubble-gutter"]')).toBeNull();
+      expect(document.querySelector(".ui-message-frame-lead")).toBeNull();
       // A link keeps the words' colour and its underline; code is opaque.
       const link = screen.getByRole("link", { name: "six" });
       expect(link).toHaveClass("ui-message-words-link--on-own");
@@ -1257,8 +1255,8 @@ describe("what today's chat draws on a row (#7590)", () => {
         document.querySelector('[data-slot="bubble-stack"]')?.className,
       ).toContain("fr:@container");
       expect(
-        document.querySelector('[data-slot="bubble-gutter"]')?.className,
-      ).toContain("fr:items-end");
+        document.querySelector(".ui-message-frame-lead")?.className,
+      ).toContain("ui-message-frame-lead--density-bubbles");
     });
 
     it("dims nothing once the server has it, and dims a card still sending in the bubble's place", () => {
@@ -1306,9 +1304,7 @@ describe("what today's chat draws on a row (#7590)", () => {
         density: "bubbles",
       });
       const row = screen.getByRole("listitem").className;
-      expect(row).toContain("fr:border-l-2");
-      expect(row).toContain("fr:pl-2");
-      expect(row).not.toContain("fr:pl-2.5");
+      expect(row).toContain("ui-message-frame-row--edge-pointer-bar");
     });
   });
 
@@ -1545,7 +1541,7 @@ describe("a message's time (Paul, 2026-12-21)", () => {
   it("keeps Compact's gutter to the clock, the day line naming the day", () => {
     draw(message({ created_at: sentAt(20) }), { density: "compact" });
     expect(
-      document.querySelector('[data-slot="compact-time"]')?.textContent,
+      document.querySelector(".ui-message-frame-lead time")?.textContent,
     ).toMatch(/^2:00\sPM$/);
   });
 

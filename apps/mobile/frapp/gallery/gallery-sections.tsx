@@ -20,8 +20,10 @@ import {
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
 import { DayFloat, DayLine, NewLine } from "@repo/ui/phone/day-line";
 import { dayLineStates } from "@repo/ui/states/day-line";
-import { AuditLine } from "@repo/ui/phone/audit-line";
 import { Bubble } from "@repo/ui/phone/bubble";
+import { ConversationSkeleton } from "@repo/ui/phone/conversation-skeleton";
+import { MessageFrame, MessageLead } from "@repo/ui/phone/message-frame";
+import { NoteBar } from "@repo/ui/phone/note-bar";
 import { Byline, LeadName } from "@repo/ui/phone/byline";
 import { ChannelFact } from "@repo/ui/phone/channel-fact";
 import { SuggestList } from "@repo/ui/phone/suggest-list";
@@ -37,8 +39,10 @@ import {
 import { RecordPill } from "@repo/ui/phone/record-pill";
 import { RoleDot } from "@repo/ui/phone/role-dot";
 import { SenderFace } from "@repo/ui/phone/sender-face";
-import { auditLineStates } from "@repo/ui/states/audit-line";
 import { bubbleStates } from "@repo/ui/states/bubble";
+import { conversationSkeletonStates } from "@repo/ui/states/conversation-skeleton";
+import { messageFrameStates } from "@repo/ui/states/message-frame";
+import { noteBarStates } from "@repo/ui/states/note-bar";
 import { bylineStates } from "@repo/ui/states/byline";
 import { channelFactStates } from "@repo/ui/states/channel-fact";
 import {
@@ -210,6 +214,7 @@ import {
 import { ChatChoice, ChatChoices } from "@repo/ui/phone/chat-choice";
 import { ChatOffers } from "@repo/ui/phone/chat-offer";
 import { ForwardedCard } from "@repo/ui/phone/forwarded-card";
+import { ChatBackground } from "@repo/ui/phone/chat-background";
 import { PinnedMessage } from "@repo/ui/phone/pinned-message";
 import { ScheduledCount } from "@repo/ui/phone/scheduled-count";
 import { scheduledCountStates } from "@repo/ui/states/scheduled-count";
@@ -222,6 +227,7 @@ import {
   cardTypeStates,
 } from "@repo/ui/states/chat-card";
 import { forwardedCardStates } from "@repo/ui/states/forwarded-card";
+import { chatBackgroundStates } from "@repo/ui/states/chat-background";
 import { pinnedMessageStates } from "@repo/ui/states/pinned-message";
 import { timeAnswersStates } from "@repo/ui/states/time-answers";
 import { AtInset } from "@repo/ui/phone/edge";
@@ -1782,6 +1788,14 @@ export function Forms({ say }: { say: Say }) {
                 </View>
               ),
             )}
+            {Object.entries(chatBackgroundStates).map(([state, background]) => (
+              <View key={state}>
+                <View style={styles.background}>
+                  <ChatBackground background={background} />
+                </View>
+                <Note>{state}</Note>
+              </View>
+            ))}
             {Object.entries(scheduledCountStates).map(([state, props]) => (
               <View key={state}>
                 <ScheduledCount
@@ -1965,10 +1979,33 @@ export function Forms({ say }: { say: Say }) {
                 <Note>{`a bubble: ${state}`}</Note>
               </View>
             ))}
-            {Object.entries(auditLineStates).map(([state, line]) => (
+            {Object.entries(messageFrameStates).map(([state, frame]) => (
               <View key={state}>
-                <AuditLine {...line} />
-                <Note>{state}</Note>
+                <MessageFrame {...frame}>
+                  <MessageLead {...frame}>
+                    {frame.startsRun ? <SenderFace name="Jordan Hale" /> : null}
+                  </MessageLead>
+                  <MessageWords quiet={frame.quiet}>
+                    Practice moved to the lawn
+                  </MessageWords>
+                </MessageFrame>
+                <Note>{`a row: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(conversationSkeletonStates).map(
+              ([state, loads]) => (
+                <View key={state}>
+                  <View style={styles.loads}>
+                    <ConversationSkeleton {...loads} />
+                  </View>
+                  <Note>{`messages loading: ${state}`}</Note>
+                </View>
+              ),
+            )}
+            {Object.entries(noteBarStates).map(([state, note]) => (
+              <View key={state}>
+                <NoteBar {...note} />
+                <Note>{`a note over the box: ${state}`}</Note>
               </View>
             ))}
           </Stack>
@@ -2744,9 +2781,15 @@ export function Layers({ say }: { say: Say }) {
 const styles = StyleSheet.create({
   none: { height: size.rowLarge },
   // What floats is as wide as its words.
+  loads: { height: size.ticketNext },
   floats: { alignItems: "flex-start" },
   loading: { gap: space[2.5] },
   forwarded: { ...text("body"), color: color.text },
+  background: {
+    height: size.photo,
+    borderRadius: radius.control,
+    overflow: "hidden",
+  },
   glassRow: {
     flexDirection: "row",
     gap: space[2],

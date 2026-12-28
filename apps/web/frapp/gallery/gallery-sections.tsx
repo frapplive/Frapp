@@ -23,8 +23,10 @@ import {
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
 import { DayFloat, DayLine, NewLine } from "@repo/ui/web/day-line";
 import { dayLineStates } from "@repo/ui/states/day-line";
-import { AuditLine } from "@repo/ui/web/audit-line";
 import { Bubble } from "@repo/ui/web/bubble";
+import { ConversationSkeleton } from "@repo/ui/web/conversation-skeleton";
+import { MessageFrame, MessageLead } from "@repo/ui/web/message-frame";
+import { NoteBar } from "@repo/ui/web/note-bar";
 import { Byline, LeadName } from "@repo/ui/web/byline";
 import { ChannelFact } from "@repo/ui/web/channel-fact";
 import { SuggestList } from "@repo/ui/web/suggest-list";
@@ -39,8 +41,10 @@ import {
 import { RecordPill } from "@repo/ui/web/record-pill";
 import { RoleDot } from "@repo/ui/web/role-dot";
 import { SenderFace } from "@repo/ui/web/sender-face";
-import { auditLineStates } from "@repo/ui/states/audit-line";
 import { bubbleStates } from "@repo/ui/states/bubble";
+import { conversationSkeletonStates } from "@repo/ui/states/conversation-skeleton";
+import { messageFrameStates } from "@repo/ui/states/message-frame";
+import { noteBarStates } from "@repo/ui/states/note-bar";
 import { bylineStates } from "@repo/ui/states/byline";
 import { channelFactStates } from "@repo/ui/states/channel-fact";
 import {
@@ -160,6 +164,7 @@ import {
 import { ChatChoice, ChatChoices } from "@repo/ui/web/chat-choice";
 import { ChatOffers } from "@repo/ui/web/chat-offer";
 import { ForwardedCard } from "@repo/ui/web/forwarded-card";
+import { ChatBackground } from "@repo/ui/web/chat-background";
 import { PinnedMessage } from "@repo/ui/web/pinned-message";
 import { ScheduledCount } from "@repo/ui/web/scheduled-count";
 import { scheduledCountStates } from "@repo/ui/states/scheduled-count";
@@ -172,6 +177,7 @@ import {
   cardTypeStates,
 } from "@repo/ui/states/chat-card";
 import { forwardedCardStates } from "@repo/ui/states/forwarded-card";
+import { chatBackgroundStates } from "@repo/ui/states/chat-background";
 import { pinnedMessageStates } from "@repo/ui/states/pinned-message";
 import { timeAnswersStates } from "@repo/ui/states/time-answers";
 import { ClassCard } from "@repo/ui/web/class-card";
@@ -638,6 +644,13 @@ function MessageCards() {
           </PinnedMessage>
         </Sample>
       ))}
+      {Object.entries(chatBackgroundStates).map(([state, background]) => (
+        <Sample key={state} stack label={state}>
+          <div className="fr:relative fr:h-photo fr:overflow-hidden fr:rounded-control">
+            <ChatBackground background={background} />
+          </div>
+        </Sample>
+      ))}
       {Object.entries(scheduledCountStates).map(([state, props]) => (
         <Sample key={state} stack label={state}>
           <ScheduledCount {...props} onOpen={noop} />
@@ -921,9 +934,34 @@ function SentMessages() {
           </div>
         </Sample>
       ))}
-      {Object.entries(auditLineStates).map(([state, line]) => (
-        <Sample key={state} stack label={state}>
-          <AuditLine {...line} />
+      {Object.entries(messageFrameStates).map(([state, frame]) => (
+        <Sample key={state} stack label={`a row: ${state}`}>
+          <div role="list" className="fr:w-full fr:px-2.5">
+            <MessageFrame {...frame}>
+              <MessageLead {...frame}>
+                {frame.startsRun && frame.density !== "compact" ? (
+                  <SenderFace name="Jordan Hale" onOpen={noop} />
+                ) : null}
+              </MessageLead>
+              <MessageWords quiet={frame.quiet}>
+                Practice moved to the lawn
+              </MessageWords>
+            </MessageFrame>
+          </div>
+        </Sample>
+      ))}
+      {Object.entries(conversationSkeletonStates).map(([state, loads]) => (
+        <Sample key={state} stack label={`messages loading: ${state}`}>
+          <div className="fr:flex fr:h-ticket-next fr:w-full fr:flex-col">
+            <ConversationSkeleton {...loads} />
+          </div>
+        </Sample>
+      ))}
+      {Object.entries(noteBarStates).map(([state, note]) => (
+        <Sample key={state} stack label={`a note over the box: ${state}`}>
+          <div className="fr:w-full">
+            <NoteBar {...note} />
+          </div>
         </Sample>
       ))}
     </div>

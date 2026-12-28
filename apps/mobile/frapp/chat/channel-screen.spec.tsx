@@ -4080,6 +4080,14 @@ describe("a channel on the phone", () => {
       expect(drawn("chat-background-letters")).toHaveLength(1);
     });
 
+    it("loads in the density the conversation will have", async () => {
+      state.channels = undefined;
+      setChatDensity("compact");
+      await draw();
+      // Compact's loading rows have a time where Cozy's have a face.
+      expect(drawn("conversation-skeleton.time").length).toBeGreaterThan(0);
+    });
+
     it("draws nothing before the read, so a direct conversation never flashes the chapter default", async () => {
       state.channels = undefined;
       state.chapterDefault = { paint: "letters", photo_url: null };

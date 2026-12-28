@@ -2,12 +2,8 @@
 
 import { useSignedInCard } from "@repo/hooks/signed-in-card";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
-import { cn } from "../ui/cn";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "@repo/ui/web/icon-button";
-import { pressAttributes } from "@repo/ui/web/press-name";
-import { Symbol } from "@repo/ui/web/symbol";
+import { NoteBar } from "@repo/ui/web/note-bar";
 import { toast } from "@repo/ui/web/toast";
 import { useSettledAccounts } from "./signed-in-memory";
 
@@ -35,41 +31,14 @@ export function SignedInCard() {
       : null,
     { track: "signed-in-card: sign out failed", retry: card.signOutOther },
   );
-  if (!card.other) return null;
+  if (!card.note) return null;
   return (
-    <section
-      data-slot="signed-in-card"
-      aria-label={SIGNED_IN_CARD_WORDS.label}
-      className="fr:mx-pane-pad fr:mt-2 fr:flex fr:min-h-touch fr:flex-wrap fr:items-center fr:gap-x-2.5 fr:rounded-group fr:bg-raised fr:pr-1.5 fr:pl-3.5 fr:text-meta fr:text-text-muted"
-    >
-      <p className="fr:m-0 fr:flex fr:min-w-0 fr:flex-auto fr:items-center fr:gap-2.5 fr:py-1.5 fr:[&>svg]:size-icon-small fr:[&>svg]:shrink-0">
-        <Symbol name="phoneApp" />
-        {SIGNED_IN_CARD_WORDS.stillSignedIn(card.other.label)}
-      </p>
-      {/* Under the words in a narrow pane, in one piece. */}
-      <div className="fr:ml-auto fr:flex fr:items-center fr:gap-2.5">
-        <button
-          type="button"
-          {...pressAttributes(
-            SIGNED_IN_CARD_WORDS.signOut,
-            card.signingOut ? "busy" : undefined,
-          )}
-          disabled={card.signingOut}
-          onClick={card.signOutOther}
-          className={cn(
-            "fr:min-h-touch fr:shrink-0 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-1.5 fr:text-meta fr:font-semibold fr:text-text fr:underline fr:underline-offset-2 fr:disabled:cursor-default fr:disabled:opacity-disabled",
-            FOCUS_CLASS,
-          )}
-        >
-          {SIGNED_IN_CARD_WORDS.signOut}
-        </button>
-        <IconButton
-          symbol="close"
-          size="small"
-          label={SIGNED_IN_CARD_WORDS.dismiss}
-          onClick={card.close}
-        />
-      </div>
-    </section>
+    <div className="fr:mx-pane-pad fr:mt-2">
+      <NoteBar
+        label={SIGNED_IN_CARD_WORDS.label}
+        lines={[card.note]}
+        dismiss={{ label: SIGNED_IN_CARD_WORDS.dismiss, onPress: card.close }}
+      />
+    </div>
   );
 }

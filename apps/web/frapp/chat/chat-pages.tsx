@@ -729,7 +729,9 @@ function ConversationWaiting({
 }) {
   const background = useWaitingBackground(line(state) ? null : channelId);
   const said = line(state);
-  if (!said) return <ConversationFrame background={background} />;
+  if (!said) {
+    return <ConversationFrame channelId={channelId} background={background} />;
+  }
   return (
     <Pane>
       <PaneBody className="fr:items-center fr:justify-center">

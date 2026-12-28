@@ -2,7 +2,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { randomClientId } from "@repo/api-sdk";
-import { isAuditLine } from "@repo/chat-core/cards";
 import type { GroupableRow } from "@repo/chat-core/grouping";
 import { compareInstants } from "@repo/chat-core/instant-order";
 import { isDrawnCard } from "@repo/chat-core/message-actions";
@@ -93,10 +92,8 @@ const isEmpty = ({ message, visibility }: DrawnRow): boolean =>
   !message.forwarded_from &&
   // From the chapter's old chat, some say only that a file didn't come along.
   message.kind !== "imported" &&
-  // A notice of Frapp's own is its words, unless it is an audit line.
-  (message.kind === "system_audit"
-    ? !isAuditLine(message)
-    : !isDrawnCard(message));
+  // A notice of Frapp's own is its words.
+  (message.kind === "system_audit" || !isDrawnCard(message));
 
 /** Whether the rows, oldest first, are in order, none of them twice or empty. */
 export function messagesInOrder(rows: readonly DrawnRow[]): string | null {

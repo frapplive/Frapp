@@ -3,18 +3,15 @@ import type {
   HoursPayload,
   PointsPayload,
   RushPayload,
-  SystemAuditPayload,
   TaskPayload,
 } from "./integrations/payloads";
 import { formatBareDateMedium, formatMinutesExact } from "@repo/formatting";
 import type { ChatMessage } from "./types";
 import {
   attendanceFieldsOf,
-  chapterLogPhrase,
   checkInOpensMinutes,
   eventTiming,
   eventTimingFieldsOf,
-  keyAsWords,
   MORE_CARD_WORDS,
 } from "@repo/validation";
 
@@ -23,7 +20,6 @@ export type {
   HoursPayload,
   PointsPayload,
   RushPayload,
-  SystemAuditPayload,
   TaskPayload,
 };
 
@@ -281,86 +277,6 @@ export function readHoursPayload(message: ChatMessage): HoursPayload | null {
     status: "PENDING",
     created_at: typeof r.created_at === "string" ? r.created_at : "",
   };
-}
-
-/**
- * A `kind:"system_audit"` payload, or `null` without a non-empty `action`.
- *
- * `null` is the common case, not only a malformed one: the server's own
- * notices ("This poll has closed.", an invite accepted, the chapter welcome)
- * are `system_audit` rows with no payload at all, and their `content` is the
- * sentence to show. Only the `#chapter-audit` mirror
- * (`ChatBridgeWorkerService`) writes the payload. `diff` is a plain object or
- * `{}`, and an actor that isn't a string is `null` (a system-originated row).
- */
-export function readSystemAuditPayload(
-  message: ChatMessage,
-): SystemAuditPayload | null {
-  const r = recordOf(message);
-  if (!r || typeof r.action !== "string" || r.action.trim() === "") {
-    return null;
-  }
-  const diff = r.diff;
-  return {
-    action: r.action,
-    actor_user_id: typeof r.actor_user_id === "string" ? r.actor_user_id : null,
-    diff:
-      diff && typeof diff === "object" && !Array.isArray(diff)
-        ? (diff as Record<string, unknown>)
-        : {},
-  };
-}
-
-/**
- * An audit line's words: what the actor did, and which fields it touched
- * (`null` when the row recorded none). The line draws them after the actor's
- * name, the detail muted: "Paul updated the chapter profile · accent color".
- */
-export function auditLineText(payload: SystemAuditPayload): {
-  phrase: string;
-  detail: string | null;
-} {
-  // One copy of the words, shared with the Logs page (`@repo/validation`).
-  const phrase = chapterLogPhrase(payload.action);
-  const fields = Object.entries(payload.diff)
-    .map(([key, change]) => renamedDetail(key, change) ?? keyAsWords(key))
-    .filter(Boolean);
-  return { phrase, detail: fields.length > 0 ? fields.join(", ") : null };
-}
-
-/**
- * A name change reads as the names themselves, "Ethan Smith to Paul", so the
- * audit feed is the chapter's rename history (#5801): a member's own rename
- * (`member_renamed`) and an officer's correction alike. Anything else, and a
- * name diff that isn't two strings, reads as its field.
- */
-function renamedDetail(key: string, change: unknown): string | null {
-  if (key !== "display_name" || !change || typeof change !== "object") {
-    return null;
-  }
-  const { from, to } = change as { from?: unknown; to?: unknown };
-  if (typeof from !== "string" || typeof to !== "string") return null;
-  const before = from.trim();
-  const after = to.trim();
-  if (!before || !after) return null;
-  return `${before} to ${after}`;
-}
-
-/**
- * Whether a message draws as an audit line rather than a message: a
- * `system_audit` row the `#chapter-audit` mirror wrote, so it carries a
- * readable payload. The server's other notices (a poll closing, the chapter
- * welcome) are `system_audit` rows without one and stay sentences in the
- * thread, from Frapp.
- */
-export function isAuditLine(message: {
-  kind?: string | null;
-  payload?: unknown;
-}): boolean {
-  return (
-    message.kind === "system_audit" &&
-    readSystemAuditPayload(message as ChatMessage) !== null
-  );
 }
 
 /**
