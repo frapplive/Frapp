@@ -8,7 +8,6 @@ import {
   allReleaseNoteChanges,
   formatReleaseNoteDate,
   freshReleaseLinesIn,
-  releaseNoteChangeMeta,
   releaseNoteChangesByDate,
   releaseNoteVersion,
   searchReleaseNoteChanges,
@@ -19,6 +18,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { Group } from "@repo/ui/phone/group";
+import { ReleaseLine } from "@repo/ui/phone/release-line";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 
@@ -89,24 +89,14 @@ export function WhatsNewScreen() {
               count={day.changes.length}
             />
             <Group>
-              {day.changes.map((change) => {
-                const isFresh = fresh.has(change.line);
-                return (
-                  <View
-                    key={`${change.place}:${change.line}`}
-                    style={styles.change}
-                    accessible
-                    accessibilityLabel={`${isFresh ? "New: " : ""}${releaseNoteChangeMeta(change.line, change.place)}. ${change.line}`}
-                  >
-                    <Text style={styles.meta}>
-                      {releaseNoteChangeMeta(change.line, change.place)}
-                    </Text>
-                    <Text style={[styles.line, isFresh && styles.fresh]}>
-                      {change.line}
-                    </Text>
-                  </View>
-                );
-              })}
+              {day.changes.map((change) => (
+                <ReleaseLine
+                  key={`${change.place}:${change.line}`}
+                  change={change}
+                  fresh={fresh.has(change.line)}
+                  grouped
+                />
+              ))}
             </Group>
           </View>
         ))}
@@ -120,12 +110,4 @@ const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset, gap: space[2] },
   caption: { ...text("small"), color: color.textMuted },
   day: { gap: space[2] },
-  change: {
-    gap: space[0.5],
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[3],
-  },
-  meta: { ...text("small"), color: color.textMuted },
-  line: { ...text("body"), color: color.text },
-  fresh: { ...text("body", "semibold") },
 });

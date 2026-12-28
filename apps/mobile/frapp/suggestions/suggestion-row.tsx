@@ -53,12 +53,7 @@ export function SuggestionRow({
           {card.state !== "open" || card.answered ? (
             <View style={styles.came}>
               <StateSymbol state={card.state} />
-              {card.answered ? (
-                // Its own box, so the mark lines up with the symbol's middle.
-                <View>
-                  <FrappFace size="tiny" />
-                </View>
-              ) : null}
+              {card.answered ? <FrappFace size="tiny" /> : null}
             </View>
           ) : null}
         </View>

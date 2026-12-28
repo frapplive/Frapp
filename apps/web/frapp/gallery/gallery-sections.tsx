@@ -27,6 +27,8 @@ import { Bubble } from "@repo/ui/web/bubble";
 import { ConversationSkeleton } from "@repo/ui/web/conversation-skeleton";
 import { MessageFrame, MessageLead } from "@repo/ui/web/message-frame";
 import { NoteBar } from "@repo/ui/web/note-bar";
+import { FoldLine } from "@repo/ui/web/fold-line";
+import { Recap, RecapFoot, RecapLine, RecapLoading } from "@repo/ui/web/recap";
 import { Byline, LeadName } from "@repo/ui/web/byline";
 import { ChannelFact } from "@repo/ui/web/channel-fact";
 import { SuggestList } from "@repo/ui/web/suggest-list";
@@ -45,6 +47,15 @@ import { bubbleStates } from "@repo/ui/states/bubble";
 import { conversationSkeletonStates } from "@repo/ui/states/conversation-skeleton";
 import { messageFrameStates } from "@repo/ui/states/message-frame";
 import { noteBarStates } from "@repo/ui/states/note-bar";
+import { foldLineStates } from "@repo/ui/states/fold-line";
+import { recapStates, type RecapState } from "@repo/ui/states/recap";
+import { SYSTEM_AVATAR_SRC } from "../chat/row-people";
+import { NoticeStrip } from "@repo/ui/web/notice-strip";
+import { noticeStripStates } from "@repo/ui/states/notice-strip";
+import { Notification } from "@repo/ui/web/notification";
+import { notificationStates } from "@repo/ui/states/notification";
+import { ReleaseLine } from "@repo/ui/web/release-line";
+import { releaseLineStates } from "@repo/ui/states/release-line";
 import { bylineStates } from "@repo/ui/states/byline";
 import { channelFactStates } from "@repo/ui/states/channel-fact";
 import {
@@ -962,6 +973,53 @@ function SentMessages() {
           <div className="fr:w-full">
             <NoteBar {...note} />
           </div>
+        </Sample>
+      ))}
+      {Object.entries(recapStates).map(([state, recap]) => (
+        <Sample key={state} stack label={`while you were away: ${state}`}>
+          <div className="fr:w-full">
+            <RecapSample {...recap} />
+          </div>
+        </Sample>
+      ))}
+      <Sample stack label="while you were away: loading">
+        <div className="fr:w-full">
+          <Recap small {...recapStates["in a sidebar"]!}>
+            <RecapLoading small label="Loading what you missed" />
+          </Recap>
+        </div>
+      </Sample>
+      {Object.entries(foldLineStates).map(([state, line]) => (
+        <Sample key={state} stack label={`a line that folds: ${state}`}>
+          <div className="fr:w-full">
+            <FoldLine {...line} />
+          </div>
+        </Sample>
+      ))}
+      {Object.entries(noticeStripStates).map(([state, notice]) => (
+        <Sample key={state} stack label={`a notice: ${state}`}>
+          <div className="fr:w-full">
+            <NoticeStrip
+              {...notice}
+              asks={<Button size="small" variant="main" label="Open" />}
+            />
+          </div>
+        </Sample>
+      ))}
+      {Object.entries(notificationStates).map(([state, item]) => (
+        <Sample key={state} stack label={`a notification: ${state}`}>
+          <div className="fr:w-full">
+            <Notification
+              item={item}
+              crest={SYSTEM_AVATAR_SRC}
+              onPress={() => {}}
+            />
+          </div>
+        </Sample>
+      ))}
+      {Object.entries(releaseLineStates).map(([state, change]) => (
+        <Sample key={state} stack label={`what's new: ${state}`}>
+          <ReleaseLine {...change} />
         </Sample>
       ))}
     </div>
@@ -3000,3 +3058,14 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Unsaved-changes guard", body: <UnsavedGuard /> },
   { name: "Contrast", body: <Contrast /> },
 ];
+
+function RecapSample({ lines, foot, ...card }: RecapState) {
+  return (
+    <Recap {...card}>
+      {lines.map((line) => (
+        <RecapLine key={line.says} {...line} small={card.small} />
+      ))}
+      {foot ? <RecapFoot {...foot} small={card.small} /> : null}
+    </Recap>
+  );
+}

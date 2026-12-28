@@ -87,15 +87,13 @@ export function UpvoteButton({
 /** Frapp's own mark, in the gold Frapp speaks in. */
 export function FrappFace({ size = "small" }: { size?: FaceSize }) {
   return (
-    <span className="fr:relative fr:flex fr:shrink-0">
-      <Face
-        name={WORDS.frapp}
-        src={SYSTEM_AVATAR_SRC}
-        shape="thing"
-        size={size}
-      />
-      <span className="fr:pointer-events-none fr:absolute fr:inset-0 fr:rounded-tile fr:border fr:border-house-gold-line" />
-    </span>
+    <Face
+      name={WORDS.frapp}
+      src={SYSTEM_AVATAR_SRC}
+      shape="thing"
+      size={size}
+      gold
+    />
   );
 }
 

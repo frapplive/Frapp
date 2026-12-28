@@ -12,9 +12,9 @@ import {
   COUNCIL_NOTICE_WORDS as WORDS,
   COUNCIL_REFERENCE_MAX,
 } from "@repo/validation";
+import { ShellBar } from "../shell/shell-bar";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
 import {
   Dialog,
   DialogCancel,
@@ -22,8 +22,6 @@ import {
   useDialogChanged,
 } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Glass } from "../ui/glass";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
@@ -33,7 +31,7 @@ import { errorToast, toast } from "@repo/ui/web/toast";
  * being checked are the same: the state, what happens next, and nothing
  * locked. No dismiss while it is pending, because it is still true.
  */
-export function CouncilNoticeBar({ className }: { className: string }) {
+export function CouncilNoticeBar() {
   const { access } = useShellAccess();
   const isCouncil = access.kind === "council";
   const space = useCurrentChapter().data as { id?: string } | undefined;
@@ -49,31 +47,23 @@ export function CouncilNoticeBar({ className }: { className: string }) {
   const approved = notice.kind === "approved";
   return (
     <>
-      <Glass
-        role="region"
-        aria-label={WORDS.label}
-        className={cn(className, !approved && "fr:border-warn-edge")}
-      >
-        {approved ? (
-          <Symbol name="done" size="regular" className="fr:text-ok" />
-        ) : (
-          <Symbol name="waiting" size="regular" className="fr:text-warn" />
-        )}
-        <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label">
-          <span className="fr:font-semibold fr:text-text">{notice.title}</span>
-          {notice.line ? (
-            <span className="fr:text-text-muted"> {notice.line}</span>
-          ) : null}
-        </p>
-        {notice.answers ? (
-          <Button
-            label={WORDS.answer}
-            size="small"
-            variant="main"
-            onClick={() => setAnswering(true)}
-          />
-        ) : null}
-      </Glass>
+      <ShellBar
+        label={WORDS.label}
+        symbol={approved ? "done" : "waiting"}
+        tone={approved ? "ok" : "warn"}
+        title={notice.title}
+        line={notice.line}
+        asks={
+          notice.answers ? (
+            <Button
+              label={WORDS.answer}
+              size="small"
+              variant="main"
+              onClick={() => setAnswering(true)}
+            />
+          ) : null
+        }
+      />
       <Dialog
         track="council-notice-bar: send details"
         open={answering}

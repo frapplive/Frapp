@@ -38,6 +38,7 @@ import {
 import { opensOver } from "../popover/popover.model";
 import { openBeside } from "../popover/popover.phone";
 import { pressTag } from "../press-name/press-name.phone";
+import { useGuardedBySwipe } from "../swipe-claim/swipe-claim.phone";
 import type { SymbolName } from "../symbol/symbol.model";
 import {
   heightBeside,
@@ -475,6 +476,7 @@ export function LongPress({
 }: LongPressProps) {
   const box = useRef<View>(null);
   const menu = useThingMenu(entries, { label, box });
+  const open = useGuardedBySwipe(onPress) ?? undefined;
   return (
     <>
       <Pressable
@@ -483,7 +485,7 @@ export function LongPress({
         accessibilityRole="button"
         accessibilityLabel={label}
         {...menu.actions}
-        onPress={onPress}
+        onPress={open}
         onPressIn={onPressIn}
         onLongPress={menu.onLongPress}
         style={({ pressed }) => [style, pressed && styles.held]}

@@ -81,6 +81,23 @@
   .ui-face-photo:where(.ui-face-photo--now-away) {
     opacity: var(--fr-opacity-away);
   }
+  .ui-face-gold {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-face-gold {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    bottom: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+    right: var(--fr-spacing-0);
+    border-radius: var(--fr-radius-tile);
+    border-width: 1px;
+    border-color: var(--fr-color-house-gold-line);
+  }
   .ui-face-letters {
     position: relative;
     margin: 0;

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScrollView, Text } from "react-native";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@/frapp/chat/system-avatar", () => ({ systemAvatar: () => 1 }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

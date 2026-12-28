@@ -10,18 +10,16 @@ import {
   allReleaseNoteChanges,
   formatReleaseNoteDate,
   freshReleaseLinesIn,
-  releaseNoteChangeMeta,
   releaseNoteChangesByDate,
   searchReleaseNoteChanges,
-  type ReleaseNoteChange,
 } from "@repo/validation";
 import { markWhatsNewSeen } from "@/lib/whats-new";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
-import { cn } from "../ui/cn";
 import { NothingFound } from "@repo/ui/web/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
+import { ReleaseLine } from "@repo/ui/web/release-line";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { CHAT_PATH } from "./pages";
 import { useReturnTo } from "./place-address";
@@ -91,10 +89,11 @@ export function WhatsNewPage() {
             />
             <Group>
               {day.changes.map((change) => (
-                <Change
+                <ReleaseLine
                   key={`${change.place}:${change.line}`}
                   change={change}
                   fresh={marked.has(change.line)}
+                  grouped
                 />
               ))}
             </Group>
@@ -102,32 +101,6 @@ export function WhatsNewPage() {
         ))}
       </PaneBody>
     </Pane>
-  );
-}
-
-/** One change: the part of the app it touched, and the line. */
-function Change({
-  change,
-  fresh,
-}: {
-  change: ReleaseNoteChange;
-  fresh: boolean;
-}) {
-  return (
-    <div
-      role="listitem"
-      className="fr:flex fr:flex-col fr:gap-0.5 fr:border-t fr:border-line fr:px-control-inset fr:py-3 fr:first:border-t-0"
-    >
-      <span className="fr:text-small fr:text-text-muted">
-        {releaseNoteChangeMeta(change.line, change.place)}
-      </span>
-      <span
-        className={cn("fr:text-body fr:text-text", fresh && "fr:font-semibold")}
-      >
-        {fresh ? <span className="fr:sr-only">New: </span> : null}
-        {change.line}
-      </span>
-    </div>
   );
 }
 
