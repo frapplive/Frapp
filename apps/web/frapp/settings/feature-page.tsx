@@ -46,6 +46,8 @@ import { PermissionView, WhoCanGroup } from "./who-can";
 /** What a page puts on one tab, each section drawn only when given. */
 export type FeatureTabParts = {
   rules?: ReactNode;
+  /** The rules are being read, so nothing is drawn under them to move. */
+  rulesComing?: boolean;
   goal?: ReactNode;
   tools?: ReactNode;
   /** A section of its own past Tools that no other page has. */
@@ -170,21 +172,25 @@ function FeatureTabBody({
           className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-6 fr:@two-up:grid-cols-2"
         >
           <Section title={words.rules}>{parts.rules}</Section>
-          <Section title={words.goal}>{parts.goal}</Section>
-          <Section title={words.tools}>{parts.tools}</Section>
-          {parts.more}
-          {tab.module ? (
-            <WhoCanGroup
-              moduleKey={tab.module.key}
-              onOpen={(row) =>
-                open({
-                  key: `can-${row.permission}`,
-                  title: row.label,
-                  body: <PermissionView row={row} />,
-                })
-              }
-            />
-          ) : null}
+          {parts.rulesComing ? null : (
+            <>
+              <Section title={words.goal}>{parts.goal}</Section>
+              <Section title={words.tools}>{parts.tools}</Section>
+              {parts.more}
+              {tab.module ? (
+                <WhoCanGroup
+                  moduleKey={tab.module.key}
+                  onOpen={(row) =>
+                    open({
+                      key: `can-${row.permission}`,
+                      title: row.label,
+                      body: <PermissionView row={row} />,
+                    })
+                  }
+                />
+              ) : null}
+            </>
+          )}
         </div>
       ) : null}
     </div>

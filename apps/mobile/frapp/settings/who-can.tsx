@@ -64,7 +64,8 @@ export function WhoCanGroup({
               key={row.permission}
               size="base"
               title={row.label}
-              meta={row.value}
+              meta={row.value || undefined}
+              metaComing={!row.value}
               trailing={<RowArrow />}
               onOpen={() => onOpen(row)}
             />

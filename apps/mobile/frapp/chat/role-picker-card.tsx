@@ -20,7 +20,7 @@ import {
 } from "@repo/ui/phone/chat-card";
 import { useConnection } from "@/lib/connection/use-connection";
 import { Button } from "@repo/ui/phone/button";
-import { ChatOffers } from "@repo/ui/phone/chat-offer";
+import { ChatOffers, ChatOffersComing } from "@repo/ui/phone/chat-offer";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { usePickRole } from "../profile/use-pick-role";
 
@@ -66,7 +66,12 @@ export function RolePickerCard({
     (pickable.isLoading && rows.length === 0) ||
     (heldUnknown && !pickable.isError)
   ) {
-    body = <CardLine over="far">{MORE_CARD_WORDS.rolesLoading}</CardLine>;
+    body = (
+      <ChatOffersComing
+        label={MORE_CARD_WORDS.rolesLoading}
+        ids={payload.role_ids}
+      />
+    );
   } else if (pickable.isError && (rows.length === 0 || heldUnknown)) {
     body = (
       <CardFoot

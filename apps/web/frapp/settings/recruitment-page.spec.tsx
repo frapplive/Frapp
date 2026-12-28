@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   on: true,
   offline: false,
   pipelineFailed: false,
+  pipelineComing: false,
   settingsSave: vi.fn(),
   formUpdate: vi.fn(),
   stagesSave: vi.fn(),
@@ -133,15 +134,24 @@ const STAGES = [
 vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRushPipeline: () =>
-    query(
-      {
-        stale_days: 7,
-        stages: STAGES,
-        tags: [{ id: "t1", chapter_id: "c", label: "legacy", created_at: "" }],
-        candidates: [],
-      },
-      state.pipelineFailed,
-    ),
+    state.pipelineComing
+      ? {
+          ...query(undefined),
+          isPending: true,
+          failureCount: 0,
+          fetchStatus: "fetching",
+        }
+      : query(
+          {
+            stale_days: 7,
+            stages: STAGES,
+            tags: [
+              { id: "t1", chapter_id: "c", label: "legacy", created_at: "" },
+            ],
+            candidates: [],
+          },
+          state.pipelineFailed,
+        ),
   useRushSettings: () =>
     query({
       stale_days: 7,
@@ -226,6 +236,7 @@ describe("Settings › Chapter › Recruitment", () => {
     state.on = true;
     state.offline = false;
     state.pipelineFailed = false;
+    state.pipelineComing = false;
     state.form = FORM;
     state.voting = {};
     for (const fn of [
@@ -265,6 +276,14 @@ describe("Settings › Chapter › Recruitment", () => {
     render(<RecruitmentPage />);
     expect(state.scrollWithin).not.toHaveBeenCalled();
     expect(state.consumed).not.toHaveBeenCalled();
+  });
+
+  it("draws nothing under the rules until they are in (#9265)", () => {
+    state.pipelineComing = true;
+    render(<RecruitmentPage />);
+    expect(screen.getByRole("heading", { name: "Rules" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Tools" })).toBeNull();
+    expect(screen.queryByText("Who can")).toBeNull();
   });
 
   it("draws Rules, Tools and Who can", () => {

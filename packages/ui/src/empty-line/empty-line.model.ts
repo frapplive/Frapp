@@ -11,5 +11,4 @@ export type EmptyLineProps = {
   action?: ReactNode;
 };
 
-/** In place of the words while they are waited on, so they land without moving anything. */
-export const NO_WORDS = "\u00a0";
+export { NO_WORDS } from "@repo/hooks/no-words";
