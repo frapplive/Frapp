@@ -19,7 +19,7 @@ import { LockMark } from "@repo/ui/web/word-mark";
 import { NumberField } from "@repo/ui/web/number-field";
 import { PLATE_INK_CLASSES, useOnPlate } from "@repo/ui/web/stands-on";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { Row, type RowSize } from "../ui/row";
+import { Row, type RowSize } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 

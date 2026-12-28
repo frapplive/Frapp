@@ -22,7 +22,8 @@ import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
@@ -32,7 +33,6 @@ import {
   useDiscordRow,
   useGoogleCalendarRow,
 } from "./linked-apps-actions";
-import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Linked apps in the new Frapp (3F3, #7445; R15Settings): the

@@ -14,13 +14,13 @@ import type { GoalMetric } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "@repo/theme/phone";
-import { Group, Row, GroupNote } from "../ui/row";
+import { space } from "@repo/theme/phone";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
 import { SavedNumberRow } from "./saved-field";
@@ -244,8 +244,7 @@ function GoalRow({ metric }: { metric: GoalMetric }) {
         <Row
           size="base"
           title={goal.label}
-          meta={goal.value ?? undefined}
-          trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+          value={goal.value ?? null}
           onOpen={() =>
             open(
               settingsPageRoute(

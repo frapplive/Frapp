@@ -37,7 +37,8 @@ import { Dialog } from "../ui/dialog";
 import { Face } from "@repo/ui/web/face";
 import { Glass } from "../ui/glass";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 

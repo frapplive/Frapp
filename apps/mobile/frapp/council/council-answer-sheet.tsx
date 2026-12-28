@@ -4,7 +4,8 @@ import { ChapterMark } from "../shell/chapter-mark";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "../ui/sheet";
 
 /**

@@ -8,7 +8,7 @@ import { useChapterModules } from "../chat/chapter-modules";
 import { PointLines } from "../profile/point-lines";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

@@ -43,7 +43,7 @@ import { PickOne } from "../ui/picker";
 import { usePickerList } from "../ui/picker-opens";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { RecordBars } from "../ui/record-bars";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

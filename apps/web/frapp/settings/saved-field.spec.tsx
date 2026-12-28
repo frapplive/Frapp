@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { SavedNumberRow } from "./saved-field";
 
 /** A number on a settings page, in its row (#7573). */

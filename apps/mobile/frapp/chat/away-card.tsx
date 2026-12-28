@@ -25,7 +25,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { LongPress } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { SkeletonLine } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { UnreadCount } from "@repo/ui/phone/unread";

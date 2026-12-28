@@ -19,7 +19,8 @@ import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { size } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Group, Row } from "@/frapp/ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Sheet, SheetList } from "@/frapp/ui/sheet";
 
 /** The buttons and links in the row at a sheet's foot, by what they say. */

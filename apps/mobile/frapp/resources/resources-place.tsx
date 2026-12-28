@@ -20,7 +20,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "@repo/ui/phone/checkbox";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { resourceUploadPath, resourcesPath } from "../shell/places";
 import type { useResourceMenu } from "./resource-menu";

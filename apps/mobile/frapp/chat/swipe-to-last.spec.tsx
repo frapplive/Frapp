@@ -33,7 +33,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 import { Button } from "@repo/ui/phone/button";
 import { Header } from "../ui/header";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { useSwipeToLast } from "./swipe-to-last";

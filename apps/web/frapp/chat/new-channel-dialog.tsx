@@ -27,7 +27,8 @@ import {
 } from "../ui/dialog";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { tellAs } from "../ui/toast";
 import { Fact } from "./fact";
 import { RolePills } from "./role-pills";

@@ -43,7 +43,7 @@ import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { useOpenedAgain } from "../ui/opened-again";
 import { RecordBars } from "../ui/record-bars";
-import { GroupNote } from "../ui/row";
+import { GroupNote } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";

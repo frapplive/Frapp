@@ -12,7 +12,7 @@ import { PLACE_PATHS } from "../shell/pages";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
 import { CardLine, CardTitle } from "../ui/message-card";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/web/row";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";

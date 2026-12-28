@@ -10,7 +10,7 @@ import { color, size, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { CardLine, CardTitle } from "../ui/message-card";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";

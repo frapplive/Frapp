@@ -7,7 +7,7 @@ import {
 import { CONTROL_WORDS, type EventEditScope } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
-import { RadioGroup, RadioRow } from "../ui/row";
+import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
 
 /**
  * "Change which events?" on the phone (R15Calendar, "Saving a change to an

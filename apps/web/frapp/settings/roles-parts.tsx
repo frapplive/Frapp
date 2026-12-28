@@ -20,16 +20,15 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
-import { RowValue } from "./notifications-page";
 
 /*
  * The pieces Settings › Roles and permissions' views share on web (3F5,
@@ -79,11 +78,6 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
   });
 }
 
-/** What says a row opens a page. */
-export const opens = (
-  <Symbol name="open" size="small" className="fr:text-text-faint" />
-);
-
 /**
  * A role's row, on the page's tiers and a tier's Roles in this tier: its
  * colour, its name and who holds it. A right click opens a menu for a role
@@ -111,12 +105,7 @@ export function RoleRow({
       onOpen={onOpen}
       menu={menu}
       menuLabel={ROLES_PAGE_WORDS.moreFor(role.name)}
-      trailing={
-        <>
-          {value ? <RowValue>{value}</RowValue> : null}
-          {opens}
-        </>
-      }
+      value={value}
     />
   );
 }

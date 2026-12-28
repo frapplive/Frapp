@@ -126,7 +126,9 @@ import {
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Popover } from "@repo/ui/web/popover";
-import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/web/radio";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
@@ -149,6 +151,7 @@ import {
 } from "@repo/ui/web/skeleton";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { lockedStates } from "@repo/ui/states/locked";
+import { rowStates } from "@repo/ui/states/row";
 import { menuRowStates } from "@repo/ui/states/menu-row";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
 import { StatusSymbol, WordMark } from "@repo/ui/web/word-mark";
@@ -1114,47 +1117,11 @@ function Rows() {
         </Group>
       </Sample>
       {fileMenu.dialog}
-      <Sample stack label="emphasis: unread is white and bold, read is grey">
+      <Sample stack label="Every way a row reads">
         <Group>
-          <Row
-            size="compact"
-            lead={
-              <Symbol
-                name="channel"
-                size="small"
-                className="fr:text-text-faint"
-              />
-            }
-            title="announcements"
-            emphasis="unread"
-            onOpen={noop}
-          />
-          <Row
-            size="compact"
-            lead={
-              <Symbol
-                name="channel"
-                size="small"
-                className="fr:text-text-faint"
-              />
-            }
-            title="everyone"
-            emphasis="read"
-            onOpen={noop}
-          />
-          <Row
-            size="compact"
-            lead={
-              <Symbol
-                name="channel"
-                size="small"
-                className="fr:text-text-faint"
-              />
-            }
-            title="brotherhood"
-            emphasis="read"
-            onOpen={noop}
-          />
+          {Object.entries(rowStates).map(([state, { props }]) => (
+            <Row key={state} track="Gallery row" {...props} />
+          ))}
         </Group>
       </Sample>
     </div>

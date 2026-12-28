@@ -11,7 +11,8 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { EmailCodeDialog } from "../ui/email-code-dialog";
 import { MoreMenu } from "@repo/ui/web/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";

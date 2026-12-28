@@ -3,8 +3,8 @@ import { StyleSheet, Text } from "react-native";
 import { litParts } from "@repo/hooks/lit-words";
 import type { TypeRoleName } from "@repo/theme/tokens";
 import { radius } from "@repo/theme/phone";
-import { Emoji, emojiText } from "@repo/ui/phone/emoji";
-import { useAccent } from "@repo/ui/phone/around";
+import { Emoji, emojiText } from "../emoji/emoji.phone";
+import { useAccent } from "../around/around.phone";
 
 /**
  * A text with each place a searched word appears lit (R15Messages,

@@ -17,7 +17,7 @@ import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { DateField, TimeField } from "../ui/date-field";
 import { TextField } from "@repo/ui/phone/field";
 import { PickerPill } from "../ui/picker";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

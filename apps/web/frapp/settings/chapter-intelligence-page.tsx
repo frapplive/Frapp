@@ -7,7 +7,8 @@ import {
 } from "@repo/hooks/chapter-intelligence-settings";
 import { AI_SETTINGS_COPY } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
@@ -71,7 +72,7 @@ export function ChapterIntelligencePage() {
               title={row.label}
               meta={row.line}
               emphasis={row.muted ? "read" : "normal"}
-              className={row.nested ? "fr:pl-10" : undefined}
+              nested={row.nested}
               trailing={
                 <Switch
                   track="chapter-intelligence-page: row label"

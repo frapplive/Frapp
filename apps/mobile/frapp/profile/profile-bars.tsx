@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { color, radius, size, space, useNarrowPhone } from "@repo/theme/phone";
 import { NameCardBars } from "../ui/name-card-bars";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Skeleton, SkeletonWords } from "@repo/ui/phone/skeleton";
 
 /** Your numbers, on their way: the strip they stand in. */

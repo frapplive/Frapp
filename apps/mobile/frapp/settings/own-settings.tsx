@@ -11,7 +11,7 @@ import { PREVIEW_WORDS, SHELL_WORDS, SUGGESTION_WORDS } from "@repo/validation";
 import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { SettingsRow, settingsLinkPress } from "./settings-rows";

@@ -1,10 +1,9 @@
 import { type ComponentProps, useRef } from "react";
 import { View } from "react-native";
-import { color } from "@repo/theme/phone";
+
 import { PICKER_SEARCH_PAST, PickOne, type PickerOption } from "./picker";
 import { usePickerList } from "./picker-opens";
-import { Row } from "./row";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 
 type PickerRowProps<T extends string> = Pick<
   ComponentProps<typeof Row>,
@@ -37,9 +36,7 @@ export function PickerRow<T extends string>({
   track,
   disabled = false,
   shown,
-  trailing = shown === undefined ? (
-    <Symbol name="open" size="small" tint={color.textFaint} />
-  ) : undefined,
+  trailing = shown === undefined ? <RowArrow /> : undefined,
   ...row
 }: PickerRowProps<T>) {
   const box = useRef<View>(null);

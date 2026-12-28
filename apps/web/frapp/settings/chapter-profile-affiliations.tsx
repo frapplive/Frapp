@@ -38,7 +38,8 @@ import {
   OptionSearch,
 } from "../ui/picker";
 import { Popover } from "@repo/ui/web/popover";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";

@@ -15,15 +15,15 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { ConnectDriveDialog } from "../resources/drive-status";
 import { resourceAccessPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { DocumentTypesScreen } from "./document-types";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
@@ -86,12 +86,11 @@ function DocumentTypesRow() {
       size="base"
       setting="document-types"
       title={DOCUMENT_TYPES_WORDS.title}
-      meta={
+      value={
         query.data !== undefined
           ? DOCUMENT_TYPES_WORDS.count(types.length)
-          : undefined
+          : null
       }
-      trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
       onOpen={() =>
         open(settingsPageRoute({ id: "resources" }, { view: "document-types" }))
       }
@@ -111,8 +110,7 @@ function DriveRow({ value }: { value: string | null | undefined }) {
       size="base"
       setting="drive-folder"
       title={WORDS.title}
-      meta={value ?? undefined}
-      trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+      value={value ?? null}
       onOpen={() =>
         open(settingsPageRoute({ id: "resources" }, { view: "drive" }))
       }
@@ -196,9 +194,7 @@ export function DriveScreen() {
               size="base"
               title={WORDS.access}
               meta={WORDS.accessLine}
-              trailing={
-                <Symbol name="open" size="small" tint={color.textFaint} />
-              }
+              trailing={<RowArrow />}
               onOpen={() => open(resourceAccessPath(root.id))}
             />
           ) : null}

@@ -18,7 +18,8 @@ import { EmojiText } from "@repo/ui/web/emoji";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressSteps } from "@repo/ui/web/progress";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -123,9 +124,7 @@ function SetupLine({ row }: { row: SetupRow }) {
         row.done ? words.lineDone : words.lineNotDone,
         row.meta,
       ].join(", ")}
-      trailing={
-        <Symbol name="open" size="small" className="fr:text-text-faint" />
-      }
+      trailing={<RowArrow />}
       href={OPENS[row.key]}
     />
   );

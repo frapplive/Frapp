@@ -14,13 +14,12 @@ import {
 } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { RowValue } from "./notifications-page";
 
 /**
  * One view for a settings list of a chapter's kinds of thing (#7922): Event
@@ -107,12 +106,7 @@ export function TypesRow({
       setting={setting}
       title={title}
       onOpen={onOpen}
-      trailing={
-        <>
-          {count !== null ? <RowValue>{SHARED.count(count)}</RowValue> : null}
-          <Symbol name="open" size="small" className="fr:text-text-faint" />
-        </>
-      }
+      value={count !== null ? SHARED.count(count) : null}
     />
   );
 }
@@ -194,15 +188,7 @@ export function TypesListView<T extends ListedType>({
               title={type.name}
               meta={meta?.(type)}
               onOpen={canManage ? () => setEditing(type) : undefined}
-              trailing={
-                canManage ? (
-                  <Symbol
-                    name="open"
-                    size="small"
-                    className="fr:text-text-faint"
-                  />
-                ) : undefined
-              }
+              trailing={canManage ? <RowArrow /> : undefined}
             />
           ))}
         </Group>

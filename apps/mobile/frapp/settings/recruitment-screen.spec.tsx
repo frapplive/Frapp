@@ -231,7 +231,7 @@ import { RecruitmentScreen } from "@/frapp/settings/recruitment-screen";
 import { AboutMark } from "@repo/ui/phone/word-mark";
 import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Row } from "@/frapp/ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { SkeletonControl } from "@repo/ui/phone/skeleton";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { pressByLabel } from "@/test/press-by-label";

@@ -17,12 +17,12 @@ import { MeetingPicks, PressedMeeting } from "../ui/day-ticket";
 import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -155,13 +155,7 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
               track="new-minutes: no meeting"
               title={WORDS.noMeeting}
               onOpen={() => void write(NO_MEETING)}
-              trailing={
-                <Symbol
-                  name="open"
-                  size="regular"
-                  className="fr:text-text-faint"
-                />
-              }
+              trailing={<RowArrow />}
             />
           </Group>
         ) : null}

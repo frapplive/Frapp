@@ -27,15 +27,14 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
-import { RowValue } from "./notifications-page";
 
 /**
  * Your Frapp Intelligence page in the new Frapp (3F3, #7445; R15Settings):
@@ -193,11 +192,8 @@ function DeleteThreadsRow() {
       <Row
         size="compact"
         setting="delete-history"
-        title={
-          <span className="fr:text-bad">
-            {INTELLIGENCE_PAGE_WORDS.deleteHistory}
-          </span>
-        }
+        title={INTELLIGENCE_PAGE_WORDS.deleteHistory}
+        danger
         onOpen={remove.isPending ? undefined : () => setAsking(true)}
       />
       <Dialog
@@ -245,17 +241,10 @@ function ChapterSwitchesRow() {
           size="compact"
           title={INTELLIGENCE_PAGE_WORDS.chapterRow}
           href={href}
-          trailing={
-            <>
-              <RowValue>
-                {INTELLIGENCE_PAGE_WORDS.chapterValue(
-                  aiSwitchesInEffect(settings.data),
-                  AI_SWITCHES.length,
-                )}
-              </RowValue>
-              <Symbol name="open" size="small" className="fr:text-text-faint" />
-            </>
-          }
+          value={INTELLIGENCE_PAGE_WORDS.chapterValue(
+            aiSwitchesInEffect(settings.data),
+            AI_SWITCHES.length,
+          )}
         />
       </Group>
     </section>

@@ -121,7 +121,7 @@ function row(name: string) {
   return within(
     screen
       .getByText(name, { selector: "div, span" })
-      .closest("[class*='fr:min-h-row']")! as HTMLElement,
+      .closest(".ui-row-row")! as HTMLElement,
   );
 }
 

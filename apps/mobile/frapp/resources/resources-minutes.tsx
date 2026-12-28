@@ -22,7 +22,7 @@ import { minutesPath } from "../shell/places";
 import { space } from "@repo/theme/phone";
 import { MeetingStack } from "../ui/day-ticket";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";

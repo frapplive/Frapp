@@ -8,7 +8,7 @@ import { SearchField, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Picker } from "./picker";
-import { Row } from "./row";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Choice, Tabs, ViewSwitch } from "./segments";
 import { TimeField } from "./time-field";
@@ -55,7 +55,7 @@ describe("one inset inside a box", () => {
   it("a row's words start at it", () => {
     render(<Row title="Maya Kim" />);
     expect(leftInsets(screen.getByRole("listitem"))).toEqual([
-      "fr:px-control-inset",
+      "fr:pl-control-inset",
     ]);
   });
 });

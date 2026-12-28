@@ -73,7 +73,9 @@ import {
 } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PickerRow } from "@/frapp/ui/picker-row";
-import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "@/frapp/ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/phone/radio";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { screenText } from "@/test/screen-text";
@@ -461,26 +463,6 @@ describe("a row", () => {
     await draw(list(["Ben Carver", ...people]));
     expect(pressables("Message Jordan Ellis")).toHaveLength(1);
     expect(pressables("Message Cole Hartman")).toHaveLength(0);
-  });
-
-  it("rules its rows apart, with no line before the first", async () => {
-    await draw(
-      <Group>
-        <Row title="One" />
-        <Row title="Two" />
-        <Row title="Three" />
-      </Group>,
-    );
-    const list = tree!.root.findByProps({ accessibilityRole: "list" });
-    // Three rows and the two rules between them.
-    expect(list.findAllByType(Row)).toHaveLength(3);
-    expect(
-      list.findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          flatStyle(node.props.style).backgroundColor === color.line,
-      ),
-    ).toHaveLength(2);
   });
 });
 

@@ -27,7 +27,7 @@ import { useFieldControl } from "@repo/ui/phone/field-control";
 import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { usePickerList } from "./picker-opens";
-import { Group } from "./row";
+import { Group } from "@repo/ui/phone/group";
 import { SheetSearch } from "./sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Symbol } from "@repo/ui/phone/symbol";

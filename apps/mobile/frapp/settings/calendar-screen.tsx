@@ -6,9 +6,9 @@ import {
 } from "@repo/hooks";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color } from "@repo/theme/phone";
-import { Group, Row } from "../ui/row";
-import { Symbol } from "@repo/ui/phone/symbol";
+
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { EventTypesScreen } from "./event-types";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 
@@ -55,12 +55,11 @@ function EventTypesRow() {
         size="base"
         setting="event-types"
         title={EVENT_TYPES_WORDS.title}
-        meta={
+        value={
           query.data !== undefined
             ? EVENT_TYPES_WORDS.count(types.length)
-            : undefined
+            : null
         }
-        trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
         onOpen={() =>
           open(settingsPageRoute({ id: "calendar" }, { view: "event-types" }))
         }

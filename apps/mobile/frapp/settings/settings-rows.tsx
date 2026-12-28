@@ -4,7 +4,7 @@ import { SETTINGS_SEARCH_COPY, type SettingsLink } from "@repo/hooks";
 import { color } from "@repo/theme/phone";
 import { LEGAL_LINKS } from "@/lib/more/legal";
 import { SHELL_PATHS } from "../shell/places";
-import { Row } from "../ui/row";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 
@@ -42,11 +42,7 @@ export function SettingsRow({
       lit={lit}
       meta={meta}
       track={track}
-      trailing={
-        opens ? (
-          <Symbol name="open" size="small" tint={color.textFaint} />
-        ) : undefined
-      }
+      trailing={opens ? <RowArrow /> : undefined}
       {...press}
     />
   );

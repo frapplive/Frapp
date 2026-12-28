@@ -8,7 +8,8 @@ import {
 } from "@repo/validation";
 import { CutSection } from "../minutes/cut-section";
 import { Face } from "@repo/ui/phone/face";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 

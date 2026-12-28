@@ -21,7 +21,7 @@ import { DateField } from "../ui/date-field";
 import { Face } from "@repo/ui/phone/face";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Choice } from "../ui/segments";
 import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

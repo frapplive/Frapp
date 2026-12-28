@@ -22,7 +22,8 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { useInFront } from "@repo/ui/phone/in-front";
 import { ProgressSteps } from "@repo/ui/phone/progress";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
@@ -110,7 +111,7 @@ function SetupLine({ row }: { row: SetupRow }) {
         row.done ? words.lineDone : words.lineNotDone,
         row.meta,
       ].join(", ")}
-      trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+      trailing={<RowArrow />}
       onOpen={() => open(OPENS[row.key])}
     />
   );

@@ -1,0 +1,130 @@
+/* GENERATED from row.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-row-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-row-row {
+    flex-direction: row;
+    min-height: var(--fr-spacing-row);
+  }
+  .ui-row-row:where(.ui-row-row--size-large) {
+    min-height: var(--fr-spacing-row-large);
+  }
+  .ui-row-row:where(.ui-row-row--size-compact) {
+    min-height: var(--fr-spacing-row-compact);
+  }
+  .ui-row-row:where(.ui-row-row--stands-bare) {
+    border-radius: var(--fr-radius-control);
+    overflow: hidden;
+  }
+  .ui-row-row:where(.ui-row-row--stands-float) {
+    border-radius: var(--fr-radius-tile);
+  }
+  .ui-row-row:where(.ui-row-row--current-row) {
+    background-color: var(--fr-color-held);
+  }
+  @media (hover: hover) {
+    .ui-row-row:where(.ui-row-row--hover-row:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-row-row:where(.ui-row-row--press-row:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-row-row:where(.ui-row-row--open-row:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-row-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-row-title {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-row-title:where(.ui-row-title--by-touch) {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-row-title:where(.ui-row-title--emphasis-unread) {
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-row-title:where(.ui-row-title--emphasis-read) {
+    font-weight: var(--fr-font-weight-regular);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-row-title:where(.ui-row-title--danger-title) {
+    color: var(--fr-color-bad);
+  }
+  .ui-row-meta {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-row-meta {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-row-meta:where(.ui-row-meta--tone-warn) {
+    color: var(--fr-color-warn);
+  }
+  .ui-row-meta:where(.ui-row-meta--tone-bad) {
+    color: var(--fr-color-bad);
+  }
+  .ui-row-meta:where(.ui-row-meta--standing-meta) {
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-row-detail {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-row-detail {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-row-value {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-row-value {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-row-value:where(.ui-row-value--by-touch) {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+  }
+  .ui-row-arrow {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-row-arrow {
+    color: var(--fr-color-text-faint);
+  }
+}

@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { LOADING_WORDS } from "@repo/validation";
 import { size, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/phone/skeleton";
 

@@ -35,13 +35,13 @@ import { Button } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { Symbol } from "@repo/ui/web/symbol";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -243,13 +243,7 @@ export function InterestFormView({ item }: { item?: string }) {
                 title={question.title}
                 meta={questionSummary(question)}
                 onOpen={() => setStep(question.id)}
-                trailing={
-                  <Symbol
-                    name="open"
-                    size="small"
-                    className="fr:text-text-faint"
-                  />
-                }
+                trailing={<RowArrow />}
               />
             ))}
           </Group>

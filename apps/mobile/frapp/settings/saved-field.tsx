@@ -23,7 +23,7 @@ import { LockMark } from "@repo/ui/phone/word-mark";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
 import { PaperField } from "@repo/ui/phone/paper-field";
-import { Row, type RowSize } from "../ui/row";
+import { Row, type RowSize } from "@repo/ui/phone/row";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 

@@ -61,7 +61,7 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";

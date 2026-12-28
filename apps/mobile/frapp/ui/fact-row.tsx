@@ -9,7 +9,7 @@ import { Fact } from "@repo/ui/phone/fact";
 import { AboutMark } from "@repo/ui/phone/word-mark";
 import { HoverWord } from "@repo/ui/phone/hover-word";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { RowArrow } from "@repo/ui/phone/row";
 
 /**
  * A fact (`@repo/ui`'s `fact`) and what its press does, on your Profile or a
@@ -53,11 +53,7 @@ export function FactRow({
       is={value === null ? "missing" : link ? "link" : "known"}
       selectable={!onPress && !word}
       mark={mark ? <AboutMark word={mark.word} mark={mark.symbol} /> : null}
-      end={
-        opens ? (
-          <Symbol name="open" size="small" tint={color.textFaint} />
-        ) : null
-      }
+      end={opens ? <RowArrow /> : null}
       around={
         word && !onPress
           ? (drawn) => <HoverWord word={word}>{drawn}</HoverWord>

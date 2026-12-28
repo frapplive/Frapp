@@ -14,7 +14,7 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { Group } from "../../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { errorToast } from "../../ui/toast";
 import { KindTile, MenuRow } from "../resource-rows";

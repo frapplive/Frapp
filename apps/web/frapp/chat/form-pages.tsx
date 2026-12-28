@@ -43,7 +43,7 @@ import { Menu } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
-import { RadioGroup, RadioRow } from "../ui/row";
+import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice, ViewSwitch } from "../ui/segments";

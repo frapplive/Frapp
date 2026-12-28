@@ -23,7 +23,7 @@ import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Switch } from "@repo/ui/phone/switch";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { RowArrow } from "@repo/ui/phone/row";
 import { ShownWord } from "../ui/view-word";
 
 const SCOPES: readonly PickerOption<CalendarScope>[] = [
@@ -111,7 +111,7 @@ export function ShownMenu({
             ]}
           >
             <Text style={styles.words}>{CALENDAR_WORDS.goToTasks}</Text>
-            <Symbol name="open" size="small" tint={color.textMuted} />
+            <RowArrow />
           </Pressable>
         </ScrollView>
       </Popover>

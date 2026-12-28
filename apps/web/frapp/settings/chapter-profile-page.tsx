@@ -30,7 +30,8 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { PlateRow } from "../ui/plate";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -41,11 +42,10 @@ import {
   VocabularyView,
 } from "./chapter-profile-about";
 import { CouncilMatches } from "./council-matches";
-import { ConfigGate, Opens } from "./chapter-profile-field";
+import { ConfigGate } from "./chapter-profile-field";
 import { SavedOnPlate } from "./saved-field";
 import { BackgroundView, MarkView } from "./chapter-profile-look";
 import { ProfilePlate } from "./profile-plate";
-import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Chapter › Chapter profile: the chapter's own card
@@ -279,14 +279,8 @@ function Overview({
       key={view}
       size="compact"
       title={CHAPTER_PROFILE_VIEW_TITLES[view]}
-      trailingGives
       onOpen={() => onOpen(view)}
-      trailing={
-        <>
-          {value ? <RowValue>{value}</RowValue> : null}
-          <Opens />
-        </>
-      }
+      value={value}
     />
   );
   return (

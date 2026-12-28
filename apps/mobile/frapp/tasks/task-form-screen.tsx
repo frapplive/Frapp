@@ -62,7 +62,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { useFailureToast } from "../ui/failure-toast";
 import { SpokenTitle } from "../ui/header";
 import { PaperField } from "@repo/ui/phone/paper-field";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";

@@ -9,7 +9,7 @@ import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { copyText } from "../ui/copy";
 import { FactRow } from "../ui/fact-row";
 import { Menu, useMenu, type MenuEntry } from "@repo/ui/phone/menu";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 
 const go = (address: string) =>
   void Linking.openURL(address).catch(() => undefined);
@@ -108,7 +108,12 @@ function ContactRow({ fact }: { fact: MemberFact }) {
       track: "member-facts: copy label",
       icon: "copy",
       onSelect: () =>
-        copyText(value, MEMBER_CONTACT_COPY.copied, "Copy contact", copy.failed),
+        copyText(
+          value,
+          MEMBER_CONTACT_COPY.copied,
+          "Copy contact",
+          copy.failed,
+        ),
     },
   ];
   return (

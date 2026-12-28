@@ -48,7 +48,8 @@ import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Menu } from "@repo/ui/web/menu";
 import { Picker, PickerPill } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { LinkButton } from "@repo/ui/web/link-button";
 import {
   Skeleton,
@@ -223,7 +224,7 @@ export function DetailsPane({
                     />
                   }
                   title={LINKS_PANE_WORDS.links}
-                  trailing={<Opens />}
+                  trailing={<RowArrow />}
                   onOpen={links}
                 />
               ) : null}
@@ -245,7 +246,7 @@ export function DetailsPane({
                       <SkeletonWords size="meta" width="short" />
                     ) : undefined
                   }
-                  trailing={<Opens />}
+                  trailing={<RowArrow />}
                   href={channelReportsAddress(channelId)}
                 />
               ) : null}
@@ -404,10 +405,6 @@ export function DetailsPane({
 function channelReportsAddress(channelId: string): string {
   const page = settingsPagePath(settingsPageById("chapter-chat"));
   return `${page}?view=reports&item=${encodeURIComponent(channelId)}`;
-}
-
-function Opens() {
-  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }
 
 /**

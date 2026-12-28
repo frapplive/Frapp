@@ -30,7 +30,7 @@ import { PaperField } from "@repo/ui/phone/paper-field";
 import { Picker } from "../ui/picker";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";

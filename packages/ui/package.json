@@ -40,6 +40,7 @@
     "expo-haptics": "*",
     "expo-image": "*",
     "expo-router": "*",
+    "next": "*",
     "react-native": "*",
     "react-native-reanimated": "*",
     "react-native-safe-area-context": "*",
@@ -59,6 +60,9 @@
       "optional": true
     },
     "expo-router": {
+      "optional": true
+    },
+    "next": {
       "optional": true
     },
     "react-native": {

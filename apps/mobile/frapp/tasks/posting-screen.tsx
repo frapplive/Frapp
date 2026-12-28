@@ -24,7 +24,7 @@ import { HeaderMenu } from "../ui/header-menu";
 import { AtInset } from "@repo/ui/phone/edge";
 import { useInFront } from "@repo/ui/phone/in-front";
 import type { MenuEntry } from "@repo/ui/phone/menu";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";

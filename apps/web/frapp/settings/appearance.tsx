@@ -5,7 +5,7 @@ import { SHAPE_SET_ORDER } from "@repo/theme/tokens";
 import { DensityPicture } from "@repo/ui/web/density-picture";
 import { SHAPE_WORDS } from "@repo/validation";
 import { useShape } from "../shape";
-import { RadioGroup, RadioPicture } from "../ui/row";
+import { RadioGroup, RadioPicture } from "@repo/ui/web/radio";
 import { SectionHeader } from "@repo/ui/web/section-header";
 
 /**

@@ -16,7 +16,8 @@ import { Rating } from "@repo/ui/phone/rating";
 import { CircleButton } from "../ui/day-list";
 import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 
 /** What a person on the list can do, on a card or in a row. */

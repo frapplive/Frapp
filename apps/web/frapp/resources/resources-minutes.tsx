@@ -22,7 +22,7 @@ import { MEETING_NOTES_COPY, minutesEditorWebHref } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { MeetingStack } from "../ui/day-ticket";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";

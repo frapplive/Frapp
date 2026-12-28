@@ -32,7 +32,7 @@ import { tellAs } from "../ui/toast";
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField } from "./saved-field";
-import { GroupNote } from "../ui/row";
+import { GroupNote } from "@repo/ui/phone/group";
 
 /**
  * Chapter profile's About the chapter screens on the phone (3F4, #7446),

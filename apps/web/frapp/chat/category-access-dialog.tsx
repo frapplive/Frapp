@@ -8,7 +8,7 @@ import type { ChapterCategoryRow } from "@repo/hooks";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonControl, SkeletonLine } from "@repo/ui/web/skeleton";
 import { tellNoticeAs } from "../ui/toast";

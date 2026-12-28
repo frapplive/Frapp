@@ -38,7 +38,7 @@ import { space } from "@repo/theme/phone";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import { SmallPlate } from "../ui/plate";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

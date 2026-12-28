@@ -17,7 +17,7 @@ import { PickerList } from "../ui/picker";
 import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
+import { RowArrow } from "@repo/ui/web/row";
 import { ShownWord } from "../ui/view-word";
 
 const SCOPES = [
@@ -131,7 +131,7 @@ export function ShownMenu({
         <span className="fr:flex-1 fr:text-left">
           {CALENDAR_WORDS.goToTasks}
         </span>
-        <Symbol name="open" size="small" className="fr:text-text-muted" />
+        <RowArrow />
       </button>
     </Popover>
   );

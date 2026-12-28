@@ -98,7 +98,7 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 | Row and action menu          | `@repo/ui` `Menu`, `MoreMenu`, `ContextMenu`                      | `@repo/ui` `Menu`, `MoreMenu`, `LongPress`                       |
 | A pick from options          | `picker.tsx` `Picker`                                             | `picker.tsx` `Picker`, `PickerList`                              |
 | Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
-| Grouped list                 | `row.tsx` `Group`, `Row`; `@repo/ui` `SectionHeader`              | `row.tsx` `Group`, `Row`; `@repo/ui` `SectionHeader`             |
+| Grouped list                 | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`          | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`         |
 | Loading, error, a plain line | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                   | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                  |
 | Nothing here yet, nothing found | `@repo/ui` `EmptyPlace`, `NothingFound`                        | `@repo/ui` `EmptyPlace`, `NothingFound`                          |
 | A failed action              | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`    | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`   |

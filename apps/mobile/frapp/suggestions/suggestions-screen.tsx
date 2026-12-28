@@ -12,7 +12,7 @@ import { editSuggestionPath, suggestionScreenPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";

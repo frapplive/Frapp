@@ -12,7 +12,7 @@ import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "@repo/ui/phone/face";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "../ui/sheet";
 import { ViewWord } from "../ui/view-word";
 import { useOpenMember } from "../directory/use-open-member";
