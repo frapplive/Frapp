@@ -1,0 +1,107 @@
+/* GENERATED from month.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-month-head {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-month-head {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-2);
+  }
+  .ui-month-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-month-name {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex: 1 1 0%;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-month-week {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-month-week {
+    flex-direction: row;
+  }
+  .ui-month-weekday {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-month-weekday {
+    width: var(--fr-spacing-control);
+    height: var(--fr-spacing-control-small);
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-month-letter {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-month-letter {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text-faint);
+  }
+  .ui-month-day {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-month-day {
+    width: var(--fr-spacing-control);
+    height: var(--fr-spacing-control);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+    color: var(--fr-color-text);
+  }
+  .ui-month-day:where(.ui-month-day--is-outside) {
+    color: var(--fr-color-text-faint);
+  }
+  .ui-month-day:where(.ui-month-day--is-off) {
+    color: var(--fr-color-text-off);
+  }
+  .ui-month-day:where(.ui-month-day--is-picked) {
+    background-color: var(--fr-color-held);
+  }
+  .ui-month-day:where(.ui-month-day--is-today) {
+    background-color: var(--accent-primary, #ddb844);
+    color: var(--accent-on-primary, #292109);
+  }
+  @media (hover: hover) {
+    .ui-month-day:where(.ui-month-day--hover-plain:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-month-number {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-month-number {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+}

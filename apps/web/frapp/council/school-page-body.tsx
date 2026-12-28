@@ -26,7 +26,7 @@ import { useElementWidth } from "../ui/element-width";
 import { Face } from "@repo/ui/web/face";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
-import { ViewSwitch } from "../ui/segments";
+import { ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import {
   TABLE_BODY_CLASS,

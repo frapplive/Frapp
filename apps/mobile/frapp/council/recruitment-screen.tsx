@@ -23,7 +23,7 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { ActiveFilterChips } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/phone/active-filter-chips";
 import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
@@ -36,7 +36,7 @@ import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { CouncilNotice } from "./council-notice";
 import { useDrawnRows } from "./drawn-rows";
 import { CandidateRows, ChapterRows, Stats } from "./recruitment-rows";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { CouncilCompareSheet, SeasonSheet } from "./recruitment-sheets";
 
 /**

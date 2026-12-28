@@ -20,7 +20,7 @@ import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { tellAs } from "@repo/ui/phone/toast";
 import { SuggestionFormSheet } from "./suggestion-form-sheet";
 import { SuggestionRow } from "./suggestion-row";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { useSuggestionMenus } from "./use-suggestion-menus";
 
 const TELL_UPVOTE = tellAs("suggestions: upvote");

@@ -29,7 +29,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTasks } from "@repo/ui/web/skeleton";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { errorToast, tellNoticeAs, toast } from "@repo/ui/web/toast";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/web/view-word";
 import { CutSection } from "./cut-section";
 
 const copy = MINUTES_PAGE_COPY.tasks;

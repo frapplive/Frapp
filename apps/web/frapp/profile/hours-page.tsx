@@ -49,7 +49,7 @@ import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { errorToast, tellAs, toast } from "@repo/ui/web/toast";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/web/view-word";
 import { useLogHours } from "./log-hours-dialog";
 import { StudyList } from "./study-list";
 import { Symbol } from "@repo/ui/web/symbol";

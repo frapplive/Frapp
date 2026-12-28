@@ -152,6 +152,16 @@ describe("an option in a list", () => {
     expect(inkOf({ countTone: "warn" })).toBe(color.warn);
   });
 
+  it("shows at its end the symbol of what it opens", () => {
+    const said = { label: "Filter", end: "filter" } as const;
+    expect(draw(onWeb.OptionBody, said).findByType(WebSymbol).props.name).toBe(
+      "filter",
+    );
+    expect(
+      draw(onPhone.OptionBody, said).findByType(PhoneSymbol).props.name,
+    ).toBe("filter");
+  });
+
   it("keeps its check's room until it has one", () => {
     const parts = (checked: boolean) => {
       const said = { label: "Actives", count: 42, keepsRoom: true, checked };

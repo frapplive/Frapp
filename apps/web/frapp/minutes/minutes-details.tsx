@@ -13,12 +13,12 @@ import {
   STANDARDS_MEETING_NOTE,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Choice } from "../ui/segments";
-import { TimeField } from "../ui/time-field";
+import { Choice } from "@repo/ui/web/segments";
+import { TimeField } from "@repo/ui/web/time-field";
 import { tellAs } from "@repo/ui/web/toast";
 
 const WORDS = MINUTES_READ_COPY.details;

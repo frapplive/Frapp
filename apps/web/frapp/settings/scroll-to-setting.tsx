@@ -4,7 +4,7 @@ import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { consumeAddressParam } from "@/lib/address/address";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 
 /**
  * Scrolls a Settings page to the row its address names (`?setting=`), where a

@@ -34,12 +34,12 @@ import {
 } from "../tasks/task-form";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
-import { DateField } from "../ui/date-field";
-import { TimeField } from "../ui/time-field";
+import { DateField } from "@repo/ui/web/date-field";
+import { TimeField } from "@repo/ui/web/time-field";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskFace } from "../ui/task-card";
 import { ActionItemWhoChip } from "./action-item-who";
@@ -290,7 +290,6 @@ function KindSwitch({ card }: { card: Card }) {
         { value: "task", label: KIND.task },
         { value: "event", label: KIND.event, disabled: !card.canEvent },
       ]}
-      className="fr:shrink-0"
     />
   );
   return card.canEvent ? (

@@ -45,8 +45,8 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "a choice made by its picture, far bigger than a finger",
   },
   {
-    file: "date-field.tsx",
-    marker: "DAY_CLASS",
+    file: "month.web.tsx",
+    marker: "dayClass",
     why: "a day in the month grid sits 36 from the next, edge to edge: a 44 box would take the neighbour's press; the whole cell is the target",
   },
   {

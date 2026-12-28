@@ -66,7 +66,7 @@ vi.mock("../shell/read-only-row", () => ({
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false, chatOnly: false }),
 }));
-vi.mock("../ui/scroll-within", () => ({ scrollWithin: () => {} }));
+vi.mock("@repo/ui/web/scroll-within", () => ({ scrollWithin: () => {} }));
 // Tasks: the real sections, over 60 seeded reads, for an officer.
 vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
   const real =

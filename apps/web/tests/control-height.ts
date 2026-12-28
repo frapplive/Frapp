@@ -5,6 +5,7 @@ const OPENS_AT = {
   "ui-field-line": "control-large",
   "ui-field-search": "control-large",
   "ui-picker-pill-pill": "control-small",
+  "ui-segments-track": "control",
 } as const;
 const SIZES = {
   chip: "chip",

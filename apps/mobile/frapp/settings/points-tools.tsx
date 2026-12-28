@@ -41,7 +41,7 @@ import { Picker } from "@repo/ui/phone/picker";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/phone/segments";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";

@@ -405,7 +405,7 @@ describe("for someone who doesn't manage study hours", () => {
 describe("who owes hours", () => {
   it("splits the week into Short, furthest off first, and Done, each counted", () => {
     render(<StudyHoursView />);
-    expect(screen.getByRole("tab", { name: /^Assigned\s*3$/ })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Assigned, 3" })).toHaveAttribute(
       "aria-selected",
       "true",
     );

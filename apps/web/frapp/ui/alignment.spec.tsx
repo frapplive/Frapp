@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 import { Button } from "@repo/ui/web/button";
 import { controlHeightToken } from "@/tests/control-height";
 import type { ControlSize } from "@repo/ui/control-size";
-import { DateField } from "./date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { SearchField, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Picker } from "@repo/ui/web/picker";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { Choice, Tabs, ViewSwitch } from "./segments";
-import { TimeField } from "./time-field";
+import { Choice, Tabs, ViewSwitch } from "@repo/ui/web/segments";
+import { TimeField } from "@repo/ui/web/time-field";
 
 /**
  * One left edge, one inset inside a box, and one height per size (Paul,
@@ -47,7 +47,7 @@ describe("one inset inside a box", () => {
 });
 
 describe("one height per size", () => {
-  it("tabs across a page are a base switch too: the list carries the height its tabs fill", () => {
+  it("tabs across a page are a base switch too: the list is a base control tall", () => {
     render(
       <Tabs
         label="Maya Kim"
@@ -59,15 +59,10 @@ describe("one height per size", () => {
         ]}
       />,
     );
-    expect(classes(screen.getByRole("tablist"))).toContain("fr:h-control");
-    for (const tab of screen.getAllByRole("tab")) {
-      expect(classes(tab).filter((name) => name.startsWith("fr:h-"))).toEqual([
-        "fr:h-full",
-      ]);
-    }
+    expect(heightToken(screen.getByRole("tablist"))).toEqual(["control"]);
   });
 
-  it("a switch's track is as tall as the button of its size, and its segments fill it", () => {
+  it("a switch's track is as tall as the button of its size", () => {
     render(
       <>
         <Button label="Save" />
@@ -90,21 +85,13 @@ describe("one height per size", () => {
     expect(heightToken(screen.getByRole("button", { name: "Save" }))).toEqual([
       "control",
     ]);
-    expect(classes(screen.getByRole("tablist"))).toContain("fr:h-control");
+    expect(heightToken(screen.getByRole("tablist"))).toEqual(["control"]);
     expect(heightToken(screen.getByRole("button", { name: "Cancel" }))).toEqual(
       ["control-small"],
     );
-    expect(classes(screen.getByRole("radiogroup"))).toContain(
-      "fr:h-control-small",
-    );
-    for (const segment of [
-      ...screen.getAllByRole("tab"),
-      ...screen.getAllByRole("radio"),
-    ]) {
-      expect(
-        classes(segment).filter((name) => name.startsWith("fr:h-")),
-      ).toEqual(["fr:h-full"]);
-    }
+    expect(heightToken(screen.getByRole("radiogroup"))).toEqual([
+      "control-small",
+    ]);
   });
 });
 

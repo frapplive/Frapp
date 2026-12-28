@@ -76,3 +76,10 @@ vi.mock("expo-glass-effect", () => ({
 
 // A picture is an element of its name, as on the phone's own suite.
 vi.mock("expo-image", () => ({ Image: "ExpoImage" }));
+
+// The phone's own calendar and clock: an element of its name, and Android's
+// dialog as a spy.
+vi.mock("@react-native-community/datetimepicker", () => ({
+  default: "DateTimePicker",
+  DateTimePickerAndroid: { open: vi.fn() },
+}));

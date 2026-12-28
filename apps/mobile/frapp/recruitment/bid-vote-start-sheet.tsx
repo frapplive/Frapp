@@ -25,7 +25,7 @@ import { Face } from "@repo/ui/phone/face";
 import { Group } from "@repo/ui/phone/group";
 import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
 import { Row } from "@repo/ui/phone/row";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/phone/segments";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "@repo/ui/phone/toast";

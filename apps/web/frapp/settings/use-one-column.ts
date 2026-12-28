@@ -13,7 +13,7 @@ import {
   pushAddressHref,
 } from "@/lib/address/address";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 
 /** The list's own address in each group, where no page is picked. */
 const LISTS: Readonly<Record<SettingsArea, string>> = {

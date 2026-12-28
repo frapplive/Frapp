@@ -25,10 +25,8 @@ import { useKeptView } from "@repo/hooks/kept-view";
 import { ClassCard } from "@repo/ui/web/class-card";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../../shell/pages";
 import { ReadOnlyRow } from "../../shell/read-only-row";
-import {
-  ActiveFilterChips,
-  FilterRowsBody,
-} from "../../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
+import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Button } from "@repo/ui/web/button";
 import { ClassGrid } from "../../ui/class-card";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";

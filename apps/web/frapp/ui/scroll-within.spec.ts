@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { scrollWithin } from "./scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 
 /**
  * A jump scrolls only its own list, never the window frame or panes around

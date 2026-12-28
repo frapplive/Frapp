@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BulletBox } from "../ui/bullet-box";
 import { Button } from "@repo/ui/web/button";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { DayAndTime } from "../ui/day-and-time";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/web/field";
@@ -12,7 +12,7 @@ import { TypeRow } from "../ui/type-row";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { MultiPicker, Picker } from "@repo/ui/web/picker";
-import { TimeField } from "../ui/time-field";
+import { TimeField } from "@repo/ui/web/time-field";
 import type { GallerySection } from "./gallery-sections";
 import { Sample, Samples } from "./gallery-kit";
 

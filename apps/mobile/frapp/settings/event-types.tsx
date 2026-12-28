@@ -11,7 +11,7 @@ import { Field } from "@repo/ui/phone/field";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/phone/segments";
 import { Switch } from "@repo/ui/phone/switch";
 import { TypesListScreen, type UseTypeForm } from "./types-list";
 

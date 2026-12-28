@@ -57,13 +57,14 @@ import {
   useSettleHere,
 } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
+import { FilterRowsBody } from "@repo/ui/web/filters";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { SearchField } from "@repo/ui/web/field";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Pane, PaneBody } from "../ui/pane";
-import { ViewSwitch } from "../ui/segments";
+import { ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { BidVotePage } from "./bid-vote-page";

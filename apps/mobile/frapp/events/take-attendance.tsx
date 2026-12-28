@@ -35,8 +35,8 @@ import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Choice } from "../ui/segments";
-import { ViewWord, ViewWordComing } from "../ui/view-word";
+import { Choice } from "@repo/ui/phone/segments";
+import { ViewWord, ViewWordComing } from "@repo/ui/phone/view-word";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import {

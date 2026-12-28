@@ -54,7 +54,7 @@ import { Field, TextField } from "@repo/ui/phone/field";
 import { MoreMenu } from "@repo/ui/phone/menu";
 import { Picker } from "@repo/ui/phone/picker";
 import { useAccent } from "@repo/ui/phone/around";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/phone/segments";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { TaskFace } from "../ui/task-card";
 import { useAskCardForms } from "./ask-card-forms";

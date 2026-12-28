@@ -28,7 +28,8 @@ import {
 } from "@repo/validation";
 import { REMIND_TIMES, SEND_LATER_TIMES } from "@/frapp/chat/when-times";
 import type { Box } from "@repo/ui/phone/popover";
-import { DateField, TimeField } from "@/frapp/ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
+import { TimeField } from "@repo/ui/phone/time-field";
 import { FrappUi } from "@/frapp/ui/provider";
 import {
   whenEntries,

@@ -46,7 +46,7 @@ if (typeof window !== "undefined") {
   if (!Element.prototype.scrollIntoView) {
     Element.prototype.scrollIntoView = function scrollIntoView() {};
   }
-  // The new tree scrolls a row within its own list (frapp/ui/scroll-within).
+  // The new tree scrolls a row within its own list (@repo/ui/web/scroll-within).
   if (!Element.prototype.scrollTo) {
     Element.prototype.scrollTo = function scrollTo() {};
   }

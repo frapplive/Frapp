@@ -124,10 +124,10 @@ describe("Attendance marking in People on web", () => {
     expect(screen.getByText("1 here · 1 late · 5 not marked")).toBeTruthy();
     const filter = screen.getByRole("radiogroup", { name: "Who to show" });
     expect(
-      within(filter).getByRole("radio", { name: /^Everyone\s*7$/ }),
+      within(filter).getByRole("radio", { name: "Everyone, 7" }),
     ).toBeTruthy();
     expect(
-      within(filter).getByRole("radio", { name: /^Unmarked\s*5$/ }),
+      within(filter).getByRole("radio", { name: "Unmarked, 5" }),
     ).toBeTruthy();
     expect(
       screen.getByText("Asked to be excused · Away for a family event"),
@@ -169,7 +169,7 @@ describe("Attendance marking in People on web", () => {
     render(<AttendanceMarking eventId="e1" />);
     expect(screen.queryByText("Marcus Hale")).toBeNull();
     expect(screen.getByText("Owen Park")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: /^Everyone\s*7$/ }));
+    await user.click(screen.getByRole("radio", { name: "Everyone, 7" }));
     expect(state.setFilter).toHaveBeenCalledWith("everyone");
   });
 
@@ -476,7 +476,7 @@ describe("Attendance marking at a study event", () => {
     state.page = study();
     const { rerender } = render(<AttendanceMarking eventId="e1" />);
     expect(screen.queryByText(/not marked|unmarked/i)).toBeNull();
-    await userEvent.click(screen.getByRole("radio", { name: /^Here\s*1$/ }));
+    await userEvent.click(screen.getByRole("radio", { name: "Here, 1" }));
     expect(state.setFilter).toHaveBeenCalledWith("here");
     state.page = study(null, { filter: "here", shown: [] });
     rerender(<AttendanceMarking eventId="e1" />);

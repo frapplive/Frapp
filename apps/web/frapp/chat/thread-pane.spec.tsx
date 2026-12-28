@@ -41,7 +41,7 @@ import {
   moreLabel,
   EMPTY_PLACES,
 } from "@repo/validation";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { Composer } from "./composer";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
@@ -56,7 +56,7 @@ import { emojiSources, notoPath } from "@/tests/emoji";
  */
 const thread = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 // jsdom lays nothing out: a link's reply is scrolled to with this.
-vi.mock("../ui/scroll-within", () => ({ scrollWithin: vi.fn() }));
+vi.mock("@repo/ui/web/scroll-within", () => ({ scrollWithin: vi.fn() }));
 vi.mock("@/lib/chat/use-message-thread", () => ({
   useMessageThread: () => thread.current,
 }));

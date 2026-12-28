@@ -24,7 +24,7 @@ import {
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { AddMore } from "../ui/add-more";
 import { BulletBox } from "../ui/bullet-box";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { growField } from "@repo/ui/web/grow-field";
 import { IconButton } from "@repo/ui/web/icon-button";

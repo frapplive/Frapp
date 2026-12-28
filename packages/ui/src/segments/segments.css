@@ -1,0 +1,120 @@
+/* GENERATED from segments.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-segments-track {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-segments-track {
+    max-width: 100%;
+    height: var(--fr-spacing-control);
+    flex-direction: row;
+    padding-block: var(--fr-spacing-0_5);
+    padding-left: var(--fr-spacing-0_5);
+    padding-right: var(--fr-spacing-0_5);
+    border-radius: var(--fr-radius-button);
+    background-color: var(--fr-color-fill-control);
+  }
+  .ui-segments-track:where(.ui-segments-track--size-small) {
+    height: var(--fr-spacing-control-small);
+  }
+  .ui-segments-track:where(.ui-segments-track--size-large) {
+    height: var(--fr-spacing-control-large);
+  }
+  .ui-segments-segment {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-segments-segment {
+    flex-shrink: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-button);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-segments-segment:where(.ui-segments-segment--held-plain) {
+    background-color: var(--fr-color-fill-thumb);
+    color: var(--fr-color-text);
+  }
+  .ui-segments-segment:where(.ui-segments-segment--held-ok) {
+    background-color: var(--fr-color-ok-wash);
+    color: var(--fr-color-ok);
+  }
+  .ui-segments-segment:where(.ui-segments-segment--held-warn) {
+    background-color: var(--fr-color-warn-wash);
+    color: var(--fr-color-warn);
+  }
+  .ui-segments-segment:where(.ui-segments-segment--off-off) {
+    color: var(--fr-color-text-off);
+  }
+  @media (hover: hover) {
+    .ui-segments-segment:where(.ui-segments-segment--hover-rest:hover:not(:disabled, [aria-disabled="true"])) {
+      color: var(--fr-color-text);
+    }
+  }
+  .ui-segments-segment:where(.ui-segments-segment--press-rest:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-segments-pad {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-segments-pad {
+    width: var(--fr-spacing-2);
+    flex-shrink: 1;
+  }
+  .ui-segments-pad:where(.ui-segments-pad--size-small) {
+    width: var(--fr-spacing-1_5);
+  }
+  .ui-segments-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-segments-words {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    max-width: 100%;
+  }
+  .ui-segments-words:where(.ui-segments-words--size-small) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-segments-count {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-segments-count {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    padding-left: var(--fr-spacing-1_5);
+  }
+  .ui-segments-count:where(.ui-segments-count--size-small) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-segments-count:where(.ui-segments-count--waits-waits) {
+    color: var(--fr-color-warn);
+  }
+}

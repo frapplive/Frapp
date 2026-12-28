@@ -40,6 +40,7 @@
 @import "./link-button/link-button.css";
 @import "./locked/locked.css";
 @import "./menu-row/menu-row.css";
+@import "./month/month.css";
 @import "./name-card/name-card.css";
 @import "./note/note.css";
 @import "./now/now.css";
@@ -56,6 +57,7 @@
 @import "./row/row.css";
 @import "./scan-code/scan-code.css";
 @import "./section-header/section-header.css";
+@import "./segments/segments.css";
 @import "./skeleton/skeleton.css";
 @import "./spinner/spinner.css";
 @import "./status/status.css";
@@ -71,5 +73,6 @@
 @import "./turn/turn.css";
 @import "./unread/unread.css";
 @import "./unsaved-guard/unsaved-guard.css";
+@import "./view-word/view-word.css";
 @import "./wall/wall.css";
 @import "./word-mark/word-mark.css";

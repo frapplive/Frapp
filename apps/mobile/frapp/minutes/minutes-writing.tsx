@@ -23,7 +23,7 @@ import { WrittenTask } from "@repo/ui/phone/task-card";
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { AddMore } from "../ui/add-more";
 import { BulletBox } from "../ui/bullet-box";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Field, TextArea, TextField } from "@repo/ui/phone/field";
 import { MoreMenu } from "@repo/ui/phone/menu";

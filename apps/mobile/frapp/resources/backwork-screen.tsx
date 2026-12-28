@@ -28,7 +28,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { backworkPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
-import { ActiveFilterChips } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/phone/active-filter-chips";
 import type { BarSearch } from "@repo/ui/phone/bar-middle";
 import { ClassGrid, PressedClassCard } from "../ui/class-card";
 import { AtInset } from "@repo/ui/phone/edge";
@@ -42,7 +42,7 @@ import {
   SkeletonClassCards,
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { TICKET_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
 import { BackworkFailed } from "./backwork-failed";
 import { BackworkRows, useBackworkMenu } from "./backwork-rows";

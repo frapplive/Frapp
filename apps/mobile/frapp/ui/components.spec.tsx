@@ -54,7 +54,8 @@ import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { Popover } from "@repo/ui/phone/popover";
-import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
+import { formatTimeLabel, TimeField } from "@repo/ui/phone/time-field";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
@@ -74,8 +75,8 @@ import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { screenText } from "@/test/screen-text";
-import { Choice } from "@/frapp/ui/segments";
-import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
+import { Choice } from "@repo/ui/phone/segments";
+import { ViewSections, ViewWord } from "@repo/ui/phone/view-word";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -574,6 +575,8 @@ describe("the segment", () => {
     // The one time the word takes the chapter's color.
     expect(inkOf(says)).toBe(accent.text);
     act(() => pressable("Calendar views, Schedule, 2 filters").props.onPress());
+    // The row says how many are on by itself, too.
+    expect(texts()).toContain("2");
     act(() => pressable("Filter, 2 on").props.onPress());
     expect(texts()).toEqual(expect.arrayContaining(["role", "status"]));
     expect(texts()).not.toContain("Month");

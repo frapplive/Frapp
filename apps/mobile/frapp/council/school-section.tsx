@@ -54,7 +54,7 @@ import {
 } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "@repo/ui/phone/toast";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { Stats } from "./recruitment-rows";
 
 /**

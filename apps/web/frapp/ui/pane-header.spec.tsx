@@ -15,7 +15,7 @@ import { HoverWords } from "@repo/ui/web/hover-word";
 import { Pane, PaneBody } from "./pane";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";
-import { ViewSwitch } from "./segments";
+import { ViewSwitch } from "@repo/ui/web/segments";
 
 /** The width the header is measured at; `null` is jsdom's, unmeasured. */
 const width = vi.hoisted(() => ({ current: null as number | null }));

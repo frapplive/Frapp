@@ -21,7 +21,7 @@ import {
   CALENDAR_POSTING_PARAM,
   CALENDAR_TASKS_VIEW,
 } from "../tasks/task-paths";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { isTextEntry } from "@repo/ui/web/text-entry";
 import { besideTheList, useCalendarMoves } from "./calendar-moves";
 

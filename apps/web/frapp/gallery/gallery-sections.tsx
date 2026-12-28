@@ -124,7 +124,8 @@ import {
   MenuRowBody,
 } from "@repo/ui/web/menu-row";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
+import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/web/radio";
@@ -133,7 +134,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
-import { Choice, Tabs, ViewSwitch } from "../ui/segments";
+import { Choice, Tabs, ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { ErrorCard } from "@repo/ui/web/error-card";
