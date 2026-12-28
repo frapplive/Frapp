@@ -17,11 +17,10 @@ import { useGiveRole, useUpdateMemberRoles } from "./use-members";
 import type { Tell } from "./use-failure-line";
 
 /**
- * A member's roles as one list that both gives and takes (#7898, row 1), as
- * today's member sheet sets them (`member-assignments.tsx`, phone
- * `member-roles-sheet.tsx`): every role the viewer may give, ticked when the
- * member holds it, and the roles the member holds, with a lock on each one
- * the viewer can't take away. Web's Roles dialog
+ * A member's roles as one list that both gives and takes (#7898, row 1):
+ * every role the viewer may give, ticked when the member holds it, and the
+ * roles the member holds, with a lock on each one the viewer can't take
+ * away. Web's Roles dialog
  * (`apps/web/frapp/directory/member-roles.tsx`) and the phone's sheet
  * (`apps/mobile/frapp/directory/member-roles-sheet.tsx`) both draw it.
  *

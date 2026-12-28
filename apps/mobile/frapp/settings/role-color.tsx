@@ -70,13 +70,7 @@ export function RoleColorPicker({
           <Group>
             <Row
               size="compact"
-              lead={
-                <Symbol
-                  name="unavailable"
-                  size="small"
-                  tint={color.textMuted}
-                />
-              }
+              lead={<Symbol name="block" size="small" tint={color.textMuted} />}
               title={ROLE_COLOR_PICKER_COPY.none}
               current={shown === null}
               onOpen={() => pick(null)}

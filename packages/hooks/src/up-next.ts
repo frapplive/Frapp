@@ -14,13 +14,13 @@ import {
 import { records } from "./narrow";
 
 /**
- * The viewer's next event (Up next over the channel list, `now-or-next.ts`)
- * and nearest owed task.
+ * The viewer's next event (Up next over the channel list, `now-or-next.ts`),
+ * and the words for a day and a due date.
  */
 
 /**
- * Minimal shapes. `GET /v1/tasks` has no response schema; `GET /v1/events`
- * has had one since #4867, and moving this onto it is #4952.
+ * A minimal shape. `GET /v1/events` has a response schema, and moving this
+ * onto it is #4952.
  */
 export interface UpNextEvent extends EventTimingFields {
   id: string;
@@ -30,18 +30,10 @@ export interface UpNextEvent extends EventTimingFields {
   event_type_id: string | null;
 }
 
-export interface UpNextTask {
-  id: string;
-  title: string;
-  due_date: string;
-  status: string;
-}
-
 /**
  * A non-empty string, or `null`. Length-checked, not trimmed like
- * `./narrow`'s `str()`: a whitespace-only event name or task title
- * the API accepted still shows here rather than the strip skipping to the
- * next one (#2100 kept that rather than change what the strip shows).
+ * `./narrow`'s `str()`: a whitespace-only event name the API accepted still
+ * shows rather than being skipped for the next one (#2100).
  */
 function str(row: Record<string, unknown>, key: string): string | null {
   const raw = row[key];
@@ -88,59 +80,11 @@ export function selectNextEvent(
 }
 
 /**
- * Nearest task still owed. `COMPLETED` is excluded; `OVERDUE` deliberately is
- * not — an overdue task is the most urgent thing the strip can say.
- *
- * Sort keys go through {@link parseInstantOrBareLocalNoon}, the same parse as
- * {@link formatDueDate}. `new Date("YYYY-MM-DD")` is UTC
- * midnight; mixing that with the noon parse would pick a different "nearest"
- * task if a chat card ever handed a full timestamp beside a bare due date.
- */
-/**
- * `viewerUserId` is required, not optional, because `GET /v1/tasks` widens for
- * an admin — `TaskReadService.list` reads the whole chapter for `tasks:manage` and
- * pins everyone else to `assigneeId: userId` — and this strip is drawn as the viewer's
- * one glanceable "what's next". Unfiltered, a `tasks:manage` officer saw
- * whichever member's task fell due soonest, in destructive red, occupying the
- * single slot their own task should hold; tapping it landed on a board that is
- * assignee-filtered, so the task was not there. the phone's `lib/tasks/board.ts` already
- * applies this rule (`assignee_id !== viewerUserId` → skip) and `useTasks`'s own
- * docblock states it: "A surface drawn as a personal board therefore has to
- * filter by assignee itself." A `null` id yields no task rather than an
- * unfiltered one.
- */
-export function selectNextTask(
-  tasks: unknown,
-  viewerUserId: string | null,
-): UpNextTask | null {
-  if (!viewerUserId) return null;
-  const open = records(tasks)
-    .filter((row) => str(row, "assignee_id") === viewerUserId)
-    .map((row) => {
-      const id = str(row, "id");
-      const title = str(row, "title");
-      const dueDate = str(row, "due_at") ?? str(row, "due_date");
-      const status = str(row, "status") ?? "TODO";
-      if (!id || !title || !dueDate) return null;
-      if (status === "COMPLETED") return null;
-      const parsed = parseInstantOrBareLocalNoon(dueDate);
-      if (!parsed) return null;
-      const at = parsed.getTime();
-      return { at, task: { id, title, due_date: dueDate, status } };
-    })
-    .filter((entry): entry is { at: number; task: UpNextTask } => !!entry);
-
-  open.sort((a, b) => a.at - b.at);
-  return open[0]?.task ?? null;
-}
-
-/**
  * The day in words, never abbreviated (owner, 2026-11-07): "Today",
  * "Tomorrow", a weekday inside the coming week ("Sunday"), else the full date
  * ("November 14", or "January 5, 2027" outside this year). `@repo/formatting`'s
- * `formatDayHeading`, which the Events
- * tab heads its days with, so the strip and the list say a day the same way.
- * Exported for the strip's due line too.
+ * `formatDayHeading`, which the calendar heads its days with, so both say a
+ * day the same way.
  */
 export function formatDayWord(at: Date, now: Date): string {
   return formatDayHeading(at, now) ?? "";

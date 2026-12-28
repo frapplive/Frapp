@@ -1055,12 +1055,20 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   // (`interest-form.controller.ts`).
   {
     id: "interest-form",
-    label: "Interest form",
+    label: "Sign-up form",
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment", view: "interest-form" },
     newSettingsOnly: true,
-    keywords: ["sign up form", "signup", "form", "join code", "code", "qr"],
+    keywords: [
+      "interest form",
+      "sign up form",
+      "signup",
+      "form",
+      "join code",
+      "code",
+      "qr",
+    ],
     requires: RUSH_MANAGE,
     module: "rush",
     web: { page: "rush" },

@@ -101,7 +101,7 @@ export const RECRUITMENT_WORDS = {
     card: "the card channel",
   },
   /** The form's own words past today's copy. */
-  replaceTitle: "Replace the interest form?",
+  replaceTitle: "Replace the sign-up form?",
   removeCode: "Remove code",
   /** Asked before a code goes (#7900): a removal used to run at once. */
   removeCodeTitle: (name: string) => `Remove ${name}?`,

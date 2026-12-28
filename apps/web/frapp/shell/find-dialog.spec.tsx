@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
+import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const announcements = { id: "ch1", name: "announcements", type: "text" };
@@ -172,6 +173,14 @@ describe("the search dialog", () => {
     state.kind = "chapter";
     state.filesEnabled = [];
     state.searchData = undefined;
+  });
+
+  it("dims the page behind it as every dialog does", () => {
+    draw();
+    const scrim = document.querySelector(
+      '[data-state="open"]:not([role="dialog"])',
+    );
+    expect(scrim).toHaveClass(...SCRIM_CLASS.split(" "));
   });
 
   it("never reads files for a space without Resources, such as a council's", async () => {

@@ -217,7 +217,11 @@ function FormFillScreen({
               accessibilityLiveRegion="polite"
               style={styles.note}
             >
-              <Symbol name="problem" size="small" tint={color.bad} />
+              <Symbol
+                name={fill.read === "offline" ? "cloudOff" : "problem"}
+                size="small"
+                tint={color.bad}
+              />
               <Text style={styles.noteLine}>{fill.note}</Text>
             </View>
           ) : null}

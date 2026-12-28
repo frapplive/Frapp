@@ -81,12 +81,10 @@ import { cn } from "@/lib/utils";
  * So the 404 takes `--primary` and the 500 takes `--gold-house`. A 404 is not a
  * failure of ours — the link is wrong — so it is ordinary product chrome and
  * retints like the rest. A 500 is an error surface and holds still. Both render
- * the board's pixel today either way, because `useChapterTheme()` mounts inside
- * `DashboardShell` and neither of these routes renders under it, so `--primary`
- * is the baked seed here. That coincidence is exactly why this is a `tone` prop
- * and not a comment: it would stop being true the moment anything hoisted the
- * accent hook, and then the 500 would paint its label in a red-seeded chapter's
- * brand red next to a failure message.
+ * the board's pixel today either way: nothing over these routes sets a chapter's
+ * accent, so `--primary` is the baked seed here. This is a `tone` prop because
+ * that would stop being true the moment something did, and then the 500 would
+ * paint its label in a red-seeded chapter's red next to a failure message.
  *
  * The crest itself is outside all of this. It is a raster, so it cannot retint
  * under either tone.

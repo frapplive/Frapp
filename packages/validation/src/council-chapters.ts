@@ -14,8 +14,6 @@ export const SCHOOL_LINK_STATUSES = [
   "declined",
   "ended",
 ] as const;
-export type SchoolLinkStatus = (typeof SCHOOL_LINK_STATUSES)[number];
-
 /** A chapter's council link (`council_chapters.status`). */
 export const COUNCIL_LINK_STATUSES = [
   "proposed",
@@ -304,7 +302,11 @@ export const COUNCIL_REQUEST_WORDS = {
 /** A chapter asking to join, once the officer's school email is confirmed (#8916). */
 export const COUNCIL_ASK_WORDS = {
   title: (council: string) => `Ask to join ${council}?`,
-  /** What the officer agrees to: the ask carries the address they confirmed. */
+  /**
+   * What the officer agrees to: the ask carries the address they confirmed.
+   * Only the owner changes these words, so they still say "interest form"
+   * where the apps say "sign-up form".
+   */
   sees: (recruits: boolean) =>
     recruits
       ? "The council will see your school email. Once you join, it sees your officers' names and emails, and everyone on your interest form."
@@ -315,8 +317,8 @@ export const COUNCIL_ASK_WORDS = {
 
 /**
  * A council's invite in the chapter's Needs you, and the question it opens
- * (#8875). `sees` is what the officer agrees to; one that doesn't recruit
- * sees only the officers (#8921).
+ * (#8875). `sees` is what the officer agrees to, so only the owner changes
+ * its words; one that doesn't recruit sees only the officers (#8921).
  */
 export const COUNCIL_INVITE_WORDS = {
   row: "Council invite",

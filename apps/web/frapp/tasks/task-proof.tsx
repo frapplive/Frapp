@@ -20,6 +20,7 @@ import { Button } from "@repo/ui/web/button";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { errorToast, clearFailure } from "@repo/ui/web/toast";
 import { TASK_PHOTO_ATTRIBUTE, TaskPhotoViewer } from "./task-photo-viewer";
@@ -141,10 +142,11 @@ export function HandedIn({
     <SaidCard title={handedIn.line} quote={handedIn.note} holds="more">
       {handedIn.link?.opens ? (
         <a
+          {...pressAttributes("task-proof: open link")}
           href={handedIn.link.opens}
           target="_blank"
           rel="noreferrer"
-          className="fr:text-label fr:font-semibold fr:text-accent-text"
+          className={`fr:text-label fr:font-semibold fr:text-accent-text ${FOCUS_CLASS}`}
         >
           {handedIn.link.text}
         </a>

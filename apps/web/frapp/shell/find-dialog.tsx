@@ -28,6 +28,7 @@ import {
 } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
+import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { useLayerHost } from "@repo/ui/web/layer";
 import { menuRowClass } from "@repo/ui/web/menu-row";
 import { Option, OptionGroup } from "@repo/ui/web/option-list";
@@ -191,7 +192,7 @@ export function FindDialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal container={host}>
-        <RadixDialog.Overlay className="fr:fixed fr:inset-0 fr:z-scrim fr:bg-scrim fr:backdrop-blur-scrim" />
+        <RadixDialog.Overlay className={SCRIM_CLASS} />
         <RadixDialog.Content
           aria-describedby={undefined}
           className={cn(FIND_SURFACE_CLASS, FLOAT_ENTER_CLASS)}

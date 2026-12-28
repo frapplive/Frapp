@@ -392,7 +392,7 @@ describe("Recruitment's code at the table on the phone", () => {
     expect(text()).toContain(WORDS.cantLoad);
   });
 
-  it("tells an NPHC chapter interest forms aren't offered", async () => {
+  it("tells an NPHC chapter sign-up forms aren't offered", async () => {
     state.settings = {
       ...state.settings,
       data: { offered: false, form: null, labels: [] },

@@ -354,7 +354,11 @@ export function interestFormDoneLine(chapterName: string): string {
   return `${chapterName} has your details and will be in touch. We've emailed you a copy.`;
 }
 
-/** The withdraw link's page (`/withdraw`). */
+/**
+ * The withdraw link's page (`/withdraw`). It says what happens to someone's
+ * details, so only the owner changes its words: it still says "interest form"
+ * where the apps say "sign-up form".
+ */
 export const INTEREST_FORM_WITHDRAW_COPY = {
   title: "Your recruitment information",
   intro: (chapter: string) =>
@@ -385,7 +389,7 @@ export const INTEREST_FORM_WITHDRAW_COPY = {
 
 /** The Recruitment module page's words for the form's settings. */
 export const INTEREST_FORM_SETTINGS_COPY = {
-  title: "Interest form",
+  title: "Sign-up form",
   intro:
     "A public page PNMs fill in from a link or a QR code. Each submission lands in your pipeline's first stage.",
   open: "Taking interest",
@@ -415,8 +419,9 @@ export const INTEREST_FORM_SETTINGS_COPY = {
   readOnly: "Only members who manage recruitment can change the form.",
   /** The lock's hover word on the form, in the new look. */
   readOnlyWord: "Recruitment managers only",
-  nphc: "Interest forms aren't offered for NPHC chapters, whose intake works differently.",
-  loadFailed: "Couldn't load the interest form.",
+  /** Said by the API when it refuses, and by both apps in the form's place. */
+  nphc: "Sign-up forms aren't offered for NPHC chapters, whose intake works differently.",
+  loadFailed: "Couldn't load the sign-up form.",
   saveFailed: "Couldn't save.",
 } as const;
 

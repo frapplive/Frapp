@@ -80,10 +80,7 @@ Format through `@repo/formatting`, never a screen's own `toLocaleDateString` opt
 
 A chat message's time always shows its minutes. Before today the day comes first (`Yesterday at 2:00 PM`, then the weekday, then the date), except in Compact, where the day line above names it (Paul, 2026-12-21).
 
-Two short forms stay:
-
-- The Messages list's last-sent time (`formatConversationTime`: `Nov 6`), because it ends a name line as a messaging inbox puts it (#5519).
-- A calendar grid's column headings (`Fri`) and date tiles (`NOV` over `6`), because they are the calendar's drawing, not text read as a sentence.
+One short form stays: a calendar grid's column headings (`Fri`) and date tiles (`NOV` over `6`), because they are the calendar's drawing, not text read as a sentence.
 
 ## 6. Trust copy rules
 

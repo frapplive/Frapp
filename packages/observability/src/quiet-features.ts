@@ -120,6 +120,7 @@ const QUIET_WORDING: ReadonlySet<string> = new Set(
     "New code",
     "New season",
     "Open until",
+    "Replace the sign-up form?",
     "Same person?",
     "School section",
     "Start a vote",

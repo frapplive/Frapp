@@ -56,7 +56,7 @@ import { SavedField } from "./saved-field";
 import { CopyButton } from "@repo/ui/web/copy-button";
 
 /**
- * Settings › Chapter › Recruitment › Interest form on web (3F9, #7451):
+ * Settings › Chapter › Recruitment › Sign-up form on web (3F9, #7451):
  * today's form settings moved over. Taking interest, its link with a copy
  * and a QR code, the referrer question, the blurb, the chapter's own
  * questions (each a step of its own: `&item=<questionId>`, or `new`), a QR

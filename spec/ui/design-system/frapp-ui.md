@@ -3,16 +3,14 @@
 The components every new screen is composed from, on web and the phone.
 The code holds each component's props, sizes and states; this page holds what each one is for and the rules for using it.
 The tokens they draw with are in [`tokens.md`](tokens.md).
-They are Stage 1 of the UI cutover ([#6445](https://github.com/frapplive/Frapp/issues/6445) web, [#6446](https://github.com/frapplive/Frapp/issues/6446) phone, epic [#6440](https://github.com/frapplive/Frapp/issues/6440)), and this page was written from the contract those two briefs build to.
-A component, its words and its gallery entry are in the code once its brief's PR has merged.
-Until both have, a folder may hold fewer components than this page names; the ones not there yet are being built to this page.
 The new tree may not import a legacy component ([`../cutover.md` § The fence](../cutover.md#the-fence)).
 
 ## Where they live
 
 |                                |                                                                                                                       |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| The components                 | `packages/ui/`; the ones not moved there yet, `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                        |
+| The components                 | `packages/ui/`                                                                                                        |
+| Page frames, and what only one app has | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                               |
 | The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                      |
 | Every component in every state | The gallery, at `/gallery` on both apps (since the flip any signed-in member can open it; #8191 closes it to members) |
 | The values                     | [`tokens.md`](tokens.md) says where                                                                                   |
@@ -259,7 +257,7 @@ A circle is a person; a rounded square is a thing or a place; a notice (a notifi
 A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in what the face stands on (`pane`, or `float` in the bell's panel); its fill is the `faceBadge` colour and its round is the `count` size, ring inside.
 Which kind wears which mark or symbol is `notificationBadge` and `notificationSymbol` in `@repo/hooks/notification-rows`, and the row itself is [`packages/ui/src/notification`](../../../packages/ui/src/notification), the same on both apps: a press opens what it is about, or reads it, and one that does neither is not a press. A dot is before what is unread; the phone's list also has it white and bold.
 The badge is decorative: the row says the kind in words.
-The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.
+Every tile is neutral.
 It draws a photo, else the person's initials on their own tint, else a thing's symbol. A photo that is slow, or can't be read, has the initials or the symbol stand in for it.
 With neither a name nor a picture it draws the bare shape, never a made-up identity.
 At `tiny` (16, `faceTiny`), the size a reply's quote, sent or waiting in the composer, draws beside a name (#8205), it draws the photo or the tint without initials, which can't be read that small; the name beside it says who.
@@ -574,6 +572,7 @@ Whose something is and how it stands, each one look on web and the phone:
 - [`UpvoteTile`](../../../packages/ui/src/upvote) is a suggestion's upvote before its row's words, an arrow over the count, in the chapter's color once yours is one of them. `UpvoteButton` is the same on the suggestion's own page.
 - [`LiveDot`](../../../packages/ui/src/live-dot) says whether something is being recorded now: red and breathing while it is, gray while paused, amber while it still has to be sent. It holds still under reduced motion.
 - [`DoneMark`](../../../packages/ui/src/done-mark) is before each step of getting set up: an empty ring, or a green one with a tick once it is done.
+- [`EditBadge`](../../../packages/ui/src/edit-badge) is the pencil on the corner of a picture a press changes: in the chapter's color over your own photo, small and pale over the chapter's mark.
 - [`DriveMark`](../../../packages/ui/src/drive-mark) is the Drive symbol in Resources' header with how its copy stands on the corner: a check, a clock or an exclamation mark, each in its own color.
 - [`KindTile`](../../../packages/ui/src/kind-tile) shows or hides one kind of thing on the calendar: its picture, its name and the dot it has on the days, filled while it shows.
 - [`Swatch`](../../../packages/ui/src/swatch) is one color to pick, with a ring round the picked one: `whole` in a role's grid, `ticked` for the chapter's color in Settings, `ringed` in the founder's color step. The check is dark on a pale color and white on a dark one.
@@ -998,7 +997,7 @@ With nothing typed its round button is an X; with words typed it becomes the arr
 A tap outside, Android's back and a screen reader's escape close it too, and keep what was typed.
 A page opened over it, from what a search found or by a notification, covers it, and Back finds it as it was left; the line on that page opens another. Going to another tab closes it.
 Questions still being read as it opens have their room held, so nothing under them moves.
-What it holds is in [`surfaces.md`](../../product/surfaces.md#the-new-apps-shell-ui-cutover-behind-the-preview-switch).
+What it holds is in [`surfaces.md`](../../product/surfaces.md#the-apps-shell).
 
 ### Sheet
 

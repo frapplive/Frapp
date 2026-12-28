@@ -19,6 +19,7 @@ import {
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
+import { EditBadge } from "@repo/ui/web/edit-badge";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LockMark } from "@repo/ui/web/word-mark";
@@ -31,7 +32,6 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import {
   actionFailure,
   type ActionFailure,
@@ -168,9 +168,7 @@ export function EditProfile({
                       src={profile.photoUrl ?? faces.avatarFor(profile.id)}
                       tint={faces.avatarTintFor(profile.id)}
                     />
-                    <span className="fr:absolute fr:right-0 fr:bottom-0 fr:grid fr:size-mark fr:place-items-center fr:rounded-full fr:bg-accent-primary fr:text-accent-on-primary">
-                      <Symbol name="edit" size="small" />
-                    </span>
+                    <EditBadge as="accent" />
                   </button>
                 }
               />

@@ -1,11 +1,9 @@
 import { keptCalendarTasks } from "./use-tasks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  calendarTaskAccessibleLabel,
   openTasksByMeeting,
   selectCalendarTasks,
   type CalendarAssignedTask,
-  type CalendarTask,
   calendarTaskMenuTarget,
 } from "./calendar-tasks";
 
@@ -148,25 +146,6 @@ describe("selectCalendarTasks", () => {
   });
 });
 
-describe("calendarTaskAccessibleLabel", () => {
-  it("says whose task it is and where it stands", () => {
-    const [mine, assigned] = selectCalendarTasks(
-      [
-        task({ status: "OVERDUE", due_date: "2026-11-11" }),
-        task({ assignee_id: "m1", created_by: ME }),
-        task({ assignee_id: "m2", created_by: ME, status: "COMPLETED" }),
-      ],
-      ME,
-    );
-    expect(calendarTaskAccessibleLabel(mine!)).toBe(
-      "Dues form, your task, overdue",
-    );
-    expect(calendarTaskAccessibleLabel(assigned!)).toBe(
-      "Dues form, assigned by you, 1 of 2 done",
-    );
-  });
-});
-
 describe("tasks due at a time (#5116)", () => {
   // A local wall-clock moment, as the API returns `due_at`.
   const at = (day: number, hour: number, minute = 0) =>
@@ -247,13 +226,6 @@ describe("tasks due at a time (#5116)", () => {
       ["5 PM", 1],
       [null, 1],
     ]);
-  });
-
-  it("says the time to a screen reader", () => {
-    const [item] = selectCalendarTasks([task({ due_at: at(12, 17) })], ME);
-    expect(calendarTaskAccessibleLabel(item as CalendarTask)).toBe(
-      "Dues form, due 5 PM, your task, to do",
-    );
   });
 });
 

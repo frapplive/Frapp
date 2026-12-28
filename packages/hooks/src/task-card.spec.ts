@@ -581,7 +581,7 @@ describe("isOpenTask", () => {
     expect(isOpenTask(null)).toBe(true);
   });
 
-  it("excludes COMPLETED — the rule selectNextTask applies", () => {
+  it("excludes COMPLETED", () => {
     expect(isOpenTask("COMPLETED")).toBe(false);
   });
 });

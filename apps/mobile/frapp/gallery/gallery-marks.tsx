@@ -13,6 +13,9 @@ import { LiveDot } from "@repo/ui/phone/live-dot";
 import { liveDotStates } from "@repo/ui/states/live-dot";
 import { DoneMark } from "@repo/ui/phone/done-mark";
 import { doneMarkStates } from "@repo/ui/states/done-mark";
+import { Face } from "@repo/ui/phone/face";
+import { EditBadge } from "@repo/ui/phone/edit-badge";
+import { editBadgeStates } from "@repo/ui/states/edit-badge";
 import { DriveMark } from "@repo/ui/phone/drive-mark";
 import { driveMarkStates } from "@repo/ui/states/drive-mark";
 import { KindTile } from "@repo/ui/phone/kind-tile";
@@ -86,6 +89,16 @@ export function Marks() {
             <View key={state} style={styles.mark}>
               <DoneMark {...props} />
               <Note>{`a step: ${state}`}</Note>
+            </View>
+          ))}
+
+          {Object.entries(editBadgeStates).map(([state, props]) => (
+            <View key={state} style={styles.mark}>
+              <View>
+                <Face name="Maya Chen" size="card" />
+                <EditBadge {...props} />
+              </View>
+              <Note>{`a pencil: ${state}`}</Note>
             </View>
           ))}
 

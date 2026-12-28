@@ -35,5 +35,7 @@ export function SectionLink({
   href: string;
   children: string;
 }) {
-  return <WordLink label={children} opens href={href} />;
+  return (
+    <WordLink label={children} opens href={href} track="resources: see all" />
+  );
 }

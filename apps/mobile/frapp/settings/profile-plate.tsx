@@ -32,7 +32,7 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { Swatch } from "@repo/ui/phone/swatch";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { EditBadge } from "@repo/ui/phone/edit-badge";
 import { tellAs } from "@repo/ui/phone/toast";
 import { SavedField, SavedOnPlate } from "./saved-field";
 
@@ -189,9 +189,7 @@ function MarkButton({
         text={settings.configQuery.isLoading ? "" : undefined}
       />
       {settings.canManage || settings.canEditProfile ? (
-        <View style={styles.pencil}>
-          <Symbol name="edit" size="small" tint={paper.ink} />
-        </View>
+        <EditBadge as="paper" />
       ) : null}
     </Pressable>
   );
@@ -268,17 +266,6 @@ const styles = StyleSheet.create({
     borderColor: paper.print,
   },
   // Over the mark's corner, as a face's status is.
-  pencil: {
-    position: "absolute",
-    right: -space[1.5],
-    bottom: -space[1.5],
-    width: size.icon,
-    height: size.icon,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: paper.print,
-  },
   colors: { gap: space[4] },
   swatches: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
 });
