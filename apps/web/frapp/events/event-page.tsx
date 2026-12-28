@@ -215,6 +215,8 @@ export function EventPage({
     eventName: page.status === "ready" ? page.event.name : "",
     draftId: draft ? draft.meeting.id : null,
     draftingShown: !minuted,
+    startCardShown:
+      !minuted && !(page.status === "ready" && page.phase === "live"),
     notesShown: () => minuted || shownTab.current === "notes",
     onViewNotes: openNotes,
   });

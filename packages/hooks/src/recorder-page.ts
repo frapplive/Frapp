@@ -159,6 +159,7 @@ export function useRecorderPage({
   eventName,
   draftId,
   draftingShown,
+  startCardShown,
   notesShown,
   onViewNotes,
   ai,
@@ -179,6 +180,11 @@ export function useRecorderPage({
    * is made from (`useMinutesNotYet`), so the recorder's doesn't say it too.
    */
   draftingShown: boolean;
+  /**
+   * The page's start card is on screen, which says itself why a draft failed.
+   * Not while the meeting is on (#8890), so the recorder says it then.
+   */
+  startCardShown: boolean;
   /** Whether the page is showing the recording's notes now. */
   notesShown: () => boolean;
   /** Shows them: where a note saved from another tab leads. */
@@ -264,7 +270,7 @@ export function useRecorderPage({
   // to say so: its line and its way on are here.
   const failedDraft =
     server?.status === "ready" &&
-    !draftingShown &&
+    !startCardShown &&
     draftRead.data?.status === "failed"
       ? draftRead.data
       : null;

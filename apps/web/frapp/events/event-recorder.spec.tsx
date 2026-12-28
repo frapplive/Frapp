@@ -166,6 +166,7 @@ function Page() {
     eventName: "Chapter",
     draftId: "m1",
     draftingShown: false,
+    startCardShown: false,
     notesShown: () => false,
     onViewNotes: vi.fn(),
   });

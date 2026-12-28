@@ -220,6 +220,7 @@ let recorder: EventRecorder;
 const page = {
   notesShown: false,
   draftingShown: false,
+  startCardShown: false,
   viewNotes: vi.fn(),
 };
 /** The page hands its recorder out as it draws, as the event page reads it. */
@@ -233,6 +234,7 @@ function Page({ draftId }: { draftId: string | null }) {
     eventName: "Chapter",
     draftId,
     draftingShown: page.draftingShown,
+    startCardShown: page.startCardShown,
     notesShown: () => page.notesShown,
     onViewNotes: page.viewNotes,
   });
@@ -316,6 +318,7 @@ beforeEach(() => {
   });
   page.notesShown = false;
   page.draftingShown = false;
+  page.startCardShown = false;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -951,7 +954,11 @@ describe("a recording that has stopped, above the page's tabs", () => {
         meeting_date: "2026-12-15",
       },
     });
+    // While the meeting is on the page has no start card to say it (#8890).
     page.draftingShown = true;
+    await redraw("m1");
+    expect(screenText(tree!)).toContain("Frapp couldn't draft these minutes.");
+    page.startCardShown = true;
     await redraw("m1");
     expect(recorder.status).toBeUndefined();
   });
