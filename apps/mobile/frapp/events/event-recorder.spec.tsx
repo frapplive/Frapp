@@ -38,6 +38,8 @@ const state = vi.hoisted(() => ({
   rowText: "",
   rowTone: "quiet" as "quiet" | "problem",
   keptFile: null as { uri: string; seconds: number } | null,
+  limit: null as string | null,
+  refetchRecording: vi.fn(async () => undefined),
   /** The AI question is on the screen. */
   consentAsking: false,
   /** Whether the row offers the notice (it may record here). */
@@ -93,6 +95,7 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
     data: state.server,
     isSuccess: true,
     isPending: false,
+    refetch: state.refetchRecording,
   }),
   useMeetingDraft: () => ({ data: state.draftRead }),
   useRequestMeetingDraft: () => ({ mutateAsync: state.askDraft }),
@@ -144,6 +147,7 @@ vi.mock("@repo/hooks/recorder-row", () => ({
       finish: state.finish,
       busy: false,
       keptFile: state.keptFile,
+      limit: state.limit,
       start:
         state.mayStart && state.primary?.does === "record" ? state.start : null,
     };
@@ -199,6 +203,7 @@ vi.mock("@repo/ui/phone/around", async (importOriginal) => {
 });
 
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
+import { MEETING_RECORDER_COPY } from "@repo/validation";
 import { screenText } from "@/test/screen-text";
 import { BarInPlace } from "@repo/ui/phone/bar-in-place";
 import { FrappUi } from "../ui/provider";
@@ -217,6 +222,7 @@ let recorder: EventRecorder;
 const page = {
   notesShown: false,
   draftingShown: false,
+  live: false,
   viewNotes: vi.fn(),
 };
 /** The page hands its recorder out as it draws, as the event page reads it. */
@@ -230,6 +236,7 @@ function Page({ draftId }: { draftId: string | null }) {
     eventName: "Chapter",
     draftId,
     draftingShown: page.draftingShown,
+    live: page.live,
     notesShown: () => page.notesShown,
     onViewNotes: page.viewNotes,
   });
@@ -304,6 +311,7 @@ beforeEach(() => {
     rowText: "",
     rowTone: "quiet",
     keptFile: null,
+    limit: null,
     consentAsking: false,
     mayStart: true,
     notes: [],
@@ -312,6 +320,7 @@ beforeEach(() => {
   });
   page.notesShown = false;
   page.draftingShown = false;
+  page.live = false;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -319,6 +328,34 @@ afterEach(() => {
 });
 
 describe("Record on a meeting's page", () => {
+  it("asks again whether the limit is reached as Record is pressed, since the page may be old (#8890)", async () => {
+    Object.assign(state, {
+      primary: RECORD,
+      meetingNotes: true,
+      server: { available: true, blocked: null, status: "none" },
+    });
+    state.refetchRecording.mockImplementationOnce(async () => {
+      state.limit = MEETING_RECORDER_COPY.limitKeeps;
+      return undefined;
+    });
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(state.refetchRecording).toHaveBeenCalledTimes(1);
+    expect(screenText(tree!)).toContain(MEETING_RECORDER_COPY.limitKeeps);
+  });
+
+  it("at the AI limit, says before Record what becomes of the recording, and still records (#8890)", async () => {
+    Object.assign(state, {
+      primary: RECORD,
+      limit: MEETING_RECORDER_COPY.limitKeeps,
+    });
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(screenText(tree!)).toContain(MEETING_RECORDER_COPY.limitKeeps);
+    await press(RECORDING_SCREEN_WORDS.record);
+    expect(state.start).toHaveBeenCalledTimes(1);
+  });
+
   it("opens the notice at the press, Record grey until the minutes exist and their reads answer, then starts (#8045)", async () => {
     await draw();
     expect(asking()).toBe(false);
@@ -626,6 +663,27 @@ describe("the page's bar while this phone records it", () => {
     state.meetingNotes = false;
   });
 
+  it("is not under way once the recording only stays on this phone, so its minutes can be typed (#8890)", async () => {
+    const kept = { phase: "kept", seconds: 252, bytes: 4, message: null };
+    for (const [stays, recording] of [
+      [false, { ...kept, subject, reason: "stopped" }],
+      [true, { ...kept, subject, reason: "upload_refused" }],
+      [
+        true,
+        {
+          ...kept,
+          subject: { ...subject, keepOnPhone: true },
+          reason: "on_phone",
+        },
+      ],
+    ] as const) {
+      state.recorder = recording as unknown as typeof state.recorder;
+      await draw("m1");
+      expect(recorder.underWay).toBe(!stays);
+      act(() => tree?.unmount());
+    }
+  });
+
   it("opens Settings from a refused microphone and lets go of the refusal, so the bar is the page's again", async () => {
     state.recorder = {
       phase: "idle",
@@ -914,9 +972,45 @@ describe("a recording that has stopped, above the page's tabs", () => {
         meeting_date: "2026-12-15",
       },
     });
+    // While the meeting is on the page has no start card to say it (#8890).
     page.draftingShown = true;
+    page.live = true;
+    await redraw("m1");
+    expect(screenText(tree!)).toContain("Frapp couldn't draft these minutes.");
+    page.live = false;
     await redraw("m1");
     expect(recorder.status).toBeUndefined();
+  });
+
+  it("says what became of a recording the server took and couldn't write out, and nothing of one it never took (#8890)", async () => {
+    state.meetingNotes = true;
+    const failed = (failure: string) =>
+      ({
+        available: true,
+        blocked: null,
+        status: "failed",
+        failure,
+        failure_message: `Said: ${failure}`,
+      }) as unknown as typeof state.server;
+    state.server = failed("spend_limit");
+    await draw("m1");
+    expect(screenText(tree!)).toContain("Said: spend_limit");
+    state.server = failed("upload_incomplete");
+    await redraw("m1");
+    expect(recorder.status).toBeUndefined();
+  });
+
+  it("keeps the refusal's own reason at the AI limit, where a recording could still be kept (#8890)", async () => {
+    Object.assign(state, {
+      limit: MEETING_RECORDER_COPY.limitKeeps,
+      primary: { label: "Open Settings", does: "open_settings" },
+      rowText: "Allow notifications.",
+    });
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Allow notifications." }),
+    );
   });
 
   it("can stop a recording being sent", async () => {

@@ -5,6 +5,7 @@ import {
   POLLS_OFF_COPY,
   buildPollMessage,
   canClosePoll,
+  castPollVote,
   isMultiChoicePoll,
   currentPollPicks,
   makePollOptionId,
@@ -255,18 +256,40 @@ describe("a multi-choice poll card (#3793)", () => {
 
   it("builds a quick second tap on the first, not on a card that hasn't caught up", () => {
     const NOW = 1_000_000;
+    const pending = { current: null };
     // Tap Fri: the card still shows no picks, and the tap is remembered.
-    const first = pollVotePayload(multi, currentPollPicks([], null, NOW), "a");
-    expect(first).toEqual({ option_id: ["a"] });
-    const pending = { picks: first.option_id as string[], at: NOW };
+    expect(castPollVote(multi, [], pending, "a", NOW)).toEqual({
+      option_id: ["a"],
+    });
     // Tap Sat before the answer lands: both picks go, not Sat alone.
-    expect(
-      pollVotePayload(multi, currentPollPicks([], pending, NOW + 300), "b"),
-    ).toEqual({ option_id: ["a", "b"] });
+    expect(castPollVote(multi, [], pending, "b", NOW + 300)).toEqual({
+      option_id: ["a", "b"],
+    });
     // Much later the card's own picks are the truth again.
     expect(
-      currentPollPicks(["c"], pending, NOW + POLL_PICKS_PENDING_MS),
+      currentPollPicks(
+        ["c"],
+        pending.current,
+        NOW + 300 + POLL_PICKS_PENDING_MS,
+      ),
     ).toEqual(["c"]);
+  });
+
+  it("sends a pick again when it hasn't shown, rather than taking it back (#9192)", () => {
+    const NOW = 1_000_000;
+    const pending = { current: null };
+    castPollVote(multi, ["c"], pending, "a", NOW);
+    expect(castPollVote(multi, ["c"], pending, "a", NOW + 800)).toEqual({
+      option_id: ["a", "c"],
+    });
+    // Once the card draws it, a tap takes it back, and so does a second tap
+    // made before that shows.
+    expect(castPollVote(multi, ["a", "c"], pending, "a", NOW + 900)).toEqual({
+      option_id: ["c"],
+    });
+    expect(castPollVote(multi, ["a", "c"], pending, "a", NOW + 1_700)).toEqual({
+      option_id: ["c"],
+    });
   });
 
   it("tells a member they can pick several", () => {

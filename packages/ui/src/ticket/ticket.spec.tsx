@@ -97,11 +97,13 @@ describe("what a ticket looks like", () => {
       return {
         parts: partsOnPhone(ticketLook, root),
         room: styleOnPhone(ticketLook, root, "place").paddingRight,
+        stub: styleOnPhone(ticketLook, root, "stub").width,
       };
     };
     expect(drawnAt(393).parts).toContain("picture");
     expect(drawnAt(320).parts).not.toContain("picture");
     expect(drawnAt(320).room).toBe(0);
+    expect(drawnAt(320).stub).toBeLessThan(drawnAt(393).stub as number);
     windowOf(393);
   });
 

@@ -75,11 +75,10 @@ export function ReactionChip({
     "accessibilityActions" | "onAccessibilityAction"
   >) {
   const ui = useLook();
-  const { emoji, count, label, enabled } = chip;
+  const { label, enabled } = chip;
   const mine = chip.mine ? "yes" : undefined;
   const at = (pressed: boolean) =>
     ui("chip", { mine, press: pressed ? chipLive(chip) : undefined });
-  const says = ui("says", { mine });
   return (
     <Pressable
       testID={at(false).testID}
@@ -94,13 +93,46 @@ export function ReactionChip({
       onLongPress={onLongPress}
       style={({ pressed }) => at(pressed).style}
     >
+      <Says {...chip} />
+    </Pressable>
+  );
+}
+
+/**
+ * A total that came over from another app, which kept no names: nothing to
+ * press.
+ */
+export function ReactionTotal(
+  chip: Omit<ReactionChipProps, "mine" | "enabled">,
+) {
+  const ui = useLook();
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={chip.label}
+      {...ui("chip")}
+    >
+      <Says {...chip} mine={false} />
+    </View>
+  );
+}
+
+function Says({
+  emoji,
+  count,
+  mine,
+}: Pick<ReactionChipProps, "emoji" | "count" | "mine">) {
+  const says = useLook()("says", { mine: mine ? "yes" : undefined });
+  return (
+    <>
       <Text {...says} numberOfLines={1}>
         {hasPicture(emoji) ? <Emoji emoji={emoji} role="meta" /> : emoji}
       </Text>
       <Text {...says} numberOfLines={1} style={[says.style, styles.count]}>
         {count}
       </Text>
-    </Pressable>
+    </>
   );
 }
 

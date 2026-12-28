@@ -9800,7 +9800,7 @@ export interface paths {
         /** Where the recording stands: none, uploading, transcribing, ready (with the transcript) or failed, and what this server takes */
         get: operations["MeetingRecordingController_get_v1"];
         put?: never;
-        /** Start an upload: checks the file and signs a resumable upload to private storage. Replaces an earlier recording. 400 `meeting.standards_refused`, `meeting.recording_notice_required`, `meeting.recording_format`, `meeting.recording_too_large`, `meeting.recording_too_short` or `meeting.recording_too_long`; 403 `ai.chapter_off` or `ai.consent.required`; 409 `meeting.draft_posted` or `meeting.recording_unavailable`, each before anything is stored */
+        /** Start an upload: checks the file and signs a resumable upload to private storage. Replaces an earlier recording. 400 `meeting.standards_refused`, `meeting.recording_notice_required`, `meeting.recording_format`, `meeting.recording_too_large`, `meeting.recording_too_short` or `meeting.recording_too_long`; 403 `ai.chapter_off` or `ai.consent.required`; 409 `meeting.draft_posted`, `meeting.recording_unavailable` or `meeting.recording_limit` (the AI limit is reached), each before anything is stored */
         post: operations["MeetingRecordingController_start_v1"];
         /** Remove the recording, its transcript and its audio, and stop a transcription still running. The notes and the minutes are not changed. With `upload_id`, only when that upload is still the meeting's recording: what a page giving up on its own upload sends */
         delete: operations["MeetingRecordingController_remove_v1"];
@@ -9818,7 +9818,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The file is in storage: transcribe it, as a background AI run, and tell the members who were at the meeting. Safe to call twice. 409 `meeting.recording_incomplete` when the file is not there, 409 `meeting.recording_replaced` when the upload was replaced or removed */
+        /** The file is in storage: transcribe it, as a background AI run, and tell the members who were at the meeting. Safe to call twice. 409 `meeting.recording_incomplete` when the file is not there, 409 `meeting.recording_replaced` when the upload was replaced or removed, 409 `meeting.recording_ended` when it already ended without being written out, 409 `meeting.recording_unavailable` or `meeting.recording_limit` when it can’t be written out now. Refused, nothing is kept here, so the device keeps its copy */
         post: operations["MeetingRecordingController_uploaded_v1"];
         delete?: never;
         options?: never;
@@ -13615,7 +13615,7 @@ export interface components {
              */
             visit_id: string;
             /** @enum {string} */
-            step: "card-viewed" | "sign-in-started" | "email-code-sent" | "email-code-verified" | "already-member-asked" | "joined" | "join-failed" | "new-link-asked";
+            step: "card-viewed" | "link-copied" | "link-copy-failed" | "sign-in-started" | "email-code-sent" | "email-code-verified" | "already-member-asked" | "joined" | "join-failed" | "new-link-asked";
             /**
              * @description The way in tapped, for `sign-in-started`.
              * @enum {string}
@@ -21904,6 +21904,8 @@ export interface components {
              * @enum {string|null}
              */
             blocked: "chapter_off" | "consent_required" | null;
+            /** @description The AI limit leaves no room to write a recording out now, so one made now can’t be sent. */
+            limit_reached: boolean;
             /** @description The largest file this server takes, in bytes. */
             max_bytes: number;
             /** @description The longest recording this server takes, in seconds. */
@@ -21938,6 +21940,8 @@ export interface components {
              * @enum {string|null}
              */
             blocked: "chapter_off" | "consent_required" | null;
+            /** @description The AI limit leaves no room to write a recording out now, so one made now can’t be sent. */
+            limit_reached: boolean;
             /** @description The largest file this server takes, in bytes. */
             max_bytes: number;
             /** @description The longest recording this server takes, in seconds. */

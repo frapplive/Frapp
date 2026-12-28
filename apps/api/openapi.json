@@ -31379,7 +31379,7 @@
             "bearer": []
           }
         ],
-        "summary": "Start an upload: checks the file and signs a resumable upload to private storage. Replaces an earlier recording. 400 `meeting.standards_refused`, `meeting.recording_notice_required`, `meeting.recording_format`, `meeting.recording_too_large`, `meeting.recording_too_short` or `meeting.recording_too_long`; 403 `ai.chapter_off` or `ai.consent.required`; 409 `meeting.draft_posted` or `meeting.recording_unavailable`, each before anything is stored",
+        "summary": "Start an upload: checks the file and signs a resumable upload to private storage. Replaces an earlier recording. 400 `meeting.standards_refused`, `meeting.recording_notice_required`, `meeting.recording_format`, `meeting.recording_too_large`, `meeting.recording_too_short` or `meeting.recording_too_long`; 403 `ai.chapter_off` or `ai.consent.required`; 409 `meeting.draft_posted`, `meeting.recording_unavailable` or `meeting.recording_limit` (the AI limit is reached), each before anything is stored",
         "tags": [
           "Meetings"
         ]
@@ -31481,7 +31481,7 @@
             "bearer": []
           }
         ],
-        "summary": "The file is in storage: transcribe it, as a background AI run, and tell the members who were at the meeting. Safe to call twice. 409 `meeting.recording_incomplete` when the file is not there, 409 `meeting.recording_replaced` when the upload was replaced or removed",
+        "summary": "The file is in storage: transcribe it, as a background AI run, and tell the members who were at the meeting. Safe to call twice. 409 `meeting.recording_incomplete` when the file is not there, 409 `meeting.recording_replaced` when the upload was replaced or removed, 409 `meeting.recording_ended` when it already ended without being written out, 409 `meeting.recording_unavailable` or `meeting.recording_limit` when it can’t be written out now. Refused, nothing is kept here, so the device keeps its copy",
         "tags": [
           "Meetings"
         ]
@@ -41868,6 +41868,8 @@
             "type": "string",
             "enum": [
               "card-viewed",
+              "link-copied",
+              "link-copy-failed",
               "sign-in-started",
               "email-code-sent",
               "email-code-verified",
@@ -64178,6 +64180,10 @@
             "nullable": true,
             "description": "Why the caller can’t upload now: the chapter has meeting notes off, or they have not said yes on the AI sheet."
           },
+          "limit_reached": {
+            "type": "boolean",
+            "description": "The AI limit leaves no room to write a recording out now, so one made now can’t be sent."
+          },
           "max_bytes": {
             "type": "number",
             "description": "The largest file this server takes, in bytes."
@@ -64211,6 +64217,7 @@
           "uploaded_at",
           "available",
           "blocked",
+          "limit_reached",
           "max_bytes",
           "max_seconds",
           "upload"
@@ -64279,6 +64286,10 @@
             "nullable": true,
             "description": "Why the caller can’t send a recording now: the chapter has meeting notes off, or they have not said yes on the AI sheet."
           },
+          "limit_reached": {
+            "type": "boolean",
+            "description": "The AI limit leaves no room to write a recording out now, so one made now can’t be sent."
+          },
           "max_bytes": {
             "type": "number",
             "description": "The largest file this server takes, in bytes."
@@ -64291,6 +64302,7 @@
         "required": [
           "available",
           "blocked",
+          "limit_reached",
           "max_bytes",
           "max_seconds"
         ]

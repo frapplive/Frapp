@@ -698,7 +698,10 @@ export function ThreadPane({
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
         />
       ) : (
-        <ComposerClosed line={closedLine} />
+        <ComposerClosed
+          line={closedLine}
+          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
+        />
       )}
       {menu.node}
     </Pane>

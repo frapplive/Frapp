@@ -70,6 +70,7 @@ const state = vi.hoisted(() => ({
   /** What the recorder hands the page (`event-recorder.tsx`, its own spec). */
   recorder: {} as object,
   recorderAsked: null as null | {
+    live: boolean;
     notesShown: () => boolean;
     onViewNotes: () => void;
   },
@@ -1495,6 +1496,20 @@ describe("recording the meeting in this window (#8011)", () => {
     };
   };
   const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+  it("tells the recorder the meeting is on, and offers no Record over one it only keeps (#8890)", () => {
+    state.page = ready(live);
+    startMinutes();
+    state.recorder = { ...noRecorder, record };
+    const { rerender } = render(<EventPage eventId="e1" />);
+    expect(state.recorderAsked?.live).toBe(true);
+    expect(state.minutesStartOptions.onRecord).toBe(record);
+    state.recorder = { ...noRecorder, record, here: true };
+    rerender(<EventPage eventId="e1" />);
+    expect(state.minutesStartOptions.onRecord).toBeUndefined();
+    state.page = ready({ phase: "past" });
+    rerender(<EventPage eventId="e1" />);
+    expect(state.recorderAsked?.live).toBe(false);
+  });
   afterEach(() => {
     state.agenda = { visible: false };
   });

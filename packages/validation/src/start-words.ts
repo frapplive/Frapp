@@ -95,6 +95,10 @@ export const START_WORDS = {
   linkHint: "app.frapp.live/join",
   openLink: "Open",
   badLink: "That isn't a Frapp invite link.",
+  /** An iPhone draws its own button for this, in its own word. */
+  paste: "Paste",
+  /** The phone wouldn't say what was copied. */
+  pasteFailed: "Couldn't paste. Try again.",
 
   /* A chapter that isn't in the list, one thing at a time. */
   organization: "Organization",
@@ -225,6 +229,11 @@ export const START_WORDS = {
       : `Chat, events and tasks for ${count} members`,
   join: "Join",
   getFrapp: "Get Frapp",
+  /** Said as they leave to get the app. */
+  inviteCopied: "Invite copied",
+  /** Open in Frapp, on the same page, still has it. */
+  inviteNotCopied:
+    "Couldn't copy the invite. Open it here once you have Frapp.",
   openInFrapp: "Open in Frapp",
   /** On an invite's door, for the account it would let in. */
   notYou: (email: string) => `Not ${email}?`,
