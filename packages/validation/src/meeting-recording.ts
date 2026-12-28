@@ -425,7 +425,7 @@ const recorderCopy = (on: {
      * The AI limit is reached (#8890), said before anything is recorded:
      * where the recording is kept to play back, and where it can't be made.
      */
-    limitKeeps: `The AI limit is reached, so this recording stays on this ${on.device} for ${MEETING_RECORDER_KEEP_DAYS} days.`,
+    limitKeeps: `The AI limit is reached, so this recording isn't written out, only kept on this ${on.device} for ${MEETING_RECORDER_KEEP_DAYS} days.`,
     limitRefuses: "The AI limit is reached. Type your notes instead.",
     stopBodyOnPhone: `The recording stays on this ${on.device} for ${MEETING_RECORDER_KEEP_DAYS} days.`,
     /** `until` in milliseconds: the day a kept recording leaves the phone. */
