@@ -404,7 +404,7 @@ describe("headcount, end time and closing (#3926 step 2)", () => {
     });
   });
 
-  it("saves a note on the answer the card draws after a take-back that hasn't shown", () => {
+  it("keeps and saves a note on the answer the card draws when the last tap hasn't shown", () => {
     const going = tallySignups(
       message(headcount, [{ user: "me", slots: ["going"], note: "late" }]),
       headcount,
@@ -412,9 +412,18 @@ describe("headcount, end time and closing (#3926 step 2)", () => {
     );
     const p = { current: null };
     headcountAnswerPayload(going, "me", p, "going", 1_000);
+    // Switching instead keeps the note too.
+    expect(
+      headcountAnswerPayload(going, "me", { ...p }, "not_going", 4_000),
+    ).toEqual({ slot_ids: ["not_going"], note: "late" });
     // The note it already has sends nothing, so the take-back stands.
     expect(headcountNotePayload(going, "me", p, "late", 5_000)).toBeNull();
     expect(headcountNotePayload(going, "me", p, "very late", 5_000)).toEqual({
+      slot_ids: ["going"],
+      note: "very late",
+    });
+    // Saved again before it shows, or after it failed, it is sent again.
+    expect(headcountNotePayload(going, "me", p, "very late", 9_000)).toEqual({
       slot_ids: ["going"],
       note: "very late",
     });

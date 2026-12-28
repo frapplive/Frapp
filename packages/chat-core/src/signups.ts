@@ -473,10 +473,11 @@ export function castSignupClaim(
  * on this instead, as a quick second vote does (`castPollVote`). The server
  * stores a claim's payload whole, so a claim built on the stale tally would
  * undo the first: put the member back on their old answer, or erase the note
- * they just saved.
+ * they just saved. A take-back isn't kept: one that failed would drop the note
+ * the card still draws from the next tap.
  */
 export interface PendingHeadcount {
-  answer: string | null;
+  answer: string;
   note: string;
   at: number;
 }
@@ -516,9 +517,8 @@ export function headcountAnswerPayload(
   now: number = Date.now(),
 ): { slot_ids: string[]; note?: string } {
   const base = currentHeadcount(tally, viewerId, pending.current, now);
-  const drawn = tally.mine[0] === slotId;
-  if (drawn && (base.answer === slotId || base.answer === null)) {
-    pending.current = { answer: null, note: "", at: now };
+  if (tally.mine[0] === slotId && base.answer === slotId) {
+    pending.current = null;
     return { slot_ids: [] };
   }
   pending.current = { answer: slotId, note: base.note, at: now };
@@ -527,11 +527,10 @@ export function headcountAnswerPayload(
 
 /**
  * The claim that saves a note on the viewer's answer, or `null` when there is
- * nothing to send: no answer to attach it to, or the same note already. The
- * card offers a note only on an answer it draws, so a last tap that took the
- * answer back and hasn't shown doesn't stand in for it here: the note would be
- * dropped without a word. Blank clears the note. The server trims it and holds
- * it to {@link SIGNUP_ANSWER_NOTE_MAX_LENGTH}.
+ * nothing to send: no answer to attach it to, or the card draws that note
+ * already. A note saved again when the last save hasn't shown is sent again.
+ * Blank clears the note. The server trims it and holds it to
+ * {@link SIGNUP_ANSWER_NOTE_MAX_LENGTH}.
  */
 export function headcountNotePayload(
   tally: SignupTally,
@@ -540,11 +539,11 @@ export function headcountNotePayload(
   note: string,
   now: number = Date.now(),
 ): { slot_ids: string[]; note?: string } | null {
-  const lastAnswer = pending.current?.answer ? pending.current : null;
-  const base = currentHeadcount(tally, viewerId, lastAnswer, now);
+  const base = currentHeadcount(tally, viewerId, pending.current, now);
+  const drawn = currentHeadcount(tally, viewerId, null, now);
   if (!base.answer) return null;
   const trimmed = note.trim().slice(0, SIGNUP_ANSWER_NOTE_MAX_LENGTH);
-  if (trimmed === base.note) return null;
+  if (trimmed === base.note && trimmed === drawn.note) return null;
   pending.current = { answer: base.answer, note: trimmed, at: now };
   return { slot_ids: [base.answer], ...(trimmed ? { note: trimmed } : {}) };
 }

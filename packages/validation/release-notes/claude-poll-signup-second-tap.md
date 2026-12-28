@@ -1,1 +1,1 @@
-Tapping a poll or sign-up choice again after it didn't go through sends it again.
+You can tap a poll or sign-up choice again if it didn't go through.
