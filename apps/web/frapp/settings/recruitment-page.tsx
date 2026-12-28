@@ -27,26 +27,25 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { ReadNotices } from "../shell/read-notices";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { LockedValue } from "@repo/ui/web/locked";
-import { MultiPicker, Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { MultiPicker, Picker } from "@repo/ui/web/picker";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import {
   FeaturePage,
   type FeatureTabParts,
   type FeatureView,
   type OpenFeatureView,
 } from "./feature-page";
-import { RowValue } from "./notifications-page";
 import { InterestFormView } from "./recruitment-form";
 import { StagesView, TagsView } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
 import { ScrollToSetting } from "./scroll-to-setting";
 import { settingId } from "@repo/hooks/settings-search";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Settings › Chapter › Recruitment (3F9, #7451; R12Chapter): today's
@@ -450,16 +449,6 @@ function ToolRow({
   onOpen: () => void;
 }) {
   return (
-    <Row
-      setting={settingId}
-      title={title}
-      onOpen={onOpen}
-      trailing={
-        <>
-          {value ? <RowValue>{value}</RowValue> : null}
-          <Symbol name="open" size="small" className="fr:text-text-faint" />
-        </>
-      }
-    />
+    <Row setting={settingId} title={title} onOpen={onOpen} value={value} />
   );
 }

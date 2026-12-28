@@ -13,9 +13,9 @@ import {
 } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Group } from "./row";
+import { Group } from "@repo/ui/web/group";
 import { SkeletonWords } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
+import { RowArrow } from "@repo/ui/web/row";
 
 /** Facts in a box of their own, ruled apart: your Profile's. */
 export function Facts({
@@ -98,11 +98,7 @@ export function FactRow({
           value={said}
           is={value === null ? "missing" : "known"}
           place={place}
-          end={
-            opens ? (
-              <Symbol name="open" size="small" className="fr:text-text-faint" />
-            ) : null
-          }
+          end={opens ? <RowArrow /> : null}
         />
       </button>
     );

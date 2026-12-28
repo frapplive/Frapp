@@ -33,13 +33,13 @@ import { cn } from "../ui/cn";
 import { DayHeading, DaySection } from "../ui/day-list";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { ContextMenu } from "../ui/menu";
+import { ContextMenu } from "@repo/ui/web/menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/web/toast";
 import { useCalendarMoves } from "./calendar-moves";
 import {
   useEventPanel,

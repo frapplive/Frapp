@@ -10,7 +10,7 @@ const page = vi.hoisted(() => ({
   capture: vi.fn(),
   toast: vi.fn(),
 }));
-vi.mock("../ui/toast", () => ({ toast: page.toast }));
+vi.mock("@repo/ui/web/toast", () => ({ toast: page.toast }));
 vi.mock("@sentry/nextjs", () => ({ captureException: page.capture }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: page.offline }),

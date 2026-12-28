@@ -1,6 +1,6 @@
 import { Platform, Share } from "react-native";
 import { failureLine } from "@repo/hooks/error-copy";
-import { errorToast } from "./toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /** Opens the phone's share sheet on a link, or says why it couldn't. */
 export function shareLink(url: string, failed: string): void {

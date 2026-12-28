@@ -37,19 +37,19 @@ import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Field, TextArea, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Picker } from "@repo/ui/phone/picker";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { ReasonSheet } from "../tasks/task-sheets";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 
 /**
  * The tools of Settings › Chapter › Points and hours on the phone (3F9,
@@ -68,8 +68,6 @@ function useOpenView() {
   const open = useShellNav();
   return (view: SettingsPageView) => open(settingsPageRoute(PAGE, { view }));
 }
-
-const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
 function ToolScreen({
   title,
@@ -111,7 +109,7 @@ export function PointsLedgerRow() {
       setting="points-ledger"
       title={ledgerTitle(words)}
       meta={POINTS_LEDGER_WORDS.rowMeta(words)}
-      trailing={opens}
+      trailing={<RowArrow />}
       onOpen={() => openView("ledger")}
     />
   );
@@ -343,7 +341,7 @@ export function ServiceHistoryRow() {
       size="base"
       setting="service-history"
       title={SERVICE_HISTORY_WORDS.title}
-      trailing={opens}
+      trailing={<RowArrow />}
       onOpen={() => openView("service-history")}
     />
   );
@@ -462,15 +460,10 @@ export function ServiceReviewRow() {
       size="base"
       setting="service-review"
       title={SERVICE_REVIEW_WORDS.title}
-      trailing={
-        <View style={styles.trailing}>
-          {queue.pending.length > 0 ? (
-            <Text style={styles.count}>
-              {SERVICE_REVIEW_WORDS.count(queue.pending.length)}
-            </Text>
-          ) : null}
-          {opens}
-        </View>
+      value={
+        queue.pending.length > 0
+          ? SERVICE_REVIEW_WORDS.count(queue.pending.length)
+          : null
       }
       onOpen={() => openView("service-review")}
     />
@@ -598,7 +591,7 @@ export function StudyHoursRow() {
       size="base"
       setting="study-hours"
       title={STUDY_HOURS_WORDS.title}
-      trailing={opens}
+      trailing={<RowArrow />}
       onOpen={() => openView("study-hours")}
     />
   );

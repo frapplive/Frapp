@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useDeleteEvent, useMyPermissions, useViewerUserId } from "@repo/hooks";
 import { sharedEventCard } from "@repo/hooks/composer-form-cards";
 import {
@@ -23,9 +23,9 @@ import { SeriesQuestion } from "../calendar/series-question";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { duplicateEventPath } from "../tasks/task-paths";
 import { copyText } from "../ui/copy";
-import type { MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import type { MenuEntry } from "@repo/ui/web/menu";
+import type { SymbolName } from "@repo/ui/web/symbol";
+import { tellAs } from "@repo/ui/web/toast";
 
 export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 
@@ -42,12 +42,12 @@ export function eventFullPagePath(eventId: string): string {
   return `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.full}=1`;
 }
 
-const ICONS: Record<EventMenuKey, ReactNode> = {
-  edit: <Symbol name="edit" />,
-  duplicate: <Symbol name="duplicate" />,
-  copyLink: <Symbol name="link" />,
-  sendInChat: <Symbol name="message" />,
-  delete: <Symbol name="delete" />,
+const ICONS: Record<EventMenuKey, SymbolName> = {
+  edit: "edit",
+  duplicate: "duplicate",
+  copyLink: "link",
+  sendInChat: "message",
+  delete: "delete",
 };
 
 /**

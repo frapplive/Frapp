@@ -28,13 +28,13 @@ import { DateField } from "../ui/date-field";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { growField } from "@repo/ui/web/grow-field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { PickerPill } from "../ui/picker";
-import { Popover } from "../ui/popover";
-import { Group, Row } from "../ui/row";
+import { PickerPill } from "@repo/ui/web/picker-pill";
+import { Popover } from "@repo/ui/web/popover";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Symbol } from "@repo/ui/web/symbol";
 import { TaskFace } from "../ui/task-card";
 import { MinutesColumns } from "./minutes-columns";
 import { ComingUp, MinutesSection } from "./minutes-read";
@@ -415,14 +415,14 @@ function WrittenItem({
               ? [
                   {
                     label: MINUTES_DRAFT_COPY.removeDate,
-                    icon: <Symbol name="removeDate" />,
+                    icon: "removeDate" as const,
                     onSelect: () => item.setDue(index, null),
                   },
                 ]
               : []),
             {
               label: MINUTES_DRAFT_COPY.remove,
-              icon: <Symbol name="delete" />,
+              icon: "delete",
               danger: true,
               onSelect: () => item.remove(index),
             },

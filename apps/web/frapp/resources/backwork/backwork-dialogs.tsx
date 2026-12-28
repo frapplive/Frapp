@@ -26,10 +26,10 @@ import {
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
-import { Dialog } from "../../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Picker } from "../../ui/picker";
-import { errorToast, toast } from "../../ui/toast";
+import { Picker } from "@repo/ui/web/picker";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
  * The Backwork view's dialogs on web (3C12, #7304): Details, Delete, a

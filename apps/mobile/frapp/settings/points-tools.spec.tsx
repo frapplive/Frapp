@@ -46,7 +46,7 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: false }),
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
@@ -212,7 +212,8 @@ describe("the phone's Points and hours tools", () => {
         (node) =>
           typeof node.type !== "string" &&
           node.props.label === label &&
-          Array.isArray(node.props.options),
+          Array.isArray(node.props.options) &&
+          typeof node.props.onChange === "function",
       )
       .at(-1)!;
 

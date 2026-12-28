@@ -338,7 +338,7 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     useMinutesReadersView: () => view,
   };
 });
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
   Toaster: () => null,
@@ -1619,7 +1619,7 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
       screen.getByRole("button", {
         name: /^Suggested: a week after the meeting/,
       }).className,
-    ).toContain("border-dashed");
+    ).toContain("--dash-page");
   });
 
   it("dismisses from the ⋯, and opens the task form to change it first", async () => {

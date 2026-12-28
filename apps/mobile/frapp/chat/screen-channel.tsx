@@ -26,7 +26,7 @@ import {
   GlassBackdrop,
   useBlurTarget,
 } from "@repo/ui/phone/glass";
-import { useWayBack } from "../ui/bar-host";
+import { useWayBack } from "@repo/ui/phone/bar-host";
 import { Wash } from "../ui/wash";
 import {
   BACK_LINE,
@@ -34,7 +34,7 @@ import {
   BackRow,
   type WayBack,
   WayBackPlace,
-} from "../ui/way-back";
+} from "@repo/ui/phone/way-back";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { ChatBackground } from "./chat-background";

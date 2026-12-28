@@ -16,8 +16,7 @@ import {
   MoreTray,
   moreEntry,
   type MenuEntry,
-} from "./menu";
-import { Symbol } from "@repo/ui/web/symbol";
+} from "@repo/ui/web/menu";
 
 /**
  * One list draws in one order on web and on the phone (#6446's contract,
@@ -26,12 +25,12 @@ import { Symbol } from "@repo/ui/web/symbol";
 const GIVEN: MenuEntry[] = [
   {
     label: "Delete",
-    icon: <Symbol name="delete" />,
+    icon: "delete",
     danger: true,
     onSelect: vi.fn(),
   },
-  { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
-  { label: "Copy", icon: <Symbol name="copy" />, onSelect: vi.fn() },
+  { label: "Rename", icon: "edit", onSelect: vi.fn() },
+  { label: "Copy", icon: "copy", onSelect: vi.fn() },
 ];
 
 /** The menu's rows and lines, top to bottom. */
@@ -49,12 +48,9 @@ describe("a menu's order", () => {
     await user.click(
       screen.getByRole("button", { name: "More for Spring budget" }),
     );
-    expect(drawn(await screen.findByRole("menu"))).toEqual([
-      "Rename",
-      "Copy",
-      "line",
-      "Delete",
-    ]);
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveClass("ui-float-panel", "ui-float-panel--holds-rows");
+    expect(drawn(menu)).toEqual(["Rename", "Copy", "line", "Delete"]);
   });
 
   it("on right click, the same", async () => {
@@ -82,7 +78,7 @@ describe("a menu's order", () => {
       <MoreMenu
         label="More for Spring budget"
         entries={[
-          { label: "Pin", icon: <Symbol name="edit" />, onSelect: vi.fn() },
+          { label: "Pin", icon: "edit", onSelect: vi.fn() },
           moreEntry(GIVEN),
         ]}
       />,
@@ -99,45 +95,6 @@ describe("a menu's order", () => {
     expect(
       within(second).getByRole("menuitem", { name: "Delete" }),
     ).toBeInTheDocument();
-  });
-});
-
-describe("a menu row's symbol", () => {
-  it("is muted, red on a destructive row, and off on one that can't be done, as on the phone", async () => {
-    const user = userEvent.setup();
-    render(
-      <MoreMenu
-        label="More for your account"
-        entries={[
-          { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
-          {
-            label: "Leave",
-            icon: <Symbol name="copy" />,
-            danger: true,
-            onSelect: vi.fn(),
-          },
-          {
-            label: "Delete account",
-            icon: <Symbol name="delete" />,
-            danger: true,
-            disabled: true,
-            onSelect: vi.fn(),
-          },
-        ]}
-      />,
-    );
-    await user.click(
-      screen.getByRole("button", { name: "More for your account" }),
-    );
-    const menu = await screen.findByRole("menu");
-    const symbol = (name: string) =>
-      within(menu)
-        .getByRole("menuitem", { name })
-        .querySelector('[aria-hidden="true"]');
-    expect(symbol("Rename")).toHaveClass("fr:text-text-muted");
-    expect(symbol("Leave")).toHaveClass("fr:text-bad");
-    expect(symbol("Delete account")).toHaveClass("fr:text-text-off");
-    expect(symbol("Delete account")).not.toHaveClass("fr:text-bad");
   });
 });
 
@@ -191,14 +148,14 @@ describe("a row that puts the focus somewhere", () => {
   const entries = (movesFocus: boolean): MenuEntry[] => [
     {
       label: "Edit",
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       onSelect: () => field().focus(),
       movesFocus,
     },
     moreEntry([
       {
         label: "Quote",
-        icon: <Symbol name="reply" />,
+        icon: "reply",
         onSelect: () => field().focus(),
         movesFocus,
       },
@@ -246,7 +203,7 @@ describe("a row that puts the focus somewhere", () => {
         entries={[
           {
             label: "Ask",
-            icon: <Symbol name="reply" />,
+            icon: "reply",
             movesFocus: true,
             onSelect: () => {
               from = document.activeElement;
@@ -304,7 +261,7 @@ describe("a row that puts the focus somewhere", () => {
         entries={[
           {
             label: "Reply in a thread",
-            icon: <Symbol name="reply" />,
+            icon: "reply",
             movesFocus: true,
             onSelect: vi.fn(),
           },
@@ -334,27 +291,27 @@ describe("a list a row opens, in a window too narrow for it beside the menu (#90
 
   const picked = vi.fn();
   const STATUS: MenuEntry[] = [
-    { label: "Copy", icon: <Symbol name="copy" />, onSelect: vi.fn() },
+    { label: "Copy", icon: "copy", onSelect: vi.fn() },
     {
       label: "Online",
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       onSelect: vi.fn(),
       submenu: [
         {
           label: "Away",
-          icon: <Symbol name="edit" />,
+          icon: "edit",
           onSelect: vi.fn(),
           disabled: true,
         },
-        { label: "Idle", icon: <Symbol name="edit" />, onSelect: picked },
+        { label: "Idle", icon: "edit", onSelect: picked },
         {
           label: "Do Not Disturb",
-          icon: <Symbol name="edit" />,
+          icon: "edit",
           onSelect: vi.fn(),
           submenu: [
             {
               label: "For 1 hour",
-              icon: <Symbol name="edit" />,
+              icon: "edit",
               onSelect: picked,
             },
           ],

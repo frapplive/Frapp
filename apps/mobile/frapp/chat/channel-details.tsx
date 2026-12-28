@@ -37,14 +37,15 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark, StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Picker } from "@repo/ui/phone/picker";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonControl } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { dismissToast, errorToast, toast } from "../ui/toast";
+import { dismissToast, errorToast, toast } from "@repo/ui/phone/toast";
 import { SavedField } from "../settings/saved-field";
 import { channelLinksPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -170,7 +171,7 @@ export function ChannelDetails({
           size="base"
           lead={<Symbol name="link" size="small" tint={color.textMuted} />}
           title={LINKS_PANE_WORDS.links}
-          trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+          trailing={<RowArrow />}
           onOpen={() => nav(channelLinksPath(channelId))}
         />
       </Group>
@@ -186,9 +187,7 @@ export function ChannelDetails({
                 : undefined
             }
             metaComing={reports.coming}
-            trailing={
-              <Symbol name="open" size="small" tint={color.textFaint} />
-            }
+            trailing={<RowArrow />}
             onOpen={() =>
               nav(
                 settingsPageRoute(

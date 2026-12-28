@@ -24,15 +24,16 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { PLACE_PATHS } from "../shell/pages";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine } from "../ui/sortable";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { errorToast, tellAs } from "../ui/toast";
-import { BackLink, Footnote, opens, useRefuseOffline } from "./members-parts";
+import { errorToast, tellAs } from "@repo/ui/web/toast";
+import { BackLink, Footnote, useRefuseOffline } from "./members-parts";
 
 /**
  * The Directory's order view (#6529): Actives sorted by the chapter's
@@ -126,7 +127,7 @@ export function PledgeClassesView({
               size="compact"
               title={PLEDGE_CLASS_SETTINGS_COPY.inTheDirectory(classTerm)}
               href={ORDER_VIEW_PATH}
-              trailing={opens}
+              trailing={<RowArrow />}
             />
           </Group>
         </>

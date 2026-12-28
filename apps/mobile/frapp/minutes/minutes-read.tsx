@@ -22,11 +22,11 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { eventPath, newEventPath, taskPath } from "../shell/places";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { AtInset } from "@repo/ui/phone/edge";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { PressedTask, TaskStack } from "../ui/task-card";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { CutSection } from "./cut-section";
 
 const notify = tellNoticeAs("minutes: line");
@@ -204,7 +204,7 @@ export function MinutesRows({
           trailing={
             <View style={styles.trailing}>
               {count ? <Text style={styles.count}>{count}</Text> : null}
-              <Symbol name="open" tint={color.textFaint} />
+              <RowArrow />
             </View>
           }
         />

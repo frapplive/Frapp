@@ -9,15 +9,15 @@ import {
 import { CONTROL_WORDS, OFFLINE_WORD, moreLabel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button, ButtonLink } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
-import { MoreMenu } from "../ui/menu";
+import { Dialog } from "@repo/ui/web/dialog";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { ConnectDriveDialog } from "./drive-connect";
 import { accessPath } from "./resource-paths";
 
@@ -99,8 +99,8 @@ export function DriveSettingsView() {
               entries={[
                 {
                   label: WORDS.openFolder,
-                  icon: <Symbol name="drive" />,
-                  trailing: <Symbol name="opens" />,
+                  icon: "drive",
+                  opens: true,
                   onSelect: () =>
                     window.open(
                       connection.folder_url,
@@ -111,7 +111,7 @@ export function DriveSettingsView() {
                 "separator",
                 {
                   label: WORDS.disconnect,
-                  icon: <Symbol name="disconnect" />,
+                  icon: "disconnect",
                   danger: true,
                   disabled: isOffline,
                   detail: isOffline ? WORDS.offline : undefined,
@@ -127,9 +127,7 @@ export function DriveSettingsView() {
             title={WORDS.access}
             meta={WORDS.accessLine}
             href={accessPath(root.id, root.name)}
-            trailing={
-              <Symbol name="open" size="small" className="fr:text-text-faint" />
-            }
+            trailing={<RowArrow />}
           />
         ) : null}
       </Group>

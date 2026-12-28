@@ -27,7 +27,7 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { REMIND_TIMES, SEND_LATER_TIMES } from "@/frapp/chat/when-times";
-import type { Box } from "@/frapp/ui/beside";
+import type { Box } from "@repo/ui/phone/popover";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
 import {

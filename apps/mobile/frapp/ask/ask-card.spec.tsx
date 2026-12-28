@@ -45,7 +45,7 @@ const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

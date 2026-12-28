@@ -35,7 +35,7 @@
     background-color: var(--fr-color-warn);
   }
   .ui-progress-fill:where(.ui-progress-fill--tone-chapter) {
-    background-color: var(--fr-color-accent-primary);
+    background-color: var(--accent-primary, #ddb844);
   }
   .ui-progress-steps {
     display: flex;
@@ -81,6 +81,6 @@
     stroke: var(--fr-color-warn);
   }
   .ui-progress-drawn:where(.ui-progress-drawn--tone-chapter) {
-    stroke: var(--fr-color-accent-primary);
+    stroke: var(--accent-primary, #ddb844);
   }
 }

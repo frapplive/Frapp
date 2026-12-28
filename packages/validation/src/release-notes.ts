@@ -74,6 +74,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     web: [
       "Settings rows open wherever you press them, the words at their end included.",
+      "Buttons and switches are back in your chapter's accent color.",
     ],
     phone: [
       "A part of a page that didn't load now lines up with the rest of the page.",

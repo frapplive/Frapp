@@ -56,7 +56,7 @@ const paneOpened = () => {
   page.paneAsked = null;
 };
 const toasted = vi.hoisted(() => vi.fn());
-vi.mock("../ui/toast", () => ({ errorToast: toasted }));
+vi.mock("@repo/ui/web/toast", () => ({ errorToast: toasted }));
 /** What the card's press is given to do (`use-find-time-schedule.hook.spec`). */
 const make = vi.hoisted(() => ({
   asked: null as null | {

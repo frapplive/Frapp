@@ -9,7 +9,8 @@ import {
 import { directoryModulesOn } from "@repo/hooks/directory-views";
 import { float, size } from "@repo/theme/tokens";
 import { MemberCard, type MemberCardStepBack } from "../directory/member-card";
-import { FLOAT_ROOM_CLASS, Popover } from "../ui/popover";
+import { FLOAT_ROOM_CLASS } from "@repo/ui/web/float";
+import { Popover } from "@repo/ui/web/popover";
 import { useChapterModules } from "./chapter-modules";
 
 /** Who a member's card is for, what it floats from, and on which side. */
@@ -51,7 +52,7 @@ export function useMemberPopout() {
  * (`dir`) so an alumnus it lists reads as one. The conversation or list and
  * its side pane stay where they were, as Discord's member card leaves its
  * list. It stays inside the window while what opened it scrolls
- * (`ui/popover.tsx`).
+ * (`@repo/ui`).
  */
 export function MemberPopout({
   target,

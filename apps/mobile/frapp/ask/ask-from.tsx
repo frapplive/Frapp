@@ -2,7 +2,7 @@ import { useAskThreads } from "@repo/hooks";
 import { ASK_COPY, type AskAttachedKind } from "@repo/validation";
 import { askThreadPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { useMayAsk } from "./ask-access";
 
 /**

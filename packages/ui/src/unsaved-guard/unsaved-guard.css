@@ -1,0 +1,26 @@
+/* GENERATED from unsaved-guard.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-unsaved-guard-mark {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-unsaved-guard-mark {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-unsaved-guard-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-unsaved-guard-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

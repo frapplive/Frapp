@@ -10,7 +10,7 @@ import { opacity, space } from "@repo/theme/phone";
 import { Person } from "@repo/ui/phone/person";
 import { firstNameOf } from "@repo/validation";
 import { Face } from "@repo/ui/phone/face";
-import { type MenuEntry, useThingMenu } from "../ui/menu";
+import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { StatusGlyph } from "@repo/ui/phone/status";
 

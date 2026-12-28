@@ -20,7 +20,7 @@ import {
   actionFailure,
   useFailureToast,
   type ActionFailure,
-} from "../ui/failure-toast";
+} from "@repo/ui/web/failure-toast";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 

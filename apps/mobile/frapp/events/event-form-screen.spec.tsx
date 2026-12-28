@@ -133,7 +133,7 @@ vi.mock("@repo/hooks/event-edit-target", () => ({
     retry: vi.fn(),
   }),
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
     (message: { line: string; lasting?: boolean }) =>

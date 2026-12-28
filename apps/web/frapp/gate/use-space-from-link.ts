@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { useAccessibleChapters } from "@repo/hooks";
 import { SPACE_LINK_PARAM, SWITCH_CHAPTER_FAILED } from "@repo/validation";
 import { goOnTo } from "@/lib/go-on";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 type Memberships = Readonly<
   NonNullable<ReturnType<typeof useAccessibleChapters>["data"]>

@@ -27,7 +27,7 @@ import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";
 
 import { EmptyLine } from "@repo/ui/phone/empty-line";

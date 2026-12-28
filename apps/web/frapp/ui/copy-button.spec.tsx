@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CopyButton } from "./copy-button";
 
 const state = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock("./toast", () => ({
+vi.mock("@repo/ui/web/toast", () => ({
   toast: state.toast,
   errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
 }));

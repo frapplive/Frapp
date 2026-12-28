@@ -6,10 +6,11 @@ import { useSelectChapter } from "@/lib/select-chapter";
 import { tenantRowBody } from "@/lib/tenant-kind";
 import { color } from "@repo/theme/phone";
 import { ChapterMark } from "../shell/chapter-mark";
-import { Group, Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * The member's chapters and councils, and going from one to another. They

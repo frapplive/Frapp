@@ -32,16 +32,17 @@ import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { CHAT_PATH } from "../shell/pages";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Picker, type PickerOption } from "../ui/picker";
+import { Picker, type PickerOption } from "@repo/ui/web/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { LockMark } from "@repo/ui/web/word-mark";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { RolePlate } from "./role-plate";
 import {
   ColorDot,

@@ -1,11 +1,8 @@
 import type { ReactNode } from "react";
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  PanelBesideContext,
-  useWholeWindowForm,
-  useWindowForm,
-} from "./use-window-form";
+import { useWholeWindowForm } from "@repo/ui/web/window-form";
+import { PanelBesideContext, useWindowForm } from "./use-window-form";
 
 describe("useWindowForm", () => {
   afterEach(() => vi.unstubAllGlobals());

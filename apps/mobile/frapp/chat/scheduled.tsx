@@ -23,15 +23,17 @@ import { editMentionPicks } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
 import { BAR_EDGE } from "@repo/ui/phone/stands-on";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog } from "@repo/ui/phone/dialog";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextArea } from "@repo/ui/phone/field";
-import { type MenuEntry, menuParts } from "../ui/menu-rows";
-import { Group, Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
+import { floatPanel } from "@repo/ui/phone/float";
+import type { MenuEntry } from "@repo/ui/phone/menu";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { WhenFields, whenStyles } from "../ui/when-menu";
-import { dismissToast, errorToast, toast } from "../ui/toast";
+import { dismissToast, errorToast, toast } from "@repo/ui/phone/toast";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useComposerMentions } from "./composer-mentions";
 import { MentionList } from "./mention-list";
@@ -126,7 +128,7 @@ export function Scheduled({
                 ? `${line.label} · ${SCHEDULE_COPY.notSent(line.failed)}`
                 : line.label}
             </Text>
-            <Symbol name="open" size="small" tint={color.textMuted} />
+            <RowArrow />
           </Pressable>
         ) : null,
       )}
@@ -300,7 +302,7 @@ function EditScheduled({
           />
         </Field>
         {list.open ? (
-          <View style={[menuParts.surface, menuParts.shadow]}>
+          <View {...floatPanel({ rows: false })}>
             <MentionList
               rows={list.rows}
               mentions={mentions}

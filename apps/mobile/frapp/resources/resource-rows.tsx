@@ -24,9 +24,9 @@ import { resourcesPath } from "../shell/places";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "@repo/ui/phone/face";
-import { type MenuEntry, useThingMenu } from "../ui/menu";
+import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { Row } from "../ui/row";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** What kind of file it is, by its letters, or a symbol where it has none. */
@@ -56,11 +56,6 @@ export function FileLead({ kind }: { kind: FileKind }) {
 /** A folder's lead. */
 function FolderLead() {
   return <Face name={null} shape="thing" size="medium" symbol="folder" />;
-}
-
-/** The arrow at the edge of a row that steps into a folder. */
-function RowArrow() {
-  return <Symbol name="open" size="small" tint={color.textMuted} />;
 }
 
 /** On what is pinned for the chapter. */

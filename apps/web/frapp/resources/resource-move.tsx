@@ -11,11 +11,12 @@ import {
   moveResourceTitle,
   useMoveResource,
 } from "@repo/hooks/use-resource-dialogs";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { SearchField } from "@repo/ui/web/field";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 

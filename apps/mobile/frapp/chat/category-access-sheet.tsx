@@ -7,15 +7,15 @@ import {
 } from "@repo/hooks/category-access";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
 import { space } from "@repo/theme/phone";
-import { Group } from "../ui/row";
-import { Sheet } from "../ui/sheet";
+import { Group } from "@repo/ui/phone/group";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
   Skeleton,
   SkeletonControl,
   SkeletonLine,
 } from "@repo/ui/phone/skeleton";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
 

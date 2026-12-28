@@ -32,10 +32,11 @@ import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
-} from "../ui/failure-toast";
-import { PickerList, type PickerOption } from "../ui/picker";
-import { Group, Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
+} from "@repo/ui/phone/failure-toast";
+import { PickerList, type PickerOption } from "@repo/ui/phone/picker";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
@@ -277,11 +278,7 @@ export function AddPhotosSheet({
           title={PHOTOS_COPY.fromChannel}
           wrap={noChannels}
           meta={noChannels ? PHOTOS_COPY.noChannels : channel?.name}
-          trailing={
-            noChannels ? undefined : (
-              <Symbol name="open" size="small" tint={color.textFaint} />
-            )
-          }
+          trailing={noChannels ? undefined : <RowArrow />}
           onOpen={noChannels || sending ? undefined : () => setChoosing(true)}
         />
       </Group>

@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { RESOURCES_WORDS } from "@repo/hooks";
 import { space } from "@repo/theme/phone";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import {
   Skeleton,
   SkeletonHeading,

@@ -15,7 +15,7 @@ import { useMessageAttachments } from "@repo/hooks";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { ContextMenu } from "../ui/menu";
+import { ContextMenu } from "@repo/ui/web/menu";
 import { mayShowAgendaOffer } from "./agenda-offer";
 import type { AlbumOfferKit } from "./album-offer";
 import { fileAt } from "./photo-viewer";

@@ -4,8 +4,9 @@ import { ChapterMark } from "../shell/chapter-mark";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
-import { Group, Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
+import { Sheet } from "@repo/ui/phone/sheet";
 
 /**
  * The question an invite or a request to join opens (#8875, #8916), from

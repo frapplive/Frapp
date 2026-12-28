@@ -21,7 +21,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { GRIP_CLASS, HELD_ROW_CLASS, SLIDING_ROW_CLASS } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /** The rows a drawn section gives the rail, in order: its heading, then its channels. */
 export function railItems(

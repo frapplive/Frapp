@@ -42,9 +42,10 @@ import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face, type FaceSize } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -52,7 +53,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { useFeatureViewBack } from "./feature-page";
 import { ViewHead } from "./roles-parts";
 import { StudyHoursForm } from "./study-hours-form";
@@ -81,7 +82,7 @@ export function StudyHoursRow() {
       setting="study-hours"
       title={WORDS.title}
       onOpen={() => pushAddressHref(studyHoursAddress())}
-      trailing={<Opens />}
+      trailing={<RowArrow />}
     />
   );
 }
@@ -161,10 +162,6 @@ function StudyHoursPage({ item }: { item?: string }) {
 interface StudyPersonOpened {
   userId: string;
   semester: string | null;
-}
-
-function Opens() {
-  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }
 
 type Page = ReturnType<typeof useStudyHoursPage>;
@@ -356,14 +353,14 @@ function OwedWeek({
       ? [
           {
             label: WORDS.change,
-            icon: <Symbol name="edit" />,
+            icon: "edit",
             disabled: hold !== null,
             onSelect: () => onChange(row),
           },
           "separator",
           {
             label: WORDS.offList,
-            icon: <Symbol name="removeMember" />,
+            icon: "removeMember",
             danger: true,
             disabled: hold !== null,
             onSelect: () => off.ask(row),
@@ -431,7 +428,7 @@ function OwedRow({
       ? [
           {
             label: WORDS.message,
-            icon: <Symbol name="thread" />,
+            icon: "thread" as const,
             onSelect: messaging.message,
           },
         ]
@@ -680,7 +677,7 @@ function PersonSession({
     ? [
         {
           label: WORDS.openSession,
-          icon: <Symbol name="calendar" />,
+          icon: "calendar",
           onSelect: () => router.push(eventWebHref(eventId)),
         },
       ]
@@ -689,7 +686,7 @@ function PersonSession({
           {
             label: WORDS.takeOffThese(row.length),
             track: WORDS.takeOff,
-            icon: <Symbol name="delete" />,
+            icon: "delete",
             danger: true,
             onSelect: () => onTakeOff(row),
           },

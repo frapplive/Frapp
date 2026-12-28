@@ -10,7 +10,7 @@ import { type ComposerSlash, useComposerSlash } from "./use-composer-slash";
  * box is `chat.spec.tsx`'s ("slash commands in a channel's own box").
  */
 const toasts = vi.hoisted(() => ({ errorToast: vi.fn() }));
-vi.mock("../ui/toast", () => toasts);
+vi.mock("@repo/ui/web/toast", () => toasts);
 
 const gate = {
   offline: false,

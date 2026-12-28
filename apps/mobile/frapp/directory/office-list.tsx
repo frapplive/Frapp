@@ -7,10 +7,10 @@ import {
 import { useOfficeList } from "@repo/hooks/office-list";
 import { color, size, space } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * "Sorted by office" on the phone (R8Phones' third screen), web's
@@ -82,9 +82,7 @@ export function OfficeList({
                         ))}
                       </View>
                     ) : null}
-                    {row.open ? (
-                      <Symbol name="open" size="small" tint={color.textFaint} />
-                    ) : null}
+                    {row.open ? <RowArrow /> : null}
                   </>
                 }
                 onOpen={row.open}

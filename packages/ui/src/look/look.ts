@@ -10,6 +10,7 @@ import type {
   color,
   eventTypeColor,
   FontWeightToken,
+  LiftLevel,
   opacity,
   radius,
   shadow,
@@ -122,6 +123,8 @@ export type Style = {
    * there is of a thing. "pen": one drawn to write on.
    */
   borderWidth?: "hair" | "line" | "pen";
+  /** Nothing picked yet, or a guess. */
+  borderStyle?: "dashed";
   /** One side's line alone: a rule under a row, or between two tabs. */
   borderTopWidth?: "hair";
   borderLeftWidth?: "hair";
@@ -133,7 +136,8 @@ export type Style = {
   borderBottomLeftRadius?: Radius;
   borderTopRightRadius?: Radius;
   borderBottomRightRadius?: Radius;
-  shadow?: keyof typeof shadow;
+  /** Its own by name, or what a lifted layer casts, with its lit top edge. */
+  shadow?: keyof typeof shadow | `lift.${LiftLevel}`;
   opacity?: keyof typeof opacity;
   overflow?: "hidden";
   /** A part of words: the type role they are set in, whole. */
@@ -173,13 +177,14 @@ export type Look<
 };
 
 /**
- * The four variants that hold only while a control is being used, by the
+ * The variants that hold only while a control is being used, by the
  * name every look gives them. A web drawing passes the pick at rest and its
  * rule waits for the browser's own state (`web-css.ts`); the phone passes it
  * while the finger is down (`press`), someone is typing in it (`focus`) or the
- * menu is open (`open`), and has no pointer to hover.
+ * menu is open (`open`). It has no pointer to hover, and no arrow keys to
+ * point at one row of a list (`lit`).
  */
-export const LIVE = ["hover", "press", "focus", "open"] as const;
+export const LIVE = ["hover", "lit", "press", "focus", "open"] as const;
 export type Live = (typeof LIVE)[number];
 export const isLive = (variant: string): variant is Live =>
   (LIVE as readonly string[]).includes(variant);

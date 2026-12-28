@@ -36,18 +36,19 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
-import { Picker, PickerPill } from "../ui/picker";
-import { Popover } from "../ui/popover";
-import { Group, Row } from "../ui/row";
+import { Picker } from "@repo/ui/web/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
+import { Popover } from "@repo/ui/web/popover";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonControl, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
-import { clearFailure, errorToast } from "../ui/toast";
+import { clearFailure, errorToast } from "@repo/ui/web/toast";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 
 /** The names their error toasts go by: a new try takes the last one down. */
@@ -86,19 +87,6 @@ export function NotificationsPage({
     </div>
   );
 }
-
-/** What a row is set to, quiet beside its name. */
-export function RowValue({ children }: { children: ReactNode }) {
-  return (
-    <span className="fr:truncate fr:text-label fr:text-text-muted">
-      {children}
-    </span>
-  );
-}
-
-const opens = (
-  <Symbol name="open" size="small" className="fr:text-text-faint" />
-);
 
 /** Says a change can't be made offline, and is true when it can't. */
 function useRefuseOffline(): () => boolean {
@@ -403,15 +391,10 @@ function ChapterGroups({
             size="compact"
             title={NOTIFICATION_PAGE_WORDS.conversations}
             onOpen={onOpenConversations}
-            trailing={
-              <>
-                {conversations.known ? (
-                  <RowValue>
-                    {conversationsChangedSummary(conversations.changed)}
-                  </RowValue>
-                ) : null}
-                {opens}
-              </>
+            value={
+              conversations.known
+                ? conversationsChangedSummary(conversations.changed)
+                : null
             }
           />
           {switches ? groups.chat.map(switchRow) : null}

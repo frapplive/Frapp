@@ -18,13 +18,13 @@ import { accessPath } from "../resources/resource-paths";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 const C = MINUTES_READERS_COPY;
 

@@ -32,7 +32,7 @@ const h = vi.hoisted(() => ({
 }));
 
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
@@ -94,7 +94,7 @@ import {
 import { AddPhotosSheet } from "@/frapp/photos/add-photos-sheet";
 import { AudienceLine } from "@/frapp/photos/audience-line";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Sheet } from "@/frapp/ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";

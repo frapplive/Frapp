@@ -7,13 +7,14 @@ import { AI_SETTINGS_COPY } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 const tell = tellAs("chapter-intelligence-screen: line");

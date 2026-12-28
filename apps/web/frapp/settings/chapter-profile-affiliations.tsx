@@ -1,6 +1,5 @@
 "use client";
 
-import { Command } from "cmdk";
 import { useState } from "react";
 import {
   SCHOOL_SEARCH_MIN_LENGTH,
@@ -28,22 +27,18 @@ import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { CouncilAskDialog } from "../council/council-ask-dialog";
 import { ReadNotices } from "../shell/read-notices";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { ViewOnly } from "@repo/ui/web/locked";
-import {
-  OPTION_EMPTY_CLASS,
-  OPTION_LIST_CLASS,
-  OPTION_ROW_CLASS,
-  OptionSearch,
-} from "../ui/picker";
-import { Popover } from "../ui/popover";
-import { Group, Row } from "../ui/row";
+import { Option, OptionList, OptionNote } from "@repo/ui/web/option-list";
+import { Popover } from "@repo/ui/web/popover";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { tellAs, tellNoticeAs } from "../ui/toast";
+import { tellAs, tellNoticeAs } from "@repo/ui/web/toast";
 import { CouncilMatches } from "./council-matches";
 
 /**
@@ -369,43 +364,29 @@ function SchoolPicker({
         />
       }
     >
-      <Command
+      <OptionList
         label={COPY.pickSchool}
-        shouldFilter={false}
-        className="fr:outline-none"
+        search={{
+          value: letters,
+          onChange: setLetters,
+          placeholder: COPY.findSchool,
+        }}
       >
-        <OptionSearch
-          value={letters}
-          onValueChange={setLetters}
-          placeholder={COPY.findSchool}
-        />
-        <Command.List className={OPTION_LIST_CLASS}>
-          {status ? (
-            <p role="status" className={OPTION_EMPTY_CLASS}>
-              {status}
-            </p>
-          ) : null}
-          {items.map((school) => (
-            <Command.Item
-              key={school.id}
-              value={school.id}
-              onSelect={() => {
-                setOpen(false);
-                setLetters("");
-                onPick(school);
-              }}
-              className={OPTION_ROW_CLASS}
-            >
-              <span className="fr:min-w-0 fr:flex-1">
-                <span className="fr:block fr:truncate">{school.name}</span>
-                <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
-                  {school.short_name}
-                </span>
-              </span>
-            </Command.Item>
-          ))}
-        </Command.List>
-      </Command>
+        {status ? <OptionNote line={status} /> : null}
+        {items.map((school) => (
+          <Option
+            key={school.id}
+            value={school.id}
+            onPick={() => {
+              setOpen(false);
+              setLetters("");
+              onPick(school);
+            }}
+            label={school.name}
+            detail={school.short_name}
+          />
+        ))}
+      </OptionList>
     </Popover>
   );
 }

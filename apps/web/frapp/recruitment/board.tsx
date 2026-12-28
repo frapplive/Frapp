@@ -22,7 +22,7 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { CircleButton } from "../ui/day-list";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { useKeptScroll } from "../ui/use-kept-scroll";
@@ -198,7 +198,7 @@ export function Board({
                 const entries: MenuEntry[] = [
                   {
                     label: RUSH_BOARD_WORDS.open,
-                    icon: <Symbol name="opens" />,
+                    icon: "opens",
                     onSelect: () => onOpen(candidate),
                   },
                   ...(canMove
@@ -206,7 +206,7 @@ export function Board({
                         (stage): MenuEntry => ({
                           label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
                           track: "board: move to",
-                          icon: <Symbol name="goTo" />,
+                          icon: "goTo",
                           onSelect: () => onMove(candidate, [stage]),
                         }),
                       )

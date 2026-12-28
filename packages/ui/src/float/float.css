@@ -1,0 +1,26 @@
+/* GENERATED from float.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-float-panel {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-float-panel {
+    border-radius: var(--fr-radius-group);
+    border-width: 1px;
+    border-color: var(--fr-color-line-strong);
+    background-color: var(--fr-color-float);
+  }
+  .ui-float-panel:where(.ui-float-panel--by-touch) {
+    border-radius: var(--fr-radius-pane);
+  }
+  .ui-float-panel:where(.ui-float-panel--holds-rows) {
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+  }
+  .ui-float-panel:where(.ui-float-panel--casts-page) {
+    box-shadow: var(--fr-shadow-lift-on-page);
+  }
+}

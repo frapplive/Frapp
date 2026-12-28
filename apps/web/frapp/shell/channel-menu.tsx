@@ -30,49 +30,49 @@ import {
 import { DeleteChannelDialog } from "../chat/delete-channel-dialog";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
 import { notificationEntries } from "../chat/notification-entries";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { copyText } from "../ui/copy";
-import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, tellAs } from "../ui/toast";
+import type { SymbolName } from "@repo/ui/web/symbol";
+import { errorToast, tellAs } from "@repo/ui/web/toast";
 import { chatAddress, useOpenChannelDesk } from "./open-channel";
 import { albumAddress } from "./pages";
 
 /** Each row's symbol; `on` is a pinned channel or a running mute. */
-function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined) {
+function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
   switch (key) {
     case "mark-read":
-      return <Symbol name="readAll" />;
+      return "readAll";
     case "notifications":
-      return on ? <Symbol name="unfollow" /> : <Symbol name="notifications" />;
+      return on ? "unfollow" : "notifications";
     case "pinned-messages":
-      return <Symbol name="pin" />;
+      return "pin";
     case "photo-album":
-      return <Symbol name="photos" />;
+      return "photos";
     case "toggle-pin":
-      return on ? <Symbol name="unpinFromTop" /> : <Symbol name="pinToTop" />;
+      return on ? "unpinFromTop" : "pinToTop";
     case "details":
-      return <Symbol name="details" />;
+      return "details";
     case "copy-link":
-      return <Symbol name="link" />;
+      return "link";
     case "people":
-      return <Symbol name="people" />;
+      return "people";
     case "edit":
     case "name":
     case "rename-category":
-      return <Symbol name="edit" />;
+      return "edit";
     case "new-channel":
-      return <Symbol name="plus" />;
+      return "plus";
+    case "arrange":
+      return "handle";
     case "category-access":
-      return <Symbol name="verified" />;
+      return "verified";
     case "hide":
-      return <Symbol name="hide" />;
+      return "hide";
     case "leave":
-      return <Symbol name="leave" />;
+      return "leave";
     case "delete":
     case "delete-category":
-      return <Symbol name="delete" />;
-    default:
-      return null;
+      return "delete";
   }
 }
 

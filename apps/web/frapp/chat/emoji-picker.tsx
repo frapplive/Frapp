@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { recordEmojiUse } from "./emoji-choices";
 

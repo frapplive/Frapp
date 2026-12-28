@@ -13,7 +13,7 @@ vi.mock("@repo/hooks", () => ({
   useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
 }));
-vi.mock("../ui/toast", async () => ({
+vi.mock("@repo/ui/phone/toast", async () => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
     said.toast,
     said.down,

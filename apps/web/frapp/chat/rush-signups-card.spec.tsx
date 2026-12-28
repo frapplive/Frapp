@@ -33,8 +33,8 @@ vi.mock("./chapter-modules", () => ({
   }),
   usePaidWriteHold: () => ({ hold: data.hold, loading: false }),
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/toast")>()),
   errorToast: data.errorToast,
 }));
 

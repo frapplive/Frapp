@@ -17,9 +17,10 @@ import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, size, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
-import { type MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Dialog } from "@repo/ui/phone/dialog";
+import { type MenuEntry } from "@repo/ui/phone/menu";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
@@ -27,7 +28,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /*
  * The pieces Settings › Roles and permissions' screens share on the phone

@@ -23,12 +23,12 @@ import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { LitWords } from "../ui/lit";
+import { LitWords } from "@repo/ui/phone/lit";
 import { requestJump } from "./jump-request";
 import { useScreenChannel } from "./screen-channel";
 

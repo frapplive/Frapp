@@ -74,9 +74,9 @@ import {
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { timing } from "@repo/theme/phone";
-import { Bar } from "../ui/bar";
+import { Bar } from "@repo/ui/phone/bar";
 import { Screen } from "../ui/screen";
-import { dismissToast, errorToast } from "../ui/toast";
+import { dismissToast, errorToast } from "@repo/ui/phone/toast";
 import { useAway } from "./away";
 import { StartLayout } from "./start-layout";
 

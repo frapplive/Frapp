@@ -229,8 +229,8 @@ export function elevation(name: ShadowToken): { boxShadow: string } {
 /**
  * How a floating layer stands off what is under it: its fill, its edge's
  * colour, and its shadow with the light along its top edge (`liftShine`).
- * Only the overlay kit (`ui/sheet`, `ui/menu`, `ui/beside`, `ui/dialog`,
- * `ui/toast`) reads this; the layer sets its own edge widths and radius.
+ * Only what floats reads this, in `@repo/ui`; the layer sets its own edge
+ * widths and radius.
  */
 export function lifted(
   level: LiftLevel,

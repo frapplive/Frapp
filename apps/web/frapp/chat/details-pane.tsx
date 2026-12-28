@@ -46,9 +46,11 @@ import { FaceStack } from "@repo/ui/web/face-stack";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Menu } from "../ui/menu";
-import { Picker, PickerPill } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Menu } from "@repo/ui/web/menu";
+import { Picker } from "@repo/ui/web/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { LinkButton } from "@repo/ui/web/link-button";
 import {
   Skeleton,
@@ -60,7 +62,7 @@ import {
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, dismissToast, toast } from "../ui/toast";
+import { errorToast, dismissToast, toast } from "@repo/ui/web/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
@@ -223,7 +225,7 @@ export function DetailsPane({
                     />
                   }
                   title={LINKS_PANE_WORDS.links}
-                  trailing={<Opens />}
+                  trailing={<RowArrow />}
                   onOpen={links}
                 />
               ) : null}
@@ -245,7 +247,7 @@ export function DetailsPane({
                       <SkeletonWords size="meta" width="short" />
                     ) : undefined
                   }
-                  trailing={<Opens />}
+                  trailing={<RowArrow />}
                   href={channelReportsAddress(channelId)}
                 />
               ) : null}
@@ -404,10 +406,6 @@ export function DetailsPane({
 function channelReportsAddress(channelId: string): string {
   const page = settingsPagePath(settingsPageById("chapter-chat"));
   return `${page}?view=reports&item=${encodeURIComponent(channelId)}`;
-}
-
-function Opens() {
-  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }
 
 /**

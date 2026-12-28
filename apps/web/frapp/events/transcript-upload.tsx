@@ -5,7 +5,7 @@ import {
   MEETING_TRANSCRIPT_ACCEPT,
   readMeetingTranscriptFile,
 } from "@repo/validation";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * Upload a transcript on the web (#8045 step 5): a hidden file input

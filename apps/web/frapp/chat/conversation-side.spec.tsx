@@ -50,8 +50,8 @@ vi.mock("@repo/hooks/use-find-time-schedule", async (importOriginal) => ({
 vi.mock("../shell/open-channel", () => ({
   useGoToConversation: () => seen.go,
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/toast")>()),
   toast: seen.toast,
   errorToast: seen.errorToast,
 }));

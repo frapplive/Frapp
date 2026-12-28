@@ -94,7 +94,6 @@ import {
 import type { ComposerMentions } from "@/frapp/chat/use-mention-list";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
-import { menuParts } from "@/frapp/ui/menu-rows";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
 import { accent, color } from "@repo/theme/phone";
@@ -318,7 +317,7 @@ describe("the phone composer's @ list (R6Composer)", () => {
     ]);
     // A line between the people and the roles, and nowhere else.
     const lines = list()!.findAll(
-      (node) => node.props.style === menuParts.line,
+      (node) => node.props.testID === "menu-row.line" && typeof node.type === "string",
     );
     expect(lines).toHaveLength(1);
     // A role the member may not ping is never offered.

@@ -26,18 +26,18 @@ import { useLeaveAccount } from "../gate/use-leave-account";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
 import { BrandMark } from "@repo/ui/web/brand-mark";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
-import { MoreMenu } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Dialog } from "@repo/ui/web/dialog";
+import { MoreMenu } from "@repo/ui/web/menu";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { ContactEmails } from "./contact-email";
 import { CouncilEmailSwitch } from "./council-email";
-import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Account in the new Frapp (3F3, #7445; R15Settings): how you
@@ -219,7 +219,7 @@ function SignInMethods() {
                     entries={[
                       {
                         label: SIGN_IN_LINK_COPY.unlink,
-                        icon: <Symbol name="unlink" />,
+                        icon: "unlink",
                         danger: true,
                         disabled: busy !== null,
                         onSelect: () => {
@@ -298,11 +298,8 @@ function SessionRows() {
         <Row
           size="compact"
           setting="delete-account"
-          title={
-            <span className="fr:text-bad">
-              {ACCOUNT_PAGE_WORDS.deleteAccount}
-            </span>
-          }
+          title={ACCOUNT_PAGE_WORDS.deleteAccount}
+          danger
           onOpen={busy ? undefined : leave.askToDelete}
         />
       </Group>

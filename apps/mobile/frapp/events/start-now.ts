@@ -5,7 +5,7 @@ import {
   useStartNow,
   type EventPage,
 } from "@repo/hooks/event-page";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 

@@ -16,8 +16,8 @@ import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
-} from "../../ui/failure-toast";
-import { Group } from "../../ui/row";
+} from "@repo/ui/web/failure-toast";
+import { Group } from "@repo/ui/web/group";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { useFragmentToken } from "./fragment-token";

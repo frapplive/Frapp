@@ -5,7 +5,7 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
-  type ReactNode,
+  type ReactElement,
 } from "react";
 import { EVENT_ATTACHMENT_WORDS } from "@repo/hooks/event-attachment-words";
 import {
@@ -19,9 +19,13 @@ import {
 } from "@repo/validation";
 import { ownOrigins } from "../chat/own-link";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
 import { Field, SearchField, TextField } from "@repo/ui/web/field";
-import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
+import {
+  MenuHeading,
+  MenuLine,
+  MenuRowBody,
+  menuRowClass,
+} from "@repo/ui/web/menu-row";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -32,7 +36,7 @@ import type { EventFile } from "./send-event-file";
 /** One thing the panel can attach, and what a press or Enter does. */
 type Line = {
   key: string;
-  lead: ReactNode;
+  lead: ReactElement;
   title: string;
   detail?: string;
   track: string;
@@ -165,16 +169,9 @@ export function AttachPanel({
               className="fr:flex fr:max-h-popover fr:min-h-0 fr:shrink fr:flex-col fr:overflow-y-auto"
             >
               {uploads.map(line)}
-              {uploads.length > 0 && records.length > 0 ? (
-                <div aria-hidden="true" className={MENU_SEPARATOR_CLASS} />
-              ) : null}
+              {uploads.length > 0 && records.length > 0 ? <MenuLine /> : null}
               {picker.heading ? (
-                <p
-                  role="presentation"
-                  className="fr:m-0 fr:px-2.5 fr:pt-1 fr:pb-1 fr:text-meta fr:text-text-muted"
-                >
-                  {picker.heading}
-                </p>
+                <MenuHeading>{picker.heading}</MenuHeading>
               ) : null}
               {records.map((one, index) => line(one, uploads.length + index))}
             </div>
@@ -209,23 +206,10 @@ function PanelLine({
       onMouseDown={(event) => event.preventDefault()}
       onMouseMove={lit ? undefined : onLight}
       onClick={line.take}
-      className={cn(
-        MENU_ITEM_CLASS,
-        "fr:w-full fr:shrink-0 fr:border-0 fr:text-left fr:text-text",
-        lit ? "fr:bg-fill-active" : "fr:bg-transparent",
-      )}
+      data-highlighted={lit ? "" : undefined}
+      className={menuRowClass({}, "fr:w-full fr:text-left")}
     >
-      <span aria-hidden="true" className="fr:flex fr:shrink-0">
-        {line.lead}
-      </span>
-      <span className="fr:min-w-0 fr:flex-1">
-        <span className="fr:block fr:truncate">{line.title}</span>
-        {line.detail ? (
-          <span className="fr:block fr:truncate fr:text-meta fr:font-regular fr:text-text-muted">
-            {line.detail}
-          </span>
-        ) : null}
-      </span>
+      <MenuRowBody mark={line.lead} label={line.title} detail={line.detail} />
     </button>
   );
 }

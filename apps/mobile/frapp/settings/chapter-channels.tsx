@@ -18,14 +18,15 @@ import { canCreateChannel } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelSheet } from "../chat/new-channel-sheet";
 
@@ -51,7 +52,6 @@ export function ChannelsView({
   const tree = useChannelTree();
   const permissions = usePermissionList();
   const [creating, setCreating] = useState(false);
-  const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
   let body;
   if (!tree.loaded) {
@@ -84,7 +84,7 @@ export function ChannelsView({
                 <Symbol name="handle" size="small" tint={color.textMuted} />
               }
               title={ARRANGE_CHANNELS_LABEL}
-              trailing={opens}
+              trailing={<RowArrow />}
               onOpen={onArrange}
             />
           </Group>
@@ -114,7 +114,7 @@ export function ChannelsView({
                         />
                       }
                       title={channel.name}
-                      trailing={opens}
+                      trailing={<RowArrow />}
                       onOpen={() => onOpenChannel(channel.id)}
                     />
                   ))}

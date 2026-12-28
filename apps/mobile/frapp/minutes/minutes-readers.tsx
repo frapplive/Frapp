@@ -16,14 +16,14 @@ import { paper } from "@repo/theme/paper";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
-import { Beside, type Box, openBeside } from "../ui/beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { AtInset } from "@repo/ui/phone/edge";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { touchReach } from "@repo/ui/phone/touch";
 import { resourceAccessPath } from "../shell/places";
 import { AudienceMark } from "../resources/resource-rows";
@@ -119,14 +119,14 @@ function ReadersPill({ picker }: { picker: MinutesReadersPicker }) {
           onPress={() => openBeside(pill.current, setAt)}
         />
       </View>
-      <Beside
+      <Popover
         at={at}
         label={C.heading}
         onClose={() => setAt(null)}
         style={styles.bubble}
       >
         <ReadersList picker={picker} onClose={() => setAt(null)} />
-      </Beside>
+      </Popover>
     </>
   );
 }
@@ -324,14 +324,14 @@ export function MinutesFoot({
       >
         <Text style={styles.footWords}>{words}</Text>
       </Pressable>
-      <Beside
+      <Popover
         at={at}
         label={C.readers}
         onClose={() => setAt(null)}
         style={styles.bubble}
       >
         <Text style={styles.line}>{view?.line}</Text>
-      </Beside>
+      </Popover>
     </AtInset>
   );
 }

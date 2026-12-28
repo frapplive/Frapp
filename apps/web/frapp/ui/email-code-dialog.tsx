@@ -4,7 +4,7 @@ import { EMAIL_CODE_WORDS as WORDS, type EmailCodeForm } from "@repo/hooks";
 import { schoolCodeSentLine, schoolResendWaitLine } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { CodeBoxes } from "@repo/ui/web/code-boxes";
-import { Dialog, DialogCancel } from "./dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 
 /**

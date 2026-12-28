@@ -34,19 +34,18 @@ import {
 } from "../tasks/task-form";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
-import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TimeField } from "../ui/time-field";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Choice } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskFace } from "../ui/task-card";
 import { ActionItemWhoChip } from "./action-item-who";
 import { NewEventPane } from "./event-form";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 const COPY = AI_SUGGESTION_COPY;
 const KIND = SUGGESTION_KIND_COPY;
@@ -369,10 +368,8 @@ function TaskPills({ card }: { card: Card }) {
         offerInvited={!!card.item.task.meeting_invited}
         offerSets
         onChange={card.pickWho}
-        className={cn(
-          card.whoGuessed && "fr:border-dashed",
-          card.flagged && "fr:border-warn-edge",
-        )}
+        dashed={card.whoGuessed}
+        warn={card.flagged}
       />
       <DateField
         size="small"
@@ -384,7 +381,7 @@ function TaskPills({ card }: { card: Card }) {
         placeholder={COPY.when}
         value={card.due}
         onChange={card.pickDue}
-        className={card.dueGuessed ? "fr:border-dashed" : undefined}
+        dashed={card.dueGuessed}
       />
     </>
   );
@@ -399,7 +396,7 @@ function EventPills({ card }: { card: Card }) {
         placeholder={KIND.day}
         value={card.eventDay}
         onChange={card.pickEventDay}
-        className={card.eventDayGuessed ? "fr:border-dashed" : undefined}
+        dashed={card.eventDayGuessed}
       />
       <TimeField
         size="small"
@@ -441,7 +438,7 @@ function CardMenu({
       ? [
           {
             label: COPY.change,
-            icon: <Symbol name="edit" />,
+            icon: "edit",
             onSelect: () =>
               onOpen({
                 kind: "task",
@@ -462,7 +459,7 @@ function CardMenu({
       ? [
           {
             label: COPY.toAgenda,
-            icon: <Symbol name="addToAgenda" />,
+            icon: "addToAgenda",
             onSelect: async () => {
               const outcome = await card.toAgenda();
               if (!outcome.ok) return say(outcome);
@@ -482,7 +479,7 @@ function CardMenu({
       : []),
     {
       label: COPY.dismiss,
-      icon: <Symbol name="close" />,
+      icon: "close",
       onSelect: async () => say(await card.dismiss()),
     },
     ...(can("ai:use", permissions) && !reported.has(id)
@@ -490,7 +487,7 @@ function CardMenu({
           "separator" as const,
           {
             label: AI_REPORT_COPY.action,
-            icon: <Symbol name="report" />,
+            icon: "report",
             onSelect: () => setReporting(true),
           } satisfies MenuEntry,
         ]

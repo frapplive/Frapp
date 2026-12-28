@@ -18,14 +18,15 @@ import { ConfirmDialog } from "../tasks/task-dialogs";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Plate, PlateRow } from "../ui/plate";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 const tell = tellAs("study-list: line");
 
@@ -87,13 +88,7 @@ export function StudyList({ page }: { page: MyStudyPage }) {
                 title={session.place}
                 meta={session.when}
                 href={eventWebHref(session.id)}
-                trailing={
-                  <Symbol
-                    name="open"
-                    size="small"
-                    className="fr:text-text-faint"
-                  />
-                }
+                trailing={<RowArrow />}
               />
             ))}
           </Group>
@@ -135,7 +130,7 @@ function SessionRow({
         {
           label: WORDS.takeOffThese(row.length),
           track: WORDS.takeOff,
-          icon: <Symbol name="delete" />,
+          icon: "delete",
           danger: true,
           onSelect: () => onTakeOff(row),
         },
@@ -156,7 +151,7 @@ function SessionRow({
         row.eventId ? (
           // As wide as the ⋯ of the rows beside it, so the two line up.
           <span className="fr:pointer-events-none fr:grid fr:size-control-small fr:place-items-center">
-            <Symbol name="open" size="small" className="fr:text-text-faint" />
+            <RowArrow />
           </span>
         ) : (
           <SessionMore label={label} entries={entries} />

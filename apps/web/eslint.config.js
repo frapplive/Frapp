@@ -1,7 +1,6 @@
 import { nextJsConfig } from "@repo/eslint-config/next-js";
 import {
   GLASS_PRIMITIVE_FILES,
-  MENU_HOME_FILES,
   NEW_TREE_FILES,
   newTreeClassSelectors,
   newTreeWebSyntax,
@@ -86,18 +85,6 @@ export default [
         "error",
         ...webUiSyntaxExcept(["moreMenu"]),
         ...newTreeWebSyntaxExcept(["glassOnly"]),
-      ],
-    },
-  },
-  {
-    // The new tree's one action menu draws its own ⋯ (MoreMenu), as the
-    // current app's row-menu.tsx does below.
-    files: MENU_HOME_FILES,
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...webUiSyntaxExcept(["moreMenu"]),
-        ...newTreeWebSyntaxExcept(["moreMenu"]),
       ],
     },
   },

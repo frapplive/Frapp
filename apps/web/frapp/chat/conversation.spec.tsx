@@ -109,7 +109,7 @@ import {
 } from "@repo/chat-core/density";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import type { ComposerCreate } from "./composer-plus";
 import type { ComposerSlash } from "./use-composer-slash";
 import type { Composer } from "./composer";
@@ -757,7 +757,7 @@ vi.mock("./read-cursor", () => ({
   useOpenMark: () => page.mark,
   useReceipt: () => null,
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts((said: unknown) =>
     page.toast(said),

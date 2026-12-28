@@ -9,8 +9,8 @@ import {
   pickChapterLogo,
   setPickedChapterLogo,
 } from "@/lib/onboarding/chapter-wizard/chapter-logo";
-import { useFailureToast } from "../../ui/failure-toast";
-import { errorToast } from "../../ui/toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * The chapter's logo, picked before there is a chapter: it stays on the phone,

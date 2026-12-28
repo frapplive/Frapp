@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { moreLabel } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 
 /**
  * An album's or a photo's menu (R4Menus): a right click on the tile, and the

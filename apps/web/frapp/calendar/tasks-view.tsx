@@ -47,7 +47,12 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { scrollWithin } from "../ui/scroll-within";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
-import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
+import {
+  dismissToast,
+  errorToast,
+  tellNoticeAs,
+  toast,
+} from "@repo/ui/web/toast";
 
 const TOASTS = { toast, errorToast, dismissToast };
 const TELL_TICKED = tellNoticeAs("tasks-view: tick");

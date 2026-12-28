@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
 const house = vi.hoisted(() => ({ view: {} as Record<string, unknown> }));
 
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

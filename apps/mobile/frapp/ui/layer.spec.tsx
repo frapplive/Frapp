@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskHost } from "@/frapp/ui/ask-host";
 import { useInFront } from "@repo/ui/phone/in-front";
 import { isLayerOpen, Layer, LayerHost } from "@repo/ui/phone/layer";
-import { Sheet } from "@/frapp/ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { ask } from "@/lib/ask";
 import { fakePages, fakeScreen } from "@/test/fake-screen";
 import { flatStyle } from "@/test/flat-style";

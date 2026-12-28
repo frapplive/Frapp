@@ -2,14 +2,14 @@ import * as DocumentPicker from "expo-document-picker";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
 import { expect, it, vi } from "vitest";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { pickTranscriptText } from "./pick-transcript";
 
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   captureUiEvent: vi.fn(),
 }));
-vi.mock("../ui/toast", () => ({ errorToast: vi.fn() }));
+vi.mock("@repo/ui/phone/toast", () => ({ errorToast: vi.fn() }));
 
 it("says a picker that threw in one toast, and records its code (#9010)", async () => {
   vi.spyOn(console, "warn").mockImplementationOnce(() => {});

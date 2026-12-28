@@ -1,7 +1,7 @@
 import type { usePickableRoles } from "@repo/hooks";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { RoleTicks } from "../directory/role-ticks";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { usePickRole } from "./use-pick-role";
 
 /**

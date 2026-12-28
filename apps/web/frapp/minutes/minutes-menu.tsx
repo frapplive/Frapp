@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { minutesComposerCard } from "@repo/chat-core/composer-card";
 import { useDeleteMeeting, useMyPermissions } from "@repo/hooks";
 import {
@@ -28,20 +28,20 @@ import { openMinutesEditor } from "../events/minutes-not-yet";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { copyText } from "../ui/copy";
-import type { MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import type { MenuEntry } from "@repo/ui/web/menu";
+import type { SymbolName } from "@repo/ui/web/symbol";
+import { tellAs } from "@repo/ui/web/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
 
-const ICONS: Record<MinutesMenuKey, ReactNode> = {
-  details: <Symbol name="adjust" />,
-  edit: <Symbol name="edit" />,
-  attendance: <Symbol name="attendance" />,
-  copyLink: <Symbol name="link" />,
-  sendInChat: <Symbol name="message" />,
-  openEvent: <Symbol name="calendar" />,
-  transcript: <Symbol name="document" />,
-  delete: <Symbol name="delete" />,
+const ICONS: Record<MinutesMenuKey, SymbolName> = {
+  details: "adjust",
+  edit: "edit",
+  attendance: "attendance",
+  copyLink: "link",
+  sendInChat: "message",
+  openEvent: "calendar",
+  transcript: "document",
+  delete: "delete",
 };
 
 const tell = tellAs("minutes-menu: line");

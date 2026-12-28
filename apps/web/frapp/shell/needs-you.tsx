@@ -30,11 +30,11 @@ import { RemindDialog } from "../chat/remind-dialog";
 import { remindEntry } from "../chat/remind-entry";
 import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { taskPagePath } from "../tasks/task-paths";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
+import type { SymbolName } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
-import { errorToast, tellNoticeAs } from "../ui/toast";
+import { errorToast, tellNoticeAs } from "@repo/ui/web/toast";
 import { HomePlace } from "./home-place";
 import { QuietLine } from "./home-row";
 import { ListHeading } from "./list-heading";
@@ -174,12 +174,12 @@ export function NeedsYou() {
       return [
         {
           label: CHANNELS_HOME_WORDS.open,
-          icon: <Symbol name="goTo" />,
+          icon: "goTo",
           onSelect: () => open(row),
         },
         {
           label: CHANNELS_HOME_WORDS.hide,
-          icon: <Symbol name="hide" />,
+          icon: "hide",
           onSelect: () => writes.hide(row),
         },
       ];
@@ -189,7 +189,7 @@ export function NeedsYou() {
         ? [
             {
               label: CHANNELS_HOME_WORDS.openMessage,
-              icon: <Symbol name="goTo" />,
+              icon: "goTo" as const,
               onSelect: () => open(row),
             },
           ]
@@ -204,7 +204,7 @@ export function NeedsYou() {
           ? CHANNELS_HOME_WORDS.done
           : CHANNELS_HOME_WORDS.clearReminder,
         track: "Clear reminder",
-        icon: due ? <Symbol name="check" /> : <Symbol name="close" />,
+        icon: due ? ("check" as const) : ("close" as const),
         onSelect: () => writes.clear(row.messageId),
       },
     ];

@@ -38,8 +38,9 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
-import { Dialog, DialogCancel } from "../ui/dialog";
-import { Group, Row } from "../ui/row";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
@@ -47,10 +48,9 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { CancelPlanDialog } from "./cancel-plan-dialog";
 import { BillingPlanTable } from "./billing-plan-table";
-import { RowValue } from "./notifications-page";
 import { settingMark } from "@repo/hooks/settings-search";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -120,14 +120,7 @@ export function BillingPage() {
                 size="compact"
                 title={planMatrixTitle(plan.onPaidPlan)}
                 onOpen={() => setView("plan")}
-                trailing={
-                  <>
-                    <RowValue>
-                      {WORDS.modules(planMatrixModuleCount())}
-                    </RowValue>
-                    {opens}
-                  </>
-                }
+                value={WORDS.modules(planMatrixModuleCount())}
               />
             ) : null}
             {receipts ? (
@@ -135,7 +128,7 @@ export function BillingPage() {
                 size="compact"
                 title={WORDS.receipts}
                 onOpen={() => handoff.go({ to: "portal" })}
-                trailing={opens}
+                trailing={<RowArrow />}
               />
             ) : null}
             {cancels ? (
@@ -143,7 +136,7 @@ export function BillingPage() {
                 size="compact"
                 title={WORDS.cancelPlan}
                 onOpen={() => setCanceling(true)}
-                trailing={opens}
+                trailing={<RowArrow />}
               />
             ) : null}
           </Group>
@@ -223,10 +216,6 @@ function FreeMonthsSection() {
     </section>
   );
 }
-
-const opens = (
-  <Symbol name="open" size="small" className="fr:text-text-faint" />
-);
 
 type Plan = ReturnType<typeof usePlanBilling>;
 

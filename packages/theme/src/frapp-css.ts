@@ -115,6 +115,13 @@ export function accentRuntimeVar(role: string): string {
   return `--accent-${tokenName(role)}`;
 }
 
+/**
+ * A chapter's color as CSS. Read where it is worn, never through a variable
+ * of the root's, which holds the house gold whatever the chapter's is.
+ */
+export const chapterColor = (role: keyof typeof accent): string =>
+  `var(${accentRuntimeVar(role)}, ${accent[role]})`;
+
 /** A shadow as CSS. */
 function shadowCss(value: Shadow): string {
   return `0 ${px(value.y)} ${px(value.blur)} ${value.color}`;
@@ -141,12 +148,9 @@ export function frappThemeVars(): readonly (readonly [
     ],
     [
       "The chapter's colour: its own palette at runtime, the house default otherwise",
-      Object.entries(accent).map(
-        ([key, value]) =>
-          [
-            `--color-accent-${tokenName(key)}`,
-            `var(${accentRuntimeVar(key)}, ${value})`,
-          ] as const,
+      (Object.keys(accent) as (keyof typeof accent)[]).map(
+        (key) =>
+          [`--color-accent-${tokenName(key)}`, chapterColor(key)] as const,
       ),
     ],
     [
@@ -486,8 +490,6 @@ const FOCUS_WITHIN_VARIANT = `@custom-variant focus-visible-within (&:focus-with
  * in `:where()` adds no weight, so even a `base` rule after it can replace it.
  */
 export function renderFrappBase(): string {
-  const chapter = (role: keyof typeof accent): string =>
-    `var(${accentRuntimeVar(role)}, ${accent[role]})`;
   const rule = (selector: string, lines: readonly string[]): string =>
     `  ${selector} {\n${lines.map((line) => `    ${line};`).join("\n")}\n  }`;
   // The browser highlights `::selection` and draws the caret over whatever
@@ -517,11 +519,11 @@ export function renderFrappBase(): string {
       "   * selection over one still shows. The words turn white, so they stay\n" +
       "   * legible over a chapter fill whose own words are dark. */",
     rule("::selection", [
-      `background-color: ${chapter("border")}`,
+      `background-color: ${chapterColor("border")}`,
       `color: ${color.text}`,
     ]),
     rule(":where(input, textarea, [contenteditable])", [
-      `caret-color: ${chapter("text")}`,
+      `caret-color: ${chapterColor("text")}`,
     ]),
     rule("::placeholder", [`color: ${color.textFaint}`, "opacity: 1"]),
     "  /* The keyboard's focus ring, for anything that doesn't draw its own:\n" +
@@ -543,7 +545,7 @@ export function renderFrappBase(): string {
     rule("textarea", ["resize: none"]),
     rule(
       ':where(input[type="checkbox"], input[type="radio"], input[type="range"], progress)',
-      [`accent-color: ${chapter("primary")}`],
+      [`accent-color: ${chapterColor("primary")}`],
     ),
     "  /* A number field has no spinner and a search field no cancel cross:\n" +
       "   * the new tree's SearchField draws its own X. */",
@@ -565,7 +567,7 @@ export function renderFrappBase(): string {
       "-webkit-background-clip: text",
       "background-clip: text",
       `-webkit-text-fill-color: ${color.text}`,
-      `caret-color: ${chapter("text")}`,
+      `caret-color: ${chapterColor("text")}`,
     ]),
     "  /* A control's words aren't picked up by a double click or a drag\n" +
       "   * across the window, as in a desktop app; what is read still is. */",

@@ -1,6 +1,5 @@
 "use client";
 
-import { Command } from "cmdk";
 import { useState } from "react";
 import {
   EVENT_FORM_LABELS,
@@ -40,17 +39,12 @@ import {
   useFocusFirst,
 } from "../ui/form-pane";
 import { NumberField } from "@repo/ui/web/number-field";
-import {
-  MultiPicker,
-  OPTION_LIST_CLASS,
-  OPTION_ROW_CLASS,
-  OptionSearch,
-  type PickerOption,
-} from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { MultiPicker, type PickerOption } from "@repo/ui/web/picker";
+import { Option, OptionList } from "@repo/ui/web/option-list";
+import { Popover } from "@repo/ui/web/popover";
 import { Choice } from "../ui/segments";
-import { toast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { toast } from "@repo/ui/web/toast";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { MemberMark } from "./recruitment-tables";
 
 /**
@@ -249,33 +243,27 @@ function Roles({
             />
           }
         >
-          <Command
+          <OptionList
             label={WORDS.roles}
-            shouldFilter={false}
-            className="fr:outline-none"
+            search={{
+              value: query,
+              onChange: setQuery,
+              placeholder: WORDS.findRole,
+              maxLength: COUNCIL_EVENT_ROLE_MAX,
+            }}
           >
-            <OptionSearch
-              value={query}
-              onValueChange={setQuery}
-              maxLength={COUNCIL_EVENT_ROLE_MAX}
-              placeholder={WORDS.findRole}
-            />
-            <Command.List className={OPTION_LIST_CLASS}>
-              {offers.map((role) => (
-                <Command.Item
-                  key={role}
-                  value={role}
-                  onSelect={() => {
-                    setQuery("");
-                    onChange([...roles, role]);
-                  }}
-                  className={OPTION_ROW_CLASS}
-                >
-                  {role}
-                </Command.Item>
-              ))}
-            </Command.List>
-          </Command>
+            {offers.map((role) => (
+              <Option
+                key={role}
+                value={role}
+                onPick={() => {
+                  setQuery("");
+                  onChange([...roles, role]);
+                }}
+                label={role}
+              />
+            ))}
+          </OptionList>
         </Popover>
       ) : null}
     </div>

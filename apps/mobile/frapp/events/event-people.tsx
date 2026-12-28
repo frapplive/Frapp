@@ -8,7 +8,8 @@ import {
 import { useEventPeopleList } from "@repo/hooks/event-people-view";
 import { size, space } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ViewWord } from "../ui/view-word";

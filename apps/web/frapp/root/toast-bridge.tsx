@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { toastLine } from "@repo/validation";
 import { useToast } from "@/lib/hooks/use-toast";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /** What failed and why, as one line, beside the bridge that joins them. */
 export { toastLine };

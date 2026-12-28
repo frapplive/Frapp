@@ -28,17 +28,17 @@ import { can } from "@repo/validation";
 import { paper, ticket } from "@repo/theme/paper";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
-import { type MenuEntry } from "../ui/menu";
+import { type MenuEntry } from "@repo/ui/phone/menu";
 import { Plate, PlateRow } from "../ui/plate";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { useLogHoursSheet } from "./log-hours-sheet";
 
 /**

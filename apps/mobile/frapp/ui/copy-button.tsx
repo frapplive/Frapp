@@ -4,7 +4,7 @@ import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
 import { Button, type ButtonProps } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { useCopying } from "./copy";
-import { errorToast } from "./toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Copies one value beside where it shows (a member's email or phone number,

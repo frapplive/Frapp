@@ -78,8 +78,11 @@ describe("typed words sit in the middle of their field on an iPhone", () => {
       draw(() => field, {}).findByType(TextInput).props.style,
     ) as Record<string, number>;
 
+  const src = join(import.meta.dirname, "..");
+  /** Drawn only inside the bar, so what they are set in is read, not drawn. */
+  const IN_THE_BAR = ["bar-middle", "bar-panel"];
+
   it("is asked of every field there is", () => {
-    const src = join(import.meta.dirname, "..");
     const drawing = readdirSync(src, { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".phone.tsx"))
       .filter((file) =>
@@ -88,7 +91,17 @@ describe("typed words sit in the middle of their field on an iPhone", () => {
       .map((file) => basename(file));
     expect(drawing.sort()).toEqual(
       // The see-through field over a code's boxes draws no words.
-      ["code-boxes.phone.tsx", ...Object.keys(FIELDS)].sort(),
+      [
+        "code-boxes.phone.tsx",
+        ...IN_THE_BAR.map((name) => `${name}.phone.tsx`),
+        ...Object.keys(FIELDS),
+      ].sort(),
+    );
+  });
+
+  it.each(IN_THE_BAR)("%s, one line set as a field's is", (name) => {
+    expect(readFileSync(join(src, name, `${name}.phone.tsx`), "utf8")).toMatch(
+      /input: \{[^}]*\.\.\.entryText\(/,
     );
   });
 

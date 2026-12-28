@@ -2,7 +2,7 @@ import { Redirect, useLocalSearchParams } from "expo-router";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { useAuthSession } from "@/lib/auth-session";
 import { useRememberedInviteToken } from "@/lib/onboarding/invite-token";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { joinFlowPath } from "./paths";
 import { SignInSteps, usePhoneSignIn } from "./sign-in-steps";
 

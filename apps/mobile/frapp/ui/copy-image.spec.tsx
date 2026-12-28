@@ -23,7 +23,7 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("./toast", () => ({
+vi.mock("@repo/ui/phone/toast", () => ({
   toast: (message: { line: string }) => h.toasts.push(message.line),
   errorToast: (message: { line: string; retry?: () => void }) => {
     h.toasts.push(message.line);

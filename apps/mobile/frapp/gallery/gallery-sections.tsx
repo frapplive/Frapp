@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CONTROL_WORDS, moreLabel, TOAST_UNDO_WORD } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
@@ -77,6 +77,8 @@ import { faceStates } from "@repo/ui/states/face";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
+import { menuRowStates } from "@repo/ui/states/menu-row";
+import { rowStates } from "@repo/ui/states/row";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import {
@@ -100,7 +102,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { Checkbox, Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField, TimeField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { FaceStack } from "@repo/ui/phone/face-stack";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
@@ -108,11 +110,20 @@ import { NumberField } from "@repo/ui/phone/number-field";
 import { FilterButton } from "../ui/filter-button";
 import type { PageFilter } from "../ui/filter-sheet";
 import { Glass, type GlassMode } from "@repo/ui/phone/glass";
-import { Bar, type BarPlace } from "../ui/bar";
-import { useFloatingBarRoom } from "../ui/bar-foot";
+import { Bar, type BarPlace } from "@repo/ui/phone/bar";
+import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
 import { Header } from "../ui/header";
-import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
-import { MultiPicker, Picker } from "../ui/picker";
+import { floatPanel } from "@repo/ui/phone/float";
+import { LongPress, type MenuEntry, MoreMenu } from "@repo/ui/phone/menu";
+import {
+  MenuHeading,
+  MenuLine,
+  menuRow,
+  MenuRowBody,
+  MenuTile,
+  MenuTiles,
+} from "@repo/ui/phone/menu-row";
+import { MultiPicker, Picker } from "@repo/ui/phone/picker";
 import {
   Plate,
   PlatePicks,
@@ -121,13 +132,15 @@ import {
   SmallPlate,
 } from "../ui/plate";
 import { ProgressBar } from "@repo/ui/phone/progress";
-import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/phone/radio";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
 import { Choice } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -148,8 +161,8 @@ import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
 import { StatusSymbol, WordMark } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { toast } from "../ui/toast";
-import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { toast } from "@repo/ui/phone/toast";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { ViewSections } from "../ui/view-word";
 import { ViewWord } from "../ui/view-word";
 import {
@@ -1083,54 +1096,10 @@ export function Lists({ say }: { say: Say }) {
             />
           ))}
         </Group>
-        <Note>Unread is white and bold, read is grey</Note>
+        <Note>Every way a row reads</Note>
         <Group>
-          <Row
-            size="base"
-            emphasis="unread"
-            lead={<Face name="general" shape="thing" symbol="channel" />}
-            title="general"
-            trailing={<Text style={styles.count}>12</Text>}
-            onOpen={() => say("Opened general")}
-          />
-          <Row
-            size="base"
-            emphasis="read"
-            lead={<Face name="house" shape="thing" symbol="channel" />}
-            title="house"
-            onOpen={() => say("Opened house")}
-          />
-        </Group>
-        <Note>A row that opens a place</Note>
-        <Group>
-          {(
-            [
-              ["Directory", "people"],
-              ["Resources", "folder"],
-              ["Settings", "settings"],
-            ] as const
-          ).map(([title, symbol]) => (
-            <Row
-              key={title}
-              size="base"
-              lead={
-                <Face
-                  name={title}
-                  shape="thing"
-                  symbol={symbol}
-                  size="medium"
-                />
-              }
-              title={title}
-              trailing={<Symbol name="open" tint={color.textMuted} />}
-              onOpen={() => say(`Opened ${title}`)}
-            />
-          ))}
-        </Group>
-        <Note>Compact, for a long plain list</Note>
-        <Group>
-          {ROLES.slice(0, 3).map((role) => (
-            <Row key={role} size="compact" title={role} />
+          {Object.entries(rowStates).map(([state, { props }]) => (
+            <Row key={state} track="Gallery row" {...props} />
           ))}
         </Group>
       </Section>
@@ -1846,6 +1815,25 @@ export function Layers({ say }: { say: Say }) {
       </Section>
 
       <Section title="Menu">
+        <Note>
+          Every way its rows read, its tiles, its line and its heading
+        </Note>
+        <AtInset>
+          <View {...floatPanel()}>
+            <MenuTiles>
+              <MenuTile icon="reply" word="Reply" />
+              <MenuTile icon="copy" word="Copy" />
+              <MenuTile icon="delete" word="Delete" danger />
+            </MenuTiles>
+            <MenuLine />
+            <MenuHeading>Heading</MenuHeading>
+            {Object.entries(menuRowStates).map(([state, { props }]) => (
+              <Pressable key={state} accessible={false} {...menuRow(props)}>
+                <MenuRowBody {...props} />
+              </Pressable>
+            ))}
+          </View>
+        </AtInset>
         <Note>The same rows from the More button and from a long press</Note>
         <View style={styles.pane}>
           <LongPress

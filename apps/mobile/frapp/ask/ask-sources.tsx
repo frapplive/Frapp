@@ -17,7 +17,7 @@ import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
 import { askSourceSymbol } from "@repo/hooks/ask-symbols";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * An answer's sources: the numbered marker at the end of each cited item, and

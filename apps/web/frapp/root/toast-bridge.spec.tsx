@@ -4,7 +4,7 @@ import { toast as plumbingToast } from "@/lib/hooks/use-toast";
 import { ToastBridge } from "./toast-bridge";
 
 const kit = vi.hoisted(() => ({ toast: vi.fn(), errorToast: vi.fn() }));
-vi.mock("../ui/toast", () => kit);
+vi.mock("@repo/ui/web/toast", () => kit);
 
 let sent: ReturnType<typeof plumbingToast> | null = null;
 

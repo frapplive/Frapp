@@ -3,6 +3,7 @@
 import type { DispatchChoice, DispatchChoices } from "@repo/chat-core/dispatch";
 import type { SlashCommand } from "@repo/chat-core/integrations";
 import { SLASH_WORDS } from "@repo/validation";
+import { OptionBody } from "@repo/ui/web/menu-row";
 import { FloatList } from "./float-list";
 
 /**
@@ -34,7 +35,7 @@ export function SlashList({
       onPick={onPick}
     >
       {(command) => (
-        <RowBody
+        <OptionBody
           label={`/${command.displayName ?? command.name}`}
           detail={command.description}
         />
@@ -70,19 +71,8 @@ export function SlashChoiceList({
       rowId={(_, index) => slashChoiceId(id, index)}
       onPick={onPick}
     >
-      {(choice) => <RowBody label={choice.label} detail={choice.detail} />}
+      {(choice) => <OptionBody label={choice.label} detail={choice.detail} />}
     </FloatList>
-  );
-}
-
-function RowBody({ label, detail }: { label: string; detail: string }) {
-  return (
-    <span className="fr:flex fr:min-w-0 fr:flex-col">
-      <span className="fr:font-semibold">{label}</span>
-      <span className="fr:truncate fr:text-meta fr:font-regular fr:text-text-muted">
-        {detail}
-      </span>
-    </span>
   );
 }
 

@@ -47,18 +47,18 @@ import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Face } from "@repo/ui/web/face";
 import { TextField } from "@repo/ui/web/field";
-import { ContextMenu, MoreMenu, type MenuEntry } from "../../ui/menu";
+import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { PaneHeader } from "../../ui/pane-header";
 import { Pane, PaneBody } from "../../ui/pane";
-import { Picker } from "../../ui/picker";
-import { Group, Row } from "../../ui/row";
+import { Picker } from "@repo/ui/web/picker";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
 import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
 import { BoxEditor } from "./box-editor";
 import { useOtherFiles, type OtherFile } from "./other-files";
@@ -482,7 +482,7 @@ function QueueRow({
     // A retried upload is a paid write, greyed with the rest (`hold`).
     entries.push({
       label: W.tryAgain,
-      icon: <Symbol name="retry" />,
+      icon: "retry",
       disabled: Boolean(hold),
       detail: hold ?? undefined,
       onSelect: () => ws.queue.retry(item.id),
@@ -492,7 +492,7 @@ function QueueRow({
     if (entries.length) entries.push("separator");
     entries.push({
       label: W.remove,
-      icon: <Symbol name="close" />,
+      icon: "close",
       danger: true,
       onSelect: () => ws.queue.remove(item.id),
     });
@@ -539,7 +539,7 @@ function OtherFileRow({
     entries.push(
       {
         label: W.tryAgain,
-        icon: <Symbol name="retry" />,
+        icon: "retry",
         disabled: Boolean(hold),
         detail: hold ?? undefined,
         onSelect: () => others.retry(row),
@@ -550,7 +550,7 @@ function OtherFileRow({
   if (failed) {
     entries.push({
       label: W.remove,
-      icon: <Symbol name="close" />,
+      icon: "close",
       danger: true,
       onSelect: () => others.remove(row.id),
     });
@@ -599,7 +599,7 @@ function DraftRow({
   if (draft.draft_fields?.pages_unchecked) {
     entries.push({
       label: W.checkPages,
-      icon: <Symbol name="scan" />,
+      icon: "scan",
       disabled: Boolean(hold) || review.busy,
       onSelect: () => review.setCheckingId(draft.id),
     });
@@ -607,7 +607,7 @@ function DraftRow({
   }
   entries.push({
     label: W.deleteDraft,
-    icon: <Symbol name="delete" />,
+    icon: "delete",
     danger: true,
     // A chat only chapter's members still delete their own drafts (#8877).
     disabled: Boolean(hold) && hold !== CHAT_ONLY_HOLD_WORD,
@@ -836,7 +836,7 @@ function DocumentPane({
       more={[
         {
           label: W.remove,
-          icon: <Symbol name="close" />,
+          icon: "close",
           danger: true,
           onSelect: () => ws.queue.remove(current.id),
         },
@@ -920,7 +920,7 @@ function DraftPane({
       more={[
         {
           label: W.deleteDraft,
-          icon: <Symbol name="delete" />,
+          icon: "delete",
           danger: true,
           disabled: Boolean(hold),
           onSelect: () => {

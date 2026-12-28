@@ -8,7 +8,7 @@ import {
   schoolEmailPlaceholder,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmailCodeDialog } from "../ui/email-code-dialog";
 
 /**

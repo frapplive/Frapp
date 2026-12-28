@@ -5,7 +5,7 @@ import { LOADING_WORDS, NOT_FOUND_WORDS } from "@repo/validation";
 import { HOME_PATH } from "../routes";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";

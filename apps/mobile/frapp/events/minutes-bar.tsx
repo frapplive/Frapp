@@ -10,8 +10,8 @@ import { MEETING_TRANSCRIPT_COPY, MEETING_NOTES_COPY } from "@repo/validation";
 import { pickTranscriptText } from "../minutes/pick-transcript";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { minutesPath } from "../shell/places";
-import { Menu, useMenu } from "../ui/menu";
-import { errorToast, toast } from "../ui/toast";
+import { Menu, useMenu } from "@repo/ui/phone/menu";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 

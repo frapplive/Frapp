@@ -18,18 +18,17 @@ import { useIsPermissionHidden } from "@repo/hooks";
 import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Dialog } from "@repo/ui/web/dialog";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
-import { RowValue } from "./notifications-page";
+import { errorToast } from "@repo/ui/web/toast";
 
 /*
  * The pieces Settings › Roles and permissions' views share on web (3F5,
@@ -47,9 +46,9 @@ export function failed(title: string, error: unknown): void {
 }
 
 const MENU_ICONS = {
-  moveUp: <Symbol name="arrowUp" />,
-  moveDown: <Symbol name="arrowDown" />,
-  delete: <Symbol name="delete" />,
+  moveUp: "arrowUp",
+  moveDown: "arrowDown",
+  delete: "delete",
 } as const;
 
 /**
@@ -63,13 +62,13 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
       return {
         label: item.label,
         track: "roles-parts: item label",
-        icon: <Symbol name="tier" />,
+        icon: "tier",
         disabled: item.disabled,
         onSelect: () => undefined,
         submenu: item.choices.map((choice) => ({
           label: choice.label,
           track: "roles-parts: choice label",
-          icon: <Symbol name="tier" />,
+          icon: "tier",
           onSelect: choice.onSelect,
         })),
       };
@@ -78,11 +77,6 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
     return { ...entry, icon: MENU_ICONS[kind] };
   });
 }
-
-/** What says a row opens a page. */
-export const opens = (
-  <Symbol name="open" size="small" className="fr:text-text-faint" />
-);
 
 /**
  * A role's row, on the page's tiers and a tier's Roles in this tier: its
@@ -111,12 +105,7 @@ export function RoleRow({
       onOpen={onOpen}
       menu={menu}
       menuLabel={ROLES_PAGE_WORDS.moreFor(role.name)}
-      trailing={
-        <>
-          {value ? <RowValue>{value}</RowValue> : null}
-          {opens}
-        </>
-      }
+      value={value}
     />
   );
 }

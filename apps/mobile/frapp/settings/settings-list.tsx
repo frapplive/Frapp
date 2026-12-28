@@ -38,14 +38,14 @@ import { space } from "@repo/theme/phone";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import { SmallPlate } from "../ui/plate";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { SettingsRow, settingsLinkPress } from "./settings-rows";
 
 /** What holds each area's pages, which Back from one names: your Profile, or Chapter settings. */

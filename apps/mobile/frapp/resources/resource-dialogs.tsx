@@ -23,10 +23,11 @@ import {
 import { asRoute } from "@/lib/href";
 import { resourceAccessPath } from "../shell/places";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog } from "@repo/ui/phone/dialog";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
-import { errorToast, tellAs, toastLine } from "../ui/toast";
+import { toastLine } from "@repo/validation";
+import { errorToast, tellAs } from "@repo/ui/phone/toast";
 
 /** Resources' toasts on the phone, for the shared dialogs and menu. */
 export const RESOURCE_TOASTS: ResourceToasts = {

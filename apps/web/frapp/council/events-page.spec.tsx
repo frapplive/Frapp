@@ -43,9 +43,12 @@ vi.mock("@/lib/address/address", () => ({
 vi.mock("../shell/place-address", () => ({
   useRecordBack: (back: unknown) => back,
 }));
+vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
+  useWholeWindowForm: () => state.windowForm,
+}));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
-  useWholeWindowForm: () => state.windowForm,
 }));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({

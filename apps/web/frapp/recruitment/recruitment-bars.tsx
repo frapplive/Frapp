@@ -1,7 +1,7 @@
 "use client";
 
 import { RUSH_BOARD_WORDS } from "@repo/hooks/rush-work";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
 
 /** Cards in each column, the first stage fullest. */

@@ -3,7 +3,7 @@ import { Keyboard, type View } from "react-native";
 import { canOpenMessageActions } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { pressHaptic } from "@repo/ui/phone/haptics";
-import { openBeside } from "../ui/beside";
+import { openBeside } from "@repo/ui/phone/popover";
 import type { RowKit } from "./row-kit";
 
 /**

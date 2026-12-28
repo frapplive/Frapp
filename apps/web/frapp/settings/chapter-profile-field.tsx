@@ -6,7 +6,9 @@ import {
   type ChapterProfileSettings,
 } from "@repo/hooks";
 import { ViewOnly } from "@repo/ui/web/locked";
-import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
+import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -117,9 +119,4 @@ export function Choices<T extends string>({
       ))}
     </RadioGroup>
   );
-}
-
-/** A row's chevron: it opens a page of its own. */
-export function Opens() {
-  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }

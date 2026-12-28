@@ -33,20 +33,21 @@ import { WhoFinder } from "../calendar/who-finder";
 import { EventHead, Headline } from "../council/event-rows";
 import { MemberMark } from "../council/recruitment-rows";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Beside, openBeside, type Box } from "../ui/beside";
+import { Popover, openBeside, type Box } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Face } from "@repo/ui/phone/face";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Header } from "../ui/header";
 import { RecordBars } from "../ui/record-bars";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 
 type Actions = ReturnType<typeof useCouncilVisitActions>;
 
@@ -243,7 +244,7 @@ function Going({
           }
         />
       </View>
-      <Beside
+      <Popover
         wide
         at={at}
         label={WORDS.addPeople}
@@ -269,7 +270,7 @@ function Going({
             },
           }}
         />
-      </Beside>
+      </Popover>
       {visit.going_people.length > 0 ? (
         <Group>
           {visit.going_people.map((person) => (
@@ -384,7 +385,7 @@ function RoleRow({
           ) : undefined
         }
       />
-      <Beside wide at={at} label={label} onClose={() => setAt(null)}>
+      <Popover wide at={at} label={label} onClose={() => setAt(null)}>
         <WhoFinder
           peopleOnly
           label={label}
@@ -396,7 +397,7 @@ function RoleRow({
             onChoose?.(on ? choice.id : null);
           }}
         />
-      </Beside>
+      </Popover>
     </View>
   );
 }

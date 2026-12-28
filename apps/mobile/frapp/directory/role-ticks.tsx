@@ -5,9 +5,9 @@ import { nothingMatchesLine } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark } from "@repo/ui/phone/word-mark";
 import { Checkbox } from "@repo/ui/phone/checkbox";
-import { matchingOptions, PICKER_SEARCH_PAST } from "../ui/picker";
+import { matchingOptions, PICKER_SEARCH_PAST } from "@repo/ui/phone/picker";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
-import { SheetSearch } from "../ui/sheet";
+import { SheetSearch } from "@repo/ui/phone/sheet";
 
 /** One role in the list: ticked when held, each tick saved at once. */
 export type RoleTick = {
@@ -24,7 +24,7 @@ export type RoleTick = {
  * Roles as one list of ticks (#8284): a member's roles from the Directory
  * (`member-roles-sheet.tsx`) and your own picked roles from Profile
  * (`profile/pick-roles-sheet.tsx`). Past eight a find line narrows it, as
- * every long picker does (`ui/picker.tsx`); a role held but out of the
+ * every long picker does (`PickerList`); a role held but out of the
  * viewer's reach shows a lock whose word says so. Its sheet unmounts it on
  * close, so each opening starts with an empty find.
  */

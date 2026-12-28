@@ -14,7 +14,7 @@ import {
 import type { LibraryDocument } from "@repo/hooks/document-library";
 import { MeetingStack } from "../ui/day-ticket";
 import { NothingFound } from "@repo/ui/web/empty-place";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { BackworkFailed } from "./backwork/backwork-failed";

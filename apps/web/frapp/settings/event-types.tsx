@@ -11,7 +11,8 @@ import { KindTicket } from "@repo/ui/web/kind-mark";
 import { eventTypeColorKeyOrNull } from "@repo/validation";
 import { Field } from "@repo/ui/web/field";
 import { NumberField } from "@repo/ui/web/number-field";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { Choice } from "../ui/segments";
 import { Switch } from "@repo/ui/web/switch";
 import {

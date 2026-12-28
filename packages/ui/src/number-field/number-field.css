@@ -48,7 +48,7 @@
     background-color: var(--fr-color-on-house-field);
   }
   .ui-number-field-box:where(.ui-number-field-box--focus-typing:focus-within) {
-    border-color: var(--fr-color-accent-text);
+    border-color: var(--accent-text, #e7c86b);
   }
   .ui-number-field-box:where(.ui-number-field-box--wrong-page) {
     border-color: var(--fr-color-bad-edge);

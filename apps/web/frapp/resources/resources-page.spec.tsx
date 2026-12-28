@@ -103,7 +103,7 @@ vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
       ? { title: "Read only", meta: "Northfield's plan ended October 31" }
       : null,
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
@@ -511,9 +511,9 @@ describe("Resources' own page", () => {
 
   it("opens on Read only, with no New folder, while the chapter is chat only (#8877)", () => {
     render(<ResourcesPage />);
-    expect(
-      screen.getByRole("button", { name: "New folder" }),
-    ).toBeInTheDocument();
+    const only = screen.getByRole("button", { name: "New folder" });
+    expect(only.querySelector("svg")).not.toBeNull();
+    expect(only).toHaveTextContent("");
     cleanup();
     state.chatOnly = true;
     render(<ResourcesPage />);
@@ -791,6 +791,13 @@ describe("the one menu (R4Menus)", () => {
       "Pin for the chapter",
       "Who can see",
     ]);
+    // Only a row that leaves Frapp ends in the arrow that says so.
+    expect(
+      screen
+        .getAllByRole("menuitem")
+        .filter((item) => item.querySelector(".ui-menu-row-end"))
+        .map((item) => item.textContent),
+    ).toEqual(["Open in Google Drive", "Rename in Google Drive"]);
   });
 
   it("stars a file for the member, and offers Unstar once starred (#7900)", async () => {

@@ -3,12 +3,12 @@ import { tellWith } from "./use-failure-line";
 type Said = { line: string };
 
 /**
- * An app's `ui/toast` for a spec, over the real module: every toast goes to
+ * An app's toasts for a spec, over the real module: every toast goes to
  * `say`, an error toast with `tone: "error"` and its `retry` as given. The
  * toast's id is the number `say` returns, or 1. Taking one down
  * calls `down` with its id.
  *
- *     vi.mock("../ui/toast", async (importOriginal) => ({
+ *     vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
  *       ...(await importOriginal<object>()),
  *       ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
  *     }));

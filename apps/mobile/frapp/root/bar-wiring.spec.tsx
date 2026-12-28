@@ -9,9 +9,9 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { FRAPP_ERROR_WORDS } from "@repo/validation";
-import { Bar } from "@/frapp/ui/bar";
-import { BarHost } from "@/frapp/ui/bar-host";
-import type { BarAsks } from "@/frapp/ui/bar-asks";
+import { Bar } from "@repo/ui/phone/bar";
+import { BarHost } from "@repo/ui/phone/bar-host";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { pressByLabel } from "@/test/press-by-label";

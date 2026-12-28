@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../ui/cn";
-import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
-import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "../ui/popover";
+import { FLOAT_ENTER_CLASS, floatPanelClass } from "@repo/ui/web/float";
+import { MenuHeading, MenuLine, menuRowClass } from "@repo/ui/web/menu-row";
 
 /**
  * The one list the composer floats over its field: the `@` and `+` list
@@ -43,21 +43,16 @@ export function FloatList<Row>({
   const titleId = `${id}-title`;
   return (
     <div
-      className={cn(
-        FLOAT_SURFACE_CLASS,
-        FLOAT_ENTER_CLASS,
-        "fr:z-float fr:absolute fr:inset-x-0 fr:p-1.5",
-        below ? "fr:top-full fr:mt-2" : "fr:bottom-full fr:mb-2",
+      className={floatPanelClass(
+        cn(
+          FLOAT_ENTER_CLASS,
+          "fr:z-float fr:absolute fr:inset-x-0",
+          below ? "fr:top-full fr:mt-2" : "fr:bottom-full fr:mb-2",
+        ),
+        { holds: "rows" },
       )}
     >
-      {title ? (
-        <p
-          id={titleId}
-          className="fr:m-0 fr:truncate fr:px-2.5 fr:pt-1 fr:pb-1.5 fr:text-meta fr:font-semibold fr:text-text-muted"
-        >
-          {title}
-        </p>
-      ) : null}
+      {title ? <MenuHeading id={titleId}>{title}</MenuHeading> : null}
       <ul
         id={id}
         role="listbox"
@@ -67,9 +62,7 @@ export function FloatList<Row>({
       >
         {rows.map((row, index) => (
           <li key={rowId(row, index)} role="none">
-            {divideBefore?.(row, index) ? (
-              <div aria-hidden="true" className={MENU_SEPARATOR_CLASS} />
-            ) : null}
+            {divideBefore?.(row, index) ? <MenuLine /> : null}
             <div
               id={rowId(row, index)}
               role="option"
@@ -77,7 +70,7 @@ export function FloatList<Row>({
               data-highlighted={index === current ? "" : undefined}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onPick(row)}
-              className={cn(MENU_ITEM_CLASS, "fr:text-text")}
+              className={menuRowClass({}, "fr:font-medium")}
             >
               {children(row)}
             </div>

@@ -152,9 +152,9 @@ vi.mock("@/frapp/chat/conversation-menu", () => ({
     node: null,
   }),
 }));
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
+vi.mock("@repo/ui/phone/toast", async () => ({
+  ...(await vi.importActual<typeof import("@repo/ui/phone/toast")>(
+    "@repo/ui/phone/toast",
   )),
   errorToast: (message: { line: string }) => state.toasts.push(message.line),
   toast: (message: { line: string }) => state.toasts.push(message.line),
@@ -181,7 +181,7 @@ import {
   SHELL_PATHS,
   threadPath,
 } from "@/frapp/shell/places";
-import type { BarSearch } from "@/frapp/ui/bar-middle";
+import type { BarSearch } from "@repo/ui/phone/bar-middle";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { ViewWord } from "@/frapp/ui/view-word";

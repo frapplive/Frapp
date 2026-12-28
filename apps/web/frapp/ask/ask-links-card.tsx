@@ -27,12 +27,13 @@ import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
 import { useElementWidth } from "../ui/element-width";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { Popover } from "../ui/popover";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/web/toast";
 import { AskLinkSymbol } from "./ask-link";
 import { LinkFilingPanel } from "./link-filing-panel";
 import { SourceOpened } from "./ask-sources";
@@ -104,7 +105,7 @@ function LinkItem({
       case "add":
         return {
           label: ASK_LINK_WORDS.addToDocuments,
-          icon: <Symbol name="newFolder" />,
+          icon: "newFolder",
           // Its folder picker takes the focus.
           movesFocus: true,
           onSelect: () => setFiling(true),
@@ -112,33 +113,33 @@ function LinkItem({
       case "in-documents":
         return {
           label: ASK_LINK_WORDS.inDocuments,
-          icon: <Symbol name="check" />,
+          icon: "check",
           onSelect: () => router.push(documentWebHref(item.document!.id)),
         };
       case "attach":
         return {
           label: ASK_LINK_WORDS.attachTo(item.task!.title),
           track: ASK_LINK_WORDS.attachToTask,
-          icon: <Symbol name="done" />,
+          icon: "done",
           disabled: item.attaching,
           onSelect: item.attach,
         };
       case "on-task":
         return {
           label: ASK_LINK_WORDS.onYourTask,
-          icon: <Symbol name="check" />,
+          icon: "check",
           onSelect: () => router.push(taskPagePath(item.task!.id)),
         };
       case "send":
         return {
           label: ASK_LINK_WORDS.sendInChat,
-          icon: <Symbol name="message" />,
+          icon: "message",
           onSelect: () => setSending(true),
         };
       case "message":
         return {
           label: ASK_LINK_WORDS.goToMessage,
-          icon: <Symbol name="chat" />,
+          icon: "chat",
           onSelect: () => {
             opened?.();
             router.push(askSourceHref(row.source!)!);
@@ -147,7 +148,7 @@ function LinkItem({
       case "copy":
         return {
           label: ASK_LINK_WORDS.copyLink,
-          icon: <Symbol name="link" />,
+          icon: "link",
           onSelect: () =>
             copyText(row.link.url, ASK_LINK_WORDS.linkCopied, "Answer link"),
         };

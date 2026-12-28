@@ -50,7 +50,7 @@ vi.mock("../events/event-form-screen", () => ({
     return null;
   },
 }));
-vi.mock("../ui/toast", () => ({
+vi.mock("@repo/ui/phone/toast", () => ({
   errorToast: ({ line }: { line: string }) => data.toasts.push(line),
   toast: ({ line }: { line: string }) => data.toasts.push(line),
   toastLine: (title: string, reason: string) => `${title}. ${reason}`,

@@ -23,7 +23,7 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
-import { BarPlaceContext, OPENED } from "./bar-host";
+import { BarPlaceContext, OPENED } from "@repo/ui/phone/bar-host";
 import { useClearOfBar } from "./clear-of-bar";
 import { Screen } from "./screen";
 

@@ -116,7 +116,7 @@ vi.mock("./minutes-start", () => ({
 // Attachments are `event-attachments.spec.tsx`'s.
 vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
 
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));

@@ -69,7 +69,7 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
-vi.mock("@/frapp/ui/toast", () => ({
+vi.mock("@repo/ui/phone/toast", () => ({
   toast: state.toast,
   errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
 }));

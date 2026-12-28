@@ -12,7 +12,7 @@ import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
 import { PhotoFade } from "./photo-fade";
 import { Poster } from "./poster";
-import { BACK_LINE } from "./way-back";
+import { BACK_LINE } from "@repo/ui/phone/way-back";
 
 /**
  * A photo across the top of a screen, an album's cover: how tall it is, and

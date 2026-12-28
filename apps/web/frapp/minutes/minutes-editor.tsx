@@ -27,8 +27,8 @@ import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { errorToast, toast } from "../ui/toast";
-import { useLeaveWarning, useUnsavedGuard } from "../ui/unsaved-guard";
+import { errorToast, toast } from "@repo/ui/web/toast";
+import { useLeaveWarning, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { LinkMeeting } from "./link-meeting";
 import { MinutesBars } from "./minutes-bars";
 import { useMinutesMenu } from "./minutes-menu";
@@ -124,12 +124,11 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
             <div className="fr:flex fr:items-center fr:gap-2">
               {lone ? (
                 <IconButton
+                  symbol={lone.icon}
                   track="minutes-editor: lone label"
                   label={lone.label}
                   onClick={lone.onSelect}
-                >
-                  {lone.icon}
-                </IconButton>
+                />
               ) : null}
               <HeaderActions
                 editor={ready}

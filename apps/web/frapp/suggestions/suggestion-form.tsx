@@ -15,10 +15,10 @@ import {
 import { TextArea } from "@repo/ui/web/field";
 import { FORM_TITLE_CLASS, FormPane, useFocusFirst } from "../ui/form-pane";
 import { growField } from "@repo/ui/web/grow-field";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { SuggestionMatchRow } from "./suggestion-row";
 
 /**

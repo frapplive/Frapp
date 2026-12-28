@@ -33,7 +33,7 @@ import {
 import type { UseChatChannelResult } from "@/lib/chat/use-chat-channel";
 import { useConnection } from "@/lib/connection/use-connection";
 import { timing } from "@repo/theme/phone";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { usePlusCreateContext } from "./plus-create-context";
 
 /**

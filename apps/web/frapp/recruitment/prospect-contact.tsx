@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { RushContactKind, RushPipelineCandidate } from "@repo/hooks";
+import type { RushPipelineCandidate } from "@repo/hooks";
 import {
   RUSH_MORE_CONTACT_KINDS,
   RUSH_PROSPECT_WORDS as WORDS,
@@ -18,11 +18,10 @@ import {
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Field, TextArea } from "@repo/ui/web/field";
-import { Menu, type MenuEntry } from "../ui/menu";
-import { Picker } from "../ui/picker";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
+import { Picker } from "@repo/ui/web/picker";
 import { failed } from "./failed";
 import { KIND_SYMBOLS } from "./prospect-history";
 
@@ -51,13 +50,13 @@ export function LogContact({
   const more: MenuEntry[] = [
     ...RUSH_MORE_CONTACT_KINDS.map((kind) => ({
       label: RUSH_CONTACT_KIND_PAST[kind],
-      icon: iconOf(kind),
+      icon: KIND_SYMBOLS[kind],
       onSelect: () => quick(kind),
     })),
     "separator",
     {
       label: WORDS.anotherDay,
-      icon: <Symbol name="addToCalendar" />,
+      icon: "addToCalendar",
       onSelect: () => setDialog(true),
     },
   ];
@@ -91,8 +90,6 @@ export function LogContact({
     </div>
   );
 }
-
-const iconOf = (kind: RushContactKind) => <Symbol name={KIND_SYMBOLS[kind]} />;
 
 /**
  * The longer way: which kind, which day (today back to 120 days), and a

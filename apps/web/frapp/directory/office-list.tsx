@@ -8,10 +8,10 @@ import {
 import { useOfficeList } from "@repo/hooks/office-list";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * "Sorted by office" (R8Office): who holds what, by tier, so "who is the
@@ -93,7 +93,7 @@ export function OfficeList({
                     ) : (
                       row.who
                     )}
-                    {row.open ? <Symbol name="open" size="small" /> : null}
+                    {row.open ? <RowArrow /> : null}
                   </span>
                 }
                 onOpen={row.open}

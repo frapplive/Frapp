@@ -37,21 +37,21 @@ import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { TextArea, TextField } from "@repo/ui/web/field";
-import { Menu } from "../ui/menu";
+import { Menu } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Picker } from "../ui/picker";
-import { RadioGroup, RadioRow } from "../ui/row";
+import { Picker } from "@repo/ui/web/picker";
+import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice, ViewSwitch } from "../ui/segments";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonControl, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { toast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { toast } from "@repo/ui/web/toast";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { exportEntries } from "./export-entries";
 
 /**
@@ -335,18 +335,19 @@ function QuestionField({
       break;
     case "dropdown":
       control = (
-        <Picker<string>
-          label={spokenTitle}
-          value={text || null}
-          placeholder={FORM_PAGE_WORDS.choose}
-          disabled={readOnly}
-          options={(question.options ?? []).map((option) => ({
-            value: option.id,
-            label: option.label,
-          }))}
-          onChange={(next) => onChange(next)}
-          className="fr:self-start"
-        />
+        <div className="fr:self-start">
+          <Picker<string>
+            label={spokenTitle}
+            value={text || null}
+            placeholder={FORM_PAGE_WORDS.choose}
+            disabled={readOnly}
+            options={(question.options ?? []).map((option) => ({
+              value: option.id,
+              label: option.label,
+            }))}
+            onChange={(next) => onChange(next)}
+          />
+        </div>
       );
       break;
     case "yes_no":

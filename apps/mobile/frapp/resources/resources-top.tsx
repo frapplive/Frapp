@@ -27,7 +27,7 @@ import { asRoute } from "@/lib/href";
 import { backworkPath } from "../shell/places";
 import { ClassStrip, PressedClassCard } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { SkeletonClassCards } from "@repo/ui/phone/skeleton";

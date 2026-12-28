@@ -11,7 +11,7 @@ import { paper } from "@repo/theme/paper";
 import { opacity } from "@repo/theme/phone";
 import { ProspectCard } from "@repo/ui/phone/prospect";
 import { Take } from "@repo/ui/phone/take";
-import { Menu, type MenuEntry, useMenu } from "../ui/menu";
+import { Menu, type MenuEntry, useMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";

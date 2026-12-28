@@ -20,15 +20,16 @@ import {
 } from "@repo/hooks/event-page";
 import { CONTROL_WORDS, EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextArea } from "@repo/ui/web/field";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { tellAs } from "../ui/toast";
-import { DraftRestored } from "../ui/unsaved-guard";
+import { tellAs } from "@repo/ui/web/toast";
+import { DraftRestored } from "@repo/ui/web/unsaved-guard";
 
 const tell = tellAs("event-excuses: line");
 

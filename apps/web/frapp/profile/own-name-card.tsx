@@ -16,7 +16,7 @@ import { NameCard } from "@repo/ui/web/name-card";
 import { ownStatusEntries, type useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
-import { Menu, type MenuEntry } from "../ui/menu";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { PAPER_PART_CLASS } from "../ui/paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -50,7 +50,7 @@ export function OwnNameCard({
     "separator",
     {
       label: WORDS.customStatus,
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       onSelect: onCustomStatus,
     },
   ];

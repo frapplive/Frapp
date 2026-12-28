@@ -12,7 +12,8 @@ import { ProgressBar } from "@repo/ui/web/progress";
 import { ProspectFace, StageDot } from "@repo/ui/web/prospect";
 import { faceInitials, formatRushRatingAverage } from "@repo/validation";
 import { Rating } from "@repo/ui/web/rating";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 
 /** A stage's bar, as a share of the fullest stage's. */

@@ -4,13 +4,14 @@ import { StyleSheet, View } from "react-native";
 import { useConnection } from "@/lib/connection/use-connection";
 import { size, space } from "@repo/theme/phone";
 import { ViewOnly } from "@repo/ui/phone/locked";
-import { MultiPicker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { MultiPicker } from "@repo/ui/phone/picker";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 
 /**
  * Which of the chapter's roles do each job its council looks for (#8921),

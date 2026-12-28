@@ -7,7 +7,7 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { CONTROL_WORDS, MESSAGE_MENU_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 
 /**
  * Asks before a message is deleted (R15Messages, "Deleting it"), because it

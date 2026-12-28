@@ -37,11 +37,11 @@
     padding-right: var(--fr-spacing-1_5);
   }
   .ui-chip-frame:where(.ui-chip-frame--tone-on) {
-    border-color: var(--fr-color-accent-border);
-    background-color: var(--fr-color-accent-subtle-bg);
+    border-color: var(--accent-border, #5f522c);
+    background-color: var(--accent-subtle-bg, #342b11);
   }
   .ui-chip-frame:where(.ui-chip-frame--tone-held) {
-    background-color: var(--fr-color-accent-subtle-bg);
+    background-color: var(--accent-subtle-bg, #342b11);
   }
   .ui-chip-frame:where(.ui-chip-frame--tone-wrong) {
     border-color: var(--fr-color-bad);
@@ -95,10 +95,10 @@
     font-weight: var(--fr-font-weight-semibold);
   }
   .ui-chip-label:where(.ui-chip-label--tone-on) {
-    color: var(--fr-color-accent-text);
+    color: var(--accent-text, #e7c86b);
   }
   .ui-chip-label:where(.ui-chip-label--tone-held) {
-    color: var(--fr-color-accent-text);
+    color: var(--accent-text, #e7c86b);
   }
   .ui-chip-label:where(.ui-chip-label--tone-wrong) {
     color: var(--fr-color-bad);
@@ -134,7 +134,7 @@
     letter-spacing: var(--fr-text-meta--letter-spacing);
     font-weight: var(--fr-text-meta--font-weight);
     font-weight: var(--fr-font-weight-semibold);
-    color: var(--fr-color-accent-text);
+    color: var(--accent-text, #e7c86b);
   }
   .ui-chip-offer:where(.ui-chip-offer--hand-finger) {
     font-size: var(--fr-text-label);

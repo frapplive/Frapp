@@ -3,8 +3,7 @@ import {
   messageReminderPresetTime,
 } from "@repo/hooks/use-message-reminders";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
-import type { MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import type { MenuEntry } from "@repo/ui/web/menu";
 
 /**
  * A menu's Remind me row, with its ready times beside it and "Pick a day
@@ -24,19 +23,19 @@ export function remindEntry({
   return {
     label,
     track: "Remind me",
-    icon: <Symbol name="remind" />,
+    icon: "remind",
     onSelect: () => undefined,
     submenu: [
       ...MESSAGE_REMINDER_PRESETS.map((preset): MenuEntry => ({
         label: preset.label,
         track: "Remind me time",
-        icon: <Symbol name="remind" />,
+        icon: "remind",
         onSelect: () => onRemind(messageReminderPresetTime(preset.id)),
       })),
       "separator",
       {
         label: MESSAGE_MENU_WORDS.remindPick,
-        icon: <Symbol name="remindAt" />,
+        icon: "remindAt",
         onSelect: onPick,
       },
     ],

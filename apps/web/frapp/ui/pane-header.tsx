@@ -27,14 +27,14 @@ import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, MoreTray, type MenuEntry } from "./menu";
+import { MoreMenu, MoreTray, type MenuEntry } from "@repo/ui/web/menu";
 import {
   PaneHeaderFoldContext,
   usePaneHeaderNarrow,
   type PaneHeaderFold,
 } from "@repo/ui/web/pane-fold";
 import { usePaneWidth } from "./pane";
-import { Popover } from "./popover";
+import { Popover } from "@repo/ui/web/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -406,7 +406,7 @@ export function PaneHeader({
         ...metaLinks.map((link) => ({
           label: link.label,
           track: link.track ?? "Header meta link",
-          icon: <Symbol name="goTo" />,
+          icon: "goTo" as const,
           onSelect: link.onSelect,
         })),
       ]

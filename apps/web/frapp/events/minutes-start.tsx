@@ -9,9 +9,8 @@ import { useSendMeetingTranscript } from "@repo/hooks/meeting-transcript";
 import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import { MEETING_TRANSCRIPT_COPY, MEETING_NOTES_COPY } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Menu, type MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useTranscriptPicker } from "./transcript-upload";
@@ -103,7 +102,7 @@ export function useMinutesStartButton(
           {
             label: MINUTES_BAR_WORDS.record,
             detail: MINUTES_BAR_WORDS.recordDetail,
-            icon: <Symbol name="mic" />,
+            icon: "mic" as const,
             // It opens the notice.
             movesFocus: true,
             onSelect: () => onRecord(minutesId()),
@@ -112,7 +111,7 @@ export function useMinutesStartButton(
       : []),
     {
       label: MINUTES_BAR_WORDS.ownNotes,
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       onSelect: () =>
         void minutesId().then((id) => {
           if (id) openMinutesEditor(id);
@@ -122,7 +121,7 @@ export function useMinutesStartButton(
       ? [
           {
             label: MINUTES_BAR_WORDS.uploadTranscript,
-            icon: <Symbol name="upload" />,
+            icon: "upload" as const,
             onSelect: picker.open,
           },
         ]

@@ -163,7 +163,6 @@ export function KeyboardAvoidingArea({
   atScreenBottom = false,
   ...viewProps
 }: ViewProps & {
-  children: ReactNode;
   iosInsetFromScrollView?: boolean;
   atScreenBottom?: boolean;
 }) {

@@ -12,7 +12,7 @@
     gap: var(--fr-spacing-0_5);
     flex-shrink: 1;
     border-radius: var(--fr-radius-chip);
-    color: var(--fr-color-accent-text);
+    color: var(--accent-text, #e7c86b);
   }
   .ui-link-button-frame:where(.ui-link-button-frame--ink-quiet) {
     color: var(--fr-color-text-muted);

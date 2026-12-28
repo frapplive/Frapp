@@ -40,11 +40,12 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { AboutMark } from "@repo/ui/phone/word-mark";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Picker } from "@repo/ui/phone/picker";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -52,7 +53,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { AddLine } from "../ui/sortable";
 import { Switch } from "@repo/ui/phone/switch";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/phone/toast";
 import {
   ConfirmDelete,
   RoleRow,

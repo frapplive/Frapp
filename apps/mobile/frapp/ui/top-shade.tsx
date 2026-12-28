@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { BAR_WORD_MAX_SCALE } from "@repo/ui/phone/stands-on";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { BACK_LINE } from "./way-back";
+import { BACK_LINE } from "@repo/ui/phone/way-back";
 
 /** How far under the clock the page is still going away. */
 const FADES_OVER = space[6];

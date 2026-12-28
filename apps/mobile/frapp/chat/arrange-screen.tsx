@@ -26,7 +26,7 @@ import { Screen } from "../ui/screen";
 import { Sortable, type SortableRow } from "../ui/sortable";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Arrange channels on the phone, in the new tree (cutover 3H step 4, #7696;

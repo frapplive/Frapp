@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormPane, FormTitle, useFocusFirst } from "./form-pane";
 import { Pane, PaneBody } from "./pane";
-import { useUnsavedGuard } from "./unsaved-guard";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 
 /** Closing a pane puts the focus back on what opened it (#8888). */
 afterEach(cleanup);

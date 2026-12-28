@@ -15,7 +15,7 @@ import {
   zipEntryNames,
 } from "@/lib/backwork-zip";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { errorToast, toast } from "../../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
  * These files as a zip, at a list's trailing edge (§ Browsing and Search):

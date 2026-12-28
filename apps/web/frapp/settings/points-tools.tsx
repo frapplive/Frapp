@@ -36,21 +36,20 @@ import {
   DialogCancel,
   useDialogBusy,
   useDialogChanged,
-} from "../ui/dialog";
+} from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
-import { Picker } from "../ui/picker";
-import { MoreMenu } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Picker } from "@repo/ui/web/picker";
+import { MoreMenu } from "@repo/ui/web/menu";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { ReasonDialog } from "../tasks/task-dialogs";
 import { Choice } from "../ui/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
-import { RowValue } from "./notifications-page";
+import { tellAs } from "@repo/ui/web/toast";
 
 /**
  * Two tools of Settings › Chapter › Points and hours (3F9, #7451): the
@@ -64,10 +63,6 @@ import { RowValue } from "./notifications-page";
  */
 
 const tell = tellAs("points-tools: line");
-
-function Opens() {
-  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
-}
 
 function Line({ children }: { children: ReactNode }) {
   return (
@@ -98,7 +93,7 @@ export function PointsLedgerRow({ onOpen }: { onOpen: () => void }) {
       title={ledgerTitle(words)}
       meta={POINTS_LEDGER_WORDS.rowMeta(words)}
       onOpen={onOpen}
-      trailing={<Opens />}
+      trailing={<RowArrow />}
     />
   );
 }
@@ -347,7 +342,7 @@ export function ServiceHistoryRow({ onOpen }: { onOpen: () => void }) {
       setting="service-history"
       title={SERVICE_HISTORY_WORDS.title}
       onOpen={onOpen}
-      trailing={<Opens />}
+      trailing={<RowArrow />}
     />
   );
 }
@@ -463,15 +458,10 @@ export function ServiceReviewRow({ onOpen }: { onOpen: () => void }) {
       setting="service-review"
       title={SERVICE_REVIEW_WORDS.title}
       onOpen={onOpen}
-      trailing={
-        <>
-          {queue.pending.length > 0 ? (
-            <RowValue>
-              {SERVICE_REVIEW_WORDS.count(queue.pending.length)}
-            </RowValue>
-          ) : null}
-          <Opens />
-        </>
+      value={
+        queue.pending.length > 0
+          ? SERVICE_REVIEW_WORDS.count(queue.pending.length)
+          : null
       }
     />
   );
@@ -520,7 +510,7 @@ export function ServiceReviewView() {
                 ? [
                     {
                       label: SERVICE_HISTORY_WORDS.viewProof,
-                      icon: <Symbol name="attachment" />,
+                      icon: "attachment" as const,
                       onSelect: () => void queue.viewProof(entry.id),
                     },
                     ...(queue.canDecide ? ["separator" as const] : []),
@@ -530,7 +520,7 @@ export function ServiceReviewView() {
                 ? [
                     {
                       label: SERVICE_REVIEW_WORDS.reject,
-                      icon: <Symbol name="close" />,
+                      icon: "close" as const,
                       danger: true,
                       onSelect: () => setRejecting(entry),
                     },

@@ -25,9 +25,8 @@ import { useGetOrCreateDm } from "@repo/hooks/use-chat";
 import { useBlockedUserIds } from "@repo/hooks/use-chat-safety";
 import { AskFirst, BlockDialog } from "../chat/moderation-dialogs";
 import { chatAddress } from "../shell/open-channel";
-import type { MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import type { MenuEntry } from "@repo/ui/web/menu";
+import { errorToast } from "@repo/ui/web/toast";
 import { MemberRolesDialog } from "./member-roles";
 
 type Asked = {
@@ -104,20 +103,20 @@ export function useDirectoryRowMenu(dir: Directory) {
         case "message":
           return {
             label: WORDS.message,
-            icon: <Symbol name="message" />,
+            icon: "message",
             onSelect: () => message(row),
           };
         case "roles":
           return {
             label: WORDS.roles,
-            icon: <Symbol name="roles" />,
+            icon: "roles",
             onSelect: () => setAsked({ action, row }),
           };
         case "block":
           return {
             label: blockActionLabel(row.name || null),
             track: "row-menu: block action label",
-            icon: <Symbol name="block" />,
+            icon: "block",
             danger: true,
             onSelect: () => setAsked({ action, row }),
           };
@@ -125,7 +124,7 @@ export function useDirectoryRowMenu(dir: Directory) {
           return {
             label: unblockActionLabel(row.name || null),
             track: "row-menu: unblock action label",
-            icon: <Symbol name="block" />,
+            icon: "block",
             onSelect: () => setAsked({ action, row }),
           };
       }

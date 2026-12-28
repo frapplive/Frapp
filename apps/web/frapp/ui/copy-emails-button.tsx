@@ -11,7 +11,7 @@ import { useCopying } from "./copy";
 import { CopyWordsButton } from "./copy-button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { usePaneHeaderFold } from "@repo/ui/web/pane-fold";
-import { errorToast, toast } from "./toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
  * Copy emails: the address of everyone the page shows, filters and search

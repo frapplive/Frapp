@@ -16,7 +16,7 @@ const toasts = vi.hoisted(() => ({
   showing: null as null | { id: number; line: string; retry?: () => void },
   said: [] as string[],
 }));
-vi.mock("../ui/toast", () => ({
+vi.mock("@repo/ui/phone/toast", () => ({
   errorToast: ({ line, retry }: { line: string; retry?: () => void }) => {
     const id = toasts.nextId++;
     toasts.showing = { id, line, retry };

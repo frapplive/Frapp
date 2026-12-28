@@ -7,10 +7,10 @@ import { useKeyboardUp } from "@/lib/use-keyboard-up";
 import { color, size, space, text } from "@repo/theme/phone";
 import { BAR_EDGE } from "@repo/ui/phone/stands-on";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { pressState, pressTag } from "@repo/ui/phone/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/phone/toast";
 import { useSettledAccounts } from "./signed-in-memory";
 
 /**

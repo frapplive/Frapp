@@ -22,7 +22,7 @@ import {
 } from "../chat/moderation-sheets";
 import { AdjustSheet } from "../settings/points-tools";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { MemberRolesSheet } from "./member-roles-sheet";
 import { MEMBER_SAY } from "./member-say";

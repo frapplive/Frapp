@@ -8,7 +8,7 @@ import { MINUTES_PAGE_EDITOR_COPY as C } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { usePaneHeaderFold } from "@repo/ui/web/pane-fold";
 import { usePaneWidth } from "../ui/pane";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/web/toast";
 
 /**
  * A draft in its page's header: that it is one, when it last saved, and Post

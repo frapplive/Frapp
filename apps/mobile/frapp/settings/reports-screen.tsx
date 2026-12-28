@@ -13,17 +13,17 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { useChapterModules } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { ModuleSwitchGroup } from "./feature-page-screen";
 import { ReportScreen } from "./reports-report";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
@@ -91,9 +91,7 @@ function ReportRows() {
             key={kind}
             title={WORDS.kinds[kind]}
             meta={WORDS.holds[kind]}
-            trailing={
-              <Symbol name="open" size="small" tint={color.textFaint} />
-            }
+            trailing={<RowArrow />}
             onOpen={() =>
               open(settingsPageRoute({ id: "reports" }, { item: kind }))
             }

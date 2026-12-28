@@ -32,7 +32,7 @@ vi.mock("../../house/house", () => ({
     return { arrived: true, hurry: () => undefined };
   },
 }));
-vi.mock("../../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
@@ -54,7 +54,7 @@ import {
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../../ui/provider";
-import { MoreMenu } from "../../ui/menu";
+import { MoreMenu } from "@repo/ui/phone/menu";
 import { TermsStep } from "./terms-step";
 
 /**

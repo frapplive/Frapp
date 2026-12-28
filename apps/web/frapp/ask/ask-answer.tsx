@@ -45,11 +45,10 @@ import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { CopyButton } from "../ui/copy-button";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { AskAnswerCards, AskEndedCard, AskProposalCard } from "./ask-card";
 import { AskLinksCard } from "./ask-links-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
@@ -567,7 +566,7 @@ function AnswerActions({
       ? [
           {
             label: ASK_EFFORT_COPY.action,
-            icon: <Symbol name="thinkHarder" />,
+            icon: "thinkHarder" as const,
             disabled: busy,
             onSelect: onThinkHarder,
           },
@@ -575,7 +574,7 @@ function AnswerActions({
       : []),
     {
       label: reported ? AI_REPORT_COPY.reported : AI_REPORT_COPY.action,
-      icon: <Symbol name="report" />,
+      icon: "report",
       disabled: reported,
       onSelect: row.report,
     },

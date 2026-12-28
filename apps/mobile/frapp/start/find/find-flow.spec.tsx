@@ -83,7 +83,7 @@ vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: false }),
 }));
 vi.mock("@/lib/test-lab", () => ({ isFirebaseTestLab: () => state.testLab }));
-vi.mock("../../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
@@ -114,7 +114,7 @@ import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText, textHeadings } from "@/test/screen-text";
 import { HOME_PATH } from "../../shell/places";
 import { opacity, timing } from "@repo/theme/phone";
-import { MoreMenu } from "../../ui/menu";
+import { MoreMenu } from "@repo/ui/phone/menu";
 import { FrappUi } from "../../ui/provider";
 import {
   FOUND_FLOW_PATH,

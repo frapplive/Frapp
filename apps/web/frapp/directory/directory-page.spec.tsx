@@ -23,7 +23,7 @@ import {
   scaleRows,
 } from "@repo/hooks/directory-scale-fixtures";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
-import { Toaster } from "../ui/toast";
+import { Toaster } from "@repo/ui/web/toast";
 import { DirectoryPage } from "./directory-page";
 
 /**
@@ -74,9 +74,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("../ui/element-width", () => ({
   useElementWidth: () => ({ ref: { current: null }, width: state.width }),
 }));
+vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
+  useWholeWindowForm: () => state.windowForm,
+}));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
-  useWholeWindowForm: () => state.windowForm,
 }));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({

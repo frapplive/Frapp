@@ -30,7 +30,7 @@ import { usePresenceOf } from "@/lib/presence/presence-store";
 import { useChapterModules } from "../chat/chapter-modules";
 import { TABS, channelPath, memberPointsPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import type { BarMain } from "../ui/bar-main";
+import type { BarMain } from "@repo/ui/phone/bar-main";
 import { copyText } from "../ui/copy";
 import { Face } from "@repo/ui/phone/face";
 import { HeaderMenu } from "../ui/header-menu";

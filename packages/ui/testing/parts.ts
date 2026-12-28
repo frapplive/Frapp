@@ -87,13 +87,15 @@ export const partsOnPhone = (it: Look, root: ReactTestInstance) =>
  * Each part both drawings show, as the phone draws it: web's by the options
  * its classes name. Equal when neither drawing forgets one the other gives.
  * At rest, or in one of the states a control is in while it is used (`LIVE`),
- * whose classes web wears all along.
+ * whose classes web wears all along. `apart` is what the phone picks for a
+ * finger and web never does.
  */
 export function drawnAlike(
   it: Look,
   web: ReactTestInstance,
   phone: ReactTestInstance,
   live?: Live,
+  apart: Record<string, string> = {},
 ) {
   const ui = phoneLook(it);
   const styleOf = (part: string, picks: Record<string, string>) =>
@@ -106,13 +108,16 @@ export function drawnAlike(
       part,
       styleOf(
         part,
-        Object.fromEntries(
-          options.filter(
-            ([variant, option]) =>
-              (!isLive(variant) || variant === live) &&
-              worn.includes(pickClass(worn[0]!, variant, option)),
+        {
+          ...Object.fromEntries(
+            options.filter(
+              ([variant, option]) =>
+                (!isLive(variant) || variant === live) &&
+                worn.includes(pickClass(worn[0]!, variant, option)),
+            ),
           ),
-        ),
+          ...apart,
+        },
       ),
     ]),
     onPhone: drawnOnPhone(it, phone, live === "press").map(

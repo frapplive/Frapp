@@ -193,8 +193,6 @@ export default [
   ...[
     // A measurement harness: its timings are what it measures, not the look.
     { files: ["frapp/dev/glass-test.tsx"], except: ["numberConstant"] },
-    // #6911 (after #6899): the toast's life moves to `timing.toast`.
-    { files: ["frapp/ui/toast.tsx"], except: ["numberConstant"] },
   ].map(({ files, except }) => ({
     files,
     rules: {

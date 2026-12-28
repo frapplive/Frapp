@@ -4,7 +4,7 @@ import type { DrawnAuthor } from "@repo/hooks/chat-checks";
 import type { ReplyQuotes } from "@repo/hooks/reply-quotes";
 import type { ChatDensity } from "@repo/chat-core/density";
 import type { ChatMessage } from "@repo/chat-core/types";
-import type { Box } from "../ui/beside";
+import type { Box } from "@repo/ui/phone/popover";
 import type { Flair } from "./flair";
 
 /** What every row of one conversation shares, made once by the screen. */

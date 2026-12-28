@@ -10,7 +10,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog, DialogCancel, useDialogChanged } from "./dialog";
+import { Dialog, DialogCancel, useDialogChanged } from "@repo/ui/web/dialog";
 
 async function pointerDownOutside() {
   // Radix DismissableLayer registers its document pointerdown listener in a

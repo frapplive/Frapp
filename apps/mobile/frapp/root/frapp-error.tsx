@@ -7,7 +7,7 @@ import { FRAPP_ERROR_WORDS } from "@repo/validation";
 import { GateFrame } from "../gate/gate-frame";
 import { UntilChecked } from "../gate/until-checked";
 import { size } from "@repo/theme/phone";
-import { BarPlaceContext, OPENED } from "../ui/bar-host";
+import { BarPlaceContext, OPENED } from "@repo/ui/phone/bar-host";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 

@@ -99,8 +99,8 @@ vi.mock("../chat/send-in-chat-picker", async () => {
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
-vi.mock("../ui/toast", async (original) => ({
-  ...(await original<typeof import("../ui/toast")>()),
+vi.mock("@repo/ui/phone/toast", async (original) => ({
+  ...(await original<typeof import("@repo/ui/phone/toast")>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 

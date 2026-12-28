@@ -20,7 +20,7 @@ import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { errorToast, clearFailure } from "../ui/toast";
+import { errorToast, clearFailure } from "@repo/ui/web/toast";
 import { TASK_PHOTO_ATTRIBUTE, TaskPhotoViewer } from "./task-photo-viewer";
 
 const PHOTOS_REFUSED = "task-proof: photos refused";

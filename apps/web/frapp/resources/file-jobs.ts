@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { copyText } from "../ui/copy";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * What a file's menu does wherever the file is listed: Resources' own menu

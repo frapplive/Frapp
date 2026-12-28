@@ -22,8 +22,8 @@ import { drivePanelPath } from "./resource-paths";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Popover } from "../ui/popover";
-import { errorToast, toast } from "../ui/toast";
+import { Popover } from "@repo/ui/web/popover";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /** Drive's settings in the new Settings (3F8, #7450). */
 const DRIVE_SETTINGS_PATH = `${settingsPagePath(featurePage("resources"))}?tab=documents&view=drive`;

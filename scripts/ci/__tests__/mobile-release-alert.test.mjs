@@ -111,6 +111,49 @@ test("a job GitHub had no machine for says so in the alert", async () => {
   assert.doesNotMatch(body, /windows/);
 });
 
+// Desktop release 52037701113 on 2026-12-27: the owner was emailed, and the next merge signed the Mac nine minutes later.
+test("a job GitHub had no machine for emails nobody for a day", async () => {
+  const lost = { name: "package and sign (mac)", conclusion: "cancelled", steps: [] };
+  const signed = { name: "package and sign (linux)", conclusion: "success", steps: [{ name: "Upload", conclusion: "success" }] };
+  const broke = { name: "package and sign (windows)", conclusion: "failure", steps: [{ name: "Sign", conclusion: "failure" }] };
+  const asking = { id: 1, conclusion: null, created_at: "2026-12-27T01:24:29Z", html_url: "https://github.com/o/r/actions/runs/1" };
+  const passed = { id: 7, conclusion: "success", created_at: "2026-12-26T23:48:18Z" };
+  const older = [passed, { id: 6, conclusion: "failure", created_at: "2026-12-20T00:00:00Z" }];
+  const twice = [asking, { id: 8, conclusion: "failure", created_at: "2026-12-27T00:10:00Z" }, ...older];
+  const lostSign = needsOf({ plan: "success", build: "success", sign: "abandoned", publish: "skipped" });
+  const ask = async ({ jobs = [signed, lost], runs = twice, now = "2026-12-27T01:40:59Z", build = "auto", status = 200, ...over } = {}) => {
+    const gh = makeFetchMock([
+      { method: "GET", path: "/issues?state=all", body: [] },
+      { method: "GET", path: "/workflows/desktop-release.yml/runs", status, body: { workflow_runs: runs } },
+      { method: "GET", path: "/actions/runs/1/", body: { jobs } },
+      { method: "POST", path: "/issues", body: { number: 77, assignees: [{ login: "pdcarlson" }] } },
+    ]);
+    const result = await runAlert({ ...base, config: DESKTOP_RELEASE_CONFIG, needs: lostSign, build, now: Date.parse(now), fetchImpl: gh.fetchImpl, ...over });
+    return { ...result, wrote: gh.calls.some((c) => c.method !== "GET") };
+  };
+  const waiting = await ask();
+  assert.equal(waiting.verdict, "waiting");
+  assert.equal(waiting.alert.action, "none");
+  assert.equal(waiting.wrote, false);
+  assert.equal(exitCodeFor(waiting), 0);
+
+  // From the first run since the last that signed everything: a day of short Macs is the owner's to know.
+  assert.equal((await ask({ now: "2026-12-28T00:09:00Z" })).alert.action, "none");
+  assert.equal((await ask({ now: "2026-12-28T00:11:00Z" })).alert.action, "created");
+  // This run counts too, though GitHub doesn't call it failed yet: a re-run days later that finds no machine either.
+  assert.equal((await ask({ runs: [asking, ...older] })).alert.action, "none");
+  assert.equal((await ask({ runs: [asking, ...older], now: "2026-12-29T00:00:00Z" })).alert.action, "created");
+  // Something broke as well, a person is waiting for a run by hand, or GitHub won't say how long it has been.
+  assert.equal((await ask({ jobs: [broke, lost] })).alert.action, "created");
+  assert.equal((await ask({ jobs: [] })).alert.action, "created");
+  assert.equal((await ask({ build: "manual" })).alert.action, "created");
+  assert.equal((await ask({ status: 404 })).alert.action, "created");
+  assert.equal((await ask({ runs: older })).alert.action, "created");
+  // Nothing retries a store build at the next merge.
+  const lostStore = needsOf({ validate: "success", "mobile-plan": "success", walk: "success", mobile: "abandoned", ota: "skipped" });
+  assert.equal((await ask({ config: PRODUCTION_MOBILE_CONFIG, needs: lostStore })).alert.action, "created");
+});
+
 test("classify: production reads mobile-plan, walk, mobile and ota", () => {
   const failed = needsOf({ validate: "success", "mobile-plan": "success", walk: "success", mobile: "failure", ota: "skipped" });
   assert.deepEqual(classify(PRODUCTION_MOBILE_CONFIG, failed, "auto").failed, ["mobile"]);

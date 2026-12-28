@@ -16,9 +16,9 @@ import {
   type MinutesDraftTellRow,
 } from "@repo/validation";
 import { ForwardPicker } from "../chat/forward-picker";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { PickerPill } from "../ui/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -54,12 +54,12 @@ export function WrittenTell({
           entries={[
             {
               label: C.makeTask,
-              icon: <Symbol name="task" />,
+              icon: "task",
               onSelect: () => item.makeTask(row.index),
             },
             {
               label: C.remove,
-              icon: <Symbol name="delete" />,
+              icon: "delete",
               danger: true,
               onSelect: () => item.remove(row.index),
             },

@@ -164,7 +164,7 @@ import { ProfileScreen } from "@/frapp/profile/profile-screen";
 import { ServiceEntryScreen } from "@/frapp/profile/service-entry-screen";
 import { color } from "@repo/theme/phone";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Toaster } from "@/frapp/ui/toast";
+import { Toaster } from "@repo/ui/phone/toast";
 import { screenText } from "@/test/screen-text";
 import { flatStyle } from "@/test/flat-style";
 

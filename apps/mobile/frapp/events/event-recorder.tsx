@@ -12,7 +12,7 @@ import { NoteComposer, recorderBar } from "../minutes/recorder-bar";
 import { RecordAsk, StatusRow } from "../minutes/recorder-parts";
 import { eventPath, minutesPath } from "../shell/places";
 import { AudioRow } from "../ui/audio-row";
-import type { BarAsks } from "../ui/bar-asks";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { Button } from "@repo/ui/phone/button";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { useUi } from "@repo/ui/phone/around";
@@ -21,7 +21,7 @@ import {
   dismissToast,
   errorToast,
   toast,
-} from "../ui/toast";
+} from "@repo/ui/phone/toast";
 
 const toasts = { toast, errorToast, dismissToast };
 
