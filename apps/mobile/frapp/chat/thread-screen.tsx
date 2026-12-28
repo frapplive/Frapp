@@ -1,9 +1,10 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { classifyMessage } from "@repo/chat-core/blocks";
+import { channelClosedLine } from "@repo/chat-core/channel-closed";
 import {
   type ComposerTarget,
   editTargetFor,
@@ -35,7 +36,6 @@ import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   can,
-  COMPOSER_WORDS,
   isDirectChannel,
   MESSAGE_WORDS,
   SIDE_PANE_WORDS,
@@ -80,7 +80,7 @@ import { useComposerMentions } from "@repo/hooks/composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { useMessageActions } from "./message-actions";
-import { HeldConversation } from "./message-menu";
+import { HeldConversation, HeldScroll } from "./message-menu";
 import { useForwardFromThread } from "./use-forward";
 import { JumpLine } from "./jump-line";
 import { TypingRow } from "./typing-row";
@@ -349,8 +349,7 @@ function Thread({
     // As the channel's: a card closes early where it takes answers.
     closeCard: takesAnswers ? writes.closeCard : null,
   });
-  const { openActions, heldId, placeHeld, heldShift, heldStill } =
-    messageActions;
+  const { openActions, heldShift, heldStill } = messageActions;
   const picker = {
     open: messageActions.pickReaction,
     node: messageActions.node,
@@ -381,13 +380,9 @@ function Thread({
       readerIds,
       scheduleFindTime,
       openActions,
-      heldId,
-      placeHeld,
     }),
     [
       openActions,
-      heldId,
-      placeHeld,
       viewerId,
       density,
       people,
@@ -552,7 +547,7 @@ function Thread({
             <WithConversationRoom>
               {(room) => (
                 <HeldConversation shift={heldShift} held={heldStill}>
-                  <ScrollView
+                  <HeldScroll
                     ref={list}
                     accessibilityLabel={SIDE_PANE_WORDS.thread}
                     style={styles.fill}
@@ -668,7 +663,7 @@ function Thread({
                       viewerId={viewerId}
                       onTypists={null}
                     />
-                  </ScrollView>
+                  </HeldScroll>
                 </HeldConversation>
               )}
             </WithConversationRoom>
@@ -737,7 +732,7 @@ function Thread({
                     <ComposerHeld hold={held} over={scheduled} />
                   ) : (
                     <ComposerRefusal
-                      line={COMPOSER_WORDS.readOnly(where)}
+                      line={channelClosedLine(channel)}
                       over={scheduled}
                     />
                   )

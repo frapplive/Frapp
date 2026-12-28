@@ -41868,6 +41868,8 @@
             "type": "string",
             "enum": [
               "card-viewed",
+              "link-copied",
+              "link-copy-failed",
               "sign-in-started",
               "email-code-sent",
               "email-code-verified",

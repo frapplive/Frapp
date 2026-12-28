@@ -20,13 +20,15 @@ export function Ticket(props: TicketProps) {
   const narrow = across < container.ticketNarrow;
   const drawn = size === "small" || narrow ? undefined : picture;
   const fit = drawn ? undefined : "narrow";
+  // The one coming up is every other ticket's size there.
+  const fitSize = next && narrow ? undefined : size;
   return (
     <View {...ui("frame", { size })}>
-      <View {...ui("stub", { ...stub, size })}>
+      <View {...ui("stub", { ...stub, size: fitSize })}>
         {hour ? (
           // A stub is one width, so an hour set very large is fitted to it.
           <Text
-            {...ui("hour", { size, state })}
+            {...ui("hour", { size: fitSize, state })}
             numberOfLines={1}
             adjustsFontSizeToFit
           >
@@ -42,7 +44,7 @@ export function Ticket(props: TicketProps) {
             <Picture name={drawn} {...ui("art")} />
           </View>
         ) : null}
-        <Text {...ui("title", { size, fit })} numberOfLines={2}>
+        <Text {...ui("title", { size: fitSize, fit })} numberOfLines={2}>
           {title}
         </Text>
         {day ? <Text {...ui("place", { size, fit })}>{day}</Text> : null}

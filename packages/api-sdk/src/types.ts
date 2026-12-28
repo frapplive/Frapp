@@ -13615,7 +13615,7 @@ export interface components {
              */
             visit_id: string;
             /** @enum {string} */
-            step: "card-viewed" | "sign-in-started" | "email-code-sent" | "email-code-verified" | "already-member-asked" | "joined" | "join-failed" | "new-link-asked";
+            step: "card-viewed" | "link-copied" | "link-copy-failed" | "sign-in-started" | "email-code-sent" | "email-code-verified" | "already-member-asked" | "joined" | "join-failed" | "new-link-asked";
             /**
              * @description The way in tapped, for `sign-in-started`.
              * @enum {string}

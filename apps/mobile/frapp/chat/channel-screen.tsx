@@ -14,7 +14,7 @@ import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
-import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
+import { channelClosedLine } from "@repo/chat-core/channel-closed";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { olderFillsIn } from "@repo/chat-core/history";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
@@ -81,7 +81,7 @@ import {
   MESSAGE_MENU_WORDS,
   NO_DRAFT_PICKS,
 } from "@repo/validation";
-import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
+import { selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { useKeepLastChannel } from "@/lib/chat/last-channel";
@@ -464,9 +464,7 @@ function Conversation({
 
   const capability = selectPostCapability(channel);
   const takesAnswers = capability.takesCardAnswers;
-  const refusal = capability.isAuditLog
-    ? AUDIT_LOG_COMPOSER_NOTE
-    : postRefusalHint(capability);
+  const refusal = capability.canPost ? null : channelClosedLine(channel);
   // Timed out or muted here (#8299): the composer gives way to a box that
   // says so, and posting, replying and reacting go with it, as on web. A DM
   // is never held.
@@ -683,8 +681,7 @@ function Conversation({
     // archived conversation (#5388), as its answers.
     closeCard: capability.isAuditLog || !takesAnswers ? null : chat.closeCard,
   });
-  const { openActions, heldId, placeHeld, heldShift, heldStill } =
-    messageActions;
+  const { openActions, held: isHolding, heldShift, heldStill } = messageActions;
 
   // What sits behind the messages, from the first frame the skeleton shows
   // (#8028). A task's pill and code paint an opaque fill over it
@@ -743,8 +740,6 @@ function Conversation({
       readerIds,
       scheduleFindTime,
       openActions,
-      heldId,
-      placeHeld,
     }),
     [
       viewerId,
@@ -767,8 +762,6 @@ function Conversation({
       readerIds,
       scheduleFindTime,
       openActions,
-      heldId,
-      placeHeld,
     ],
   );
 
@@ -928,6 +921,7 @@ function Conversation({
                 rows={rows}
                 heldCount={blockLineShown ? 0 : thread.heldCount}
                 kit={kit}
+                held={isHolding}
                 mark={mark}
                 onMarkRead={markRead}
                 // Whether the loaded window reaches the read cursor is read off every

@@ -963,6 +963,11 @@ It is one height at any text size: its words stop growing at 1.3 times.
 With Reduce Motion nothing in it slides or grows: one shape fades into the next.
 `BarHost` draws it once, over the whole stack; a screen only says what it needs (`Screen`'s `bar`).
 
+### PasteButton
+
+Paste, in `apps/mobile/frapp/ui/paste-button.tsx`, for a screen that takes something from the clipboard: it reads on its press and never before one.
+On an iPhone it is Apple's own button, because any other makes iOS ask first. Its fill is solid, because Apple lets it read only while it can be plainly seen, and its word is Apple's.
+
 ### WayBack
 
 Back at the top left of every page opened from another (`@repo/ui`'s `way-back`; Paul, 2026-12-26: "bring back the back button living at the top left consistently"; Messages, Settings and Slack keep theirs there). A plain chevron on no glass, at the page's edge, in the same place whatever the page is: a record, a list, a conversation, an open file, a photo.

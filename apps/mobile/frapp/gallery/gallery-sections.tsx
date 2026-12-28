@@ -9,6 +9,7 @@ import {
   ReactionAdd,
   ReactionChip,
   ReactionRow,
+  ReactionTotal,
 } from "@repo/ui/phone/reaction-chip";
 import { ReplyBubble, ReplyLine } from "@repo/ui/phone/reply-quote";
 import { linkCardStates } from "@repo/ui/states/link-card";
@@ -1866,6 +1867,11 @@ export function Forms({ say }: { say: Say }) {
                     onLongPress={() => say("Who reacted")}
                   />
                 ))}
+                <ReactionTotal
+                  emoji=":pepe_laugh:"
+                  count={2}
+                  label="2 reacted with :pepe_laugh:"
+                />
                 <ReactionAdd
                   label="Add a reaction"
                   onPress={() => say("Opens the picker")}

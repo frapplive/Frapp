@@ -808,6 +808,25 @@ describe("another link", () => {
     ]);
   });
 
+  it("opens from the Paste button, and says what else it was", () => {
+    const flow = pasting();
+    act(() => void flow.result.current.openPasted("correct-horse-battery"));
+    expect(flow.result.current.linkError).toBe(START_WORDS.badLink);
+    act(() => flow.result.current.pasteFailed());
+    expect(joinFailures()).toEqual([
+      { step: "join-failed", reason: "wrong_link" },
+      { step: "join-failed", reason: "other" },
+    ]);
+    const other = "00000000-0000-4000-8000-000000000001";
+    act(
+      () =>
+        void flow.result.current.openPasted(
+          `https://app.frapp.live/join?token=${other}`,
+        ),
+    );
+    expect(did.at(-1)).toBe(`to ${other}`);
+  });
+
   it("reads this one again when it is the same link", () => {
     const flow = pasting();
     paste(flow, "https://app.frapp.live/join?token=tok-1");

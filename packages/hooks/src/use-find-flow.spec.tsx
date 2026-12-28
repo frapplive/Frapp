@@ -1126,6 +1126,23 @@ describe("useFindFlow", () => {
       expect(funnel.sent()).not.toMatch(/Kappa|secret|Lakeview|Abc123/);
     });
 
+    it("tells an invite from the Paste button apart, and never what was pasted", () => {
+      const page = open();
+      page.do((flow) => expect(flow.openPasted(null)).toBe(false));
+      page.do((flow) =>
+        expect(flow.openPasted("correct-horse-battery")).toBe(false),
+      );
+      expect(go.toInvite).not.toHaveBeenCalled();
+      const token = "00000000-0000-4000-8000-000000000001";
+      const link = mintJoinUrl(PRODUCTION_APP_ORIGIN, token);
+      page.do((flow) => expect(flow.openPasted(link)).toBe(true));
+      expect(go.toInvite).toHaveBeenCalledExactlyOnceWith(token);
+      const sent = funnel.sent();
+      expect(sent.match(/wrong_link/g)).toHaveLength(2);
+      expect(sent).toMatch(/paste-button/);
+      expect(sent).not.toMatch(/correct-horse|00000000-0000/);
+    });
+
     it("is a search that kept them waiting, each time it does", async () => {
       reads.search = FIRST_ASK;
       const page = open();

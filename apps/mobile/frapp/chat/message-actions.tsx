@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { Keyboard, type View } from "react-native";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { blockActionLabel } from "@repo/chat-core/block-copy";
 import type { BlockState } from "@repo/chat-core/blocks";
@@ -58,6 +59,7 @@ import type {
   MuteTarget,
 } from "@repo/hooks/moderation-forms";
 import { useRemindMe } from "@repo/hooks/use-message-reminders";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import {
   can,
   CONTROL_WORDS,
@@ -73,7 +75,7 @@ import { offerPhotosSettings, tellSave } from "@/lib/use-save-photos";
 import { Button } from "@repo/ui/phone/button";
 import { copyImage } from "../ui/copy-image";
 import { Dialog } from "@repo/ui/phone/dialog";
-import type { Box } from "@repo/ui/phone/popover";
+import { type Box, openBeside } from "@repo/ui/phone/popover";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { errorToast, tellAs, tellNoticeAs, toast } from "@repo/ui/phone/toast";
 import { WhenSheet } from "../ui/when-menu";
@@ -215,12 +217,17 @@ export type MessageActionsInput = {
  * else's message open `moderation-sheets.tsx`.
  */
 export function useMessageActions(input: MessageActionsInput): {
-  /** Opens the menu; `fileId` is the file it was held on (#8634). */
-  openActions: (message: ChatMessage, fileId?: string) => void;
-  /** The message whose menu is open, which stays lit. */
-  heldId: string | null;
-  /** Its row says here where it is, and the menu opens there (`RowKit`). */
-  placeHeld: (box: Box) => void;
+  /**
+   * Opens the menu beside the message's `row`; `fileId` is the file it was
+   * held on (#8634).
+   */
+  openActions: (
+    message: ChatMessage,
+    row: View | null,
+    fileId?: string,
+  ) => void;
+  /** A message is held: its menu is open, or waits for the keyboard to go. */
+  held: boolean;
   /** The held message is measured, so the conversation stays as it is. */
   heldStill: boolean;
   /** The conversation's place while it is held (`HeldConversation`). */
@@ -288,17 +295,13 @@ export function useMessageActions(input: MessageActionsInput): {
     }),
   ).mutate;
   const [actingId, setActingId] = useState<string | null>(null);
-  // Where the held message is, once its row has said, and how far the
+  // Where the held message is, once its row is measured, and how far the
   // conversation has moved to make room for its menu.
   const [placed, setPlaced] = useState<{ id: string; box: Box } | null>(null);
   const heldAt = placed && placed.id === actingId ? placed.box : null;
-  const placeHeld = useCallback(
-    (box: Box) => {
-      if (actingId) setPlaced({ id: actingId, box });
-    },
-    [actingId],
-  );
   const heldShift = useSharedValue(0);
+  // When it was held, for how long its menu took to show.
+  const pressed = useRef({ at: 0, keyboard: false });
   // The file the menu was held open from: a photo is what Copy Image copies
   // (#8634).
   const [actingFileId, setActingFileId] = useState<string | null>(null);
@@ -546,15 +549,25 @@ export function useMessageActions(input: MessageActionsInput): {
     setActingId(null);
     setPlaced(null);
   }, []);
+  // Someone else can delete the held message, and its menu goes with it. The
+  // conversation is drawn again only once nothing is held, so it is let go.
+  if (actingId && menu.tiles.length + menu.entries.length === 0) closeMenu();
 
   const node = (
     <>
-      {acting && heldAt && menu.tiles.length + menu.entries.length > 0 ? (
+      {acting && heldAt ? (
         <MessageMenu
           message={heldAt}
           shift={heldShift}
           tiles={menu.tiles}
           entries={menu.entries}
+          onShown={() => {
+            const { at, keyboard } = pressed.current;
+            captureUiEvent("message-menu-shown", {
+              ms: Math.round(performance.now() - at),
+              keyboard,
+            });
+          }}
           trailing={bubbles && acting.sender_id === viewerId}
           onClose={closeMenu}
           reactions={
@@ -666,12 +679,22 @@ export function useMessageActions(input: MessageActionsInput): {
   );
 
   return {
-    openActions: useCallback((message: ChatMessage, fileId?: string) => {
-      setActingId(message.id);
-      setActingFileId(fileId ?? null);
-    }, []),
-    heldId: acting ? actingId : null,
-    placeHeld,
+    openActions: useCallback(
+      (message: ChatMessage, row: View | null, fileId?: string) => {
+        const { id } = message;
+        pressed.current = {
+          at: performance.now(),
+          keyboard: Keyboard.isVisible(),
+        };
+        setActingId(id);
+        setActingFileId(fileId ?? null);
+        // Measured on the press itself. Waiting for the row to be drawn as
+        // held first drew the whole conversation, which a member could feel.
+        openBeside(row, (box) => setPlaced({ id, box }));
+      },
+      [],
+    ),
+    held: acting !== null,
     heldShift,
     heldStill: acting !== null && heldAt !== null,
     pickReaction: picker.open,
