@@ -73,6 +73,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",
       "A photo that can't load now says so when you open it.",
+      "First steps, for officers setting up, is now a task card above your channels.",
     ],
     phone: [
       "A direct message now says under it whether it was read.",
