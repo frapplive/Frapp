@@ -349,20 +349,36 @@ export function currentPollPicks(
 }
 
 /**
+ * The picks after a tap on `id`: `base` with it given, or taken back when the
+ * card draws it as the viewer's (`drawn`). Never read from `base`, which may
+ * hold a tap that failed or hasn't shown yet: tapping that choice again must
+ * send it once more, not take it back.
+ */
+export function picksAfterTap(
+  drawn: readonly string[],
+  base: readonly string[],
+  id: string,
+): Set<string> {
+  const picks = new Set(base);
+  if (drawn.includes(id)) picks.delete(id);
+  else picks.add(id);
+  return picks;
+}
+
+/**
  * The vote a tap on `optionId` sends. A single-choice card names that option,
- * replacing any earlier pick. A multi-choice card toggles it in the viewer's
- * picks and sends the whole list, in the card's option order; an empty list
- * clears the vote, which the API accepts on a multi-choice card.
+ * replacing any earlier pick. A multi-choice card gives it or takes it back
+ * (`picksAfterTap`) and sends the whole list, in the card's option order; an
+ * empty list clears the vote, which the API accepts on a multi-choice card.
  */
 export function pollVotePayload(
   payload: PollPayload,
   myVotes: readonly string[],
   optionId: string,
+  base: readonly string[] = myVotes,
 ): Record<string, unknown> {
   if (!isMultiChoicePoll(payload)) return { option_id: optionId };
-  const picked = new Set(myVotes);
-  if (picked.has(optionId)) picked.delete(optionId);
-  else picked.add(optionId);
+  const picked = picksAfterTap(myVotes, base, optionId);
   return {
     option_id: payload.options.map((o) => o.id).filter((id) => picked.has(id)),
   };
@@ -382,8 +398,9 @@ export function castPollVote(
 ): Record<string, unknown> {
   const vote = pollVotePayload(
     payload,
-    currentPollPicks(myVotes, pending.current, now),
+    myVotes,
     optionId,
+    currentPollPicks(myVotes, pending.current, now),
   );
   pending.current = Array.isArray(vote.option_id)
     ? { picks: vote.option_id as string[], at: now }

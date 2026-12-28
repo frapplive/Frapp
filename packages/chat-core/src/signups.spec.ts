@@ -235,6 +235,27 @@ describe("claims", () => {
     });
   });
 
+  it("asks for a slot again when it hasn't shown, rather than giving it up (#9192)", () => {
+    const pending = { current: null };
+    const none = tallySignups(message(card), card, "me");
+    castSignupClaim(card, none, pending, "fri", 1_000);
+    expect(castSignupClaim(card, none, pending, "fri", 1_800)).toEqual({
+      slot_ids: ["fri"],
+    });
+    // Once the card draws it, a tap gives it up, and so does a second tap made
+    // before that shows.
+    const held = tallySignups(
+      message(card, [{ user: "me", slots: ["fri"] }]),
+      card,
+      "me",
+    );
+    for (const at of [1_900, 2_700]) {
+      expect(castSignupClaim(card, held, pending, "fri", at)).toEqual({
+        slot_ids: [],
+      });
+    }
+  });
+
   it("drops a slot the last tap lost to someone else, so the next tap isn't refused too", () => {
     const pending = { current: null };
     const held = tallySignups(
@@ -351,6 +372,52 @@ describe("headcount, end time and closing (#3926 step 2)", () => {
     expect(
       headcountAnswerPayload(tally, "me", p, "going", at + 3 + 60_000),
     ).toEqual({ slot_ids: [] });
+  });
+
+  it("sends an answer again when it hasn't shown, rather than taking it back (#9192)", () => {
+    const none = tallySignups(message(headcount), headcount, "me");
+    const p = { current: null };
+    headcountAnswerPayload(none, "me", p, "going", 1_000);
+    expect(headcountAnswerPayload(none, "me", p, "going", 1_800)).toEqual({
+      slot_ids: ["going"],
+    });
+
+    // A switch tapped twice keeps the note saved in between.
+    const going = tallySignups(
+      message(headcount, [{ user: "me", slots: ["going"], note: "late" }]),
+      headcount,
+      "me",
+    );
+    p.current = null;
+    headcountAnswerPayload(going, "me", p, "not_going", 1_000);
+    headcountNotePayload(going, "me", p, "work shift", 1_400);
+    expect(headcountAnswerPayload(going, "me", p, "not_going", 1_800)).toEqual({
+      slot_ids: ["not_going"],
+      note: "work shift",
+    });
+
+    // Taking one back is the same, tapped twice before it shows.
+    p.current = null;
+    headcountAnswerPayload(going, "me", p, "going", 1_000);
+    expect(headcountAnswerPayload(going, "me", p, "going", 1_800)).toEqual({
+      slot_ids: [],
+    });
+  });
+
+  it("saves a note on the answer the card draws after a take-back that hasn't shown", () => {
+    const going = tallySignups(
+      message(headcount, [{ user: "me", slots: ["going"], note: "late" }]),
+      headcount,
+      "me",
+    );
+    const p = { current: null };
+    headcountAnswerPayload(going, "me", p, "going", 1_000);
+    // The note it already has sends nothing, so the take-back stands.
+    expect(headcountNotePayload(going, "me", p, "late", 5_000)).toBeNull();
+    expect(headcountNotePayload(going, "me", p, "very late", 5_000)).toEqual({
+      slot_ids: ["going"],
+      note: "very late",
+    });
   });
 
   it("closes at its end time or when closed early, and says when it ends", () => {
