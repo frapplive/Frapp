@@ -69,6 +69,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     phone: [
       "A direct message now says under it whether it was read.",
+      "A chat message's flag now shows on it.",
     ],
   },
   {
