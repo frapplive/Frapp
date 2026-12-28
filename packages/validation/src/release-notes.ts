@@ -67,6 +67,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "The cards in a chat look the same on the web and on the phone.",
     ],
+    phone: [
+      "A direct message now says under it whether it was read.",
+    ],
   },
   {
     date: "2026-12-27",
