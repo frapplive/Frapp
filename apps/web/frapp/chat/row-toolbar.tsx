@@ -23,35 +23,6 @@ const TOOLBAR_SHOWN_CLASS = "fr:flex";
 export const TOOLBAR_HIDDEN_CLASS =
   "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex";
 
-/** Over a line that has only a menu: a change in the audit log. */
-export function RowMore({
-  held,
-  entries,
-  onOpenChange,
-}: {
-  /** Its menu is open, so it stays without the pointer. */
-  held: boolean;
-  entries: () => readonly MenuEntry[];
-  onOpenChange: (open: boolean) => void;
-}) {
-  return (
-    <div
-      className={cn(
-        TOOLBAR_CLASS,
-        "fr:right-2",
-        held ? TOOLBAR_SHOWN_CLASS : TOOLBAR_HIDDEN_CLASS,
-      )}
-    >
-      <MoreMenu
-        label={MESSAGE_MENU_WORDS.menuLabel}
-        entries={entries}
-        size="small"
-        onOpenChange={onOpenChange}
-      />
-    </div>
-  );
-}
-
 /**
  * The short toolbar over a sent message on hover: quick reactions, React,
  * Reply, Reply in thread, and the "..." with the row's whole menu.

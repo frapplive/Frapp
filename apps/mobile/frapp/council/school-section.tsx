@@ -31,7 +31,7 @@ import {
 } from "@repo/hooks/use-council-school";
 import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "@repo/ui/phone/checkbox";
 import { Dialog } from "@repo/ui/phone/dialog";
@@ -52,7 +52,6 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "@repo/ui/phone/toast";
 import { ViewWord } from "@repo/ui/phone/view-word";
 import { Stats } from "./recruitment-rows";
@@ -130,9 +129,12 @@ export function SchoolSection() {
             <Row
               key={share.id}
               lead={
-                <View style={styles.tile}>
-                  <Symbol name="school" size="regular" tint={color.text} />
-                </View>
+                <Face
+                  name={null}
+                  shape="notice"
+                  symbol="school"
+                  symbolTint={color.text}
+                />
               }
               title={schoolShareName(share)}
               meta={schoolPiecesLine(share.pieces)}
@@ -409,14 +411,6 @@ function Preview({ page }: { page: SchoolPage }) {
 
 const styles = StyleSheet.create({
   form: { gap: space[4] },
-  tile: {
-    width: size.face,
-    height: size.face,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.fillActive,
-  },
   tick: { paddingHorizontal: space[3.5] },
   column: { paddingLeft: space[10] },
   rest: { ...text("meta"), color: color.textMuted },

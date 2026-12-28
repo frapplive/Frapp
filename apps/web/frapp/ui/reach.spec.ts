@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { namesWearing, tagAt } from "./source-classes";
 
 /**
  * Every control the new web tree's components draw answers a finger across
@@ -222,61 +223,13 @@ function controls(source: string): string[] {
   const opening =
     /<(button|a|input|Radix\w+\.(?:Trigger|Item|Close|CheckboxItem|RadioItem))\b/g;
   for (let match = opening.exec(source); match; match = opening.exec(source)) {
-    // The tag runs to the first `>` outside braces and quotes.
-    let depth = 0;
-    let quote: string | null = null;
-    let end = match.index + match[0].length;
-    for (; end < source.length; end++) {
-      const char = source[end]!;
-      if (quote) {
-        if (char === quote) quote = null;
-      } else if (char === '"' || char === "'" || char === "`") quote = char;
-      else if (char === "{") depth++;
-      else if (char === "}") depth--;
-      else if (char === ">" && depth === 0 && source[end - 1] !== "=") break;
-    }
-    const tag = source.slice(match.index, end + 1);
+    const tag = tagAt(source, match.index);
     if (match[1] === "input" && !/type=("|\{.*")(checkbox|radio)"/.test(tag))
       continue;
     if (/\basChild\b/.test(tag)) continue;
     found.push(tag);
   }
   return found;
-}
-
-/** What a component takes from a function of its file: `const { a } = use()`. */
-const TAKEN = /\n +const (?:\{([^}]*)\}|(\w+)) = (\w+)\(/g;
-
-/** Names this file defines whose definition carries the reach. */
-function reachNames(source: string): string[] {
-  const names = ["REACH_CLASS"];
-  // A definition runs from its name to the next one or a blank line.
-  const definition =
-    /(?:^|\n)(?:export )?(?:const|function) (\w+)\b([\s\S]*?)(?=\n\n|\n(?:export )?const |$)/g;
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (
-      let match = definition.exec(source);
-      match;
-      match = definition.exec(source)
-    ) {
-      const [, name, body] = match;
-      if (names.includes(name!)) continue;
-      if (names.some((known) => new RegExp(`\\b${known}\\b`).test(body!))) {
-        names.push(name!);
-        grew = true;
-      }
-    }
-    definition.lastIndex = 0;
-  }
-  for (const [, parts, name, from] of source.matchAll(TAKEN)) {
-    if (!names.includes(from!)) continue;
-    const taken = name ? [name] : parts!.split(",").map((part) => part.trim());
-    // Only what is worn: the rest of what it hands back is no class.
-    names.push(...taken.filter((part) => /class/i.test(part)));
-  }
-  return names;
 }
 
 const paths = [
@@ -298,7 +251,7 @@ describe("every control in the new web tree answers a finger across 44 (#6940)",
     const loose: string[] = [];
     for (const file of paths.map((path) => basename(path))) {
       const source = read(file);
-      const names = reachNames(source);
+      const names = namesWearing(source, ["REACH_CLASS"]);
       for (const tag of controls(source)) {
         const reaches = names.some((name) =>
           new RegExp(`\\b${name}\\b`).test(tag),

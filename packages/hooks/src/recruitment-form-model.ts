@@ -13,7 +13,7 @@ import {
 import type { InterestFormQuestion } from "./use-interest-form";
 
 /**
- * Settings › Chapter › Recruitment › Interest form's logic (3F9, #7451), one
+ * Settings › Chapter › Recruitment › Sign-up form's logic (3F9, #7451), one
  * model for web's view (`apps/web/frapp/settings/recruitment-form.tsx`) and
  * the phone's screens (`apps/mobile/frapp/settings/recruitment-form.tsx`).
  * Each app draws its own fields and passes in whether the viewer is locked

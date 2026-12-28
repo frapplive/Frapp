@@ -27,7 +27,7 @@ import { Plate, PlateRow } from "@repo/ui/web/plate";
 import { Popover } from "@repo/ui/web/popover";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Swatch } from "@repo/ui/web/swatch";
-import { Symbol } from "@repo/ui/web/symbol";
+import { EditBadge } from "@repo/ui/web/edit-badge";
 import { tellAs } from "@repo/ui/web/toast";
 import { SavedField, SavedOnPlate } from "./saved-field";
 
@@ -158,9 +158,7 @@ function MarkButton({
         text={settings.configQuery.isLoading ? "" : undefined}
       />
       {settings.canManage || settings.canEditProfile ? (
-        <span className="fr:absolute fr:-right-1.5 fr:-bottom-1.5 fr:grid fr:size-icon fr:place-items-center fr:rounded-full fr:bg-paper-print fr:text-paper-ink">
-          <Symbol name="edit" size="small" />
-        </span>
+        <EditBadge as="paper" />
       ) : null}
     </button>
   );

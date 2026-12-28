@@ -18,10 +18,11 @@ import {
   USER_CITY_MAX_LENGTH,
   USER_COMPANY_MAX_LENGTH,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { SwitchRow } from "../calendar/form-rows";
 import { FormRow, RowProblem, TypeRow } from "@repo/ui/phone/form-row";
 import { AtInset } from "@repo/ui/phone/edge";
+import { EditBadge } from "@repo/ui/phone/edit-badge";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { LockMark } from "@repo/ui/phone/word-mark";
@@ -30,11 +31,9 @@ import { NumberField } from "@repo/ui/phone/number-field";
 import { PaperField } from "@repo/ui/phone/paper-field";
 import { Picker } from "@repo/ui/phone/picker";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { useAccent } from "@repo/ui/phone/around";
 import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { usePhotoChange } from "./photo-change";
@@ -305,7 +304,6 @@ function OwnPhoto({ profile }: { profile: OwnProfile }) {
   const faces = useMemberDisplayNames();
   const photo = usePhotoChange();
   const menu = useMenu();
-  const accent = useAccent();
   return (
     <>
       <Pressable
@@ -320,9 +318,7 @@ function OwnPhoto({ profile }: { profile: OwnProfile }) {
           src={profile.photoUrl ?? faces.avatarFor(profile.id)}
           tint={faces.avatarTintFor(profile.id)}
         />
-        <View style={[styles.pencil, { backgroundColor: accent.primary }]}>
-          <Symbol name="edit" size="small" tint={accent.onPrimary} />
-        </View>
+        <EditBadge as="accent" />
       </Pressable>
       <Menu
         at={menu.at}
@@ -383,16 +379,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[1],
     minHeight: size.touch,
-  },
-  pencil: {
-    position: "absolute",
-    right: 0,
-    bottom: 0,
-    width: size.mark,
-    height: size.mark,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.full,
   },
   words: { ...text("bodyLarge"), color: color.text },
 });

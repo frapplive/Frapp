@@ -398,7 +398,6 @@ describe("contrast: every text colour clears 4.5:1 where it is used", () => {
     const pairs = [
       [color.ok, color.okWash],
       [color.warn, color.warnWash],
-      [color.bad, color.badWash],
     ] as const;
     for (const [text, washColour] of pairs) {
       const washed = over(washColour, color.pane);

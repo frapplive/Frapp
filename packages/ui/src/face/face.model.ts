@@ -12,7 +12,7 @@ export type FaceSize =
 /**
  * A circle is a person; a rounded square is a thing or a place (a file, a
  * channel, a chapter); a notice is a thing drawn round, for a notification no
- * person is behind. The shape is how a row says which it is before it is read.
+ * person is behind or a school's address. The shape is how a row says which it is before it is read.
  */
 type FaceShape = "person" | "thing" | "notice";
 
@@ -71,8 +71,11 @@ export const faceDrawn = ({
     /** Over the look's own neutral fill and ink. */
     fill: tint?.fill,
     ink: (symbol ? symbolTint : null) ?? tint?.text,
+    // A notice is all symbol, so its own is drawn larger from the start.
     symbolSize:
-      size === "tiny" || size === "small" || size === "base"
+      size === "tiny" ||
+      size === "small" ||
+      (size === "base" && shape !== "notice")
         ? "small"
         : "regular",
     letters: symbol || size === "tiny" ? "" : faceInitials(name),

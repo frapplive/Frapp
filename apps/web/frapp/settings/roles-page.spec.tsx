@@ -727,9 +727,9 @@ describe("Roles and permissions", () => {
     it("saves a swatch at once, and shows the saved one pressed", async () => {
       render(<RolesPage context={context()} view="role" item="r-rec" />);
       await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
-      expect(
-        await screen.findByRole("button", { name: "No color" }),
-      ).toHaveAttribute("aria-pressed", "true");
+      const none = await screen.findByRole("button", { name: "No color" });
+      expect(none).toHaveAttribute("aria-pressed", "true");
+      expect(none.querySelector("[data-symbol=block]")).not.toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Sky" }));
       expect(state.updateRole).toHaveBeenCalledWith({
         id: "r-rec",

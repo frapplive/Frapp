@@ -611,8 +611,8 @@ describe('InterestFormService — a submission', () => {
       CHAPTER,
       ['manager', 'viewer', 'president'],
       expect.objectContaining({
-        title: 'New interest form',
-        body: 'Alex Smith filled in your interest form.',
+        title: 'New sign-up',
+        body: 'Alex Smith filled in your sign-up form.',
         data: { target: { screen: 'rush', candidateId: 'cand-1' } },
       }),
     );
@@ -685,7 +685,7 @@ describe('InterestFormService — a submission', () => {
     });
     await service.submit(SLUG, SUBMISSION);
     expect(notifications.notifyMembers.mock.calls[0][2].title).toBe(
-      'Interest form updated',
+      'Sign-up updated',
     );
     expect(signupsCard.addSignUp).not.toHaveBeenCalled();
   });

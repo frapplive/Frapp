@@ -580,12 +580,8 @@ const LADDER: Record<"TODO" | "IN_PROGRESS" | "COMPLETED", TaskStatus[]> = {
 /**
  * Is this task still owed?
  *
- * The same predicate `selectNextTask` (`apps/mobile/components/chat/
- * up-next-strip.tsx`) applies when it picks the UP NEXT row — "`COMPLETED`
- * excluded, `OVERDUE` kept" — stated once here so the strip and the task rows
- * cannot drift into two definitions of an open task. The strip picks one row
- * and the rows render every one, so they share the rule rather than the
- * selector.
+ * `COMPLETED` is excluded and `OVERDUE` kept, said once here so no two
+ * surfaces count open tasks differently.
  */
 export function isOpenTask(storedStatus: string | null): boolean {
   return storedStatus !== "COMPLETED";

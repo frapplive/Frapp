@@ -236,11 +236,11 @@ function FormFillPane({
                 role="status"
                 className="fr:m-0 fr:flex fr:items-start fr:gap-2 fr:text-meta fr:text-text"
               >
-                {fill.read === "offline" ? (
-                  <Symbol name="offline" size="small" className="fr:text-bad" />
-                ) : (
-                  <Symbol name="problem" size="small" className="fr:text-bad" />
-                )}
+                <Symbol
+                  name={fill.read === "offline" ? "cloudOff" : "problem"}
+                  size="small"
+                  className="fr:text-bad"
+                />
                 <span>{fill.note}</span>
               </p>
             ) : null}

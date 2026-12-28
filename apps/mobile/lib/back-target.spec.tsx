@@ -139,7 +139,7 @@ describe("useScreenBelow over a module's screen (#6030)", () => {
     [{ module: "points" }, "Points"],
     [{ module: "hours", page: "goal-service" }, "Service hours goal"],
     [{ module: "points", page: "can-points:adjust" }, "Add or remove points"],
-    [{ module: "rush", page: "interest-form" }, "Interest form"],
+    [{ module: "rush", page: "interest-form" }, "Sign-up form"],
     [{ module: "dues" }, "Chapter settings"],
   ])("titles %o as %s", (params, title) => {
     const seen: { below?: ScreenBelow | null } = {};

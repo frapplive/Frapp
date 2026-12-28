@@ -282,7 +282,7 @@ export function RecordAsk({
 const STATUS_ICONS = {
   sending: "upload",
   drafting: "minutes",
-  offline: "offline",
+  offline: "cloudOff",
 } as const satisfies Record<RecordingStatus["kind"], unknown>;
 
 /**

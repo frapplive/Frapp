@@ -22,6 +22,7 @@ const WEB_PRESS_NAME_RULES: PressNameRules = {
     IconButton: ["word", "label"],
     IconLink: ["word", "label"],
     LinkButton: ["label"],
+    WordLink: ["label"],
     SendButton: ["label"],
     Switch: ["label"],
     Checkbox: ["children"],

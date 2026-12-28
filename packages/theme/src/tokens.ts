@@ -158,7 +158,6 @@ export const color = {
   okWash: "rgba(75, 194, 98, 0.14)",
   warnWash: "rgba(242, 192, 99, 0.1)",
   warnEdge: "rgba(242, 192, 99, 0.34)",
-  badWash: "rgba(255, 156, 156, 0.1)",
   /**
    * A small round button that holds an answer: yes, if needed, no (#9181).
    * Stronger than the washes, which fill something wider: at 32 across a wash

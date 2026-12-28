@@ -1,6 +1,10 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
 
@@ -141,6 +145,15 @@ const nameField = () =>
   screen.findByRole("textbox", { name: /^Question 1:\s*Name/ });
 
 describe("the form to answer", () => {
+  it("says it is offline under the no-connection symbol", async () => {
+    onlineManager.setOnline(false);
+    draw("fill");
+    const note = await screen.findByRole("status");
+    expect(note.querySelector("[data-symbol=cloudOff]")).not.toBeNull();
+    expect(note.querySelector("[data-symbol=problem]")).toBeNull();
+    onlineManager.setOnline(true);
+  });
+
   it("reads its questions, and Send asks for the required ones first", async () => {
     draw("fill");
     expect(screen.getByText("Formal RSVP")).toBeTruthy();

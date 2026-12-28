@@ -90,7 +90,7 @@ function usePagePlace(): "front" | "covered" | "gone" {
 }
 
 /**
- * Where something drawn over a page stands (`Layer`, `bar-grown.tsx`):
+ * Where something drawn over a page stands (`Layer`, `bar-grown.phone.tsx`):
  * `page` is where the page it came up over is now, and `away` is true while
  * another covers that page, when it is neither drawn nor pressed. One that
  * `stays` is over every page.

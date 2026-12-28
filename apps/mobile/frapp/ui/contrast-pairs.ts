@@ -72,7 +72,7 @@ function tokenOf(paint: string): TextToken {
  * The wash at a depth, at its strongest: each base stop under each blob the
  * phone draws (`wash.blobsPhone`), at the opacity it draws it (a blob is a
  * radial fade, strongest at its centre), then the ground the fade has laid
- * over it by then (`wash.tsx`).
+ * over it by then (`packages/ui/src/wash`).
  */
 function washAt(depth: number): Paint[][] {
   const fade = fadeAt(Math.min(1, depth / wash.heightPhone));

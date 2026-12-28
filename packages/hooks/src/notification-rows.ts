@@ -20,12 +20,10 @@ import type { PressedNotification } from "@repo/observability/identified-posthog
 import {
   COUNCIL_NOTICE_SCREENS,
   raised,
-  roleColor,
   RUSH_SETTINGS_NOTIFICATION_SCREEN,
   SYSTEM_SENDER_ID,
   withoutObjectReplacement,
   type PointWords,
-  type RoleColorHex,
   type SentNotificationCategory,
   type ShellPlace,
 } from "@repo/validation";
@@ -62,28 +60,6 @@ export type NotificationTileKind = Exclude<
   NotificationKind,
   "mention" | "dm" | "group" | "announcement" | "channel" | "chat" | "join"
 >;
-
-/**
- * Each tile's hue, from the role palette so it sits beside the members'
- * colours rather than a second set. Never the chapter accent, which is not a
- * state (`foundations.md` §5).
- */
-export const NOTIFICATION_TILE_HUE: Record<NotificationTileKind, RoleColorHex> =
-  {
-    tasks: roleColor("green"),
-    events: roleColor("sky"),
-    billing: roleColor("sand"),
-    points: roleColor("lime"),
-    service: roleColor("teal"),
-    reports: roleColor("rose"),
-    import: roleColor("slate"),
-    recap: roleColor("violet"),
-    "bid-vote": roleColor("periwinkle"),
-    recruitment: roleColor("orange"),
-    suggestions: roleColor("sand"),
-    council: roleColor("periwinkle"),
-    other: roleColor("slate"),
-  };
 
 /**
  * The name of each tile's glyph. A name, not a drawing: each UI tree indexes
@@ -325,7 +301,7 @@ export function notificationLook(row: NotificationRowInput): NotificationLook {
 export function isTileKind(
   kind: NotificationKind,
 ): kind is NotificationTileKind {
-  return kind in NOTIFICATION_TILE_HUE;
+  return kind in NOTIFICATION_TILE_GLYPH;
 }
 
 /** A row's title as drawn: without U+FFFC, the "OBJ" box (#4346). */
@@ -429,16 +405,6 @@ export interface NotificationEntry<Row> {
   lead: Row;
   /** Every row in the entry, newest first. */
   rows: Row[];
-  /**
-   * At least how many messages the entry stands for (see
-   * `groupNotificationsBySource`). Only chat entries go above one.
-   */
-  messageCount: number;
-  /**
-   * Whether a row in the entry was a bundled burst ("3 new messages"), so
-   * more messages may have been sent than any row records.
-   */
-  bundled: boolean;
   /** Ids of the entry's unread rows. */
   unreadIds: string[];
 }
@@ -573,50 +539,11 @@ export function notificationItemTarget(row: {
   return null;
 }
 
-/** A bundled burst's `data.count`, or `null` for a row that isn't one. */
-function bundleCount(data: unknown): number | null {
-  if (!isRecord(data) || data.bundled !== true) return null;
-  const count = data.count;
-  return typeof count === "number" && Number.isInteger(count) && count > 1
-    ? count
-    : null;
-}
-
-function senderOf(data: unknown): string {
-  return (isRecord(data) && stringAt(data, "senderId")) || "";
-}
-
-/**
- * At least how many messages `rows` stand for. Until 2026-12-06 the push
- * worker bundled one sender's burst, and rows from then remain: the first
- * messages in a window pushed one row each, the next pushed a bundle whose `count` is the window's total
- * so far ("3 new messages", covering those rows too), and later ones wrote
- * no row at all. So for an entry holding such a bundle, per sender the larger
- * of their row count and their biggest bundle is a floor, never a sum, and
- * the true number can be higher. Rows written since are one per message.
- */
-function messageFloor(rows: readonly { data?: unknown }[]): number {
-  const bySender = new Map<string, { rows: number; bundle: number }>();
-  for (const row of rows) {
-    const sender = senderOf(row.data);
-    const seen = bySender.get(sender) ?? { rows: 0, bundle: 0 };
-    seen.rows += 1;
-    seen.bundle = Math.max(seen.bundle, bundleCount(row.data) ?? 0);
-    bySender.set(sender, seen);
-  }
-  let total = 0;
-  for (const seen of bySender.values())
-    total += Math.max(seen.rows, seen.bundle);
-  return total;
-}
-
 /**
  * The inbox's entries (#3948), shared by the web drawer and mobile s14:
  * `rows` (newest first) narrowed by `filter`, then one entry per conversation
  * (`notificationSourceKey`) and one per other row, in the order of each
- * entry's newest row. Under "unread" only unread rows count, so an entry's
- * `messageCount` is what is still new there. `messageCount` is a floor
- * (`messageFloor`): a bundled burst's later messages write no row.
+ * entry's newest row. Under "unread" only unread rows count.
  */
 export function groupNotificationsBySource<
   Row extends { id: string; data?: unknown },
@@ -636,7 +563,6 @@ export function groupNotificationsBySource<
     const existing = source ? byKey.get(source) : undefined;
     if (existing) {
       existing.rows.push(row);
-      existing.bundled ||= bundleCount(row.data) !== null;
       if (unread) existing.unreadIds.push(row.id);
       continue;
     }
@@ -644,30 +570,12 @@ export function groupNotificationsBySource<
       key: source ?? row.id,
       lead: row,
       rows: [row],
-      messageCount: 1,
-      bundled: bundleCount(row.data) !== null,
       unreadIds: unread ? [row.id] : [],
     };
     entries.push(entry);
     if (source) byKey.set(source, entry);
   }
-  for (const entry of entries) entry.messageCount = messageFloor(entry.rows);
   return entries;
-}
-
-/**
- * The words under a conversation's entry ("14 messages", or "5+ messages"
- * when a bundled burst may have held more than its rows say), or `null` for
- * an entry of one row, whose own body already says what it is ("3 new
- * messages" on a bundle).
- */
-export function notificationEntryCount(entry: {
-  rows: readonly unknown[];
-  messageCount: number;
-  bundled: boolean;
-}): string | null {
-  if (entry.rows.length < 2 || entry.messageCount < 2) return null;
-  return `${entry.messageCount}${entry.bundled ? "+" : ""} messages`;
 }
 
 /**

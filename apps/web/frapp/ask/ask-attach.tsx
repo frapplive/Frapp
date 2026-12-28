@@ -13,6 +13,8 @@ import {
 } from "@repo/validation";
 import { ComposerUploads } from "../chat/composer-uploads";
 import { Chip } from "@repo/ui/web/chip";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { cn } from "../ui/cn";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
@@ -117,10 +119,11 @@ export function AskQuestionPhotos({
       {photos.map((photo) => (
         <li key={photo.url} className="fr:flex">
           <a
+            {...pressAttributes("ask-attach: open photo")}
             href={photo.url}
             target="_blank"
             rel="noreferrer"
-            className="fr:block fr:size-16 fr:overflow-hidden fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active"
+            className={`fr:block fr:size-16 fr:overflow-hidden fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active ${FOCUS_CLASS}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- a blob: URL or a signed storage link, which Next's image optimiser can't load. */}
             <img

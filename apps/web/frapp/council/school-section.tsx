@@ -25,6 +25,7 @@ import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
@@ -34,7 +35,6 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { SchoolPageBody } from "./school-page-body";
 
@@ -116,12 +116,13 @@ export function SchoolSection() {
               <Row
                 key={share.id}
                 lead={
-                  <span
-                    aria-hidden="true"
-                    className="fr:grid fr:size-face-medium fr:place-items-center fr:rounded-full fr:bg-fill-active fr:text-text"
-                  >
-                    <Symbol name="school" size="regular" />
-                  </span>
+                  <Face
+                    name={null}
+                    shape="notice"
+                    size="medium"
+                    symbol="school"
+                    symbolTint="inherit"
+                  />
                 }
                 title={name}
                 meta={schoolPiecesLine(share.pieces)}

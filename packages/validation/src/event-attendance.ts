@@ -837,171 +837,16 @@ export function describeAttendance(
 // The editors' moves, shared so web and mobile set a rule the same way.
 
 /**
- * A row's answer in the Who's coming picker: the three statuses, plus On the
- * calendar only (#6098), which is the whole event's rather than one role's.
- * The picker offers it on Everyone else; while it is held, each role row
- * offers only On the calendar only (it follows Everyone else) or Not invited,
- * because nobody can be Required or Optional at an event nobody attends.
- */
-export type EventAttendanceAnswer = EventAttendanceStatus | "calendar_only";
-
-/** Every answer, in the picker's order. */
-export const EVENT_ATTENDANCE_ANSWERS = [
-  "required",
-  "optional",
-  "calendar_only",
-  "not_invited",
-] as const satisfies readonly EventAttendanceAnswer[];
-
-/** Everyone else's answer under a draft. */
-export function everyoneAnswer(
-  draft: EventAttendanceDraft,
-): EventAttendanceAnswer {
-  return draft.calendarOnly ? "calendar_only" : draft.everyone;
-}
-
-/** A role row's answer under a draft ({@link attendanceOfRole}, plus calendar only). */
-export function roleAnswer(
-  draft: EventAttendanceDraft,
-  roleId: string,
-  tierEntry?: string | null,
-): EventAttendanceAnswer {
-  if (draft.calendarOnly) {
-    return draft.roles[roleId] === "not_invited" ||
-      (tierEntry && draft.roles[tierEntry] === "not_invited")
-      ? "not_invited"
-      : "calendar_only";
-  }
-  return attendanceOfRole(draft, roleId, tierEntry);
-}
-
-/**
- * The answers a row offers. Everyone else adds On the calendar only beside
- * the three statuses unless `calendarOnlyAllowed` is false (one meeting of a
- * series, which can't change it alone). While the draft is calendar-only, a
- * role row offers On the calendar only and Not invited.
- */
-export function attendanceAnswerChoices(
-  draft: EventAttendanceDraft,
-  row: { kind: "everyone" } | { kind: "role"; current: EventAttendanceAnswer },
-  options: {
-    allowRequired: boolean;
-    calendarOnlyAllowed: boolean;
-    floor?: EventAttendanceStatus;
-  },
-): EventAttendanceAnswer[] {
-  if (row.kind === "role" && draft.calendarOnly) {
-    // A role can't be let off a tier that is left out: with nobody attending
-    // there is no Optional list to raise it onto.
-    return options.floor === "not_invited"
-      ? ["not_invited"]
-      : ["calendar_only", "not_invited"];
-  }
-  const current = row.kind === "everyone" ? everyoneAnswer(draft) : row.current;
-  const statuses = attendanceChoices(
-    current === "calendar_only" ? "optional" : current,
-    options.allowRequired,
-    row.kind === "role" ? options.floor : undefined,
-  );
-  if (
-    row.kind === "role" ||
-    !(options.calendarOnlyAllowed || draft.calendarOnly)
-  ) {
-    return statuses;
-  }
-  return EVENT_ATTENDANCE_ANSWERS.filter(
-    (answer) =>
-      answer === "calendar_only" ||
-      (statuses as readonly string[]).includes(answer),
-  );
-}
-
-/**
- * The draft after Everyone else's answer changes. On the calendar only keeps
- * only the roles left out; leaving it starts from everyone optional with
- * those roles still left out.
- */
-export function withEveryoneAnswer(
-  draft: EventAttendanceDraft,
-  answer: EventAttendanceAnswer,
-): EventAttendanceDraft {
-  if (answer === "calendar_only") return attendanceOnCalendarOnly(draft);
-  if (draft.calendarOnly) {
-    return withEveryone({ ...draft, calendarOnly: undefined }, answer);
-  }
-  return withEveryone(draft, answer);
-}
-
-/** The draft after one role row's answer changes ({@link withRole}, plus calendar only). */
-export function withRoleAnswer(
-  draft: EventAttendanceDraft,
-  roleId: string,
-  answer: EventAttendanceAnswer,
-  tierEntry?: string | null,
-): EventAttendanceDraft {
-  if (draft.calendarOnly) {
-    const roles = { ...draft.roles };
-    if (answer === "not_invited") roles[roleId] = "not_invited";
-    else if (isOff(draft, roleId)) roles[roleId] = "optional";
-    else delete roles[roleId];
-    return { ...draft, roles };
-  }
-  if (answer === "calendar_only") return draft;
-  return withRole(draft, roleId, answer, tierEntry);
-}
-
-/**
- * The answers a row offers. `allowRequired` false drops Required, for a
- * member who may make events but not require attendance, except on a row
- * already set to Required, which keeps it so its answer stays visible.
- */
-export function attendanceChoices(
-  current: EventAttendanceStatus,
-  allowRequired: boolean,
-  floor?: EventAttendanceStatus,
-): EventAttendanceStatus[] {
-  return EVENT_ATTENDANCE_STATUSES.filter(
-    (status) =>
-      (allowRequired || status !== "required" || current === "required") &&
-      (!floor || STRENGTH[status] >= STRENGTH[floor]),
-  );
-}
-
-const STRENGTH: Record<EventAttendanceStatus, number> = {
-  required: 2,
-  optional: 1,
-  not_invited: 0,
-};
-
-/**
  * The weakest answer a role row may take: its tier's, when the tier is set
  * apart. A member gets the strongest answer of everything they hold, and the
  * database lists the role under its tier's answer too, so a role can be
- * raised above its tier but never let off it; the editors offer only the
- * answers at or above it.
+ * raised above its tier but never let off it.
  */
 export function attendanceFloorOf(
   draft: EventAttendanceDraft,
   tierEntry?: string | null,
 ): EventAttendanceStatus | undefined {
   return tierEntry ? draft.roles[tierEntry] : undefined;
-}
-
-/**
- * A row's answer under a draft: its own when set apart, else its tier's when
- * `tierEntry` (the role's tier, {@link attendanceTierEntry}) is set apart,
- * else the default. A member gets the strongest answer of all they hold, so a
- * role that follows its tier answers as the tier does.
- */
-export function attendanceOfRole(
-  draft: EventAttendanceDraft,
-  roleId: string,
-  tierEntry?: string | null,
-): EventAttendanceStatus {
-  const own = draft.roles[roleId];
-  const tier = attendanceFloorOf(draft, tierEntry);
-  if (own && tier) return STRENGTH[own] >= STRENGTH[tier] ? own : tier;
-  return own ?? tier ?? followedBy(draft, roleId);
 }
 
 /** What a role with no answer of its own follows: Everyone, or being left out. */
@@ -1079,7 +924,9 @@ export function withEveryone(
   draft: EventAttendanceDraft,
   everyone: EventAttendanceStatus,
 ): EventAttendanceDraft {
-  if (draft.calendarOnly) return withEveryoneAnswer(draft, everyone);
+  if (draft.calendarOnly) {
+    return withEveryone({ ...draft, calendarOnly: undefined }, everyone);
+  }
   const roles: Record<string, EventAttendanceStatus> = {};
   for (const [id, status] of Object.entries(draft.roles)) {
     if (status !== everyone || (isOff(draft, id) && status !== "not_invited")) {
@@ -1116,35 +963,6 @@ export function withRole(
   if (status === null || status === follows) delete roles[roleId];
   else roles[roleId] = status;
   return { ...draft, roles };
-}
-
-/**
- * The draft after one person's answer changes (#6304); `null` takes them off
- * the list, so they follow their roles again. On the calendar only a person
- * can only be left out.
- */
-export function withPerson(
-  draft: EventAttendanceDraft,
-  userId: string,
-  status: EventAttendanceStatus | null,
-): EventAttendanceDraft {
-  const people = { ...(draft.people ?? {}) };
-  if (status === null || (draft.calendarOnly && status !== "not_invited")) {
-    delete people[userId];
-  } else {
-    people[userId] = status;
-  }
-  return { ...draft, people };
-}
-
-/** The answers a person's row offers (#6304), as {@link attendanceChoices}. */
-export function personAnswerChoices(
-  draft: EventAttendanceDraft,
-  current: EventAttendanceStatus,
-  allowRequired: boolean,
-): EventAttendanceStatus[] {
-  if (draft.calendarOnly) return ["not_invited"];
-  return attendanceChoices(current, allowRequired);
 }
 
 /** Whether a draft's rule invites nobody at all: both editors refuse it. */

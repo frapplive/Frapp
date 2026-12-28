@@ -1,5 +1,6 @@
 import { formatTimeOfDay, localIsoDate } from "@repo/formatting";
 import {
+  INTEREST_FORM_SETTINGS_COPY,
   interestFormLabelName,
   RUSH_SIGNUPS_CARD_LABEL,
 } from "@repo/validation";
@@ -136,8 +137,7 @@ export const RUSH_SIGNUPS_WORDS = {
   claimFor: (name: string) => `${RUSH_FIELD_WORDS.claim} ${name}`,
   cardFailed: "Couldn't load sign-ups",
   tryAgain: "Try again",
-  notOffered:
-    "Interest forms aren't offered for NPHC chapters, whose intake works differently.",
+  notOffered: INTEREST_FORM_SETTINGS_COPY.nphc,
   failed: {
     open: "Couldn't open the form",
     close: "Couldn't close the form",
