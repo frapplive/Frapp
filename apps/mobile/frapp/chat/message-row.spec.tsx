@@ -226,11 +226,17 @@ describe("a message on the phone, in the new look", () => {
     tree = undefined;
   });
 
+  const rowStyle = (drawn: ReactTestRenderer) =>
+    flatStyle(
+      drawn.root.findAll(
+        (node) =>
+          node.props.testID === "message-frame.row" && !!node.props.style,
+      )[0]!.props.style,
+    ) as Record<string, unknown>;
+
   it("tints a message that mentions the viewer, and says so (#7581)", () => {
     const pinged = (tree: ReactTestRenderer) =>
-      tree.root.findAll(
-        (node) => node.props.testID === "message-mentions-viewer",
-      ).length > 0;
+      rowStyle(tree).borderLeftWidth !== undefined;
     const label = (tree: ReactTestRenderer) =>
       JSON.stringify(tree.toJSON()).includes("Mentions you");
     // A direct @mention, and an @everyone the server expanded to ids.
@@ -902,10 +908,6 @@ describe("a message on the phone, in the new look", () => {
   });
 
   describe("in each density", () => {
-    const rowStyle = (drawn: ReactTestRenderer) =>
-      flatStyle(
-        drawn.root.findAllByProps({ accessible: true })[0]!.props.style,
-      ) as Record<string, unknown>;
     const styleOfNode = (node: { props: { style?: unknown } }) =>
       flatStyle(node.props.style) as Record<string, unknown>;
     /** The one `Text` that holds the words, with whatever leads them. */

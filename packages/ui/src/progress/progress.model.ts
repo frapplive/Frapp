@@ -18,7 +18,7 @@ export type ProgressStepsProps = { done: number; total: number };
 export const stepsOf = ({ done, total }: ProgressStepsProps) =>
   Array.from({ length: total }, (_, at) => (at < done ? "done" : undefined));
 
-export type ProgressRingProps = Share & {
+export type ProgressRingProps = Pick<Share, "share"> & {
   /** How far across it is, and how thick its line. */
   size: number;
   line: number;

@@ -6,8 +6,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
  * The cards #7590 brought over from today's phone chat into the new look:
  * a sign-up, a Find a time, a form, a posted Frapp answer, a points change,
  * logged hours, a role picker, a rush candidate and an announcement, drawn
- * by the message row in place of the card's one line; and the audit log's
- * one quiet line. The words are read from the shared constants the cards
+ * by the message row in place of the card's one line. The words are read from the shared constants the cards
  * draw them from.
  */
 const data = vi.hoisted(() => ({
@@ -117,12 +116,9 @@ import { ROLE_PICKER_CLOSED_CAPTION } from "@repo/chat-core/role-pickers";
 import {
   ASK_POST_COPY,
   CHAT_CARD_WORDS,
-  MESSAGE_MENU_WORDS,
-  MESSAGE_WORDS,
   recordMentionToken,
   MORE_CARD_WORDS,
 } from "@repo/validation";
-import { color } from "@repo/theme/phone";
 import { ChatChoice } from "@repo/ui/phone/chat-choice";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { drawnText, screenText } from "@/test/screen-text";
@@ -1061,144 +1057,14 @@ describe("the announcement card", () => {
   });
 });
 
-describe("the audit log's line", () => {
-  it("draws a chapter change as one quiet line: who, what and when", () => {
-    draw(
-      message({
-        kind: "system_audit",
-        sender_id: null,
-        content: "",
-        payload: {
-          action: "chapter_profile_updated",
-          actor_user_id: "u1",
-          diff: { accent_color: { from: "a", to: "b" } },
-        },
-      } as unknown as Partial<ChatMessage>),
-    );
-    const [line] = tree!.root.findAllByProps({ testID: "audit-row" });
-    expect(line).toBeDefined();
-    expect(text()).toContain("Person u1 updated the chapter profile");
-    expect(text()).toContain("accent color");
-    expect(tree!.root.findAllByProps({ testID: "chat-card.frame" })).toEqual(
-      [],
-    );
-  });
-
-  const AUDIT = {
-    kind: "system_audit",
-    sender_id: null,
-    content: "",
-    payload: {
-      action: "chapter_profile_updated",
-      actor_user_id: "u1",
-      diff: { accent_color: { from: "a", to: "b" } },
-    },
-  } as unknown as Partial<ChatMessage>;
-  const auditLine = () => {
-    const [line] = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" && node.props.testID === "audit-row",
-    );
-    if (!line) throw new Error("no audit line");
-    return line;
-  };
-
-  it("opens the row's sheet on a hold and from a screen reader, so a pinned entry can be unpinned", () => {
-    const openActions = vi.fn();
-    const entry = message({
-      ...AUDIT,
-      is_pinned: true,
-    } as Partial<ChatMessage>);
-    draw(entry, { openActions });
-    expect(text()).toContain(MESSAGE_WORDS.pinned);
-    expect(auditLine().props.accessibilityLabel).toMatch(
-      new RegExp(`, ${MESSAGE_WORDS.pinned}$`),
-    );
-    act(() => auditLine().props.onLongPress());
-    expect(openActions).toHaveBeenCalledWith(entry);
-    const actions = auditLine().props.accessibilityActions as {
-      name: string;
-      label: string;
-    }[];
-    expect(actions.map((action) => action.label)).toEqual([
-      MESSAGE_MENU_WORDS.menuLabel,
-    ]);
-    act(() =>
-      auditLine().props.onAccessibilityAction({
-        nativeEvent: { actionName: actions[0]!.name },
-      }),
-    );
-    expect(openActions).toHaveBeenCalledTimes(2);
-  });
-
-  it("offers no sheet where the screen hosts none", () => {
-    draw(message(AUDIT));
-    expect(auditLine().props.onLongPress).toBeUndefined();
-    expect(auditLine().props.accessibilityActions).toBeUndefined();
-  });
-
-  it("lights up where a jump lands", () => {
-    const flat = () =>
-      JSON.stringify(auditLine().props.style ?? null).includes(
-        `"backgroundColor":"${color.fillActive}"`,
-      );
-    draw(message(AUDIT));
-    expect(flat()).toBe(false);
-    const entry = message(AUDIT);
-    act(() => {
-      tree!.update(
-        <MessageRow
-          message={entry}
-          startsRun
-          endsRun
-          tombstone={false}
-          lit
-          kit={{
-            viewerId: VIEWER,
-            density: "cozy",
-            authorOf: () => ({
-              name: "Frapp",
-              src: null,
-              tint: null,
-              roleColor: null,
-              flair: false,
-            }),
-            flair: { on: false, candles: null },
-            canReact: false,
-            blockState: READY_NO_BLOCKS,
-            toggleReaction: vi.fn(),
-            retry: vi.fn(),
-            discard: vi.fn(),
-            nameOf: (id) => `Person ${id}`,
-            act: null,
-            readerIds: null,
-          }}
-        />,
-      );
-    });
-    expect(flat()).toBe(true);
-  });
-
-  it("reads only a system_audit row as an audit line", () => {
-    draw(
-      message({
-        kind: "text",
-        content: "a chapter change, typed",
-        payload: AUDIT.payload,
-      } as Partial<ChatMessage>),
-    );
-    expect(tree!.root.findAllByProps({ testID: "audit-row" })).toEqual([]);
-    expect(text()).toContain("a chapter change, typed");
-  });
-
-  it("keeps a notice with no payload as a message", () => {
+describe("a notice of Frapp's own", () => {
+  it("is a message, its words", () => {
     draw(
       message({
         kind: "system_audit",
         content: "This poll has closed.",
       } as Partial<ChatMessage>),
     );
-    expect(tree!.root.findAllByProps({ testID: "audit-row" })).toEqual([]);
     expect(text()).toContain("This poll has closed.");
   });
 });

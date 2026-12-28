@@ -54,6 +54,19 @@ export const faceLook = look({
       },
       when: { now: { away: { opacity: "away" } } },
     },
+    /** Over the picture: Frapp's own mark, in the gold Frapp speaks in. */
+    gold: {
+      base: {
+        position: "absolute",
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        borderRadius: "tile",
+        borderWidth: "hair",
+        borderColor: "houseGoldLine",
+      },
+    },
     letters: {
       base: { text: "caption", textWeight: "bold", color: "textMuted" },
       when: {

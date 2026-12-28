@@ -46,20 +46,6 @@ export interface AnnouncementPayload {
   body: string;
 }
 
-export interface SystemAuditPayload {
-  /** The audit row's `action` column. */
-  action: string;
-  /** The audit row's `actor_user_id`. May be null for system-originated rows. */
-  actor_user_id: string | null;
-  /**
-   * Compact diff: one key per changed field, usually a `from`/`to` pair.
-   * Free-form jsonb, so a reader must not assume the pair: `role_updated`
-   * records `permissions` as `{ added, removed }` (#2599), and a few writers
-   * record flat values instead (`member_removed`, `presidency_claimed`).
-   */
-  diff: Record<string, unknown>;
-}
-
 /**
  * Payload for a `kind:"points"` card. Built server-side from the committed
  * `point_transactions` row (after `PointsService.adjustPoints` succeeds) so the

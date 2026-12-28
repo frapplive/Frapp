@@ -18,6 +18,7 @@ import { syncLockedChannels, type ChatDensity } from "@repo/chat-core/density";
 import { useChannels } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
+import { useChatDensity } from "@/lib/chat/chat-density";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, space } from "@repo/theme/phone";
 import {
@@ -36,8 +37,8 @@ import {
 } from "@repo/ui/phone/way-back";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { ChatBackground } from "./chat-background";
-import { ConversationSkeleton } from "./conversation-skeleton";
+import { ChatBackground } from "@repo/ui/phone/chat-background";
+import { ConversationSkeleton } from "@repo/ui/phone/conversation-skeleton";
 import { OnBackground } from "@repo/ui/phone/message-words";
 import { Wash } from "@repo/ui/phone/wash";
 
@@ -378,11 +379,12 @@ export function InRoom({
 /** `Waiting` over the background the conversation will draw, when known. */
 function WaitingOn({ channelId }: { channelId?: string }) {
   const background = useWaitingBackground(channelId ?? null);
+  const density = useChatDensity(channelId);
   return (
     <View style={styles.fill}>
       <ChatBackground background={background} />
       <OnBackground.Provider value={background !== null}>
-        <Waiting />
+        <Waiting density={density} />
       </OnBackground.Provider>
     </View>
   );
@@ -390,7 +392,7 @@ function WaitingOn({ channelId }: { channelId?: string }) {
 
 /**
  * A conversation while it loads: the message area, filled from the bottom,
- * in the channel's density once the channel is known.
+ * in the density they will have.
  */
 export function Waiting({ density }: { density?: ChatDensity } = {}) {
   return (

@@ -4,8 +4,10 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   conversationBackgroundOf,
   type ConversationBackground,
+  type DrawnChatBackground,
 } from "@repo/chat-core/chat-backgrounds";
 import { CHAT_BACKGROUND_PHOTO } from "@repo/validation";
+import { useLetteredBackground } from "./lettered-background";
 import { useChatBackground } from "./use-chat-background";
 import { useClientScopeIfAny } from "./use-frapp-client";
 
@@ -210,18 +212,17 @@ export function useKeepChatBackground(
  */
 export function useWaitingBackground(
   channelId: string | null,
-): ConversationBackground | null {
+): DrawnChatBackground | null {
   const kept = useKeptChatBackground(channelId);
   const { data } = useChatBackground(channelId);
   useKeepChatBackground(channelId, data?.paint);
-  if (!channelId) return null;
-  if (data) {
-    return conversationBackgroundOf({
-      paint: data.paint,
-      photo_url: data.photo_url,
-    });
-  }
-  return kept;
+  const read = useMemo(
+    () => (data ? conversationBackgroundOf(data) : undefined),
+    [data],
+  );
+  return useLetteredBackground(
+    channelId ? (read === undefined ? kept : read) : null,
+  );
 }
 
 /**

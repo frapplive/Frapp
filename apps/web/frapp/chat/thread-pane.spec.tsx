@@ -1683,7 +1683,9 @@ describe("emoji in people's names (#6796)", () => {
 describe("a link to a reply (#7194)", () => {
   const litRows = () =>
     [...document.querySelectorAll("[data-message-id]")]
-      .filter((row) => row.className.includes("fr:bg-fill-active"))
+      .filter((row) =>
+        row.className.includes("ui-message-frame-row--fill-jump"),
+      )
       .map((row) => row.getAttribute("data-message-id"));
 
   it("scrolls to the reply, lights it, and lets the link go", () => {

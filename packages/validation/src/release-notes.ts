@@ -67,10 +67,13 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "The cards in a chat look the same on the web and on the phone.",
       "Linking a task or an event in chat now shows its details under its name.",
+      "Pinned messages show people by their chat nicknames.",
+      "A chat set to Compact now loads in the shape of its messages.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",
       "A photo that can't load now says so when you open it.",
+      "First steps, for officers setting up, is now a task card above your channels.",
     ],
     phone: [
       "A direct message now says under it whether it was read.",

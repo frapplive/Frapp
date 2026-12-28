@@ -1,19 +1,18 @@
 import { useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import {
   WHATS_NEW_HOST_WORDS,
   formatReleaseNoteDate,
-  releaseNoteChangeMeta,
   releaseNoteChangesByDate,
   whatsNewPreview,
-  type ReleaseNotePlace,
 } from "@repo/validation";
 import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
-import { color, size, space, text } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { Group } from "@repo/ui/phone/group";
+import { ReleaseLine } from "@repo/ui/phone/release-line";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Sheet } from "@repo/ui/phone/sheet";
@@ -63,11 +62,7 @@ function WhatsNew() {
             <SectionHeader title={formatReleaseNoteDate(day.date)} />
             <Group>
               {day.changes.map((change) => (
-                <WhatsNewChange
-                  key={change.line}
-                  line={change.line}
-                  place={change.place}
-                />
+                <ReleaseLine key={change.line} change={change} grouped />
               ))}
             </Group>
           </View>
@@ -86,41 +81,9 @@ function WhatsNew() {
   );
 }
 
-/**
- * One change: what part of the app it touched, then the line itself, which
- * wraps (a list row's title would cut a release line short).
- */
-function WhatsNewChange({
-  line,
-  place,
-}: {
-  line: string;
-  place: ReleaseNotePlace;
-}) {
-  const meta = releaseNoteChangeMeta(line, place);
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${meta}. ${line}`}
-      style={styles.change}
-    >
-      <Text style={styles.meta}>{meta}</Text>
-      <Text style={styles.line}>{line}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   body: { gap: space[4], paddingTop: space[2], paddingBottom: space[2] },
   day: { gap: space[1] },
-  change: {
-    gap: space[0.5],
-    paddingLeft: size.controlInset,
-    paddingRight: space[3],
-    paddingVertical: space[3],
-  },
-  meta: { ...text("meta"), color: color.textMuted },
-  line: { ...text("body"), color: color.text },
   seeAll: {
     alignItems: "flex-start",
     minHeight: size.controlSmall,

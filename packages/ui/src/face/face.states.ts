@@ -71,6 +71,16 @@ export const faceStates: Record<string, State> = {
     props: { name: null, shape: "notice", symbol: "event", size: "medium" },
     draws: ["frame"],
   },
+  "Frapp's own mark": {
+    props: {
+      name: "Frapp",
+      shape: "thing",
+      size: "medium",
+      src: "/brand/system-avatar.png",
+      gold: true,
+    },
+    draws: ["frame", "photo", "gold"],
+  },
   "a notification's kind, as a mark": {
     props: { name: "Maya Kim", tint: faceTint[5], size: "medium", badge: "@" },
     draws: ["frame", "letters", "badge", "mark"],

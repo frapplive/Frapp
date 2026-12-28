@@ -48,7 +48,7 @@ export function MessageLine({
         </View>
       ) : null}
       {actions.map((action) => (
-        <Action key={action.label} {...action} />
+        <LineAction key={action.label} {...action} />
       ))}
       {dismiss ? (
         <IconButton
@@ -62,7 +62,8 @@ export function MessageLine({
   );
 }
 
-function Action({
+/** The few words that do something about a line, as one press. */
+export function LineAction({
   label,
   track = label,
   danger = false,

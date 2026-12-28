@@ -181,9 +181,9 @@ describe("While you were away on the phone", () => {
     expect(said(tree)).toContain("Jordan: Is the budget final?");
     const row = tree.root.find(
       (node) =>
-        typeof node.props.onOpen === "function" && node.props.title === "exec",
+        typeof node.props.onPress === "function" && node.props.says === "exec",
     );
-    act(() => row.props.onOpen());
+    act(() => row.props.onPress());
     expect(paths[0]).toContain("c-exec");
   });
 

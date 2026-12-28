@@ -1,0 +1,154 @@
+/* GENERATED from notice-strip.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-notice-strip-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-notice-strip-frame {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    min-height: var(--fr-spacing-control-large);
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+  }
+  .ui-notice-strip-frame:where(.ui-notice-strip-frame--as-card) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--fr-spacing-2_5);
+    padding-block: var(--fr-spacing-0);
+    padding-top: var(--fr-spacing-1);
+    padding-bottom: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-pane);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-notice-strip-frame:where(.ui-notice-strip-frame--by-touch) {
+    gap: var(--fr-spacing-2);
+    padding-block: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-1);
+  }
+  .ui-notice-strip-frame:where(.ui-notice-strip-frame--wash-warn) {
+    border-color: var(--fr-color-warn-edge);
+    background-color: var(--fr-color-warn-wash);
+  }
+  .ui-notice-strip-head {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-notice-strip-head {
+    width: 100%;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-notice-strip-head:where(.ui-notice-strip-head--end-bare) {
+    padding-right: var(--fr-spacing-2_5);
+  }
+  .ui-notice-strip-symbol {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-notice-strip-symbol {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-notice-strip-symbol:where(.ui-notice-strip-symbol--as-card) {
+    color: var(--fr-color-text);
+    padding-top: var(--fr-spacing-2_5);
+  }
+  .ui-notice-strip-symbol:where(.ui-notice-strip-symbol--tone-ok) {
+    color: var(--fr-color-ok);
+  }
+  .ui-notice-strip-symbol:where(.ui-notice-strip-symbol--tone-warn) {
+    color: var(--fr-color-warn);
+  }
+  .ui-notice-strip-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-notice-strip-line {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-notice-strip-line:where(.ui-notice-strip-line--by-touch) {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+  }
+  .ui-notice-strip-line:where(.ui-notice-strip-line--says-line) {
+    color: var(--fr-color-text);
+  }
+  .ui-notice-strip-name {
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-notice-strip-words {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-notice-strip-words {
+    flex: 1 1 0%;
+    padding-top: var(--fr-spacing-2);
+  }
+  .ui-notice-strip-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-notice-strip-title {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-notice-strip-body {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-notice-strip-body {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-notice-strip-asks {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-notice-strip-asks {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-notice-strip-asks:where(.ui-notice-strip-asks--as-card) {
+    width: 100%;
+    justify-content: flex-end;
+    padding-right: var(--fr-spacing-2_5);
+  }
+}

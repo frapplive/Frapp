@@ -1,12 +1,14 @@
 "use client";
 
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useState } from "react";
 import {
+  AWAY_LINE_SYMBOL,
+  AWAY_ROW_SYMBOL,
+  awayMore,
   shownAwayLines,
   useAwayCard,
   type AwayCardShows,
   type AwayLine,
-  type AwayRow,
   type AwayStretch,
 } from "@repo/hooks";
 import {
@@ -14,41 +16,15 @@ import {
   AWAY_CARD_WORDS,
   CHANNELS_HOME_WORDS,
   CONTROL_WORDS,
-  type AwaySummaryPointKind,
 } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
-import { cn } from "../ui/cn";
-import { EmojiText } from "@repo/ui/web/emoji";
-import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "@repo/ui/web/icon-button";
-import { ContextMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { pressAttributes } from "@repo/ui/web/press-name";
-import { SkeletonLine } from "@repo/ui/web/skeleton";
-import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
+import type { MenuEntry } from "@repo/ui/web/menu";
+import { Recap, RecapFoot, RecapLine, RecapLoading } from "@repo/ui/web/recap";
 import { useAway } from "./away-host";
-import { UnreadCount } from "@repo/ui/web/unread";
-import { HOME_ROW_CLASS, QuietLine } from "./home-row";
 import { useGoToConversation } from "./open-channel";
 import { useShellAccess } from "./use-shell-access";
-
-const ROW_SYMBOL: Record<AwayRow["kind"], SymbolName> = {
-  mention: "mention",
-  announcement: "announcement",
-  busy: "channel",
-};
-
-const LINE_SYMBOL: Record<AwaySummaryPointKind, SymbolName> = {
-  for_you: "mention",
-  decision: "done",
-  date: "event",
-  topic: "chat",
-};
-
-const LINE_CLASS =
-  "fr:cursor-pointer fr:items-start fr:px-2 fr:py-1 fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active";
-const FROM_CLASS = "fr:truncate fr:text-small fr:text-text-muted";
 
 /**
  * "While you were away" over the sidebar's channels (#8298; `useAwayCard`,
@@ -77,42 +53,50 @@ function StretchCard({ stretch }: { stretch: AwayStretch }) {
   if (!card) return null;
   const { shows } = card;
   return (
-    <section
-      aria-label={AWAY_CARD_WORDS.title}
-      className="fr:mt-0.5 fr:mb-1.5 fr:shrink-0 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-0.5 fr:pb-1"
-    >
-      <div className="fr:flex fr:items-start fr:py-1 fr:pl-2">
-        <div className="fr:min-w-0 fr:flex-1 fr:pt-1">
-          <div className="fr:text-label fr:font-semibold fr:text-text">
-            {AWAY_CARD_WORDS.title}
-          </div>
-          <div className={FROM_CLASS}>{card.since}</div>
-        </div>
-        <IconButton
-          symbol="close"
-          size="small"
-          label={AWAY_CARD_WORDS.close}
-          word={CONTROL_WORDS.close}
-          onClick={card.close}
-        />
-      </div>
-      {shows.kind === "loading" ? (
-        <Loading />
-      ) : shows.kind === "lines" ? (
-        <Lines
-          shows={shows}
-          onOpen={(line) => {
-            card.opened(line);
-            go(chatDeepLink(line));
-          }}
-          onReport={(summary) =>
-            report({ ...summary, onReported: card.reported })
-          }
-        />
-      ) : (
-        <Channels rows={shows.rows} onOpen={go} />
-      )}
-    </section>
+    <div className="fr:mt-0.5 fr:mb-1.5 fr:shrink-0">
+      <Recap
+        small
+        title={AWAY_CARD_WORDS.title}
+        since={card.since}
+        close={{
+          label: AWAY_CARD_WORDS.close,
+          word: CONTROL_WORDS.close,
+          onPress: card.close,
+        }}
+      >
+        {shows.kind === "loading" ? (
+          <>
+            <RecapLoading small label={AWAY_CARD_WORDS.loading} />
+            <RecapFoot small whose={ASK_COPY.name} />
+          </>
+        ) : shows.kind === "lines" ? (
+          <Lines
+            shows={shows}
+            onOpen={(line) => {
+              card.opened(line);
+              go(chatDeepLink(line));
+            }}
+            onReport={(summary) =>
+              report({ ...summary, onReported: card.reported })
+            }
+          />
+        ) : (
+          shows.rows.map((row) => (
+            <RecapLine
+              small
+              key={row.channelId}
+              symbol={AWAY_ROW_SYMBOL[row.kind]}
+              forYou={row.kind === "mention"}
+              says={row.name}
+              from={row.preview}
+              channel={row}
+              track="While you were away channel"
+              onPress={() => go(chatDeepLink({ channelId: row.channelId }))}
+            />
+          ))
+        )}
+      </Recap>
+    </div>
   );
 }
 
@@ -149,141 +133,24 @@ function Lines({
   ];
   return (
     <>
-      {lines.map((line) => {
-        return (
-          <ContextMenu key={line.key} entries={menuOf(line)} label={line.text}>
-            <button
-              type="button"
-              {...pressAttributes("While you were away line")}
-              onClick={() => onOpen(line)}
-              className={cn(HOME_ROW_CLASS, LINE_CLASS, FOCUS_INSIDE_CLASS)}
-            >
-              <LineSymbol
-                icon={LINE_SYMBOL[line.kind]}
-                forYou={line.kind === "for_you"}
-              />
-              <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
-                <span className="fr:text-label fr:font-medium fr:wrap-break-word fr:text-text">
-                  <EmojiText text={line.text} />
-                </span>
-                <span className={FROM_CLASS}>{line.from}</span>
-              </span>
-            </button>
-          </ContextMenu>
-        );
-      })}
-      <Foot>
-        {more > 0 ? (
-          <QuietLine
-            track={
-              all
-                ? "While you were away show less"
-                : "While you were away show more"
-            }
-            icon={all ? "collapse" : "expand"}
-            expanded={all}
-            onClick={() => setAll(!all)}
-            className="fr:flex-1 fr:px-2"
-          >
-            {all
-              ? CHANNELS_HOME_WORDS.showLess
-              : CHANNELS_HOME_WORDS.showMore(more)}
-          </QuietLine>
-        ) : null}
-      </Foot>
-    </>
-  );
-}
-
-/** Without a summary: each channel's last message, a count for a mention. */
-function Channels({
-  rows,
-  onOpen,
-}: {
-  rows: readonly AwayRow[];
-  onOpen: (address: string) => void;
-}) {
-  return rows.map((row) => (
-    <button
-      key={row.channelId}
-      type="button"
-      {...pressAttributes("While you were away channel")}
-      onClick={() => onOpen(chatDeepLink({ channelId: row.channelId }))}
-      className={cn(HOME_ROW_CLASS, LINE_CLASS, FOCUS_INSIDE_CLASS)}
-    >
-      <LineSymbol icon={ROW_SYMBOL[row.kind]} forYou={row.kind === "mention"} />
-      <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
-        <span className="fr:truncate fr:text-label fr:font-semibold fr:text-text">
-          <EmojiText text={row.name} />
-        </span>
-        {row.preview ? (
-          <span className={FROM_CLASS}>
-            <EmojiText text={row.preview} />
-          </span>
-        ) : null}
-      </span>
-      {row.mentions > 0 ? (
-        <span className="fr:self-center">
-          <UnreadCount count={row.mentions} />
-        </span>
-      ) : null}
-    </button>
-  ));
-}
-
-/** A line's symbol, on its first line of words. */
-function LineSymbol({ icon, forYou }: { icon: SymbolName; forYou: boolean }) {
-  return (
-    <span className="fr:flex fr:h-lh fr:shrink-0 fr:items-center fr:text-label">
-      <Symbol
-        name={icon}
-        size="small"
-        className={forYou ? "fr:text-bad" : "fr:text-text-muted"}
-      />
-    </span>
-  );
-}
-
-/**
- * The card at the size its lines will take, so the channels under it don't
- * move when they land. Not the kit's `Skeleton`: that holds the page as not
- * ready, and the sidebar is there to use the whole time.
- */
-function Loading() {
-  return (
-    <div role="status" aria-label={AWAY_CARD_WORDS.loading} aria-busy="true">
-      {[0, 1, 2].map((index) => (
-        <div
-          key={index}
-          aria-hidden="true"
-          className="fr:flex fr:gap-2.5 fr:px-2 fr:py-1"
-        >
-          <span className="fr:mt-0.5 fr:size-icon-small fr:shrink-0 fr:rounded-bar fr:bg-fill-active" />
-          {/* Two lines of words, and the line that says whose. */}
-          <span className="fr:flex fr:flex-1 fr:flex-col">
-            <span className="fr:flex fr:h-10 fr:flex-col fr:gap-2.5 fr:pt-1.5">
-              <SkeletonLine width="full" />
-              <SkeletonLine width="medium" size="meta" />
-            </span>
-            <span className="fr:h-lh fr:text-small" />
-          </span>
-        </div>
+      {lines.map((line) => (
+        <RecapLine
+          small
+          key={line.key}
+          symbol={AWAY_LINE_SYMBOL[line.kind]}
+          forYou={line.kind === "for_you"}
+          says={line.text}
+          from={line.from}
+          track="While you were away line"
+          menu={menuOf(line)}
+          onPress={() => onOpen(line)}
+        />
       ))}
-      <Foot>
-        <span className="fr:h-nav-row-dense fr:flex-1" />
-      </Foot>
-    </div>
-  );
-}
-
-/** Whose words the lines are, after what shows more of them. */
-function Foot({ children }: { children: ReactNode }) {
-  return (
-    <div className="fr:flex fr:min-h-7 fr:items-center">
-      {children}
-      <span className="fr:shrink-0 fr:px-2 fr:text-small fr:text-text-faint">
-        {ASK_COPY.name}
-      </span>
-    </div>
+      <RecapFoot
+        small
+        whose={ASK_COPY.name}
+        more={awayMore(more, all, () => setAll(!all))}
+      />
+    </>
   );
 }

@@ -54,6 +54,7 @@ describe("createMoveTimer (#7604)", () => {
         seenBefore: false,
         pageRequests: 1,
         apiReads: 2,
+        swiped: false,
       },
     ]);
     expect(t.current()).toBe("settings/[page]");
@@ -201,6 +202,64 @@ describe("createMoveTimer (#7604)", () => {
     expect(moves[0]).toMatchObject({ to: "chat", contentMs: 4_100 });
   });
 
+  it("times what a swipe back brought from its arrival, never from the finger", () => {
+    const { t, moves, tick } = timer();
+    t.press();
+    tick(20);
+    t.swiping(true);
+    tick(1_000); // the finger, then the slide
+    t.press(); // a touch on the list already in view changes nothing
+    tick(900);
+    t.movedOn();
+    t.responded();
+    tick(30);
+    t.content("chat", { seenBefore: true, address: "/chat/home" });
+    expect(moves[0]).toMatchObject({
+      responseMs: 0,
+      contentMs: 30,
+      swiped: true,
+    });
+    // The next press is a press again.
+    t.press();
+    tick(50);
+    t.movedOn();
+    t.responded();
+    t.content("events", { seenBefore: true, address: "/events" });
+    expect(moves[1]).toMatchObject({ responseMs: 50, swiped: false });
+  });
+
+  it("times a swipe out of a screen still loading from its arrival too", () => {
+    const { t, moves, tick } = timer();
+    t.press();
+    tick(100);
+    t.responded();
+    t.keep();
+    tick(3_000);
+    t.press();
+    t.swiping(true);
+    tick(900);
+    t.movedOn();
+    t.responded();
+    tick(30);
+    t.content("chat", { seenBefore: true, address: "/chat/home" });
+    expect(moves).toHaveLength(1);
+    expect(moves[0]).toMatchObject({ contentMs: 30, swiped: true });
+  });
+
+  it("still counts a press's wait after a swipe that was let go", () => {
+    const { t, moves, tick } = timer();
+    t.press();
+    t.swiping(true);
+    tick(300);
+    t.swiping(false);
+    t.press();
+    tick(2_000);
+    t.movedOn();
+    t.responded();
+    t.content("chat", { seenBefore: true, address: "/chat/home" });
+    expect(moves[0]).toMatchObject({ responseMs: 2_000, swiped: false });
+  });
+
   it("forgets the open move when the app goes away", () => {
     const { t, moves, tick } = timer();
     t.press();
@@ -245,6 +304,7 @@ describe("moveSpanAttributes", () => {
         seenBefore: true,
         pageRequests: 0,
         apiReads: 1,
+        swiped: false,
       }),
     ).toEqual({
       "move.from": "launch",
@@ -254,6 +314,7 @@ describe("moveSpanAttributes", () => {
       "move.seen_before": true,
       "move.page_requests": 0,
       "move.api_reads": 1,
+      "move.swiped": false,
     });
   });
 });
@@ -617,6 +678,28 @@ describe("the stall watch (#8053)", () => {
     expect(moves[0]).toMatchObject({ to: "chat/channel", contentMs: 450 });
     tick(MOVE_STALL_MS * 2);
     expect(stalls).toEqual([]);
+  });
+
+  it("still reports a screen a swipe brought that hangs, timed from its arrival", () => {
+    const { t, g, stalls, frame, tick } = app();
+    g.arm("chat/channel", "/chat/a");
+    frame();
+    t.press();
+    t.swiping(true);
+    tick(1_900);
+    g.hold();
+    g.arm("chat", "/chat");
+    frame();
+    tick(MOVE_STALL_MS - 1);
+    expect(stalls).toEqual([]);
+    tick(1);
+    expect(stalls).toEqual([
+      expect.objectContaining({
+        to: "chat",
+        outcome: "loading",
+        waitedMs: MOVE_STALL_MS,
+      }),
+    ]);
   });
 
   it("follows a redirect on the first press's clock", () => {

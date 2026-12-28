@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useCouncil } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
@@ -12,7 +12,7 @@ import {
   COUNCIL_REFERENCE_MAX,
 } from "@repo/validation";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import {
   actionFailure,
@@ -20,16 +20,16 @@ import {
   useFailureToast,
 } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
+import { NoticeStrip } from "@repo/ui/phone/notice-strip";
 import { Sheet } from "@repo/ui/phone/sheet";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "@repo/ui/phone/toast";
 
 /**
  * Where the Frapp team's check of this council stands (#8756), at the top
- * of its Chat, its Chapters and its setup page: the phone's form of web's bar over every
- * page (`apps/web/frapp/council/council-notice-bar.tsx`), in the same words
- * by the same rule (`councilNoticeView`). It sits in the page rather than
- * floating, so it never covers a title. Draws nothing in a chapter.
+ * of its own pages: web's bar over every page
+ * (`apps/web/frapp/council/council-notice-bar.tsx`), by the same rule
+ * (`councilNoticeView`). It is a card in the page rather than a bar that
+ * floats, so it never covers a title. Draws nothing in a chapter.
  */
 export function CouncilNotice() {
   const { chapter, permissions = [], council: isCouncil } = useShellAccess();
@@ -43,30 +43,25 @@ export function CouncilNotice() {
   const approved = notice.kind === "approved";
   return (
     <>
-      <View style={[styles.strip, approved ? styles.approved : styles.waiting]}>
-        <Symbol
-          name={approved ? "done" : "waiting"}
-          tint={approved ? color.ok : color.warn}
+      <View style={styles.place}>
+        <NoticeStrip
+          card
+          label={WORDS.label}
+          symbol={approved ? "done" : "waiting"}
+          tone={approved ? "ok" : "warn"}
+          title={notice.title}
+          line={notice.line}
+          asks={
+            notice.answers ? (
+              <Button
+                size="small"
+                variant="main"
+                label={WORDS.answer}
+                onPress={() => setAnswering(true)}
+              />
+            ) : null
+          }
         />
-        <View
-          accessible
-          accessibilityRole="summary"
-          accessibilityLabel={[notice.title, notice.line]
-            .filter(Boolean)
-            .join(" ")}
-          style={styles.words}
-        >
-          <Text style={styles.title}>{notice.title}</Text>
-          {notice.line ? <Text style={styles.line}>{notice.line}</Text> : null}
-        </View>
-        {notice.answers ? (
-          <Button
-            size="small"
-            variant="main"
-            label={WORDS.answer}
-            onPress={() => setAnswering(true)}
-          />
-        ) : null}
       </View>
       {answering ? <AnswerSheet onClose={() => setAnswering(false)} /> : null}
     </>
@@ -122,23 +117,5 @@ function AnswerSheet({ onClose }: { onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  strip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    marginHorizontal: size.screenInset,
-    marginBottom: space[3],
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-    borderRadius: radius.group,
-    borderWidth: 1,
-  },
-  waiting: {
-    borderColor: color.warnEdge,
-    backgroundColor: color.warnWash,
-  },
-  approved: { borderColor: color.line, backgroundColor: color.raised },
-  words: { flex: 1, gap: space[0.5] },
-  title: { ...text("body", "semibold"), color: color.text },
-  line: { ...text("meta"), color: color.textMuted },
+  place: { marginHorizontal: size.screenInset, marginBottom: space[3] },
 });

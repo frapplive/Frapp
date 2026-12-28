@@ -1,0 +1,44 @@
+/* GENERATED from release-line.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-release-line-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-release-line-frame {
+    gap: var(--fr-spacing-0_5);
+  }
+  .ui-release-line-frame:where(.ui-release-line-frame--on-group) {
+    padding-block: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+  }
+  .ui-release-line-place {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-release-line-place {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-release-line-says {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-release-line-says {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-text);
+  }
+  .ui-release-line-says:where(.ui-release-line-says--ink-fresh) {
+    font-weight: var(--fr-font-weight-semibold);
+  }
+}

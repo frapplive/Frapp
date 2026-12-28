@@ -79,6 +79,10 @@
     width: var(--fr-spacing-face-small);
     height: var(--fr-spacing-face-small);
   }
+  .ui-skeleton-face:where(.ui-skeleton-face--face-base) {
+    width: var(--fr-spacing-face);
+    height: var(--fr-spacing-face);
+  }
   .ui-skeleton-face:where(.ui-skeleton-face--face-large) {
     width: var(--fr-spacing-face-large);
     height: var(--fr-spacing-face-large);

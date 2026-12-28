@@ -1,19 +1,16 @@
 /**
- * How each built-in chat background looks (#3973), as data every renderer
- * reads: web turns it into CSS (`./chat-background-css`) and the phone into
- * SVG, in the legacy chat (`components/chat/chat-background.tsx` in each app)
- * and in the new look's (`frapp/chat/chat-background.tsx` in each app). The values come from
- * the chat concept page's backgrounds (Plain, Gold glow, Midnight, Game day,
- * Letters), and Holiday (#6149), which a channel that follows a Plain chapter
+ * How each built-in chat background looks (#3973), as data `ChatBackground`
+ * (`@repo/ui`) draws: web as CSS (`./chat-background-css`) and the phone as
+ * SVG. The values come from the chat concept page's backgrounds (Plain, Gold
+ * glow, Midnight, Game day, Letters), and Holiday (#6149), which a channel
+ * that follows a Plain chapter
  * default shows from Dec 1 to 26 unless an officer turned the season off
  * (`withHolidaySeason` in `@repo/validation`), and Hanukkah's blue and silver
  * (#6521), which chapter Holiday draws on Hanukkah's dates (`withHanukkah`);
  * the keys are `CHAT_BACKGROUND_BUILT_INS` in `@repo/validation`.
  *
- * Here and not in `@repo/theme` since #6851: all of that package but its
- * tokens is fenced from the new tree (`spec/ui/cutover.md` § The fence). Two
- * values belong to the look, and are handed in as `ground`, the colour of its
- * window: Plain's base, and the colour of the scrim over a photo.
+ * Two values belong to the look, and are handed in as `ground`, the colour of
+ * its window: Plain's base, and the colour of the scrim over a photo.
  *
  * Every one is dark, because the look is dark-only and a thread's text tokens
  * are tuned for a dark ground. An AA guard measures the text tokens against
@@ -31,7 +28,7 @@ export type ChatBackgroundBuiltInKey =
   | "letters"
   | "holiday"
   /**
-   * Not a stored key or a picker swatch: what chapter Holiday draws on
+   * Not a stored key: what chapter Holiday draws on
    * Hanukkah's dates (#6521; `withHanukkah` in `@repo/validation`).
    */
   | "hanukkah";
@@ -72,8 +69,6 @@ export type ChatBackgroundLayer =
    * at each of `marks` (the text's start and baseline, in px), the first at
    * `alphas[0]` and the second at `alphas[1]`, `tracking` px between
    * letters, in {@link CHAT_BACKGROUND_LETTERS_FACE}.
-   * The new look's renderer reads `marks` and `tracking`; the two legacy
-   * renderers keep the same numbers written out, and go at the sweep.
    */
   | {
       kind: "letters";
@@ -88,7 +83,7 @@ export type ChatBackgroundLayer =
   /**
    * Snow: round flakes on a square `tile` px wide, repeated. In a thread it
    * drifts down one tile every `fallSeconds`, slowly enough to sit behind
-   * the reading; it holds still under reduced motion, and in a swatch.
+   * the reading; it holds still under reduced motion.
    */
   | {
       kind: "snow";
@@ -401,6 +396,11 @@ export type ChatBackgroundPickedKey = Exclude<
 export type ConversationBackground =
   | { kind: "paint"; key: ChatBackgroundPickedKey }
   | { kind: "photo"; url: string };
+
+/** The same, ready to draw: with the chapter's letters, which Letters writes. */
+export type DrawnChatBackground =
+  | (Extract<ConversationBackground, { kind: "paint" }> & { letters: string })
+  | Extract<ConversationBackground, { kind: "photo" }>;
 
 /**
  * What a conversation in the new look draws behind its messages, from the

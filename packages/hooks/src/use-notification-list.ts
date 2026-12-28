@@ -1,17 +1,24 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { NOTIFICATIONS_WORDS, type ShellPlace } from "@repo/validation";
+import {
+  NOTIFICATIONS_WORDS,
+  SUGGESTION_WORDS,
+  type ShellPlace,
+} from "@repo/validation";
 import { canTryAgain, failureLine } from "./error-copy";
 import type { MemberAvatarTint } from "./member-avatar-color";
 import {
   groupNotificationsBySource,
   notificationDestination,
+  notificationBadge,
   notificationKindLabel,
   notificationLook,
+  notificationSymbol,
   notificationTitle,
   notificationWhen,
   splitNotificationsByDay,
+  titleAroundName,
   type NotificationDestination,
   type NotificationEntry,
   type NotificationFilter,
@@ -51,7 +58,13 @@ export type NotificationItem = {
     src: string | null;
     tint: MemberAvatarTint;
   } | null;
+  /** What that face wears on its corner, for its kind. */
+  badge: ReturnType<typeof notificationBadge>;
+  /** A notice's own symbol; `null` for one from Frapp, which wears its mark. */
+  symbol: ReturnType<typeof notificationSymbol>;
   title: string;
+  /** The title in runs, where it begins or ends with who it is from. */
+  around: ReturnType<typeof titleAroundName>;
   body: string | null;
   /** When it came; `null` for a time that doesn't parse. */
   time: string | null;
@@ -122,6 +135,10 @@ export function useNotificationList({
     const title = notificationTitle(row.title);
     const body = row.body ?? null;
     const time = notificationWhen(row.created_at, now)?.time ?? null;
+    const symbol = notificationSymbol(kind);
+    const from = symbol
+      ? personId && names.nameFor(personId)
+      : SUGGESTION_WORDS.frapp;
     // A new member's notice opens their page only once the roster holds them.
     const isMember = (userId: string) => Object.hasOwn(names.byId, userId);
     const destination = notificationDestination(row, { isMember, hasPlace });
@@ -137,7 +154,10 @@ export function useNotificationList({
             tint: names.avatarTintFor(personId),
           }
         : null,
+      badge: notificationBadge(kind),
+      symbol,
       title,
+      around: titleAroundName(title, from),
       body,
       time,
       label: [

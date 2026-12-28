@@ -32,14 +32,10 @@ import { activePreview } from "@repo/hooks/role-preview";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { usePhonePlatform } from "@/lib/use-phone-platform";
 import { CouncilNoticeBar } from "../council/council-notice-bar";
+import { ShellBar } from "./shell-bar";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
-import { Face } from "@repo/ui/web/face";
-import { Glass } from "../ui/glass";
-import { IconButton } from "@repo/ui/web/icon-button";
-import { Group } from "@repo/ui/web/group";
-import { Row } from "@repo/ui/web/row";
-import { Symbol } from "@repo/ui/web/symbol";
+import { NoticeStrip } from "@repo/ui/web/notice-strip";
 import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
@@ -59,7 +55,7 @@ export function ShellNotices() {
   return (
     <>
       <RolePreviewBar />
-      <CouncilNoticeBar className={BAR_CLASS} />
+      <CouncilNoticeBar />
       <PresidencyClaimBar />
       <GetTheDesktopAppBar />
       <GetTheAppBar />
@@ -84,9 +80,6 @@ const SHELL_NOTICE_WORDS = {
   openApp: "Open the app",
   closeApp: "Dismiss the Get the app suggestion",
 } as const;
-
-const BAR_CLASS =
-  "fr:flex fr:min-h-control-large fr:shrink-0 fr:items-center fr:gap-3 fr:rounded-group fr:px-control-inset fr:py-1.5";
 
 /**
  * Get the desktop app, in a computer's browser until this browser closes
@@ -118,56 +111,52 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
   const { hasApp, released } = offer;
 
   return (
-    <Glass
-      role="region"
-      aria-label={SHELL_NOTICE_WORDS.desktopLabel}
-      className={BAR_CLASS}
-    >
-      <Symbol name="web" size="regular" className="fr:text-text-muted" />
-      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
-        {desktopAppLine(platform, hasApp)}
-      </p>
-      {hasApp ? (
-        <>
-          {released ? (
+    <ShellBar
+      label={SHELL_NOTICE_WORDS.desktopLabel}
+      symbol="web"
+      line={desktopAppLine(platform, hasApp)}
+      asks={
+        hasApp ? (
+          <>
+            {released ? (
+              <ButtonLink
+                label={SHELL_NOTICE_WORDS.download}
+                href={desktopDownloadUrl(platform)}
+                size="small"
+              />
+            ) : null}
             <ButtonLink
-              label={SHELL_NOTICE_WORDS.download}
-              href={desktopDownloadUrl(platform)}
+              label={SHELL_NOTICE_WORDS.openDesktop}
+              href={desktopOpenLink()}
+              onClick={(event) => {
+                // Read at the press, so the app lands on the channel in view.
+                event.currentTarget.href =
+                  desktopOpenLink(desktopOpenChannel());
+                dismissGetTheDesktopApp();
+              }}
               size="small"
+              variant="main"
             />
-          ) : null}
+          </>
+        ) : (
           <ButtonLink
-            label={SHELL_NOTICE_WORDS.openDesktop}
-            href={desktopOpenLink()}
-            onClick={(event) => {
-              // Read at the press, so the app lands on the channel in view.
-              event.currentTarget.href = desktopOpenLink(desktopOpenChannel());
-              dismissGetTheDesktopApp();
-            }}
+            label={SHELL_NOTICE_WORDS.downloadFor(
+              DESKTOP_COMPUTERS[platform].name,
+            )}
+            track="Download the desktop app"
+            href={desktopDownloadUrl(platform)}
+            onClick={dismissGetTheDesktopApp}
             size="small"
             variant="main"
           />
-        </>
-      ) : (
-        <ButtonLink
-          label={SHELL_NOTICE_WORDS.downloadFor(
-            DESKTOP_COMPUTERS[platform].name,
-          )}
-          track="Download the desktop app"
-          href={desktopDownloadUrl(platform)}
-          onClick={dismissGetTheDesktopApp}
-          size="small"
-          variant="main"
-        />
-      )}
-      <IconButton
-        symbol="close"
-        size="small"
-        label={SHELL_NOTICE_WORDS.closeDesktop}
-        word={CONTROL_WORDS.dismiss}
-        onClick={dismissGetTheDesktopApp}
-      />
-    </Glass>
+        )
+      }
+      dismiss={{
+        label: SHELL_NOTICE_WORDS.closeDesktop,
+        word: CONTROL_WORDS.dismiss,
+        onPress: dismissGetTheDesktopApp,
+      }}
+    />
   );
 }
 
@@ -187,23 +176,22 @@ function RolePreviewBar() {
   if (!preview) return null;
   const title = SHELL_NOTICE_WORDS.viewingAs(preview.roleName);
   return (
-    <Glass role="region" aria-label={title} className={BAR_CLASS}>
-      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-label">
-        <span className="fr:font-semibold fr:text-text">{title}</span>
-        <span className="fr:text-text-muted">
-          {" · "}
-          {SHELL_NOTICE_WORDS.previewLine}
-        </span>
-      </p>
-      <Button
-        label={SHELL_NOTICE_WORDS.exitPreview}
-        size="small"
-        onClick={() => {
-          stop();
-          router.push(preview.returnTo);
-        }}
-      />
-    </Glass>
+    <ShellBar
+      label={title}
+      symbol="viewAs"
+      title={title}
+      line={SHELL_NOTICE_WORDS.previewLine}
+      asks={
+        <Button
+          label={SHELL_NOTICE_WORDS.exitPreview}
+          size="small"
+          onClick={() => {
+            stop();
+            router.push(preview.returnTo);
+          }}
+        />
+      }
+    />
   );
 }
 
@@ -229,23 +217,21 @@ function PresidencyClaimBar() {
   };
   return (
     <>
-      <Glass role="region" aria-label={words.title} className={BAR_CLASS}>
-        <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label">
-          <span className="fr:font-semibold fr:text-text">{words.title}</span>
-          <span className="fr:text-text-muted">
-            {" · "}
-            {presidency.line}
-          </span>
-        </p>
-        <Button
-          label={words.claim}
-          track="shell-notices: claim"
-          size="small"
-          variant="main"
-          pending={presidency.pending}
-          onClick={() => setAsking(true)}
-        />
-      </Glass>
+      <ShellBar
+        label={words.title}
+        title={words.title}
+        line={presidency.line}
+        asks={
+          <Button
+            label={words.claim}
+            track="shell-notices: claim"
+            size="small"
+            variant="main"
+            pending={presidency.pending}
+            onClick={() => setAsking(true)}
+          />
+        }
+      />
       <Dialog
         track="shell-notices: confirm title"
         open={asking}
@@ -283,43 +269,34 @@ function GetTheAppBar() {
   const dismissed = useGetTheAppDismissed();
   if (phone === null || dismissed) return null;
   return (
-    <section
-      aria-label={SHELL_NOTICE_WORDS.appTitle}
-      className="fr:flex fr:shrink-0 fr:flex-col fr:gap-2"
-    >
-      <Group>
-        <Row
-          lead={
-            <Face name="Frapp" shape="thing" size="medium" symbol="phoneApp" />
-          }
-          title={SHELL_NOTICE_WORDS.appTitle}
-          trailing={
-            <IconButton
-              symbol="close"
+    <div className="fr:shrink-0">
+      <NoticeStrip
+        card
+        label={SHELL_NOTICE_WORDS.appTitle}
+        symbol="phoneApp"
+        title={SHELL_NOTICE_WORDS.appTitle}
+        line={SHELL_NOTICE_WORDS.appLine}
+        asks={
+          <>
+            <ButtonLink
+              label={SHELL_NOTICE_WORDS.openApp}
+              href={openAppUrl(phone)}
               size="small"
-              label={SHELL_NOTICE_WORDS.closeApp}
-              word={CONTROL_WORDS.dismiss}
-              onClick={dismissGetTheApp}
             />
-          }
-        />
-      </Group>
-      <p className="fr:m-0 fr:px-control-inset fr:text-small fr:text-text-muted">
-        {SHELL_NOTICE_WORDS.appLine}
-      </p>
-      <div className="fr:flex fr:justify-end fr:gap-2">
-        <ButtonLink
-          label={SHELL_NOTICE_WORDS.openApp}
-          href={openAppUrl(phone)}
-          size="small"
-        />
-        <ButtonLink
-          label={SHELL_NOTICE_WORDS.getApp}
-          href={appInstallUrl(phone)}
-          size="small"
-          variant="main"
-        />
-      </div>
-    </section>
+            <ButtonLink
+              label={SHELL_NOTICE_WORDS.getApp}
+              href={appInstallUrl(phone)}
+              size="small"
+              variant="main"
+            />
+          </>
+        }
+        dismiss={{
+          label: SHELL_NOTICE_WORDS.closeApp,
+          word: CONTROL_WORDS.dismiss,
+          onPress: dismissGetTheApp,
+        }}
+      />
+    </div>
   );
 }

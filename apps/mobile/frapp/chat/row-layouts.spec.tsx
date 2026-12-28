@@ -119,10 +119,6 @@ const NOTED = {
     content_is_label: false,
   },
 };
-const AUDIT = {
-  kind: "system_audit",
-  payload: { actor_user_id: "u9", table: "roles", action: "update" },
-};
 const MINE = { sender_id: "me" };
 
 type Extra = Record<string, unknown>;
@@ -278,7 +274,7 @@ describe("a blocked member's one line", () => {
     blocked(FORWARDED);
     expect(drawn("ForwardedCard")).toHaveLength(0);
     blocked({ mentions: ["me"] });
-    expect(drawn("message-mentions-viewer")).toHaveLength(0);
+    expect(styleOf(row()).borderLeftWidth).toBeUndefined();
     blocked(MINE, {}, { hints: true });
     expect(drawn("ChatHintLine")).toHaveLength(0);
   });
@@ -359,27 +355,21 @@ describe("press and hold", () => {
     expect(styleOf(row()).backgroundColor).toBe(color.fillActive);
     const pinged = { mentions: ["me"] };
     draw(pinged, {}, { lit: true });
-    expect(styleOf(row()).backgroundColor).toBeUndefined();
+    expect(styleOf(row()).backgroundColor).toBe(accent.subtleBg);
   });
 
-  it("closes the keyboard on a tap, on a message and on an audit line", () => {
+  it("closes the keyboard on a tap", () => {
     const dismiss = vi.spyOn(Keyboard, "dismiss").mockImplementation(() => {});
-    for (const extra of [{}, AUDIT]) {
-      draw(extra);
-      send(row().props.onPress);
-    }
-    expect(dismiss).toHaveBeenCalledTimes(2);
+    draw();
+    send(row().props.onPress);
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("the day a row names", () => {
-  it.each([
-    ["a message", {}],
-    ["an audit line", AUDIT],
-  ])("moves on at midnight with nothing else redrawing %s", (_, extra) => {
+  it("moves on at midnight with nothing else redrawing it", () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 3, 23, 59, 30) });
     draw({
-      ...extra,
       created_at: new Date(2026, 11, 3, 14, 0).toISOString(),
     });
     expect(spoken()).not.toContain("Yesterday");
@@ -747,9 +737,9 @@ describe("what a row shows and says of its state", () => {
 
   it("marks a mention with the accent's tint and bar", () => {
     draw({ mentions: ["me"] });
-    expect(styleOf(only("message-mentions-viewer"))).toMatchObject({
+    expect(styleOf(row())).toMatchObject({
       backgroundColor: accent.subtleBg,
-      borderLeftColor: accent.primary,
+      borderColor: accent.primary,
       borderLeftWidth: 2,
     });
   });

@@ -1,17 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useState } from "react";
 import {
-  notificationBadgeLook,
   notificationDestination,
-  notificationNoticeGlyph,
   notificationPromise,
-  titleAroundName,
-  type NotificationBadgeGlyph,
   type NotificationDestination,
-  type NotificationKind,
-  type NotificationNoticeGlyph,
   type NotificationPlace,
 } from "@repo/hooks/notification-rows";
 import {
@@ -22,7 +15,6 @@ import {
 import {
   NOTIFICATIONS_WORDS,
   ONE_SHOT_ADDRESS_PARAMS,
-  SUGGESTION_WORDS,
   eventWebHref,
   minutesWebHref,
   notificationsLabel,
@@ -30,21 +22,20 @@ import {
 } from "@repo/validation";
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { chatDeepLink } from "@/lib/chat/chat-links";
-import { FrappFace } from "../suggestions/parts";
+import { SYSTEM_AVATAR_SRC } from "../chat/row-people";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { EmojiText } from "@repo/ui/web/emoji";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
+import { Notification } from "@repo/ui/web/notification";
 import { Popover } from "@repo/ui/web/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
-import { countLabel } from "@repo/validation";
 import { UnreadDot } from "@repo/ui/web/unread";
+import { countLabel } from "@repo/validation";
 import { moveScreenFor } from "./move-screen";
 import {
   CHAT_PATH,
@@ -71,7 +62,6 @@ import {
   settingsPageById,
   settingsPagePath,
 } from "@repo/hooks/settings-pages";
-import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 
 /** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
 const REPORT_QUEUE_PATH = oldSettingsWebPath({
@@ -243,60 +233,12 @@ export function openEntry(
   openPressed(row, notificationDestination(row), was, go);
 }
 
-/**
- * Web's symbol for each glyph a notice can wear
- * (`notificationNoticeGlyph` in `@repo/hooks`): the shared rule says which
- * glyph a kind wears, and this says how the new tree draws it, the same
- * meanings as the phone's `NOTICE_SYMBOLS`, so a new glyph fails the type
- * check until it has a symbol. Frapp's own notice wears its mark instead.
- */
-const NOTICE_SYMBOLS: Record<
-  Exclude<NotificationNoticeGlyph, "frapp">,
-  SymbolName
-> = {
-  tasks: "task",
-  events: "calendar",
-  billing: "billing",
-  points: "points",
-  service: "hours",
-  reports: "poll",
-  folder: "folder",
-  activity: "activity",
-  announcement: "announcement",
-  vote: "vote",
-  recruitment: "recruitment",
-  council: "council",
-  notifications: "notifications",
-};
-
-/** Web's symbol for each badge glyph (`notificationBadgeLook`). */
-const BADGE_SYMBOLS: Record<NotificationBadgeGlyph, SymbolName> = {
-  direct: "messages",
-  chat: "chat",
-  announcement: "announcement",
-};
-
-/** What a person's face wears on its corner for a kind, or nothing. */
-function kindBadge(kind: NotificationKind): ReactNode {
-  const badge = notificationBadgeLook(kind);
-  if (!badge) return null;
-  if ("mark" in badge) return badge.mark;
-  const glyph = BADGE_SYMBOLS[badge.glyph];
-  // Sized to the badge's caption type, as the typed marks are.
-  return <Symbol name={glyph} size="badge" />;
-}
-
 const FILTER_BASE_CLASS =
   "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-label";
 const FILTER_CLASSES = {
   on: "fr:font-bold fr:text-text",
   off: "fr:font-regular fr:text-text-muted fr:hover:text-text",
 } as const;
-
-const NOTIFICATION_ROW_CLASS =
-  "fr:flex fr:w-full fr:items-start fr:gap-3 fr:rounded-control fr:border-0 fr:bg-transparent fr:px-2 fr:py-2 fr:text-left";
-/** A row that is a control: it opens its page, or reads an unread notice. */
-const NOTIFICATION_CONTROL_CLASS = "fr:cursor-pointer fr:hover:bg-fill-hover";
 
 /**
  * The bell and its panel (R10Bell; R15Shell for nothing unread, someone new
@@ -351,95 +293,20 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
         <h3 className="fr:m-0 fr:px-2 fr:pt-2 fr:pb-1 fr:text-meta fr:font-semibold fr:text-text-muted">
           {label}
         </h3>
-        {items.map((item) => {
-          const { unread, person, title, body, time } = item;
-          const glyph = notificationNoticeGlyph(item.kind);
-          const fromFrapp = glyph === "frapp";
-          const around = titleAroundName(
-            title,
-            fromFrapp ? SUGGESTION_WORDS.frapp : (person?.name ?? null),
-          );
-          const symbol = fromFrapp ? null : NOTICE_SYMBOLS[glyph];
-          // A row read from here stays a button until the panel closes, so
-          // the focus a keyboard press left on it isn't dropped to the page.
-          const pressable =
-            unread || readHere.has(item.key) || item.destination !== null;
-          const content = (
-            <>
-              <span className="fr:sr-only">{`${item.kindLabel}, `}</span>
-              <span className="fr:flex fr:w-2 fr:shrink-0 fr:justify-center fr:pt-3.5">
-                {unread ? <UnreadDot /> : null}
-              </span>
-              {/* The title names the person; the face only draws them. */}
-              <span aria-hidden="true" className="fr:contents">
-                {person ? (
-                  <Face
-                    name={person.name}
-                    src={person.src}
-                    tint={person.tint}
-                    size="medium"
-                    badge={kindBadge(item.kind)}
-                    on="float"
-                  />
-                ) : symbol ? (
-                  <Face
-                    name={null}
-                    shape="notice"
-                    size="medium"
-                    symbol={symbol}
-                  />
-                ) : (
-                  <FrappFace size="medium" />
-                )}
-              </span>
-              <span className="fr:min-w-0 fr:flex-1">
-                <span className="fr:line-clamp-2 fr:text-label fr:text-text">
-                  {around ? (
-                    <>
-                      <EmojiText text={around.before} />
-                      <b className="fr:font-bold">
-                        <EmojiText text={around.name} />
-                      </b>
-                      <EmojiText text={around.after} />
-                    </>
-                  ) : (
-                    <EmojiText text={title} />
-                  )}
-                </span>
-                {body ? (
-                  <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                    <EmojiText text={body} />
-                  </span>
-                ) : null}
-                {unread ? <span className="fr:sr-only">Unread</span> : null}
-              </span>
-              {time ? (
-                <span className="fr:shrink-0 fr:pt-0.5 fr:text-small fr:text-text-faint">
-                  {time}
-                </span>
-              ) : null}
-            </>
-          );
-          return pressable ? (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => openItem(item)}
-              aria-label={item.label}
-              className={cn(
-                NOTIFICATION_ROW_CLASS,
-                NOTIFICATION_CONTROL_CLASS,
-                FOCUS_CLASS,
-              )}
-            >
-              {content}
-            </button>
-          ) : (
-            <div key={item.key} className={NOTIFICATION_ROW_CLASS}>
-              {content}
-            </div>
-          );
-        })}
+        {items.map((item) => (
+          <Notification
+            key={item.key}
+            item={item}
+            crest={SYSTEM_AVATAR_SRC}
+            // A row read from here stays a button until the panel closes, so
+            // the focus a keyboard press left on it isn't dropped to the page.
+            onPress={
+              item.unread || readHere.has(item.key) || item.destination
+                ? () => openItem(item)
+                : undefined
+            }
+          />
+        ))}
       </section>
     );
 

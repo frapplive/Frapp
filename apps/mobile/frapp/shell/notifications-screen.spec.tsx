@@ -478,7 +478,10 @@ describe("the phone's notifications", () => {
         read_at: today(10),
       }),
     ]);
-    expect(rowOf("Payment received")).toBeUndefined();
+    expect(rowOf("Payment received")!.props).toMatchObject({
+      disabled: true,
+      accessibilityRole: "text",
+    });
     expect(screenText(tree!)).toContain("Payment received");
   });
 
