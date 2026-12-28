@@ -38,7 +38,7 @@ import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { TextArea } from "@repo/ui/web/field";
 import { growField } from "@repo/ui/web/grow-field";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Picker, type PickerOption } from "../ui/picker";
+import { Picker, type PickerOption } from "@repo/ui/web/picker";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";

@@ -17,7 +17,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { LockedValue } from "@repo/ui/phone/locked";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Plate, PlateRow } from "../ui/plate";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";

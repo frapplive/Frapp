@@ -9,7 +9,7 @@ import { goalTypedMax } from "@repo/hooks/module-settings";
 import { CONTROL_WORDS, type GoalMetric } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";

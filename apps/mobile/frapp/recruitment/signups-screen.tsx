@@ -27,7 +27,7 @@ import { faceInitials } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";

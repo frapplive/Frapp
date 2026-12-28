@@ -66,6 +66,7 @@ export const RUSH_PROSPECT_WORDS = {
   tags: "Tags",
   addTag: "Add",
   findTag: "Find or create a tag",
+  tagAlreadyAdded: "Already added",
   createTag: (label: string) => `Create “${label}”`,
   noTags: "The chapter has no tags yet.",
   fromForm: "From the sign-up form",

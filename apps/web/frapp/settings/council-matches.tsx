@@ -4,7 +4,7 @@ import { useCouncilMatches } from "@repo/hooks/use-council-officers";
 import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { ViewOnly } from "@repo/ui/web/locked";
-import { MultiPicker } from "../ui/picker";
+import { MultiPicker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

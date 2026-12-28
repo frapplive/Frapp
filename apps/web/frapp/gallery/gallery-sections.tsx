@@ -157,7 +157,7 @@ import { wordMarkStates } from "@repo/ui/states/word-mark";
 import { StatusSymbol, WordMark } from "@repo/ui/web/word-mark";
 import { StatusGlyph } from "@repo/ui/web/status";
 import { Switch } from "@repo/ui/web/switch";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Plate, PlatePicks, PlateRow, PlateTile } from "../ui/plate";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { errorToast, toast } from "@repo/ui/web/toast";

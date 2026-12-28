@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { formatPhone } from "@repo/formatting";
 import {
+  nothingMatchesLine,
   RUSH_FOLLOW_UP_AHEAD_DAYS,
   RUSH_RATING_MAX,
   RUSH_RATING_MIN,
@@ -441,15 +442,24 @@ export function useRushTagSearch({
     setQuery("");
     onDone();
   };
+  const shown = typed
+    ? addable.filter((tag) => matchesWordStarts(tag.label, typed))
+    : addable;
+  const offerCreate = canCreate && typed !== "" && !exists;
   return {
     query,
     setQuery,
     typed,
-    shown: typed
-      ? addable.filter((tag) => matchesWordStarts(tag.label, typed))
-      : addable,
+    shown,
     /** Offer to create the typed tag. */
-    offerCreate: canCreate && typed !== "" && !exists,
+    offerCreate,
+    /** Said in place of the tags when the search leaves none to add. */
+    note:
+      typed === "" || shown.length > 0 || offerCreate
+        ? null
+        : exists
+          ? WORDS.tagAlreadyAdded
+          : nothingMatchesLine(query),
     creating: create.isPending,
     reset: () => setQuery(""),
     pick: (id: string) => {

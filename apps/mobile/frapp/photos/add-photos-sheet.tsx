@@ -33,7 +33,7 @@ import {
   type ActionFailure,
   useFailureToast,
 } from "@repo/ui/phone/failure-toast";
-import { PickerList, type PickerOption } from "../ui/picker";
+import { PickerList, type PickerOption } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";

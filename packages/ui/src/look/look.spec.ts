@@ -81,6 +81,7 @@ const KEYS: {
     color.lineStrong,
   ],
   borderWidth: ["hair", "border-width: 1px", StyleSheet.hairlineWidth],
+  borderStyle: ["dashed", "border-style: dashed", "dashed"],
   borderTopWidth: ["hair", "border-top-width: 1px", StyleSheet.hairlineWidth],
   borderLeftWidth: ["hair", "border-left-width: 1px", StyleSheet.hairlineWidth],
   borderRightWidth: [

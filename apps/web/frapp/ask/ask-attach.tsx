@@ -16,7 +16,7 @@ import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
-import { PickerList } from "../ui/picker";
+import { PickerList } from "@repo/ui/web/picker";
 import { Popover } from "@repo/ui/web/popover";
 import { Symbol } from "@repo/ui/web/symbol";
 

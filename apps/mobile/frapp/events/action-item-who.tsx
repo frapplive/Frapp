@@ -20,7 +20,8 @@ import {
 } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
-import { PickerPill, type PickerSize } from "../ui/picker";
+import { PickerPill } from "@repo/ui/phone/picker-pill";
+import { type PickerSize } from "@repo/ui/phone/picker";
 
 /**
  * Who an action item or a suggested task is for, as a chip that opens the

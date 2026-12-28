@@ -1,6 +1,5 @@
 "use client";
 
-import { Command } from "cmdk";
 import { useRef, useState } from "react";
 import {
   FORWARD_SEARCH_PLACEHOLDER,
@@ -11,17 +10,10 @@ import {
 } from "@repo/hooks/forward-destinations";
 import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
 import { useMemberDisplayNames } from "@repo/hooks/use-members";
-import { cn } from "../ui/cn";
 import { Dialog } from "@repo/ui/web/dialog";
-import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import {
-  OPTION_EMPTY_CLASS,
-  OPTION_LIST_CLASS,
-  OPTION_ROW_CLASS,
-  OptionSearch,
-} from "../ui/picker";
+import { Option, OptionList, OptionNote } from "@repo/ui/web/option-list";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -133,24 +125,19 @@ function Destinations({
     peopleRead,
   });
   return (
-    // The match is the shared rule's, not cmdk's, so the same letters leave
-    // the same conversations here and on the phone, in the same order.
-    <Command
-      shouldFilter={false}
-      loop
-      label={title}
-      className="fr:-mx-1.5 fr:outline-none"
-    >
+    <div className="fr:-mx-1.5">
       {/* No `autoFocus`: the dialog puts the focus on its first field itself,
           after noting what to give it back to. */}
-      <OptionSearch
-        value={query}
-        onValueChange={setQuery}
-        placeholder={FORWARD_SEARCH_PLACEHOLDER}
-      />
-      {/* The list keeps its height as the search narrows it, so the dialog
-          doesn't jump under the pointer. */}
-      <Command.List className={cn(OPTION_LIST_CLASS, "fr:h-picker-list")}>
+      <OptionList
+        label={title}
+        loop
+        height="steady"
+        search={{
+          value: query,
+          onChange: setQuery,
+          placeholder: FORWARD_SEARCH_PLACEHOLDER,
+        }}
+      >
         {failed ? (
           <div className="fr:m-2">
             <ErrorCard
@@ -160,47 +147,38 @@ function Destinations({
             />
           </div>
         ) : null}
-        {empty ? (
-          <p role="status" className={OPTION_EMPTY_CLASS}>
-            {empty}
-          </p>
-        ) : null}
+        {empty ? <OptionNote line={empty} /> : null}
         {shown.map((row) => (
-          <Command.Item
+          <Option
             key={row.id}
             value={row.id}
-            onSelect={() => onPick(row)}
-            className={OPTION_ROW_CLASS}
-          >
-            {/* A channel's hash is its symbol, as in the sidebar and Search. */}
-            {row.direct ? (
-              // The name beside it says who.
-              <span aria-hidden="true" className="fr:shrink-0">
-                <Face
-                  name={row.label}
-                  src={row.faceId ? avatarFor(row.faceId) : null}
-                  tint={row.faceId ? avatarTintFor(row.faceId) : null}
-                  size="small"
-                />
-              </span>
-            ) : (
-              // As wide as a face, so every name starts on one line.
-              <span className="fr:grid fr:w-face-small fr:shrink-0 fr:place-items-center">
-                <Symbol
-                  name="channel"
-                  size="small"
-                  className="fr:text-text-muted"
-                />
-              </span>
-            )}
-            <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-              <EmojiText
-                text={row.direct ? row.label : row.label.replace(/^#/, "")}
-              />
-            </span>
-          </Command.Item>
+            onPick={() => onPick(row)}
+            label={row.direct ? row.label : row.label.replace(/^#/, "")}
+            lead={
+              row.direct ? (
+                // The name beside it says who.
+                <span aria-hidden="true" className="fr:shrink-0">
+                  <Face
+                    name={row.label}
+                    src={row.faceId ? avatarFor(row.faceId) : null}
+                    tint={row.faceId ? avatarTintFor(row.faceId) : null}
+                    size="small"
+                  />
+                </span>
+              ) : (
+                // As wide as a face, so every name starts on one line.
+                <span className="fr:grid fr:w-face-small fr:shrink-0 fr:place-items-center">
+                  <Symbol
+                    name="channel"
+                    size="small"
+                    className="fr:text-text-muted"
+                  />
+                </span>
+              )
+            }
+          />
         ))}
-      </Command.List>
-    </Command>
+      </OptionList>
+    </div>
   );
 }

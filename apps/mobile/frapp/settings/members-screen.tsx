@@ -34,7 +34,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { CopyButton } from "../ui/copy-button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Plate, PlateRow, PlateTile } from "../ui/plate";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";

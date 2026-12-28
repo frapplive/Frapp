@@ -47,7 +47,7 @@ import { AboutMark } from "@repo/ui/web/word-mark";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

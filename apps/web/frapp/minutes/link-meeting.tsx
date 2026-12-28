@@ -17,7 +17,7 @@ import { DateField } from "../ui/date-field";
 import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MenuLine, MenuRowBody, menuRowClass } from "@repo/ui/web/menu-row";
-import { PickerPill } from "../ui/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
 import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "@repo/ui/web/link-button";

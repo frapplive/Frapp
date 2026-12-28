@@ -17,7 +17,7 @@ import { useOwnStatus } from "../shell/own-status";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import {
   actionFailure,
   type ActionFailure,

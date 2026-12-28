@@ -19,7 +19,7 @@ import {
   type ActionFailure,
 } from "@repo/ui/phone/failure-toast";
 import { Field, TextArea } from "@repo/ui/phone/field";
-import { PickerList } from "../ui/picker";
+import { PickerList } from "@repo/ui/phone/picker";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { toast } from "@repo/ui/phone/toast";
 

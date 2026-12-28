@@ -9,7 +9,7 @@ import {
   Picker,
   PICKER_SEARCH_PAST,
   type PickerOption,
-} from "./picker";
+} from "@repo/ui/web/picker";
 
 const SORTS: PickerOption<"name" | "class" | "role">[] = [
   { value: "name", label: "Name" },
@@ -55,23 +55,6 @@ describe("Picker", () => {
     expect(
       screen.getByRole("button", { name: "Sorted by, Name" }),
     ).toBeInTheDocument();
-  });
-
-  it("draws a picked pill as the quiet button, and an empty one dashed (#8315)", () => {
-    render(
-      <>
-        <Sort />
-        <Picker label="Role" value={null} options={SORTS} onChange={vi.fn()} />
-      </>,
-    );
-    expect(screen.getByRole("button", { name: /Sorted by/ })).toHaveClass(
-      "fr:border-transparent",
-      "fr:bg-fill-control",
-    );
-    expect(screen.getByRole("button", { name: /Role/ })).toHaveClass(
-      "fr:border-control-edge",
-      "fr:border-dashed",
-    );
   });
 
   it("opens a list with a check on the current one and no search for a short list", async () => {
@@ -141,14 +124,6 @@ describe("Picker", () => {
     );
     const pill = screen.getByRole("button", { name: "Role, Add a role" });
     expect(pill).toHaveAttribute("data-empty");
-    // The same pill as a filled one, dashed and with no fill, with its
-    // chevron: the boards' `.chip.pk.mty`, and the phone's (#6681, #8315).
-    expect(pill).toHaveClass(
-      "fr:border-dashed",
-      "fr:border-control-edge",
-      "fr:bg-transparent",
-      "fr:text-text-muted",
-    );
     expect(pill.querySelector("svg")).not.toBeNull();
   });
 
@@ -184,10 +159,8 @@ describe("Picker", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith("historian");
   });
 
-  it("matches the way the phone's picker does: by the start of each word, accents ignored, in the order given", async () => {
+  it("matches by the start of each word, accents ignored, in the order given", async () => {
     const user = userEvent.setup();
-    // The phone pins the same cases on `matchingOptions`
-    // (apps/mobile/frapp/ui/components.spec.tsx).
     const people: PickerOption<string>[] = [
       { value: "vp", label: "Vice President" },
       { value: "jose", label: "José Ramírez", detail: "Recruitment Chair" },

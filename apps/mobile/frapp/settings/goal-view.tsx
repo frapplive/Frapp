@@ -12,7 +12,7 @@ import { space } from "@repo/theme/phone";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";

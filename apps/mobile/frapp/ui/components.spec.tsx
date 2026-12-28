@@ -65,14 +65,9 @@ import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
 import { HeaderMarks } from "@/frapp/ui/header-marks";
 import { LongPress, Menu, MoreMenu } from "@repo/ui/phone/menu";
-import {
-  matchingOptions,
-  MultiPicker,
-  Picker,
-  PICKER_SEARCH_PAST,
-} from "@/frapp/ui/picker";
+import { MultiPicker, Picker, PICKER_SEARCH_PAST } from "@repo/ui/phone/picker";
 import { FrappUi } from "@/frapp/ui/provider";
-import { PickerRow } from "@/frapp/ui/picker-row";
+import { PickerRow } from "@repo/ui/phone/picker-row";
 import { Group } from "@repo/ui/phone/group";
 import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/phone/radio";
 import { Row } from "@repo/ui/phone/row";
@@ -816,23 +811,6 @@ describe("a picker", () => {
     expect(pressables("Role 2")).toHaveLength(0);
     act(() => search.props.onChangeText("treasurer"));
     expect(texts()).toContain(nothingMatchesLine("treasurer"));
-
-    expect(matchingOptions(sorts, "  POINTS ")).toEqual([sorts[2]]);
-    expect(matchingOptions(sorts.slice(0, 2), "")).toHaveLength(2);
-  });
-
-  it("matches the way every other picker does: by the start of each word, accents ignored", () => {
-    const options = [
-      { value: "vp", label: "Vice President" },
-      { value: "jose", label: "José Ramírez", detail: "Recruitment Chair" },
-    ] as const;
-    expect(matchingOptions(options, "vi pre")).toEqual([options[0]]);
-    expect(matchingOptions(options, "jose")).toEqual([options[1]]);
-    expect(matchingOptions(options, "rec ch")).toEqual([options[1]]);
-    // The middle of a word is not a match. Web's Picker pins the same cases
-    // (apps/web/frapp/ui/picker.spec.tsx), so both apps leave the same rows.
-    expect(matchingOptions(options, "ice")).toEqual([]);
-    expect(matchingOptions(options, "resident")).toEqual([]);
   });
 });
 

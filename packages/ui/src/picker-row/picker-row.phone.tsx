@@ -1,9 +1,13 @@
 import { type ComponentProps, useRef } from "react";
 import { View } from "react-native";
 
-import { PICKER_SEARCH_PAST, PickOne, type PickerOption } from "./picker";
-import { usePickerList } from "./picker-opens";
-import { Row, RowArrow } from "@repo/ui/phone/row";
+import {
+  PICKER_SEARCH_PAST,
+  PickOne,
+  type PickerOption,
+} from "../picker/picker.phone";
+import { usePickerList } from "../picker-opens/picker-opens.phone";
+import { Row, RowArrow } from "../row/row.phone";
 
 type PickerRowProps<T extends string> = Pick<
   ComponentProps<typeof Row>,

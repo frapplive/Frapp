@@ -28,9 +28,9 @@ import {
 } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { EmojiText } from "@repo/ui/web/emoji";
 import { useLayerHost } from "@repo/ui/web/layer";
-import { OPTION_ROW_CLASS } from "../ui/picker";
+import { menuRowClass } from "@repo/ui/web/menu-row";
+import { Option, OptionGroup } from "@repo/ui/web/option-list";
 import { FLOAT_ENTER_CLASS } from "@repo/ui/web/float";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -59,9 +59,6 @@ const KIND_ICONS: Record<FindKind["group"], SymbolName> = {
 const FIND_SURFACE_CLASS =
   "fr:fixed fr:top-16 fr:left-1/2 fr:z-dialog fr:w-search fr:max-w-full fr:-translate-x-1/2 fr:overflow-hidden fr:rounded-pane fr:border fr:border-lift-on-dim-edge fr:bg-lift-on-dim fr:font-sans fr:text-label fr:text-text fr:shadow-lift-on-dim fr:outline-none";
 
-const HEADING_CLASS =
-  "fr:px-2.5 fr:pt-3 fr:pb-1 fr:text-meta fr:font-semibold fr:text-text-muted";
-
 const LEAD_TILE_CLASS =
   "fr:grid fr:size-control-small fr:shrink-0 fr:place-items-center fr:rounded-tile fr:bg-fill-active fr:text-text-muted fr:[&>svg]:size-icon-small";
 
@@ -81,30 +78,18 @@ function ResultRow({
   onSelect: () => void;
 }) {
   return (
-    <Command.Item
+    <Option
       value={value}
-      onSelect={onSelect}
-      className={cn(OPTION_ROW_CLASS, "fr:min-h-row-compact")}
-    >
-      <span aria-hidden="true" className={LEAD_TILE_CLASS}>
-        <Symbol name={icon} />
-      </span>
-      <span className="fr:min-w-0 fr:flex-1">
-        <span className="fr:block fr:truncate fr:font-semibold">
-          <EmojiText text={label} />
+      onPick={onSelect}
+      lead={
+        <span aria-hidden="true" className={LEAD_TILE_CLASS}>
+          <Symbol name={icon} />
         </span>
-        {hint ? (
-          <span className="fr:block fr:truncate fr:text-meta fr:font-regular fr:text-text-muted">
-            <EmojiText text={hint} />
-          </span>
-        ) : null}
-      </span>
-      {trailing ? (
-        <span className="fr:shrink-0 fr:text-meta fr:font-regular fr:text-text-muted">
-          {trailing}
-        </span>
-      ) : null}
-    </Command.Item>
+      }
+      label={label}
+      detail={hint}
+      hint={trailing}
+    />
   );
 }
 
@@ -251,11 +236,7 @@ export function FindDialog({
             ) : null}
             <Command.List className="fr:max-h-search-list fr:overflow-y-auto fr:p-1.5 fr:outline-none">
               {find.recent.length > 0 ? (
-                <Command.Group
-                  heading={
-                    <span className={HEADING_CLASS}>{SEARCH_WORDS.recent}</span>
-                  }
-                >
+                <OptionGroup heading={SEARCH_WORDS.recent}>
                   {find.recent.map((channel) => (
                     <ResultRow
                       key={channel.id}
@@ -266,14 +247,10 @@ export function FindDialog({
                       onSelect={() => openChannel(channel.id)}
                     />
                   ))}
-                </Command.Group>
+                </OptionGroup>
               ) : null}
               {find.unread.length > 0 ? (
-                <Command.Group
-                  heading={
-                    <span className={HEADING_CLASS}>{SEARCH_WORDS.unread}</span>
-                  }
-                >
+                <OptionGroup heading={SEARCH_WORDS.unread}>
                   {find.unread.map((channel) => {
                     const count = find.newIn(channel.id);
                     return (
@@ -287,7 +264,7 @@ export function FindDialog({
                       />
                     );
                   })}
-                </Command.Group>
+                </OptionGroup>
               ) : null}
               {/* Over what was found, so a long list can't hide it. */}
               {find.failure ? (
@@ -323,12 +300,7 @@ export function FindDialog({
               ))}
               {find.kinds.map((kind) =>
                 kind.rows.length === 0 ? null : (
-                  <Command.Group
-                    key={kind.group}
-                    heading={
-                      <span className={HEADING_CLASS}>{kind.label}</span>
-                    }
-                  >
+                  <OptionGroup key={kind.group} heading={kind.label}>
                     {kind.rows.map((result) => (
                       <ResultRow
                         key={result.id}
@@ -339,7 +311,7 @@ export function FindDialog({
                         onSelect={() => openResult(result)}
                       />
                     ))}
-                  </Command.Group>
+                  </OptionGroup>
                 ),
               )}
               {find.waiting ? (
@@ -370,8 +342,8 @@ export function FindDialog({
                     // page, with them in its field and not sent (#7427).
                     panel?.startThread({ words: find.letters });
                   }}
-                  className={cn(
-                    OPTION_ROW_CLASS,
+                  className={menuRowClass(
+                    {},
                     "fr:mt-1 fr:min-h-row-compact fr:border-t fr:border-line",
                   )}
                 >

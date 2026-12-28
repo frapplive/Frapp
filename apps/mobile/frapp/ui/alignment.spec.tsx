@@ -24,7 +24,7 @@ import { AtInset } from "@repo/ui/phone/edge";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import { Header } from "@/frapp/ui/header";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
-import { Picker } from "@/frapp/ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
@@ -183,7 +183,7 @@ describe("a sheet's one edge", () => {
     expect(edge).toBe(space[5]);
     // An option's row stops short of the side by as much as it insets its
     // own words.
-    const option = drawn(pressable("Role 1")).paddingHorizontal as number;
+    const option = drawn(pressable("Role 1")).paddingLeft as number;
     expect(SHEET_FLUSH + option).toBe(edge);
   });
 });

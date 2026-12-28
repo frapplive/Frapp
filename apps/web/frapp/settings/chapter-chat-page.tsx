@@ -59,7 +59,7 @@ import { ReadNotices } from "../shell/read-notices";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";

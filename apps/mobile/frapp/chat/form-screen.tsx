@@ -39,7 +39,7 @@ import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { TextArea, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
 import { Screen } from "../ui/screen";

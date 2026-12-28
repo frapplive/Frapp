@@ -16,7 +16,7 @@ import { Button } from "@repo/ui/phone/button";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { DateField, TimeField } from "../ui/date-field";
 import { TextField } from "@repo/ui/phone/field";
-import { PickerPill } from "../ui/picker";
+import { PickerPill } from "@repo/ui/phone/picker-pill";
 import { Row } from "@repo/ui/phone/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Sheet } from "@repo/ui/phone/sheet";

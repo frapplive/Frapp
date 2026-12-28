@@ -38,7 +38,7 @@ import { Checkbox } from "@repo/ui/web/checkbox";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
 import { Row } from "@repo/ui/web/row";

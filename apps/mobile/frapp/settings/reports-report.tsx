@@ -27,7 +27,7 @@ import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "../ui/date-field";
 import { Header } from "../ui/header";
 import { Menu, type MenuEntry, useMenu } from "@repo/ui/phone/menu";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";

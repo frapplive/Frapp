@@ -20,7 +20,7 @@ import { ToField } from "@repo/ui/web/to-field";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "@repo/ui/web/dialog";
-import { PickerPill } from "../ui/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { RoleToggleList } from "./member-roles";
 

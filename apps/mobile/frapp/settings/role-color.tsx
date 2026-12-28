@@ -20,7 +20,7 @@ import {
 } from "@repo/validation";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Field, TextField } from "@repo/ui/phone/field";
-import { PickerPill } from "../ui/picker";
+import { PickerPill } from "@repo/ui/phone/picker-pill";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";

@@ -20,7 +20,7 @@ import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Picture } from "@repo/ui/phone/drawing";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
-import { PickerList, type PickerOption } from "../ui/picker";
+import { PickerList, type PickerOption } from "@repo/ui/phone/picker";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Switch } from "@repo/ui/phone/switch";
 import { RowArrow } from "@repo/ui/phone/row";

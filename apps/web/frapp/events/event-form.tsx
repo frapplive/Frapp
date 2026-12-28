@@ -74,7 +74,7 @@ import { EventWhenControls } from "./event-when";
 import type { ActionFailure } from "@repo/ui/web/failure-toast";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu } from "@repo/ui/web/menu";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
 import type { PostFindTime } from "@repo/hooks/use-find-time-form";

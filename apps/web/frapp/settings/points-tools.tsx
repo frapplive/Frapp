@@ -39,7 +39,7 @@ import {
 } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow, RowValue } from "@repo/ui/web/row";

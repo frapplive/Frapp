@@ -26,7 +26,7 @@ import { Menu } from "@repo/ui/web/menu";
 import { NumberField } from "@repo/ui/web/number-field";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";

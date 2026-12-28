@@ -62,7 +62,7 @@ import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { PickerRow } from "../ui/picker-row";
+import { PickerRow } from "@repo/ui/phone/picker-row";
 import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";

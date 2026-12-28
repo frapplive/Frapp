@@ -27,7 +27,7 @@ import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Picker } from "../../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -280,32 +280,34 @@ function ShortForm({
         />
       </Field>
       <Field label={WORDS.chapter}>
-        <Picker
-          size="base"
-          className="fr:self-start"
-          placeholder={WORDS.pickChapter}
-          value={form.draft.chapterId}
-          onChange={(chapterId) => form.change({ chapterId })}
-          options={start.chapters.map((chapter) => ({
-            value: chapter.id,
-            label: chapter.name,
-            lead: <MemberMark chapter={chapter} />,
-          }))}
-        />
+        <div className="fr:self-start">
+          <Picker
+            size="base"
+            placeholder={WORDS.pickChapter}
+            value={form.draft.chapterId}
+            onChange={(chapterId) => form.change({ chapterId })}
+            options={start.chapters.map((chapter) => ({
+              value: chapter.id,
+              label: chapter.name,
+              lead: <MemberMark chapter={chapter} />,
+            }))}
+          />
+        </div>
       </Field>
       {start.roles.length > 0 ? (
         <Field label={WORDS.role}>
-          <Picker
-            size="base"
-            className="fr:self-start"
-            placeholder={COUNCIL_VISIT_WORDS.choose}
-            value={form.draft.role}
-            onChange={(role) => form.change({ role })}
-            options={[
-              ...start.roles.map((role) => ({ value: role, label: role })),
-              { value: NO_COUNCIL_ROLE, label: WORDS.noRole },
-            ]}
-          />
+          <div className="fr:self-start">
+            <Picker
+              size="base"
+              placeholder={COUNCIL_VISIT_WORDS.choose}
+              value={form.draft.role}
+              onChange={(role) => form.change({ role })}
+              options={[
+                ...start.roles.map((role) => ({ value: role, label: role })),
+                { value: NO_COUNCIL_ROLE, label: WORDS.noRole },
+              ]}
+            />
+          </div>
         </Field>
       ) : null}
       <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">

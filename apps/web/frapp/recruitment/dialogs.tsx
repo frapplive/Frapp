@@ -22,7 +22,7 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 
 /**
  * New prospect: one name, in a centred dialog, as a short question is, with

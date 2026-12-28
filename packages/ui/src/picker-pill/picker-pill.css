@@ -1,0 +1,172 @@
+/* GENERATED from picker-pill.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-picker-pill-pill {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-picker-pill-pill {
+    max-width: 100%;
+    height: var(--fr-spacing-control-small);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-2_5);
+    border-width: 1px;
+    border-color: var(--fr-color-clear);
+    border-radius: var(--fr-radius-button);
+    background-color: var(--fr-color-fill-control);
+    color: var(--fr-color-text);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--size-chip) {
+    height: var(--fr-spacing-chip);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--size-base) {
+    height: var(--fr-spacing-control);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-3);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--size-large) {
+    height: var(--fr-spacing-control-large);
+    padding-left: var(--fr-spacing-5);
+    padding-right: var(--fr-spacing-4);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--plate-rest) {
+    background-color: var(--fr-color-paper-label-night);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--plate-night) {
+    background-color: var(--fr-color-paper-label-night);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--plate-day) {
+    background-color: var(--fr-color-paper-label);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--dash-page) {
+    border-style: dashed;
+    border-color: var(--fr-color-control-edge);
+    background-color: var(--fr-color-clear);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--dash-rest) {
+    border-style: dashed;
+    border-color: var(--fr-color-paper-ink-light-muted);
+    background-color: var(--fr-color-clear);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--dash-night) {
+    border-style: dashed;
+    border-color: var(--fr-color-paper-ink-light);
+    background-color: var(--fr-color-clear);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--dash-day) {
+    border-style: dashed;
+    border-color: var(--fr-color-paper-ink);
+    background-color: var(--fr-color-clear);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--ink-empty) {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--ink-on) {
+    color: var(--fr-color-accent-text);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--edge-warn) {
+    border-color: var(--fr-color-warn-edge);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--edge-wrong) {
+    border-color: var(--fr-color-bad-edge);
+  }
+  @media (hover: hover) {
+    .ui-picker-pill-pill:where(.ui-picker-pill-pill--hover-filled:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-control-hover);
+    }
+  }
+  @media (hover: hover) {
+    .ui-picker-pill-pill:where(.ui-picker-pill-pill--hover-dashed:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  @media (hover: hover) {
+    .ui-picker-pill-pill:where(.ui-picker-pill-pill--hover-night:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-paper-label-task);
+    }
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--press-filled:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-control-pressed);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--press-dashed:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--press-night:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-paper-label-task);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--press-day:active:not(:disabled, [aria-disabled="true"])) {
+    border-color: var(--fr-color-paper-ink);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--press-day-dashed:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-paper-label);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--open-filled:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-control-pressed);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--open-dashed:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--open-night:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-paper-label-task);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--open-day:is([data-state="open"], [aria-pressed="true"])) {
+    border-color: var(--fr-color-paper-ink);
+  }
+  .ui-picker-pill-pill:where(.ui-picker-pill-pill--open-day-dashed:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-paper-label);
+  }
+  .ui-picker-pill-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-picker-pill-words {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    flex-shrink: 1;
+  }
+  .ui-picker-pill-words:where(.ui-picker-pill-words--size-chip) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-picker-pill-words:where(.ui-picker-pill-words--size-large) {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-picker-pill-chevron {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-picker-pill-chevron {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-picker-pill-chevron:where(.ui-picker-pill-chevron--plate-rest) {
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-picker-pill-chevron:where(.ui-picker-pill-chevron--plate-night) {
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-picker-pill-chevron:where(.ui-picker-pill-chevron--plate-day) {
+    color: var(--fr-color-paper-ink);
+  }
+}

@@ -83,6 +83,7 @@ const DECLARE: {
   borderColor: (value) => `border-color: ${colour(value)}`,
   // The app's own base rule gives every element a solid border of no width.
   borderWidth: (value) => `border-width: ${line(value)}`,
+  borderStyle: (value) => `border-style: ${value}`,
   borderTopWidth: () => "border-top-width: 1px",
   borderLeftWidth: () => "border-left-width: 1px",
   borderRightWidth: () => "border-right-width: 1px",

@@ -39,7 +39,7 @@ import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "@repo/ui/web/menu";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";

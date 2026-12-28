@@ -10,7 +10,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { useGiveRoleMode as useSharedGiveRoleMode } from "@repo/hooks/give-role-mode";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { tellAs } from "@repo/ui/web/toast";
 
 export type GiveRoleMode = ReturnType<typeof useGiveRoleMode>;

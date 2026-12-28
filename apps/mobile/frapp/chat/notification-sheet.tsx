@@ -6,7 +6,7 @@ import {
   MUTE_FOR_A_WHILE_LABEL,
   type ChannelNotificationPick,
 } from "@repo/validation";
-import { PickerList, type PickerOption } from "../ui/picker";
+import { PickerList, type PickerOption } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";

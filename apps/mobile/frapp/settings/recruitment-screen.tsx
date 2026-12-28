@@ -27,7 +27,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { space } from "@repo/theme/phone";
 import { AboutMark } from "@repo/ui/phone/word-mark";
 import { LockedValue } from "@repo/ui/phone/locked";
-import { MultiPicker, Picker } from "../ui/picker";
+import { MultiPicker, Picker } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { ScrolledTo } from "../ui/scrolled-to";

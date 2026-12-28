@@ -35,7 +35,7 @@ import {
 } from "@repo/ui/web/failure-toast";
 import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Switch } from "@repo/ui/web/switch";
 import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
 

@@ -21,7 +21,7 @@ import {
   type ActionFailure,
 } from "@repo/ui/web/failure-toast";
 import { Field, TextArea } from "@repo/ui/web/field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { toast } from "@repo/ui/web/toast";
 
 const REASONS = AI_REPORT_REASONS.map((reason) => ({

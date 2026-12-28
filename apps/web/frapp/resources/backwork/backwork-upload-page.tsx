@@ -50,7 +50,7 @@ import { TextField } from "@repo/ui/web/field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { PaneHeader } from "../../ui/pane-header";
 import { Pane, PaneBody } from "../../ui/pane";
-import { Picker } from "../../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

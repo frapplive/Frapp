@@ -16,7 +16,7 @@ import { Symbol as PhoneSymbol } from "../symbol/symbol.phone";
 import { Symbol as WebSymbol } from "../symbol/symbol.web";
 import { unreadLook } from "../unread/unread.look";
 import { menuRowLook } from "./menu-row.look";
-import type { MenuRowSaid, MenuRowSteps } from "./menu-row.model";
+import type { MenuRowSaid, MenuRowSteps, OptionSaid } from "./menu-row.model";
 import * as onPhone from "./menu-row.phone";
 import { menuRowStates } from "./menu-row.states";
 import * as onWeb from "./menu-row.web";
@@ -137,6 +137,43 @@ it("draws the line and the heading of a run of rows alike", () => {
     { by: "touch" },
   );
   expect(alike.onWeb).toEqual(alike.onPhone);
+});
+
+describe("an option in a list", () => {
+  const inkOf = (said: Partial<OptionSaid>) =>
+    styleOnPhone(
+      menuRowLook,
+      draw(onPhone.OptionBody, { label: "Late", count: 3, ...said }),
+      "count",
+    ).color;
+
+  it("says how many it holds, louder when that asks for something", () => {
+    expect(inkOf({})).toBe(color.textMuted);
+    expect(inkOf({ countTone: "warn" })).toBe(color.warn);
+  });
+
+  it("keeps its check's room until it has one", () => {
+    const parts = (checked: boolean) => {
+      const said = { label: "Actives", count: 42, keepsRoom: true, checked };
+      const web = partsOnWeb(menuRowLook, draw(onWeb.OptionBody, said));
+      const phone = partsOnPhone(menuRowLook, draw(onPhone.OptionBody, said));
+      expect(web).toEqual(phone);
+      return web;
+    };
+    expect(parts(false)).toContain("room");
+    expect(parts(true)).not.toContain("room");
+  });
+
+  it("is as wide as a sheet in one, with square ends", () => {
+    const Row = () => <Pressable {...onPhone.sheetRow(14)} />;
+    const at = styleOnPhone(menuRowLook, draw(Row, {}), "row");
+    expect(at).toMatchObject({
+      minHeight: size.row,
+      borderRadius: 0,
+      paddingLeft: 14,
+      paddingRight: 14,
+    });
+  });
 });
 
 describe("a tile at a menu's head", () => {

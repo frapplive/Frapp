@@ -42,7 +42,7 @@ import { TextArea, TextField } from "@repo/ui/web/field";
 import { Menu } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -335,18 +335,19 @@ function QuestionField({
       break;
     case "dropdown":
       control = (
-        <Picker<string>
-          label={spokenTitle}
-          value={text || null}
-          placeholder={FORM_PAGE_WORDS.choose}
-          disabled={readOnly}
-          options={(question.options ?? []).map((option) => ({
-            value: option.id,
-            label: option.label,
-          }))}
-          onChange={(next) => onChange(next)}
-          className="fr:self-start"
-        />
+        <div className="fr:self-start">
+          <Picker<string>
+            label={spokenTitle}
+            value={text || null}
+            placeholder={FORM_PAGE_WORDS.choose}
+            disabled={readOnly}
+            options={(question.options ?? []).map((option) => ({
+              value: option.id,
+              label: option.label,
+            }))}
+            onChange={(next) => onChange(next)}
+          />
+        </div>
       );
       break;
     case "yes_no":

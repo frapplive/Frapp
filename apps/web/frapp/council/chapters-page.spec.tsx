@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_PLACES } from "@repo/validation";
+import { EMPTY_PLACES, nothingMatchesLine } from "@repo/validation";
 import type { CouncilChapterOfficers } from "@repo/hooks/council-officers";
 import type { CouncilJob } from "@repo/validation";
 
@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   /** What the council invited by email (#9071), and who it can. */
   invites: vi.fn<() => unknown>(),
   directory: [] as unknown[],
+  directoryRead: vi.fn<() => unknown>(),
   post: vi.fn(),
   remove: vi.fn(),
 }));
@@ -136,7 +137,7 @@ const { FrappClientProvider } = await import("@repo/hooks");
 /** The invites sent by email run on the real hooks, over a stand-in client. */
 const client = {
   GET: async (path: string) =>
-    path.endsWith("/candidates") ? { data: state.directory } : state.invites(),
+    path.endsWith("/candidates") ? state.directoryRead() : state.invites(),
   POST: state.post,
   DELETE: state.remove,
 };
@@ -239,6 +240,7 @@ beforeEach(() => {
   state.chaptersEnabled = [];
   state.invites.mockReturnValue({ data: [] });
   state.directory = [];
+  state.directoryRead.mockImplementation(() => ({ data: state.directory }));
   state.post.mockResolvedValue({ data: {} });
   state.remove.mockResolvedValue({});
 });
@@ -489,6 +491,28 @@ describe("a council's Chapters", () => {
     expect(options[1]!.textContent).toContain("DR");
     await user.click(options[1]!);
     expect(state.invite).toHaveBeenCalledWith("chapter-9");
+  });
+
+  it("says a search found nothing, and that part of the list is missing", async () => {
+    state.candidates = [
+      {
+        chapter: { id: "chapter-9", name: "Delta Rho", ...listing },
+        offered: false,
+      },
+    ];
+    state.directoryRead.mockImplementation(() => ({
+      error: { statusCode: 500 },
+      response: { status: 500 },
+    }));
+    const user = userEvent.setup();
+    render(<ChaptersPage />);
+    await user.click(screen.getByRole("button", { name: "Invite a chapter" }));
+    await user.type(await screen.findByRole("combobox"), "zeta");
+    expect(screen.queryAllByRole("option")).toEqual([]);
+    expect(
+      await screen.findByText("Some chapters didn't load."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(nothingMatchesLine("zeta"))).toBeInTheDocument();
   });
 
   describe("a chapter that isn't on Frapp yet (#9071)", () => {

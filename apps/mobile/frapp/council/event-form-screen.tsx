@@ -36,7 +36,7 @@ import { Chip } from "@repo/ui/phone/chip";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Header } from "../ui/header";
 import { NumberField } from "@repo/ui/phone/number-field";
-import { MultiPicker, type PickerOption } from "../ui/picker";
+import { MultiPicker, type PickerOption } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";

@@ -35,7 +35,7 @@ import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { PickerRow } from "../ui/picker-row";
+import { PickerRow } from "@repo/ui/phone/picker-row";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
