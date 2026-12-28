@@ -952,7 +952,7 @@ export const container = {
    * A wall calendar's band under this says its month in a card's type:
    * "September" and Today ran into the arrows.
    */
-  wallNarrow: 300,
+  wallNarrow: 312,
   /**
    * Photos puts four covers to a line and an album six photos from this wide,
    * and the phone's two and three in a narrower pane.

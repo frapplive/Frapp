@@ -1375,6 +1375,17 @@ describe("a message on the phone, in the new look", () => {
         expect(pickReaction).toHaveBeenCalledWith("m1");
       });
 
+      it("ends a Discord message's totals with it too, which are nothing to press", () => {
+        const { drawn } = drawPicking(
+          message("Dues", {
+            kind: "imported",
+            payload: { reactions: [{ emoji: "👍", name: null, count: 3 }] },
+          } as never),
+        );
+        expect(chipsOf(drawn)).toEqual([]);
+        expect(addOf(drawn)).toHaveLength(1);
+      });
+
       it("offers the + as an action on the row, since the row is one element to a screen reader", () => {
         const { drawn, pickReaction } = drawPicking(
           message("Dues", { reactions: reacted }),

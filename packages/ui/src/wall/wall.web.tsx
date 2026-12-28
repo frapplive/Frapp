@@ -10,11 +10,15 @@ import {
 
 const uiClass = webLook<WallLook>("wall");
 
-/** With no room beside the month's name, what turns it goes under it. */
+/**
+ * With no room beside a long month's name, what turns it goes under every
+ * month's, at the end: the arrows stay put while someone turns. A small wall
+ * has the room, its month being in this type already.
+ */
 const NARROW_BAND_CLASS =
-  "fr:@max-wall-narrow/wall:flex-wrap fr:@max-wall-narrow/wall:py-2";
+  "fr:@max-wall-narrow/wall:flex-wrap fr:@max-wall-narrow/wall:justify-end fr:@max-wall-narrow/wall:py-2";
 const NARROW_MONTH_CLASS =
-  "fr:@max-wall-narrow/wall:basis-auto fr:@max-wall-narrow/wall:text-title fr:@max-wall-narrow/wall:font-bold";
+  "fr:@max-wall-narrow/wall:basis-full fr:@max-wall-narrow/wall:text-title fr:@max-wall-narrow/wall:font-bold";
 
 /** A month on the wall. What a press on a day does is the caller's. */
 export function Wall({
@@ -30,8 +34,20 @@ export function Wall({
       <span aria-hidden="true" className={uiClass("far")} />
       <span aria-hidden="true" className={uiClass("under")} />
       <div className={uiClass("card")}>
-        <div className={uiClass("band", { size }, NARROW_BAND_CLASS)}>
-          <h2 className={uiClass("month", { size }, NARROW_MONTH_CLASS)}>
+        <div
+          className={uiClass(
+            "band",
+            { size },
+            size ? undefined : NARROW_BAND_CLASS,
+          )}
+        >
+          <h2
+            className={uiClass(
+              "month",
+              { size },
+              size ? undefined : NARROW_MONTH_CLASS,
+            )}
+          >
             {month}
           </h2>
           {aside}

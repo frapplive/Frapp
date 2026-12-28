@@ -69,7 +69,7 @@ export function useRowReactions(
       : reactionChipsComing(message.reactions ?? {}, blockState, viewerId),
     enabled,
     see,
-    pick: enabled && entries.length > 0 ? pick : null,
+    pick: enabled && entries.length + imported.length > 0 ? pick : null,
   };
 }
 
