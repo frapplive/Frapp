@@ -4,7 +4,7 @@ import { roleChipsFor } from "@repo/hooks/mention-chips";
 import { foldMentionName, type PickedMentionSpan } from "@repo/validation";
 import { font } from "@repo/theme/phone";
 import { useAccent } from "@repo/ui/phone/around";
-import type { ComposerMentions } from "./use-mention-list";
+import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 
 /**
  * A field's words with each picked `@` in them drawn as the chip its

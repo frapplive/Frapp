@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { GifResult } from "@repo/hooks";
+import type { GifResult } from "@repo/hooks/use-gifs";
 
 const state = vi.hoisted(() => ({
   autoplay: true,
@@ -29,9 +29,11 @@ vi.mock("@repo/ui/phone/haptics", async () => ({
     state.haptics += 1;
   },
 }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks/autoplay-gifs", () => ({
   useAutoplayGifs: () => state.autoplay,
-  useChapterAccent: () => null,
+}));
+vi.mock("@repo/hooks/use-gifs", () => ({
   useGifSearch: (query: string, enabled: boolean) => {
     state.queries.push({ query, enabled });
     return {
@@ -53,13 +55,12 @@ vi.mock("@repo/hooks", () => ({
     refetch: vi.fn(),
     isStarred: (id: string) => state.starred.has(id),
   }),
-  useToggleGifFavorite: () => ({
-    mutate: (
-      { gif, starred }: { gif: GifResult; starred: boolean },
-      options: { onError: (error: unknown) => void },
-    ) => {
-      state.toggles.push({ id: gif.id, starred });
-      if (state.failToggle) options.onError(new Error("nope"));
+  useToggleGifFavorite: (
+    refused: (error: Error, input: { starred: boolean }) => void,
+  ) => ({
+    mutate: (input: { gif: GifResult; starred: boolean }) => {
+      state.toggles.push({ id: input.gif.id, starred: input.starred });
+      if (state.failToggle) refused(new Error("nope"), input);
     },
   }),
 }));

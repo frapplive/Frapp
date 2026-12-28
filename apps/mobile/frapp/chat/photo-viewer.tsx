@@ -6,11 +6,11 @@ import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { safeFileStem, shareRemoteFile } from "@/lib/share-remote-file";
 import {
-  PhotoPages,
+  type PhonePhoto,
   type PhotoAction,
-  type PhotoPage,
-} from "../ui/photo-pages";
-import { useCopyImageAction } from "../ui/copy-image";
+  PhotoViewer,
+} from "@repo/ui/phone/photo-viewer";
+import { useCopyImage } from "../ui/copy-image";
 import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
 import { errorToast } from "@repo/ui/phone/toast";
 
@@ -69,7 +69,7 @@ function usePhotoShare(shownId: string | null) {
 
 /**
  * A message's photos full screen on the phone (#7570, #8280), in the frame
- * an album's and a task's photos open in too (`ui/photo-pages.tsx`): who
+ * an album's and a task's photos open in too: who
  * sent them, when and "2 of 3" over the photo, and in its bar Reply, as
  * WhatsApp's viewer offers it, Share and Save. The sender's name opens the
  * rest: Copy Image and Go to message.
@@ -81,7 +81,7 @@ function usePhotoShare(shownId: string | null) {
  * how it went. Reply and Go to message close the viewer
  * first.
  */
-export function PhotoViewer({
+export function MessagePhotoViewer({
   photos,
   openId,
   onShow,
@@ -104,7 +104,7 @@ export function PhotoViewer({
   onGoTo?: () => void;
 }) {
   const saver = usePhotoSaver();
-  const pages: PhotoPage[] = photos.map((photo) => ({
+  const pages: PhonePhoto[] = photos.map((photo) => ({
     id: photo.id,
     label: photo.filename,
     original: {
@@ -120,7 +120,7 @@ export function PhotoViewer({
   }));
   const shown = openId ? photos.find((photo) => photo.id === openId) : null;
   const { share, sharing } = usePhotoShare(shown?.id ?? null);
-  const copy = useCopyImageAction(
+  const copy = useCopyImage(
     shown
       ? {
           id: shown.id,
@@ -134,10 +134,8 @@ export function PhotoViewer({
     actions.push({
       symbol: "reply",
       label: MESSAGE_MENU_WORDS.reply,
-      onPress: () => {
-        onClose();
-        onReply();
-      },
+      leaves: true,
+      onPress: onReply,
     });
   }
   if (shown) {
@@ -163,16 +161,14 @@ export function PhotoViewer({
     actions.push({
       symbol: "goTo",
       label: MESSAGE_WORDS.photoGoTo,
-      onPress: () => {
-        onClose();
-        onGoTo();
-      },
+      leaves: true,
+      onPress: onGoTo,
     });
   }
 
   return (
-    <PhotoPages
-      pages={pages}
+    <PhotoViewer
+      photos={pages}
       openId={openId}
       onShow={onShow}
       onClose={onClose}

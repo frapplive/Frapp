@@ -31,15 +31,22 @@ vi.mock("@repo/hooks", async () => {
   const { recordMentionFact } = await vi.importActual<
     typeof import("@repo/hooks/record-mentions")
   >("@repo/hooks/record-mentions");
-  const { recordMentionSuggestions, taskMentionSuggestions } =
-    await vi.importActual<typeof import("@repo/validation")>(
-      "@repo/validation",
-    );
   return {
     taskMentionFacts,
     recordMentionFact,
     useChapterAccent: () => null,
     useNowDate: () => state.now,
+  };
+});
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => {
+  const { recordMentionSuggestions, taskMentionSuggestions } =
+    await vi.importActual<typeof import("@repo/validation")>(
+      "@repo/validation",
+    );
+  return {
+    ...(await importOriginal<object>()),
+    // The `+` list's reads, which need a query client.
     useRecordMentionsOn: () => ({
       tasks: state.tasksOn,
       events: state.eventsOn,
@@ -63,12 +70,12 @@ vi.mock("@repo/hooks", async () => {
             ),
       isLoading: false,
     }),
+    useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
   };
 });
-// An edit's `+` links read as the label a pick writes (#6990).
-vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+vi.mock("@repo/hooks/use-now", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
+  useNowDate: () => state.now,
 }));
 // What went out, for the tasks it links (#7062).
 vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
@@ -91,14 +98,19 @@ import {
   type ComposerAsk,
   type ComposerSend,
 } from "@/frapp/chat/composer";
-import type { ComposerMentions } from "@/frapp/chat/use-mention-list";
+import { FrappIntelligenceMark } from "@/frapp/ask/wordmark";
+import { MentionList } from "@/frapp/chat/mention-list";
+import { mentionListSaid } from "@repo/hooks/mention-rows";
+import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
+import { SuggestList } from "@repo/ui/phone/suggest-list";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
 import { accent, color } from "@repo/theme/phone";
 import { drawnText } from "@/test/screen-text";
 import { flatStyle } from "@/test/flat-style";
+import { suggestList, suggestRows } from "@/test/suggest-rows";
 
 /**
  * The phone composer's `@` and `+` lists, step 4h of #6851 (#6996), the
@@ -282,15 +294,8 @@ const type = async (words: string) => {
     });
   });
 };
-const list = () =>
-  tree!.root.findAll((node) => node.props.testID === "mention-list")[0] ?? null;
-const rows = () =>
-  tree!.root.findAll(
-    (node) =>
-      typeof node.props.testID === "string" &&
-      node.props.testID.startsWith("mention-row-") &&
-      (node.type as unknown) === "Pressable",
-  );
+const list = () => suggestList(tree!.root);
+const rows = () => suggestRows(tree!.root);
 const options = () => rows().map((row) => drawnText(row));
 const pickRow = async (index: number) =>
   act(async () => rows()[index]!.props.onPress());
@@ -357,12 +362,12 @@ describe("the phone composer's @ list (R6Composer)", () => {
     // touch handling never reaches a scroll view.
     expect(flatStyle(over.props.style)).not.toHaveProperty("position");
     expect(
-      over.findAll((node) => node.props.testID === "mention-list"),
+      over.findAll((node) => node.props.testID === "suggest-list.list"),
     ).not.toHaveLength(0);
     const inside = (id: string) =>
       tree!.root
         .findAll((node) => node.props.testID === id)[0]!
-        .findAll((node) => node.props.testID === "mention-list");
+        .findAll((node) => node.props.testID === "suggest-list.list");
     expect(inside("drop")).not.toHaveLength(0);
     expect(inside("drop-well")).toHaveLength(0);
   });
@@ -613,6 +618,16 @@ describe("the phone composer's + list (R6Composer)", () => {
     expect(red("words")).toHaveLength(0);
   });
 
+  it("says who has a task and its day under its name, with the whole row to say it", async () => {
+    await draw();
+    await focus();
+    await type("+");
+    const parts = (part: string) =>
+      list()!.findAll(({ props }) => props.testID === `menu-row.${part}`);
+    expect(parts("detail").length).toBeGreaterThan(0);
+    expect(parts("after")).toHaveLength(0);
+  });
+
   it("opens on a + that starts a word only, and never beside an open @ list", async () => {
     await draw();
     await focus();
@@ -710,17 +725,15 @@ describe("a label erased and picked again", () => {
     await draw();
     await focus();
     await type("x +clean");
-    const first = rows()[0]!.props.testID as string;
     await pickRow(0);
     await type("x ");
     await type("x +clean");
-    const second = rows()[1]!.props.testID as string;
-    expect(second).not.toBe(first);
-    await pickRow(1);
+    const other = options().findIndex((row) => row.includes("Maya Kim"));
+    expect(other).toBe(1);
+    await pickRow(other);
     await send();
-    const picked = second.replace("mention-row-task-", "");
     expect(onSend).toHaveBeenCalledWith(
-      expect.objectContaining({ body: `x ${taskMentionToken(picked)}` }),
+      expect.objectContaining({ body: `x ${taskMentionToken(OTHER)}` }),
     );
   });
 });
@@ -942,4 +955,28 @@ describe("Frapp in the phone's @ list", () => {
       [],
     );
   });
+});
+
+it("names Frapp's own row with its mark, and picks it", async () => {
+  const ask = { kind: "ask", label: "Frapp Intelligence" } as const;
+  const pick = vi.fn();
+  const kinds = { tasks: false, events: false, documents: false };
+  let list: ReactTestRenderer;
+  await act(async () => {
+    list = create(
+      <MentionList
+        list={{
+          ...({} as Parameters<typeof MentionList>[0]["list"]),
+          open: true,
+          rows: [ask],
+          said: mentionListSaid([ask], null, kinds, new Date(2026, 11, 28)),
+          pick,
+        }}
+      />,
+    );
+  });
+  const drawn = list!.root.findByType(SuggestList).props;
+  expect(drawn.rows[0].wordmark.type).toBe(FrappIntelligenceMark);
+  drawn.onPick(0);
+  expect(pick).toHaveBeenCalledWith(ask);
 });

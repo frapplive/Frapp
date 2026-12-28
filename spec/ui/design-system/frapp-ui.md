@@ -303,6 +303,7 @@ The phone draws its own (`packages/ui/src/emoji`), from the same rules in `@repo
 
 ### Emoji picker
 
+Its lines, section names, section symbols and skin tones are one part for web and the phone ([`packages/ui/src/emoji-grid`](../../../packages/ui/src/emoji-grid)); which emoji are frequent is `emojiRanking` in `@repo/chat-core/emoji-frequent`.
 How a member reacts and writes an emoji (#6735; Paul picked direction A, "Quick row first", 2026-12-03, from Slack, WhatsApp, X and Substack).
 A message's hover toolbar starts with four quick reactions: the member's most used emoji, or `QUICK_REACTIONS` until they have their own. Then comes Add reaction, which opens the picker.
 A press on a quick reaction adds it, or takes the member's own back. Only an add counts as a use.
@@ -540,6 +541,8 @@ Who sent a message, its words and what can stand in them, each one look on web a
 - [`MessageWords`](../../../packages/ui/src/message-words) is what it says, at the size of a page or (`size="row"`) of a list. In it stand `MessageTitle`, `MessageCode`, `MessageLink` and `MessageMention`, in the chapter's color or a role's. Over a picture, or on your own bubble, a fill in the words is solid, so it can be read.
 - `MessageMarks` is what marks it: Edited, Pinned, then its flag, red where it is important. They follow the last word, or stand under a message with no words. In a bubble the flag is on the byline instead, since red can't be read on the chapter's color.
 - [`Bubble`](../../../packages/ui/src/bubble) holds the words in the Bubbles layout. Its corners are round, except on the speaker's side toward another of the same stack.
+- [`PinnedMessage`](../../../packages/ui/src/pinned-message) is one pin in a conversation's list of them: who wrote it and when, the message whole, and who pinned it. On the phone a press goes to it in the conversation, and whoever can unpin it has a menu on it. On web whoever can unpin it goes there from the menu, and anyone else by a press or the arrow on it.
+- [`ScheduledCount`](../../../packages/ui/src/scheduled-count) is the line over the box for what its author has waiting to go, "2 scheduled messages · next tomorrow at 9:00 AM", with how many didn't send. It opens the list of them, one row each: when it goes, why it didn't where it didn't, and its words.
 - [`RecordPill`](../../../packages/ui/src/record-pill) is an event, a task or a document linked in the words: its name, then a fact or two. Someone who can't open it reads "an event".
 - [`AuditLine`](../../../packages/ui/src/audit-line) is one quiet line for a change to the chapter, in its log.
 
@@ -652,7 +655,7 @@ Tab goes round inside it (rule 7); Escape, and a pick in a picker, put the focus
 It is not a place for a record or a form.
 A popover a menu row opens floats from what it is about instead of a button of its own (`anchor`): the composer's GIF picker floats over the field, opened from the plus's GIF row. That menu keeps the focus off its button as it closes (`Menu`'s `onCloseAutoFocus`), so the focus stays in the popover rather than closing it. With no button of its own, a popover says where the focus goes when it closes (the GIF picker puts it back in the field), and a control inside its anchor that toggles it is not a press outside.
 
-A list a field opens as it is typed (the composer's `@` and `+` lists, `chat/mention-list.tsx`; only one at a time) floats over the field at its width, with the menu's rows, and never takes the focus: the arrows move through it, Enter or Tab picks (Shift+Tab still leaves), Escape closes the list and nothing else, and a click picks without leaving the field. It opens only on what the member typed, never on words put in the field for them (an edit, a draft coming back), and with nothing to offer it isn't drawn.
+A list a field opens as it is typed (the composer's `@`, `+` and `/` lists, only one at a time: [`packages/ui/src/suggest-list`](../../../packages/ui/src/suggest-list)) floats over the field at its width, with the menu's rows, and never takes the focus: the arrows move through it, Enter or Tab picks (Shift+Tab still leaves), Escape closes the list and nothing else, and a click picks without leaving the field. An `@` or `+` list opens only on what the member typed, never on words put in the field for them (an edit, a draft coming back). With nothing to offer it isn't drawn.
 
 ### Dialog
 
@@ -666,27 +669,27 @@ A form dialog passes `changed` (or its child calls `useDialogChanged`), so Escap
 
 ### Viewer
 
-One thing opened large over the whole window, bare on the ground with no dim or frame around it: a sign-up form's code (`recruitment/form-code.tsx`), and photos, through `MediaViewer` (`ui/media-viewer.tsx`, #8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
+One thing opened large over the whole window, bare on the ground with no dim or frame around it: a sign-up form's code (`recruitment/form-code.tsx`), and photos, through `PhotoViewer` (#8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
 The screen draws what is open and its top bar inside it; the viewer owns the surface, the focus and closing.
 
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
 - Escape, the close and a click anywhere that isn't the thing shown or a control close it, the dark beside a photo and the empty bar included (Paul, 2026-12-19, #8280: "I don't like hunting for the x button"). A press that starts on the photo and ends off it, or that moved on the way (a swipe), doesn't. On closing the focus goes back to the thing it was showing.
 - Its keys, presses and right clicks stop at its edge: a right click inside gets the browser's own menu, never the menu of the row it was opened from.
 
-`MediaViewer` is every photo viewer on web, so they behave as one (#8280, before and after: <https://claude.ai/artifact/1cG7UVDrw7mLSSAP346VRX>; Google Photos, Slack and Medium were the comparables):
+`PhotoViewer` (`@repo/ui`) is every photo viewer on web and the phone, so they behave as one. A screen hands it the photos, what they are from and what can be done with one, the same way on both; a photo that couldn't load says so, and one that is no longer there closes it. On web (#8280, before and after: <https://claude.ai/artifact/1cG7UVDrw7mLSSAP346VRX>; Google Photos, Slack and Medium were the comparables):
 
-- The top bar: whose and when, or the album's or task's name; "2 of 3"; Copy Image (`ui/copy-image-button.tsx`, #8634; not on a video); Download; a "..." for the photo's other actions (in chat, Reply where the member can and Go to message, each run once the viewer has closed and given the focus back; the Pinned pane's holds Go to message); the close at the right edge. Icon buttons as anywhere else on web, never the phone's glass.
+- The top bar: whose and when, or the album's or task's name; "2 of 3"; Copy Image (#8634; not on a video); Download; a "..." for the photo's other actions (in chat, Reply where the member can and Go to message, each run once the viewer has closed and given the focus back; the Pinned pane's holds Go to message); the close at the right edge. Icon buttons as anywhere else on web, never the phone's glass.
 - The whole height of each side is the Previous or Next button, its arrow drawn as an icon button in its middle; in a window narrower than 760 (a phone's, a half screen) each side narrows to its arrow so the photo keeps the width. The arrow keys and a sideways swipe step too, all wrapping at the ends.
 - A click on the photo zooms in at the pointer, to 2.5 times or the photo's own full size where that is larger, up to 4 (`zoom` in `@repo/theme/tokens`); moving the pointer shows the rest (a finger drags it), and a click again fits it; a press that moved is a drag, never a click. A trackpad pinch, + and −, and the pill of Zoom out and Zoom in at the foot go in steps; 0 or Escape fits it, Escape closing only once it fits. Ctrl or ⌘ with + − 0 stays the browser's own zoom. A new photo, a reopened one, or a window that changes size is fitted.
 - Once the mouse rests for two seconds (`timing.viewerControlsRest`) the controls and the pointer fade, leaving the photo; any move or key brings them back. They stay while the pointer is on one, the "..." is open or one has the keyboard's focus; a touch screen keeps them.
 - Chat's draws the message's other photos as thumbnails under the photo; an album's and a task's don't.
 - A video plays where a photo would show, with the browser's own controls; it doesn't zoom, and a press on it is the player's, never a swipe. It starts by itself only when its tile's Play opened the viewer. Space plays and pauses it, M mutes it and F fills the screen with it. Its tile is its first frame with the round play mark a video link's card has (`PlayMark` in `@repo/ui`) and its length; its thumbnail in the strip has the mark, smaller. The sides and thumbnails say Video where what they lead to is one. Arrows and Space on the focused player are the player's (a seek, the volume); a video it stepped back to waits for its play button.
 
-On the phone every photo viewer is `PhotoPages` (`ui/photo-pages.tsx`, #8280; iOS Photos, WhatsApp and Telegram were the comparables):
+On the phone (#8280; iOS Photos, WhatsApp and Telegram were the comparables):
 
 - The photo fills the screen on the ground. Its name stands small at the top on no glass (`TopName`: in a chat whose, with when and "2 of 3" on the line under it), with Back before it (§ WayBack), and its actions are the phone's bar at the foot (#9140): two quiet round buttons, and Save, which is what most people open a photo to do. In chat the two are Reply and Share; Copy Image is the one in an album and a task. What the bar has no room for is in the menu the name opens. Share, Copy Image and Save are busy while they run. How a save went shows in a small glass line over the bar, which stays while the bar is hidden. The viewer draws none of the app's status marks: those stay over every layer.
 - A swipe pages. A tap hides the name and the bar and leaves the photo; another brings them back. A photo that couldn't load keeps them up, and still drags away.
-- Pinch to `zoom.max`, double-tap to `zoom.step` where tapped and again to fit, and a zoomed drag looks around (`ui/zoom-photo.tsx`, the one home of those gestures, which Resources' photo uses too). Zoomed, the pager holds still until the photo fits.
+- Pinch to `zoom.max`, double-tap to `zoom.step` where tapped and again to fit, and a zoomed drag looks around (`ZoomPhoto`, the one home of those gestures, which Resources' photo uses too). Zoomed, the pager holds still until the photo fits.
 - Dragging a fitted photo up or down moves it and thins the dark, showing where it came from; past `gesture.dismiss` (100) a selection tick says letting go closes it, and a flick away faster than `gesture.fling` closes it from short of that. Short, or flicked back towards the middle, it springs back.
 - A long press opens the same actions as the menu at the finger, with the firm tap a long press has everywhere.
 

@@ -14,7 +14,7 @@ import {
   photoCountLabel,
 } from "@repo/validation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
-import { PhotoImage } from "@/lib/photo-image";
+import { PhotoImage } from "@repo/ui/phone/photo-image";
 import { color, radius, space, text } from "@repo/theme/phone";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Button } from "@repo/ui/phone/button";

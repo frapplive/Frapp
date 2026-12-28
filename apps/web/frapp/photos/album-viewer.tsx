@@ -4,9 +4,8 @@ import { useMemo, useState } from "react";
 import { useAlbumReadTo, type AlbumPhoto, type AlbumRead } from "@repo/hooks";
 import { MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { CopyImageButton } from "../ui/copy-image-button";
-import { IconLink } from "@repo/ui/web/icon-button";
-import { MediaViewer, type MediaItem } from "../ui/media-viewer";
+import { useCopyImage } from "../ui/copy-image";
+import { PhotoViewer, type WebViewerPhoto } from "@repo/ui/web/photo-viewer";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { PHOTO_CORNER_CLASS } from "./photo-square";
 
@@ -19,8 +18,9 @@ const READ_AHEAD = 10;
 /**
  * Which photo is open, by its place in the album. It is followed by its id,
  * because the album can be read again under it: a channel's reads newest
- * first, so a photo posted since moves every other one down. One stepped to
- * before it was read has only its place until it is.
+ * first, so a photo posted since moves every other one down, and one that is
+ * no longer there closes. One stepped to before it was read has only its
+ * place until it is.
  */
 export function useOpenPhoto(photos: readonly AlbumPhoto[] | undefined): {
   index: number | null;
@@ -31,10 +31,11 @@ export function useOpenPhoto(photos: readonly AlbumPhoto[] | undefined): {
     null,
   );
   const placed = (at: number) => ({ at, id: photos?.[at]?.id ?? null });
-  if (open) {
-    const found = photos?.findIndex(({ id }) => id === open.id) ?? -1;
-    const now = placed(found < 0 ? open.at : found);
-    if (now.at !== open.at || now.id !== open.id) setOpen(now);
+  if (open && photos) {
+    const at =
+      open.id === null ? open.at : photos.findIndex(({ id }) => id === open.id);
+    const now = at < 0 ? null : placed(at);
+    if (now?.at !== open.at || now.id !== open.id) setOpen(now);
   }
   return {
     index: open?.at ?? null,
@@ -46,7 +47,7 @@ export function useOpenPhoto(photos: readonly AlbumPhoto[] | undefined): {
 /**
  * An album's photos opened large (`spec/behavior/photos.md` § Screens: a
  * photo opens full screen and steps to the next), in the shared
- * `MediaViewer` chat's photos open in: the album's name, Copy Image (#8634)
+ * `PhotoViewer` chat's photos open in: the album's name, Copy Image (#8634)
  * and Download in the top bar, and no strip, which an album of a hundred
  * photos would overrun. It steps through all of the album, read or not: the
  * next page is read as its photos come near, and one stepped to before it is
@@ -87,22 +88,24 @@ export function AlbumViewer({
   );
   const items = useMemo(
     () =>
-      Array.from({ length: count }, (_, place): MediaItem => {
+      Array.from({ length: count }, (_, place): WebViewerPhoto => {
         const each = photos?.[place];
         return {
           id: each?.id ?? `coming-${place}`,
-          src: each?.url ?? null,
-          alt: MESSAGE_WORDS.showPhoto(place + 1, count),
+          label: MESSAGE_WORDS.showPhoto(place + 1, count),
+          original: each?.url ?? null,
         };
       }),
     [photos, count],
   );
+  const copy = useCopyImage(photo?.url ?? null);
   return (
-    <MediaViewer
-      items={items}
-      index={index}
-      onIndex={onIndex}
+    <PhotoViewer
+      photos={items}
+      openId={index === null ? null : (items[index]?.id ?? null)}
+      onShow={(id) => onIndex(items.findIndex((item) => item.id === id))}
       onClose={onClose}
+      title={albumTitle}
       label={albumTitle}
       tileAttribute={ALBUM_TILE_ATTRIBUTE}
       coming={
@@ -125,22 +128,17 @@ export function AlbumViewer({
           />
         )
       }
-      lead={
-        <div className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-semibold">
-          {albumTitle}
-        </div>
-      }
       actions={
-        photo ? (
-          <>
-            <CopyImageButton url={photo.url} />
-            <IconLink
-              symbol="download"
-              label={PHOTOS_COPY.download}
-              href={photo.url}
-            />
-          </>
-        ) : null
+        photo
+          ? [
+              ...(copy ? [copy] : []),
+              {
+                symbol: "download",
+                label: PHOTOS_COPY.download,
+                link: { href: photo.url },
+              },
+            ]
+          : []
       }
     />
   );

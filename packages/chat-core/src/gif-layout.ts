@@ -1,9 +1,6 @@
 /**
- * What web's GIF picker (`apps/web/frapp/chat/gif-picker.tsx`) and the
- * phone's sheet (`apps/mobile/frapp/chat/gif-picker.tsx`) draw alike, kept
- * once so the two stay in step (#4631, #6995): the two columns at the GIFs'
- * own heights. Each app passes its own tile width and
- * token sizes.
+ * The GIF picker's two columns, at the GIFs' own heights (#4631, #6995). The
+ * widths and bounds are `packages/ui/src/gif-grid`'s.
  */
 
 /** The part of a GIF result the layout reads: its preview's shape. */

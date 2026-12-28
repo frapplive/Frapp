@@ -72,7 +72,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   actOnCard,
   closePoll as closePollAction,
@@ -92,6 +96,7 @@ import {
   sendMessage,
   unreact as unreactAction,
   type CardActionArgs,
+  type ChatActionContext,
   type ChatErrorFn,
 } from "@repo/chat-core/chat-client";
 import * as Sentry from "@sentry/react-native";
@@ -251,6 +256,35 @@ export async function withFailureMessage(
   } catch {
     // chat-core already worded it for the member (`classifyChatError`).
     throw new MemberFacingError(described ?? fallback);
+  }
+}
+
+/**
+ * Pins or unpins one message, then has the conversation's Pinned list
+ * (`usePinnedMessages`) read again: it reads the server's list, which this
+ * write just changed.
+ */
+export async function writePinned(
+  ctx: ChatActionContext | null,
+  queryClient: QueryClient,
+  args: { channelId: string | null; messageId: string; pinned: boolean },
+): Promise<void> {
+  const { channelId, messageId, pinned } = args;
+  const failure = pinned ? "Couldn't pin message." : "Couldn't unpin message.";
+  if (!channelId || !ctx) throw new MemberFacingError(failure);
+  try {
+    await withFailureMessage(
+      (onError) =>
+        setMessagePinnedAction(
+          { ...ctx, onError },
+          { channelId, messageId, pinned },
+        ),
+      failure,
+    );
+  } finally {
+    void queryClient.invalidateQueries({
+      queryKey: ["channels", channelId, "pins"],
+    });
   }
 }
 
@@ -1479,25 +1513,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   );
 
   const setPinned = useCallback(
-    async (messageId: string, pinned: boolean) => {
-      const failure = pinned
-        ? "Couldn't pin message."
-        : "Couldn't unpin message.";
-      if (!channelId || !ctx) throw new MemberFacingError(failure);
-      await withFailureMessage(
-        (onError) =>
-          setMessagePinnedAction(
-            { ...ctx, onError },
-            { channelId, messageId, pinned },
-          ),
-        failure,
-      );
-      // The header's Pinned list (`usePinnedMessages`) reads the server's
-      // list, which this write just changed.
-      void queryClient.invalidateQueries({
-        queryKey: ["channels", channelId, "pins"],
-      });
-    },
+    (messageId: string, pinned: boolean) =>
+      writePinned(ctx, queryClient, { channelId, messageId, pinned }),
     [channelId, ctx, queryClient],
   );
 

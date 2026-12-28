@@ -177,7 +177,7 @@ function StartVote({
     <Popover
       label={WORDS.until}
       align={tight ? "center" : "end"}
-      width="memberCard"
+      width="wide"
       onOpenChange={(open) => open && set({ mode: "until" })}
       trigger={
         <PickerPill

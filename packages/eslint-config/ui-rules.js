@@ -770,7 +770,6 @@ const WEB_SIZED_CONTROLS = {
   // The kit's own wrappers of a control.
   CopyButton: "small",
   CopyWordsButton: "small",
-  CopyImageButton: "base",
   DialogCancel: "base",
 };
 

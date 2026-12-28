@@ -28,7 +28,7 @@ const ROW_CLASS = "fr:select-none";
  * keyboard's focus. One ticked in a list that stays open is `picked`.
  */
 export const menuRowClass = (
-  said: Pick<MenuRowSaid, "danger" | "disabled"> & {
+  said: Pick<RowSaid, "danger" | "disabled" | "quiet"> & {
     hovers?: boolean;
     picked?: boolean;
   } = {},
@@ -62,7 +62,8 @@ export const MenuRowBody = (said: MenuRowSaid & MenuRowSteps & Drawn) => (
 export const OptionBody = (said: OptionSaid & Drawn) => <Body {...said} />;
 
 function Body({ spoken, tint, ...said }: RowSaid & Drawn) {
-  const { icon, mark, label, detail, hint, unread, count } = said;
+  const { icon, mark, label, wordmark, detail, hint, after, unread, count } =
+    said;
   const picks = menuRowPicks(said);
   return (
     <>
@@ -77,7 +78,14 @@ function Body({ spoken, tint, ...said }: RowSaid & Drawn) {
           className={uiClass("label", picks.label, "fr:truncate")}
           style={tint && !said.disabled ? { color: tint } : undefined}
         >
-          <EmojiText text={label} />
+          {wordmark ? (
+            <>
+              <span className="fr:sr-only">{label}</span>
+              <span aria-hidden="true">{wordmark}</span>
+            </>
+          ) : (
+            <EmojiText text={label} />
+          )}
         </span>
         {detail ? (
           <span className={uiClass("detail", {}, "fr:truncate")}>
@@ -98,6 +106,14 @@ function Body({ spoken, tint, ...said }: RowSaid & Drawn) {
         </span>
       )}
       {hint ? <span className={uiClass("hint")}>{hint}</span> : null}
+      {said.late ? (
+        <span className={uiClass("late")}>
+          <Symbol name="problem" size="small" />
+        </span>
+      ) : null}
+      {after ? (
+        <span className={uiClass("after", {}, "fr:truncate")}>{after}</span>
+      ) : null}
       {unread ? <UnreadDot /> : null}
       {menuRowEnds(said).map((name) =>
         name === "check" ? (

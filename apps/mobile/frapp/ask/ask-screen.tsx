@@ -71,7 +71,7 @@ import { Crest } from "@repo/ui/phone/crest";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
-import { TopName } from "../ui/top-name";
+import { TopName } from "@repo/ui/phone/top-name";
 import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
 import {

@@ -1,0 +1,74 @@
+/* GENERATED from gif-grid.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-gif-grid-grid {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-gif-grid-grid {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-gif-grid-grid:where(.ui-gif-grid-grid--now-waiting) {
+    opacity: var(--fr-opacity-pressed);
+  }
+  .ui-gif-grid-column {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-gif-grid-column {
+    flex: 1 1 0%;
+    min-width: var(--fr-spacing-0);
+    gap: var(--fr-spacing-2);
+  }
+  .ui-gif-grid-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-gif-grid-tile {
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--fr-radius-tile);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-gif-grid-tile:where(.ui-gif-grid-tile--place-tall) {
+    height: var(--fr-spacing-photo);
+  }
+  .ui-gif-grid-tile:where(.ui-gif-grid-tile--place-short) {
+    height: var(--fr-spacing-row-large);
+  }
+  .ui-gif-grid-tile:where(.ui-gif-grid-tile--press-tile:active:not(:disabled, [aria-disabled="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
+  .ui-gif-grid-star {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-gif-grid-star {
+    position: absolute;
+    top: var(--fr-spacing-1);
+    right: var(--fr-spacing-1);
+    width: var(--fr-spacing-control-small);
+    height: var(--fr-spacing-control-small);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-button);
+    background-color: var(--fr-color-float);
+    color: var(--fr-color-text);
+  }
+  .ui-gif-grid-star:where(.ui-gif-grid-star--star-kept) {
+    color: var(--fr-color-warn);
+  }
+}

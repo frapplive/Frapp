@@ -56,7 +56,7 @@ import { Composer } from "./composer";
 import { ComposerClosed, ComposerHeld } from "./composer-held";
 import { ScheduledLine } from "./scheduled";
 import { JumpLine } from "./jump-line";
-import type { ComposerMentions } from "./mention-list";
+import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 import type { MessageExtras } from "./message-extras";
 import { MessageRow, type RowKit } from "./message-row";
 import { TypingRow } from "./typing-row";

@@ -91,13 +91,6 @@ vi.mock("@repo/hooks", async () => {
     useMemberDisplayNames: memberDisplayNames,
     // The composer's `@` and `+` list, closed here.
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
-    useRecordMentionsOn: () => ({
-      tasks: false,
-      events: false,
-      documents: false,
-      any: false,
-    }),
-    useRecordMentionOptions: () => ({ options: [], isLoading: false }),
     useGifAvailability: () => ({ available: false, provider: "" }),
   };
 });
@@ -136,6 +129,14 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 // An edit's `+` links read as the label a pick writes (#6990).
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
 }));
 // What went out, for the tasks it links (#7062).

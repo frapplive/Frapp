@@ -1,0 +1,138 @@
+/* GENERATED from photo-viewer.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-photo-viewer-top {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-top {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    height: var(--fr-spacing-pane-header);
+    padding-left: var(--fr-spacing-5);
+    padding-right: var(--fr-spacing-3_5);
+  }
+  .ui-photo-viewer-from {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-from {
+    flex: 1 1 0%;
+    min-width: var(--fr-spacing-0);
+  }
+  .ui-photo-viewer-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-name {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-photo-viewer-meta {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-meta {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-photo-viewer-place {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-place {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-photo-viewer-failed {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-failed {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    text-align: center;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-photo-viewer-side {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-side {
+    width: var(--fr-spacing-viewer-side);
+    align-items: center;
+    justify-content: center;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-photo-viewer-arrow {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-arrow {
+    width: var(--fr-spacing-control);
+    height: var(--fr-spacing-control);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-button);
+  }
+  .ui-photo-viewer-strip {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-strip {
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--fr-spacing-2);
+    padding-bottom: var(--fr-spacing-4_5);
+  }
+  .ui-photo-viewer-thumb {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-viewer-thumb {
+    flex-shrink: 1;
+    width: var(--fr-spacing-control-large);
+    height: var(--fr-spacing-control-large);
+    overflow: hidden;
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    border-radius: var(--fr-radius-chip);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-photo-viewer-thumb:where(.ui-photo-viewer-thumb--now-open) {
+    border-color: var(--fr-color-text);
+  }
+  @media (hover: hover) {
+    .ui-photo-viewer-thumb:where(.ui-photo-viewer-thumb--hover-thumb:hover:not(:disabled, [aria-disabled="true"])) {
+      border-color: var(--fr-color-line-strong);
+    }
+  }
+}

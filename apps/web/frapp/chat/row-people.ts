@@ -8,7 +8,7 @@ import type { RowKit } from "./row-kit";
 
 /** Frapp's crest, on a post the system wrote (the chapter's own, #6133). */
 export const SYSTEM_AVATAR_SRC = "/brand/system-avatar.png";
-const systemAvatar = () => SYSTEM_AVATAR_SRC;
+export const systemAvatar = () => SYSTEM_AVATAR_SRC;
 
 /**
  * Who wrote each row of one conversation and what its people open, made

@@ -14,8 +14,10 @@ import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { COMPOSER_WORDS } from "@repo/validation";
 import { loadDraft } from "@/lib/chat/offline-queue";
 import { useChannelDraft } from "@/lib/chat/use-channel-draft";
+import { mentionListSaid } from "@repo/hooks/mention-rows";
 import { Composer } from "./composer";
-import type { ComposerMentions } from "./mention-list";
+import { MentionList } from "./mention-list";
+import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 
 /**
  * The composer's `@` list, step 3d of #6450 (R6Composer, "Mentioning a
@@ -31,7 +33,13 @@ const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: false, provider: "" }),
-  // The `+` list's reads (#6450 step 3e), which need a query client.
+  useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
+  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
   useRecordMentionsOn: () => ({
     tasks: false,
     events: false,
@@ -39,12 +47,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     any: false,
   }),
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
-  useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
-  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
-}));
-// An edit's `+` links read as the label a pick writes (#6990).
-vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
   useRecordMentionLabelFor: () => taskLabelForStub,
 }));
 // What went out, for the tasks it links (#7062).
@@ -714,3 +716,25 @@ describe("the composer's @ list (R6Composer)", () => {
     expect(list()).not.toBeInTheDocument();
   });
 });
+
+it("names Frapp's own row with its mark, and picks it", () => {
+  const ask = { kind: "ask", label: "Frapp Intelligence" } as const;
+  const pick = vi.fn();
+  render(
+    <MentionList
+      list={{
+        ...({} as Parameters<typeof MentionList>[0]["list"]),
+        open: true,
+        popup: { controls: "at", active: "at-ask" },
+        rows: [ask],
+        said: mentionListSaid([ask], null, NO_KINDS, new Date(2026, 11, 28)),
+        current: 0,
+        pick,
+      }}
+    />,
+  );
+  expect(screen.getByText("Intelligence")).toBeVisible();
+  fireEvent.click(screen.getByRole("option", { name: /Frapp Intelligence/ }));
+  expect(pick).toHaveBeenCalledWith(ask);
+});
+const NO_KINDS = { tasks: false, events: false, documents: false };

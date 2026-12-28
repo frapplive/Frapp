@@ -60,12 +60,7 @@ const message = (id: string, over: Partial<ChatMessage> = {}) =>
   ({ id, is_pinned: false, is_deleted: false, ...over }) as ChatMessage;
 const LIVE = message("m1");
 const chat = {
-  messages: [
-    LIVE,
-    message("m2", { is_pinned: true }),
-    message("m3", { is_pinned: true, is_deleted: true }),
-    message("m4", { is_pinned: true }),
-  ],
+  messages: [LIVE, message("m2", { is_pinned: true })],
   scheduleFindTime: vi.fn(async () => undefined),
   setPinned: vi.fn(async () => undefined),
   postEvent: vi.fn(async () => ({ ok: true })),
@@ -116,10 +111,6 @@ describe("ConversationSide", () => {
     expect(
       draw({ kind: "form", message: pressed, view: "answer" as never }),
     ).toMatchObject({ live: LIVE, pressed });
-  });
-
-  it("tells the pinned list which loaded messages are pinned and still there", () => {
-    expect(draw({ kind: "pinned" }).loadedPins).toBe("m2,m4");
   });
 
   it("unpins from the list, and Undo pins it again", async () => {

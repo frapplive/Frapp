@@ -1,0 +1,28 @@
+/* GENERATED from suggest-list.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-suggest-list-list {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-suggest-list-list:where(.ui-suggest-list-list--by-touch) {
+    max-height: var(--fr-spacing-picker-list);
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+  }
+  .ui-suggest-list-glyph {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-suggest-list-glyph {
+    width: var(--fr-spacing-face-small);
+    height: var(--fr-spacing-face-small);
+    align-items: center;
+    justify-content: center;
+    color: var(--fr-color-text-muted);
+  }
+}

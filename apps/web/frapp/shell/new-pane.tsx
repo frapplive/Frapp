@@ -36,7 +36,7 @@ const ACTIONS: Partial<
   newEvent: { href: newIntentPath(PLACE_PATHS.calendar), icon: "calendar" },
   newTask: {
     href: newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT),
-    icon: "done",
+    icon: "task",
   },
   message: { href: newIntentPath(PLACE_PATHS.messages), icon: "messages" },
   logHours: { href: newIntentPath(profilePath("service")), icon: "hours" },

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { formatDayTime, formatTimestampFull } from "@repo/formatting";
 import { isPlayableVideo } from "@repo/chat-core/attachments";
 import type { MessageAttachment } from "@repo/hooks";
@@ -9,11 +8,14 @@ import {
   MESSAGE_WORDS,
   PHOTOS_COPY,
 } from "@repo/validation";
-import { CopyImageButton } from "../ui/copy-image-button";
+import { useCopyImage } from "../ui/copy-image";
 import { Face } from "@repo/ui/web/face";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { IconLink } from "@repo/ui/web/icon-button";
-import { MediaViewer, type MediaAction } from "../ui/media-viewer";
+import {
+  type PhotoAction,
+  type PhotoLink,
+  PhotoViewer,
+} from "@repo/ui/web/photo-viewer";
 import type { RowKit } from "./row-kit";
 
 /** Marks a message's photo tile with its id, so closing can find it. */
@@ -40,9 +42,10 @@ export type PhotoSender = ReturnType<RowKit["authorOf"]>;
 
 /**
  * A message's photos and videos opened large (R15Messages, "A photo opened
- * large"), in the shared `MediaViewer`: who sent it and when, Copy Image (a
- * photo's, not a video's, #8634), Download, a "..." with Reply and Go to message (#8280), and the others as thumbnails
- * underneath. A video plays there (#8280).
+ * large"), in the shared `PhotoViewer`: who sent it and when, Copy Image (a
+ * photo's, not a video's, #8634), Download, a "..." with Reply and Go to
+ * message (#8280), and the others as thumbnails underneath. A video plays
+ * there.
  *
  * Download is a link to the photo's signed URL, which the server sends with
  * `Content-Disposition: attachment`, so following it saves the photo. Its
@@ -52,7 +55,7 @@ export type PhotoSender = ReturnType<RowKit["authorOf"]>;
  * mints new signed URLs reaches the viewer as it is; a photo that drops out
  * of the list closes it.
  */
-export function PhotoViewer({
+export function MessagePhotoViewer({
   photos,
   openId,
   onShow,
@@ -78,84 +81,64 @@ export function PhotoViewer({
   /** Re-reads the message's links: a video's fresh one when it fails. */
   refresh?: (id: string) => Promise<string | null>;
 }) {
-  const index = openId ? photos.findIndex((photo) => photo.id === openId) : -1;
-  const photo = index === -1 ? undefined : photos[index];
+  const photo = openId ? photos.find(({ id }) => id === openId) : undefined;
+  const copy = useCopyImage(photo?.download_url ?? null);
 
-  const lost = openId !== null && index === -1;
-  useEffect(() => {
-    if (lost) onClose();
-  }, [lost, onClose]);
-
-  const more: MediaAction[] = [];
+  const actions: (PhotoAction | PhotoLink)[] = [];
+  if (photo) {
+    if (copy && !isPlayableVideo(photo.content_type)) actions.push(copy);
+    actions.push({
+      symbol: "download",
+      label: PHOTOS_COPY.download,
+      link: { href: photo.download_url, name: photo.filename },
+    });
+  }
   if (onReply) {
-    more.push({
+    actions.push({
+      symbol: "reply",
       label: MESSAGE_MENU_WORDS.reply,
-      icon: "reply",
-      run: onReply,
+      leaves: true,
+      onPress: onReply,
     });
   }
   if (onGoTo) {
-    more.push({
+    actions.push({
+      symbol: "goTo",
       label: MESSAGE_WORDS.photoGoTo,
-      icon: "goTo",
-      run: onGoTo,
+      leaves: true,
+      onPress: onGoTo,
     });
   }
 
   return (
-    <MediaViewer
-      items={photos.map((each) => ({
+    <PhotoViewer
+      photos={photos.map((each) => ({
         id: each.id,
-        src: each.download_url,
-        alt: each.filename,
-        thumb: each.preview_url || undefined,
+        label: each.filename,
+        original: each.download_url,
+        preview: each.preview_url,
         video: isPlayableVideo(each.content_type),
       }))}
       refresh={refresh}
-      index={index === -1 ? null : index}
-      onIndex={(place) => onShow(photos[place]!.id)}
+      openId={openId}
+      onShow={onShow}
       onClose={onClose}
-      label={photo?.filename ?? ""}
       tileAttribute={PHOTO_TILE_ATTRIBUTE}
       strip
-      more={more}
+      actions={actions}
       lead={
-        <>
-          <Face
-            name={sender.name}
-            src={sender.src}
-            tint={sender.tint}
-            size="large"
-          />
-          <div className="fr:min-w-0 fr:flex-1">
-            <div className="fr:truncate fr:text-body fr:font-semibold">
-              {sender.name}
-            </div>
-            <HoverWord word={formatTimestampFull(sentAt) ?? undefined} verbatim>
-              <time
-                dateTime={sentAt}
-                className="fr:block fr:truncate fr:text-meta fr:text-text-muted"
-              >
-                {formatDayTime(sentAt)}
-              </time>
-            </HoverWord>
-          </div>
-        </>
+        <Face
+          name={sender.name}
+          src={sender.src}
+          tint={sender.tint}
+          size="large"
+        />
       }
-      actions={
-        photo ? (
-          <>
-            {isPlayableVideo(photo.content_type) ? null : (
-              <CopyImageButton url={photo.download_url} />
-            )}
-            <IconLink
-              symbol="download"
-              label={PHOTOS_COPY.download}
-              href={photo.download_url}
-              download={photo.filename}
-            />
-          </>
-        ) : null
+      title={sender.name}
+      meta={
+        <HoverWord word={formatTimestampFull(sentAt) ?? undefined} verbatim>
+          <time dateTime={sentAt}>{formatDayTime(sentAt)}</time>
+        </HoverWord>
       }
     />
   );

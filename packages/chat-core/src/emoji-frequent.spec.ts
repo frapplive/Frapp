@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  emojiRanking,
   FREQUENT_EMOJI_HALF_LIFE_DAYS,
   FREQUENT_EMOJI_LIMIT,
   parseFrequentEmoji,
@@ -125,5 +126,19 @@ describe("stored frequent emoji", () => {
     expect(parseFrequentEmoji(null)).toBeNull();
     expect(parseFrequentEmoji("{")).toBeNull();
     expect(parseFrequentEmoji('{"a":1}')).toBeNull();
+  });
+});
+
+describe("emojiRanking", () => {
+  it("hands back the same lists while what they hold is the same", () => {
+    const ranking = emojiRanking(2);
+    const uses = used([PARTY, NOW], [PARTY, NOW], [FIRE, NOW]);
+    expect(ranking.frequent(uses)).toBe(ranking.frequent(uses));
+    const quick = ranking.quick(uses);
+    expect(quick).toEqual([PARTY, FIRE]);
+    // Read afresh from storage: new uses, the same two emoji.
+    expect(ranking.quick([...uses])).toBe(quick);
+    const more = used([HEART, NOW], [HEART, NOW], [PARTY, NOW]);
+    expect(ranking.quick(more)).toEqual([HEART, PARTY]);
   });
 });

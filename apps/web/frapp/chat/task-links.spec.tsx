@@ -28,7 +28,7 @@ import {
 import { loadDraft } from "@/lib/chat/offline-queue";
 import { useChannelDraft } from "@/lib/chat/use-channel-draft";
 import { Composer } from "./composer";
-import type { ComposerMentions } from "./mention-list";
+import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 import { MessageBody } from "./message-body";
 import { OnBackground } from "@repo/ui/web/message-words";
 
@@ -57,6 +57,16 @@ const state = vi.hoisted(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: false, provider: "" }),
+  useRecordMention: ({ id }: { id: string }) => ({ data: state.resolved[id] }),
+  useTaskMention: () => ({ data: state.mention }),
+  useNowDate: () => state.now,
+  useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
+  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
   useRecordMentionsOn: () => ({
     tasks: state.tasksOn,
     events: state.eventsOn,
@@ -80,15 +90,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
           ),
     isLoading: false,
   }),
-  useRecordMention: ({ id }: { id: string }) => ({ data: state.resolved[id] }),
-  useTaskMention: () => ({ data: state.mention }),
-  useNowDate: () => state.now,
-  useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
-  useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
-}));
-// An edit's `+` links read as the label a pick writes (#6990).
-vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
   useRecordMentionLabelFor: () => state.labelFor,
 }));
 // What went out, for the tasks it links (#7062).

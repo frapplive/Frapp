@@ -32,7 +32,7 @@ import { TABS, channelPath, memberPointsPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import type { BarMain } from "@repo/ui/phone/bar-main";
 import { Face } from "@repo/ui/phone/face";
-import { HeaderMenu } from "../ui/header-menu";
+import { HeaderMenu } from "@repo/ui/phone/header-menu";
 import { PaneButtons } from "../ui/pane-buttons";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Screen } from "../ui/screen";

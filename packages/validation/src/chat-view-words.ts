@@ -420,6 +420,8 @@ export const CHAT_PICKER_WORDS = {
   didntLoad: "The emoji didn't load",
   /** The heading over a search's matches. */
   searchResults: "Search results",
+  /** Their own emoji, Slack's and WhatsApp's first section. */
+  frequent: "Frequently used",
   /** The row of section symbols along the picker's foot. */
   sections: "Emoji sections",
   /** The hand beside the search, and the tones it opens. */

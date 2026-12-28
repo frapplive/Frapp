@@ -31,7 +31,7 @@ const ui = (part: Parameters<typeof look>[0], picks?: Picks) =>
 
 /** What a row wears, for a list that floats like a menu but isn't one. */
 export function menuRow(
-  said: Pick<MenuRowSaid, "danger" | "disabled"> = {},
+  said: Pick<RowSaid, "danger" | "disabled" | "quiet"> = {},
 ): Pick<PressableProps, "testID" | "style"> {
   const { row, live } = menuRowPicks(said);
   return {
@@ -70,13 +70,15 @@ export const OptionBody = (said: OptionSaid & { reads?: boolean }) => (
 );
 
 function Body({ reads = false, ...said }: RowSaid & { reads?: boolean }) {
-  const { icon, mark, label, detail, hint, unread, count } = said;
+  const { icon, mark, label, wordmark, detail, hint, after, unread, count } =
+    said;
   const picks = menuRowPicks(said);
   const { color: ink } = colorsOf(ui("row", picks.row));
   const symbol = ui("symbol", picks.symbol);
   const words = ui("label", picks.label);
   const many = ui("count", { ask: said.countTone });
   const end = ui("end");
+  const late = ui("late");
   return (
     <>
       {said.lead}
@@ -92,7 +94,7 @@ function Body({ reads = false, ...said }: RowSaid & { reads?: boolean }) {
           style={[words.style, { color: ink }]}
           numberOfLines={2}
         >
-          {emojiText(label, "bodyLarge")}
+          {wordmark ?? emojiText(label, "bodyLarge")}
         </Text>
         {detail ? (
           <Text {...ui("detail")} numberOfLines={reads ? undefined : 1}>
@@ -106,6 +108,16 @@ function Body({ reads = false, ...said }: RowSaid & { reads?: boolean }) {
         </Text>
       )}
       {hint ? <Text {...ui("hint")}>{hint}</Text> : null}
+      {said.late ? (
+        <View {...late}>
+          <Symbol name="problem" size="small" tint={colorsOf(late).color} />
+        </View>
+      ) : null}
+      {after ? (
+        <Text {...ui("after")} numberOfLines={1}>
+          {after}
+        </Text>
+      ) : null}
       {unread ? <UnreadDot /> : null}
       {menuRowEnds(said).map((name) =>
         name === "check" ? (
@@ -201,43 +213,61 @@ export function MenuTile({
  * A list that scrolls when there is more in it than room. It is cut through
  * the middle of a row then, since one that ended between two would look whole
  * and hide that there is more, Delete most often. A picker's list beside its
- * pill scrolls the same way.
+ * pill scrolls the same way, and so does a list whose rows change as they are
+ * typed for, which keeps the keyboard up wherever it is touched (`typing`).
  */
-export function MenuRowList({ children }: { children: readonly ReactNode[] }) {
+export function MenuRowList({
+  typing = false,
+  children,
+}: {
+  typing?: boolean;
+  children: readonly ReactNode[];
+}) {
   const [cut, setCut] = useState<number | null>(null);
-  const seen = useRef({ room: 0, all: 0, middles: new Map<number, number>() });
+  const seen = useRef({ room: 0, all: 0, heights: [] as number[] });
   const settle = () => {
-    const { room, all, middles } = seen.current;
+    const { room, all, heights } = seen.current;
     if (room === 0 || all <= room + 1) return;
     // Still inside what it was cut to: that is its own cut, not less room.
     if (cut !== null && room >= cut - 1) return;
-    const inside = [...middles.values()].filter((middle) => middle <= room);
+    // Each row stands on the one before, so its middle is told by heights.
+    let top = 0;
+    const inside: number[] = [];
+    for (const height of heights.slice(0, children.length)) {
+      const middle = top + height / 2;
+      if (height >= size.controlLarge && middle <= room) inside.push(middle);
+      top += height;
+    }
     if (inside.length > 1) setCut(Math.max(...inside));
   };
+  // Other rows are measured in all the room there is, then cut again.
+  const again = () => (cut === null ? settle() : setCut(null));
   return (
     <ScrollView
       style={[styles.scroll, cut !== null && { maxHeight: cut }]}
       bounces={false}
       indicatorStyle={scrollbar.indicatorOnPhone}
-      keyboardShouldPersistTaps="handled"
+      keyboardShouldPersistTaps={typing ? "always" : "handled"}
       testID="menu-rows"
       onLayout={(event: LayoutChangeEvent) => {
         seen.current.room = event.nativeEvent.layout.height;
         settle();
       }}
       onContentSizeChange={(_width: number, height: number) => {
+        if (height === seen.current.all) return;
         seen.current.all = height;
-        settle();
+        again();
       }}
     >
       {children.map((child, index) => (
         <View
           key={index}
           onLayout={(event: LayoutChangeEvent) => {
-            const { y, height } = event.nativeEvent.layout;
-            if (height < size.controlLarge) return;
-            seen.current.middles.set(index, y + height / 2);
-            settle();
+            const { height } = event.nativeEvent.layout;
+            const { heights } = seen.current;
+            if (height === heights[index]) return;
+            heights[index] = height;
+            again();
           }}
         >
           {child}

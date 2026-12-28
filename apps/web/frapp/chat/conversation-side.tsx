@@ -86,16 +86,6 @@ export function ConversationSide({
     () => new Map(chat.messages.map((message) => [message.id, message])),
     [chat.messages],
   );
-  // The pinned messages the conversation holds: the pinned list is read
-  // again when someone pins or unpins while it is open.
-  const loadedPins = useMemo(
-    () =>
-      chat.messages
-        .filter((message) => message.is_pinned && !message.is_deleted)
-        .map((message) => message.id)
-        .join(","),
-    [chat.messages],
-  );
   const openHit = (hit: SearchHit) => {
     if (hit.channelId === channelId) onGo(hit.messageId);
     // Another conversation: its own address, with the message to go to. A
@@ -141,7 +131,6 @@ export function ConversationSide({
   ) : side.kind === "pinned" ? (
     <PinnedPane
       channelId={channelId}
-      loadedPins={loadedPins}
       canManage={canManage}
       isAuditLog={isAuditLog}
       onGo={onGo}

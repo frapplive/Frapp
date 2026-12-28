@@ -147,6 +147,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
 });
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useChannelMembers: () => ({ data: undefined }),
   // Imported authors' own pictures (#1231): none here.
   useAuthorAvatars: () => ({ data: undefined }),
   useChannels: () => ({
@@ -226,31 +227,7 @@ vi.mock("@repo/hooks", async () => {
       id: gif.id,
       provider,
     }),
-    useGifSearch: () => ({
-      results: [
-        {
-          id: "g1",
-          title: "Wave",
-          preview: { url: "https://gifs.test/g1.webp", width: 1, height: 1 },
-        },
-      ],
-      isLoading: false,
-      isSearching: false,
-      isError: false,
-      hasNextPage: false,
-      isFetchingNextPage: false,
-      isFetchNextPageError: false,
-      fetchNextPage: vi.fn(),
-      refetch: vi.fn(),
-    }),
-    useGifFavorites: () => ({
-      favorites: [],
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-      isStarred: () => false,
-    }),
-    useToggleGifFavorite: () => ({ mutate: vi.fn() }),
+    useGifFavorites: () => ({ isStarred: () => false }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -261,20 +238,8 @@ vi.mock("@repo/hooks", async () => {
     FrappClientProvider,
     useRosterCatchUp: members.useRosterCatchUp,
     useMemberDisplayNames: members.useMemberDisplayNames,
-    useMentionPickerSources: () => ({
-      members: state.pickerMembers,
-      roles: [],
-      spacedNames: [],
-    }),
     useChannelMembers: () => ({ data: undefined }),
     useConversationReaders: () => state.readers,
-    useRecordMentionsOn: () => ({
-      tasks: false,
-      events: false,
-      documents: false,
-      any: false,
-    }),
-    useRecordMentionOptions: () => ({ options: [], isLoading: false }),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useAutoplayGifs: () => true,
     // A reply's photos read like a channel row's (#7570). The same array
@@ -286,8 +251,53 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 // An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/use-mention-picker-sources", () => ({
+  useMentionPickerSources: () => ({
+    members: state.pickerMembers,
+    roles: [],
+    spacedNames: [],
+  }),
+}));
+// The GIF picker reads these from their own files.
+vi.mock("@repo/hooks/autoplay-gifs", () => ({ useAutoplayGifs: () => true }));
+vi.mock("@repo/hooks/use-gifs", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useGifSearch: () => ({
+    results: [
+      {
+        id: "g1",
+        title: "Wave",
+        preview: { url: "https://gifs.test/g1.webp", width: 1, height: 1 },
+      },
+    ],
+    isLoading: false,
+    isSearching: false,
+    isError: false,
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    isFetchNextPageError: false,
+    fetchNextPage: vi.fn(),
+    refetch: vi.fn(),
+  }),
+  useGifFavorites: () => ({
+    favorites: [],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+    isStarred: () => false,
+  }),
+  useToggleGifFavorite: () => ({ mutate: vi.fn() }),
+}));
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
 }));
 // What went out, for the tasks it links (#7062).
@@ -379,8 +389,9 @@ import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { AskCardForms } from "@/frapp/ask/ask-card-forms";
 import { JumpLine } from "@/frapp/chat/jump-line";
 import { channelPath } from "@/frapp/shell/places";
-import { TopPlace } from "@/frapp/ui/top-name";
+import { TopPlace } from "@repo/ui/phone/top-name";
 import { FrappUi } from "@/frapp/ui/provider";
+import { suggestRow } from "@/test/suggest-rows";
 import { drawnText, screenText } from "@/test/screen-text";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
@@ -958,11 +969,7 @@ describe("a thread on the phone", () => {
     await draw();
     await act(async () => field().props.onFocus());
     await type("ride? @jo");
-    const row = tree!.root.find(
-      (node) =>
-        node.props.testID === "mention-row-member-u1" &&
-        (node.type as unknown) === "Pressable",
-    );
+    const row = suggestRow(tree!.root, "Jordan Ellis");
     await act(async () => row.props.onPress());
     // A picked @ is drawn as a chip: the field's words are its runs then.
     expect(drawnText(field())).toBe("ride? @Jordan Ellis ");

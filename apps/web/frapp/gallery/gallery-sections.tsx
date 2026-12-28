@@ -27,6 +27,7 @@ import { AuditLine } from "@repo/ui/web/audit-line";
 import { Bubble } from "@repo/ui/web/bubble";
 import { Byline, LeadName } from "@repo/ui/web/byline";
 import { ChannelFact } from "@repo/ui/web/channel-fact";
+import { SuggestList } from "@repo/ui/web/suggest-list";
 import {
   MessageCode,
   MessageLink,
@@ -159,6 +160,9 @@ import {
 import { ChatChoice, ChatChoices } from "@repo/ui/web/chat-choice";
 import { ChatOffers } from "@repo/ui/web/chat-offer";
 import { ForwardedCard } from "@repo/ui/web/forwarded-card";
+import { PinnedMessage } from "@repo/ui/web/pinned-message";
+import { ScheduledCount } from "@repo/ui/web/scheduled-count";
+import { scheduledCountStates } from "@repo/ui/states/scheduled-count";
 import { TimeAnswers } from "@repo/ui/web/time-answers";
 import { chatChoiceStates } from "@repo/ui/states/chat-choice";
 import { chatOfferStates } from "@repo/ui/states/chat-offer";
@@ -168,6 +172,7 @@ import {
   cardTypeStates,
 } from "@repo/ui/states/chat-card";
 import { forwardedCardStates } from "@repo/ui/states/forwarded-card";
+import { pinnedMessageStates } from "@repo/ui/states/pinned-message";
 import { timeAnswersStates } from "@repo/ui/states/time-answers";
 import { ClassCard } from "@repo/ui/web/class-card";
 import { CodeCard } from "@repo/ui/web/code-card";
@@ -213,7 +218,7 @@ import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { Glass } from "../ui/glass";
 import { Symbol } from "@repo/ui/web/symbol";
-import { Viewer, ViewerClose } from "../ui/viewer";
+import { Viewer, ViewerClose } from "@repo/ui/web/viewer";
 import { IconButton, IconLink } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { floatPanelClass } from "@repo/ui/web/float";
@@ -222,6 +227,7 @@ import {
   MenuLine,
   menuRowClass,
   MenuRowBody,
+  OptionBody,
 } from "@repo/ui/web/menu-row";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
@@ -254,7 +260,26 @@ import {
 import { ProgressBar } from "@repo/ui/web/progress";
 import { lockedStates } from "@repo/ui/states/locked";
 import { rowStates } from "@repo/ui/states/row";
-import { menuRowStates } from "@repo/ui/states/menu-row";
+import { menuRowStates, optionStates } from "@repo/ui/states/menu-row";
+import { EMOJI_COLUMNS } from "@repo/chat-core/emoji";
+import { suggestListStates } from "@repo/ui/states/suggest-list";
+import {
+  EMOJI_SECTIONS,
+  emojiLineStates,
+  emojiSectionsStates,
+  skinToneStates,
+} from "@repo/ui/states/emoji-grid";
+import { gifGridStates } from "@repo/ui/states/gif-grid";
+import {
+  EmojiInHand,
+  EmojiLine,
+  EmojiSectionName,
+  EmojiSections,
+  NoEmoji,
+  SkinToneButton,
+  SkinTones,
+} from "@repo/ui/web/emoji-grid";
+import { GifGrid, GifPlaces } from "@repo/ui/web/gif-grid";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
 import { StatusSymbol, WordMark } from "@repo/ui/web/word-mark";
 import { StatusGlyph } from "@repo/ui/web/status";
@@ -596,6 +621,26 @@ function MessageCards() {
               Formal tickets are live.
             </p>
           </ForwardedCard>
+        </Sample>
+      ))}
+      {Object.entries(pinnedMessageStates).map(([state, { props, unpins }]) => (
+        <Sample key={state} stack label={state}>
+          <PinnedMessage
+            {...props}
+            sentAt="2026-11-22T19:02:00Z"
+            sentOn="Sunday, November 22, 2026 at 2:02 PM"
+            onGo={() => toast({ line: "Go to the message" })}
+            onUnpin={unpins ? () => toast({ line: "Unpinned" }) : undefined}
+          >
+            <p className="fr:m-0 fr:text-body fr:text-text">
+              Formal tickets are live.
+            </p>
+          </PinnedMessage>
+        </Sample>
+      ))}
+      {Object.entries(scheduledCountStates).map(([state, props]) => (
+        <Sample key={state} stack label={state}>
+          <ScheduledCount {...props} onOpen={noop} />
         </Sample>
       ))}
     </div>
@@ -2092,10 +2137,84 @@ function Menus() {
               <MenuRowBody {...props} />
             </div>
           ))}
+          {Object.entries(optionStates).map(([state, { props }]) => (
+            <div key={state} className={menuRowClass(props)}>
+              <OptionBody {...props} />
+            </div>
+          ))}
           <MenuLine />
           <div className={menuRowClass({ picked: true })}>
             <MenuRowBody icon="people" label="Ticked in a list" checked />
           </div>
+        </div>
+      </Sample>
+      {Object.entries(suggestListStates).map(([state, listed]) => (
+        <Sample key={state} label={`SuggestList, as you type: ${state}`}>
+          <div className="fr:relative fr:mb-photo-alone fr:w-popover">
+            <SuggestList
+              {...listed}
+              id={`suggest-${listed.rows[0]?.key}`}
+              lit={0}
+              onPick={noop}
+              below
+            />
+          </div>
+        </Sample>
+      ))}
+      <Sample label="EmojiGrid: the emoji picker's lines, tones and sections">
+        <div className="fr:w-popover fr:bg-float">
+          <EmojiSectionName>Smileys & emotion</EmojiSectionName>
+          <div role="listbox" aria-label="Emoji">
+            {Object.entries(emojiLineStates).map(([state, emojis], index) => (
+              <EmojiLine
+                key={state}
+                emojis={emojis}
+                columns={EMOJI_COLUMNS}
+                nameOf={(emoji) => emoji}
+                lit={index === 0 ? index : null}
+                idOf={(column) => `sample-emoji-${index}-${column}`}
+                onPoint={noop}
+                onPick={noop}
+              />
+            ))}
+          </div>
+          {Object.entries(skinToneStates).map(([state, { tone, open }]) => (
+            <div key={state}>
+              <SkinToneButton tone={tone} open={open} onPress={noop} />
+              {open ? <SkinTones tone={tone} onPick={noop} /> : null}
+            </div>
+          ))}
+          <EmojiInHand
+            emoji={emojiLineStates["a whole line"]?.[0]}
+            name="grinning face"
+          />
+          {Object.entries(emojiSectionsStates).map(([state, { at }]) => (
+            <EmojiSections
+              key={state}
+              sections={EMOJI_SECTIONS}
+              at={at}
+              onJump={noop}
+            />
+          ))}
+          <NoEmoji />
+        </div>
+      </Sample>
+      {Object.entries(gifGridStates).map(([state, { starred, ...grid }]) => (
+        <Sample key={state} label={`GifGrid: ${state}`}>
+          <div className="fr:w-popover fr:px-3">
+            <GifGrid
+              {...grid}
+              autoplay
+              isStarred={(id) => starred.includes(id)}
+              onStar={noop}
+              onPick={noop}
+            />
+          </div>
+        </Sample>
+      ))}
+      <Sample label="GifGrid: while they load">
+        <div className="fr:w-popover fr:px-3">
+          <GifPlaces />
         </div>
       </Sample>
       <Sample label="MoreMenu: the ... of a row or a header. Most used first, three groups at most, Delete red, last and confirmed.">
@@ -2140,7 +2259,7 @@ function Viewers() {
   const [open, setOpen] = useState(false);
   return (
     <Samples>
-      <Sample label="Viewer: one thing opened large over the whole window. Escape, the close or a press anywhere off it closes it; photos open in MediaViewer, built on it.">
+      <Sample label="Viewer: one thing opened large over the whole window. Escape, the close or a press anywhere off it closes it; photos open in PhotoViewer, built on it.">
         <Button
           label="Open a viewer"
           size="small"

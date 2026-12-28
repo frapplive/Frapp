@@ -2,8 +2,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
-import { canCopyImages, copyImage } from "./copy-image";
-import { CopyImageButton } from "./copy-image-button";
+import { canCopyImages, copyImage, useCopyImage } from "./copy-image";
+import { PhotoViewer } from "@repo/ui/web/photo-viewer";
 import { writeClipboard } from "@repo/ui/web/copy";
 
 /**
@@ -174,11 +174,26 @@ describe("a copy with something newer after it", () => {
 });
 
 describe("the viewers' Copy Image button", () => {
+  function Shown({ url }: { url: string | null }) {
+    const copy = useCopyImage(url);
+    return (
+      <PhotoViewer
+        photos={[{ id: "a", label: "Photo A", original: url }]}
+        openId="a"
+        onShow={vi.fn()}
+        onClose={vi.fn()}
+        title="Spring formal"
+        tileAttribute="data-tile"
+        actions={copy ? [copy] : []}
+      />
+    );
+  }
+
   it("is left out where the browser can't copy a picture", () => {
     vi.stubGlobal("ClipboardItem", undefined);
     expect(canCopyImages()).toBe(false);
-    render(<CopyImageButton url={LINK} />);
-    expect(screen.queryByRole("button")).toBeNull();
+    render(<Shown url={LINK} />);
+    expect(screen.queryByRole("button", { name: "Copy Image" })).toBeNull();
   });
 
   it("copies the photo shown once, greyed while it is on the way", async () => {
@@ -187,7 +202,7 @@ describe("the viewers' Copy Image button", () => {
     write.mockImplementationOnce(
       () => new Promise((done) => (land = () => done([]))),
     );
-    render(<CopyImageButton url={LINK} />);
+    render(<Shown url={LINK} />);
     const button = screen.getByRole("button", { name: "Copy Image" });
     await userEvent.click(button);
     await userEvent.click(button);
@@ -199,7 +214,7 @@ describe("the viewers' Copy Image button", () => {
   });
 
   it("waits for a photo whose link isn't read yet", async () => {
-    render(<CopyImageButton url={null} />);
+    render(<Shown url={null} />);
     await userEvent.click(screen.getByRole("button", { name: "Copy Image" }));
     expect(write).not.toHaveBeenCalled();
   });

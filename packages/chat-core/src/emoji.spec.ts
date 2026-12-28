@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { EMOJI_GROUPS } from "./emoji-data";
 import {
   canonicalEmoji,
+  EMOJI_COLUMNS,
   emojiKey,
   emojiLabel,
+  emojiLines,
   emojiPickerSections,
 } from "./emoji";
 import { RECENT_EMOJI_LIMIT, parseRecentEmoji } from "./emoji-recent";
@@ -98,6 +100,22 @@ describe("parseRecentEmoji", () => {
     expect(parseRecentEmoji("🔥 hello 🎉  42 🔥")).toEqual(["🔥", "🎉"]);
     expect(parseRecentEmoji(null)).toEqual([]);
     expect(parseRecentEmoji(7)).toEqual([]);
+  });
+});
+
+describe("emojiLines", () => {
+  it("lays each section out in its own lines, counting on through them", () => {
+    const sections = emojiPickerSections("", { frequent: ["🔥", "🎉"] });
+    const each = emojiLines(sections);
+    expect(each).toHaveLength(sections.length);
+    expect(each[0]).toMatchObject([{ start: 0, emojis: ["🔥", "🎉"] }]);
+    expect(each[1]![0]!.start).toBe(2);
+    expect(each[1]![1]!.start).toBe(2 + EMOJI_COLUMNS);
+    const lines = each.flat();
+    expect(lines.flatMap(({ emojis }) => emojis)).toEqual(
+      sections.flatMap(({ emojis }) => emojis),
+    );
+    expect(new Set(lines.map(({ key }) => key)).size).toBe(lines.length);
   });
 });
 
