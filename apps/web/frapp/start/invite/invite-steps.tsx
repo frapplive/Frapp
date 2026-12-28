@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { InviteCardWords, InviteFlow } from "@repo/hooks/use-invite-flow";
 import {
+  mintJoinUrl,
   openInAppUrl,
   START_WORDS,
   type NativePlatform,
@@ -10,6 +11,7 @@ import {
 import { appInstallUrl } from "@/lib/app-install";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
+import { copyText } from "@repo/ui/web/copy";
 import { Face } from "@repo/ui/web/face";
 import { LinkField } from "../find/asks";
 import { Stage, useAround } from "../stage";
@@ -97,7 +99,9 @@ export function DoorStep({
 
 /**
  * In a phone's browser the app is the way in (Paul, 2026-11-21): it opens on
- * this invite, and it can be got from here first.
+ * this invite, and it can be got from here first. An install keeps nothing of
+ * the link that led to it, so the way to the store copies the invite, and the
+ * app has a Paste button for it (#8844).
  */
 export function AppStep({
   flow,
@@ -112,6 +116,16 @@ export function AppStep({
   phone: NativePlatform;
   brand: boolean;
 }) {
+  // Nobody has to be signed in here, so the invite funnel records it.
+  const copy = () =>
+    void copyText(
+      mintJoinUrl(window.location.origin, token),
+      START_WORDS.inviteCopied,
+      "Invite link",
+      START_WORDS.inviteNotCopied,
+    ).then((copied) =>
+      flow.record({ step: copied ? "link-copied" : "link-copy-failed" }),
+    );
   return (
     <Stage
       step="app"
@@ -126,8 +140,14 @@ export function AppStep({
         href={openInAppUrl(phone, token)}
         variant="main"
         wide
+        // An Android phone without the app goes to the store from here too.
+        onClick={phone === "android" ? copy : undefined}
       />
-      <Later label={START_WORDS.getFrapp} href={appInstallUrl(phone)} />
+      <Later
+        label={START_WORDS.getFrapp}
+        href={appInstallUrl(phone)}
+        onClick={copy}
+      />
     </Stage>
   );
 }

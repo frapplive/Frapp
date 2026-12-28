@@ -561,5 +561,66 @@ describe("an invite on the web", () => {
       ).toHaveAttribute("href", "https://apps.apple.com/frapp");
       expect(ways.some(here)).toBe(false);
     });
+
+    const LINK = `${window.location.origin}/join?token=${TOKEN}`;
+    const follow = async (
+      phone: "ios" | "android",
+      name: string,
+      writeText = vi.fn(async () => undefined),
+    ) => {
+      state.phone = phone;
+      const user = userEvent.setup();
+      vi.spyOn(navigator.clipboard, "writeText").mockImplementation(writeText);
+      open();
+      const way = screen.getByRole("link", { name });
+      // jsdom has nowhere to go.
+      way.addEventListener("click", (event) => event.preventDefault());
+      // Inside the press itself, or Safari refuses it.
+      let inPress = 0;
+      window.addEventListener(
+        "click",
+        () => (inPress = writeText.mock.calls.length),
+        { once: true },
+      );
+      await user.click(way);
+      expect(inPress).toBe(writeText.mock.calls.length);
+      return writeText;
+    };
+
+    it.each([
+      ["ios", START_WORDS.getFrapp],
+      ["android", START_WORDS.getFrapp],
+      ["android", START_WORDS.openInFrapp],
+    ] as const)(
+      "copies the invite on the way to the store: %s, %s",
+      async (phone, name) => {
+        const copied = await follow(phone, name);
+        expect(copied).toHaveBeenCalledExactlyOnceWith(LINK);
+        expect(state.record).toHaveBeenCalledWith({ step: "link-copied" });
+        expect(state.toast).toHaveBeenCalledWith(
+          expect.objectContaining({ line: START_WORDS.inviteCopied }),
+        );
+      },
+    );
+
+    it("leaves the clipboard alone where the app is only opened", async () => {
+      const copied = await follow("ios", START_WORDS.openInFrapp);
+      expect(copied).not.toHaveBeenCalled();
+    });
+
+    it("says and records a copy the browser refused", async () => {
+      await follow(
+        "ios",
+        START_WORDS.getFrapp,
+        vi.fn(async () => {
+          throw new Error("NotAllowedError");
+        }),
+      );
+      expect(state.record).toHaveBeenCalledWith({ step: "link-copy-failed" });
+      expect(state.record).not.toHaveBeenCalledWith({ step: "link-copied" });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: START_WORDS.inviteNotCopied }),
+      );
+    });
   });
 });

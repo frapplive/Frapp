@@ -44,16 +44,23 @@ export async function writeClipboard(
  * Intelligence, a file's link in Resources.
  * `target` names the copy in the record; `failed` is the line when the
  * clipboard refuses.
+ * It answers whether the copy went through, for a caller that records it.
  */
 export function copyText(
   text: string,
   done: string,
   target: string,
   failed: string = MESSAGE_MENU_WORDS.copyFailed,
-): void {
-  void writeClipboard(text, target).then(
-    () => toast({ line: done, track: "copy: done" }),
-    () => errorToast({ line: failed, track: "copy: failed" }),
+): Promise<boolean> {
+  return writeClipboard(text, target).then(
+    () => {
+      toast({ line: done, track: "copy: done" });
+      return true;
+    },
+    () => {
+      errorToast({ line: failed, track: "copy: failed" });
+      return false;
+    },
   );
 }
 

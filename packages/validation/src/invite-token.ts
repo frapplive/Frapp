@@ -141,6 +141,45 @@ export function extractInviteToken(
   return null;
 }
 
+/** What the API mints (`randomUUID()`). */
+const MINTED = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Whether this is a join link of Frapp's own, in any environment. */
+function isOwnJoinLink(value: string): boolean {
+  try {
+    const { protocol, hostname, pathname } = new URL(urlCandidate(value) ?? "");
+    const ours =
+      protocol === "https:"
+        ? hostname.endsWith(OWN_SITE)
+        : protocol === "http:" && isLoopbackHostname(hostname);
+    return ours && pathname.replace(/\/$/, "") === "/join";
+  } catch {
+    return false;
+  }
+}
+const OWN_SITE = ".frapp.live";
+
+/**
+ * The invite in whatever was on the clipboard when someone pressed Paste, or
+ * null when it holds none.
+ *
+ * Stricter than `extractInviteToken`, which takes any long word for a token.
+ * Nobody looks at what a clipboard holds before they press, and what this
+ * answers is sent to the API, so a copied password, or another site's link,
+ * must never pass for an invite.
+ */
+export function pastedInviteToken(
+  text: string | null | undefined,
+): string | null {
+  // Word by word: a message has more after its link.
+  for (const word of (text ?? "").split(/\s+/)) {
+    const link = unwrapClipboardPart(word);
+    const token = isOwnJoinLink(link) ? tokenFromUrl(link) : null;
+    if (token && MINTED.test(token)) return token;
+  }
+  return null;
+}
+
 /**
  * Seed a join field from a URL query. Officers mint `?token=`; mobile and
  * older links also used `invite` and `code`. First non-empty key wins, same

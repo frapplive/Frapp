@@ -5,6 +5,7 @@ import {
   type ReactTestRenderer,
 } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BackHandler, Keyboard } from "react-native";
@@ -26,6 +27,7 @@ const state = vi.hoisted(() => ({
   signOut: vi.fn(async () => undefined),
   deleteAccount: vi.fn(async () => undefined),
   toast: vi.fn(),
+  clear: vi.fn(),
 }));
 
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
@@ -86,6 +88,7 @@ vi.mock("@/lib/test-lab", () => ({ isFirebaseTestLab: () => state.testLab }));
 vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+  clearFailure: state.clear,
 }));
 
 import {
@@ -188,6 +191,9 @@ const CYPHER = {
   short_name: "Cypher College",
 };
 const CRU_ROW = "Cyprus-Rhodes University, CRU";
+/** As the API mints one, which is all that Paste takes. */
+const INVITED = "00000000-0000-4000-8000-000000000001";
+const clipboard = vi.mocked(Clipboard.getStringAsync);
 const TOKEN = "Abc123Abc123Abc123Abc123Abc12345";
 
 /**
@@ -485,6 +491,52 @@ describe("finding your chapter on the phone", () => {
         `Join us: ${mintJoinUrl(PRODUCTION_APP_ORIGIN, TOKEN)} see you there`,
       );
       expect(router.push).toHaveBeenCalledWith(joinFlowPath(TOKEN));
+    });
+
+    it("opens from the clipboard with one tap on Paste, which is all that reads it", async () => {
+      const link = mintJoinUrl(PRODUCTION_APP_ORIGIN, INVITED);
+      clipboard.mockResolvedValue(link);
+      await draw();
+      expect(clipboard).not.toHaveBeenCalled();
+      await press(START_WORDS.paste);
+      expect(router.push).toHaveBeenCalledExactlyOnceWith(
+        joinFlowPath(INVITED),
+      );
+    });
+
+    it.each([
+      [START_WORDS.badLink, async (): Promise<string> => "hunter2-hunter2"],
+      [
+        START_WORDS.pasteFailed,
+        async (): Promise<string> => {
+          throw new Error("no clipboard");
+        },
+      ],
+    ])("says %j until the next try, and moves nothing", async (line, held) => {
+      clipboard.mockImplementation(held);
+      await draw();
+      await press(START_WORDS.paste);
+      expect(router.push).not.toHaveBeenCalled();
+      const said = state.toast.mock.lastCall![0] as { track: string };
+      expect(said).toMatchObject({ line });
+      expect(find(START_WORDS.haveLink)).not.toHaveLength(0);
+      state.clear.mockClear();
+      clipboard.mockResolvedValue(mintJoinUrl(PRODUCTION_APP_ORIGIN, INVITED));
+      await press(START_WORDS.paste);
+      expect(state.clear).toHaveBeenCalledWith(said.track);
+      expect(router.push).toHaveBeenCalledWith(joinFlowPath(INVITED));
+    });
+
+    it("has Paste beside the field too, which says itself what was wrong", async () => {
+      clipboard.mockResolvedValue("hunter2-hunter2");
+      await draw();
+      await press(START_WORDS.haveLink);
+      await press(START_WORDS.paste);
+      expect(words()).toContain(START_WORDS.badLink);
+      expect(state.toast).not.toHaveBeenCalled();
+      clipboard.mockResolvedValue(mintJoinUrl(PRODUCTION_APP_ORIGIN, INVITED));
+      await press(START_WORDS.paste);
+      expect(router.push).toHaveBeenCalledWith(joinFlowPath(INVITED));
     });
 
     it("refuses anything else under the field", async () => {

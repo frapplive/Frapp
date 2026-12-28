@@ -25,6 +25,7 @@ import {
   extractInviteToken,
   inviteJoinFailureReason,
   ONBOARDING_PROFILE_ANSWERED_EVENT,
+  pastedInviteToken,
   START_WORDS,
   type AnalyticsProperties,
 } from "@repo/validation";
@@ -468,17 +469,28 @@ export function useInviteFlow(input: InviteFlowApp) {
     typeLink,
     /** Under the field, until it is typed in again. */
     linkError: wrongLink ? START_WORDS.badLink : null,
-    openLink: () => {
-      const pasted = extractInviteToken(link);
-      setWrongLink(!pasted);
-      if (!pasted) return record({ step: "join-failed", reason: "wrong_link" });
-      if (pasted !== token) return app.current.go.toInvite(pasted);
+    openLink: () => void openOther(extractInviteToken(link)),
+    /** What the phone's Paste button read; false when it wasn't an invite. */
+    openPasted: (words: string | null) => openOther(pastedInviteToken(words)),
+    /** The clipboard couldn't be read. */
+    pasteFailed: () => record({ step: "join-failed", reason: "other" }),
+  };
+
+  function openOther(pasted: string | null): boolean {
+    setWrongLink(!pasted);
+    if (!pasted) {
+      record({ step: "join-failed", reason: "wrong_link" });
+      return false;
+    }
+    if (pasted !== token) app.current.go.toInvite(pasted);
+    else {
       // The same one again: what it says now is the answer.
       setPasting(false);
       typeLink("");
       void details.refetch();
-    },
-  };
+    }
+    return true;
+  }
 
   function typeLink(next: string) {
     setLink(next);

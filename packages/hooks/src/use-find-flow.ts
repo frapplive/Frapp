@@ -23,9 +23,11 @@ import {
   ERROR_CARD_WORDS,
   extractInviteToken,
   isApplePrivateRelay,
+  pastedInviteToken,
   resolveChapterMark,
   START_WORDS,
   type ClientAnalyticsApp,
+  type StartFailureReason,
 } from "@repo/validation";
 import { useWaitingCouncilInvites } from "./council-chapter-invites";
 import { errorCopy } from "./error-copy";
@@ -327,6 +329,27 @@ export function useFindFlow({
     setWrongLink(false);
   };
 
+  /** Into the invite, or why not: false when there was none. */
+  const openInvite = (
+    token: string | null,
+    way: "paste-link" | "paste-button",
+  ): boolean => {
+    setWrongLink(!token);
+    if (token) {
+      funnel.goBy(way);
+      go.toInvite(token);
+    } else linkFailed("wrong_link");
+    return token !== null;
+  };
+  const linkFailed = (reason: StartFailureReason): void => {
+    record({
+      step: "choose-way-in",
+      outcome: "failed",
+      reason,
+      has_chapter: hasChapter,
+    });
+  };
+
   const found = (choice: FoundingChoice) => {
     holdFoundingChoice(choice);
     go.toFounding();
@@ -461,26 +484,24 @@ export function useFindFlow({
     /** The chapter on Frapp that was picked. */
     theirs,
 
-    paste: () => move({ step: "paste" }),
+    paste: () => {
+      typeLink("");
+      move({ step: "paste" });
+    },
     link,
     typeLink,
     /** Under the field, until it is typed in again. */
     linkError: wrongLink ? START_WORDS.badLink : null,
-    openLink: () => {
-      const token = extractInviteToken(link);
-      setWrongLink(!token);
-      if (!token) {
-        record({
-          step: "choose-way-in",
-          outcome: "failed",
-          reason: "wrong_link",
-          has_chapter: hasChapter,
-        });
-        return;
-      }
-      funnel.goBy("paste-link");
-      go.toInvite(token);
-    },
+    openLink: () => void openInvite(extractInviteToken(link), "paste-link"),
+    /**
+     * What a Paste button read, the phone's: null for a clipboard with no
+     * words on it. The web copies the invite as someone leaves to get the app.
+     * False when there was no invite in it, for the app to say so.
+     */
+    openPasted: (words: string | null) =>
+      openInvite(pastedInviteToken(words), "paste-button"),
+    /** The clipboard couldn't be read. */
+    pasteFailed: () => linkFailed("other"),
 
     /** What is typed at a step that types one thing. */
     typedIn,
