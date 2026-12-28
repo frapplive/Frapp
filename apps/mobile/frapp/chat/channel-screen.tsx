@@ -14,7 +14,7 @@ import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
-import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
+import { channelClosedLine } from "@repo/chat-core/channel-closed";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { olderFillsIn } from "@repo/chat-core/history";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
@@ -81,7 +81,7 @@ import {
   MESSAGE_MENU_WORDS,
   NO_DRAFT_PICKS,
 } from "@repo/validation";
-import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
+import { selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { useKeepLastChannel } from "@/lib/chat/last-channel";
@@ -464,9 +464,7 @@ function Conversation({
 
   const capability = selectPostCapability(channel);
   const takesAnswers = capability.takesCardAnswers;
-  const refusal = capability.isAuditLog
-    ? AUDIT_LOG_COMPOSER_NOTE
-    : postRefusalHint(capability);
+  const refusal = capability.canPost ? null : channelClosedLine(channel);
   // Timed out or muted here (#8299): the composer gives way to a box that
   // says so, and posting, replying and reacting go with it, as on web. A DM
   // is never held.

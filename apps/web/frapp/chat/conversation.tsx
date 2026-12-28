@@ -4,7 +4,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
 import { useRouter } from "next/navigation";
-import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
+import { channelClosedLine } from "@repo/chat-core/channel-closed";
 import {
   reactionChipsComing,
   visibleReactions,
@@ -55,7 +55,6 @@ import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useWaitingForward } from "@repo/hooks/use-waiting-forward";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
-  ARCHIVED_CHANNEL_LINE,
   can,
   channelTakesCardAnswers,
   isDirectChannel,
@@ -233,13 +232,8 @@ export function Conversation({
   const hold = useComposerHold(channel);
   const held = openToRole ? hold : null;
   const canPost = openToRole && !held;
-  // What stands where the composer would, here and in a thread. Archived comes
-  // first, as on the phone: no role can post there.
-  const closedLine = channel.archived_at
-    ? ARCHIVED_CHANNEL_LINE
-    : isAuditLog
-      ? AUDIT_LOG_COMPOSER_NOTE
-      : COMPOSER_WORDS.readOnly;
+  // What stands where the composer would, here and in a thread.
+  const closedLine = channelClosedLine(channel);
   const canReply = channelAllowsReplies({
     can_post: canPost,
     is_read_only: channel.is_read_only,

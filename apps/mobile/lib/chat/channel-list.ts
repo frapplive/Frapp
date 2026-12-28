@@ -14,9 +14,7 @@
 
 import { channelDescription } from "@repo/hooks/channel-start";
 import {
-  ARCHIVED_CHANNEL_LINE,
   channelTakesCardAnswers,
-  COMPOSER_WORDS,
   isDirectChannel as isDirectChannelType,
 } from "@repo/validation";
 import { isRecord } from "@/lib/more/narrow";
@@ -215,16 +213,8 @@ export function isDirectChannel(channel: ChannelSummary): boolean {
 
 /** Whether the caller may post in a channel right now, and why not (#704). */
 export interface ChannelPostCapability {
-  isReadOnly: boolean;
   /** From `ChatChannel.can_post` — already folds in the read-only gate. */
   canPost: boolean;
-  /**
-   * The channel is archived (#348): a Group DM everyone else left. Nobody can
-   * post in one, President included. Web never sees one, because the channel
-   * list leaves archived channels out, but this screen reads its channel by id
-   * (`GET /v1/channels/{id}`), which still returns it to whoever can read it.
-   */
-  isArchived: boolean;
   /**
    * The chapter's audit log, `#chapter-audit` (#3909). Only Frapp posts
    * there, so the thread shows a line saying so in place of the composer.
@@ -241,24 +231,20 @@ export interface ChannelPostCapability {
 /**
  * Parses the single-channel payload the same defensive way `selectChannels`
  * parses the list — `GET /v1/channels/{id}` infers as `never` in the
- * generated SDK too. Defaults to `{ isReadOnly: false, canPost: true }` while
- * the row hasn't loaded yet, so the composer doesn't flash disabled during
- * the initial fetch; matches web's `canPost = true` default in
- * `composer.tsx`.
+ * generated SDK too. Defaults to `canPost: true` while the row hasn't loaded
+ * yet, so the composer doesn't flash disabled during the first read; matches
+ * web's `canPost = true` default in `composer.tsx`.
  */
 export function selectPostCapability(data: unknown): ChannelPostCapability {
   if (!isRecord(data)) {
     return {
-      isReadOnly: false,
       canPost: true,
-      isArchived: false,
       isAuditLog: false,
       takesCardAnswers: true,
     };
   }
   const isAuditLog = data.is_audit_log === true;
   return {
-    isReadOnly: data.is_read_only === true,
     // The server refuses every member post in the audit log; never offer one,
     // even from a row whose `can_post` is missing.
     canPost: isAuditLog
@@ -266,33 +252,12 @@ export function selectPostCapability(data: unknown): ChannelPostCapability {
       : typeof data.can_post === "boolean"
         ? data.can_post
         : true,
-    isArchived:
-      typeof data.archived_at === "string" && data.archived_at.length > 0,
     isAuditLog,
     takesCardAnswers: channelTakesCardAnswers({
       archived_at:
         typeof data.archived_at === "string" ? data.archived_at : null,
     }),
   };
-}
-
-/**
- * The composer's hint when the caller may not post here, or `null` when they
- * may.
- *
- * Archived comes first, as it does in `canAccessChannel`: it refuses every
- * post, so the read-only sentence doesn't explain it (#2199). Every other
- * refusal is a who-can-post list that leaves the caller out. Alumni have no
- * rule of their own since 2026-11-30: the channel's lists decide for them.
- */
-export function postRefusalHint(
-  capability: ChannelPostCapability,
-): string | null {
-  if (capability.canPost) return null;
-  if (capability.isArchived) {
-    return ARCHIVED_CHANNEL_LINE;
-  }
-  return COMPOSER_WORDS.readOnly;
 }
 
 /**

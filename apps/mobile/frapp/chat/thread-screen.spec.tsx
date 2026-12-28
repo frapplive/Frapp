@@ -365,6 +365,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
 }));
 
 import {
+  ARCHIVED_CHANNEL_LINE,
   CHAT_CARD_WORDS,
   CHAT_PICKER_WORDS,
   COMPOSER_WORDS,
@@ -1457,7 +1458,21 @@ describe("a thread on the phone", () => {
       },
     ];
     await draw();
-    expect(screenText(tree!)).toContain(COMPOSER_WORDS.readOnly);
+    expect(screenText(tree!)).toContain("Only Frapp posts here.");
+  });
+
+  it("says an archived conversation is archived, as the conversation does", async () => {
+    state.channels = [
+      {
+        id: "ch1",
+        name: "formal",
+        type: "GROUP_DM",
+        can_post: false,
+        archived_at: "2026-12-01T00:00:00Z",
+      },
+    ];
+    await draw();
+    expect(screenText(tree!)).toContain(ARCHIVED_CHANNEL_LINE);
   });
 
   it("says when a reaction didn't land", async () => {

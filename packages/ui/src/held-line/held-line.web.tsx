@@ -13,7 +13,15 @@ export function HeldLine(props: HeldLineProps) {
   return (
     <div role="status" aria-label={label} className={uiClass("row", { why })}>
       <Symbol name={symbol} size="small" className="fr:text-text-muted" />
-      <span className={uiClass("words", { why }, "fr:py-2")}>{words}</span>
+      <span
+        className={uiClass(
+          "words",
+          { why },
+          "fr:min-w-0 fr:py-2 fr:break-words",
+        )}
+      >
+        {words}
+      </span>
       {left ? (
         <span className={uiClass("left", {}, "fr:tabular-nums")}>{left}</span>
       ) : null}
