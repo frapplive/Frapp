@@ -1,7 +1,7 @@
 "use client";
 
 import type { useCouncilAnswer } from "@repo/hooks";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";

@@ -1,6 +1,5 @@
 import { FRAPP_CREST_PATH, FRAPP_CREST_VIEW_BOX } from "@repo/theme/crest";
 import { useId } from "react";
-import { asDrawn } from "../look/slot";
 import { webLook } from "../look/web";
 import type { CrestLook } from "./crest.look";
 import { CREST_LIGHT, type CrestProps } from "./crest.model";
@@ -11,7 +10,17 @@ const uiClass = webLook<CrestLook>("crest");
 export function Crest({ size, light }: CrestProps) {
   const id = useId();
   const { strength, gone } = CREST_LIGHT[size === "large" ? "large" : "line"];
-  const around = typeof light === "function" ? light : asDrawn;
+  const glow = (
+    <svg className={uiClass("fade")}>
+      <defs>
+        <radialGradient id={id}>
+          <stop offset={0} stopColor="currentColor" stopOpacity={strength} />
+          <stop offset={gone} stopColor="currentColor" stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${id})`} />
+    </svg>
+  );
   return (
     <span aria-hidden="true" className={uiClass("frame", { size })}>
       {light ? (
@@ -22,24 +31,12 @@ export function Crest({ size, light }: CrestProps) {
             "fr:pointer-events-none fr:text-house-gold",
           )}
         >
-          {around(
-            <svg className={uiClass("fade")}>
-              <defs>
-                <radialGradient id={id}>
-                  <stop
-                    offset={0}
-                    stopColor="currentColor"
-                    stopOpacity={strength}
-                  />
-                  <stop
-                    offset={gone}
-                    stopColor="currentColor"
-                    stopOpacity={0}
-                  />
-                </radialGradient>
-              </defs>
-              <rect width="100%" height="100%" fill={`url(#${id})`} />
-            </svg>,
+          {light === "breathing" ? (
+            <span className="fr:block fr:size-full fr:motion-safe:animate-crest">
+              {glow}
+            </span>
+          ) : (
+            glow
           )}
         </span>
       ) : null}

@@ -1,0 +1,57 @@
+/* GENERATED from warn-strip.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-warn-strip-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-warn-strip-frame {
+    flex-direction: row;
+    align-items: center;
+    column-gap: var(--fr-spacing-3);
+    row-gap: var(--fr-spacing-2);
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+    border-radius: var(--fr-radius-group);
+    border-width: 1px;
+    border-color: var(--fr-color-warn-edge);
+    background-color: var(--fr-color-warn-wash);
+  }
+  .ui-warn-strip-says {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-warn-strip-says {
+    flex: 1 1 0%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-warn-strip-symbol {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-warn-strip-symbol {
+    color: var(--fr-color-warn);
+  }
+  .ui-warn-strip-lead {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-warn-strip-lead {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex: 1 1 0%;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+}

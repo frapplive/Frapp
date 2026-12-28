@@ -1,13 +1,14 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useMemo } from "react";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
+import { linkPicture } from "@repo/house-scene/link-picture";
 import { START_WORDS } from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Field, TextArea } from "@repo/ui/phone/field";
+import { InviteCard } from "@repo/ui/phone/invite-card";
 import { Aside, Stage } from "../stage";
-import { Later, Says } from "../words";
-import { LinkPicture } from "./link-picture";
+import { Later } from "@repo/ui/phone/start-later";
+import { Says } from "../words";
 
 /**
  * Inviting the members: what the founder says, already written, the link as it
@@ -15,6 +16,11 @@ import { LinkPicture } from "./link-picture";
  */
 export function ShareStep({ flow }: { flow: FoundFlow }) {
   const { copied } = flow;
+  const { accent, letters } = flow.outside;
+  const house = useMemo(
+    () => linkPicture({ accent, letters }),
+    [accent, letters],
+  );
   return (
     <Stage
       step="share"
@@ -34,19 +40,15 @@ export function ShareStep({ flow }: { flow: FoundFlow }) {
         />
       </Field>
       <Aside>
-        <View style={styles.card}>
-          <View style={styles.picture}>
-            <LinkPicture house={flow.outside} />
-          </View>
-          <View style={styles.words}>
-            <Text style={styles.invited}>
-              {flow.from
-                ? START_WORDS.invited(flow.from, flow.name)
-                : START_WORDS.invitedBy(flow.name)}
-            </Text>
-            <Text style={styles.site}>{START_WORDS.site}</Text>
-          </View>
-        </View>
+        <InviteCard
+          house={house}
+          invited={
+            flow.from
+              ? START_WORDS.invited(flow.from, flow.name)
+              : START_WORDS.invitedBy(flow.name)
+          }
+          site={START_WORDS.site}
+        />
       </Aside>
       <Button
         wide
@@ -73,24 +75,3 @@ export function ShareStep({ flow }: { flow: FoundFlow }) {
     </Stage>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    flexDirection: "row",
-    overflow: "hidden",
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.raised,
-  },
-  picture: { width: size.linkPicture, minHeight: size.linkPicture },
-  words: {
-    flex: 1,
-    justifyContent: "center",
-    gap: space[0.5],
-    paddingVertical: space[2.5],
-    paddingHorizontal: space[3.5],
-  },
-  invited: { ...text("label", "semibold"), color: color.text },
-  site: { ...text("small"), color: color.textFaint },
-});

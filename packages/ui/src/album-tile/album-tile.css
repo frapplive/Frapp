@@ -1,0 +1,105 @@
+/* GENERATED from album-tile.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-album-tile-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-album-tile-frame {
+    justify-content: flex-end;
+    overflow: hidden;
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-album-tile-empty {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-album-tile-empty {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    bottom: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+    right: var(--fr-spacing-0);
+    align-items: center;
+    justify-content: center;
+    color: var(--fr-color-text-faint);
+  }
+  .ui-album-tile-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-album-tile-words {
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    padding-bottom: var(--fr-spacing-3_5);
+  }
+  .ui-album-tile-words:where(.ui-album-tile-words--by-touch) {
+    padding-left: var(--fr-spacing-screen-inset);
+    padding-right: var(--fr-spacing-screen-inset);
+    padding-bottom: var(--fr-spacing-3);
+  }
+  .ui-album-tile-name {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-album-tile-name {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-album-tile-title {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-album-tile-title {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text);
+  }
+  .ui-album-tile-title:where(.ui-album-tile-title--size-lead) {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+  }
+  .ui-album-tile-lock {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-album-tile-lock {
+    color: var(--fr-color-text-on-photo);
+  }
+  .ui-album-tile-count {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-album-tile-count {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-on-photo);
+  }
+}

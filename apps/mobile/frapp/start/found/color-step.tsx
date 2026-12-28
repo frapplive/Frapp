@@ -3,17 +3,15 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
-import { color, radius, size, space } from "@repo/theme/phone";
+import { radius, size } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { pressTag } from "@repo/ui/phone/press-name";
+import { Swatch } from "@repo/ui/phone/swatch";
 import { AwayProvider, useAway } from "../away";
 import { Stage } from "../stage";
-import { Later, Says } from "../words";
+import { Later } from "@repo/ui/phone/start-later";
+import { Says } from "../words";
 import type { HeldLogo } from "./held-logo";
-
-/** The ring round the picked color, and as much dark inside it. */
-const RING = space[0.5];
-const RINGED = size.controlSmall + RING + RING + RING + RING;
 
 /**
  * The chapter's color, up on its wall as it is picked, and its logo. While the
@@ -94,9 +92,7 @@ function Dot({
       onPress={onPick}
       style={styles.dot}
     >
-      <View style={[styles.ring, picked && styles.ringPicked]}>
-        <View style={[styles.paint, { backgroundColor: hex }]} />
-      </View>
+      <Swatch hex={hex} picked={picked} as="ringed" />
     </Pressable>
   );
 }
@@ -109,26 +105,6 @@ const styles = StyleSheet.create({
     height: size.touch,
     alignItems: "center",
     justifyContent: "center",
-  },
-  // As wide as eight of them leave it on the narrowest phone, so the ring
-  // never reaches the next one.
-  ring: {
-    width: "100%",
-    maxWidth: RINGED,
-    // The shape is worked out before the widest is, so the tallest is set too.
-    aspectRatio: 1,
-    maxHeight: RINGED,
-    padding: RING,
-    borderWidth: RING,
-    borderColor: color.clear,
-    borderRadius: radius.full,
-  },
-  ringPicked: { borderColor: color.text, backgroundColor: color.ground },
-  paint: {
-    flex: 1,
-    borderRadius: radius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.controlEdge,
   },
   logo: {
     width: size.icon,

@@ -11,6 +11,8 @@ import {
   type MenuRowLead,
   type MenuRowSaid,
   type MenuRowSteps,
+  type MenuRowTint,
+  type MenuRowWorn,
   type OptionSaid,
   type RowSaid,
 } from "./menu-row.model";
@@ -28,16 +30,12 @@ const ROW_CLASS = "fr:select-none";
  * keyboard's focus. One ticked in a list that stays open is `picked`.
  */
 export const menuRowClass = (
-  said: Pick<RowSaid, "danger" | "disabled" | "quiet"> & {
-    hovers?: boolean;
-    picked?: boolean;
-  } = {},
+  said: MenuRowWorn & { hovers?: boolean } = {},
   place = "",
 ) => {
   const { row, live } = menuRowPicks(said);
   const picks = {
     ...row,
-    picked: said.picked ? "row" : undefined,
     ...live,
     hover: said.hovers && !said.disabled ? "row" : undefined,
   } as const;
@@ -46,11 +44,9 @@ export const menuRowClass = (
   return uiClass("row", picks, `${ROW_CLASS} ${marked} ${cursor} ${place}`);
 };
 
-type Drawn = {
+type Drawn = MenuRowTint & {
   /** After its name, for a screen reader: that it is the one chosen. */
   spoken?: string;
-  /** Its name's own color: a person's, in their role's. */
-  tint?: string;
 };
 
 /** What is in a menu's row: its symbol, its words, and what is at its end. */

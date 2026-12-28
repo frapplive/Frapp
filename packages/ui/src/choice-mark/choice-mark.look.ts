@@ -9,6 +9,8 @@ export const choiceMarkLook = look({
   name: "choice-mark",
   variants: {
     shape: ["round", "square"],
+    /** Over a photo, whatever it is of: a white ring on a dark ground. */
+    on: ["photo"],
     state: ["checked", "late"],
     now: ["held"],
   },
@@ -27,6 +29,7 @@ export const choiceMarkLook = look({
           round: { borderRadius: "full" },
           square: { borderRadius: "mark" },
         },
+        on: { photo: { borderColor: "mainButton", backgroundColor: "scrim" } },
         state: {
           checked: { borderColor: "mainButton", backgroundColor: "mainButton" },
           late: { borderColor: "bad" },

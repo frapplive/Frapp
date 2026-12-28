@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { accent } from "@repo/theme/phone";
+import { withRepeat } from "react-native-reanimated";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, partsOnPhone, partsOnWeb } from "../../testing/parts";
+import { UiContext } from "../around/around.phone";
 import { crestLook } from "./crest.look";
 import { Crest as PhoneCrest } from "./crest.phone";
 import { crestStates } from "./crest.states";
@@ -15,16 +18,39 @@ describe.each(Object.entries(crestStates))("%s", (_, { props, draws }) => {
   });
 });
 
-it.each([
-  ["web", WebCrest],
-  ["the phone", PhoneCrest],
-])("lets a caller move its light, and never the crest, on %s", (_, Crest) => {
-  const moved: unknown[] = [];
-  draw(Crest, {
-    light: (drawn) => {
-      moved.push(drawn);
-      return drawn;
-    },
+const still = {
+  accent,
+  reduceTransparency: false,
+  reduceMotion: true,
+  screenReader: false,
+  webOrigin: "",
+};
+
+describe("its light", () => {
+  beforeEach(() => vi.mocked(withRepeat).mockClear());
+
+  it("breathes while it thinks, on both", () => {
+    const moves = (light: true | "breathing") =>
+      JSON.stringify(
+        draw(WebCrest, { light })
+          .findAllByType("span")
+          .map(({ props }) => props.className),
+      ).includes("fr:motion-safe:animate-crest");
+    expect(moves(true)).toBe(false);
+    expect(moves("breathing")).toBe(true);
+    draw(PhoneCrest, { light: true });
+    expect(withRepeat).not.toHaveBeenCalled();
+    draw(PhoneCrest, { light: "breathing" });
+    expect(withRepeat).toHaveBeenCalledOnce();
   });
-  expect(moved).toHaveLength(1);
+
+  it("holds still for someone who asked for less motion", () => {
+    const Still = () => (
+      <UiContext value={still}>
+        <PhoneCrest light="breathing" />
+      </UiContext>
+    );
+    expect(partsOnPhone(crestLook, draw(Still, {}))).toContain("light");
+    expect(withRepeat).not.toHaveBeenCalled();
+  });
 });

@@ -17,7 +17,7 @@ import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Poster } from "../ui/poster";
 import { useTopName } from "@repo/ui/phone/way-back";
 import { CoverDrag } from "./cover-drag";
-import { AlbumImage } from "./photo-square";
+import { AlbumImage } from "./album-image";
 
 /** Faces of who added the photos, before "+32". */
 const FACES_SHOWN = 4;

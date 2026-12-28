@@ -1,0 +1,66 @@
+/* GENERATED from said-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-said-card-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-said-card-frame {
+    gap: var(--fr-spacing-1);
+    padding-block: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-said-card-frame:where(.ui-said-card-frame--holds-more) {
+    gap: var(--fr-spacing-2);
+  }
+  .ui-said-card-frame:where(.ui-said-card-frame--by-touch) {
+    gap: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-pane);
+    background-color: var(--fr-color-pane);
+  }
+  .ui-said-card-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-said-card-title {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-said-card-quote {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-said-card-quote {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text);
+  }
+  .ui-said-card-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-said-card-line {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

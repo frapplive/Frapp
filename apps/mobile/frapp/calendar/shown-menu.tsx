@@ -12,13 +12,10 @@ import {
   calendarKinds,
   calendarShown,
   type CalendarData,
-  type CalendarKind,
   type CalendarScope,
 } from "@repo/hooks";
-import { dot } from "@repo/theme/paper";
-import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
-import { Picture } from "@repo/ui/phone/drawing";
-import { selectionHaptic } from "@repo/ui/phone/haptics";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
+import { KindTile } from "@repo/ui/phone/kind-tile";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { PickerList, type PickerOption } from "@repo/ui/phone/picker";
 import { pressTag } from "@repo/ui/phone/press-name";
@@ -93,7 +90,14 @@ export function ShownMenu({
             </Text>
             <View style={styles.kinds}>
               {calendarKinds(data).map((kind) => (
-                <Kind key={kind.key} kind={kind} />
+                <KindTile
+                  key={kind.key}
+                  name={kind.name}
+                  picture={kind.picture}
+                  dot={kind.dot}
+                  on={kind.on}
+                  onPress={() => kind.show(!kind.on)}
+                />
               ))}
             </View>
           </View>
@@ -119,36 +123,6 @@ export function ShownMenu({
   );
 }
 
-function Kind({ kind }: { kind: CalendarKind }) {
-  return (
-    <Pressable
-      {...pressTag("Calendar kind")}
-      accessibilityRole="checkbox"
-      accessibilityLabel={kind.name}
-      accessibilityState={{ checked: kind.on }}
-      onPress={() => {
-        selectionHaptic();
-        kind.show(!kind.on);
-      }}
-      style={({ pressed }) => [styles.kind, pressed && styles.pressed]}
-    >
-      <View style={!kind.on && styles.off}>
-        <Picture name={kind.picture} style={styles.picture} />
-      </View>
-      <Text numberOfLines={2} style={[styles.name, !kind.on && styles.nameOff]}>
-        {kind.name}
-      </Text>
-      <View
-        style={[
-          styles.dot,
-          { borderColor: dot[kind.dot] },
-          kind.on && { backgroundColor: dot[kind.dot] },
-        ]}
-      />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
@@ -170,24 +144,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[3.5],
     paddingTop: space[1.5],
   },
-  // Four to a line: the longest of the types' own names has room for its word.
   kinds: { flexDirection: "row", flexWrap: "wrap", paddingVertical: space[1] },
-  kind: {
-    width: "25%",
-    alignItems: "center",
-    gap: space[1],
-    paddingVertical: space[1.5],
-    paddingHorizontal: space[0.5],
-  },
   pressed: { opacity: opacity.pressed },
-  off: { opacity: opacity.disabled },
-  picture: { width: size.faceLarge, height: size.faceLarge },
-  name: { ...text("small"), color: color.text, textAlign: "center" },
-  nameOff: { color: color.textMuted },
-  dot: {
-    width: size.dot,
-    height: size.dot,
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
 });

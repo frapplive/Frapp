@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   FIND_KINDS,
   type FindFlow,
@@ -8,8 +8,7 @@ import { CHAPTER_NAME_MAX_LENGTH, START_WORDS } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Field, SearchField, TextField } from "@repo/ui/phone/field";
-import { pressState, pressTag } from "@repo/ui/phone/press-name";
-import { touchReach } from "@repo/ui/phone/touch";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import type { Leaving } from "../leaving";
 import { Picks } from "../picks";
 import { Aside } from "../stage";
@@ -154,13 +153,11 @@ export function Kinds({ flow }: { flow: FindFlow }) {
   );
 }
 
-const REACH = touchReach(text("meta").lineHeight as number);
-
 /** "Try another sign-in": signs out, to the ways in. */
 export function AnotherSignIn({
   who,
   ask,
-  leaving: { busy: held, out },
+  leaving: { busy, out },
 }: {
   /** Whose account this is. */
   who: string | null;
@@ -174,21 +171,14 @@ export function AnotherSignIn({
         {who ? <Text style={styles.quiet}>{who}</Text> : null}
         <View style={styles.another}>
           {ask ? <Text style={styles.quiet}>{ask}</Text> : null}
-          <Pressable
-            {...pressTag(START_WORDS.otherSignIn, pressState(false, held))}
-            accessibilityRole="button"
-            accessibilityLabel={START_WORDS.otherSignIn}
-            accessibilityState={{ disabled: held }}
-            disabled={held}
-            hitSlop={REACH}
+          <LinkButton
+            tone="words"
+            underlined
+            size="meta"
+            label={START_WORDS.otherSignIn}
+            pending={busy}
             onPress={out}
-          >
-            {({ pressed }) => (
-              <Text style={[styles.link, pressed && styles.linkPressed]}>
-                {START_WORDS.otherSignIn}
-              </Text>
-            )}
-          </Pressable>
+          />
         </View>
       </View>
     </Aside>
@@ -206,10 +196,4 @@ const styles = StyleSheet.create({
     columnGap: space[1],
   },
   quiet: { ...text("meta"), color: color.textFaint, textAlign: "center" },
-  link: {
-    ...text("meta", "semibold"),
-    color: color.text,
-    textDecorationLine: "underline",
-  },
-  linkPressed: { color: color.textMuted },
 });

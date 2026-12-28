@@ -1,6 +1,6 @@
 import { accent, color, size, space } from "@repo/theme/phone";
 import { createElement, type ComponentType } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Dimensions, Pressable, StyleSheet, View } from "react-native";
 import { act } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -30,7 +30,12 @@ import { Button as WebButton, ButtonLink } from "./button.web";
 vi.mock("../haptics/haptics.phone", () => ({ commitHaptic: vi.fn() }));
 
 const presses = vi.fn();
-beforeEach(() => void vi.clearAllMocks());
+const textAt = (fontScale: number) =>
+  Dimensions.set({ window: { width: 393, height: 852, scale: 3, fontScale } });
+beforeEach(() => {
+  vi.clearAllMocks();
+  textAt(1);
+});
 
 type Sized = ButtonProps & { size?: "small" | "large" | "stage" | "answer" };
 
@@ -180,6 +185,23 @@ it("one whose thing is on keeps the chapter's color as it is used", () => {
   );
 });
 
+it("says whether what it folds open is open, with no arrow", () => {
+  const drawn = (unfolded?: boolean) =>
+    draw(PhoneButton, { label: "3 sources", unfolded, onPress: presses });
+  const said = (at: ReturnType<typeof drawn>) =>
+    at.findByType(Pressable).props.accessibilityState.expanded;
+  expect([undefined, false, true].map((at) => said(drawn(at)))).toEqual([
+    undefined,
+    false,
+    true,
+  ]);
+  const fill = (at: ReturnType<typeof drawn>) =>
+    styleOnPhone(buttonLook, at, "frame").backgroundColor;
+  expect(fill(drawn(false))).toBe(fill(drawn()));
+  expect(fill(drawn(true))).toBe(color.fillControlPressed);
+  expect(drawn(true).findAllByType(PhoneSymbol)).toEqual([]);
+});
+
 it("fills its column when it is wide, and shares the bar with another", () => {
   const props = { label: "Continue" };
   const isWide = (at: Sized) =>
@@ -296,4 +318,24 @@ it("is a link where it opens an address, drawn the same", () => {
   expect(link.props.className).toBe(
     web(props).findByType("button").props.className,
   );
+});
+
+it("grows with a larger system text size, everywhere but in the bar", () => {
+  const frame = (bar: "own" | null) =>
+    StyleSheet.flatten(
+      phone({ label: "Continue" }, {}, bar)
+        .findByType(Pressable)
+        .props.style({ pressed: false }),
+    );
+  const lines = (bar: "own" | null) =>
+    phone({ label: "Continue" }, {}, bar).findByProps({ children: "Continue" })
+      .props.numberOfLines;
+  expect(frame(null).height).toBe(size.controlLarge);
+  expect(lines(null)).toBe(1);
+  textAt(2);
+  expect(frame(null).height).toBe("auto");
+  expect(frame(null).minHeight).toBe(size.controlLarge);
+  expect(lines(null)).toBe(2);
+  expect(frame("own").height).toBe(size.barControl);
+  expect(lines("own")).toBe(1);
 });

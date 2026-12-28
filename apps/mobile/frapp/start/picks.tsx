@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { color, radius, size, space, text } from "@repo/theme/phone";
-import { pressTag } from "@repo/ui/phone/press-name";
+import { StyleSheet, View } from "react-native";
+import { space } from "@repo/theme/phone";
+import { Button } from "@repo/ui/phone/button";
 
 /** A few answers over the house, each a press: the one picked is in white. */
 export function Picks<T extends string>({
@@ -26,30 +26,16 @@ export function Picks<T extends string>({
       accessibilityLabel={label}
       style={[styles.picks, inForm && styles.inForm]}
     >
-      {options.map(({ value, label: words }) => {
-        const on = picked === value;
-        return (
-          <Pressable
-            key={value}
-            {...pressTag(track ?? words)}
-            accessibilityRole="button"
-            accessibilityLabel={words}
-            accessibilityState={{ selected: on }}
-            onPress={() => onPick(value)}
-            style={({ pressed }) => [
-              styles.pick,
-              inForm && styles.pickInForm,
-              (pressed || on) && styles.on,
-            ]}
-          >
-            {({ pressed }) => (
-              <Text style={[styles.words, (pressed || on) && styles.wordsOn]}>
-                {words}
-              </Text>
-            )}
-          </Pressable>
-        );
-      })}
+      {options.map(({ value, label: words }) => (
+        <Button
+          key={value}
+          variant={picked === value ? "main" : "quiet"}
+          picked={picked === value}
+          label={words}
+          track={track}
+          onPress={() => onPick(value)}
+        />
+      ))}
     </View>
   );
 }
@@ -62,17 +48,4 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   inForm: { justifyContent: "flex-start", gap: space[1.5] },
-  pick: {
-    minHeight: size.touch,
-    justifyContent: "center",
-    paddingHorizontal: space[4],
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: color.controlEdge,
-    backgroundColor: color.onHouseButton,
-  },
-  pickInForm: { paddingHorizontal: space[3] },
-  on: { borderColor: color.mainButton, backgroundColor: color.mainButton },
-  words: { ...text("label", "semibold"), color: color.text },
-  wordsOn: { color: color.onMainButton },
 });

@@ -1,0 +1,154 @@
+/* GENERATED from find-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-find-card-card {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-card {
+    flex-shrink: 1;
+    overflow: hidden;
+    border-radius: var(--fr-radius-bubble);
+    border-width: 1px;
+    border-color: var(--fr-color-line-strong);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-find-card-card:where(.ui-find-card-card--over-house) {
+    box-shadow: var(--fr-shadow-float);
+  }
+  .ui-find-card-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-row {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    min-height: var(--fr-spacing-composer);
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+  }
+  .ui-find-card-row:where(.ui-find-card-row--by-touch) {
+    min-height: var(--fr-spacing-row-large);
+  }
+  .ui-find-card-row:where(.ui-find-card-row--is-lit) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-find-card-row:where(.ui-find-card-row--line-ruled) {
+    border-top-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-find-card-row:where(.ui-find-card-row--end-button) {
+    padding-right: var(--fr-spacing-2);
+  }
+  @media (hover: hover) {
+    .ui-find-card-row:where(.ui-find-card-row--hover-row:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-find-card-row:where(.ui-find-card-row--press-row:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-find-card-row:where(.ui-find-card-row--press-touch:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-held);
+  }
+  .ui-find-card-words {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-words {
+    flex: 1 1 0%;
+  }
+  .ui-find-card-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-title {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-find-card-detail {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-detail {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-find-card-status {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-status {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-faint);
+  }
+  .ui-find-card-add {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-add {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex: 1 1 0%;
+    font-weight: var(--fr-font-weight-medium);
+    color: var(--fr-color-text);
+  }
+  .ui-find-card-symbol {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-symbol {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-find-card-pill {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-pill {
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-main-button);
+  }
+  .ui-find-card-pill-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-find-card-pill-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-on-main-button);
+  }
+}

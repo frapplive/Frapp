@@ -54,7 +54,8 @@ import {
 } from "./album-dialogs";
 import { AlbumGrid, type AlbumGridHandle } from "./album-grid";
 import { AlbumLock, AlbumPoster } from "./album-poster";
-import { albumPhotoSources, PhotoSquare } from "./photo-square";
+import { PhotoSquare } from "@repo/ui/phone/photo-square";
+import { AlbumImage, albumPhotoSources } from "./album-image";
 
 /** How many photos before the last one read a member can swipe to, the next are read. */
 const READ_AHEAD = 10;
@@ -414,7 +415,9 @@ function AlbumPage({
                     }
                     style={busyPhoto === photo.id && styles.busy}
                   >
-                    <PhotoSquare image={photo} cacheId={photo.id} />
+                    <PhotoSquare
+                      picture={<AlbumImage image={photo} cacheId={photo.id} />}
+                    />
                   </LongPress>
                 );
               }}

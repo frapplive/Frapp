@@ -3,24 +3,21 @@
 import { useState } from "react";
 import {
   useChatOnly,
-  DRIVE_STATE_MARK,
   DRIVE_STATUS_WORDS,
   driveFolderLine,
   driveShortfallNote,
   driveSyncState,
   useGoogleDriveStatus,
   useSyncGoogleDrive,
-  type DriveSyncState,
   useMyPermissions,
 } from "@repo/hooks";
 import { can } from "@repo/validation";
 import { failureLine } from "@repo/hooks/error-copy";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPagePath } from "@repo/hooks/settings-pages";
-import { Symbol } from "@repo/ui/web/symbol";
+import { DriveMark, DriveStateLine } from "@repo/ui/web/drive-mark";
 import { drivePanelPath } from "./resource-paths";
 import { Button, ButtonLink } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Popover } from "@repo/ui/web/popover";
 import { errorToast, toast } from "@repo/ui/web/toast";
@@ -46,63 +43,6 @@ const CHAPTER_CONFIG_PERMISSIONS = [
   "chapter-config:view",
   "chapter-config:manage",
 ] as const;
-
-const STATE_TONE_CLASSES: Record<DriveSyncState, string> = {
-  current: "fr:text-ok",
-  copying: "fr:text-warn",
-  lost: "fr:text-bad",
-};
-
-/** A length in the symbol's units, as a share of its side. */
-const ofSymbol = (units: number) =>
-  `${(units / DRIVE_STATE_MARK.symbolBox) * 100}%`;
-
-/**
- * Cuts the gap round the mark out of the triangle, so what is behind the
- * button shows through it: the pane, a hover's fill or a menu's surface.
- */
-const MARK_GAP = (() => {
-  const { center, radius, gap } = DRIVE_STATE_MARK;
-  const reach = ofSymbol(radius + gap);
-  return `radial-gradient(${reach} ${reach} at ${ofSymbol(center.x)} ${ofSymbol(center.y)}, transparent 97%, currentColor)`;
-})();
-
-/**
- * The triangle with its state's mark on the corner (`DRIVE_STATE_MARK`). It
- * holds the state's colour itself: on the button, the button's own won and
- * two of the three states drew grey.
- */
-function DriveMark({ state }: { state: DriveSyncState }) {
-  const { box, center, radius, strokeWidth, paths } = DRIVE_STATE_MARK;
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "fr:relative fr:grid fr:size-icon",
-        STATE_TONE_CLASSES[state],
-      )}
-    >
-      <span style={{ maskImage: MARK_GAP }}>
-        <Symbol name="drive" size="regular" />
-      </span>
-      <svg
-        viewBox={`0 0 ${box} ${box}`}
-        className="fr:absolute fr:top-0 fr:left-0"
-        style={{ width: ofSymbol(box), height: ofSymbol(box) }}
-      >
-        <circle cx={center.x} cy={center.y} r={radius} fill="currentColor" />
-        <path
-          d={paths[state]}
-          fill="none"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="fr:stroke-pane"
-        />
-      </svg>
-    </span>
-  );
-}
 
 /**
  * The Drive symbol in Resources' header (3C11, #7303; board R4Sync), for
@@ -151,14 +91,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
     >
       <div className="fr:flex fr:flex-col fr:gap-3">
         <div className="fr:flex fr:flex-col fr:gap-1">
-          <p
-            className={cn(
-              "fr:m-0 fr:text-label fr:font-semibold",
-              STATE_TONE_CLASSES[state],
-            )}
-          >
-            {DRIVE_STATUS_WORDS.states[state]}
-          </p>
+          <DriveStateLine state={state} />
           <p className="fr:m-0 fr:text-label">{connection.folder_name}</p>
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {state === "lost"

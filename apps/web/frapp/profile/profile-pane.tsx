@@ -26,7 +26,7 @@ import {
 } from "@repo/hooks/profile-records";
 import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
-import { Figures } from "@repo/ui/web/figures";
+import { FigureBars, Figures } from "@repo/ui/web/figures";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesDialog } from "../directory/member-roles";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
@@ -45,7 +45,7 @@ import { OwnNameCard } from "./own-name-card";
 import { usePhotoChange } from "./photo-change";
 import { PickRolesDialog } from "./pick-roles";
 import { PointsPage } from "./points-page";
-import { FigureBars, ProfileBars } from "./profile-bars";
+import { ProfileBars } from "./profile-bars";
 import { RolesDialog } from "./roles-dialog";
 import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";

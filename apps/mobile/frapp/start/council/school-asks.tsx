@@ -3,8 +3,8 @@ import { START_WORDS } from "@repo/validation";
 import { openMessageLink } from "@/lib/chat/open-link";
 import { Button } from "@repo/ui/phone/button";
 import { Field, TextField } from "@repo/ui/phone/field";
-import { Card, CardRow, Opens, RowWords } from "../find/over-panel";
-import { Later } from "../words";
+import { FindCard, FindRow, FindWords, Opens } from "@repo/ui/phone/find-card";
+import { Later } from "@repo/ui/phone/start-later";
 
 /** An address at the school, which finds it and is sent the code. */
 export function SchoolEmail({ flow }: { flow: CouncilFlow }) {
@@ -56,19 +56,19 @@ export function SchoolMissing() {
 /** Several schools it could be. A press is the answer, and goes on. */
 export function Campuses({ flow }: { flow: CouncilFlow }) {
   return (
-    <Card>
+    <FindCard>
       {flow.campuses.map(({ id, name }, index) => (
-        <CardRow
+        <FindRow
           key={id}
           track="start-council: pick a school"
           label={name}
           ruled={index > 0}
           onPress={() => flow.pickCampus(id)}
         >
-          <RowWords title={name} />
+          <FindWords title={name} />
           <Opens />
-        </CardRow>
+        </FindRow>
       ))}
-    </Card>
+    </FindCard>
   );
 }

@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { START_WORDS } from "@repo/validation";
 import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
@@ -12,8 +12,6 @@ import {
   text,
   useNarrowPhone,
 } from "@repo/theme/phone";
-import { pressState, pressTag } from "@repo/ui/phone/press-name";
-import { useSays } from "@repo/ui/phone/says";
 import { Aside } from "./stage";
 
 /**
@@ -85,58 +83,6 @@ export function Says({
 }
 
 /**
- * The quiet way on: words under the main button, never a second full button
- * (Paul, 2026-12-23: "Make the "later" options in onboarding a subtle option
- * below. Not another full button").
- */
-export function Later({
-  label,
-  onPress,
-  held = false,
-  track,
-  strong = false,
-  lead = null,
-}: {
-  label: string;
-  onPress: () => void;
-  /** It can't be done yet, and its words say when. */
-  held?: boolean;
-  /** Its recorded name, where the label is built at runtime. */
-  track?: string;
-  /** One of a pair with nothing over them (Find your chapter's). */
-  strong?: boolean;
-  /** Before its words: the logo they would change. */
-  lead?: ReactNode;
-}) {
-  return (
-    <Pressable
-      {...pressTag(track ?? label, pressState(held, false))}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: held }}
-      disabled={held}
-      onPress={onPress}
-      style={styles.later}
-    >
-      {({ pressed }) => (
-        <>
-          {lead}
-          <Text
-            style={[
-              styles.laterWords,
-              (strong || pressed) && styles.laterStrong,
-              held && styles.laterHeld,
-            ]}
-          >
-            {label}
-          </Text>
-        </>
-      )}
-    </Pressable>
-  );
-}
-
-/**
  * Two quiet ways on, side by side with a hairline between them, or one under
  * the other where the phone's text is too large for both.
  */
@@ -158,27 +104,6 @@ export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
     </Aside>
   );
 }
-
-/**
- * What was refused, under the code it is about, and said to a screen reader. A
- * labelled field says it in its label's place (`Field`'s `wrong`). Its line is
- * there before it says anything, so nothing moves as it comes and goes (#8311).
- */
-export function Refused({ children }: { children: string | null }) {
-  useSays(children);
-  return (
-    <Text
-      accessible={children !== null}
-      importantForAccessibility={children === null ? "no" : "auto"}
-      style={styles.refused}
-    >
-      {children ?? BLANK}
-    </Text>
-  );
-}
-
-/** Holds a line at whatever size the phone draws its text. */
-const BLANK = "\u00a0";
 
 /**
  * The Terms line, with the two documents a press away: a press on the button
@@ -232,27 +157,6 @@ const styles = StyleSheet.create({
   // Closer to the title it is about than one thing is to the next.
   under: { marginTop: -space[2.5] },
   line: { ...text("body"), color: color.textMuted, textAlign: "center" },
-  later: {
-    flexDirection: "row",
-    gap: space[2],
-    alignSelf: "center",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: size.touch,
-    maxWidth: "100%",
-    paddingHorizontal: space[4],
-    // Its touch is taller than its words, which sit close under the button.
-    marginTop: -space[1],
-    marginBottom: -space[1.5],
-  },
-  laterWords: {
-    ...text("label", "medium"),
-    flexShrink: 1,
-    color: color.textMuted,
-    textAlign: "center",
-  },
-  laterStrong: { color: color.text },
-  laterHeld: { color: color.textFaint, fontVariant: ["tabular-nums"] },
   pair: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -266,12 +170,6 @@ const styles = StyleSheet.create({
   },
   hairlineAway: { backgroundColor: color.clear },
   way: { maxWidth: "100%" },
-  refused: {
-    ...text("meta"),
-    marginVertical: -space[1],
-    color: color.bad,
-    textAlign: "center",
-  },
   terms: {
     ...text("small"),
     maxWidth: size.pickerList,

@@ -683,7 +683,11 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     // the row (Paul, 2026-12-15) and opens in place.
     expect(labelled("Source 1: #general")).toHaveLength(1);
     expect(source("Source 1: #general")).toBeUndefined();
+    const open = () =>
+      labelled("1 source")[0]!.props.accessibilityState.expanded;
+    expect(open()).toBe(false);
     await press("1 source");
+    expect(open()).toBe(true);
     expect(source("Source 1: #general")).toBeDefined();
     expect(labelled(ASK_COPY.copy_answer)).toHaveLength(1);
     expect(labelled(ASK_FEEDBACK_COPY.up)).toHaveLength(1);

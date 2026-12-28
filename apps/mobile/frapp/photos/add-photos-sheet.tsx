@@ -27,7 +27,7 @@ import {
   sendAlbumPhotos,
   takeAlbumPhoto,
 } from "@/lib/photos/add-photos";
-import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
 import {
   actionFailure,
   type ActionFailure,
@@ -40,8 +40,11 @@ import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { AudienceLine } from "./audience-line";
-import { gridRows, LocalSquare, PhotoSquare } from "./photo-square";
+import { AudienceLine } from "@repo/ui/phone/audience-line";
+import { ChoiceMark } from "@repo/ui/phone/choice-mark";
+import { PhotoImage } from "@repo/ui/phone/photo-image";
+import { PhotoSquare } from "@repo/ui/phone/photo-square";
+import { AlbumImage, gridRows } from "./album-image";
 
 const COLUMNS = 3;
 
@@ -385,7 +388,9 @@ export function AddPhotosSheet({
                       setPicked((held) => held.filter((_, i) => i !== cell.at))
                     }
                   >
-                    <LocalSquare uri={cell.image.uri} />
+                    <PhotoSquare
+                      picture={<LocalPhoto uri={cell.image.uri} />}
+                    />
                   </PickTile>
                 ) : (
                   <PickTile
@@ -399,8 +404,12 @@ export function AddPhotosSheet({
                     onPress={() => toggle(cell)}
                   >
                     <PhotoSquare
-                      image={cell.photo}
-                      cacheId={`chat:${cell.photo.attachment_id}`}
+                      picture={
+                        <AlbumImage
+                          image={cell.photo}
+                          cacheId={`chat:${cell.photo.attachment_id}`}
+                        />
+                      }
                     />
                   </PickTile>
                 ),
@@ -415,6 +424,16 @@ export function AddPhotosSheet({
     </Sheet>
   );
 }
+
+/** A photo picked to upload, drawn by its file until it is sent. */
+const LocalPhoto = ({ uri }: { uri: string }) => (
+  <PhotoImage
+    source={{ uri }}
+    recyclingKey={uri}
+    contentFit="cover"
+    style={StyleSheet.absoluteFill}
+  />
+);
 
 /**
  * A photo to pick: a tap puts it in or takes it out, and a picked one wears
@@ -448,13 +467,8 @@ function PickTile({
       ]}
     >
       {children}
-      <View
-        pointerEvents="none"
-        style={[styles.mark, picked ? styles.markOn : styles.markOff]}
-      >
-        {picked ? (
-          <Symbol name="check" size="small" tint={color.onMainButton} />
-        ) : null}
+      <View pointerEvents="none" style={styles.mark}>
+        <ChoiceMark shape="round" on="photo" checked={picked} />
       </View>
     </Pressable>
   );
@@ -479,20 +493,5 @@ const styles = StyleSheet.create({
   cell: { flex: 1, minWidth: 0 },
   off: { opacity: opacity.disabled },
   pressed: { opacity: opacity.pressed },
-  mark: {
-    position: "absolute",
-    top: space[1.5],
-    right: space[1.5],
-    width: size.icon,
-    height: size.icon,
-    borderRadius: radius.full,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  markOn: {
-    borderColor: color.mainButton,
-    backgroundColor: color.mainButton,
-  },
-  markOff: { borderColor: color.mainButton, backgroundColor: color.scrim },
+  mark: { position: "absolute", top: space[1.5], right: space[1.5] },
 });

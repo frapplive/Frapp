@@ -37,7 +37,8 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/phone/skeleton";
 import { tellAs } from "@repo/ui/phone/toast";
-import { StateSymbol, UpvoteButton, UpvoterFaces, WhoFace } from "./parts";
+import { UpvoteButton } from "@repo/ui/phone/upvote";
+import { StateSymbol, UpvoterFaces, WhoFace } from "./parts";
 import { SuggestionComposer } from "./suggestion-composer";
 import { SuggestionFormSheet } from "./suggestion-form-sheet";
 import { useSuggestionMenus } from "./use-suggestion-menus";
@@ -251,7 +252,11 @@ function Upvotes({
   const who = useSuggestionUpvoters(card);
   return (
     <View style={styles.upvotes}>
-      <UpvoteButton card={card} onUpvote={onUpvote} />
+      <UpvoteButton
+        count={card.upvotes}
+        yours={card.upvoted}
+        onPress={() => onUpvote(card)}
+      />
       <UpvoterFaces card={card} />
       {who ? <Text style={styles.upvoters}>{who}</Text> : null}
     </View>

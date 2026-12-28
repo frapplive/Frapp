@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { AskOpeningMode } from "@repo/hooks";
-import { askSuggestionSymbol } from "@repo/hooks/ask-symbols";
-import { ASK_STARTER, askGreeting, type AskSuggestion } from "@repo/validation";
-import { color, radius, space, text } from "@repo/theme/phone";
+import {
+  ASK_STARTER,
+  askGreeting,
+  type AskSuggestion as Suggestion,
+} from "@repo/validation";
+import { color, space, text } from "@repo/theme/phone";
+import { AskSuggestion } from "@repo/ui/phone/ask-suggestion";
 import { Crest } from "@repo/ui/phone/crest";
-import { pressTag } from "@repo/ui/phone/press-name";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { AskQuestionBubble } from "./ask-answer";
 
 /**
@@ -37,38 +39,23 @@ function AskGreeting({
   );
 }
 
-/** One of them, a line tall. */
-export const ASK_SUGGESTION = space[12];
-
 /** Things this member could ask right now, a row each: here and in the bar. */
 export function AskSuggestions({
   suggestions,
   onPick,
 }: {
-  suggestions: readonly AskSuggestion[];
-  onPick: (suggestion: AskSuggestion) => void;
+  suggestions: readonly Suggestion[];
+  onPick: (suggestion: Suggestion) => void;
 }) {
   if (suggestions.length === 0) return null;
   return (
     <View>
       {suggestions.map((suggestion) => (
-        <Pressable
+        <AskSuggestion
           key={suggestion.text}
-          {...pressTag("Ask suggestion")}
-          accessibilityRole="button"
-          accessibilityLabel={suggestion.text}
+          suggestion={suggestion}
           onPress={() => onPick(suggestion)}
-          style={({ pressed }) => [
-            styles.suggestion,
-            pressed && styles.suggestionPressed,
-          ]}
-        >
-          <Symbol
-            name={askSuggestionSymbol(suggestion)}
-            tint={color.houseGold}
-          />
-          <Text style={styles.suggestionWords}>{suggestion.text}</Text>
-        </Pressable>
+        />
       ))}
     </View>
   );
@@ -98,8 +85,8 @@ export function AskStart({
   /** The starter is on screen: the record may now say it was seen. */
   onStarterShown: () => void;
   canAct: boolean;
-  suggestions: readonly AskSuggestion[];
-  onPick: (suggestion: AskSuggestion) => void;
+  suggestions: readonly Suggestion[];
+  onPick: (suggestion: Suggestion) => void;
 }) {
   const starter = mode === "starter";
   useEffect(() => {
@@ -141,15 +128,4 @@ const styles = StyleSheet.create({
   },
   starter: { flexGrow: 1, gap: space[3], paddingTop: space[6] },
   answer: { ...text("answer"), color: color.text },
-  suggestion: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3.5],
-    minHeight: ASK_SUGGESTION,
-    paddingHorizontal: space[2],
-    paddingVertical: space[2.5],
-    borderRadius: radius.tile,
-  },
-  suggestionPressed: { backgroundColor: color.fillActive },
-  suggestionWords: { flex: 1, ...text("bodyLarge"), color: color.text },
 });

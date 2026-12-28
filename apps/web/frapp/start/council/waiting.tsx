@@ -4,7 +4,8 @@ import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Symbol } from "@repo/ui/web/symbol";
-import { Card, RowWords } from "../find/cards";
+import { FindWords } from "@repo/ui/web/find-card";
+import { Card } from "../find/cards";
 
 /** The council is there. Where its approval goes, and into it meanwhile. */
 export function Waiting({ flow }: { flow: CouncilFlow }) {
@@ -18,7 +19,7 @@ export function Waiting({ flow }: { flow: CouncilFlow }) {
               size="regular"
               className="fr:text-text-muted"
             />
-            <RowWords
+            <FindWords
               title={flow.approvalEmail}
               detail={START_WORDS.willEmail}
             />

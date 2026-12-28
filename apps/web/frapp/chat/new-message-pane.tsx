@@ -38,7 +38,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
 import { Composer } from "./composer";
-import { lit } from "./search-pane";
+import { LitWords } from "@repo/ui/web/lit";
 
 const OPTION_CLASSES = {
   rest: "fr:bg-transparent",
@@ -291,7 +291,7 @@ export function NewMessagePane({
                     <span className="fr:min-w-0 fr:flex-1">
                       <span className="fr:block fr:truncate fr:text-label">
                         {option.kind === "person" ? (
-                          lit(title, words, true)
+                          <LitWords text={title} words={words} tight />
                         ) : (
                           <EmojiText text={title} />
                         )}

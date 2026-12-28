@@ -13,7 +13,7 @@ import {
   WEB_ADDRESS_PARAMS,
   type SetupLineKey,
 } from "@repo/validation";
-import { cn } from "../ui/cn";
+import { DoneMark } from "@repo/ui/web/done-mark";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -22,7 +22,6 @@ import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { CHAT_PATH, newIntentPath, PAGE_PATHS, PLACE_PATHS } from "./pages";
 import { useHideSetupEntry } from "./setup-row";
 
@@ -115,7 +114,7 @@ function SetupLine({ row }: { row: SetupRow }) {
   return (
     <Row
       track={`Setup ${row.key}`}
-      lead={<LineMark done={row.done} />}
+      lead={<DoneMark done={row.done} />}
       emphasis={row.done ? "read" : "normal"}
       title={row.title}
       meta={row.meta}
@@ -127,23 +126,5 @@ function SetupLine({ row }: { row: SetupRow }) {
       trailing={<RowArrow />}
       href={OPENS[row.key]}
     />
-  );
-}
-
-/** An empty ring, or a green one with a tick. */
-function LineMark({ done }: { done: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-done={done || undefined}
-      className={cn(
-        "fr:flex fr:size-face-small fr:items-center fr:justify-center fr:rounded-full fr:border-2",
-        done ? "fr:border-ok fr:bg-ok" : "fr:border-control-mark",
-      )}
-    >
-      {done ? (
-        <Symbol name="check" size="small" className="fr:text-ground" />
-      ) : null}
-    </span>
   );
 }

@@ -29,7 +29,7 @@ import {
   useSchoolShares,
   useStopSharing,
 } from "@repo/hooks/use-council-school";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";

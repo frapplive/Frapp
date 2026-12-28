@@ -92,7 +92,7 @@ import {
   PHOTOS_COPY,
 } from "@repo/validation";
 import { AddPhotosSheet } from "@/frapp/photos/add-photos-sheet";
-import { AudienceLine } from "@/frapp/photos/audience-line";
+import { AudienceLine } from "@repo/ui/phone/audience-line";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { pressByLabel } from "@/test/press-by-label";
@@ -186,7 +186,12 @@ describe("Add photos on the phone", () => {
     await press("general");
     // The two uploads, then the channel's two photos.
     expect(checkboxes()).toHaveLength(4);
+    const ticks = (at: number) =>
+      checkboxes()[at]!.findAll((node) => node.props.name === "check").length;
+    expect(ticks(3)).toBe(0);
     await act(async () => checkboxes()[3]!.props.onPress());
+    expect(ticks(3)).toBeGreaterThan(0);
+    expect(ticks(2)).toBe(0);
     expect(commit().props.accessibilityLabel).toBe("Add 3 photos");
     await act(async () => commit().props.onPress());
     expect(h.send).toHaveBeenCalledWith(

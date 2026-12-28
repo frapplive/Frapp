@@ -5,7 +5,7 @@ import { thumbhashPlaceholderUrl } from "@/lib/chat/photo-preview";
 
 /**
  * How web draws an album's photos before and while they load
- * (`frapp/photos/photo-square.tsx`): the stored size when it gives the shape,
+ * (`frapp/photos/album-image.tsx`): the stored size when it gives the shape,
  * the ThumbHash blur behind the image until it paints, and the smaller preview
  * copy first, falling back to the original when the copy fails.
  */

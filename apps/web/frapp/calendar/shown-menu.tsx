@@ -6,13 +6,11 @@ import {
   calendarKinds,
   calendarShown,
   type CalendarData,
-  type CalendarKind,
   type CalendarScope,
 } from "@repo/hooks";
-import type { TicketColour } from "@repo/theme/paper";
-import { Picture } from "@repo/ui/web/drawing";
 import { cn } from "../ui/cn";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
+import { KindTile } from "@repo/ui/web/kind-tile";
 import { PickerList } from "@repo/ui/web/picker";
 import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
@@ -24,30 +22,6 @@ const SCOPES = [
   { value: "mine", label: CALENDAR_WORDS.mine },
   { value: "chapter", label: CALENDAR_WORDS.chapter },
 ] as const satisfies readonly { value: CalendarScope; label: string }[];
-
-/** A kind's dot, as on the days: its ring, and its fill while it shows. */
-const RING_CLASSES: Record<TicketColour, string> = {
-  plain: "fr:border-dot-plain",
-  amber: "fr:border-dot-amber",
-  coral: "fr:border-dot-coral",
-  sky: "fr:border-dot-sky",
-  pink: "fr:border-dot-pink",
-  sand: "fr:border-dot-sand",
-  lime: "fr:border-dot-lime",
-  teal: "fr:border-dot-teal",
-  green: "fr:border-dot-green",
-};
-const FILL_CLASSES: Record<TicketColour, string> = {
-  plain: "fr:bg-dot-plain",
-  amber: "fr:bg-dot-amber",
-  coral: "fr:bg-dot-coral",
-  sky: "fr:bg-dot-sky",
-  pink: "fr:bg-dot-pink",
-  sand: "fr:bg-dot-sand",
-  lime: "fr:bg-dot-lime",
-  teal: "fr:bg-dot-teal",
-  green: "fr:bg-dot-green",
-};
 
 const RULED_CLASS = "fr:border-0 fr:border-t fr:border-line";
 const ROW_CLASS =
@@ -110,7 +84,14 @@ export function ShownMenu({
         </h2>
         <div className="fr:grid fr:grid-cols-4">
           {calendarKinds(data).map((kind) => (
-            <Kind key={kind.key} kind={kind} />
+            <KindTile
+              key={kind.key}
+              name={kind.name}
+              picture={kind.picture}
+              dot={kind.dot}
+              on={kind.on}
+              onPress={() => kind.show(!kind.on)}
+            />
           ))}
         </div>
       </section>
@@ -134,37 +115,5 @@ export function ShownMenu({
         <RowArrow />
       </button>
     </Popover>
-  );
-}
-
-function Kind({ kind }: { kind: CalendarKind }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={kind.on}
-      aria-label={kind.name}
-      {...pressAttributes("Calendar kind")}
-      onClick={() => kind.show(!kind.on)}
-      className={cn(
-        "fr:flex fr:min-h-touch fr:min-w-0 fr:cursor-pointer fr:flex-col fr:items-center fr:gap-1 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-0.5 fr:py-2 fr:text-center fr:font-sans fr:text-small fr:hover:bg-fill-hover",
-        kind.on ? "fr:text-text" : "fr:text-text-muted",
-        FOCUS_INSIDE_CLASS,
-      )}
-    >
-      <Picture
-        name={kind.picture}
-        className={cn("fr:size-face-large", !kind.on && "fr:opacity-disabled")}
-      />
-      <span className="fr:line-clamp-2 fr:w-full">{kind.name}</span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "fr:mt-auto fr:size-dot fr:rounded-full fr:border",
-          RING_CLASSES[kind.dot],
-          kind.on && FILL_CLASSES[kind.dot],
-        )}
-      />
-    </button>
   );
 }

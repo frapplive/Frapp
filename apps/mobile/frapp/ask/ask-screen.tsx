@@ -85,7 +85,7 @@ import { AskLight } from "./ask-light";
 import { AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-sheet";
 import { askSourcePath } from "./source-path";
-import { FrappIntelligenceMark } from "./wordmark";
+import { IntelligenceMark } from "@repo/ui/phone/intelligence-mark";
 
 /** Where the phone remembers a member has seen the first-open starter. */
 const ASK_STARTER_STORE = askStarterStore({
@@ -131,7 +131,7 @@ export function AskScreen({ threadKey }: { threadKey: string | null }) {
         header={
           <TopName
             name={ASK_COPY.name}
-            mark={<FrappIntelligenceMark size="body" />}
+            mark={<IntelligenceMark />}
             entries={[]}
           />
         }
@@ -320,7 +320,7 @@ function AskThread({ threadKey }: { threadKey: string }) {
           header={
             <TopName
               name={ASK_COPY.name}
-              mark={<FrappIntelligenceMark size="body" />}
+              mark={<IntelligenceMark />}
               line={title === null ? null : { words: title }}
               entries={[
                 // A blank thread is already a new one.

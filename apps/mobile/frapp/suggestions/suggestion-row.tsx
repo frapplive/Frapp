@@ -8,7 +8,8 @@ import { color, space, text } from "@repo/theme/phone";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Row } from "@repo/ui/phone/row";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { FrappFace, StateSymbol, UpvoterFaces, UpvoteTile } from "./parts";
+import { UpvoteTile } from "@repo/ui/phone/upvote";
+import { FrappFace, StateSymbol, UpvoterFaces } from "./parts";
 
 /**
  * A suggestion in the board's list: its upvote, what it asks for, whose it
@@ -31,7 +32,13 @@ export function SuggestionRow({
   const chapters = card.upvote_chapters;
   return (
     <Row
-      leadControl={<UpvoteTile card={card} onUpvote={onUpvote} />}
+      leadControl={
+        <UpvoteTile
+          count={card.upvotes}
+          yours={card.upvoted}
+          onPress={() => onUpvote(card)}
+        />
+      }
       title={card.title}
       wrap
       meta={chapters === null ? who : `${who} · ${WORDS.chapters(chapters)}`}
@@ -74,7 +81,13 @@ export function SuggestionMatchRow({
 }) {
   return (
     <Row
-      leadControl={<UpvoteTile card={card} onUpvote={onUpvote} />}
+      leadControl={
+        <UpvoteTile
+          count={card.upvotes}
+          yours={card.upvoted}
+          onPress={() => onUpvote(card)}
+        />
+      }
       title={card.title}
       wrap
       meta={WORDS.comments(card.comments)}

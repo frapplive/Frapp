@@ -71,6 +71,7 @@ import { SHELL_PATHS, taskEditPath, taskPath } from "../shell/places";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "@repo/ui/phone/bar-asks";
+import { SaidCard } from "@repo/ui/phone/said-card";
 import { Popover, openBeside, type Box } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
@@ -298,20 +299,11 @@ function TaskScreenBody({
         <>
           <TaskOnTop page={page} more={more} tick={tick} />
           {page.sentBack ? (
-            <View
-              accessibilityLabel={TASK_PAGE_WORDS.sentBackToYou}
-              style={styles.card}
-            >
-              <Text style={styles.cardTitle}>
-                {TASK_PAGE_WORDS.sentBackToYou}
-              </Text>
-              {page.sentBack.reason ? (
-                <Text style={styles.quote}>“{page.sentBack.reason}”</Text>
-              ) : null}
-              {page.sentBack.meta ? (
-                <Text style={styles.meta}>{page.sentBack.meta}</Text>
-              ) : null}
-            </View>
+            <SaidCard
+              title={TASK_PAGE_WORDS.sentBackToYou}
+              quote={page.sentBack.reason}
+              meta={page.sentBack.meta}
+            />
           ) : null}
           {page.handedIn ? (
             <HandedIn
@@ -466,11 +458,7 @@ function HandedIn({
   const [viewing, setViewing] = useState<string | null>(null);
   const total = handedIn.photos.length;
   return (
-    <View accessibilityLabel={handedIn.line} style={styles.card}>
-      <Text style={styles.cardTitle}>{handedIn.line}</Text>
-      {handedIn.note ? (
-        <Text style={styles.quote}>“{handedIn.note}”</Text>
-      ) : null}
+    <SaidCard title={handedIn.line} quote={handedIn.note} holds="more">
       {handedIn.link?.opens ? (
         <View style={styles.linkLine}>
           <LinkButton
@@ -508,7 +496,7 @@ function HandedIn({
         onShow={setViewing}
         onClose={() => setViewing(null)}
       />
-    </View>
+    </SaidCard>
   );
 }
 
@@ -900,17 +888,6 @@ const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   meta: { ...text("meta"), color: color.textMuted },
-  card: {
-    marginHorizontal: size.screenInset,
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.pane,
-    padding: space[3],
-    gap: space[1],
-  },
-  cardTitle: { ...text("body", "semibold"), color: color.text },
-  quote: { ...text("label"), color: color.text },
   linkLine: { alignItems: "flex-start" },
   photos: {
     flexDirection: "row",

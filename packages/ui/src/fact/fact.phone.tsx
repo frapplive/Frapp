@@ -1,15 +1,18 @@
 import {
   type GestureResponderEvent,
   Pressable,
+  StyleSheet,
   Text,
   type TextStyle,
   View,
 } from "react-native";
-import { useNarrowPhone } from "@repo/theme/phone";
+import { size as sizes, useNarrowPhone } from "@repo/theme/phone";
+import { Group } from "../group/group.phone";
 import { HoverWord } from "../hover-word/hover-word.phone";
 import { phoneLook } from "../look/phone";
 import { pressTag } from "../press-name/press-name.phone";
 import { RowArrow } from "../row/row.phone";
+import { SkeletonWords } from "../skeleton/skeleton.phone";
 import { AboutMark } from "../word-mark/word-mark.phone";
 import { factLook } from "./fact.look";
 import {
@@ -122,3 +125,28 @@ export function FactRow({
     </Pressable>
   );
 }
+
+/** Facts on their way: a label beside its value. */
+export function FactBars({ rows = 3 }: { rows?: number }) {
+  const label = useNarrowPhone() ? styles.labelSmall : styles.label;
+  return (
+    <Group>
+      {Array.from({ length: rows }, (_, row) => (
+        <View key={row} {...ui("frame", { place: "box" })}>
+          <View style={label}>
+            <SkeletonWords size="label" width="long" />
+          </View>
+          <View style={styles.value}>
+            <SkeletonWords width="medium" />
+          </View>
+        </View>
+      ))}
+    </Group>
+  );
+}
+
+const styles = StyleSheet.create({
+  label: { width: sizes.factLabel },
+  labelSmall: { width: sizes.factLabelSmall },
+  value: { flex: 1 },
+});

@@ -5,7 +5,7 @@ import {
   COUNCIL_OFFICERS_WORDS as WORDS,
   MEMBER_CONTACT_COPY,
 } from "@repo/validation";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { size, space } from "@repo/theme/phone";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import type { MenuEntry } from "@repo/ui/phone/menu";

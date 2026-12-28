@@ -4,7 +4,8 @@ import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Card, CardRow, Opens, RowWords } from "../find/cards";
+import { FindRow, FindWords, Opens } from "@repo/ui/web/find-card";
+import { Card } from "../find/cards";
 import { StepForm } from "../sign-in-steps";
 import { Later } from "../words";
 
@@ -54,16 +55,16 @@ export function Campuses({ flow }: { flow: CouncilFlow }) {
   return (
     <Card>
       {flow.campuses.map(({ id, name }, index) => (
-        <CardRow
+        <FindRow
           key={id}
           track="start-council: pick a school"
           label={name}
           ruled={index > 0}
           onClick={() => flow.pickCampus(id)}
         >
-          <RowWords title={name} />
+          <FindWords title={name} />
           <Opens />
-        </CardRow>
+        </FindRow>
       ))}
     </Card>
   );

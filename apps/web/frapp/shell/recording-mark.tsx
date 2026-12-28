@@ -9,10 +9,10 @@ import {
   WEB_MEETING_RECORDER_COPY,
 } from "@repo/validation";
 import { useRecorderOnPage } from "@/frapp/recorder/recorder-on-page";
-import { LiveDot } from "../minutes/recorder-parts";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
+import { LiveDot } from "@repo/ui/web/live-dot";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import {
   NAV_ROW_BASE_CLASS,

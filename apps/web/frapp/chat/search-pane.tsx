@@ -1,21 +1,15 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
-import { formatDay, formatTimestampFull } from "@repo/formatting";
-import { litParts } from "@repo/hooks/lit-words";
 import { useConversationSearch } from "@repo/hooks/use-conversation-search";
 import type { SearchDatePreset } from "@repo/hooks/chat-search-filters";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { Chip } from "@repo/ui/web/chip";
-import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { cn } from "../ui/cn";
 import { DateField } from "@repo/ui/web/date-field";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { HoverWord } from "@repo/ui/web/hover-word";
+import { FoundMessage } from "@repo/ui/web/found-message";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "@repo/ui/web/picker";
@@ -154,54 +148,13 @@ export function SearchPane({
             <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:p-0">
               {search.hits.map((hit) => (
                 <li key={hit.id}>
-                  <button
-                    type="button"
+                  <FoundMessage
+                    hit={hit}
+                    words={search.words}
                     onClick={() =>
-                      onOpen({
-                        channelId: hit.channelId,
-                        messageId: hit.id,
-                      })
+                      onOpen({ channelId: hit.channelId, messageId: hit.id })
                     }
-                    className={cn(
-                      "fr:flex fr:w-full fr:cursor-pointer fr:items-start fr:gap-3 fr:rounded-control fr:border-0 fr:bg-transparent fr:px-2 fr:py-2 fr:text-left fr:text-text fr:hover:bg-fill-hover",
-                      FOCUS_CLASS,
-                    )}
-                  >
-                    <span className="fr:mt-0.5">
-                      <Face
-                        name={hit.author}
-                        src={hit.avatar}
-                        tint={hit.tint}
-                        size="medium"
-                      />
-                    </span>
-                    <span className="fr:min-w-0 fr:flex-1">
-                      <span className="fr:flex fr:items-baseline fr:gap-2">
-                        <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:font-semibold">
-                          <EmojiText text={hit.author} />
-                        </span>
-                        <HoverWord
-                          word={formatTimestampFull(hit.createdAt) ?? undefined}
-                          verbatim
-                        >
-                          <time
-                            dateTime={hit.createdAt}
-                            className="fr:shrink-0 fr:text-small fr:text-text-faint"
-                          >
-                            {formatDay(hit.createdAt)}
-                          </time>
-                        </HoverWord>
-                      </span>
-                      {hit.place ? (
-                        <span className="fr:block fr:truncate fr:text-small fr:text-text-faint">
-                          <EmojiText text={hit.place} />
-                        </span>
-                      ) : null}
-                      <span className="fr:line-clamp-3 fr:text-label fr:break-words fr:text-text-muted">
-                        {lit(hit.text, search.words)}
-                      </span>
-                    </span>
-                  </button>
+                  />
                 </li>
               ))}
             </ul>
@@ -209,40 +162,5 @@ export function SearchPane({
         )}
       </div>
     </Pane>
-  );
-}
-
-const MARK_TIGHT_CLASS =
-  "fr:rounded-mark fr:bg-accent-subtle-bg fr:text-accent-text";
-const MARK_CLASS = `${MARK_TIGHT_CLASS} fr:px-0.5`;
-
-/**
- * A text with each place a searched word appears lit (`litParts`), each
- * emoji in it drawn as Noto's.
- */
-export function lit(
-  text: string,
-  words: readonly string[],
-  /** Inside a name: the lit letters keep their place in the word. */
-  tight = false,
-): ReactNode {
-  if (words.length === 0) return <EmojiText text={text} />;
-  const markClass = tight ? MARK_TIGHT_CLASS : MARK_CLASS;
-  const drawn = (key: number, isLit: boolean, node: ReactNode) =>
-    isLit ? (
-      <mark key={key} className={markClass}>
-        {node}
-      </mark>
-    ) : (
-      <Fragment key={key}>{node}</Fragment>
-    );
-  return litParts(text, words).map((part, index) =>
-    part.kind === "emoji" ? (
-      drawn(index, part.lit, <Emoji emoji={part.emoji} />)
-    ) : (
-      <Fragment key={index}>
-        {part.runs.map((run, at) => drawn(at, run.lit, run.text))}
-      </Fragment>
-    ),
   );
 }

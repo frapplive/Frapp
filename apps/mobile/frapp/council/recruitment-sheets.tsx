@@ -10,10 +10,13 @@ import {
   useCouncilCompare,
   useCouncilSeasonForm,
 } from "@repo/hooks/use-council-recruitment";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { memberFace } from "@repo/hooks/member-face";
+import { RUSH_PROSPECT_WORDS } from "@repo/hooks/rush-prospect";
 import { CONTROL_WORDS, RECRUITMENT_TERM_MAX } from "@repo/validation";
-import { CompareTable } from "../recruitment/compare-table";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
+import { CompareTable } from "@repo/ui/phone/compare-table";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { DateField } from "@repo/ui/phone/date-field";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
@@ -124,6 +127,7 @@ export function CouncilCompareSheet({
   list: Pick<CouncilMasterList, "candidates" | "chapters">;
   onClose: () => void;
 }) {
+  const faces = useMemberDisplayNames();
   const compare = useCouncilCompare({
     pairs,
     list,
@@ -158,7 +162,12 @@ export function CouncilCompareSheet({
         </>
       }
     >
-      <CompareTable heads={compare.shown.heads} rows={compare.shown.rows} />
+      <CompareTable
+        heads={compare.shown.heads}
+        rows={compare.shown.rows}
+        words={RUSH_PROSPECT_WORDS}
+        faceOf={({ id, name }) => memberFace(faces, id, name)}
+      />
     </Sheet>
   );
 }

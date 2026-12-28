@@ -20,6 +20,7 @@ import {
   otherMemberId,
   previewNames,
   sidebarUnreadCounts,
+  unreadAnnouncement,
   useActiveChapterId,
   useChannelLatestMessages,
   useChannels,
@@ -63,20 +64,14 @@ import {
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { listsThread, ThreadRows } from "../shell/thread-rows";
-import { UnreadDot } from "@repo/ui/web/unread";
 import { useWindowForm } from "../shell/use-window-form";
 import { warmsAddress } from "../shell/warms-address";
-import { cn } from "../ui/cn";
+import { ConversationRow } from "@repo/ui/web/conversation-row";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { ContextMenu } from "@repo/ui/web/menu";
-import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "@repo/ui/web/field";
-import { Face } from "@repo/ui/web/face";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { ReadMark } from "@repo/ui/web/read-mark";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast } from "@repo/ui/web/toast";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -274,7 +269,8 @@ export function MessagesPage() {
     const other =
       channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
     const title = titleOf(channel);
-    const isUnread = !kept && (counts?.get(channel.id)?.unreadCount ?? 0) > 0;
+    const fresh = kept ? undefined : counts?.get(channel.id);
+    const unread = fresh?.unreadCount ? unreadAnnouncement(fresh, true) : null;
     const status = kept
       ? null
       : conversationReadStatus(latestById.get(channel.id), viewerId);
@@ -287,62 +283,22 @@ export function MessagesPage() {
       !writing &&
       open?.id === channel.id &&
       !listsThread(threads, openThreadId);
-    // Named here: the token lint reads a word inside `cn` as a class.
-    const look = current ? "current" : "rest";
-    const weight = isUnread ? "unread" : "read";
-    const button = (
-      <button
-        type="button"
-        aria-current={current ? "page" : undefined}
-        {...warmsAddress(chatAddress(channel.id, "direct"))}
-        onClick={onOpen}
-        className={cn(
-          "fr:flex fr:h-row-large fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text",
-          ROW_CLASSES[look],
-          FOCUS_CLASS,
-        )}
-      >
-        <Face
-          name={title}
-          src={other ? names.avatarFor(other) : null}
-          tint={other ? names.avatarTintFor(other) : null}
-          size="medium"
-        />
-        <span className="fr:min-w-0 fr:flex-1">
-          <span
-            className={cn(
-              "fr:block fr:truncate fr:text-label",
-              TITLE_CLASSES[weight],
-            )}
-          >
-            <EmojiText text={title} />
-          </span>
-          {kept ? null : (
-            <span
-              className={cn(
-                "fr:flex fr:items-center fr:gap-1.5 fr:text-meta",
-                LINE_CLASSES[weight],
-              )}
-            >
-              {status ? <ReadMark status={status} /> : null}
-              <span className="fr:truncate">
-                <EmojiText text={previewOf(channel)} />
-              </span>
-            </span>
-          )}
-        </span>
-        {isUnread ? <UnreadDot /> : null}
-      </button>
-    );
     return (
       <li key={channel.id}>
-        {folded ? (
-          button
-        ) : (
-          <ContextMenu entries={() => menus.entriesFor(channel)}>
-            {button}
-          </ContextMenu>
-        )}
+        <ConversationRow
+          title={title}
+          face={{
+            src: other ? names.avatarFor(other) : null,
+            tint: other ? names.avatarTintFor(other) : null,
+          }}
+          line={kept ? null : previewOf(channel)}
+          status={status}
+          unread={unread}
+          current={current}
+          menu={folded ? undefined : () => menus.entriesFor(channel)}
+          warm={warmsAddress(chatAddress(channel.id, "direct"))}
+          onClick={onOpen}
+        />
         <ThreadRows
           threads={threads}
           channelLabel={title}
@@ -478,18 +434,6 @@ export function MessagesPage() {
 const NEW_PARAM = ONE_SHOT_ADDRESS_PARAMS.new;
 
 const LIST_CLASS = "fr:m-0 fr:flex fr:list-none fr:flex-col fr:p-0";
-const ROW_CLASSES = {
-  current: "fr:bg-fill-active",
-  rest: "fr:bg-transparent fr:hover:bg-fill-hover",
-} as const;
-const TITLE_CLASSES = {
-  unread: "fr:font-semibold",
-  read: "fr:font-regular",
-} as const;
-const LINE_CLASSES = {
-  unread: "fr:text-text",
-  read: "fr:text-text-muted",
-} as const;
 
 /** The chapter's conversations, as the sidebar reads them. */
 function useChapterChannels() {

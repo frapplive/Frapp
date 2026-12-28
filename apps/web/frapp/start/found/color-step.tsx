@@ -9,6 +9,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { rovingTarget } from "@repo/ui/web/roving";
+import { Swatch } from "@repo/ui/web/swatch";
 import { AwayProvider } from "../away";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";
@@ -113,21 +114,7 @@ function Dots({ flow }: { flow: FoundFlow }) {
                 FOCUS_CLASS,
               )}
             >
-              <span
-                className={cn(
-                  // As wide as eight of them leave it on the narrowest phone, so
-                  // the ring never reaches the next one.
-                  "fr:flex fr:aspect-square fr:w-full fr:max-w-10 fr:rounded-full fr:border-2 fr:p-0.5 fr:transition-colors",
-                  picked
-                    ? "fr:border-text fr:bg-ground"
-                    : "fr:border-transparent fr:group-hover:border-line-strong",
-                )}
-              >
-                <span
-                  className="fr:flex-1 fr:rounded-full fr:border fr:border-control-edge"
-                  style={{ backgroundColor: hex }}
-                />
-              </span>
+              <Swatch hex={hex} picked={picked} as="ringed" />
             </button>
           </HoverWord>
         );

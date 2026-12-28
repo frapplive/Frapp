@@ -1,11 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { START_WORDS } from "@repo/validation";
 import { PRIVACY_URL, TERMS_URL } from "../legal-links";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { MadeRows as Made } from "@repo/ui/web/made-rows";
 import { pressAttributes } from "@repo/ui/web/press-name";
+import { Refused as RefusedLine } from "@repo/ui/web/refused";
+import { Later as StartLater } from "@repo/ui/web/start-later";
 import { Aside, useAround } from "./stage";
 
 const TITLE_CLASS = "fr:m-0 fr:font-semibold fr:text-balance fr:text-text";
@@ -75,74 +78,20 @@ export function Says({
   );
 }
 
-/**
- * The quiet way on: words under the main button, never a second full button
- * (Paul, 2026-12-23: "Make the "later" options in onboarding a subtle option
- * below. Not another full button").
- */
-export function Later({
-  label,
-  onClick,
-  href,
-  lead,
-  held = false,
-  track,
-  strong = false,
-}: {
-  label: string;
-  onClick?: () => void;
-  /** Somewhere outside Frapp instead of a press: a tab of its own, or mail. */
-  href?: string;
-  /** Before its words: what it changes, as it is now. */
-  lead?: ReactNode;
-  /** It can't be done yet, and its words say when. */
-  held?: boolean;
-  /** Its recorded name, where the label is built at runtime. */
-  track?: string;
-  /** One of a pair with nothing over them (Find your chapter's). */
-  strong?: boolean;
-}) {
-  const { beside } = useAround();
-  const className = cn(
-    // Its press is taller than its words, which sit close under the button.
-    "fr:-mt-1 fr:-mb-1.5 fr:inline-flex fr:min-h-touch fr:max-w-full fr:items-center fr:gap-2 fr:rounded-control fr:border-0 fr:bg-transparent fr:font-sans fr:text-label fr:font-medium fr:wrap-anywhere fr:tabular-nums",
-    beside ? "fr:self-start fr:px-0" : "fr:self-center fr:px-4",
-    held
-      ? "fr:cursor-default fr:text-text-faint"
-      : cn(
-          "fr:cursor-pointer fr:hover:text-text fr:active:text-text",
-          strong ? "fr:text-text" : "fr:text-text-muted",
-        ),
-    FOCUS_CLASS,
-  );
-  if (href) {
-    return (
-      <a
-        {...pressAttributes(track ?? label)}
-        href={href}
-        {...(href.startsWith("mailto:")
-          ? null
-          : { target: "_blank", rel: "noopener noreferrer" })}
-        className={cn("fr:no-underline", className)}
-      >
-        {lead}
-        {label}
-      </a>
-    );
-  }
-  return (
-    <button
-      {...pressAttributes(track ?? label, held ? "greyed" : undefined)}
-      type="button"
-      disabled={held}
-      onClick={onClick}
-      className={className}
-    >
-      {lead}
-      {label}
-    </button>
-  );
-}
+/** The quiet way on, where the step's words stand. */
+export const Later = (way: ComponentProps<typeof StartLater>) => (
+  <StartLater {...way} beside={useAround().beside} />
+);
+
+/** What was refused, where the step's words stand. */
+export const Refused = (what: ComponentProps<typeof RefusedLine>) => (
+  <RefusedLine {...what} beside={useAround().beside} />
+);
+
+/** What is being made, where the step's words stand. */
+export const MadeRows = (made: ComponentProps<typeof Made>) => (
+  <Made {...made} beside={useAround().beside} />
+);
 
 /** Two quiet ways on, side by side with a hairline between them. */
 export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
@@ -163,35 +112,6 @@ export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
         {children[1]}
       </div>
     </Aside>
-  );
-}
-
-/**
- * What was refused, under the code it is about. A labelled field says it in its
- * label's place (`Field`'s `wrong`). Its line is there before it says anything,
- * so nothing moves as it comes and goes (#8311).
- */
-export function Refused({
-  id,
-  children,
-}: {
-  /** What the code's field points at. */
-  id?: string;
-  children: string | null;
-}) {
-  const { beside } = useAround();
-  return (
-    <p
-      // On the page before what it says is, which is what gets it read out.
-      role="alert"
-      id={id}
-      className={cn(
-        "fr:m-0 fr:min-h-lh fr:text-meta fr:text-bad",
-        !beside && "fr:-my-1 fr:text-center",
-      )}
-    >
-      {children}
-    </p>
   );
 }
 

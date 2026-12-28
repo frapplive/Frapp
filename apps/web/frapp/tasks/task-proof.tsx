@@ -15,6 +15,7 @@ import {
   TASK_PHOTOS_MAX,
   type TaskProofKind,
 } from "@repo/validation";
+import { SaidCard } from "@repo/ui/web/said-card";
 import { Button } from "@repo/ui/web/button";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { cn } from "../ui/cn";
@@ -137,16 +138,7 @@ export function HandedIn({
   const [viewing, setViewing] = useState<string | null>(null);
   const total = handedIn.photos.length;
   return (
-    <section
-      aria-label={handedIn.line}
-      className="fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-    >
-      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-        {handedIn.line}
-      </p>
-      {handedIn.note ? (
-        <p className="fr:m-0 fr:text-label fr:text-text">“{handedIn.note}”</p>
-      ) : null}
+    <SaidCard title={handedIn.line} quote={handedIn.note} holds="more">
       {handedIn.link?.opens ? (
         <a
           href={handedIn.link.opens}
@@ -183,7 +175,7 @@ export function HandedIn({
         onShow={setViewing}
         onClose={() => setViewing(null)}
       />
-    </section>
+    </SaidCard>
   );
 }
 

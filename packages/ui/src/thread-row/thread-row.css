@@ -1,0 +1,138 @@
+/* GENERATED from thread-row.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-thread-row-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-thread-row-frame {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2_5);
+    min-height: var(--fr-spacing-nav-row-dense);
+    padding-left: var(--fr-spacing-10);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-control);
+  }
+  .ui-thread-row-frame:where(.ui-thread-row-frame--by-touch) {
+    gap: var(--fr-spacing-3);
+    min-height: var(--fr-spacing-row-compact);
+    padding-right: var(--fr-spacing-control-inset);
+  }
+  .ui-thread-row-frame:where(.ui-thread-row-frame--from-face) {
+    padding-left: var(--fr-spacing-12);
+  }
+  .ui-thread-row-frame:where(.ui-thread-row-frame--from-channel-by-touch) {
+    padding-left: var(--fr-spacing-12);
+  }
+  .ui-thread-row-frame:where(.ui-thread-row-frame--from-face-by-touch) {
+    padding-left: var(--fr-spacing-14);
+  }
+  .ui-thread-row-frame:where(.ui-thread-row-frame--is-current) {
+    background-color: var(--accent-subtle-bg, #342b11);
+  }
+  .ui-thread-row-frame:where(.ui-thread-row-frame--is-held) {
+    background-color: var(--fr-color-held);
+  }
+  @media (hover: hover) {
+    .ui-thread-row-frame:where(.ui-thread-row-frame--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-thread-row-frame:where(.ui-thread-row-frame--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-thread-row-elbow {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-thread-row-elbow {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    left: var(--fr-spacing-5);
+    width: var(--fr-spacing-3);
+    height: 50%;
+    border-left-width: 1px;
+    border-bottom-width: 1px;
+    border-bottom-left-radius: var(--fr-radius-chip);
+    border-color: var(--fr-color-line-strong);
+  }
+  .ui-thread-row-elbow:where(.ui-thread-row-elbow--by-touch) {
+    width: var(--fr-spacing-4);
+  }
+  .ui-thread-row-elbow:where(.ui-thread-row-elbow--from-face) {
+    left: var(--fr-spacing-7);
+  }
+  .ui-thread-row-elbow:where(.ui-thread-row-elbow--from-channel-by-touch) {
+    left: var(--fr-spacing-6);
+  }
+  .ui-thread-row-elbow:where(.ui-thread-row-elbow--from-face-by-touch) {
+    left: var(--fr-spacing-8);
+  }
+  .ui-thread-row-trunk {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-thread-row-trunk {
+    position: absolute;
+    bottom: var(--fr-spacing-0);
+    left: var(--fr-spacing-5);
+    height: 50%;
+    border-left-width: 1px;
+    border-color: var(--fr-color-line-strong);
+  }
+  .ui-thread-row-trunk:where(.ui-thread-row-trunk--from-face) {
+    left: var(--fr-spacing-7);
+  }
+  .ui-thread-row-trunk:where(.ui-thread-row-trunk--from-channel-by-touch) {
+    left: var(--fr-spacing-6);
+  }
+  .ui-thread-row-trunk:where(.ui-thread-row-trunk--from-face-by-touch) {
+    left: var(--fr-spacing-8);
+  }
+  .ui-thread-row-title {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-thread-row-title {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex: 1 1 0%;
+    font-weight: var(--fr-font-weight-regular);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-thread-row-title:where(.ui-thread-row-title--by-touch) {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-regular);
+  }
+  .ui-thread-row-title:where(.ui-thread-row-title--is-unread) {
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-thread-row-title:where(.ui-thread-row-title--is-muted) {
+    color: var(--fr-color-text-faint);
+  }
+  .ui-thread-row-title:where(.ui-thread-row-title--is-current) {
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--accent-text, #e7c86b);
+  }
+  .ui-thread-row-title:where(.ui-thread-row-title--is-held) {
+    color: var(--fr-color-text);
+  }
+}

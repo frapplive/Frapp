@@ -40,9 +40,9 @@ import { OwnNotifications } from "../shell/own-notifications";
 import { editProfilePath } from "../shell/places";
 import { paper } from "@repo/theme/paper";
 import { color, size, space } from "@repo/theme/phone";
-import { Figures } from "@repo/ui/phone/figures";
+import { FigureBars, Figures } from "@repo/ui/phone/figures";
 import { NameCard } from "@repo/ui/phone/name-card";
-import { FactBars, FigureBars, ProfileBars } from "./profile-bars";
+import { ProfileBars } from "./profile-bars";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { Header } from "../ui/header";
 import { Face } from "@repo/ui/phone/face";
@@ -52,6 +52,7 @@ import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { SectionHeader } from "@repo/ui/phone/section-header";
+import { Skeleton } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
 import { HoursPage } from "./hours-page";
@@ -63,7 +64,7 @@ import { PointsPage } from "./points-page";
 import { RolesSheet } from "./roles-sheet";
 import { StatusSheet } from "./status-sheet";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { FactRow } from "@repo/ui/phone/fact";
+import { FactBars, FactRow } from "@repo/ui/phone/fact";
 
 /**
  * The Profile tab is your page (#9149), as web's
@@ -333,7 +334,9 @@ export function ProfileScreen({
         <View>
           <SectionHeader title={WORDS.about} />
           {cardComing ? (
-            <FactBars />
+            <Skeleton label={WORDS.loading}>
+              <FactBars />
+            </Skeleton>
           ) : (
             <Group>
               {facts.map((fact) => (

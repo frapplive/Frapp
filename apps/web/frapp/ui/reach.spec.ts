@@ -169,6 +169,51 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     marker: "PRESS_CLASS",
     why: "a notification: the whole row, two lines and its face",
   },
+  {
+    file: "upvote.web.tsx",
+    marker: "UPVOTE_TRACK",
+    why: "a suggestion's upvote: 48 square by its look",
+  },
+  {
+    file: "kind-tile.web.tsx",
+    marker: "KIND_TILE_TRACK",
+    why: "a kind of thing on the calendar: 44 tall or more by its look",
+  },
+  {
+    file: "conversation-row.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a conversation: the whole row, 52 tall",
+  },
+  {
+    file: "found-message.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a message a search found: the whole row, two lines or more and its face",
+  },
+  {
+    file: "ask-suggestion.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a question to start with: the whole row, 48 tall",
+  },
+  {
+    file: "album-tile.web.tsx",
+    marker: "shapeClass",
+    why: "an album: its whole cover",
+  },
+  {
+    file: "find-card.web.tsx",
+    marker: "ROW_CLASS",
+    why: "a line of a card over the house: the whole of it, 48 tall or more",
+  },
+  {
+    file: "start-later.web.tsx",
+    marker: "className={className}",
+    why: "a quiet way on: 44 tall by its look",
+  },
+  {
+    file: "thread-row.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a thread in the channel list, edge to edge with the next: a 44 box would take the neighbour's press",
+  },
 ];
 
 /** The opening tags of the controls in one file's source. */

@@ -17,7 +17,7 @@ import {
   INTEREST_FORM_LABEL_MAX_LENGTH,
 } from "@repo/validation";
 import { FormCodeCard, shareCode } from "../recruitment/form-code";
-import { WarnStrip } from "../recruitment/warn-strip";
+import { WarnStrip } from "@repo/ui/phone/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";

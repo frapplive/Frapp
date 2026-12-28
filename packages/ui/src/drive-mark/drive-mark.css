@@ -1,0 +1,75 @@
+/* GENERATED from drive-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-drive-mark-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-drive-mark-frame {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+  }
+  .ui-drive-mark-frame:where(.ui-drive-mark-frame--state-current) {
+    color: var(--fr-color-ok);
+  }
+  .ui-drive-mark-frame:where(.ui-drive-mark-frame--state-copying) {
+    color: var(--fr-color-warn);
+  }
+  .ui-drive-mark-frame:where(.ui-drive-mark-frame--state-lost) {
+    color: var(--fr-color-bad);
+  }
+  .ui-drive-mark-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-drive-mark-line {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-drive-mark-line:where(.ui-drive-mark-line--state-current) {
+    color: var(--fr-color-ok);
+  }
+  .ui-drive-mark-line:where(.ui-drive-mark-line--state-copying) {
+    color: var(--fr-color-warn);
+  }
+  .ui-drive-mark-line:where(.ui-drive-mark-line--state-lost) {
+    color: var(--fr-color-bad);
+  }
+  .ui-drive-mark-mark {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-drive-mark-mark {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+  }
+  .ui-drive-mark-gap {
+    fill: var(--fr-color-ground);
+  }
+  .ui-drive-mark-disc {
+    fill: var(--fr-color-ok);
+  }
+  .ui-drive-mark-disc:where(.ui-drive-mark-disc--state-copying) {
+    fill: var(--fr-color-warn);
+  }
+  .ui-drive-mark-disc:where(.ui-drive-mark-disc--state-lost) {
+    fill: var(--fr-color-bad);
+  }
+  .ui-drive-mark-sign {
+    stroke: var(--fr-color-pane);
+  }
+  .ui-drive-mark-sign:where(.ui-drive-mark-sign--by-touch) {
+    stroke: var(--fr-color-ground);
+  }
+}

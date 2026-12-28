@@ -54,6 +54,14 @@ import { foldLineStates } from "@repo/ui/states/fold-line";
 import { recapStates, type RecapState } from "@repo/ui/states/recap";
 import { systemAvatar } from "../chat/system-avatar";
 import { NoticeStrip } from "@repo/ui/phone/notice-strip";
+import { ConversationRow } from "@repo/ui/phone/conversation-row";
+import { conversationRowStates } from "@repo/ui/states/conversation-row";
+import { ThreadRow } from "@repo/ui/phone/thread-row";
+import { threadRowStates } from "@repo/ui/states/thread-row";
+import { FoundMessage } from "@repo/ui/phone/found-message";
+import { foundMessageStates } from "@repo/ui/states/found-message";
+import { LitWords } from "@repo/ui/phone/lit";
+import { litStates } from "@repo/ui/states/lit";
 import { noticeStripStates } from "@repo/ui/states/notice-strip";
 import { Notification } from "@repo/ui/phone/notification";
 import { notificationStates } from "@repo/ui/states/notification";
@@ -333,6 +341,10 @@ import {
   Stack,
   tintOf,
 } from "./gallery-kit";
+import { Marks } from "./gallery-marks";
+import { Intelligence } from "./gallery-intelligence";
+import { Photos } from "./gallery-photos";
+import { Start } from "./gallery-start";
 import { AnswerPills } from "@repo/ui/phone/answer-pills";
 
 const GLASS_MODES: readonly {
@@ -2075,6 +2087,32 @@ export function Forms({ say }: { say: Say }) {
                 <Note>{`what's new: ${state}`}</Note>
               </View>
             ))}
+            {Object.entries(conversationRowStates).map(([state, row]) => (
+              <View key={state}>
+                <ConversationRow {...row} onPress={() => {}} />
+                <Note>{`a conversation: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(threadRowStates).map(([state, row]) => (
+              <View key={state}>
+                <ThreadRow {...row} onPress={() => {}} />
+                <Note>{`a thread's row: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(foundMessageStates).map(([state, found]) => (
+              <View key={state}>
+                <FoundMessage {...found} onPress={() => {}} />
+                <Note>{`a message found: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(litStates).map(([state, found]) => (
+              <View key={state}>
+                <Line>
+                  <LitWords {...found} />
+                </Line>
+                <Note>{`searched words: ${state}`}</Note>
+              </View>
+            ))}
           </Stack>
         </AtInset>
       </Section>
@@ -2096,6 +2134,11 @@ export function Forms({ say }: { say: Say }) {
           ))}
         </Group>
       </Section>
+
+      <Marks />
+      <Intelligence />
+      <Start />
+      <Photos />
 
       <Section title="Round a message">
         <AtInset>

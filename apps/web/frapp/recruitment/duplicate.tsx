@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { memberFace } from "@repo/hooks/member-face";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import type { RushProspectBodyProps } from "@repo/hooks/rush-prospect-pane";
 import {
@@ -11,10 +13,10 @@ import {
 } from "@repo/hooks/rush-duplicate";
 import { replaceAddress } from "@/lib/address/address";
 import { Button } from "@repo/ui/web/button";
+import { CompareTable } from "@repo/ui/web/compare-table";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { CompareTable } from "./compare-table";
 import { failed } from "./failed";
 import { PressedTask } from "@repo/ui/web/task-card";
 
@@ -72,6 +74,7 @@ export function DuplicateCard({
  * out, then Different people or Merge (`useRushCompare`).
  */
 function CompareDialog(props: RushCompareProps) {
+  const faces = useMemberDisplayNames();
   const compare = useRushCompare({
     ...props,
     onOpen: (id) => replaceAddress({ [WEB_ADDRESS_PARAMS.rush.prospect]: id }),
@@ -110,6 +113,8 @@ function CompareDialog(props: RushCompareProps) {
           label: row.label,
           cells: [row.form, row.added],
         }))}
+        words={WORDS}
+        faceOf={({ id, name }) => memberFace(faces, id, name)}
       />
     );
   }

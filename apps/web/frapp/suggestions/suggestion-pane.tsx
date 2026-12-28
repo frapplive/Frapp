@@ -30,7 +30,8 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
 import { SuggestionComposer } from "./composer";
-import { StateSymbol, UpvoteButton, UpvoterFaces, WhoFace } from "./parts";
+import { UpvoteButton } from "@repo/ui/web/upvote";
+import { StateSymbol, UpvoterFaces, WhoFace } from "./parts";
 
 /**
  * One suggestion, open beside the board (or in its place, in a narrow
@@ -161,7 +162,11 @@ function Upvotes({
   const who = useSuggestionUpvoters(card);
   return (
     <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-3">
-      <UpvoteButton card={card} onUpvote={onUpvote} />
+      <UpvoteButton
+        count={card.upvotes}
+        yours={card.upvoted}
+        onPress={() => onUpvote(card)}
+      />
       <UpvoterFaces card={card} />
       {who ? (
         <p className="fr:m-0 fr:min-w-pane-title-floor fr:flex-1 fr:text-small fr:text-text-muted">

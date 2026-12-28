@@ -6,15 +6,17 @@ import {
   useRushDuplicate,
   type RushCompareProps,
 } from "@repo/hooks/rush-duplicate";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { memberFace } from "@repo/hooks/member-face";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import type { RushProspectBodyProps } from "@repo/hooks/rush-prospect-pane";
 import { prospectPath } from "../shell/places";
 import { color, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
+import { CompareTable } from "@repo/ui/phone/compare-table";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { CompareTable } from "./compare-table";
 import { failed } from "./failed";
 import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
 
@@ -75,6 +77,7 @@ export function DuplicateCard({
  */
 function CompareSheet(props: RushCompareProps) {
   const router = useRouter();
+  const faces = useMemberDisplayNames();
   const compare = useRushCompare({
     ...props,
     onOpen: (id) => router.replace(prospectPath(id)),
@@ -113,6 +116,8 @@ function CompareSheet(props: RushCompareProps) {
           label: row.label,
           cells: [row.form, row.added],
         }))}
+        words={WORDS}
+        faceOf={({ id, name }) => memberFace(faces, id, name)}
       />
     );
   }
