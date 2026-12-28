@@ -2,9 +2,15 @@ import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { draw, drawnAlike, words } from "../../testing/parts";
 import { chatOfferLook } from "./chat-offer.look";
-import { ChatOffers as PhoneOffers } from "./chat-offer.phone";
+import {
+  ChatOffers as PhoneOffers,
+  ChatOffersComing as PhoneComing,
+} from "./chat-offer.phone";
 import { chatOfferStates } from "./chat-offer.states";
-import { ChatOffers as WebOffers } from "./chat-offer.web";
+import {
+  ChatOffers as WebOffers,
+  ChatOffersComing as WebComing,
+} from "./chat-offer.web";
 
 describe.each(Object.entries(chatOfferStates))("%s", (_, { offers, draws }) => {
   it("looks and reads alike on both, with what takes each at its end", () => {
@@ -31,4 +37,27 @@ it("rules every row off from the one over it, and not the first", () => {
     .onPhone.filter(([part]) => part === "row")
     .map(([, style]) => "borderTopWidth" in (style as object));
   expect(ruled).toEqual([false, true, true]);
+});
+
+it("holds a row for each while they are read, and says so once", () => {
+  const props = { label: "Loading roles…", ids: ["a", "b"] };
+  const web = draw(WebComing, props);
+  const phone = draw(PhoneComing, props);
+  const { onWeb, onPhone } = drawnAlike(chatOfferLook, web, phone);
+  expect(onWeb).toEqual(onPhone);
+  expect(onWeb.map(([part]) => part)).toEqual([
+    "all",
+    "row",
+    "words",
+    "row",
+    "words",
+  ]);
+  expect(words(web)).toEqual([]);
+  expect(words(phone)).toEqual([]);
+  expect(web.findByProps({ role: "status" }).props["aria-label"]).toBe(
+    props.label,
+  );
+  expect(
+    phone.findAllByProps({ accessibilityLabel: props.label }).length,
+  ).toBeGreaterThan(0);
 });

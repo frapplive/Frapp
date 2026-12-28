@@ -90,6 +90,9 @@ vi.mock("@repo/hooks/use-org-config", async (importOriginal) => ({
   useOrgConfig: () => ({
     data: state.config ?? undefined,
     isPending: !state.config && !state.configFailed,
+    errorUpdateCount: state.configFailed ? 1 : 0,
+    failureCount: 0,
+    fetchStatus: state.config || state.configFailed ? "idle" : "fetching",
     isError: state.configFailed,
     isFetching: false,
     error: new TypeError("Failed to fetch"),
@@ -164,6 +167,16 @@ describe("Settings › Chapter › Points and hours", () => {
     ).toHaveValue("500");
     expect(screen.getByText("Merits goal")).toBeInTheDocument();
     expect(screen.getByText("120 merits")).toBeInTheDocument();
+  });
+
+  it("draws nothing under the rules until they are in (#9265)", () => {
+    state.config = null;
+    const view = render(<PointsPage />);
+    expect(screen.getByRole("heading", { name: "Rules" })).toBeInTheDocument();
+    expect(screen.queryByText("Points goal")).toBeNull();
+    state.config = CONFIG;
+    view.rerender(<PointsPage />);
+    expect(screen.getByText("Points goal")).toBeInTheDocument();
   });
 
   it("saves a limit on leaving its field, with the other as stored", async () => {

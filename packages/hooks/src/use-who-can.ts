@@ -114,7 +114,7 @@ export type WhoCanRow = {
   permission: string;
   label: string;
   description: string;
-  /** "Exec board, Officers and chairs", or "Loading" before the reads land. */
+  /** "Exec board, Officers and chairs", or empty before the reads land. */
   value: string;
 };
 
@@ -171,8 +171,9 @@ export function useWhoCan(onError: PermissionToggleError) {
         permission: entry.permission,
         label: entry.label,
         description: entry.description,
+        // An empty end that fills moves nothing; a word there would.
         value: loading
-          ? WHO_CAN_WORDS.loading
+          ? ""
           : whoCanSummary([
               ...holders.tiers.map((tier) => tier.name),
               ...holders.roles.map((role) => role.name),

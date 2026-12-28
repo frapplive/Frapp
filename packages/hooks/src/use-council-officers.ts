@@ -28,6 +28,7 @@ import {
 import { councilVisitKeys } from "./use-council-visits";
 import { needsYouKeys } from "./needs-you";
 import { failureLine } from "./error-copy";
+import { onFirstTry } from "./first-try";
 import type { Tell } from "./use-failure-line";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useMyPermissions } from "./use-user";
@@ -194,15 +195,10 @@ export function useCouncilMatches(say: Tell, { enabled = true } = {}) {
   };
 }
 
-/**
- * An officer's own switch, in Settings › Account: null for everyone whose
- * email no council gets, and `failed` when that couldn't be read.
- */
-export function useCouncilEmailSwitch(say: Tell) {
+function useMyCouncilEmail() {
   const client = useFrappClient();
-  const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
-  const query = useQuery({
+  return useQuery({
     queryKey: councilOfficerKeys.mine(chapterId),
     queryFn: async ({ signal }) => {
       const { data: mine, error } = await client.GET(
@@ -215,6 +211,23 @@ export function useCouncilEmailSwitch(say: Tell) {
     enabled: !!chapterId,
     staleTime: 30_000,
   });
+}
+
+/**
+ * Whether the switch may still come, so what stands under it waits: most
+ * members never have one, so no bar holds its place.
+ */
+export const useCouncilEmailComing = () => onFirstTry(useMyCouncilEmail());
+
+/**
+ * An officer's own switch, in Settings › Account: null for everyone whose
+ * email no council gets, and `failed` when that couldn't be read.
+ */
+export function useCouncilEmailSwitch(say: Tell) {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  const query = useMyCouncilEmail();
   const share = useMutation({
     mutationKey: ["council-officers", "share-email"],
     mutationFn: async (shared: boolean) => {

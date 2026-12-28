@@ -16,6 +16,9 @@ import {
   type SignInMethodKey,
 } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
+import { onFirstTry } from "@repo/hooks/first-try";
+import { useContactEmails } from "@repo/hooks/use-contact-email";
+import { useCouncilEmailComing } from "@repo/hooks/use-council-officers";
 import { describeIdentityLinkError } from "@repo/hooks/auth-error-copy";
 import { CONTROL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { startWebLink } from "@/lib/auth/link-identity";
@@ -54,6 +57,11 @@ import { CouncilEmailSwitch } from "./council-email";
  * The phone's page is `apps/mobile/frapp/settings/account-screen.tsx`.
  */
 export function AccountPage() {
+  // Each part waits for the ones over it, so nothing drawn moves.
+  const methods = useSignInMethods();
+  const methodsComing = onFirstTry(methods);
+  const { coming: emailsComing } = useContactEmails();
+  const switchComing = useCouncilEmailComing();
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
       <section
@@ -61,19 +69,23 @@ export function AccountPage() {
         className="fr:flex fr:flex-col fr:gap-1"
       >
         <SectionHeader title={ACCOUNT_PAGE_WORDS.signIn} />
-        <SignInMethods />
+        <SignInMethods methods={methods} />
       </section>
-      <section
-        {...settingMark("contact-emails")}
-        className="fr:flex fr:flex-col fr:gap-1"
-      >
-        <ContactEmails />
-        <CouncilEmailSwitch />
-      </section>
-      <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
-        <SessionRows />
-      </section>
+      {methodsComing ? null : (
+        <section
+          {...settingMark("contact-emails")}
+          className="fr:flex fr:flex-col fr:gap-1"
+        >
+          <ContactEmails />
+          {emailsComing ? null : <CouncilEmailSwitch />}
+        </section>
+      )}
+      {methodsComing || emailsComing || switchComing ? null : (
+        <section className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
+          <SessionRows />
+        </section>
+      )}
     </div>
   );
 }
@@ -84,7 +96,19 @@ const MARKS: Readonly<Record<SignInMethodKey, ReactNode>> = {
   apple: <BrandMark name="apple" />,
 };
 
-function SignInMethods() {
+const useSignInMethods = () =>
+  useQuery({
+    queryKey: signInMethodsQueryKey,
+    queryFn: () =>
+      loadSignInMethods<UserIdentity>(createSupabaseBrowserClient().auth),
+    staleTime: 60_000,
+  });
+
+function SignInMethods({
+  methods,
+}: {
+  methods: ReturnType<typeof useSignInMethods>;
+}) {
   // How a Link round trip ended, said once (`lib/linked-apps/returns.ts`).
   useSignInLinkReturn(({ label, failure }) =>
     (failure ? errorToast : toast)({
@@ -98,12 +122,6 @@ function SignInMethods() {
   const [busy, setBusy] = useState<LinkableSignInMethodKey | null>(null);
   const [asking, setAsking] = useState<SignInMethod<UserIdentity> | null>(null);
   const [open, setOpen] = useState(false);
-  const methods = useQuery({
-    queryKey: signInMethodsQueryKey,
-    queryFn: () =>
-      loadSignInMethods<UserIdentity>(createSupabaseBrowserClient().auth),
-    staleTime: 60_000,
-  });
   // The desktop app can't show Google's or Apple's page (both refuse
   // embedded windows), so Link is held there with the reason.
   const onDesktop = desktopBridge() !== null;

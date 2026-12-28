@@ -66,6 +66,7 @@ vi.mock("@repo/hooks", async () => {
 
 /** Whether a council gets their email (#8921); null for most people. */
 const council = vi.hoisted(() => ({
+  coming: false,
   share: null as {
     failed: false;
     label: string;
@@ -76,6 +77,7 @@ const council = vi.hoisted(() => ({
 }));
 vi.mock("@repo/hooks/use-council-officers", () => ({
   useCouncilEmailSwitch: () => council.share,
+  useCouncilEmailComing: () => council.coming,
 }));
 
 vi.mock("@repo/hooks/use-contact-email", async (importOriginal) => ({
@@ -152,6 +154,7 @@ describe("Account", () => {
     state.removeEmail.mockReset();
     state.emails = {
       status: "ready",
+      coming: false,
       error: null,
       retry: vi.fn(),
       rows: contactEmailRows(MINE),
@@ -234,7 +237,7 @@ describe("Account", () => {
     vi.stubGlobal("location", { ...window.location, assign });
     draw();
     await userEvent.click(
-      screen.getByRole("button", { name: "Delete account" }),
+      await screen.findByRole("button", { name: "Delete account" }),
     );
     expect(state.deleteAccount).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog");
@@ -247,11 +250,33 @@ describe("Account", () => {
     vi.unstubAllGlobals();
   });
 
+  it("holds Session back while a council's switch over it is read (#9265)", async () => {
+    council.coming = true;
+    draw();
+    await screen.findByText("Apple");
+    expect(screen.getByRole("button", { name: "Add email" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    council.coming = false;
+  });
+
+  it("holds each part back while one over it is read (#9265)", async () => {
+    state.emails = { ...state.emails, coming: true };
+    draw();
+    expect(screen.queryByRole("button", { name: "Add email" })).toBeNull();
+    await screen.findByText("Apple");
+    expect(
+      screen.getByRole("button", { name: "Add email" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
   it("signs out", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
     draw();
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sign out" }),
+    );
     await waitFor(() => expect(state.signOut).toHaveBeenCalled());
     expect(assign).toHaveBeenCalledWith("/sign-in");
     vi.unstubAllGlobals();
@@ -356,7 +381,9 @@ describe("Account", () => {
   it("greys Add email when there is no room for another", async () => {
     state.emails = { ...state.emails, full: "5 emails added" };
     draw();
-    await userEvent.click(screen.getByRole("button", { name: "Add email" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Add email" }),
+    );
     expect(screen.queryByRole("dialog", { name: "Add email" })).toBeNull();
   });
 
@@ -367,6 +394,7 @@ describe("Account", () => {
 
   it("lets a council's officer stop sharing their email (#8921)", async () => {
     const { unmount } = draw();
+    await screen.findByRole("button", { name: "Add email" });
     expect(screen.queryByRole("switch")).toBeNull();
     unmount();
     const set = vi.fn();
@@ -379,7 +407,7 @@ describe("Account", () => {
     };
     draw();
     await userEvent.click(
-      screen.getByRole("switch", {
+      await screen.findByRole("switch", {
         name: "Share your email with Interfraternity Council",
       }),
     );

@@ -856,7 +856,7 @@ describe("the role picker card", () => {
   it("waits for the viewer's own roles before offering a button", () => {
     data.pickable.heldKnown = false;
     draw(message({ kind: "role_picker", payload: PICKER }));
-    expect(screen.getByText("Loading roles…")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading roles…" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Join / })).toBeNull();
   });
 });

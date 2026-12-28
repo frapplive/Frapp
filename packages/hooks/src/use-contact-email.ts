@@ -17,6 +17,7 @@ import {
   type EmailsOfUser,
 } from "@repo/validation";
 import { useEmailCodeForm } from "./email-code-form";
+import { onFirstTry } from "./first-try";
 import { ownEmailsOf } from "./own-profile";
 import { ACCOUNT_PAGE_WORDS as WORDS } from "./settings-user-pages";
 import { useFrappClient } from "./use-frapp-client";
@@ -77,6 +78,8 @@ export function useContactEmails() {
       : user.isError
         ? ("error" as const)
         : ("loading" as const),
+    /** Out for the first time, so what stands under it waits. */
+    coming: onFirstTry(user),
     error: user.error,
     retry: () => void user.refetch(),
     rows: emails ? contactEmailRows(emails) : [],

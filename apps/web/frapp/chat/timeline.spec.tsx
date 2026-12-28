@@ -43,12 +43,13 @@ import { Timeline } from "./timeline";
 // Photos and files fetch their own links; not what this list is about.
 vi.mock("./message-files", () => ({ MessageAttachments: () => null }));
 // What this member asked Frapp here (#7370), as the host would hold it.
-const askTurns = vi.hoisted(() => ({ places: [] as object[] }));
+const askTurns = vi.hoisted(() => ({ places: [] as object[], drawn: 0 }));
 vi.mock("../ask/ask-in-channel", () => ({
   useChannelAskTurns: () => askTurns.places,
-  ChannelAskTurn: ({ id }: { id: string }) => (
-    <p data-ask-turn={id}>asked {id}</p>
-  ),
+  ChannelAskTurn: ({ id }: { id: string }) => {
+    askTurns.drawn += 1;
+    return <p data-ask-turn={id}>asked {id}</p>;
+  },
 }));
 // jsdom has no layout: the open's landing scrolls the list with this.
 vi.mock("@repo/ui/web/scroll-within", () => ({ scrollWithin: vi.fn() }));
@@ -485,6 +486,47 @@ describe("the floating day (#9021)", () => {
     const scrollTo = scrolledPastItsDay();
     scrollTo(700);
     expect(day()?.getAttribute("data-shown")).toBe("false");
+  });
+});
+
+describe("a scroll (#9145)", () => {
+  it("draws no message again as other messages come on screen", () => {
+    askTurns.places = [
+      { id: "t1", origin: { channelId: "general", at: "", after: "client-a" } },
+    ];
+    const onVisibleMessages = vi.fn();
+    draw([message("a", "10:00"), message("b", "11:00")], {
+      mark: null,
+      onVisibleMessages,
+    });
+    const list = screen.getByRole("list").parentElement as HTMLElement;
+    const box = (top: number) =>
+      ({ top, height: 100, bottom: top + 100 }) as DOMRect;
+    list.getBoundingClientRect = () => box(0);
+    list.querySelectorAll<HTMLElement>("[data-row-index]").forEach((row, n) => {
+      row.getBoundingClientRect = () => box(n * 100 - list.scrollTop);
+    });
+    fireEvent.scroll(list);
+    expect(onVisibleMessages).toHaveBeenLastCalledWith(["a"]);
+    const drawn = askTurns.drawn;
+    list.scrollTop = 100;
+    fireEvent.scroll(list);
+    expect(onVisibleMessages).toHaveBeenLastCalledWith(["b"]);
+    expect(askTurns.drawn).toBe(drawn);
+    askTurns.places = [];
+  });
+});
+
+describe("a day's line over midnight", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("says Yesterday once the day has turned, with nothing new in the list", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 3, 23, 59) });
+    const sent = new Date(2026, 11, 3, 12).toISOString();
+    draw([message("a", "10:00", { created_at: sent })], { mark: null });
+    expect(screen.getByText("Today")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(5 * 60 * 1000));
+    expect(screen.getByText("Yesterday")).toBeTruthy();
   });
 });
 

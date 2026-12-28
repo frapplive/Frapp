@@ -41,6 +41,9 @@ const PAGES = [
   "/profile",
   "/settings/notifications",
   "/settings/chapter/members",
+  "/settings/account",
+  "/settings/chapter/points",
+  "/settings/chapter/recruitment",
 ] as const;
 
 /**
