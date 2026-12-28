@@ -1053,7 +1053,7 @@ describe("the announcement card", () => {
     act(() => chip.props.onPress());
     expect(openProfile).toHaveBeenCalledWith("u7");
     act(() => chip.props.onLongPress());
-    expect(openActions).toHaveBeenCalledWith(entry);
+    expect(openActions.mock.calls[0]![0]).toBe(entry);
   });
 });
 

@@ -1,5 +1,6 @@
 import {
   Fragment,
+  memo,
   type ReactNode,
   useCallback,
   useEffect,
@@ -70,7 +71,7 @@ import { ShowFromTopProvider } from "./show-from-top";
 import type { AlbumOfferKit } from "./album-offer";
 import { MessageRow, type RowKit } from "./message-row";
 import { OVER_TOP, overMessages } from "./over-messages";
-import { useConversationRoom } from "./screen-channel";
+import { type ConversationRoom, useConversationRoom } from "./screen-channel";
 import { AskPlacement, AskTurnsUnder } from "../ask/ask-in-channel";
 
 type Item = DecoratedRow<ThreadRow>;
@@ -141,6 +142,7 @@ export function Timeline({
   rows,
   heldCount,
   kit,
+  held = false,
   mark,
   onMarkRead,
   hasOlder,
@@ -172,6 +174,8 @@ export function Timeline({
   /** Messages from blocked members held back from these rows. */
   heldCount: number;
   kit: RowKit;
+  /** A message here is held, and its menu stands where it was measured. */
+  held?: boolean;
   /** What the unread count said as the conversation opened. */
   mark: NewMessagesMark | null;
   onMarkRead: () => void;
@@ -553,11 +557,10 @@ export function Timeline({
   ]);
 
   // Never while a message is held: its menu stands where it was measured.
-  const isHeld = (kit.heldId ?? null) !== null;
   useEffect(() => {
-    heldRef.current = isHeld;
-    if (!isHeld) settle();
-  }, [isHeld, settle]);
+    heldRef.current = held;
+    if (!held) settle();
+  }, [held, settle]);
   useEffect(() => {
     bringBack.current = () => {
       const { list, content } = drawn.current;
@@ -820,68 +823,70 @@ export function Timeline({
   return (
     <View ref={wrap} collapsable={false} style={styles.fill} testID="timeline">
       <ShowFromTopProvider value={showFromTop}>
-        <AskPlacement channelId={channelId} rows={askRows}>
-          <FlatList
-            key={channelId}
-            ref={listRef}
-            inverted
-            data={items}
-            keyExtractor={(item) => item.row.message.client_message_id}
-            renderItem={renderItem}
-            accessibilityLabel={CHANNEL_VIEW_WORDS.conversation(name)}
-            ListFooterComponent={top}
-            // The foot of the inverted list.
-            ListHeaderComponent={
-              <View
-                onLayout={(event) => {
-                  drawn.current.foot = event.nativeEvent.layout.height;
-                  placeAgain();
-                }}
-              >
-                {movedInBefore(rows.length).tiles}
-                {typing}
-              </View>
-            }
-            ListHeaderComponentStyle={[
-              mayBeShort && styles.takesFreeSpace,
-              { paddingBottom: chrome.bottom },
-            ]}
-            onLayout={(event) => {
-              drawn.current.list = event.nativeEvent.layout.height;
-              settle();
-              placeAgain();
-            }}
-            onEndReached={onEndReached}
-            onEndReachedThreshold={0.5}
-            onScroll={onScroll}
-            onScrollBeginDrag={onScrollBeginDrag}
-            onScrollEndDrag={onScrollEndDrag}
-            onScrollToIndexFailed={onScrollToIndexFailed}
-            initialNumToRender={mayBeShort ? mostShort : undefined}
-            onContentSizeChange={onContentSizeChange}
-            maintainVisibleContentPosition={
-              holdsFoot ? undefined : MAINTAIN_POSITION
-            }
-            renderScrollComponent={holdsFoot ? renderShortScroll : undefined}
-            viewabilityConfigCallbackPairs={viewabilityPairs}
-            keyboardShouldPersistTaps="handled"
-            // A drag down the messages takes the keyboard with it, as in
-            // Messages. Android has no interactive dismissal: React Native
-            // reads `interactive` there as `none`, and the keyboard stayed up
-            // however far the member scrolled (#8028).
-            keyboardDismissMode={keyboardDismissFor(Platform.OS)}
-            indicatorStyle={scrollbar.indicatorOnPhone}
-            // Flipped, as the list is: its bottom is the top of the screen.
-            contentContainerStyle={[
-              styles.content,
-              mayBeShort && styles.takesFreeSpace,
-              {
-                paddingBottom: space[2] + chrome.top + noticeRoom,
-              },
-            ]}
-            scrollIndicatorInsets={{ top: chrome.bottom, bottom: chrome.top }}
-          />
-        </AskPlacement>
+        <StillList held={held} room={chrome}>
+          <AskPlacement channelId={channelId} rows={askRows}>
+            <FlatList
+              key={channelId}
+              ref={listRef}
+              inverted
+              data={items}
+              keyExtractor={(item) => item.row.message.client_message_id}
+              renderItem={renderItem}
+              accessibilityLabel={CHANNEL_VIEW_WORDS.conversation(name)}
+              ListFooterComponent={top}
+              // The foot of the inverted list.
+              ListHeaderComponent={
+                <View
+                  onLayout={(event) => {
+                    drawn.current.foot = event.nativeEvent.layout.height;
+                    placeAgain();
+                  }}
+                >
+                  {movedInBefore(rows.length).tiles}
+                  {typing}
+                </View>
+              }
+              ListHeaderComponentStyle={[
+                mayBeShort && styles.takesFreeSpace,
+                { paddingBottom: chrome.bottom },
+              ]}
+              onLayout={(event) => {
+                drawn.current.list = event.nativeEvent.layout.height;
+                settle();
+                placeAgain();
+              }}
+              onEndReached={onEndReached}
+              onEndReachedThreshold={0.5}
+              onScroll={onScroll}
+              onScrollBeginDrag={onScrollBeginDrag}
+              onScrollEndDrag={onScrollEndDrag}
+              onScrollToIndexFailed={onScrollToIndexFailed}
+              initialNumToRender={mayBeShort ? mostShort : undefined}
+              onContentSizeChange={onContentSizeChange}
+              maintainVisibleContentPosition={
+                holdsFoot ? undefined : MAINTAIN_POSITION
+              }
+              renderScrollComponent={holdsFoot ? renderShortScroll : undefined}
+              viewabilityConfigCallbackPairs={viewabilityPairs}
+              keyboardShouldPersistTaps="handled"
+              // A drag down the messages takes the keyboard with it, as in
+              // Messages. Android has no interactive dismissal: React Native
+              // reads `interactive` there as `none`, and the keyboard stayed up
+              // however far the member scrolled (#8028).
+              keyboardDismissMode={keyboardDismissFor(Platform.OS)}
+              indicatorStyle={scrollbar.indicatorOnPhone}
+              // Flipped, as the list is: its bottom is the top of the screen.
+              contentContainerStyle={[
+                styles.content,
+                mayBeShort && styles.takesFreeSpace,
+                {
+                  paddingBottom: space[2] + chrome.top + noticeRoom,
+                },
+              ]}
+              scrollIndicatorInsets={{ top: chrome.bottom, bottom: chrome.top }}
+            />
+          </AskPlacement>
+        </StillList>
       </ShowFromTopProvider>
       {dayNamed && moving ? (
         <FloatingDay label={floatingDay.label!} top={chrome.top + OVER_TOP} />
@@ -912,6 +917,26 @@ export function Timeline({
       ) : null}
     </View>
   );
+}
+
+/**
+ * The list, left as it was drawn while a message in it is held: going through
+ * every row again is time its menu would wait. Only its room moves it then,
+ * as the keyboard goes.
+ */
+const StillList = memo(
+  ListAsDrawn,
+  (before, after) => after.held && before.room === after.room,
+);
+
+function ListAsDrawn({
+  children,
+}: {
+  held: boolean;
+  room: ConversationRoom;
+  children: ReactNode;
+}) {
+  return children;
 }
 
 /**

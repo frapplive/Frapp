@@ -156,6 +156,18 @@ const lastChannel = vi.hoisted(() => ({ keep: vi.fn() }));
 vi.mock("@/lib/chat/last-channel", () => ({
   useKeepLastChannel: lastChannel.keep,
 }));
+// Each message drawn asks for its hold once, so this counts the rows drawn.
+const rowsDrawn = vi.hoisted(() => ({ count: 0 }));
+vi.mock("./row-press", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./row-press")>();
+  return {
+    ...real,
+    useRowHold: (...args: Parameters<typeof real.useRowHold>) => {
+      rowsDrawn.count += 1;
+      return real.useRowHold(...args);
+    },
+  };
+});
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -215,10 +227,13 @@ vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
     data: enabled ? state.house : undefined,
   }),
 }));
-vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
-  useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
-}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => {
+  const roles = { data: [{ name: "Treasurer" }] };
+  return {
+    ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+    useMentionRoles: () => roles,
+  };
+});
 // What the header's menu opens beside it has its own specs; here, the rows.
 // Delete channel's typed-name dialog is drawn for real: where it lands after
 // is this screen's (`useConversationMenu`'s `onDeleted`).
@@ -252,29 +267,36 @@ const heldNames = vi.hoisted(() => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => {
   const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
+  // The same each time until one is learned, as the hooks' are: new ones draw
+  // every row again.
+  const namesNow = () => ({
+    byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
+    typistLabelFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera", u4: "Member u4" })[id] ?? null,
+    nicknameFor: () => null,
+    nameFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    chatNameFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+    roleColorFor: (id: string) => state.roleColors[id] ?? null,
+  });
+  let names = { of: heldNames.current, all: namesNow() };
+  const roster = { data: [] };
   return {
     ...real,
     // The Forward picker's names, read in the shared hook (#7062), and who
     // is typing's (`useTypingRow`).
-    useMemberDisplayNames: () =>
-      liveRoster.on
-        ? real.useMemberDisplayNames()
-        : {
-            byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
-            typistLabelFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera", u4: "Member u4" })[id] ??
-              null,
-            nicknameFor: () => null,
-            nameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            chatNameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            avatarFor: () => null,
-            avatarTintFor: () => null,
-            roleColorFor: (id: string) => state.roleColors[id] ?? null,
-          },
+    useMemberDisplayNames: () => {
+      if (liveRoster.on) return real.useMemberDisplayNames();
+      if (names.of !== heldNames.current) {
+        names = { of: heldNames.current, all: namesNow() };
+      }
+      return names.all;
+    },
     useChapterRoster: (...args: Parameters<typeof real.useChapterRoster>) =>
-      liveRoster.on ? real.useChapterRoster(...args) : { data: [] },
+      liveRoster.on ? real.useChapterRoster(...args) : roster,
     useHeldRoster: () =>
       liveRoster.on
         ? real.useHeldRoster()
@@ -913,6 +935,7 @@ import { albumPath, askThreadPath } from "@/frapp/shell/places";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { FrappClientProvider, newMessagesPillLabel } from "@repo/hooks";
+import * as posthog from "@repo/observability/identified-posthog";
 import { setRecorder } from "@repo/observability/identified-posthog";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
@@ -2440,6 +2463,48 @@ describe("a channel on the phone", () => {
         // Today's Block (#7590).
         "Block Jordan Ellis",
       ]);
+    });
+
+    // Drawing the conversation again first kept the menu a second or two
+    // behind the tap a member feels.
+    it("opens and closes without drawing any message again", async () => {
+      await draw();
+      expect(rowsDrawn.count).toBeGreaterThan(0);
+      const list = () => tree!.root.findByType(FlatList).props;
+      const before = list();
+      rowsDrawn.count = 0;
+      await holdOn("Who's driving Friday?");
+      expect(rows()).toContain(MESSAGE_MENU_WORDS.reply);
+      expect(rowsDrawn.count).toBe(0);
+      // Nor is the list gone through row by row.
+      expect(list()).toBe(before);
+      await press(CONTROL_WORDS.close);
+      expect(rows()).toEqual([]);
+      expect(rowsDrawn.count).toBe(0);
+    });
+
+    it("records how long after the hold its menu showed, once", async () => {
+      const captured = vi.spyOn(posthog, "captureUiEvent");
+      const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+      await draw();
+      await holdOn("Who's driving Friday?");
+      const shown = () =>
+        captured.mock.calls.filter(([event]) => event === "message-menu-shown");
+      expect(shown()).toEqual([]);
+      now.mockReturnValue(1240);
+      const menu = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menu",
+      );
+      const laidOut = { nativeEvent: { layout: { height: 300 } } };
+      act(() => menu.props.onLayout(laidOut));
+      act(() => menu.props.onLayout(laidOut));
+      expect(shown()).toEqual([
+        ["message-menu-shown", { ms: 240, keyboard: false }],
+      ]);
+      now.mockRestore();
+      captured.mockRestore();
     });
 
     it("flags from its own sheet, and takes the flag off when picked again (#7590)", async () => {

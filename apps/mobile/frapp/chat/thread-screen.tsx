@@ -349,8 +349,7 @@ function Thread({
     // As the channel's: a card closes early where it takes answers.
     closeCard: takesAnswers ? writes.closeCard : null,
   });
-  const { openActions, heldId, placeHeld, heldShift, heldStill } =
-    messageActions;
+  const { openActions, heldShift, heldStill } = messageActions;
   const picker = {
     open: messageActions.pickReaction,
     node: messageActions.node,
@@ -381,13 +380,9 @@ function Thread({
       readerIds,
       scheduleFindTime,
       openActions,
-      heldId,
-      placeHeld,
     }),
     [
       openActions,
-      heldId,
-      placeHeld,
       viewerId,
       density,
       people,

@@ -683,8 +683,7 @@ function Conversation({
     // archived conversation (#5388), as its answers.
     closeCard: capability.isAuditLog || !takesAnswers ? null : chat.closeCard,
   });
-  const { openActions, heldId, placeHeld, heldShift, heldStill } =
-    messageActions;
+  const { openActions, held: isHolding, heldShift, heldStill } = messageActions;
 
   // What sits behind the messages, from the first frame the skeleton shows
   // (#8028). A task's pill and code paint an opaque fill over it
@@ -743,8 +742,6 @@ function Conversation({
       readerIds,
       scheduleFindTime,
       openActions,
-      heldId,
-      placeHeld,
     }),
     [
       viewerId,
@@ -767,8 +764,6 @@ function Conversation({
       readerIds,
       scheduleFindTime,
       openActions,
-      heldId,
-      placeHeld,
     ],
   );
 
@@ -928,6 +923,7 @@ function Conversation({
                 rows={rows}
                 heldCount={blockLineShown ? 0 : thread.heldCount}
                 kit={kit}
+                held={isHolding}
                 mark={mark}
                 onMarkRead={markRead}
                 // Whether the loaded window reaches the read cursor is read off every

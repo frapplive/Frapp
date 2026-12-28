@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import {
   type LayoutChangeEvent,
   Pressable,
@@ -43,11 +43,7 @@ import { Emoji } from "@repo/ui/phone/emoji";
 import { floatPanel, useGrow } from "@repo/ui/phone/float";
 import { Layer } from "@repo/ui/phone/layer";
 import { useMenuInset } from "@repo/ui/phone/menu";
-import {
-  type MenuEntry,
-  MenuRows,
-  type MenuTile,
-} from "@repo/ui/phone/menu";
+import { type MenuEntry, MenuRows, type MenuTile } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent, useUi } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
@@ -205,6 +201,8 @@ type MessageMenuProps = {
   reactions: Reactions | null;
   /** The message is on the screen's trailing side: Bubbles' own. */
   trailing?: boolean;
+  /** Measured, and starting to show. */
+  onShown?: () => void;
   onClose: () => void;
 };
 
@@ -223,6 +221,7 @@ export function MessageMenu({
   entries,
   reactions,
   trailing = false,
+  onShown,
   onClose,
 }: MessageMenuProps) {
   const { reduceMotion } = useUi();
@@ -237,7 +236,12 @@ export function MessageMenu({
   // As tall as it opened: a row's own choices change it, never the message's
   // place.
   const [menu, setMenu] = useState<number | null>(null);
-  const grow = useGrow(menu !== null);
+  const isMeasured = menu !== null;
+  const grow = useGrow(isMeasured);
+  const shown = useEffectEvent(() => onShown?.());
+  useEffect(() => {
+    if (isMeasured) shown();
+  }, [isMeasured]);
   const floor = frame.height - inset.bottom;
   const place = heldPlace(message, {
     over: reactions ? REACTIONS + HELD_GAP : 0,
