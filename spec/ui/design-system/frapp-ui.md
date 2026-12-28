@@ -303,6 +303,7 @@ The phone draws its own (`packages/ui/src/emoji`), from the same rules in `@repo
 
 ### Emoji picker
 
+Its lines, section names, section symbols and skin tones are one part for web and the phone ([`packages/ui/src/emoji-grid`](../../../packages/ui/src/emoji-grid)); which emoji are frequent is `emojiRanking` in `@repo/chat-core/emoji-frequent`.
 How a member reacts and writes an emoji (#6735; Paul picked direction A, "Quick row first", 2026-12-03, from Slack, WhatsApp, X and Substack).
 A message's hover toolbar starts with four quick reactions: the member's most used emoji, or `QUICK_REACTIONS` until they have their own. Then comes Add reaction, which opens the picker.
 A press on a quick reaction adds it, or takes the member's own back. Only an add counts as a use.

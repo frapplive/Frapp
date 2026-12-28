@@ -257,7 +257,25 @@ import { ProgressBar } from "@repo/ui/web/progress";
 import { lockedStates } from "@repo/ui/states/locked";
 import { rowStates } from "@repo/ui/states/row";
 import { menuRowStates, optionStates } from "@repo/ui/states/menu-row";
+import { EMOJI_COLUMNS } from "@repo/chat-core/emoji";
 import { suggestListStates } from "@repo/ui/states/suggest-list";
+import {
+  EMOJI_SECTIONS,
+  emojiLineStates,
+  emojiSectionsStates,
+  skinToneStates,
+} from "@repo/ui/states/emoji-grid";
+import { gifGridStates } from "@repo/ui/states/gif-grid";
+import {
+  EmojiInHand,
+  EmojiLine,
+  EmojiSectionName,
+  EmojiSections,
+  NoEmoji,
+  SkinToneButton,
+  SkinTones,
+} from "@repo/ui/web/emoji-grid";
+import { GifGrid, GifPlaces } from "@repo/ui/web/gif-grid";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
 import { StatusSymbol, WordMark } from "@repo/ui/web/word-mark";
 import { StatusGlyph } from "@repo/ui/web/status";
@@ -2119,6 +2137,62 @@ function Menus() {
           </div>
         </Sample>
       ))}
+      <Sample label="EmojiGrid: the emoji picker's lines, tones and sections">
+        <div className="fr:w-popover fr:bg-float">
+          <EmojiSectionName>Smileys & emotion</EmojiSectionName>
+          <div role="listbox" aria-label="Emoji">
+            {Object.entries(emojiLineStates).map(([state, emojis], index) => (
+              <EmojiLine
+                key={state}
+                emojis={emojis}
+                columns={EMOJI_COLUMNS}
+                nameOf={(emoji) => emoji}
+                lit={index === 0 ? index : null}
+                idOf={(column) => `sample-emoji-${index}-${column}`}
+                onPoint={noop}
+                onPick={noop}
+              />
+            ))}
+          </div>
+          {Object.entries(skinToneStates).map(([state, { tone, open }]) => (
+            <div key={state}>
+              <SkinToneButton tone={tone} open={open} onPress={noop} />
+              {open ? <SkinTones tone={tone} onPick={noop} /> : null}
+            </div>
+          ))}
+          <EmojiInHand
+            emoji={emojiLineStates["a whole line"]?.[0]}
+            name="grinning face"
+          />
+          {Object.entries(emojiSectionsStates).map(([state, { at }]) => (
+            <EmojiSections
+              key={state}
+              sections={EMOJI_SECTIONS}
+              at={at}
+              onJump={noop}
+            />
+          ))}
+          <NoEmoji />
+        </div>
+      </Sample>
+      {Object.entries(gifGridStates).map(([state, { starred, ...grid }]) => (
+        <Sample key={state} label={`GifGrid: ${state}`}>
+          <div className="fr:w-popover fr:px-3">
+            <GifGrid
+              {...grid}
+              autoplay
+              isStarred={(id) => starred.includes(id)}
+              onStar={noop}
+              onPick={noop}
+            />
+          </div>
+        </Sample>
+      ))}
+      <Sample label="GifGrid: while they load">
+        <div className="fr:w-popover fr:px-3">
+          <GifPlaces />
+        </div>
+      </Sample>
       <Sample label="MoreMenu: the ... of a row or a header. Most used first, three groups at most, Delete red, last and confirmed.">
         <MoreMenu
           label={moreLabel("Spring budget")}

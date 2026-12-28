@@ -14,7 +14,8 @@ import { MESSAGE_WORDS } from "@repo/validation";
 const settings = vi.hoisted(() => ({ autoplay: true }));
 vi.mock("@repo/hooks", () => ({ useAutoplayGifs: () => settings.autoplay }));
 
-import { GifStill, MessageGifImage } from "./gif-image";
+import { GifStill } from "@repo/ui/web/gif-still";
+import { MessageGifImage } from "./gif-image";
 
 // A GIF as the API serves it on a message (`message.gif`).
 const GIF: NonNullable<ChatMessage["gif"]> = {

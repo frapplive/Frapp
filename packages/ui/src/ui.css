@@ -31,6 +31,7 @@
 @import "./density-picture/density-picture.css";
 @import "./detail/detail.css";
 @import "./dialog/dialog.css";
+@import "./emoji-grid/emoji-grid.css";
 @import "./empty-line/empty-line.css";
 @import "./empty-place/empty-place.css";
 @import "./error-card/error-card.css";
@@ -44,6 +45,7 @@
 @import "./flair/flair.css";
 @import "./float/float.css";
 @import "./forwarded-card/forwarded-card.css";
+@import "./gif-grid/gif-grid.css";
 @import "./glyph/glyph.css";
 @import "./group/group.css";
 @import "./held-line/held-line.css";

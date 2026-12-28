@@ -1,3 +1,4 @@
+import { CHAT_PICKER_WORDS } from "@repo/validation";
 import { EMOJI_GROUPS, type EmojiGroup } from "./emoji-data";
 import { emojiKey } from "./emoji-recent";
 import { type SkinTone, withSkinTone, withoutSkinTone } from "./emoji-skin";
@@ -46,17 +47,13 @@ export function emojiLabel(emoji: string): string | undefined {
 
 /**
  * One section of the new look's picker (#6735): "Frequently used", a group,
- * or a search's matches (`name` empty). The picker lays the emoji out in
- * lines itself, so its section names can stay on screen while it scrolls.
+ * or a search's matches (`name` empty). `emojiLines` lays them out.
  */
 export interface EmojiPickerSection {
   key: string;
   name: string;
   emojis: string[];
 }
-
-/** The section of the member's own emoji, Slack's and WhatsApp's first. */
-export const FREQUENT_EMOJI_HEADING = "Frequently used";
 
 /**
  * The new look's picker, by section. Empty search: the member's frequent
@@ -88,7 +85,7 @@ export function emojiPickerSections(
       ? [
           {
             key: "frequent",
-            name: FREQUENT_EMOJI_HEADING,
+            name: CHAT_PICKER_WORDS.frequent,
             emojis: [...frequent],
           },
         ]
@@ -99,6 +96,30 @@ export function emojiPickerSections(
       emojis: group.entries.map((entry) => toned(emojiOf(entry))),
     })),
   ];
+}
+
+/** One line of the picker: up to `EMOJI_COLUMNS` emoji of one section. */
+export interface EmojiLine {
+  key: string;
+  /** How many emoji come before its first. */
+  start: number;
+  emojis: string[];
+}
+
+/** The sections laid out in lines, each section's own, as both pickers draw. */
+export function emojiLines(
+  sections: readonly EmojiPickerSection[],
+): EmojiLine[][] {
+  let start = 0;
+  return sections.map(({ key, emojis }) => {
+    const lines: EmojiLine[] = [];
+    for (let at = 0; at < emojis.length; at += EMOJI_COLUMNS) {
+      const line = emojis.slice(at, at + EMOJI_COLUMNS);
+      lines.push({ key: `${key}-${at}`, start, emojis: line });
+      start += line.length;
+    }
+    return lines;
+  });
 }
 
 /**

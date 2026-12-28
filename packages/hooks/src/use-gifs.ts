@@ -226,7 +226,9 @@ function useFavoriteMutation<Input extends { starred: boolean }>(
  * back if the server refuses; a refusal's reason (the limit) is the error's
  * message.
  */
-export function useToggleGifFavorite() {
+export function useToggleGifFavorite(
+  onError?: (error: Error, input: { starred: boolean }) => void,
+) {
   const client = useFrappClient();
   return useFavoriteMutation<{ gif: GifResult; starred: boolean }>(
     ({ gif, starred }) =>
@@ -244,6 +246,7 @@ export function useToggleGifFavorite() {
             params: { path: { gifId: gif.id } },
           }),
     ({ gif }) => gif,
+    onError,
   );
 }
 

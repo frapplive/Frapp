@@ -1,10 +1,9 @@
 import { useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  emojiRanking,
   FREQUENT_EMOJI_STORAGE_KEY,
   parseFrequentEmoji,
-  quickReactionsFrom,
-  rankFrequentEmoji,
   seedFromRecentEmoji,
   serializeFrequentEmoji,
   withEmojiUse,
@@ -89,17 +88,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-let ranked: { from: readonly EmojiUse[]; list: readonly string[] } | null =
-  null;
-
-/** The ranking, kept while the uses are the same array, for a stable snapshot. */
-function frequentSnapshot(): readonly string[] {
-  if (ranked?.from !== uses) {
-    ranked = { from: uses, list: rankFrequentEmoji(uses, Date.now()) };
-  }
-  return ranked.list;
-}
-
 /**
  * How many emoji the phone's press-and-hold row offers before its +: up to
  * six of the member's frequent emoji (Paul's pick on #6735, 2026-12-03;
@@ -107,15 +95,9 @@ function frequentSnapshot(): readonly string[] {
  */
 export const PHONE_QUICK_ROW = 6;
 
-let quick: { from: readonly string[]; list: readonly string[] } | null = null;
-
-function quickSnapshot(): readonly string[] {
-  const from = frequentSnapshot();
-  if (quick?.from !== from) {
-    quick = { from, list: quickReactionsFrom(from, PHONE_QUICK_ROW) };
-  }
-  return quick.list;
-}
+const ranking = emojiRanking(PHONE_QUICK_ROW);
+const frequentSnapshot = () => ranking.frequent(uses);
+const quickSnapshot = () => ranking.quick(uses);
 
 /** The member's emoji, most used first: the picker's Frequently used row. */
 export function useFrequentEmoji(): readonly string[] {
@@ -177,7 +159,6 @@ export function resetEmojiChoicesForTests(): void {
   tone = 0;
   hydration = null;
   readFailed = false;
-  ranked = null;
-  quick = null;
+  ranking.forget();
   listeners.clear();
 }

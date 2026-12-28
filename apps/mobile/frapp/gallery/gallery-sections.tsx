@@ -158,7 +158,24 @@ import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
 import { menuRowStates, optionStates } from "@repo/ui/states/menu-row";
+import { EMOJI_COLUMNS } from "@repo/chat-core/emoji";
 import { suggestListStates } from "@repo/ui/states/suggest-list";
+import {
+  EMOJI_SECTIONS,
+  emojiLineStates,
+  emojiSectionsStates,
+  skinToneStates,
+} from "@repo/ui/states/emoji-grid";
+import { gifGridStates } from "@repo/ui/states/gif-grid";
+import {
+  EmojiLine,
+  EmojiSectionName,
+  EmojiSections,
+  NoEmoji,
+  SkinToneButton,
+  SkinTones,
+} from "@repo/ui/phone/emoji-grid";
+import { GifGrid, GifPlaces } from "@repo/ui/phone/gif-grid";
 import { rowStates } from "@repo/ui/states/row";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
@@ -2529,6 +2546,59 @@ export function Layers({ say }: { say: Say }) {
             />
           </View>
         ))}
+        <Note>The emoji picker: lines, tones and sections</Note>
+        <View>
+          <EmojiSectionName>Smileys & emotion</EmojiSectionName>
+          {Object.entries(emojiLineStates).map(([state, emojis]) => (
+            <EmojiLine
+              key={state}
+              emojis={emojis}
+              columns={EMOJI_COLUMNS}
+              nameOf={(emoji) => emoji}
+              onPick={() => say("Picked")}
+            />
+          ))}
+          {Object.entries(skinToneStates).map(([state, { tone, open }]) => (
+            <View key={state}>
+              <SkinToneButton
+                tone={tone}
+                open={open}
+                onPress={() => say("Skin tones")}
+              />
+              {open ? (
+                <SkinTones tone={tone} onPick={() => say("Picked")} />
+              ) : null}
+            </View>
+          ))}
+          {Object.entries(emojiSectionsStates).map(([state, { at }]) => (
+            <EmojiSections
+              key={state}
+              sections={EMOJI_SECTIONS}
+              at={at}
+              onJump={() => say("Jumped")}
+            />
+          ))}
+        </View>
+        <View style={styles.none}>
+          <NoEmoji />
+        </View>
+        <Note>GIFs: a tap sends, a press and hold keeps one</Note>
+        <AtInset>
+          {Object.entries(gifGridStates).map(
+            ([state, { starred, ...grid }]) => (
+              <GifGrid
+                key={state}
+                {...grid}
+                width={size.photo}
+                autoplay
+                isStarred={(id) => starred.includes(id)}
+                onStar={() => say("Kept")}
+                onPick={() => say("Sent")}
+              />
+            ),
+          )}
+          <GifPlaces />
+        </AtInset>
         <Note>The same rows from the More button and from a long press</Note>
         <View style={styles.pane}>
           <LongPress
@@ -2641,6 +2711,7 @@ export function Layers({ say }: { say: Say }) {
 }
 
 const styles = StyleSheet.create({
+  none: { height: size.rowLarge },
   // What floats is as wide as its words.
   floats: { alignItems: "flex-start" },
   loading: { gap: space[2.5] },
