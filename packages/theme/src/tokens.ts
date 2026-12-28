@@ -1240,33 +1240,20 @@ export const composerAnatomy = {
 };
 
 /**
- * A reply's quote of the message it answers (#8205; Paul, 2026-12-17, after
- * Discord's and Frapp's own before the new look): one line over the reply,
- * the original author's tiny face, their name and the words, with a line
- * from the reply's face (Compact: from the words' edge) up into it. In
- * Bubbles the quote is a faint bubble of its own over the reply's. Web's and
- * the phone's rows read these, and `replyElbow` places the line.
+ * Where the line into a reply's quote runs (#8205); how the quote is drawn is
+ * its look's (`packages/ui/src/reply-quote`).
  */
 export const replyAnatomy = {
-  /** The original author's face, before their name. */
-  face: size.faceTiny,
-  /** Between the face, the name and the words. */
-  gap: space[1.5],
   /** The quote's line, as tall as an `icon` so the face sits centred in it. */
   line: size.icon,
   /** From the quote's line to the row it sits over. */
   below: space[0.5],
-  /** The line's stroke, and its one rounded corner. */
+  /** The line's stroke. */
   stroke: 2,
-  corner: radius.mark,
   /** Between the line's end and the quote's face. */
   reach: space[1],
   /** Compact's run from the words' edge, where the line drops, to the quote. */
   run: space[4],
-  /** Bubbles' quote bubble: its corner and its inset across and down. */
-  bubbleCorner: radius.group,
-  bubbleX: space[2.5],
-  bubbleY: space[0.5],
 } as const;
 
 /**

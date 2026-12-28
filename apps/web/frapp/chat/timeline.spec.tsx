@@ -41,7 +41,7 @@ import { Timeline } from "./timeline";
  */
 
 // Photos and files fetch their own links; not what this list is about.
-vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+vi.mock("./message-files", () => ({ MessageAttachments: () => null }));
 // What this member asked Frapp here (#7370), as the host would hold it.
 const askTurns = vi.hoisted(() => ({ places: [] as object[] }));
 vi.mock("../ask/ask-in-channel", () => ({
@@ -817,7 +817,7 @@ describe("reply quotes", () => {
         names={{ "member-2": "Maya Park" }}
       />,
     );
-    const quote = document.querySelector('[data-slot="reply-quote"]');
+    const quote = document.querySelector(".ui-reply-quote-frame");
     expect(quote).toHaveTextContent(`Maya Park${DELETED_MESSAGE_PLACEHOLDER}`);
     expect(within(quote as HTMLElement).queryByRole("button")).toBeNull();
   });

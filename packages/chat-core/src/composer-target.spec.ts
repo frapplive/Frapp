@@ -20,7 +20,7 @@ function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
 }
 
 const EVAN = {
-  name: "Evan Kouzoukas",
+  name: "Jordan Hale",
   src: null,
   tint: { fill: "#4a1f2e", text: "#f0739a" },
   roleColor: "#f0739a",

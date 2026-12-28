@@ -1,0 +1,24 @@
+/* GENERATED from play-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-play-mark-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-play-mark-frame {
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-float);
+    box-shadow: var(--fr-shadow-bar);
+  }
+  .ui-play-mark-frame:where(.ui-play-mark-frame--size-large) {
+    width: var(--fr-spacing-control-large);
+    height: var(--fr-spacing-control-large);
+  }
+  .ui-play-mark-frame:where(.ui-play-mark-frame--size-small) {
+    width: var(--fr-spacing-icon-large);
+    height: var(--fr-spacing-icon-large);
+  }
+}

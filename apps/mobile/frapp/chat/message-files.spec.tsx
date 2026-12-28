@@ -228,7 +228,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
   it("reads nothing for a message with no files", () => {
     const drawn = draw(message({ content: "hello" }));
     expect(state.calls).toEqual([]);
-    expect(byTestId(drawn, "message-photos")).toHaveLength(0);
+    expect(byTestId(drawn, "message-files.photos")).toHaveLength(0);
   });
 
   it("reads nothing while the message is still sending, and holds its room", () => {
@@ -236,8 +236,8 @@ describe("a message's photos and files on the phone (#7570)", () => {
       message({ attachment_count: 2, _status: "pending" } as never),
     );
     expect(state.calls.every((call) => !call.enabled)).toBe(true);
-    expect(byTestId(drawn, "message-files-waiting")).toHaveLength(1);
-    expect(byTestId(drawn, "message-photo")).toHaveLength(2);
+    expect(byTestId(drawn, "message-files.all")).toHaveLength(1);
+    expect(byTestId(drawn, "message-files.photo")).toHaveLength(2);
   });
 
   it("draws the sender's own photos from the phone while the message sends", () => {
@@ -266,7 +266,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
       messageId: "m1",
       enabled: true,
     });
-    const [photo] = byTestId(drawn, "message-photo");
+    const [photo] = byTestId(drawn, "message-files.photo");
     expect(flatStyle(photo!.props.style)).toMatchObject({
       width: size.photoAlone,
       aspectRatio: 2,
@@ -275,12 +275,12 @@ describe("a message's photos and files on the phone (#7570)", () => {
     expect(blur.props.placeholder).toEqual({ thumbhash: THUMBHASH });
     expect(blur.props.source).toBeUndefined();
     // The one file that isn't a photo is a file row's frame.
-    expect(byTestId(drawn, "message-file-waiting")).toHaveLength(1);
+    expect(byTestId(drawn, "message-files.file")).toHaveLength(1);
   });
 
   it("draws up to three squares for an older message with no geometry", () => {
     const drawn = draw(message({ attachment_count: 5 }));
-    const photos = byTestId(drawn, "message-photo");
+    const photos = byTestId(drawn, "message-files.photo");
     expect(photos).toHaveLength(3);
     expect(flatStyle(photos[0]!.props.style)).toMatchObject({
       width: size.photo,
@@ -297,7 +297,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
       density: "bubbles",
     });
     expect(byTestId(drawn, "bubble-theirs")).toHaveLength(0);
-    const photos = byTestId(drawn, "message-photo");
+    const photos = byTestId(drawn, "message-files.photo");
     expect(photos).toHaveLength(2);
     expect(flatStyle(photos[0]!.props.style)).toMatchObject({
       width: size.photo,
@@ -358,7 +358,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
       data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
     };
     const drawn = draw(message({ attachment_count: 2 }));
-    act(() => byTestId(drawn, "message-photo")[1]!.props.onPress());
+    act(() => byTestId(drawn, "message-files.photo")[1]!.props.onPress());
     const save = saveButtons(drawn);
     expect(save).toHaveLength(1);
     await act(async () => save[0]!.props.onPress());
@@ -378,7 +378,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
     state.saveOutcome = { kind: "failed" };
     const drawn = draw(message({ attachment_count: 1 }));
-    act(() => byTestId(drawn, "message-photo")[0]!.props.onPress());
+    act(() => byTestId(drawn, "message-files.photo")[0]!.props.onPress());
     await act(async () => saveButtons(drawn)[0]!.props.onPress());
     expect(state.toasts).toContain("Couldn't save.");
   });
@@ -387,7 +387,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     state.canSave = false;
     state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
     const drawn = draw(message({ attachment_count: 1 }));
-    act(() => byTestId(drawn, "message-photo")[0]!.props.onPress());
+    act(() => byTestId(drawn, "message-files.photo")[0]!.props.onPress());
     expect(byTestId(drawn, "photo-viewer")).toHaveLength(1);
     expect(saveButtons(drawn)).toHaveLength(0);
   });
@@ -408,7 +408,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     expect(screenText(drawn)).toContain("minutes.pdf");
     expect(screenText(drawn)).toContain("2 KB");
     expect(rowOf(drawn).props.accessibilityLabel).toContain("minutes.pdf");
-    const [row] = byTestId(drawn, "message-file");
+    const [row] = byTestId(drawn, "message-files.file");
     act(() => row!.props.onPress());
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
       "https://files.example/d",
@@ -422,7 +422,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     };
     const openActions = vi.fn();
     const drawn = draw(message({ attachment_count: 2 }), { openActions });
-    act(() => byTestId(drawn, "message-photo")[1]!.props.onLongPress());
+    act(() => byTestId(drawn, "message-files.photo")[1]!.props.onLongPress());
     expect(openActions).toHaveBeenCalledTimes(1);
     expect(openActions).toHaveBeenCalledWith(
       expect.objectContaining({ id: "m1" }),
@@ -436,7 +436,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
       data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
     };
     const drawn = draw(message({ attachment_count: 2 }));
-    act(() => byTestId(drawn, "message-photo")[1]!.props.onPress());
+    act(() => byTestId(drawn, "message-files.photo")[1]!.props.onPress());
     const bar = drawn.root
       .findAll(
         (node) =>
@@ -470,7 +470,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     };
     const drawn = draw(message({ attachment_count: 1 }));
     expect(
-      flatStyle(byTestId(drawn, "message-photo")[0]!.props.style),
+      flatStyle(byTestId(drawn, "message-files.photo")[0]!.props.style),
     ).toMatchObject({ width: size.photoAlone / 2, aspectRatio: 0.5 });
     expect(rowOf(drawn).props.accessibilityLabel).toContain("Photo");
   });
@@ -485,7 +485,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
     const drawn = draw(message({ attachment_count: 1, is_deleted: true }));
     expect(state.calls).toEqual([]);
-    expect(byTestId(drawn, "message-photo")).toHaveLength(0);
+    expect(byTestId(drawn, "message-files.photo")).toHaveLength(0);
   });
 
   it("puts the viewer's own photos on the right in Bubbles", () => {
@@ -494,7 +494,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
       density: "bubbles",
     });
     expect(
-      flatStyle(byTestId(drawn, "message-photos")[0]!.props.style),
+      flatStyle(byTestId(drawn, "message-files.photos")[0]!.props.style),
     ).toMatchObject({ justifyContent: "flex-end" });
   });
 });
@@ -518,8 +518,8 @@ describe("what review asked of the phone's files (#7570)", () => {
       true,
     );
     expect(state.calls).toEqual([]);
-    expect(byTestId(drawn, "message-photo")).toHaveLength(0);
-    expect(byTestId(drawn, "message-gif")).toHaveLength(0);
+    expect(byTestId(drawn, "message-files.photo")).toHaveLength(0);
+    expect(byTestId(drawn, "message-files.photo")).toHaveLength(0);
   });
 
   it("draws no blur from a hash the decoder can't read", () => {
@@ -534,13 +534,13 @@ describe("what review asked of the phone's files (#7570)", () => {
 
   it("holds no empty row of photos above a file still on its way", () => {
     const drawn = draw(message({ attachment_count: 1, attachment_photos: [] }));
-    expect(byTestId(drawn, "message-photos")).toHaveLength(0);
-    expect(byTestId(drawn, "message-file-waiting")).toHaveLength(1);
+    expect(byTestId(drawn, "message-files.photos")).toHaveLength(0);
+    expect(byTestId(drawn, "message-files.file")).toHaveLength(1);
   });
 
   it("leaves a photo still on its way to the row's press and hold", () => {
     const drawn = draw(message({ attachment_count: 1 }));
-    const [photo] = byTestId(drawn, "message-photo");
+    const [photo] = byTestId(drawn, "message-files.photo");
     expect(photo!.props.onLongPress).toBeUndefined();
     expect(photo!.props.onPress).toBeUndefined();
   });
@@ -557,7 +557,9 @@ describe("what review asked of the phone's files (#7570)", () => {
     state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
     const drawn = draw(message({ attachment_count: 1 }));
     const image = () =>
-      byTestId(drawn, "message-photo")[0]!.findByType("ExpoImage" as never);
+      byTestId(drawn, "message-files.photo")[0]!.findByType(
+        "ExpoImage" as never,
+      );
     expect(image().props.source).toEqual({ uri: "file:///a.jpg" });
     act(() => image().props.onError());
     expect(image().props.source).toEqual({
@@ -570,7 +572,9 @@ describe("what review asked of the phone's files (#7570)", () => {
     state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
     const drawn = draw(message({ attachment_count: 1 }));
     const image = () =>
-      byTestId(drawn, "message-photo")[0]!.findByType("ExpoImage" as never);
+      byTestId(drawn, "message-files.photo")[0]!.findByType(
+        "ExpoImage" as never,
+      );
     act(() => image().props.onError());
     expect(image().props.source.uri).toBe("https://files.example/a");
   });
@@ -581,7 +585,7 @@ describe("what review asked of the phone's files (#7570)", () => {
       data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
     };
     const drawn = draw(message({ attachment_count: 2 }));
-    act(() => byTestId(drawn, "message-photo")[0]!.props.onPress());
+    act(() => byTestId(drawn, "message-files.photo")[0]!.props.onPress());
     const pager = drawn.root.findByType("ScrollView" as never);
     // A page has a height; the space held for photos not drawn has none.
     const page = pager
@@ -612,7 +616,7 @@ describe("what review asked of the phone's files (#7570)", () => {
       data: [file("d", "minutes.pdf", { content_type: "application/pdf" })],
     };
     const drawn = draw(message({ attachment_count: 1 }));
-    const row = () => byTestId(drawn, "message-file")[0]!;
+    const row = () => byTestId(drawn, "message-files.file")[0]!;
     await act(async () => row().props.onPress());
     expect(state.toasts).toEqual([MESSAGE_WORDS.fileOpenFailed]);
     await act(async () => row().props.onPress());
@@ -633,7 +637,7 @@ describe("a GIF message on the phone (#7570)", () => {
 
   it("draws the GIF at its shape, playing, and reads it in the row's label", () => {
     const drawn = draw(message({ gif }));
-    const [tile] = byTestId(drawn, "message-gif");
+    const [tile] = byTestId(drawn, "message-files.photo");
     expect(flatStyle(tile!.props.style)).toMatchObject({
       width: size.photoAlone,
       aspectRatio: 2,
@@ -648,7 +652,7 @@ describe("a GIF message on the phone (#7570)", () => {
   it("holds still under its mark with Play GIFs automatically off, and a tap plays it", () => {
     state.autoplay = false;
     const drawn = draw(message({ gif }));
-    const [tile] = byTestId(drawn, "message-gif");
+    const [tile] = byTestId(drawn, "message-files.photo");
     expect(tile!.findByType("ExpoImage" as never).props.autoplay).toBe(false);
     expect(byTestId(drawn, "picture-mark.frame")).toHaveLength(1);
     act(() => tile!.props.onPress());

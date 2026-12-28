@@ -87,8 +87,8 @@ const DECLARE: {
   // The app's own base rule gives every element a solid border of no width.
   borderWidth: (value) => `border-width: ${line(value)}`,
   borderStyle: (value) => `border-style: ${value}`,
-  borderTopWidth: () => "border-top-width: 1px",
-  borderLeftWidth: () => "border-left-width: 1px",
+  borderTopWidth: (value) => `border-top-width: ${line(value)}`,
+  borderLeftWidth: (value) => `border-left-width: ${line(value)}`,
   borderRightWidth: () => "border-right-width: 1px",
   borderBottomWidth: (value) => `border-bottom-width: ${line(value)}`,
   borderRadius: (value) => `border-radius: ${token("radius", value)}`,

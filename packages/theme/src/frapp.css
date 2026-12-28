@@ -383,14 +383,6 @@
   --spacing-composer-row-gap: 4px;
   --spacing-composer-lines: 8px;
 
-  /* A reply's quote (#8205): the phone reads the same values */
-  --spacing-reply-gap: 6px;
-  --spacing-reply-line: 20px;
-  --spacing-reply-below: 2px;
-  --spacing-reply-reach: 4px;
-  --spacing-reply-bubble-x: 10px;
-  --spacing-reply-bubble-y: 2px;
-
   /* The window widths the shell folds at */
   --breakpoint-rail: 720px;
   --breakpoint-narrow: 1040px;

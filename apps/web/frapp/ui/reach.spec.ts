@@ -89,6 +89,36 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     marker: "composer-gif: change",
     why: "a waiting GIF: the whole picture, 48 or more a side",
   },
+  {
+    file: "message-files.web.tsx",
+    marker: 'uiClass("photo"',
+    why: "a sent photo or GIF: the whole picture, 132 square among others",
+  },
+  {
+    file: "message-files.web.tsx",
+    marker: "download={name}",
+    why: "a sent file: the whole row, 44 tall",
+  },
+  {
+    file: "reply-quote.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a reply's quote: 44 tall, all of it upward",
+  },
+  {
+    file: "link-card.web.tsx",
+    marker: "CARD_TARGET_CLASS",
+    why: "a link card's title: on a touch screen, the whole card",
+  },
+  {
+    file: "link-card.web.tsx",
+    marker: 'uiClass("picture"',
+    why: "a link's whole picture, hidden from a screen reader; its title does the same",
+  },
+  {
+    file: "link-card.web.tsx",
+    marker: "onPlay",
+    why: "a video's whole picture",
+  },
 ];
 
 /** The opening tags of the controls in one file's source. */

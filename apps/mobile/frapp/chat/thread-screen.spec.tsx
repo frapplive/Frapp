@@ -917,7 +917,8 @@ describe("a thread on the phone", () => {
     await draw();
     const photos = tree!.root.findAll(
       (node) =>
-        node.props.testID === "message-photo" && typeof node.type === "string",
+        node.props.testID === "message-files.photo" &&
+        typeof node.type === "string",
     );
     expect(photos).toHaveLength(1);
     expect(photos[0]!.props.accessibilityLabel).toBe(

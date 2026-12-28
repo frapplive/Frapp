@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   importedReactionGlyph,
   selectImportedReactions,
@@ -13,22 +13,18 @@ import {
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
 } from "@repo/validation";
-import { cn } from "../ui/cn";
 import { Emoji } from "@repo/ui/web/emoji";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
+import {
+  ReactionAdd,
+  ReactionChip,
+  ReactionRow,
+  ReactionTotal,
+} from "@repo/ui/web/reaction-chip";
 import { SkeletonControl } from "@repo/ui/web/skeleton";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import type { RowKit } from "./row-kit";
-
-const CHIP_CLASS =
-  "fr:inline-flex fr:h-chip fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-full fr:border fr:px-2 fr:text-small fr:font-semibold fr:tabular-nums";
-const CHIP_ON_CLASS =
-  "fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text";
-const CHIP_OFF_CLASS =
-  "fr:border-line fr:bg-fill-hover fr:text-text fr:hover:bg-fill-active";
 
 /**
  * Reacts with `emoji`, or takes the member's own back (`reactionPick`). Only
@@ -120,116 +116,53 @@ export function Reactions({
 }: {
   message: ChatMessage;
   kit: RowKit;
-  /** Under the viewer's own bubble: a wrapped line of chips sits right too. */
   own: boolean;
   picking: boolean;
   onPickingChange: (open: boolean) => void;
-  /**
-   * Bubbles, straight under the bubble: on its lower corner, the speaker's
-   * side, overlapping it by 8, each chip on an opaque base so the bubble
-   * doesn't show through its tint.
-   */
   overlap?: boolean;
 }) {
   const { entries, imported, coming } = drawnReactions(message, kit);
   if (entries.length + imported.length + coming === 0) return null;
-  const onBase = (key: string, chip: ReactNode) =>
-    overlap ? (
-      <span
-        key={key}
-        data-slot="chip-base"
-        className="fr:inline-flex fr:rounded-full fr:bg-raised"
-      >
-        {chip}
-      </span>
-    ) : (
-      chip
-    );
   return (
-    <div
-      data-slot="reactions"
-      data-overlap={overlap || undefined}
-      className={cn(
-        "fr:flex fr:flex-wrap fr:items-center fr:gap-1.5",
-        overlap ? "fr:relative fr:-mt-2 fr:max-w-bubble fr:px-2" : "fr:mt-1.5",
-        own && "fr:justify-end",
-      )}
-    >
+    <ReactionRow own={own} overlap={overlap}>
       {imported.map((reaction) => {
         const glyph = importedReactionGlyph(reaction);
-        const key = `imported:${reaction.emoji}:${reaction.name ?? ""}`;
-        return onBase(
-          key,
-          <span
-            key={key}
-            role="img"
-            aria-label={MESSAGE_WORDS.importedReaction(reaction.count, glyph)}
-            data-slot="imported-reaction"
-            className={cn(CHIP_CLASS, CHIP_OFF_CLASS, "fr:pointer-events-none")}
-          >
-            <span aria-hidden="true">
-              {glyph === reaction.emoji ? <Emoji emoji={glyph} /> : glyph}
-            </span>
-            <span aria-hidden="true">{reaction.count}</span>
-          </span>,
+        return (
+          <ReactionTotal
+            key={`imported:${reaction.emoji}:${reaction.name ?? ""}`}
+            emoji={glyph}
+            count={reaction.count}
+            label={MESSAGE_WORDS.importedReaction(reaction.count, glyph)}
+          />
         );
       })}
-      {entries.map(({ emoji, users }) => {
-        const mine = !!kit.viewerId && users.includes(kit.viewerId);
-        return onBase(
-          emoji,
-          <HoverWord
-            key={emoji}
-            // "Reacted with 👍 by You, Alex Brandt and 3 others" (#6627).
-            word={reactedByLabel(emoji, users, kit.viewerId, kit.nameOf)}
-            verbatim
-          >
-            <button
-              type="button"
-              aria-pressed={mine}
-              aria-label={MESSAGE_WORDS.reactedWith(users.length, emoji)}
-              disabled={!kit.canReact}
-              onClick={() => kit.toggleReaction(message, emoji)}
-              className={cn(
-                CHIP_CLASS,
-                mine ? CHIP_ON_CLASS : CHIP_OFF_CLASS,
-                FOCUS_CLASS,
-              )}
-            >
-              <span aria-hidden="true">
-                <Emoji emoji={emoji} />
-              </span>
-              {users.length}
-            </button>
-          </HoverWord>,
-        );
-      })}
-      {Array.from({ length: coming }, (_, chip) =>
-        onBase(
-          `coming:${chip}`,
-          <SkeletonControl key={`coming:${chip}`} size="chip" width="mark" />,
-        ),
-      )}
-      {kit.canReact
-        ? onBase(
-            "react",
-            <EmojiPicker
-              open={picking}
-              onOpenChange={onPickingChange}
-              side="bottom"
-              align="start"
-              countsPick={false}
-              onPick={(emoji) => reactWith(kit, message, emoji)}
-              trigger={
-                <IconButton
-                  symbol="react"
-                  label={MESSAGE_MENU_WORDS.react}
-                  size="small"
-                />
-              }
-            />,
-          )
-        : null}
-    </div>
+      {entries.map(({ emoji, users }) => (
+        <ReactionChip
+          key={emoji}
+          emoji={emoji}
+          count={users.length}
+          mine={!!kit.viewerId && users.includes(kit.viewerId)}
+          label={MESSAGE_WORDS.reactedWith(users.length, emoji)}
+          // "Reacted with 👍 by You, Alex Brandt and 3 others" (#6627).
+          who={reactedByLabel(emoji, users, kit.viewerId, kit.nameOf)}
+          enabled={kit.canReact}
+          onClick={() => kit.toggleReaction(message, emoji)}
+        />
+      ))}
+      {Array.from({ length: coming }, (_, chip) => (
+        <SkeletonControl key={`coming:${chip}`} size="chip" width="mark" />
+      ))}
+      {kit.canReact ? (
+        <EmojiPicker
+          open={picking}
+          onOpenChange={onPickingChange}
+          side="bottom"
+          align="start"
+          countsPick={false}
+          onPick={(emoji) => reactWith(kit, message, emoji)}
+          trigger={<ReactionAdd label={MESSAGE_MENU_WORDS.react} />}
+        />
+      ) : null}
+    </ReactionRow>
   );
 }

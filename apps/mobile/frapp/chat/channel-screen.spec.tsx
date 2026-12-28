@@ -2660,7 +2660,7 @@ describe("a channel on the phone", () => {
       // Held on the PDF, there is no picture to copy (#8634).
       const pdf = tree!.root.findAll(
         (node) =>
-          node.props.testID === "message-file" &&
+          node.props.testID === "message-files.file" &&
           typeof node.props.onLongPress === "function",
       )[0]!;
       await act(async () => pdf.props.onLongPress());
@@ -2718,7 +2718,7 @@ describe("a channel on the phone", () => {
       expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
       const held = tree!.root.findAll(
         (node) =>
-          node.props.testID === "message-photo" &&
+          node.props.testID === "message-files.photo" &&
           typeof node.props.onLongPress === "function" &&
           typeof node.type === "string",
       );
@@ -4840,7 +4840,7 @@ describe("a channel on the phone", () => {
       await draw();
       const [quote] = tree!.root.findAll(
         (node) =>
-          node.props.testID === "reply-quote-words" &&
+          node.props.testID === "reply-quote.quote" &&
           typeof node.props.onPress === "function",
       );
       expect(quote).toBeDefined();
