@@ -6,12 +6,18 @@ import {
   councilJobPeople,
   councilJobPlural,
   isBetweenChapters,
+  isOneToOne,
 } from "./between-chapters";
 import { isAnnouncementChannel } from "./chat-notification-defaults";
 import { COUNCIL_JOBS } from "./council-officers";
 
 describe("isBetweenChapters", () => {
-  it("is true for a council's two kinds of channel and nothing else", () => {
+  it("is true for a council's channels and a DM between chapters, and nothing else", () => {
+    expect(BETWEEN_CHAPTERS_TYPES).toEqual([
+      "COUNCIL_JOB",
+      "COUNCIL_ANNOUNCEMENTS",
+      "SHARED_DM",
+    ]);
     for (const type of BETWEEN_CHAPTERS_TYPES) {
       expect(isBetweenChapters({ type })).toBe(true);
     }
@@ -30,6 +36,16 @@ describe("isBetweenChapters", () => {
         is_read_only: false,
       }),
     ).toBe(false);
+  });
+});
+
+describe("isOneToOne", () => {
+  it("is true for two people, in one chapter or between two", () => {
+    expect(isOneToOne({ type: "DM" })).toBe(true);
+    expect(isOneToOne({ type: "SHARED_DM" })).toBe(true);
+    for (const type of ["GROUP_DM", "PUBLIC", "COUNCIL_JOB", null, undefined]) {
+      expect(isOneToOne({ type })).toBe(false);
+    }
   });
 });
 

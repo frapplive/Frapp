@@ -5,8 +5,9 @@ import {
 } from "./council-officers";
 
 /**
- * A council's job channels and its announcements channel
- * (`spec/behavior/chat/between-chapters.md`): the test every surface asks
+ * Conversations that people from more than one chapter are in: a council's job
+ * channels, its announcements, and two officers writing to each other
+ * (`spec/behavior/chat/between-chapters.md`). The test every surface asks
  * before it offers what only a chapter's own channel has, and the words both
  * apps show.
  */
@@ -15,6 +16,7 @@ import {
 export const BETWEEN_CHAPTERS_TYPES = [
   "COUNCIL_JOB",
   "COUNCIL_ANNOUNCEMENTS",
+  "SHARED_DM",
 ] as const;
 export type BetweenChaptersType = (typeof BETWEEN_CHAPTERS_TYPES)[number];
 
@@ -22,6 +24,17 @@ export type BetweenChaptersType = (typeof BETWEEN_CHAPTERS_TYPES)[number];
 export function isBetweenChapters(channel: { type?: string | null }): boolean {
   return (BETWEEN_CHAPTERS_TYPES as readonly unknown[]).includes(channel.type);
 }
+
+/** Whether a conversation is two people's, in one chapter or between two. */
+export function isOneToOne(channel: { type?: string | null }): boolean {
+  return channel.type === "DM" || channel.type === "SHARED_DM";
+}
+
+/**
+ * How many messages someone at another chapter can be sent before they first
+ * write back. `shared_first_texts()` in the database is the same number.
+ */
+export const SHARED_FIRST_TEXTS = 3;
 
 /**
  * Where a client caches the caller's conversations between chapters. The
