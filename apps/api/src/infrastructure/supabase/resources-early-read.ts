@@ -1,5 +1,8 @@
 import { groupKindOpensChannels } from '@repo/validation';
-import { isMinutesSeriesFolder } from '#domain/entities/chapter-document.entity';
+import {
+  isMinutesSeriesFolder,
+  type DocumentsSummary,
+} from '#domain/entities/chapter-document.entity';
 import type { Database, FrappSupabaseClient } from './database.types';
 import type { EarlyRead, EarlyReadRequest } from './early-reads';
 import type { CoveredRows } from './request-reads';
@@ -32,6 +35,23 @@ export const readDocumentFoldersEarly: EarlyRead = async (
 ) => {
   const rows = await readResources(supabase, request, false);
   return rows ? resourcesReads(rows, request.chapterId) : new Map();
+};
+
+/** `GET /v1/documents/summary`'s rows in one call (`read_resources_summary`). */
+export const readDocumentsSummaryEarly: EarlyRead = async (
+  supabase,
+  { authUserId, chapterId },
+) => {
+  const { data, error } = await supabase.rpc('read_resources_summary', {
+    p_auth_id: authUserId,
+    p_chapter_id: chapterId,
+  });
+  if (error) throw new SupabaseQueryError(error);
+  if (!data) return new Map();
+  return resourcesReads(data, chapterId).set(
+    sharedReadKeys.documentsSummary(chapterId, data.user_id),
+    { files: data.files, counts: data.counts } satisfies DocumentsSummary,
+  );
 };
 
 /** Null for a caller the guards are about to refuse. */

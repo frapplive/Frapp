@@ -10673,7 +10673,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete minutes: someone who can delete minutes, or the author of an unposted draft",
+        "summary": "Delete minutes: someone who can delete minutes, or the author of an unposted draft. Whoever deleted them can bring them back just after (`POST /meetings/{id}/restore`)",
         "tags": [
           "Meetings"
         ]
@@ -11018,6 +11018,45 @@
           }
         ],
         "summary": "The caller’s phone stopped recording these minutes",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/restore": {
+      "post": {
+        "operationId": "MeetingController_restore_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Undo deleting minutes, just after deleting them: they come back as they were, with their recording, notes and file. 409 `meeting.delete_settled` once it is too late, `meeting.already_started` when their meeting has new minutes",
         "tags": [
           "Meetings"
         ]
@@ -23270,6 +23309,43 @@
           }
         ],
         "summary": "Move up to 200 documents into one folder; if one may not move, none does (not copies from the Google Drive folder)",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/summary": {
+      "get": {
+        "operationId": "ChapterDocumentController_summary_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsSummaryDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What Resources opens with: the folders with what each holds, and the files its first page names",
         "tags": [
           "Documents"
         ]
@@ -56127,6 +56203,125 @@
         "required": [
           "document_ids",
           "folder"
+        ]
+      },
+      "CountedDocumentFolderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "chapter_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "number"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "pinned_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When an officer pinned it for the whole chapter, or null"
+          },
+          "who_can_see": {
+            "nullable": true,
+            "description": "Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "can_edit": {
+            "description": "The tiers and roles that can edit in the folder (#6449): add, rename, move and delete files, and upload new versions",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "can_manage": {
+            "description": "The tiers and roles that can manage the folder (#6449): also pin, and change its lists",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "my_level": {
+            "type": "string",
+            "enum": [
+              "view",
+              "edit",
+              "manage"
+            ],
+            "description": "The caller's own level in the folder (#6449): `manage` for chapter_docs:manage and the President wherever they see"
+          },
+          "my_can_add": {
+            "type": "boolean",
+            "description": "Whether the caller may add a file here: Can edit, or chapter_docs:upload, which adds wherever its holder sees"
+          },
+          "drive_folder_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The Google Drive folder it mirrors, or null (#5220). Its name follows Drive, so it is renamed and deleted there, not here."
+          },
+          "minutes_series_key": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set on a folder the minutes flow files into (#5949): `root` for the chapter's Minutes folder, or a repeating meeting's series for that series' folder."
+          },
+          "files": {
+            "type": "number",
+            "description": "How many files directly in it the caller sees, the rows that file minutes among them"
+          },
+          "changed_at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When one of those files last changed; null when it has none"
+          }
+        },
+        "required": [
+          "id",
+          "chapter_id",
+          "name",
+          "sort_order",
+          "created_at",
+          "pinned_at",
+          "who_can_see",
+          "can_edit",
+          "can_manage",
+          "my_level",
+          "my_can_add",
+          "drive_folder_id",
+          "minutes_series_key",
+          "files",
+          "changed_at"
+        ]
+      },
+      "DocumentsSummaryDto": {
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountedDocumentFolderDto"
+            }
+          },
+          "documents": {
+            "description": "Not every file: those in no folder, pinned, starred by the caller, that file a meeting's minutes, or that have a who-can-see list of their own, and the last few to change under each folder of the first level. `GET /v1/documents?folder=` has all of a folder's.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "folders",
+          "documents"
         ]
       },
       "DocumentsAnyDto": {

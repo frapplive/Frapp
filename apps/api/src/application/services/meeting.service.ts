@@ -44,6 +44,7 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
   LIVE_RECORDING_STALE_MS,
+  MINUTES_DELETE_UNDO_MS,
   MINUTES_LINK_UNDO_MS,
   type Meeting,
   type MeetingNote,
@@ -189,7 +190,7 @@ export type PostedMinutesListener = (
 export type MinutesLinkedListener = (meeting: Meeting) => Promise<void>;
 
 /**
- * What a feature does once minutes are deleted: what the database's cascade
+ * What a feature does once minutes are deleted for good: what the database
  * can't reach, such as a stored file (uploaded minutes, #6313).
  */
 export type MinutesDeletedListener = (deleted: {
@@ -373,21 +374,25 @@ export class MeetingService {
   }
 
   /**
-   * Runs `listener` after minutes are deleted. Like the others, a failure is
-   * reported and never fails the delete, which has already happened.
+   * Runs `listener` once deleted minutes can no longer be brought back, from
+   * the sweep (`settleDeleted`). A failure is reported and the next sweep
+   * asks again, so a listener must be safe to run again.
    */
   onMinutesDeleted(listener: MinutesDeletedListener): void {
     this.deletedListeners.push(listener);
   }
 
+  /** Whether every one of them did its part. */
   private async tellDeletedListeners(
     chapterId: string,
     meetingId: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    let done = true;
     for (const listener of this.deletedListeners) {
       try {
         await listener({ chapterId, meetingId });
       } catch (error) {
+        done = false;
         reportCaughtFailure(this.logger, {
           level: 'warning',
           site: 'meeting-deleted-listener',
@@ -396,6 +401,7 @@ export class MeetingService {
         });
       }
     }
+    return done;
   }
 
   private async tellPostedListeners(
@@ -1193,6 +1199,11 @@ export class MeetingService {
     return this.view(chapterId, saved, event, userId, access);
   }
 
+  /**
+   * Deletes minutes with everything that goes with them. Whoever deleted
+   * them can bring them back for a while (`restore`); their stored files go
+   * after that (`settleDeleted`).
+   */
   async delete(chapterId: string, id: string, userId: string): Promise<void> {
     const meeting = await this.meetingRepo.findById(chapterId, id);
     if (!meeting) return;
@@ -1213,8 +1224,50 @@ export class MeetingService {
         );
       }
     }
-    await this.meetingRepo.delete(chapterId, id);
-    await this.tellDeletedListeners(chapterId, id);
+    await this.meetingRepo.delete(chapterId, id, userId);
+  }
+
+  /**
+   * Undo for `delete`: the minutes go back as they were, with everything
+   * that went with them. Only for whoever deleted them, and only just after.
+   */
+  async restore(
+    chapterId: string,
+    id: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    const outcome = await this.meetingRepo.restoreDeleted(
+      chapterId,
+      id,
+      userId,
+      new Date(now.getTime() - MINUTES_DELETE_UNDO_MS).toISOString(),
+    );
+    // Someone started minutes for the meeting since: it has one set.
+    if (outcome === 'event_taken') throw this.alreadyStarted();
+    if (outcome === 'restored') return;
+    // Undo sent again after a lost answer finds them back already.
+    if (await this.canRead(chapterId, id, userId)) return;
+    throw new ConflictError({
+      code: 'meeting.delete_settled',
+      message: 'It’s too late to bring these minutes back.',
+    });
+  }
+
+  /**
+   * Ends Undo for minutes deleted a while ago, then clears what the database
+   * couldn't take with them. What a listener fails to clear stays on the list
+   * for the next sweep.
+   */
+  async settleDeleted(now: Date = new Date()): Promise<void> {
+    const settled = await this.meetingRepo.settleDeletedBefore(
+      new Date(now.getTime() - MINUTES_DELETE_UNDO_MS).toISOString(),
+    );
+    for (const { chapter_id, meeting_id } of settled) {
+      if (await this.tellDeletedListeners(chapter_id, meeting_id)) {
+        await this.meetingRepo.dropDeleted(chapter_id, meeting_id);
+      }
+    }
   }
 
   async getTemplate(chapterId: string): Promise<MeetingSectionKey[]> {

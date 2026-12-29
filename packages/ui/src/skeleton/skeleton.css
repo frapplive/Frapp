@@ -101,6 +101,11 @@
   .ui-skeleton-face:where(.ui-skeleton-face--shape-thing) {
     border-radius: var(--fr-radius-tile);
   }
+  .ui-skeleton-face:where(.ui-skeleton-face--shape-file) {
+    width: var(--fr-spacing-file-tile);
+    height: var(--fr-spacing-file-tile-tall);
+    border-radius: var(--fr-radius-chip);
+  }
   .ui-skeleton-ring {
     display: flex;
     flex-direction: column;

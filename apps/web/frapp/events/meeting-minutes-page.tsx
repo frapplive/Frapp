@@ -47,7 +47,11 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
   const minutes = useMeetingMinutes(meetingId);
   const calendar = shellPage(PLACE_PATHS.calendar);
   const from = useOpenedFrom();
-  const minutesMenu = useMinutesMenu({ view: "event" });
+  // Where it was opened from (Resources' Minutes, a chat), or Calendar,
+  // where minutes live, when a link opened it (#8644).
+  const goBack = from?.goBack ?? (() => router.push(PLACE_PATHS.calendar));
+  // This page is only its minutes, so it goes when they do.
+  const minutesMenu = useMinutesMenu({ view: "event", onDeleted: goBack });
   const [changing, setChanging] = useState<SuggestionOpening | null>(null);
 
   // Minutes with somewhere else to open replace this page there, so Back
@@ -86,10 +90,8 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
       <PaneHeader
         title={title}
         back={{
-          // Where it was opened from (Resources' Minutes, a chat), or
-          // Calendar, where minutes live, when a link opened it (#8644).
           to: from?.title ?? MINUTES_PAGE_COPY.back,
-          onBack: from?.goBack ?? (() => router.push(PLACE_PATHS.calendar)),
+          onBack: goBack,
         }}
         more={more}
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}

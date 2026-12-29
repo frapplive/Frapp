@@ -9,11 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 const state = vi.hoisted(() => ({
   data: null as unknown,
-  folderFetching: false,
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  ...(await import("@repo/hooks/test-document-reads")).documentReadMocks(state),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
@@ -32,16 +35,12 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       isFetching: false,
       refetch: vi.fn(),
     }),
-    useDocumentFolders: () => ({
-      isFetching: state.folderFetching,
-      refetch: vi.fn(async () => ({ data: undefined })),
-    }),
     useSetFolderLevels: mutation,
     useSetDocumentAccess: mutation,
   };
 });
 
-import { ACCESS_WORDS, RESOURCES_WORDS } from "@repo/hooks";
+import { ACCESS_WORDS, RESOURCES_WORDS, type ResourcesData } from "@repo/hooks";
 import {
   folderRow,
   resetResourceRowIds,
@@ -87,7 +86,7 @@ describe("a folder's Who can see and edit on the phone", () => {
 
   beforeEach(() => {
     resetResourceRowIds();
-    state.folderFetching = false;
+    state.data = { ...(state.data as ResourcesData), retrying: false };
     state.data = resourcesDataFixture({
       folders: [
         folderRow("Rush", {
@@ -149,7 +148,7 @@ describe("a folder's Who can see and edit on the phone", () => {
   });
 
   it("waits for a folder just made rather than saying it isn't there", async () => {
-    state.folderFetching = true;
+    state.data = { ...(state.data as ResourcesData), retrying: true };
     await draw("folder-new");
     expect(screenText(tree!)).not.toContain(RESOURCES_WORDS.noSuchFile);
     expect(
@@ -158,7 +157,7 @@ describe("a folder's Who can see and edit on the phone", () => {
       ).length,
     ).toBeGreaterThan(0);
     act(() => tree!.unmount());
-    state.folderFetching = false;
+    state.data = { ...(state.data as ResourcesData), retrying: false };
     await draw("folder-new");
     expect(screenText(tree!)).toContain(RESOURCES_WORDS.noSuchFile);
   });

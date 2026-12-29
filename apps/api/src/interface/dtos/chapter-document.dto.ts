@@ -781,6 +781,35 @@ export class DocumentFolderDto {
   minutes_series_key: string | null;
 }
 
+/** A folder as Resources opens with it: what it holds, in place of its files. */
+export class CountedDocumentFolderDto extends DocumentFolderDto {
+  @ApiProperty({
+    description:
+      'How many files directly in it the caller sees, the rows that file minutes among them',
+  })
+  files: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'date-time',
+    description: 'When one of those files last changed; null when it has none',
+  })
+  changed_at: string | null;
+}
+
+/** What Resources opens with (`GET /v1/documents/summary`, #7680). */
+export class DocumentsSummaryDto {
+  @ApiProperty({ type: () => CountedDocumentFolderDto, isArray: true })
+  folders: CountedDocumentFolderDto[];
+  @ApiProperty({
+    type: () => ChapterDocumentDto,
+    isArray: true,
+    description:
+      "Not every file: those in no folder, pinned, starred by the caller, that file a meeting's minutes, or that have a who-can-see list of their own, and the last few to change under each folder of the first level. `GET /v1/documents?folder=` has all of a folder's.",
+  })
+  documents: ChapterDocumentDto[];
+}
+
 /** What `PUT /v1/documents/folders/{id}/access` answers (#6449). */
 export class DocumentFolderAccessSavedDto {
   @ApiProperty({ type: () => DocumentFolderDto })

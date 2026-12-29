@@ -415,14 +415,32 @@ export class MeetingController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary:
-      'Delete minutes: someone who can delete minutes, or the author of an unposted draft',
+      'Delete minutes: someone who can delete minutes, or the author of an unposted draft. Whoever deleted them can bring them back just after (`POST /meetings/{id}/restore`)',
   })
   @ApiNoContentResponse()
+  @FeatureEvent('meeting-deleted')
   async delete(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     await this.meetings.delete(chapterId, id, userId);
+  }
+
+  // Like deleting them, the service decides: whoever deleted these.
+  @Post(':id/restore')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary:
+      'Undo deleting minutes, just after deleting them: they come back as they were, with their recording, notes and file. 409 `meeting.delete_settled` once it is too late, `meeting.already_started` when their meeting has new minutes',
+  })
+  @ApiNoContentResponse()
+  @FeatureEvent('meeting-restored')
+  async restore(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.meetings.restore(chapterId, id, userId);
   }
 }

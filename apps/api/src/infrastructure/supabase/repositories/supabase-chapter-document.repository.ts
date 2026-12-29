@@ -10,8 +10,11 @@ import type {
   ChapterDocumentAccessFacts,
   ChapterDocumentFilter,
 } from '#domain/repositories/chapter-document.repository.interface';
+import { followsFolder } from '#domain/utils/document-access';
 import type {
   ChapterDocument,
+  DocumentFolderCount,
+  DocumentsSummary,
   MinutesRowLists,
 } from '#domain/entities/chapter-document.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
@@ -39,6 +42,31 @@ function newestFirst(a: ChapterDocument, b: ChapterDocument): number {
   const byTime = Date.parse(b.created_at) - Date.parse(a.created_at);
   if (byTime !== 0) return byTime;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** `read_resources_summary`'s counts, from the files themselves. */
+function folderCounts(
+  files: readonly ChapterDocument[],
+): DocumentFolderCount[] {
+  const counts = new Map<string, DocumentFolderCount>();
+  for (const file of files) {
+    if (file.folder === null || !followsFolder(file)) continue;
+    const changed = file.drive_modified_at ?? file.created_at;
+    const count = counts.get(file.folder);
+    if (!count) {
+      counts.set(file.folder, {
+        folder: file.folder,
+        files: 1,
+        changed_at: changed,
+      });
+      continue;
+    }
+    count.files += 1;
+    if (Date.parse(changed) > Date.parse(count.changed_at)) {
+      count.changed_at = changed;
+    }
+  }
+  return [...counts.values()];
 }
 
 @Injectable()
@@ -126,6 +154,24 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
 
       return query.order('id', { ascending: true }).limit(PAGE_SIZE);
     });
+  }
+
+  /**
+   * Read beside the session check (`read_resources_summary`). Without that
+   * read every file is a row, which says the same with more of them.
+   */
+  async findSummary(
+    chapterId: string,
+    userId: string,
+  ): Promise<DocumentsSummary> {
+    const { files, counts } = await readOnceShared(
+      sharedReadKeys.documentsSummary(chapterId, userId),
+      async () => {
+        const every = await this.readFiles(chapterId);
+        return { files: every, counts: folderCounts(every) };
+      },
+    );
+    return { files: files.sort(newestFirst), counts };
   }
 
   findFilePage(

@@ -160,6 +160,7 @@ describe('GoogleDriveSyncService', () => {
       findById: jest.fn(),
       findByIds: jest.fn(),
       findByChapter: jest.fn(),
+      findSummary: jest.fn(),
       findByStoragePath: jest.fn(),
       create: jest.fn().mockResolvedValue({}),
       delete: jest.fn().mockResolvedValue(undefined),

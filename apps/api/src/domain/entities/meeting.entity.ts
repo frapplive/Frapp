@@ -80,6 +80,30 @@ export type MinutesLinkUndo = {
 export const MINUTES_LINK_UNDO_MS = 2 * 60_000;
 
 /**
+ * How long deleted minutes can be brought back, longer than either app shows
+ * the Undo. Their stored files wait this long to go.
+ */
+export const MINUTES_DELETE_UNDO_MS = 2 * 60_000;
+
+/**
+ * Deleted minutes held for Undo (`deleted_minutes`). `held` is what the
+ * database put aside, for it alone to read back; null once Undo has passed.
+ */
+export type DeletedMinutes = {
+  meeting_id: string;
+  chapter_id: string;
+  deleted_by: string | null;
+  deleted_at: string;
+  held: Record<string, unknown>[] | null;
+};
+
+/**
+ * How Undo ended: `gone` when they aren't this member's to bring back or it
+ * is too late, `event_taken` when their meeting has new minutes.
+ */
+export type RestoreMinutesOutcome = 'restored' | 'gone' | 'event_taken';
+
+/**
  * Minutes read without either transcript, which can run to a few hundred
  * kilobytes: for a read that shows or reasons over the minutes themselves and
  * never the recording (#5549).

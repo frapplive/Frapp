@@ -858,12 +858,13 @@ On web it sits at the foot of the window, above the composer where there is one.
 
 It leaves by itself after five seconds.
 On web it waits while it is under the pointer or focused.
+On both apps a `long` one stays fifteen seconds and has a Dismiss: its Undo is the way back from a real loss, such as deleted minutes.
 On both apps a `lasting` one stays until its Dismiss is pressed, and shows that Dismiss to everyone: for an outcome nobody could piece together later.
 
 A screen reader is told its line and that its action is there, in one sentence both apps build the same way (`toastSpokenLine` in `@repo/validation`): "Deleted. Undo available."
 On the phone, with VoiceOver or TalkBack on, a toast that has an action does not leave by itself: it stays until its action is pressed, it is dismissed, or a new toast replaces it, and it carries a Dismiss control (and answers VoiceOver's two-finger scrub) for that.
 It stays through one move to another screen, so delete and then back to the list still offers Undo, and comes down on the second move after it appeared, so its action never runs from an unrelated screen long after (#6898). The bound is the moves, not a time limit, since a time limit is what a screen reader user can't beat (WCAG 2.2.1). A `lasting` toast stays through any number of moves.
-Without a screen reader the phone shows no Dismiss; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
+Without a screen reader the phone shows a Dismiss only on a `long` or `lasting` one; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
 
 **An error toast** says that something the member did failed (Paul, 2026-12-21, [#8544](https://github.com/frapplive/Frapp/issues/8544); drawn: <https://claude.ai/artifact/89f4F2Ks7GbPN2L4wJJQqP>).
 The same toast carries the problem symbol in the bad colour and one line: what failed, then why.

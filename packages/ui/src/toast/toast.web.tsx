@@ -91,12 +91,15 @@ export function Toaster() {
   );
   const cleared = useFootCleared(shown?.id ?? null, pathname);
   const stays = shown?.lasting === true || error;
+  const closes = stays || shown?.long === true;
   return (
     <RadixToast.Provider duration={timing.toast} swipeDirection="down">
       {shown ? (
         <RadixToast.Root
           key={shown.id}
-          duration={stays ? Infinity : undefined}
+          duration={
+            stays ? Infinity : shown.long ? timing.toastLong : undefined
+          }
           onOpenChange={(open) => {
             if (!open) dismissToast(shown.id);
           }}
@@ -106,7 +109,7 @@ export function Toaster() {
           onMouseDown={(event) => event.preventDefault()}
           className={uiClass(
             "box",
-            { closes: stays ? "yes" : undefined },
+            { closes: closes ? "yes" : undefined },
             "fr:pointer-events-auto fr:font-sans fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none",
           )}
         >
@@ -139,7 +142,7 @@ export function Toaster() {
               </RadixToast.Action>
             </span>
           ) : null}
-          {stays ? (
+          {closes ? (
             <RadixToast.Close asChild>
               <IconButton
                 symbol="close"

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
   useAskMoreTime,
@@ -14,6 +15,7 @@ import {
   TASK_EXTENSION_REASON_MAX_LENGTH,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { DateField } from "@repo/ui/web/date-field";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
@@ -225,13 +227,15 @@ export function AskMoreTimeDialog({
 
 /**
  * A destructive step asked once (Take off this task, Delete): the way out
- * first, the red commit last.
+ * first, the red commit last. With `agree`, a box to tick comes before the
+ * commit, for a loss one slip should never cause (deleting minutes).
  */
 export function ConfirmDialog({
   open,
   onOpenChange,
   title,
   line,
+  agree,
   commit,
   pending,
   onConfirm,
@@ -240,10 +244,15 @@ export function ConfirmDialog({
   onOpenChange: (open: boolean) => void;
   title: string;
   line: string;
+  /** What is ticked first, and what the greyed commit says until it is. */
+  agree?: { label: string; unmet: string };
   commit: string;
   pending: boolean;
   onConfirm: () => void;
 }) {
+  const [agreed, setAgreed] = useState(false);
+  // Asked again, it is ticked again.
+  if (!open && agreed) setAgreed(false);
   return (
     <Dialog
       track="task-dialogs: title"
@@ -266,11 +275,23 @@ export function ConfirmDialog({
             label={commit}
             track="task-dialogs: commit"
             variant="danger"
+            unmet={agree && !agreed ? agree.unmet : null}
             pending={pending}
             onClick={onConfirm}
           />
         </>
       }
-    />
+    >
+      {agree ? (
+        <Checkbox
+          checked={agreed}
+          disabled={pending}
+          track="task-dialogs: agree"
+          onCheckedChange={setAgreed}
+        >
+          {agree.label}
+        </Checkbox>
+      ) : null}
+    </Dialog>
   );
 }

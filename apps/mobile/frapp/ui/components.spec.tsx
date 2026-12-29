@@ -1505,6 +1505,37 @@ describe("a toast", () => {
     expect(texts()).toEqual(["The screen"]);
   });
 
+  it("a long one stays fifteen seconds with its Undo, and a Dismiss for who has read it", async () => {
+    vi.useFakeTimers();
+    await draw(
+      <>
+        <Text>The screen</Text>
+        <Toaster />
+      </>,
+    );
+    const said = {
+      line: "Minutes deleted",
+      long: true,
+      action: { label: "Undo", onAction: vi.fn() },
+    };
+    act(() => {
+      toast(said);
+    });
+    act(() => {
+      vi.advanceTimersByTime(14_900);
+    });
+    expect(texts()).toEqual(["The screen", "Minutes deleted", "Undo"]);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(texts()).toEqual(["The screen"]);
+    act(() => {
+      toast(said);
+    });
+    act(() => pressable(CONTROL_WORDS.dismiss).props.onPress());
+    expect(texts()).toEqual(["The screen"]);
+  });
+
   it("its action acts and takes it down, and it leaves by itself after five seconds", async () => {
     vi.useFakeTimers();
     await draw(

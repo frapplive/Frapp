@@ -90,7 +90,7 @@ describe("Resources at the real Drive's size", () => {
       buildResourceIndex(folders, documents),
     );
     const prepared = time("prepare search", () =>
-      prepareResourceSearch(index.value),
+      prepareResourceSearch(documents),
     );
     const search = time('search "budget"', () =>
       searchResources(index.value, prepared.value, "budget"),

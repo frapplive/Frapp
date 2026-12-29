@@ -378,11 +378,88 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
     ).toBe('draft');
   });
 
-  it("delete leaves another chapter's minutes alone", async () => {
+  // Both are the database's (`scripts/pglite/tiers/minutes-delete-undo.mjs`),
+  // asked for the caller's chapter alone.
+  it('delete and its Undo ask the database for one chapter and one member', async () => {
+    const officer = '0e000000-0000-4000-8000-000000000094';
+    const since = '2026-12-29T03:00:00.000Z';
+    harness = createTenantHarness({
+      tables: {},
+      rpc: {
+        delete_minutes: { data: true },
+        restore_minutes: { data: 'restored' },
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.delete(CHAPTER_B, MEETING_A, officer),
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.restoreDeleted(CHAPTER_B, MEETING_A, officer, since),
+      ),
+    ).resolves.toBe('restored');
+
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'delete_minutes',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_meeting_id: MEETING_A,
+          p_deleted_by: officer,
+        },
+      },
+      {
+        fn: 'restore_minutes',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_meeting_id: MEETING_A,
+          p_restored_by: officer,
+          p_deleted_since: since,
+        },
+      },
+    ]);
+  });
+
+  it('settling empties what was deleted by then, in every chapter, and dropping one leaves the rest', async () => {
+    const at = '2026-12-29T03:00:00.000Z';
+    const later = '2026-12-29T03:05:00.000Z';
+    const held = [{ table: 'meetings', rows: [] }];
+    harness = createTenantHarness({
+      tables: {
+        deleted_minutes: [
+          inA({ id: 'a', meeting_id: 'gone', deleted_at: at, held }),
+          inA({ id: 'c', meeting_id: 'just-now', deleted_at: later, held }),
+          inB({ id: 'b', meeting_id: 'gone', deleted_at: at, held }),
+          inB({ id: 'd', meeting_id: 'just-now', deleted_at: later, held }),
+        ],
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+
+    const settled = await repo.settleDeletedBefore(at);
+
+    expect(settled.map((row) => [row.chapter_id, row.meeting_id])).toEqual([
+      [CHAPTER_A, 'gone'],
+      [CHAPTER_B, 'gone'],
+    ]);
+    expect(harness.rows('deleted_minutes').map((row) => row.held)).toEqual([
+      null,
+      held,
+      null,
+      held,
+    ]);
     await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.delete(CHAPTER_B, MEETING_A),
+      repo.dropDeleted(CHAPTER_B, 'gone'),
     );
-    expect(harness.rows('meetings').map((r) => r.id)).toContain(MEETING_A);
+    expect(harness.rows('deleted_minutes').map((row) => row.id)).toEqual([
+      'a',
+      'c',
+      'd',
+    ]);
   });
 
   it("findTemplate reads only the caller chapter's template", async () => {

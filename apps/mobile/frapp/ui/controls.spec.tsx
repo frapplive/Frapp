@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessibilityInfo, BackHandler, Keyboard, Text } from "react-native";
@@ -172,6 +173,20 @@ describe("a greyed main action", () => {
       vi.advanceTimersByTime(5000);
     });
     expect(texts()).not.toContain("Add the link first");
+  });
+
+  it("takes its reason down once that is done", async () => {
+    let done = () => {};
+    function Asked() {
+      const [unmet, setUnmet] = useState<string | null>("Check the box first");
+      done = () => setUnmet(null);
+      return <Button label="Delete" unmet={unmet} onPress={vi.fn()} />;
+    }
+    await draw(<Asked />);
+    act(() => pressable("Delete").props.onPress());
+    expect(texts()).toContain("Check the box first");
+    act(() => done());
+    expect(texts()).not.toContain("Check the box first");
   });
 
   it("does nothing while its request is in flight", async () => {

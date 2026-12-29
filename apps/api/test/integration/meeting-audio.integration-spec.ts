@@ -11,8 +11,12 @@
 // same of a full local stack.
 //
 // The audio sweep asks `pathsStillNamed` about a whole chapter's files at
-// once. A storage path is three ids long, so a fixed count of them in one
-// `in` filter outgrows the request line (414); only real PostgREST says so.
+// once. A storage path is three ids long, so many of them outgrow a request
+// line (414); only real PostgREST says so.
+//
+// Deleting minutes and undoing it go through the repository here, so the two
+// functions' names, arguments and grants are the real ones. What comes back is
+// `scripts/pglite/tiers/minutes-delete-undo.mjs`'s to prove.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
 // skips cleanly without one). CI runs it on every API change
@@ -20,6 +24,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseMeetingRecordingRepository } from '../../src/infrastructure/supabase/repositories/supabase-meeting-recording.repository';
+import { SupabaseMeetingRepository } from '../../src/infrastructure/supabase/repositories/supabase-meeting.repository';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
 
@@ -200,8 +205,6 @@ describeIntegration('Meeting audio: posting and the sweep (#5418)', () => {
       { length: 250 },
       () => `${chapterId}/${randomUUID()}/${randomUUID()}.m4a`,
     );
-    // Live paths at the start, the middle and the end, so they fall in
-    // different batches.
     const paths = [
       live[0],
       ...gone.slice(0, 125),
@@ -213,5 +216,39 @@ describeIntegration('Meeting audio: posting and the sweep (#5418)', () => {
     const named = await repo.pathsStillNamed(paths);
 
     expect([...named].sort()).toEqual([...live].sort());
+  });
+
+  it('keeps deleted minutes and their audio until Undo has passed', async () => {
+    const recordings = new SupabaseMeetingRecordingRepository(supabase);
+    const minutes = new SupabaseMeetingRepository(supabase);
+    const meetingId = await addDraft('Chapter meeting');
+    const path = await addRecording(meetingId, 'ready');
+    const before = await minutes.findById(chapterId, meetingId);
+    const since = () => new Date(Date.now() - 60_000).toISOString();
+
+    await minutes.delete(chapterId, meetingId, secretaryId);
+    expect(await minutes.findById(chapterId, meetingId)).toBeNull();
+    expect(await recordings.pathsStillNamed([path])).toEqual([path]);
+
+    await expect(
+      minutes.restoreDeleted(chapterId, meetingId, secretaryId, since()),
+    ).resolves.toBe('restored');
+    expect(await minutes.findById(chapterId, meetingId)).toEqual(before);
+    expect(await recordingOf(meetingId)).not.toBeNull();
+
+    await minutes.delete(chapterId, meetingId, secretaryId);
+    const { data } = await supabase
+      .from('deleted_minutes')
+      .select('deleted_at')
+      .eq('meeting_id', meetingId)
+      .single();
+    await expect(
+      minutes.settleDeletedBefore(data!.deleted_at),
+    ).resolves.toContainEqual({ chapter_id: chapterId, meeting_id: meetingId });
+    expect(await recordings.pathsStillNamed([path])).toEqual([]);
+    await expect(
+      minutes.restoreDeleted(chapterId, meetingId, secretaryId, since()),
+    ).resolves.toBe('gone');
+    await minutes.dropDeleted(chapterId, meetingId);
   });
 });

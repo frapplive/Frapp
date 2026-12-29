@@ -174,7 +174,7 @@ function Pressed({
           {main.label}
         </Text>
       </Unseen>
-      {reason}
+      {unmet === null ? null : reason}
     </View>
   );
 }

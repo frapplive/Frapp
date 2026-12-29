@@ -597,8 +597,13 @@ describe("useMeetingMinutes (#7809)", () => {
   });
 
   it("says minutes that are gone are gone, and a failed read can be tried again", () => {
-    state.meeting = undefined;
+    // Deleted since they were read: the last answer is still in hand.
+    state.meeting = meeting({ event_id: null });
     state.meetingError = { status: 404 };
+    expect(
+      renderHook(() => useMeetingMinutes("m1")).result.current.status,
+    ).toBe("none");
+    state.meeting = undefined;
     expect(
       renderHook(() => useMeetingMinutes("m1")).result.current.status,
     ).toBe("none");

@@ -14,11 +14,13 @@ import type {
 } from '#domain/repositories/meeting.repository.interface';
 import {
   LIVE_RECORDING_STALE_MS,
+  type DeletedMinutes,
   type Meeting,
   type MeetingLiveRecording,
   type MeetingSummary,
   type MeetingTemplate,
   type MeetingWithoutTranscript,
+  type RestoreMinutesOutcome,
   type ReadersTranscriptDue,
 } from '#domain/entities/meeting.entity';
 import { readCoveredRows } from '../request-reads';
@@ -457,11 +459,53 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     return updated;
   }
 
-  async delete(chapterId: string, id: string): Promise<void> {
+  async delete(
+    chapterId: string,
+    id: string,
+    deletedBy: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('delete_minutes', {
+      p_chapter_id: chapterId,
+      p_meeting_id: id,
+      p_deleted_by: deletedBy,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async restoreDeleted(
+    chapterId: string,
+    id: string,
+    restoredBy: string,
+    deletedSince: string,
+  ): Promise<RestoreMinutesOutcome> {
+    const { data, error } = await this.supabase.rpc('restore_minutes', {
+      p_chapter_id: chapterId,
+      p_meeting_id: id,
+      p_restored_by: restoredBy,
+      p_deleted_since: deletedSince,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async settleDeletedBefore(
+    before: string,
+  ): Promise<Pick<DeletedMinutes, 'chapter_id' | 'meeting_id'>[]> {
+    const { data, error } = await this.supabase
+      .from('deleted_minutes')
+      .update({ held: null })
+      .lte('deleted_at', before)
+      .select('chapter_id, meeting_id');
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async dropDeleted(chapterId: string, id: string): Promise<void> {
     const { error } = await this.supabase
-      .from('meetings')
+      .from('deleted_minutes')
       .delete()
-      .eq('id', id)
+      .eq('meeting_id', id)
       .eq('chapter_id', chapterId);
     if (error) throw new SupabaseQueryError(error);
   }
