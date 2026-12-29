@@ -30,6 +30,7 @@ describe("a quiet feature's names", () => {
     "settings-page/chat/view",
     "settings-page/chapter-chat/tab/view",
     "settings-page/chapter-chat/view",
+    "team/reports",
   ])("knows %s", (name) => expect(isQuietName(name)).toBe(true));
 
   it.each([

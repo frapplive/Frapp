@@ -5,6 +5,7 @@
  * How each one looks lives in `@repo/chat-core` (`chat-backgrounds.ts`); this is
  * only the contract the API validates against.
  */
+import { isBetweenChapters } from "./between-chapters";
 import { isDirectChannel } from "./chat-notification-defaults";
 
 export const CHAT_BACKGROUND_BUILT_INS = [
@@ -36,8 +37,8 @@ export const CHAT_BACKGROUND_LABELS: Record<ChatBackgroundKey, string> = {
 };
 
 /**
- * Whether a channel can have its own background at all: never a DM or group
- * DM (always plain), the audit log (system-write only, #3909) or an archived
+ * Whether a channel can have its own background at all: never a DM, a group
+ * DM or a channel between chapters (always plain), the audit log (system-write only, #3909) or an archived
  * channel. The API refuses a set on any of them, and announces a photo
  * default only in a channel that passes; the clients offer the picker only
  * where it passes (`canSetChannelBackground` in `@repo/hooks`).
@@ -48,6 +49,7 @@ export function channelTakesBackground(channel: {
   archived_at?: string | null;
 }): boolean {
   if (isDirectChannel({ type: channel.type ?? "" })) return false;
+  if (isBetweenChapters(channel)) return false;
   return !channel.is_audit_log && !channel.archived_at;
 }
 

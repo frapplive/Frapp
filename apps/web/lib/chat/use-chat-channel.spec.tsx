@@ -23,7 +23,14 @@ import {
   type ChannelCache,
 } from "@repo/chat-core/types";
 import { QueryProvider } from "@/lib/providers/query-provider";
-import { CHAT_SINCE_NOT_FOUND_CODE } from "@repo/validation";
+import {
+  sharedConversationFixture,
+  sharedListFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
+import {
+  CHAT_SINCE_NOT_FOUND_CODE,
+  SHARED_CONVERSATIONS_KEY,
+} from "@repo/validation";
 import { OLDER_PAGE_LIMIT } from "@repo/chat-core/history";
 import { useChatChannel } from "./use-chat-channel";
 
@@ -168,8 +175,14 @@ vi.mock("./use-channel-draft", () => ({
   }),
 }));
 
+const keepTail = vi.hoisted(() => vi.fn());
 vi.mock("./use-first-chunk-cache", () => ({
-  usePersistedChannelTail: vi.fn(),
+  usePersistedChannelTail: keepTail,
+}));
+const between = vi.hoisted(() => ({ people: null as object | null }));
+vi.mock("@repo/hooks/conversation-people", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/conversation-people")>()),
+  useConversationPeople: () => between.people,
 }));
 
 const POINTS_COMMAND: SlashCommand = {
@@ -1108,6 +1121,24 @@ describe("useChatChannel — a confirmed send asks for a hint (#6299)", () => {
     );
   });
 
+  it("asks about nothing said between chapters", async () => {
+    const { result } = await mountChannel();
+    act(() => {
+      client!.setQueryData(
+        SHARED_CONVERSATIONS_KEY,
+        sharedListFixture([sharedConversationFixture(CHANNEL_ID)]),
+      );
+    });
+
+    await act(async () => {
+      await result.current.send("Cabinet tomorrow at 9pm");
+    });
+
+    expect(mocks.POST.mock.calls.map(([path]) => path)).toEqual([
+      "/v1/channels/{id}/messages",
+    ]);
+  });
+
   it("goes by the id its sender looks for it by, words, a GIF, or a GIF that waited", async () => {
     const { result } = await mountChannel();
     const gif = {
@@ -1408,4 +1439,20 @@ it("records a message held for a connection, which starts no call", async () => 
   setRecorder(null);
   expect(fact).toHaveBeenCalledWith("message-held", {});
   expect(mocks.POST).not.toHaveBeenCalled();
+});
+
+describe("what this device keeps of a channel", () => {
+  afterEach(() => {
+    between.people = null;
+  });
+
+  it("is its newest messages, but none between chapters", () => {
+    const { rerender } = renderHook(() => useChatChannel(CHANNEL_ID), {
+      wrapper,
+    });
+    expect(keepTail.mock.lastCall?.[0]).toBe(CHANNEL_ID);
+    between.people = { people: [] };
+    rerender();
+    expect(keepTail.mock.lastCall?.[0]).toBeNull();
+  });
 });

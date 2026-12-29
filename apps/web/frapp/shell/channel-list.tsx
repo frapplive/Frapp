@@ -29,8 +29,6 @@ import {
   unreadAnnouncement,
   unreadStylingMutedIds,
   useCategories,
-  useChannelNotificationPreferences,
-  useChannelUnreadCounts,
   useChannels,
   useChapterChatBackgroundWhile,
   useSetSidebarFilter,
@@ -43,11 +41,20 @@ import {
   type ArrangeChannelInput,
   type ChannelListFilterKind,
   type ChapterCategoryRow,
+  type SidebarSectionInput,
   useSidebarThreads,
   filtersWait,
 } from "@repo/hooks";
 import { useChannelsLand, useKeptHomePlaces } from "@repo/hooks/home-places";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
+import {
+  councilSections,
+  useAllLevels,
+  useAllUnread,
+  useSharedConversations,
+  type SharedChannel,
+} from "@repo/hooks/shared-conversations";
+import { useIsCouncil } from "@repo/hooks/tenant-kind";
 import { onFirstTry } from "@repo/hooks/first-try";
 import {
   CHANNEL_LIST_WORDS,
@@ -155,6 +162,11 @@ const CHANNEL_ROW_CLASSES = {
  * reads the server's counts.
  * Direct messages are not here; they are the Messages page.
  *
+ * Last come the council's channels, which hold people from other chapters:
+ * a section named for the council, or With the chapters in the council's own
+ * list. Nobody arranges, pins or renames those, so they come after the
+ * member's own and land under them without moving one.
+ *
  * Over the channels, in the same scroll, is what is on or next, what waits
  * on the member, and Frapp Intelligence (`HomeSections`, #8304, #8301,
  * #8548).
@@ -177,6 +189,8 @@ export function ChannelList({
   onOpen: (channelId: string) => void;
 }) {
   const channelsQuery = useChannels();
+  const shared = useSharedConversations().data;
+  const isCouncil = useIsCouncil();
   const categoriesQuery = useCategories();
   // The kept headings while the live ones are out (#8691), so the sections
   // stand in place from the first draw.
@@ -193,10 +207,10 @@ export function ChannelList({
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
   useChapterChatBackgroundWhile(true);
-  const unreadCounts = useChannelUnreadCounts();
+  const unreadCounts = useAllUnread();
   const unread = sidebarUnreadCounts(unreadCounts);
   const threadsByChannel = useSidebarThreads();
-  const levels = useChannelNotificationPreferences();
+  const levels = useAllLevels();
   // Hide muted reads `muted` (nothing hidden on missing levels); unread
   // styling, Unread only and folds read `quiets` (plain unread quiet on
   // missing levels), the one rule with the phone (#6471).
@@ -225,15 +239,21 @@ export function ChannelList({
   // Every section before the pins and filters arrange it: Unfold all reads
   // it, so a section a filter hides doesn't stay folded out of sight.
   const inputSections = useMemo(
-    () =>
-      sidebarSections(
+    (): SidebarSectionInput<ListedChannel | SharedChannel>[] => [
+      ...sidebarSections(
         groupChannelsByCategory(
           listed,
           (sectionHeads ?? []) as readonly { id: string; name: string }[],
         ),
         { channels: CHANNEL_LIST_WORDS.channels, direct: "" },
       ).filter((section) => section.key !== "direct"),
-    [listed, sectionHeads],
+      ...councilSections(shared, isCouncil),
+    ],
+    [listed, sectionHeads, shared, isCouncil],
+  );
+  const channelCount = inputSections.reduce(
+    (count, section) => count + section.channels.length,
+    0,
   );
 
   const arranged = useMemo(() => {
@@ -277,6 +297,11 @@ export function ChannelList({
     onPinnedMessages: (channel) => {
       onOpen(channel.id);
       askPane(channel.id, "pinned");
+    },
+    // Between chapters: a chapter's own channel has them in its details.
+    onPeople: (channel) => {
+      onOpen(channel.id);
+      askPane(channel.id, "members");
     },
   });
   const permissionList = usePermissionList();
@@ -390,7 +415,7 @@ export function ChannelList({
       >
         {UNREAD_ONLY_LABEL}
         <LinkButton
-          label={showAllLabel(listed.length)}
+          label={showAllLabel(channelCount)}
           track="channel-list: show all label"
           size="meta"
           onClick={() => setFilter.mutate({ unread_only: false })}
@@ -508,7 +533,7 @@ export function ChannelList({
     <>
       {rows}
       {drag.live}
-      {listed.length === 0 ? (
+      {channelCount === 0 ? (
         <EmptyLine line={CHANNEL_LIST_WORDS.none} />
       ) : arranged.emptiedByFilters ? (
         <EmptyLine line={NO_MATCHING_CHANNELS} />

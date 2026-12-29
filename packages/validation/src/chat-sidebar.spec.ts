@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   categoryIdFromSectionKey,
   categorySectionKey,
+  councilIdFromSectionKey,
+  councilSectionKey,
   isSidebarSectionKey,
   SIDEBAR_FIXED_SECTION_KEYS,
 } from "./chat-sidebar";
@@ -22,6 +24,15 @@ describe("sidebar section keys", () => {
     expect(categoryIdFromSectionKey(key)).toBe(ID);
   });
 
+  it("accepts a council key, which names no category", () => {
+    const key = councilSectionKey(ID.toUpperCase());
+    expect(key).toBe(`council:${ID}`);
+    expect(isSidebarSectionKey(key)).toBe(true);
+    expect(categoryIdFromSectionKey(key)).toBeNull();
+    expect(councilIdFromSectionKey(key)).toBe(ID);
+    expect(councilIdFromSectionKey(categorySectionKey(ID))).toBeNull();
+  });
+
   it("lower-cases the id when building a key", () => {
     expect(categorySectionKey(ID.toUpperCase())).toBe(`category:${ID}`);
   });
@@ -32,6 +43,8 @@ describe("sidebar section keys", () => {
     "hidden",
     "category:",
     "category:not-a-uuid",
+    "council:",
+    "council:not-a-uuid",
     `category:${ID.toUpperCase()}`,
     `category:${ID} `,
     ` pinned`,

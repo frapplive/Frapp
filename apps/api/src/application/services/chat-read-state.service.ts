@@ -49,7 +49,13 @@ export class ChatReadStateService {
     options: { previous?: boolean } = {},
   ): Promise<ChannelReadReceipt & { previous?: ChannelUnreadCount | null }> {
     await runWithEarlyReads(() =>
-      this.channelAccess.assertChannelAccess(channelId, chapterId, userId),
+      this.channelAccess.assertChannelAccess(
+        channelId,
+        chapterId,
+        userId,
+        'read',
+        { between: true },
+      ),
     );
     const read = await this.readReceiptRepo.markRead({
       channelId,
@@ -92,10 +98,12 @@ export class ChatReadStateService {
     chapterId: string,
     userId: string,
   ) {
-    const message = await this.channelAccess.assertMessageAccess(
+    const { message } = await this.channelAccess.messageAndChannel(
       messageId,
       chapterId,
       userId,
+      'read',
+      { between: true },
     );
     if (message.thread_root_id) {
       throw new InvalidInputError(

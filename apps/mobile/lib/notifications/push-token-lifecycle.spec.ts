@@ -67,6 +67,7 @@ describe("registerCurrentPushToken", () => {
     await registerCurrentPushToken(d);
     expect(d.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
     });
     expect(d.remove).not.toHaveBeenCalled();
   });
@@ -76,6 +77,7 @@ describe("registerCurrentPushToken", () => {
     await registerCurrentPushToken(d);
     expect(d.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
       device_name: "ios 26.1 · iPhone 16",
     });
   });
@@ -85,6 +87,7 @@ describe("registerCurrentPushToken", () => {
     await registerCurrentPushToken(d);
     expect(d.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
       notifications_enabled: false,
     });
     expect(lastReportedNotificationsEnabled()).toBe(false);
@@ -100,6 +103,7 @@ describe("registerCurrentPushToken", () => {
     await registerCurrentPushToken(d);
     expect(d.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
     });
   });
 
@@ -108,6 +112,7 @@ describe("registerCurrentPushToken", () => {
     await registerCurrentPushToken(draws);
     expect(draws.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
       draws_chat_pushes: true,
     });
 
@@ -115,6 +120,7 @@ describe("registerCurrentPushToken", () => {
     await registerCurrentPushToken(plain);
     expect(plain.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
     });
   });
 
@@ -131,6 +137,7 @@ describe("registerCurrentPushToken", () => {
     await registerCurrentPushToken(d);
     expect(d.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
     });
   });
 
@@ -139,6 +146,7 @@ describe("registerCurrentPushToken", () => {
     await registerCurrentPushToken(d);
     expect(d.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
     });
     expect(d.stored.current).toEqual({
       id: "row-ExponentPushToken[new]",
@@ -162,6 +170,7 @@ describe("registerCurrentPushToken", () => {
 
     expect(d.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
     });
     expect(d.remove).toHaveBeenCalledWith("row-old");
     expect(d.stored.current).toEqual({
@@ -254,6 +263,7 @@ describe("registerCurrentPushToken overlap", () => {
     expect(d.register).toHaveBeenCalledTimes(1);
     expect(d.register).toHaveBeenCalledWith({
       token: "ExponentPushToken[new]",
+      opens_shared_chats: true,
     });
   });
 });

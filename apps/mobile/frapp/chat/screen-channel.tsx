@@ -15,7 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { syncLockedChannels, type ChatDensity } from "@repo/chat-core/density";
-import { useChannels } from "@repo/hooks";
+import { useAllChannels } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { useChatDensity } from "@/lib/chat/chat-density";
@@ -83,6 +83,8 @@ export type ScreenChannel = {
   member_ids?: string[] | null;
   /** A direct conversation the member hid from Messages. */
   hidden?: boolean;
+  /** Between chapters: the member may remove anyone's message there. */
+  can_remove?: boolean;
 };
 
 /**
@@ -93,7 +95,7 @@ export type ScreenChannel = {
  * own list.
  */
 export function useScreenChannel(channelId: string) {
-  const channels = useChannels();
+  const channels = useAllChannels();
   const channel = useMemo(
     () =>
       ((channels.data ?? []) as ScreenChannel[]).find(
@@ -119,7 +121,7 @@ export function ChannelMissing({
   channels,
   channelId,
 }: {
-  channels: ReturnType<typeof useChannels>;
+  channels: ReturnType<typeof useAllChannels>;
   /**
    * The conversation being waited for, on a screen that draws its
    * background (#8037): what it resolved to last time on this phone, then

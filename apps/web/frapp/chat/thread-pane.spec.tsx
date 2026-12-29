@@ -111,7 +111,7 @@ const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
 // The scheduled line and Send later read the API; `scheduled.spec.tsx`
 // covers them.
 vi.mock("./scheduled", () => ({
-  ScheduledLine: () => null,
+  ScheduledLine: () => <div data-testid="scheduled-line" />,
 }));
 const sendLaterMock = vi.hoisted(() => ({
   schedule: vi.fn(async () => undefined),
@@ -268,10 +268,12 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     isMember: () => true,
     canManage: false,
     canReply: true,
-    closedLine: COMPOSER_WORDS.readOnly,
+    canReact: true,
+    closedLine: null,
     canPost: true,
     held: null,
     isAuditLog: false,
+    between: false,
     react: vi.fn(async () => undefined),
     unreact: vi.fn(async () => undefined),
     edit: vi.fn(async () => undefined),
@@ -696,7 +698,9 @@ describe("the thread pane", () => {
   });
 
   it("says where the member can't reply, in place of the box", () => {
-    pane({ tools: tools({ canReply: false }) });
+    pane({
+      tools: tools({ canReply: false, closedLine: COMPOSER_WORDS.readOnly }),
+    });
     expect(
       screen.queryByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
     ).toBeNull();
@@ -1006,6 +1010,21 @@ describe("the thread pane", () => {
     await userEvent.click(screen.getByRole("button", { name: /reacted with/ }));
     expect(unreact).toHaveBeenCalledExactlyOnceWith("r1", "\u{1F44D}", "root");
     expect(react).not.toHaveBeenCalled();
+  });
+
+  it("takes a reaction where the member may react and not reply", async () => {
+    const react = vi.fn(async () => undefined);
+    thread.current.messages = [
+      { ...REPLIES[0]!, reactions: { "reaction:\u{1F44D}": ["u3"] } },
+    ];
+    const chip = () => screen.getByRole("button", { name: /reacted with/ });
+    const { unmount } = pane({ tools: tools({ canReply: false, react }) });
+    await userEvent.click(chip());
+    expect(react).toHaveBeenCalledExactlyOnceWith("r1", "\u{1F44D}", "root");
+    unmount();
+
+    pane({ tools: tools({ canReact: false, react }) });
+    expect(chip()).toBeDisabled();
   });
 
   it("counts and names a reply's reactors after the block list (#2632, #6627)", async () => {
@@ -1431,6 +1450,20 @@ describe("files and photos in a thread's reply", () => {
     );
     expect(channelCount).toBe(0);
     expect(screen.getByTestId("channel-staged")).toHaveTextContent("0");
+  });
+
+  it("has no Send later between chapters, nor a line for what waits", () => {
+    const { unmount } = pane();
+    expect(screen.getByTestId("scheduled-line")).toBeInTheDocument();
+    unmount();
+    pane({ tools: tools({ between: true }) });
+    expect(screen.queryByTestId("scheduled-line")).toBeNull();
+    expect(
+      screen.getByRole("textbox", { name: SIDE_PANE_WORDS.threadPlaceholder }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: SCHEDULE_COPY.sendLater }),
+    ).toBeNull();
   });
 
   it("carries staged files when using Send later in a thread", async () => {

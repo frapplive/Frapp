@@ -31,12 +31,13 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 const openForm = vi.fn();
 const dispatchSlash = vi.fn();
-const open = () =>
+const open = (between = false) =>
   renderHook(
     ({ channelId }) =>
       useComposerPlus({
         channelId,
         viewerId: "me",
+        between,
         dispatchSlash: dispatchSlash as never,
         openForm,
       }),
@@ -77,6 +78,15 @@ describe("useComposerPlus", () => {
     page.chatOnly = true;
     expect(
       open().result.current.create.context.forms.map((form) => form.command),
+    ).toEqual(["poll"]);
+  });
+
+  it("makes only a poll between chapters", () => {
+    page.permissions = ["tasks:manage", "members:view"];
+    expect(
+      open(true).result.current.create.context.forms.map(
+        (form) => form.command,
+      ),
     ).toEqual(["poll"]);
   });
 

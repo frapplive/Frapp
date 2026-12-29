@@ -10,7 +10,7 @@ import {
 } from '#domain/repositories/chat-notification-preference.repository.interface';
 import type { ChatNotificationLevel } from '#domain/entities/chat-notification-preference.entity';
 import type { ChatChapterLevel } from '@repo/validation';
-import { muteIsRunning, resolveLevelWithSource } from './push-rules';
+import { channelNotificationView } from './channel-notification-view';
 import { InvalidInputError, ServerError } from '#domain/errors/domain-error';
 
 /**
@@ -112,41 +112,9 @@ export class ChatNotificationPreferenceService {
     // this channel do for an ordinary message", not "what would this one
     // message do".
     const now = Date.now();
-    return accessible.map((channel) => {
-      const { level, source } = resolveLevelWithSource(
-        channel,
-        'text',
-        preferences,
-        now,
-      );
-      const own = preferences.find(
-        (p) => p.scope === 'channel' && p.scope_id === channel.id,
-      );
-      // What "Follow my setting" would give this channel: the same chain
-      // with the member's own row for it left out (#7833: the menu says
-      // what following means, not "Your choice in Settings").
-      const follow = own
-        ? resolveLevelWithSource(
-            channel,
-            'text',
-            preferences.filter((p) => p !== own),
-            now,
-          )
-        : { level, source };
-      return {
-        channel_id: channel.id,
-        level,
-        from_chapter_level: source === 'chapter',
-        // A mute-only row (`default`, #7833) isn't a level the member set:
-        // Settings' "Conversations you changed" counts only those.
-        set_on_channel: source === 'channel' && own?.level !== 'default',
-        follow_level: follow.level,
-        follow_from_chapter_level: follow.source === 'chapter',
-        muted_until: muteIsRunning(own, now)
-          ? (own?.muted_until ?? null)
-          : null,
-      };
-    });
+    return accessible.map((channel) =>
+      channelNotificationView(channel, preferences, now),
+    );
   }
 
   /**
@@ -220,7 +188,7 @@ export class ChatNotificationPreferenceService {
     userId: string,
     level: ChatNotificationLevel,
   ) {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.assertReads(channelId, chapterId, userId);
     const row = await this.chatNotificationPrefs.upsertChannelLevel(
       userId,
       chapterId,
@@ -242,7 +210,7 @@ export class ChatNotificationPreferenceService {
     chapterId: string,
     userId: string,
   ) {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.assertReads(channelId, chapterId, userId);
     await this.chatNotificationPrefs.deleteChannelLevel(
       userId,
       chapterId,
@@ -274,7 +242,7 @@ export class ChatNotificationPreferenceService {
       );
     }
     const at = Date.now() + length;
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.assertReads(channelId, chapterId, userId);
     const rows = await this.chatNotificationPrefs.findPreferencesForUser(
       userId,
       chapterId,
@@ -298,7 +266,7 @@ export class ChatNotificationPreferenceService {
    * succeeds.
    */
   async unmuteChannel(channelId: string, chapterId: string, userId: string) {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.assertReads(channelId, chapterId, userId);
     const rows = await this.chatNotificationPrefs.findPreferencesForUser(
       userId,
       chapterId,
@@ -321,6 +289,25 @@ export class ChatNotificationPreferenceService {
       );
     }
     return { channel_id: channelId, muted_until: null };
+  }
+
+  /**
+   * Whose channel it is doesn't matter to a level or a mute: the row is the
+   * caller's own, under the chapter they read the channel for, and that is
+   * where the push worker looks for it.
+   */
+  private async assertReads(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.channelAccess.assertChannelAccess(
+      channelId,
+      chapterId,
+      userId,
+      'read',
+      { between: true },
+    );
   }
 }
 

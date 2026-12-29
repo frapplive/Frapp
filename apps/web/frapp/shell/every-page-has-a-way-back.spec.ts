@@ -74,6 +74,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // The Frapp team's check of a council (#8756), from its email: two answers
   // and nowhere to go back to.
   "/council-review": "The council review, with no shell around it.",
+  // Where Frapp's team handles what's reported between chapters, from its
+  // email: someone on the team may have no chapter to go back to.
+  "/team/reports": "Frapp's own reports, with no shell around them.",
   // What a council shares with its school (#8827): one page for someone who
   // belongs to no space.
   "/school": "The school's page, with no shell around it.",

@@ -59,22 +59,26 @@ describe('Which messages a member or officer may change', () => {
     };
     const refusal = 'The audit log is read-only';
     const reportOn = (sender: string) =>
-      ReportedMessageGrant.fromOpenReport({
-        id: 'report-1',
-        chapter_id: 'ch-1',
-        message_id: 'msg-1',
-        channel_id: 'ch-chan-1',
-        reported_content: 'Role updated',
-        reported_sender_id: sender,
-        reported_author_name: null,
-        reason: 'harassment',
-        details: null,
-        status: 'open',
-        created_at: '2026-01-01T12:05:00.000Z',
-        resolved_at: null,
-        resolved_by: null,
-        reported_attachments: [],
-      });
+      ReportedMessageGrant.fromOpenReport(
+        {
+          id: 'report-1',
+          chapter_id: 'ch-1',
+          message_id: 'msg-1',
+          channel_id: 'ch-chan-1',
+          reported_content: 'Role updated',
+          reported_sender_id: sender,
+          reported_author_name: null,
+          reason: 'harassment',
+          details: null,
+          status: 'open',
+          to: 'officers',
+          created_at: '2026-01-01T12:05:00.000Z',
+          resolved_at: null,
+          resolved_by: null,
+          reported_attachments: [],
+        },
+        'ch-1',
+      );
 
     beforeEach(() => {
       mockChannelRepo.findById.mockResolvedValue(auditLog);

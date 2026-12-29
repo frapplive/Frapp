@@ -6,6 +6,7 @@ import { useConversationReaders } from "./conversation-readers";
 const page = vi.hoisted(() => ({
   readers: undefined as { user_id: string }[] | undefined,
   roster: undefined as { user_id: string }[] | undefined,
+  shared: undefined as { people: object[] } | undefined,
   asked: [] as (boolean | undefined)[],
 }));
 vi.mock("./use-chat", () => ({
@@ -13,6 +14,12 @@ vi.mock("./use-chat", () => ({
     page.asked.push(options?.enabled);
     return { data: page.readers };
   },
+}));
+vi.mock("./conversation-people", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./conversation-people")>()),
+  useSharedPeople: (channelId: string | null) => ({
+    data: channelId ? page.shared : undefined,
+  }),
 }));
 vi.mock("./use-members", () => ({
   useChapterRoster: () => ({ data: page.roster }),
@@ -26,6 +33,7 @@ describe("useConversationReaders", () => {
   beforeEach(() => {
     page.readers = undefined;
     page.roster = undefined;
+    page.shared = undefined;
     page.asked = [];
   });
 
@@ -40,6 +48,20 @@ describe("useConversationReaders", () => {
     page.readers = [{ user_id: "u9" }];
     expect(read("GROUP_DM", ["u1", "u2"])).toEqual(["u1", "u2"]);
     expect(read("DM")).toBeNull();
+    expect(page.asked).not.toContain(true);
+  });
+
+  it("is the people in a conversation between chapters now, each once, without reading members", () => {
+    expect(read("COUNCIL_JOB")).toBeNull();
+    page.shared = {
+      people: [
+        { user_id: "u1", chapter_id: "a", here: false },
+        { user_id: "u1", chapter_id: "b", here: true },
+        { user_id: "u2", chapter_id: "a", here: false },
+        { user_id: "u3", chapter_id: "a", here: true },
+      ],
+    };
+    expect(read("COUNCIL_JOB")).toEqual(["u1", "u3"]);
     expect(page.asked).not.toContain(true);
   });
 

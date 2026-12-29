@@ -1,6 +1,7 @@
 import { Logger, Inject, Injectable } from '@nestjs/common';
 import {
   canAccessChannel,
+  channelShows,
   listsNameGroups,
 } from '#domain/utils/channel-access';
 import { RbacService } from './rbac.service';
@@ -21,6 +22,18 @@ import {
   type SearchMemberHit,
   type SearchMessageFilters,
 } from '#domain/repositories/search.repository.interface';
+import {
+  CHAT_MESSAGE_REPOSITORY,
+  type IChatMessageRepository,
+} from '#domain/repositories/chat.repository.interface';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
+import {
+  USER_REPOSITORY,
+  type IUserRepository,
+} from '#domain/repositories/user.repository.interface';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 /** A member search hit; the shape is the repository's. */
@@ -36,10 +49,22 @@ export interface SearchResult {
    * masked ones — see `chat-block-mask.ts`.
    */
   messages: MaskedChatMessage[];
+  /**
+   * Hits in the caller's conversations between chapters, masked by everyone
+   * they blocked anywhere. Apart from `messages`, because an installed app has
+   * no channel to open one in. A search of one such conversation answers in
+   * `messages`, as a search of any one channel does.
+   */
+  between_messages?: SharedMessageHit[];
 }
 
+/** The sender may be from another chapter, so the caller's roster can't name them. */
+export type SharedMessageHit = MaskedChatMessage & {
+  sender_name: string | null;
+};
+
 /** Which of the four result arrays a search hit belongs to. */
-export type SearchSource = keyof SearchResult;
+export type SearchSource = Exclude<keyof SearchResult, 'between_messages'>;
 
 /**
  * What a caller may narrow a search by. `channelId` scopes the message source
@@ -107,6 +132,13 @@ function emptyResult(): SearchResult {
   return { backwork: [], events: [], members: [], messages: [] };
 }
 
+/** Left out when empty: most people are in no such conversation. */
+function withBetween(
+  hits: SharedMessageHit[],
+): Pick<SearchResult, 'between_messages'> {
+  return hits.length > 0 ? { between_messages: hits } : {};
+}
+
 /**
  * Runs one source under the shared budget, degrading that source alone.
  *
@@ -166,7 +198,8 @@ async function withinBudget<T>(
   try {
     const outcome = await Promise.race([work, timeout]);
     if (outcome === TIMED_OUT) {
-      timedOutSources.push(source);
+      // Messages are two reads under one name.
+      if (!timedOutSources.includes(source)) timedOutSources.push(source);
       return fallback;
     }
     return outcome;
@@ -197,6 +230,11 @@ export class SearchService {
     // timeline (#2257). Without it, the one place a member goes looking for
     // text is the one place a blocked member's text still reads in full.
     private readonly chatBlocks: ChatBlockService,
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
+    @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
+    @Inject(CHAT_MESSAGE_REPOSITORY)
+    private readonly messageRepo: IChatMessageRepository,
   ) {}
 
   async search(
@@ -324,22 +362,154 @@ export class SearchService {
     wrap: SourceWrapper,
     filters: SearchFilters = {},
   ): Promise<SearchResult> {
-    if (filters.channelId || messageFiltersOf(filters)) {
+    if (filters.channelId) {
       const messages = await wrap(
         'messages',
-        this.searchMessages(chapterId, userId, q, filters),
+        this.searchOneChannel(chapterId, userId, q, filters),
         [],
       );
       return { backwork: [], events: [], members: [], messages };
     }
+    const between = wrap(
+      'messages',
+      this.searchBetween(chapterId, userId, q, filters),
+      [],
+    );
+    if (messageFiltersOf(filters)) {
+      const [messages, between_messages] = await Promise.all([
+        wrap(
+          'messages',
+          this.searchMessages(chapterId, userId, q, filters),
+          [],
+        ),
+        between,
+      ]);
+      return {
+        backwork: [],
+        events: [],
+        members: [],
+        messages,
+        ...withBetween(between_messages),
+      };
+    }
     // Every source takes the raw query: how it matches is each one's own SQL.
-    const [backwork, events, members, messages] = await Promise.all([
-      wrap('backwork', this.searchBackwork(chapterId, userId, q), []),
-      wrap('events', this.searchEvents(chapterId, userId, q), []),
-      wrap('members', this.searchMembers(chapterId, q), []),
-      wrap('messages', this.searchMessages(chapterId, userId, q), []),
-    ]);
-    return { backwork, events, members, messages };
+    const [backwork, events, members, messages, between_messages] =
+      await Promise.all([
+        wrap('backwork', this.searchBackwork(chapterId, userId, q), []),
+        wrap('events', this.searchEvents(chapterId, userId, q), []),
+        wrap('members', this.searchMembers(chapterId, q), []),
+        wrap('messages', this.searchMessages(chapterId, userId, q), []),
+        between,
+      ]);
+    return {
+      backwork,
+      events,
+      members,
+      messages,
+      ...withBetween(between_messages),
+    };
+  }
+
+  private async searchOneChannel(
+    chapterId: string,
+    userId: string,
+    query: string,
+    filters: SearchFilters,
+  ): Promise<MaskedChatMessage[]> {
+    const own = await this.searchMessages(chapterId, userId, query, filters);
+    return own.length > 0
+      ? own
+      : this.searchBetween(chapterId, userId, query, filters);
+  }
+
+  /**
+   * Message hits in the caller's conversations between chapters, or in the one
+   * `channelId` names. A place in one is the whole read rule, and what was said
+   * before it began isn't the caller's to find.
+   */
+  private async searchBetween(
+    chapterId: string,
+    userId: string,
+    query: string,
+    filters: SearchFilters,
+  ): Promise<SharedMessageHit[]> {
+    const { channelId } = filters;
+    const messageFilters = messageFiltersOf(filters) ?? {};
+    const { fromUserId, after } = messageFilters;
+    if (
+      (channelId && !UUID_PATTERN.test(channelId)) ||
+      (fromUserId && !UUID_PATTERN.test(fromUserId))
+    ) {
+      return [];
+    }
+    const seats = await this.shared.findSeats(
+      userId,
+      chapterId,
+      channelId ? [channelId] : undefined,
+    );
+    if (seats.length === 0) return [];
+
+    // One read for each start date: a chapter that joined a council late sees
+    // less of it than of another.
+    const byStart = new Map<string | undefined, string[]>();
+    for (const { channel } of seats) {
+      const { since } = channel.seat;
+      const start =
+        since && (!after || Date.parse(since) > Date.parse(after))
+          ? since
+          : after;
+      byStart.set(start, [...(byStart.get(start) ?? []), channel.id]);
+    }
+    const found = (
+      await Promise.all(
+        Array.from(byStart, ([start, channelIds]) =>
+          this.repo.searchMessages(channelIds, query, SEARCH_LIMIT, {
+            ...messageFilters,
+            after: start,
+          }),
+        ),
+      )
+    ).flat();
+    // The date above goes by the message itself, and a reply goes by its
+    // thread, which can be older.
+    const seatOf = new Map(seats.map(({ channel }) => [channel.id, channel]));
+    const inThreads = found.filter(
+      (hit) => hit.thread_root_id && seatOf.get(hit.channel_id)?.seat.since,
+    );
+    const began =
+      inThreads.length > 0
+        ? await this.messageRepo.findBegan(inThreads.map((hit) => hit.id))
+        : new Map<string, string>();
+    const newest = found
+      .filter((hit) => {
+        const channel = seatOf.get(hit.channel_id);
+        return (
+          channel && channelShows(channel, began.get(hit.id) ?? hit.created_at)
+        );
+      })
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, SEARCH_LIMIT);
+    if (newest.length === 0) return [];
+
+    const masked = maskBlockedMessages(
+      newest,
+      await this.chatBlocks.blockedIn(seats[0].channel, chapterId, userId),
+    );
+    const names = new Map(
+      (
+        await this.users.findDisplayIdentitiesByIds([
+          ...new Set(
+            masked.flatMap((hit) =>
+              hit.sender_id && !hit.sender_blocked ? [hit.sender_id] : [],
+            ),
+          ),
+        ])
+      ).map((user) => [user.id, user.display_name]),
+    );
+    return masked.map((hit) => ({
+      ...hit,
+      sender_name: names.get(hit.sender_id ?? '') ?? null,
+    }));
   }
 
   /**

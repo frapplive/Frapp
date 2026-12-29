@@ -73,9 +73,6 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 ### Council and school links
 - A chapter shows to a council by its public listing: its text mark in its own color, name, kind and school. The one thing more is who to write to ([`council-officers.md`](../../behavior/council-officers.md)).
 
-### Two doors: Chapter settings and your Settings
-- Blocked members sit in the chapter group, not the account group the decision named, because `GET /v1/chat/blocks` is the active chapter's list.
-
 ### Billing
 What a chapter or council pays, and when checkout or the Customer Portal applies: [`billing.md`](../../behavior/billing.md).
 Who sees the page, and what the phone shows: [`settings/README.md` § Plan and billing](../../behavior/settings/README.md#plan-and-billing-tabbilling).

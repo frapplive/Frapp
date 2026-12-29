@@ -13,12 +13,21 @@ import { useThreadBlockList } from "./use-thread-block-list";
 
 const list = vi.hoisted(() => ({
   current: null as unknown as BlockedUserIds,
+  scopes: [] as string[],
+  between: false,
   retry: vi.fn(),
 }));
 
 vi.mock("./use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-chat-safety")>()),
-  useBlockedUserIds: () => list.current,
+  useBlockedUserIds: (scope: string) => {
+    list.scopes.push(scope);
+    return list.current;
+  },
+}));
+vi.mock("./conversation-people", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./conversation-people")>()),
+  useConversationPeople: () => (list.between ? {} : null),
 }));
 
 const VIEWER = "11111111-1111-4111-8111-111111111111";
@@ -506,5 +515,19 @@ describe("useThreadBlockList: what it remembers", () => {
     rerender();
     expect(result.current.blockState).toBe(blockState);
     expect(result.current.thread).toBe(thread);
+  });
+});
+
+describe("useThreadBlockList: which blocks it reads", () => {
+  it.each([
+    [false, "chapter"],
+    [true, "between"],
+  ])("between chapters: %s reads the %s list", (between, scope) => {
+    list.between = between;
+    list.scopes = [];
+    setList("ready");
+    renderHook(() => useThreadBlockList(messagesOf([]), VIEWER, null));
+    expect(new Set(list.scopes)).toEqual(new Set([scope]));
+    list.between = false;
   });
 });

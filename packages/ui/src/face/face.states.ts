@@ -95,5 +95,24 @@ export const faceStates: Record<string, State> = {
     },
     draws: ["frame", "letters", "badge", "mark"],
   },
+  "someone at another chapter": {
+    props: {
+      name: "Maya Kim",
+      tint: faceTint[1],
+      size: "medium",
+      chapter: { name: "Delta Nu Rho", mark_text: "ΔΝΡ", color: "#2f8f5b" },
+    },
+    draws: ["frame", "letters", "chapter", "said"],
+  },
+  "someone at another chapter, in a panel": {
+    props: {
+      name: "Sam Whitlock",
+      tint: faceTint[4],
+      size: "medium",
+      chapter: { name: "Sigma Chi", mark_text: "SIGCHI", color: "#8c2f4b" },
+      on: "float",
+    },
+    draws: ["frame", "letters", "chapter", "said"],
+  },
   "nobody known yet": { props: { name: null }, draws: ["frame"] },
 };

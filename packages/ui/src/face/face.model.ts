@@ -1,5 +1,6 @@
 import { faceInitials } from "@repo/validation";
 import type { ReactNode } from "react";
+import type { MarkedChapter } from "../chapter-mark/chapter-mark.model";
 import type { SymbolName } from "../symbol/symbol.model";
 
 /**
@@ -44,9 +45,14 @@ export type FaceProps<Photo = string> = {
    * says the kind in words, so this says nothing to a screen reader.
    */
   badge?: ReactNode;
+  /**
+   * The chapter or council of someone at another one, its letters where a
+   * badge would be. The row names it in words, so this says nothing either.
+   */
+  chapter?: MarkedChapter | null;
   /** Frapp's own mark, a thing with a gold edge over its picture. */
   gold?: boolean;
-  /** What a badged face stands on, where that is no page. */
+  /** What a face with a badge or a chapter stands on, where that is no page. */
   on?: "float";
 };
 

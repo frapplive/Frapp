@@ -11,14 +11,21 @@ import {
   CHAT_THREAD_REPOSITORY,
   type IChatThreadRepository,
 } from '#domain/repositories/chat-thread.repository.interface';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import type {
-  ChatChannel,
   ChatMessage,
   ChatThreadFollowState,
   FollowedThreadUnread,
   MemberThreadRow,
+  OpenedChannel,
 } from '#domain/entities/chat.entity';
-import { channelAllowsThreads } from '#domain/utils/channel-access';
+import {
+  channelAllowsThreads,
+  channelShows,
+} from '#domain/utils/channel-access';
 import { clampListLimit } from '#domain/constants/list-query-limits';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
@@ -68,6 +75,8 @@ export class ChatThreadService {
     private readonly channelAccess: ChannelAccessService,
     private readonly chatBlocks: ChatBlockService,
     private readonly notifications: NotificationService,
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
   ) {}
 
   private readonly logger = new Logger(ChatThreadService.name);
@@ -78,7 +87,7 @@ export class ChatThreadService {
     chapterId: string,
     userId: string,
   ): Promise<ChatThreadView> {
-    const { root } = await this.resolveRoot(
+    const { root, channel } = await this.resolveRoot(
       channelId,
       rootId,
       chapterId,
@@ -86,7 +95,7 @@ export class ChatThreadService {
     );
     const [follow, blocked] = await Promise.all([
       this.threads.findFollow(root.id, userId),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      this.chatBlocks.blockedIn(channel, chapterId, userId),
     ]);
     const [masked] = maskBlockedMessages([root], blocked);
     return {
@@ -105,7 +114,7 @@ export class ChatThreadService {
     userId: string,
     options?: { limit?: number; before?: string; since?: string },
   ): Promise<MaskedChatMessage[]> {
-    const { root } = await this.resolveRoot(
+    const { root, channel } = await this.resolveRoot(
       channelId,
       rootId,
       chapterId,
@@ -127,7 +136,7 @@ export class ChatThreadService {
           }
           throw error;
         }),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      this.chatBlocks.blockedIn(channel, chapterId, userId),
     ]);
     return maskBlockedMessages(replies, blocked);
   }
@@ -194,7 +203,7 @@ export class ChatThreadService {
     chapterId: string,
     userId: string,
   ): Promise<FollowedThreadUnread[]> {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.openChannel(channelId, chapterId, userId);
     return this.threads.findFollowedUnread(channelId, userId);
   }
 
@@ -203,34 +212,53 @@ export class ChatThreadService {
    * channels they may still read, newest activity first. A follow in a channel
    * they lost access to is left out before the limit applies, so it never
    * takes a slot or leaks a root.
+   *
+   * The conversations between chapters they are in now count too. The
+   * repository answers for each of those by the caller's place in it, so a
+   * thread from before their time there is left out.
    */
   async getMemberThreads(
     chapterId: string,
     userId: string,
   ): Promise<MemberThreadView[]> {
-    const followedIn = await this.threads.findFollowedChannelIds(
-      chapterId,
-      userId,
-    );
-    const readable = await this.channelAccess.filterAccessibleChannelIds(
-      chapterId,
-      userId,
-      followedIn,
-    );
-    if (readable.size === 0) return [];
+    const [own, seats] = await Promise.all([
+      this.threads
+        .findFollowedChannelIds(chapterId, userId)
+        .then((followedIn) =>
+          this.channelAccess.filterAccessibleChannelIds(
+            chapterId,
+            userId,
+            followedIn,
+          ),
+        ),
+      this.shared.findSeats(userId, chapterId),
+    ]);
+    const shared = new Set(seats.map(({ channel }) => channel.id));
+    if (own.size + shared.size === 0) return [];
     const rows = await this.threads.findMemberThreads(
       chapterId,
       userId,
-      [...readable],
+      [...own, ...shared],
       MEMBER_THREADS_LIMIT,
     );
     if (rows.length === 0) return [];
-    const [roots, blocked] = await Promise.all([
+    // Each kind of channel hides by its own list, so each is masked apart.
+    const [roots, blocked, blockedAnywhere] = await Promise.all([
       this.threads.findMessagesByIds(rows.map((row) => row.thread_root_id)),
       this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      seats[0]
+        ? this.chatBlocks.blockedIn(seats[0].channel, chapterId, userId)
+        : [],
     ]);
+    const inShared = (root: ChatMessage) => shared.has(root.channel_id);
     const byId = new Map(
-      maskBlockedMessages(roots, blocked).map((root) => [root.id, root]),
+      [
+        ...maskBlockedMessages(
+          roots.filter((root) => !inShared(root)),
+          blocked,
+        ),
+        ...maskBlockedMessages(roots.filter(inShared), blockedAnywhere),
+      ].map((root) => [root.id, root]),
     );
     const views: MemberThreadView[] = [];
     for (const row of rows) {
@@ -247,21 +275,32 @@ export class ChatThreadService {
     rootId: string,
     chapterId: string,
     userId: string,
-  ): Promise<{ root: ChatMessage; channel: ChatChannel }> {
-    const channel = await this.channelAccess.assertChannelAccess(
-      channelId,
-      chapterId,
-      userId,
-    );
+  ): Promise<{ root: ChatMessage; channel: OpenedChannel }> {
+    const channel = await this.openChannel(channelId, chapterId, userId);
     const root = await this.messageRepo.findById(rootId);
-    if (!root || root.channel_id !== channel.id || root.thread_root_id) {
+    if (
+      !root ||
+      root.channel_id !== channel.id ||
+      root.thread_root_id ||
+      !channelShows(channel, root.created_at)
+    ) {
       throw new NotFoundError('Thread not found');
     }
     return { root, channel };
   }
 
+  private openChannel(channelId: string, chapterId: string, userId: string) {
+    return this.channelAccess.assertChannelAccess(
+      channelId,
+      chapterId,
+      userId,
+      'read',
+      { between: true },
+    );
+  }
+
   /** Following and reading write a row, so a channel without threads refuses them. */
-  private assertThreadable(channel: ChatChannel): void {
+  private assertThreadable(channel: OpenedChannel): void {
     if (!channelAllowsThreads(channel)) {
       throw new InvalidInputError('This channel does not take threads');
     }

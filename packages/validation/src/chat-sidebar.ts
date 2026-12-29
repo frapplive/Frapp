@@ -7,8 +7,8 @@
  * other is a fold that never applies, with nothing to say why.
  *
  * The fixed groups have no row of their own, so they are named by word. A
- * chapter category is `category:<its uuid>`, lower-case, the way Postgres
- * prints a uuid. The rule is `spec/behavior/chat/README.md` § Sidebar
+ * chapter category is `category:<its uuid>` and a council's channels are
+ * `council:<its uuid>`, lower-case, the way Postgres prints a uuid. The rule is `spec/behavior/chat/README.md` § Sidebar
  * arrangement.
  */
 
@@ -28,10 +28,12 @@ export const SIDEBAR_FIXED_SECTION_KEYS = [
 export type SidebarFixedSectionKey =
   (typeof SIDEBAR_FIXED_SECTION_KEYS)[number];
 
-/** A section key: a fixed group, or `category:<uuid>`. */
-export type SidebarSectionKey = SidebarFixedSectionKey | `category:${string}`;
+/** A section key: a fixed group, `category:<uuid>` or `council:<uuid>`. */
+export type SidebarSectionKey =
+  SidebarFixedSectionKey | `category:${string}` | `council:${string}`;
 
 const CATEGORY_PREFIX = "category:";
+const COUNCIL_PREFIX = "council:";
 
 const LOWER_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -44,12 +46,27 @@ export function categorySectionKey(categoryId: string): SidebarSectionKey {
   return `${CATEGORY_PREFIX}${categoryId.toLowerCase()}`;
 }
 
+/** The section key for the channels a council shares with its chapters. */
+export function councilSectionKey(councilId: string): SidebarSectionKey {
+  return `${COUNCIL_PREFIX}${councilId.toLowerCase()}`;
+}
+
 /**
- * The category id a key names, or `null` for a fixed group or a malformed key.
+ * The category id a key names, or `null` for any other section or a
+ * malformed key.
  */
 export function categoryIdFromSectionKey(key: string): string | null {
-  if (!key.startsWith(CATEGORY_PREFIX)) return null;
-  const id = key.slice(CATEGORY_PREFIX.length);
+  return idAfter(CATEGORY_PREFIX, key);
+}
+
+/** The council id a key names, or `null` for any other section. */
+export function councilIdFromSectionKey(key: string): string | null {
+  return idAfter(COUNCIL_PREFIX, key);
+}
+
+function idAfter(prefix: string, key: string): string | null {
+  if (!key.startsWith(prefix)) return null;
+  const id = key.slice(prefix.length);
   return LOWER_UUID.test(id) ? id : null;
 }
 
@@ -57,7 +74,8 @@ export function categoryIdFromSectionKey(key: string): string | null {
 export function isSidebarSectionKey(key: string): key is SidebarSectionKey {
   return (
     (SIDEBAR_FIXED_SECTION_KEYS as readonly string[]).includes(key) ||
-    categoryIdFromSectionKey(key) !== null
+    categoryIdFromSectionKey(key) !== null ||
+    councilIdFromSectionKey(key) !== null
   );
 }
 

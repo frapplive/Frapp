@@ -226,21 +226,24 @@ export function BlockDialog({
   target,
   onClose,
   onNotAMember,
+  sharedChannelId = null,
 }: {
   target: ModerationTarget | null;
   onClose: () => void;
+  /** The conversation between chapters they are in (`useBlockMember`). */
+  sharedChannelId?: string | null;
   /**
    * The API answered "not a member" (`isMemberNotFound`), the one sure sign
    * they left: the caller stops offering Block for them, as today's does.
    */
   onNotAMember: (userId: string) => void;
 }) {
-  const block = useBlockMember();
   const form = useBlockForm({
     target,
     onClose,
     onNotAMember,
-    block,
+    block: useBlockMember(sharedChannelId),
+    between: sharedChannelId !== null,
     toasts: BLOCK_TOASTS,
   });
 

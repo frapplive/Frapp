@@ -70,7 +70,7 @@ function fakeFavorites(
 /** For tests that never read a message. */
 const noAccess = {} as ChannelAccessService;
 const noBlocks = {
-  listBlockedUserIds: jest.fn(() => Promise.resolve([] as string[])),
+  blockedIn: jest.fn(() => Promise.resolve([] as string[])),
 } as unknown as ChatBlockService;
 
 describe('GifService', () => {
@@ -396,18 +396,21 @@ describe('GifService', () => {
         height: 280,
       };
       function accessTo(message: Record<string, unknown>) {
-        const assertMessageAccess = jest.fn(() =>
-          Promise.resolve({ is_deleted: false, metadata: {}, ...message }),
+        const messageAndChannel = jest.fn(() =>
+          Promise.resolve({
+            message: { is_deleted: false, metadata: {}, ...message },
+            channel: { type: 'PUBLIC' },
+          }),
         );
         return {
-          access: { assertMessageAccess } as unknown as ChannelAccessService,
-          assertMessageAccess,
+          access: { messageAndChannel } as unknown as ChannelAccessService,
+          messageAndChannel,
         };
       }
 
       it('stars the GIF the message shows, after checking it can be read', async () => {
         const favorites = fakeFavorites();
-        const { access, assertMessageAccess } = accessTo({
+        const { access, messageAndChannel } = accessTo({
           metadata: { gif: stored },
         });
         await new GifService(
@@ -416,7 +419,13 @@ describe('GifService', () => {
           access,
           noBlocks,
         ).addFavoriteFromMessage('u1', 'ch1', 'm1');
-        expect(assertMessageAccess).toHaveBeenCalledWith('m1', 'ch1', 'u1');
+        expect(messageAndChannel).toHaveBeenCalledWith(
+          'm1',
+          'ch1',
+          'u1',
+          'read',
+          { between: true },
+        );
         expect(favorites.add).toHaveBeenCalledWith('u1', {
           provider: 'klipy',
           gif_id: 'dance',
@@ -477,7 +486,7 @@ describe('GifService', () => {
       it('refuses a GIF whose author the caller blocked, as a read would hide it', async () => {
         const favorites = fakeFavorites();
         const blocks = {
-          listBlockedUserIds: jest.fn(() => Promise.resolve(['blocked-user'])),
+          blockedIn: jest.fn(() => Promise.resolve(['blocked-user'])),
         } as unknown as ChatBlockService;
         const run = (message: Record<string, unknown>) =>
           new GifService(
@@ -495,7 +504,11 @@ describe('GifService', () => {
             forwarded_from: { sender_id: 'blocked-user', gif: stored },
           }),
         ).rejects.toThrow('This message has no GIF');
-        expect(blocks.listBlockedUserIds).toHaveBeenCalledWith('ch1', 'u1');
+        expect(blocks.blockedIn).toHaveBeenCalledWith(
+          { type: 'PUBLIC' },
+          'ch1',
+          'u1',
+        );
         expect(favorites.add).not.toHaveBeenCalled();
       });
 

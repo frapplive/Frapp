@@ -50,8 +50,8 @@ type OpenChannelDesk = {
   show: (channelId: string | null, threadId?: string | null) => void;
   /**
    * A pane the sidebar asked a conversation to open (its right click's
-   * Channel details, Edit channel or Pinned messages, #7833, #7899), until
-   * that conversation opens it and says so with `paneOpened`.
+   * Channel details, Edit channel, Pinned messages or People, #7833, #7899),
+   * until that conversation opens it and says so with `paneOpened`.
    */
   paneAsked: PaneAsk | null;
   askPane: (channelId: string, pane: AskablePane) => void;
@@ -61,7 +61,7 @@ type OpenChannelDesk = {
 };
 
 /** The panes the sidebar can ask a conversation to open. */
-export type AskablePane = "details" | "pinned";
+export type AskablePane = "details" | "pinned" | "members";
 export type PaneAsk = { channelId: string; pane: AskablePane };
 
 const OpenChannelContext = createContext<OpenChannel>({

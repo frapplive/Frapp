@@ -415,6 +415,29 @@ describe("a message on the phone, in the new look", () => {
     expect(label).toContain("Win 🏆 nice 🎉 👍🏽 🙂");
   });
 
+  it("says a sender's job and whole chapter name, which it draws as letters", () => {
+    const drawn = draw(message("Dues are set"), {
+      authorOf: () => ({
+        name: "Kai Brooks",
+        src: null,
+        tint: null,
+        roleColor: null,
+        flair: true,
+        tag: {
+          chapter: { name: "Beta Test", mark_text: "ΒΤ", color: "#1F4E79" },
+          role: "President",
+        },
+      }),
+    });
+    const lines = screenText(drawn);
+    expect(lines).toContain("ΒΤ");
+    expect(lines).toContain("President");
+    expect(
+      drawn.root.findAllByProps({ accessible: true })[0]!.props
+        .accessibilityLabel,
+    ).toMatch(/^Kai Brooks, President, Beta Test, .*Dues are set/);
+  });
+
   it("links a bare address and a named one, in the chapter's colour", () => {
     const drawn = draw(
       message(

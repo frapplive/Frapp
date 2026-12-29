@@ -5,6 +5,13 @@ import { EMPTY_PLACES } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   blocked: new Set<string>(),
+  /** What the answer says of each, for someone the roster can't name. */
+  people: [] as {
+    user_id: string;
+    name: string;
+    avatar_url: string | null;
+    chapter_name: string | null;
+  }[],
   /** People at other chapters, blocked on the suggestions board (#8869). */
   others: [] as { id: string; created_at: string }[],
   unblockOther: vi.fn(),
@@ -38,9 +45,14 @@ vi.mock(
 );
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
-  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
+  useUnblockMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUnblockEverywhere: () => ({
+    mutateAsync: state.unblock,
+    isPending: false,
+  }),
   useBlockedUserIds: () => ({
     ids: state.blocked,
+    people: state.people,
     unblocked: new Set(),
     isPaused: state.paused,
     status: state.status,
@@ -107,6 +119,7 @@ describe("Chat", () => {
   beforeEach(() => {
     state.blocked = new Set(["u2", "u1"]);
     state.others = [];
+    state.people = [];
     state.status = "ready";
     state.paused = false;
     state.settingsFailed = false;
@@ -251,6 +264,39 @@ describe("Chat", () => {
     expect(
       screen.getByText("Couldn't load your blocked members"),
     ).toBeInTheDocument();
+  });
+
+  it("shows someone from another chapter by name, photo and chapter, and unblocks them", async () => {
+    state.blocked = new Set(["u1", "u9"]);
+    state.people = [
+      {
+        user_id: "u1",
+        name: "Devin Okafor",
+        avatar_url: null,
+        chapter_name: "Beta Theta Omega",
+      },
+      {
+        user_id: "u9",
+        name: "Riley Shaw",
+        avatar_url: "https://files.example/riley.png",
+        chapter_name: "Sigma Tau Phi",
+      },
+    ];
+    render(<ChatPage view="blocked" />);
+    const [devin, riley] = screen.getAllByRole("listitem");
+    // Their chapter shows only when it isn't this one.
+    expect(devin).not.toHaveTextContent("Beta Theta Omega");
+    expect(riley).toHaveTextContent("Riley ShawSigma Tau Phi");
+    expect(riley!.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://files.example/riley.png",
+    );
+    await userEvent.click(
+      within(riley!).getByRole("button", { name: "Unblock" }),
+    );
+    const ask = await screen.findByRole("dialog");
+    await userEvent.click(within(ask).getByRole("button", { name: "Unblock" }));
+    expect(state.unblock).toHaveBeenCalledWith("u9");
   });
 
   it("names a member the roster can't name as today's list does", async () => {

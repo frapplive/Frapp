@@ -73,9 +73,6 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useGetOrCreateDm: () => ({ mutateAsync: page.reopen, isPending: false }),
   // A row's right-click menu (`useChannelRowMenus`) reads and writes these
   // inside `@repo/hooks` (#7899).
-  useChannelNotificationPreferences: () => ({
-    data: [{ channel_id: "dm-sam", level: "all", source: "member_default" }],
-  }),
   useMarkChannelRead: () => ({ mutate: page.markRead }),
   useLeaveChannel: () => ({ mutate: page.leave }),
 }));
@@ -112,14 +109,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   };
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
-    useChannels: () => ({
-      data: page.channels,
-      isPending: false,
-      isFetching: false,
-      fetchStatus: "idle",
-      isError: page.listFailed,
-      refetch: page.refetch,
-    }),
     useChannelLatestMessages: () => ({ data: page.latest }),
     useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
     useLeaveChannel: () => ({ mutate: page.leave }),
@@ -135,6 +124,23 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
   };
 });
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/shared-conversations")
+  >()),
+  useAllChannels: () => ({
+    data: page.channels,
+    isPending: false,
+    isFetching: false,
+    fetchStatus: "idle",
+    isError: page.listFailed,
+    refetch: page.refetch,
+  }),
+  // A row's right-click menu reads the level here.
+  useAllLevels: () => ({
+    data: [{ channel_id: "dm-sam", level: "all", source: "member_default" }],
+  }),
+}));
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 vi.mock("@/lib/realtime/supabase-realtime", () => ({
   getRealtimeClient: () => null,

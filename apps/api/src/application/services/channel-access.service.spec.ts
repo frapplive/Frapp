@@ -16,8 +16,13 @@ import type {
 } from '#domain/repositories/chat.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
+import type {
+  ChatChannel,
+  ChatMessage,
+  SharedChannelRow,
+} from '#domain/entities/chat.entity';
 import type { Member } from '#domain/entities/member.entity';
 import {
   EMPTY_ACCESS_HOLDER,
@@ -53,6 +58,7 @@ describe('ChannelAccessService', () => {
   let mockMessageRepo: jest.Mocked<IChatMessageRepository>;
   let mockMemberRepo: jest.Mocked<IMemberRepository>;
   let mockMuteRepo: { findApplying: jest.Mock };
+  let mockSharedRepo: { findSeats: jest.Mock };
   let mockRbac: {
     getChannelAccessHolder: jest.Mock;
     getChapterMemberAccess: jest.Mock;
@@ -107,6 +113,7 @@ describe('ChannelAccessService', () => {
   beforeEach(async () => {
     mockChannelRepo = {
       findById: jest.fn(),
+      findSharedById: jest.fn(),
       findByChapter: jest.fn(),
       findByIds: jest.fn(),
       findDm: jest.fn(),
@@ -130,6 +137,7 @@ describe('ChannelAccessService', () => {
     mockMessageRepo = {
       findById: jest.fn(),
       findDeletedAmong: jest.fn().mockResolvedValue([]),
+      findBegan: jest.fn().mockResolvedValue(new Map()),
       findLiveEventCards: jest.fn().mockResolvedValue([]),
       findByChannel: jest.fn(),
       findPinnedByChannel: jest.fn(),
@@ -174,6 +182,8 @@ describe('ChannelAccessService', () => {
 
     // Default: nobody is muted anywhere (#6334).
     mockMuteRepo = { findApplying: jest.fn().mockResolvedValue(null) };
+    // Default: no place in any conversation between chapters.
+    mockSharedRepo = { findSeats: jest.fn().mockResolvedValue([]) };
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       providers: [
@@ -183,6 +193,7 @@ describe('ChannelAccessService', () => {
         { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
         { provide: RbacService, useValue: mockRbac },
         { provide: CHAT_MUTE_REPOSITORY, useValue: mockMuteRepo },
+        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: mockSharedRepo },
       ],
     }).compile();
 
@@ -571,6 +582,7 @@ describe('ChannelAccessService', () => {
         mockMemberRepo,
         realRbac,
         mockMuteRepo as never,
+        mockSharedRepo as never,
       );
 
       const fullRows: Member[] = [
@@ -1013,12 +1025,14 @@ describe('ChannelAccessService', () => {
       reason: 'harassment',
       details: null,
       status: 'open',
+      to: 'officers',
       created_at: '2026-01-01T00:00:00.000Z',
       resolved_at: null,
       resolved_by: null,
       reported_attachments: [],
     };
-    const grant = () => ReportedMessageGrant.fromOpenReport(openReport);
+    const grant = () =>
+      ReportedMessageGrant.fromOpenReport(openReport, 'chap-1');
 
     beforeEach(() => {
       mockChannelRepo.findById.mockResolvedValue(dmChannel);
@@ -1169,22 +1183,69 @@ describe('ChannelAccessService', () => {
       ).rejects.toThrow(NotAllowedError);
     });
 
+    describe("Frapp's team, removing a message between chapters", () => {
+      const COUNCIL = 'council-1';
+      const frapps = ReportedMessageGrant.fromOpenReport(
+        { ...openReport, chapter_id: 'frapp', to: 'frapp' },
+        COUNCIL,
+      );
+      const remove = (tenant = COUNCIL) =>
+        service.assertMessageAccess(
+          'msg-reported',
+          tenant,
+          'user-frapp',
+          'delete',
+          frapps,
+        );
+
+      beforeEach(() => {
+        mockMessageRepo.findById.mockResolvedValue(reported);
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
+        mockChannelRepo.findSharedById.mockResolvedValue({
+          id: 'ch-dm',
+          type: 'COUNCIL_JOB',
+          chapter_id: COUNCIL,
+        } as SharedChannelRow);
+      });
+
+      it('reaches the one it names, a member of nothing', async () => {
+        await expect(remove()).resolves.toEqual(reported);
+      });
+
+      it("reaches no chapter's own channel", async () => {
+        mockChannelRepo.findSharedById.mockResolvedValue(null);
+        mockChannelRepo.findById.mockResolvedValue(dmChannel);
+        await expect(remove()).rejects.toThrow(NotFoundError);
+      });
+
+      it("reaches no other council's", async () => {
+        mockChannelRepo.findSharedById.mockResolvedValue({
+          id: 'ch-dm',
+          chapter_id: 'council-2',
+        } as SharedChannelRow);
+        await expect(remove()).rejects.toThrow(NotFoundError);
+      });
+    });
+
     describe('ReportedMessageGrant.fromOpenReport', () => {
       it.each(['reviewed', 'actioned', 'dismissed'] as const)(
         'refuses a %s report',
         (status) => {
           expect(() =>
-            ReportedMessageGrant.fromOpenReport({ ...openReport, status }),
+            ReportedMessageGrant.fromOpenReport(
+              { ...openReport, status },
+              'chap-1',
+            ),
           ).toThrow(ConflictError);
         },
       );
 
       it('refuses a report whose message was hard-deleted', () => {
         expect(() =>
-          ReportedMessageGrant.fromOpenReport({
-            ...openReport,
-            message_id: null,
-          }),
+          ReportedMessageGrant.fromOpenReport(
+            { ...openReport, message_id: null },
+            'chap-1',
+          ),
         ).toThrow(ConflictError);
       });
 
@@ -1758,6 +1819,199 @@ describe('ChannelAccessService', () => {
         service.assertChannelAccess('ch-dm', 'chap-1', 'user-1', 'post'),
       ).resolves.toBe(dm);
       expect(mockMuteRepo.findApplying).not.toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * A council's job channels and its announcements. The place comes from the
+   * database, so what these hold is that nothing here opens one without it.
+   */
+  describe('a conversation between chapters', () => {
+    const between = { between: true } as const;
+    const SINCE = '2026-12-10T00:00:00.000Z';
+
+    const seated = (
+      over: {
+        type?: 'COUNCIL_JOB' | 'COUNCIL_ANNOUNCEMENTS';
+        council?: boolean;
+        since?: string | null;
+        stopped?: boolean;
+      } = {},
+    ) => {
+      const {
+        type = 'COUNCIL_JOB',
+        council = false,
+        since = null,
+        stopped = false,
+      } = over;
+      const channel = {
+        ...publicChannel,
+        id: 'ch-job',
+        chapter_id: 'council-1',
+        type,
+        council_job: type === 'COUNCIL_JOB' ? 'president' : null,
+        seat: { chapter_id: 'chap-1', since, council },
+      };
+      mockSharedRepo.findSeats.mockResolvedValue([{ channel, stopped }]);
+      return channel;
+    };
+    const access = (operation: 'read' | 'post' | 'thread' | 'react' | 'vote') =>
+      service.assertChannelAccess(
+        'ch-job',
+        'chap-1',
+        'user-1',
+        operation,
+        between,
+      );
+
+    beforeEach(() => {
+      // What the channel repository answers for one, whoever asks.
+      mockChannelRepo.findById.mockResolvedValue(null);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+    });
+
+    it.each(['chap-1', 'council-1'])(
+      'is not found from %s without the opt-in, and the place is not even asked for',
+      async (chapterId) => {
+        seated();
+        await expect(
+          service.assertChannelAccess('ch-job', chapterId, 'user-1'),
+        ).rejects.toThrow(NotFoundError);
+        await expect(
+          service.canRead('ch-job', chapterId, 'user-1'),
+        ).resolves.toBe(false);
+        expect(mockSharedRepo.findSeats).not.toHaveBeenCalled();
+      },
+    );
+
+    it('is not found without a place, whatever the person may do in their chapter', async () => {
+      mockRbac.getChannelAccessHolder.mockResolvedValue(WILDCARD);
+      await expect(access('read')).rejects.toThrow(NotFoundError);
+      expect(mockSharedRepo.findSeats).toHaveBeenCalledWith(
+        'user-1',
+        'chap-1',
+        ['ch-job'],
+      );
+    });
+
+    it('answers the channel with the seat, and both ids kept apart', async () => {
+      const channel = seated();
+      await expect(access('read')).resolves.toBe(channel);
+      await expect(
+        service.canRead('ch-job', 'chap-1', 'user-1', between),
+      ).resolves.toBe(true);
+    });
+
+    it('leaves an ordinary channel to the ordinary rules', async () => {
+      mockChannelRepo.findById.mockResolvedValue(roleGatedChannel);
+      mockRbac.getChannelAccessHolder.mockResolvedValue(MEMBER_ACCESS_HOLDER);
+      await expect(
+        service.assertChannelAccess(
+          'ch-role',
+          'chap-1',
+          'user-1',
+          'read',
+          between,
+        ),
+      ).rejects.toThrow(NotAllowedError);
+      expect(mockSharedRepo.findSeats).not.toHaveBeenCalled();
+    });
+
+    it("isn't reached by the chapter's own timeout or mute", async () => {
+      seated();
+      const until = new Date(Date.now() + 3_600_000).toISOString();
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        ...member,
+        chat_timeout_until: until,
+      });
+      await expect(access('post')).resolves.toBeDefined();
+      expect(mockMuteRepo.findApplying).not.toHaveBeenCalled();
+    });
+
+    it('while stopped, writing and reacting are refused with the code a client reads', async () => {
+      seated({ stopped: true });
+      for (const operation of ['post', 'thread', 'react'] as const) {
+        await expect(access(operation)).rejects.toMatchObject({
+          body: { code: 'chat.shared_stopped' },
+        });
+      }
+      await expect(access('read')).resolves.toBeDefined();
+      await expect(access('vote')).resolves.toBeDefined();
+    });
+
+    it('only the council posts in announcements, thread replies included', async () => {
+      seated({ type: 'COUNCIL_ANNOUNCEMENTS' });
+      await expect(access('post')).rejects.toThrow(NotAllowedError);
+      await expect(access('thread')).rejects.toThrow(NotAllowedError);
+      await expect(access('react')).resolves.toBeDefined();
+      await expect(access('vote')).resolves.toBeDefined();
+
+      seated({ type: 'COUNCIL_ANNOUNCEMENTS', council: true });
+      await expect(access('post')).resolves.toBeDefined();
+    });
+
+    describe('one message of it', () => {
+      const message = (
+        created_at: string,
+        thread_root_id: string | null = null,
+      ) =>
+        ({
+          id: 'msg-1',
+          channel_id: 'ch-job',
+          created_at,
+          thread_root_id,
+        }) as ChatMessage;
+      const read = (operation: 'read' | 'pin' | 'flag' = 'read') =>
+        service.messageAndChannel(
+          'msg-1',
+          'chap-1',
+          'user-1',
+          operation,
+          between,
+        );
+
+      it('answers it with its channel, from the moment the place began', async () => {
+        const channel = seated({ since: SINCE });
+        const first = message(SINCE);
+        mockMessageRepo.findById.mockResolvedValue(first);
+        await expect(read()).resolves.toEqual({ message: first, channel });
+      });
+
+      it('is not found from before then, nor without the opt-in', async () => {
+        seated({ since: SINCE });
+        mockMessageRepo.findById.mockResolvedValue(
+          message('2026-12-09T23:59:59.000Z'),
+        );
+        await expect(read()).rejects.toThrow('Message not found');
+
+        mockMessageRepo.findById.mockResolvedValue(message(SINCE));
+        await expect(
+          service.assertMessageAccess('msg-1', 'chap-1', 'user-1'),
+        ).rejects.toThrow(NotFoundError);
+      });
+
+      it('a new reply goes by its thread, whose first message is out of view', async () => {
+        seated({ since: SINCE });
+        const reply = message('2026-12-20T00:00:00.000Z', 'root-1');
+        const root = (created_at: string) =>
+          mockMessageRepo.findById.mockImplementation((id: string) =>
+            Promise.resolve(id === 'root-1' ? message(created_at) : reply),
+          );
+
+        root('2026-12-01T00:00:00.000Z');
+        await expect(read()).rejects.toThrow('Message not found');
+        root('2026-12-11T00:00:00.000Z');
+        await expect(read()).resolves.toMatchObject({ message: reply });
+      });
+
+      it.each(['pin', 'flag'] as const)(
+        'has no %s, even for the council',
+        async (operation) => {
+          seated({ council: true });
+          mockMessageRepo.findById.mockResolvedValue(message(SINCE));
+          await expect(read(operation)).rejects.toThrow('Message not found');
+        },
+      );
     });
   });
 });

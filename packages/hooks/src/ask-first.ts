@@ -19,7 +19,11 @@ import {
   type ActionFailure,
   type Tell,
 } from "./use-failure-line";
-import { useUnblockMember } from "./use-chat-safety";
+import {
+  useUnblockEverywhere,
+  useUnblockMember,
+  type BlockScope,
+} from "./use-chat-safety";
 import { useFrappClient } from "./use-frapp-client";
 import { useLiftChatTimeout, useUnmuteMember } from "./use-chat-timeout";
 
@@ -151,10 +155,16 @@ export function useUnmuteAsk(
 
 /**
  * Unblock a member in today's words; the messages a block hid come back
- * (`refreshMaskedCopies`), as Settings' Blocked members does.
+ * (`refreshMaskedCopies`), as Settings' Blocked members does. `between` ends
+ * every block on them, not only the chapter's.
  */
-export function useUnblockAsk(target: AskTarget | null): AskFirstWords {
-  const unblock = useUnblockMember();
+export function useUnblockAsk(
+  target: AskTarget | null,
+  scope: BlockScope = "chapter",
+): AskFirstWords {
+  const here = useUnblockMember();
+  const everywhere = useUnblockEverywhere();
+  const unblock = scope === "between" ? everywhere : here;
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const name = useHeld(target)?.name || UNNAMED_MEMBER;

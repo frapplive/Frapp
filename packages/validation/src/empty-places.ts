@@ -135,7 +135,7 @@ export const EMPTY_PLACES = {
   },
   blocked: {
     art: "doghouse",
-    line: "Nobody's in this chapter's doghouse.",
+    line: "Nobody's in the doghouse.",
     row: true,
   },
   tags: {

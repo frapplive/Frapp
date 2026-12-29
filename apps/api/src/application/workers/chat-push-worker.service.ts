@@ -20,15 +20,23 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
   NotificationService,
+  type NotifyMembersOptions,
+  type NotifyPayload,
   type NotifyRecipientOverride,
 } from '../services/notification.service';
 import { ProfilePhotoUrlService } from '../services/profile-photo-url.service';
 import type { PushCommunication } from '#domain/adapters/notification.interface';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/chat-notification-preference.repository.interface';
-import type { IChatNotificationPreferenceRepository } from '#domain/repositories/chat-notification-preference.repository.interface';
+import type {
+  ChatNotificationPreferenceRow,
+  IChatNotificationPreferenceRepository,
+} from '#domain/repositories/chat-notification-preference.repository.interface';
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
 import type { IChatPushDispatchRepository } from '#domain/repositories/chat-push-dispatch.repository.interface';
-import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import {
+  CHAT_CHANNEL_REPOSITORY,
+  CHAT_MESSAGE_REPOSITORY,
+} from '#domain/repositories/chat.repository.interface';
 import type {
   ChatMessage,
   ChatThreadFollowRowState,
@@ -37,7 +45,14 @@ import {
   CHAT_THREAD_REPOSITORY,
   type IChatThreadRepository,
 } from '#domain/repositories/chat-thread.repository.interface';
-import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
+import type {
+  IChatChannelRepository,
+  IChatMessageRepository,
+} from '#domain/repositories/chat.repository.interface';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import { decidePush } from '../services/push-rules';
 import { TaskMentionService } from '../services/task-mention.service';
 import { readShownNicknames } from '../services/shown-nicknames';
@@ -53,11 +68,19 @@ import {
 } from '../services/chat-push-preview';
 import {
   isAnnouncementChannel,
+  isBetweenChapters,
   isDirectChannel,
   hasTaskMention,
   SYSTEM_SENDER_ID,
   isUnnamedGroupDmName,
 } from '@repo/validation';
+import {
+  betweenNotice,
+  nameInSentence,
+  nameWithChapter,
+  readTenantNames,
+  sharedMessageReaders,
+} from '../services/between-chapters-notice';
 import { ChannelAccessService } from '../services/channel-access.service';
 import type { ChapterMemberAccess } from '../services/rbac.service';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
@@ -80,6 +103,8 @@ interface ChatMessageRow {
   channel_id: string;
   /** Null for a message with no Frapp user behind it (an imported archive row). */
   sender_id: string | null;
+  /** The chapter the sender spoke for, on a message between chapters. */
+  from_chapter_id?: string | null;
   content: string | null;
   kind: string;
   /** A card's own fields; an event's says which event it is. */
@@ -110,6 +135,19 @@ interface ChatMessageRow {
 
 /** Alias kept local so the rest of this file reads in its own domain terms. */
 type ChannelRow = CachedChannelRow;
+
+/** Someone who may read the message, and what their push is decided by. */
+interface PushReader {
+  user_id: string;
+  /**
+   * The chapter they read it for. Their level, their notification row and the
+   * chapter a tap opens go by it, and it isn't the channel's own on one
+   * between chapters.
+   */
+  chapter_id: string;
+  /** Their roles, in a chapter's own channel only. */
+  access?: ChapterMemberAccess;
+}
 
 /** What one message's fan-out did, for its span. */
 interface FanOutOutcome {
@@ -164,6 +202,7 @@ function catchUpRow(message: ChatMessage): ChatMessageRow {
     id: message.id,
     channel_id: message.channel_id,
     sender_id: message.sender_id,
+    from_chapter_id: message.from_chapter_id ?? null,
     content: message.content,
     kind: message.kind ?? 'text',
     payload: message.payload ?? null,
@@ -210,6 +249,8 @@ function readableChannelName(
 /** Who a chat push is from, as the worker resolved them. */
 interface PushSender {
   name: string;
+  /** The chapter they spoke for, when the message is between chapters. */
+  chapter?: string;
   /** A signed URL to their profile photo, or `null` when they have none. */
   imageUrl: string | null;
 }
@@ -217,17 +258,20 @@ interface PushSender {
 /**
  * The name a push gives the conversation it belongs to, or `null` for one it
  * names by the sender alone: `#<name>` for a channel, announcements included,
- * a group DM's own name, and nothing for a DM or an unnamed group DM. One home
- * for the title's channel half and the conversation the phone draws (#6024),
- * so the two can't name it differently.
+ * a group DM's own name, and nothing for a DM or an unnamed group DM. One
+ * between chapters adds its council, `#presidents, Greek Council`, because
+ * each council has channels of the same names. One home for the title's
+ * channel half and the conversation the phone draws (#6024), so the two can't
+ * name it differently.
  */
 function conversationName(
   channel: Pick<CachedChannelRow, 'type' | 'name'>,
+  council?: string,
 ): string | null {
   if (isDirectChannel(channel)) {
     return readableChannelName(channel).channelName ?? null;
   }
-  return `#${channel.name}`;
+  return nameWithChapter(`#${channel.name}`, council);
 }
 
 /**
@@ -238,14 +282,13 @@ function conversationName(
  * its title already reads.
  */
 function pushCommunication(
-  channel: Pick<CachedChannelRow, 'type' | 'name'>,
+  groupName: string | null,
   senderId: string,
   sender: PushSender,
 ): PushCommunication {
-  const groupName = conversationName(channel);
   return {
     senderId,
-    senderName: sender.name,
+    senderName: nameWithChapter(sender.name, sender.chapter),
     ...(sender.imageUrl ? { senderImageUrl: sender.imageUrl } : {}),
     ...(groupName ? { groupName } : {}),
   };
@@ -317,9 +360,8 @@ export function fanOutStartTime(createdAt: string, now: number): Date {
  * chain per recipient, and fans out through `NotificationService.notifyMembers`.
  *
  * **Both audience filters are disclosure boundaries, and they answer different
- * questions.** `ChannelAccessService.channelReaders` (`canReadAs` over
- * `RbacService.getChapterMemberAccess`) asks "may this member read this
- * channel"; `ChatBlockService.filterOutBlockers` asks "has this member blocked
+ * questions.** `loadReaders` asks "may this member read this
+ * channel"; `ChatBlockService.filterOutBlockersIn` asks "has this member blocked
  * the sender". The second is not implied by the first — a blocker and a blocked
  * member are usually in the same channels — and it is applied at the audience
  * level rather than by blanking the preview, so no push is sent and no
@@ -422,6 +464,12 @@ export class ChatPushWorkerService
     /** The sender's nickname in the channel's chapter (#8231), which a push shows in place of the real name. */
     @Inject(MEMBER_REPOSITORY)
     private readonly members: IMemberRepository,
+    /** Who reads a conversation between chapters, each for which chapter. */
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
+    /** When a reply's thread began, which decides who of them may read it. */
+    @Inject(CHAT_MESSAGE_REPOSITORY)
+    private readonly messageRepo: IChatMessageRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -707,29 +755,27 @@ export class ChatPushWorkerService
     if (!channel) return outcome;
 
     const threadRootId = row.thread_root_id ?? null;
+    const between = isBetweenChapters(channel);
 
     // Stage 1: run independent reads concurrently after the channel resolves.
     // - `remindAbout`: a task the message mentions reminds its assignee first
     //   (#6485). Whoever it reminds gets that push in place of this message's
     //   chat push (Winston, 2026-12-01: one push, not two), so it runs here,
     //   before the audience is pushed, rather than in the send, where it would
-    //   race this.
-    // - `loadChannelReaders`: delegates to `ChannelAccessService.channelReaders`
-    //   (`canReadAs` over `RbacService.getChapterMemberAccess`, which loads
-    //   members, roles, and optional group memberships in parallel); fails
-    //   closed on error.
+    //   race this. A task belongs to one chapter, so between chapters none does.
+    // - `loadReaders`: everyone who may read the message; fails closed on error.
     // - `threads.findFollowStates`: thread replies push followers only (#3785);
     //   fails closed by throwing so an unreadable follow table never widens a
     //   reply to the whole channel.
     const [reminded, readers, followStates] = await Promise.all([
-      this.remindAbout(row, channel.chapter_id),
-      this.loadChannelReaders(channel),
+      between ? new Set<string>() : this.remindAbout(row, channel.chapter_id),
+      this.loadReaders(channel, row),
       threadRootId
         ? this.threads.findFollowStates(threadRootId)
         : Promise.resolve(null),
     ]);
 
-    // Narrow the chapter roster to people who may actually READ this channel.
+    // Only people who may actually READ this channel.
     //
     // This is a disclosure boundary, not an optimisation. The push payload
     // carries a 200-character preview of the body and `notifyMembers` also
@@ -742,9 +788,12 @@ export class ChatPushWorkerService
     // false because the worker read a `mentions` field that did not exist —
     // so resolving mentions for real is exactly what would have turned a
     // latent chapter-wide fan-out into a real one.
-    const readerIds = readers
-      .map((member) => member.user_id)
-      .filter((uid): uid is string => !!uid && uid !== row.sender_id);
+    const readersById = new Map(
+      readers
+        .filter(({ user_id }) => !!user_id && user_id !== row.sender_id)
+        .map((reader) => [reader.user_id, reader]),
+    );
+    const readerIds = [...readersById.keys()];
     if (readerIds.length === 0) return outcome;
 
     const senderPreview = chatPushPreview(row);
@@ -780,19 +829,15 @@ export class ChatPushWorkerService
     // failed chunk falls back to each channel's default level
     // (`supabase-chat-notification-preference.repository.ts`, `readChunkIsolated`).
     const [recipientIds, forwardedAllowedIds, prefsByUser] = await Promise.all([
-      this.chatBlocks.filterOutBlockers(
-        channel.chapter_id,
-        row.sender_id,
-        readerIds,
-      ),
+      this.chatBlocks.filterOutBlockersIn(channel, row.sender_id, readerIds),
       forwardedAuthor
-        ? this.chatBlocks.filterOutBlockers(
-            channel.chapter_id,
+        ? this.chatBlocks.filterOutBlockersIn(
+            channel,
             forwardedAuthor,
             readerIds,
           )
         : Promise.resolve(null),
-      this.prefRepo.findForUsers(readerIds, channel.chapter_id),
+      this.loadPreferences(readersById),
     ]);
     outcome.recipients = recipientIds.length;
     if (recipientIds.length === 0) return outcome;
@@ -841,21 +886,38 @@ export class ChatPushWorkerService
     // Read once, and only once a recipient is actually getting a push: most
     // messages in a `mentions` channel push nobody. The events the message
     // names are one read too, however many recipients there are: who may see
-    // each is settled from the roles the readers were loaded with.
-    const [pushSender, eventNames] = await Promise.all([
-      this.resolveSender(row.sender_id, channel.chapter_id),
-      this.eventNames.load([row], channel.chapter_id, decidedRecipientIds),
+    // each is settled from the roles the readers were loaded with. Between
+    // chapters none is named: an event is one chapter's, and so is a nickname.
+    const [sender, eventNames, tenants] = await Promise.all([
+      this.resolveSender(row.sender_id, between ? null : channel.chapter_id),
+      between
+        ? null
+        : this.eventNames.load([row], channel.chapter_id, decidedRecipientIds),
+      between
+        ? readTenantNames(this.chapters, this.logger, [
+            channel.chapter_id,
+            row.from_chapter_id,
+          ])
+        : new Map<string, string>(),
     ]);
+    const pushSender = sender && {
+      ...sender,
+      // Someone there for the council isn't given its name, which the
+      // conversation's already ends in.
+      chapter:
+        row.from_chapter_id === channel.chapter_id
+          ? undefined
+          : tenants.get(row.from_chapter_id ?? ''),
+    };
 
     // The payload's body names no event; a recipient who may see one, or who
     // reads the forward withheld, gets a body of their own.
-    const readersById = new Map(readers.map((r) => [r.user_id, r]));
     const overridesByUser = new Map<string, NotifyRecipientOverride>();
     for (const recipientId of decidedRecipientIds) {
-      const reader = readersById.get(recipientId);
+      const access = readersById.get(recipientId)?.access;
       const body = chatPushPreview(row, {
         withholdForwarded: withheldUserIds.has(recipientId),
-        events: reader ? eventNames.forViewer(reader) : undefined,
+        events: access && eventNames?.forViewer(access),
       });
       const mentioned = mentions.includes(recipientId);
       if (body !== senderPreview || mentioned) {
@@ -871,18 +933,43 @@ export class ChatPushWorkerService
       senderPreview,
       pushSender,
       threadRootId,
-      false,
       row.id,
+      tenants.get(channel.chapter_id),
     );
 
+    const sent = await Promise.all(
+      [...byChapter(decidedRecipientIds, readersById)].map(
+        ([chapterId, userIds]) =>
+          this.deliver(
+            chapterId,
+            userIds,
+            payload,
+            overridesByUser.size > 0 ? { overridesByUser } : undefined,
+          ),
+      ),
+    );
+    outcome.sent = sent.reduce((total, count) => total + count, 0);
+    return outcome;
+  }
+
+  /**
+   * Notify the recipients who read the channel for one chapter, and answer how
+   * many were. It never throws: between chapters there is one call for each
+   * chapter, and one that fails must not take the others' pushes with it.
+   */
+  private async deliver(
+    chapterId: string,
+    userIds: string[],
+    payload: NotifyPayload,
+    options: NotifyMembersOptions | undefined,
+  ): Promise<number> {
     try {
       const result = await this.notificationService.notifyMembers(
-        channel.chapter_id,
-        decidedRecipientIds,
+        chapterId,
+        userIds,
         payload,
-        overridesByUser.size > 0 ? { overridesByUser } : undefined,
+        options,
       );
-      outcome.sent = result.insertedUserIds.length;
       if (result.failedUserIds.length > 0) {
         const failedChunks =
           result.failedChunks && result.failedChunks.length > 0
@@ -897,15 +984,33 @@ export class ChatPushWorkerService
           });
         }
       }
+      return result.insertedUserIds.length;
     } catch (err) {
       reportCaughtFailure(this.logger, {
         level: 'warning',
         site: 'chat-push-notify-recipient',
-        message: `chat-push: notify failed for ${decidedRecipientIds.length} recipients`,
+        message: `chat-push: notify failed for ${userIds.length} recipients`,
         error: err,
       });
+      return 0;
     }
-    return outcome;
+  }
+
+  /**
+   * Every reader's levels, read under the chapter each reads the channel for:
+   * under another one they would look like someone who never chose, and be
+   * pushed what they turned off.
+   */
+  private async loadPreferences(
+    readersById: ReadonlyMap<string, PushReader>,
+  ): Promise<Map<string, ChatNotificationPreferenceRow[]>> {
+    const read = await Promise.all(
+      [...byChapter([...readersById.keys()], readersById)].map(
+        ([chapterId, userIds]) =>
+          this.prefRepo.findForUsers(userIds, chapterId),
+      ),
+    );
+    return new Map(read.flatMap((prefs) => [...prefs]));
   }
 
   /**
@@ -959,24 +1064,34 @@ export class ChatPushWorkerService
   }
 
   /**
-   * Resolve the chapter members who may read `channel` via
+   * Everyone who may read this message. In a chapter's own channel that is
    * `ChannelAccessService.channelReaders` (`canReadAs` over
-   * `RbacService.getChapterMemberAccess`, which fetches members, roles, and
-   * optional group memberships in parallel). Reusing `channelReaders` keeps
-   * the push audience identical to the read audience, `members:view` included
-   * (#5643, #6783).
+   * `RbacService.getChapterMemberAccess`), which keeps the push audience
+   * identical to the read audience, `members:view` included (#5643, #6783).
+   * Between chapters the database says who has a place and from when
+   * (`sharedMessageReaders`).
    *
    * Fails closed and reports at error level: an unresolved roster/permission
    * lookup drops this claimed message's pushes and must page via Sentry.
    */
-  private async loadChannelReaders(
+  private async loadReaders(
     channel: ChannelRow,
-  ): Promise<ChapterMemberAccess[]> {
+    row: ChatMessageRow,
+  ): Promise<PushReader[]> {
     try {
-      return await this.channelAccess.channelReaders(
+      if (isBetweenChapters(channel)) {
+        return await sharedMessageReaders(this.shared, this.messageRepo, row);
+      }
+      const { chapter_id } = channel;
+      const members = await this.channelAccess.channelReaders(
         channel,
-        channel.chapter_id,
+        chapter_id,
       );
+      return members.map((access) => ({
+        user_id: access.user_id,
+        chapter_id,
+        access,
+      }));
     } catch (err) {
       // Fail closed: an unresolved list of readers must not become a push.
       reportCaughtFailure(this.logger, {
@@ -1236,11 +1351,12 @@ export class ChatPushWorkerService
    * swallowed; a photo that fails to sign costs only the photo
    * (`ProfilePhotoUrlService` serves `null` then). The name is the sender's
    * nickname in this chapter when they set one and the chapter shows them
-   * (#8231); a failed nickname read falls back to the real name.
+   * (#8231); a failed nickname read falls back to the real name, and a null
+   * `chapterId` asks for the real name.
    */
   private async resolveSender(
     senderId: string | null,
-    chapterId: string,
+    chapterId: string | null,
   ): Promise<PushSender | null> {
     // The system actor ("Frapp System") posts the audit bridge, poll-expiry
     // notices and invite-accept DMs. #2771 kept their handling as it was, so
@@ -1252,7 +1368,9 @@ export class ChatPushWorkerService
       ]);
       const realName = identity?.display_name?.trim();
       if (!realName) return null;
-      const name = (await this.senderNickname(senderId, chapterId)) ?? realName;
+      const nickname =
+        chapterId && (await this.senderNickname(senderId, chapterId));
+      const name = nickname || realName;
       const [signed] = await this.profilePhotos.signRows(
         [{ avatar_url: identity.avatar_url }],
         () => senderId,
@@ -1288,10 +1406,11 @@ export class ChatPushWorkerService
     senderId: string | null,
     preview: string,
     pushSender: PushSender | null,
-    threadRootId: string | null = null,
-    mentioned = false,
-    messageId: string | null = null,
-  ) {
+    threadRootId: string | null,
+    messageId: string,
+    /** The council's name, on one between chapters. */
+    council?: string,
+  ): NotifyPayload {
     // One predicate for the title, the priority and the category, so the
     // three cannot disagree (#1041).
     //
@@ -1299,9 +1418,11 @@ export class ChatPushWorkerService
     // reader may reply in its thread (#3785), so the channel alone would hand
     // every member an URGENT, quiet-hours-skipping push.
     const isAnnouncement = !threadRootId && this.isAnnouncementPush(channel);
-    const senderName = pushSender?.name ?? null;
+    const senderName =
+      pushSender && nameInSentence(pushSender.name, pushSender.chapter);
+    const conversation = conversationName(channel, council);
     const shared = {
-      title: this.titleFor(channel, isAnnouncement, senderName),
+      title: this.titleFor(channel, isAnnouncement, senderName, conversation),
       category: isAnnouncement ? ('announcements' as const) : ('chat' as const),
       priority: isAnnouncement ? ('URGENT' as const) : ('NORMAL' as const),
       // One iOS stack per conversation. A DM is its own channel, so this is
@@ -1309,7 +1430,11 @@ export class ChatPushWorkerService
       threadId: chatPushThreadId(channel.id),
       ...(senderId && pushSender
         ? {
-            communication: pushCommunication(channel, senderId, pushSender),
+            communication: pushCommunication(
+              conversation,
+              senderId,
+              pushSender,
+            ),
           }
         : {}),
     };
@@ -1322,13 +1447,13 @@ export class ChatPushWorkerService
       : { screen: 'chat', channelId: channel.id };
     const sender = senderId ? { senderId } : {};
     // What the in-app list draws a row by (#4346): the kind of conversation,
-    // the channel's name where it has a readable one, and whether this
-    // message mentioned the recipient. The title says the first two in words,
-    // and a client must not parse a title.
+    // the channel's name where it has a readable one. The title says both in
+    // words, and a client must not parse a title. Whether the message mentioned
+    // the recipient is added for each of them (`overridesByUser`).
     const shape = {
       chatKind: chatNotificationKind(channel, isAnnouncement),
       ...readableChannelName(channel),
-      ...(mentioned ? { mentioned: true } : {}),
+      ...(isBetweenChapters(channel) ? betweenNotice(pushSender?.name) : {}),
     };
     // A push quotes its one message, so its row is tied to it: a delete of
     // the message deletes the row and an edit rewrites its body (#4418).
@@ -1336,7 +1461,7 @@ export class ChatPushWorkerService
       ...shared,
       body: preview,
       data: { target, ...sender, ...shape },
-      ...(messageId ? { chatMessageId: messageId } : {}),
+      chatMessageId: messageId,
     };
   }
 
@@ -1375,13 +1500,13 @@ export class ChatPushWorkerService
     channel: ChannelRow,
     isAnnouncement: boolean,
     senderName: string | null,
+    conversation: string | null,
   ): string {
     if (isAnnouncement) {
       return senderName
         ? `Announcement from ${senderName}`
         : 'New Announcement';
     }
-    const conversation = conversationName(channel);
     if (isDirectChannel(channel)) {
       if (senderName) {
         return conversation ? `${senderName} in ${conversation}` : senderName;
@@ -1416,6 +1541,22 @@ export class ChatPushWorkerService
     };
     this.presenceChannels.set(channelId, fake as unknown as RealtimeChannel);
   }
+}
+
+/** `userIds` by the chapter each of them reads the channel for. */
+function byChapter(
+  userIds: readonly string[],
+  readersById: ReadonlyMap<string, PushReader>,
+): Map<string, string[]> {
+  const groups = new Map<string, string[]>();
+  for (const userId of userIds) {
+    const chapterId = readersById.get(userId)?.chapter_id;
+    if (!chapterId) continue;
+    const group = groups.get(chapterId);
+    if (group) group.push(userId);
+    else groups.set(chapterId, [userId]);
+  }
+  return groups;
 }
 
 /** An `unfollowed` row is a read cursor, not a follow: it pushes as no row does. */

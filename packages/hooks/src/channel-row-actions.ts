@@ -1,4 +1,9 @@
-import { can, canCreateChannel, isDirectChannel } from "@repo/validation";
+import {
+  can,
+  canCreateChannel,
+  isBetweenChapters,
+  isDirectChannel,
+} from "@repo/validation";
 import { isSystemChannel } from "./channel-start";
 import { canHideConversation } from "./hide-conversation";
 
@@ -18,6 +23,9 @@ import { canHideConversation } from "./hide-conversation";
  * server: it refuses deleting or renaming the audit log (#3909), and refuses
  * every `PATCH` and the `DELETE` of a DM or group DM, which belong to their
  * members (#3633).
+ *
+ * A conversation between chapters is no chapter's to pin, change or delete,
+ * so it offers only what is the member's own.
  */
 
 /** The actions, in menu order. */
@@ -108,7 +116,7 @@ export interface ChannelRowActionInput {
      * "Name the conversation", and Leave, last, where a channel has Delete.
      */
     group?: boolean;
-    /** The surface lists a group conversation's people from here (#7899). */
+    /** The surface lists a conversation's people from here (#7899). */
     people?: boolean;
     /**
      * The surface opens and makes a channel's photo album from here: opening
@@ -134,6 +142,14 @@ export function channelRowActions({
   permissions,
   surface,
 }: ChannelRowActionInput): ChannelRowActionGroups {
+  if (isBetweenChapters(channel)) {
+    const own: ChannelRowActionKey[] = [];
+    if (unread) own.push("mark-read");
+    own.push("notifications");
+    if (surface.people) own.push("people");
+    if (surface.copyLink) own.push("copy-link");
+    return { member: own, officer: [] };
+  }
   // A system channel (`#chapter-audit`, the audit log's mirror) offers no
   // Edit or Delete: deleting it by a stray right-click would take the
   // chapter's record with it. Chat settings can still reach it deliberately.

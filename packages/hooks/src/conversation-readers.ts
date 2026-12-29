@@ -1,5 +1,6 @@
-import { isDirectChannel } from "@repo/validation";
+import { isBetweenChapters, isDirectChannel } from "@repo/validation";
 import { useMemo } from "react";
+import { onePerPerson, useSharedPeople } from "./conversation-people";
 import { useChannelMembers } from "./use-chat";
 import { useChapterRoster } from "./use-members";
 
@@ -11,7 +12,8 @@ import { useChapterRoster } from "./use-members";
  *
  * A direct conversation keeps the ids of people who have left the chapter.
  * They are left out once the roster has loaded, as the server leaves them out
- * when it asks whether everyone has answered.
+ * when it asks whether everyone has answered. A conversation between chapters
+ * is read by the people in it now, whom its own read lists.
  */
 export function useConversationReaders(channel: {
   id: string;
@@ -19,13 +21,24 @@ export function useConversationReaders(channel: {
   member_ids?: readonly string[] | null;
 }): readonly string[] | null {
   const direct = isDirectChannel(channel);
-  const readers = useChannelMembers(channel.id, { enabled: !direct }).data;
+  const between = isBetweenChapters(channel);
+  const shared = useSharedPeople(between ? channel.id : null).data?.people;
+  const readers = useChannelMembers(channel.id, {
+    enabled: !direct && !between,
+  }).data;
   const roster = useChapterRoster().data;
   const people = channel.member_ids;
   return useMemo(() => {
+    if (between) {
+      return shared
+        ? onePerPerson(shared)
+            .filter((person) => person.here)
+            .map((person) => person.user_id)
+        : null;
+    }
     if (!direct) return readers?.map((reader) => reader.user_id) ?? null;
     if (!people || !roster) return people ?? null;
     const here = new Set(roster.map((member) => member.user_id));
     return people.filter((id) => here.has(id));
-  }, [direct, readers, people, roster]);
+  }, [between, shared, direct, readers, people, roster]);
 }

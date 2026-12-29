@@ -14,7 +14,7 @@ import {
   type SuggestionPerson,
   type SuggestionView,
 } from '@repo/validation';
-import { frappTeamEmails } from '../../config/frapp-team-config';
+import { isFrappTeam } from '../../config/frapp-team-config';
 import type { ChatReportReason } from '#domain/entities/chat-moderation.entity';
 import type {
   SuggestionBlockRow,
@@ -67,8 +67,6 @@ export interface SuggestionPage {
  */
 @Injectable()
 export class SuggestionService {
-  private readonly teamEmails = frappTeamEmails();
-
   constructor(
     @Inject(SUGGESTION_REPOSITORY)
     private readonly suggestions: ISuggestionRepository,
@@ -88,7 +86,7 @@ export class SuggestionService {
     return {
       chapterId,
       userId,
-      team: !!email && this.teamEmails.has(email.trim().toLowerCase()),
+      team: isFrappTeam(email),
     };
   }
 

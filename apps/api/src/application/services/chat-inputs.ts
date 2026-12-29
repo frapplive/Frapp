@@ -71,6 +71,12 @@ export interface SendMessageInput {
   thread_root_id?: string | null;
   metadata?: Record<string, any>;
   /**
+   * Set only by the route a person sends from. A send also carries forwards,
+   * scheduled messages and every feature's cards, none of which exist in a
+   * conversation between chapters, so without this one is not found.
+   */
+  between?: true;
+  /**
    * A GIF from the picker (#4631), already checked by `GifService.messageGif`.
    * Stored as the server's own `metadata.gif`; the message has no text and no
    * files.

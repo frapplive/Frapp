@@ -10,19 +10,19 @@
  *
  * ## Both halves are already-live queries; nothing here re-derives them
  *
- * `useChannelUnreadCounts` is the server's own per-channel unread count
+ * `useAllUnread` is the server's own per-channel unread count
  * (`spec/behavior/chat/README.md` § Read Receipts: clients MUST NOT
  * re-derive it). The notification half reuses `selectUnreadNonChatCount`,
  * which counts `read_at === null` rows but excludes
  * chat-targeted rows — see that function's own comment for why: the API
  * writes a `notifications` row for every DM/group-DM/announcement message on
- * top of the read-receipt count `useChannelUnreadCounts` already includes it
+ * top of the read-receipt count `useAllUnread` already includes it
  * in, so summing both totals unfiltered would double-count those messages.
  *
  * ## Gated on `chapterId`, not just badged-to-zero without it
  *
  * `useNotifications` already carries its own `enabled: !!chapterId`.
- * `useChannelUnreadCounts` gates only on `useChapterScope` (#4094), which
+ * `useAllUnread` gates only on `useChapterScope` (#4094), which
  * with no chapter id reads `GET /v1/chapters` to learn whether there is one,
  * and this hook is the first to mount above the auth gate
  * (`components/app-runtime.tsx`) — so without an explicit `enabled` here it
@@ -55,7 +55,7 @@ import { useEffect } from "react";
 import {
   addressedUnreadTotal,
   useActiveChapterId,
-  useChannels,
+  useAllChannels,
   useNotifications,
 } from "@repo/hooks";
 import { isDirectChannel, selectChannels } from "../chat/channel-list";
@@ -81,7 +81,7 @@ export function useBadgeSyncRuntime(): void {
   const shownUnread = useShownUnreadCounts({ enabled: !!chapterId });
   const channelUnread = shownUnread.query;
   // Which channels are direct messages: their every unread message counts.
-  const channels = useChannels({ enabled: !!chapterId });
+  const channels = useAllChannels({ enabled: !!chapterId });
 
   useEffect(() => {
     // No active chapter (signed out, between chapters, or a cold start before

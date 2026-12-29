@@ -72,7 +72,9 @@ function setup(
   const actionRepo = {
     findEveryActionOnMessages: jest.fn().mockResolvedValue([]),
   };
-  const channelRepo = { findById: jest.fn().mockResolvedValue(channel) };
+  const channelRepo = {
+    findPushRouting: jest.fn().mockResolvedValue(channel),
+  };
   const prefRepo = { findForUsers: jest.fn().mockResolvedValue(new Map()) };
   const names: Record<string, string> = {
     [REACTOR]: 'Sam',
@@ -95,9 +97,21 @@ function setup(
   };
   const channelAccess = { canRead: jest.fn().mockResolvedValue(true) };
   const chatBlocks = {
-    listBlockedUserIds: jest.fn().mockResolvedValue([]),
-    filterOutBlockers: jest.fn((_c: string, _s: string, ids: string[]) =>
+    blockedIn: jest.fn().mockResolvedValue([]),
+    filterOutBlockersIn: jest.fn((_c: unknown, _s: string, ids: string[]) =>
       Promise.resolve(ids),
+    ),
+  };
+  const shared = { findReaders: jest.fn().mockResolvedValue([]) };
+  const messageRepo = { findById: jest.fn().mockResolvedValue(null) };
+  const chapterRepo = {
+    findByIds: jest.fn((ids: string[]) =>
+      Promise.resolve(
+        [
+          { id: 'kappa', name: 'Kappa Tau' },
+          { id: 'beta', name: 'Beta Phi' },
+        ].filter(({ id }) => ids.includes(id)),
+      ),
     ),
   };
   const notifications = {
@@ -115,10 +129,16 @@ function setup(
     chatBlocks as never,
     eventNames,
     notifications as never,
+    shared as never,
+    messageRepo as never,
+    chapterRepo as never,
   );
   return {
     service,
     memberRepo,
+    channelRepo,
+    shared,
+    messageRepo,
     claims,
     actionRepo,
     prefRepo,
@@ -286,8 +306,8 @@ describe('ChatReactionNotifyService', () => {
 
   it('sends nothing when the author blocked the reactor', async () => {
     const t = setup();
-    t.chatBlocks.listBlockedUserIds.mockImplementation(
-      (_c: string, who: string) =>
+    t.chatBlocks.blockedIn.mockImplementation(
+      (_c: unknown, _chapter: string, who: string) =>
         Promise.resolve(who === AUTHOR ? [REACTOR] : []),
     );
 
@@ -298,8 +318,8 @@ describe('ChatReactionNotifyService', () => {
 
   it('sends nothing when the reactor blocked the author', async () => {
     const t = setup();
-    t.chatBlocks.listBlockedUserIds.mockImplementation(
-      (_c: string, who: string) =>
+    t.chatBlocks.blockedIn.mockImplementation(
+      (_c: unknown, _chapter: string, who: string) =>
         Promise.resolve(who === REACTOR ? [AUTHOR] : []),
     );
 
@@ -378,8 +398,8 @@ describe('ChatReactionNotifyService', () => {
 
   it('withholds a forward of someone the author has blocked', async () => {
     const t = setup();
-    t.chatBlocks.listBlockedUserIds.mockImplementation(
-      (_c: string, who: string) =>
+    t.chatBlocks.blockedIn.mockImplementation(
+      (_c: unknown, _chapter: string, who: string) =>
         Promise.resolve(who === AUTHOR ? ['user-blocked'] : []),
     );
 
@@ -450,15 +470,15 @@ describe('ChatReactionNotifyService', () => {
         reaction('user-alex', '👍', '2026-12-10T12:05:30.000Z'),
         reaction(REACTOR, '👍', '2026-12-10T12:06:00.000Z'),
       ]);
-      t.chatBlocks.filterOutBlockers.mockImplementation(
+      t.chatBlocks.filterOutBlockersIn.mockImplementation(
         (_c: string, _s: string, ids: string[]) =>
           Promise.resolve(ids.filter((id) => id !== 'user-alex')),
       );
 
       await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
 
-      expect(t.chatBlocks.filterOutBlockers).toHaveBeenCalledWith(
-        'chapter-1',
+      expect(t.chatBlocks.filterOutBlockersIn).toHaveBeenCalledWith(
+        channel,
         AUTHOR,
         [REACTOR, 'user-alex'],
       );
@@ -499,5 +519,116 @@ describe('ChatReactionNotifyService', () => {
     await expect(
       t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍'),
     ).resolves.toBeUndefined();
+  });
+
+  describe('between chapters', () => {
+    const SINCE = '2026-12-05T00:00:00.000Z';
+    /** The author reads it for Alpha, the reactor for Kappa Tau. */
+    function between(
+      over: { author?: { since: string | null } | null } = {},
+      claim?: ChatReactionPushClaim,
+    ) {
+      const t = setup(claim);
+      t.channelRepo.findPushRouting.mockResolvedValue({
+        ...channel,
+        chapter_id: 'council',
+        name: 'presidents',
+        type: 'COUNCIL_JOB',
+      });
+      const author = over.author === undefined ? { since: null } : over.author;
+      t.shared.findReaders.mockResolvedValue([
+        ...(author
+          ? [{ user_id: AUTHOR, chapter_id: 'alpha', since: author.since }]
+          : []),
+        { user_id: REACTOR, chapter_id: 'kappa', since: null },
+        { user_id: 'user-alex', chapter_id: 'beta', since: null },
+      ]);
+      // The author isn't in the chapter the reaction was sent under.
+      t.channelAccess.canRead.mockResolvedValue(false);
+      return t;
+    }
+    const react = (t: ReturnType<typeof setup>, msg: ChatMessage = message) =>
+      t.service.onReaction(msg, 'kappa', REACTOR, 'reaction:👍');
+
+    it("tells the author under their own chapter, naming the reactor's", async () => {
+      const t = between();
+      t.memberRepo.findShownNicknames.mockResolvedValue(
+        new Map([[REACTOR, 'Sammy']]),
+      );
+
+      await react(t);
+
+      expect(t.notifications.notifyUser).toHaveBeenCalledWith(
+        AUTHOR,
+        'alpha',
+        expect.objectContaining({
+          title: 'Sam, Kappa Tau, reacted 👍 to your message',
+          data: expect.objectContaining({
+            between: true,
+            senderId: REACTOR,
+            senderName: 'Sam',
+          }),
+        }),
+      );
+      expect(t.prefRepo.findForUsers).toHaveBeenCalledWith([AUTHOR], 'alpha');
+    });
+
+    it('folds later reactions into the row in that chapter', async () => {
+      const t = between(
+        {},
+        {
+          outcome: 'fold',
+          notificationId: 'notif-1',
+          since: '2026-12-10T12:00:00.000Z',
+        },
+      );
+      t.actionRepo.findEveryActionOnMessages.mockResolvedValue([
+        reaction('user-alex', '🎉', '2026-12-10T12:01:00.000Z'),
+        reaction(REACTOR, '👍', '2026-12-10T12:02:00.000Z'),
+      ]);
+
+      await react(t);
+
+      expect(t.notifications.foldIntoRow).toHaveBeenCalledWith(
+        'notif-1',
+        AUTHOR,
+        'alpha',
+        {
+          title: 'Sam, Kappa Tau, and Alex, Beta Phi, reacted to your message',
+          data: { between: true, senderId: REACTOR, senderName: 'Sam' },
+        },
+      );
+    });
+
+    it('never names an event, which belongs to one chapter', async () => {
+      const t = between();
+      await react(t, { ...message, content: SPRING_TOKEN });
+      expect(t.notifications.notifyUser.mock.calls[0][2].body).toBe('an event');
+    });
+
+    it.each<
+      [string, { since: string | null } | null, ChatMessage, string | null]
+    >([
+      ['who has no place in it any more', null, message, null],
+      [
+        'whose chapter came back after they wrote it',
+        { since: '2026-12-11T00:00:00.000Z' },
+        message,
+        null,
+      ],
+      [
+        'who can no longer read the thread it is in',
+        { since: SINCE },
+        { ...message, thread_root_id: 'root-1' },
+        '2026-12-04T00:00:00.000Z',
+      ],
+    ])('sends nothing to an author %s', async (_label, author, msg, root) => {
+      const t = between({ author });
+      if (root) t.messageRepo.findById.mockResolvedValue({ created_at: root });
+
+      await react(t, msg);
+
+      expect(t.claims.claim).not.toHaveBeenCalled();
+    });
   });
 });

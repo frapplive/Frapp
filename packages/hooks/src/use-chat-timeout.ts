@@ -13,10 +13,12 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { composerHold, type ComposerHold } from "@repo/chat-core/composer-hold";
 import {
+  isBetweenChapters,
   isChatTimeoutActive,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
   type ChatTimeoutDurationKey,
 } from "@repo/validation";
+import { useSharedConversations } from "./shared-conversations";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useNow } from "./use-now";
 
@@ -24,7 +26,7 @@ import { useNow } from "./use-now";
  * The caller's own timeout and mutes in the active chapter. A chapter with
  * nothing running reads `{ until: null, mutes: [] }`. A failed read (a council,
  * or an older API) reads as none: the server still refuses a timed-out write,
- * and chat-core's `refreshTimeoutIfRefused` re-reads this when it does.
+ * and chat-core's `refreshHoldIfRefused` re-reads this when it does.
  */
 export function useMyChatTimeout() {
   const client = useFrappClient();
@@ -61,9 +63,11 @@ function moderationPollMs(
 
 /**
  * What holds the composer in `channel` (`composerHold`): the caller's own
- * timeout, counted down on this device's clock, or a mute there. `null`
- * when they can post, and in a DM. The box goes the moment a timeout ends,
- * not at the next tick, so the composer comes back on time.
+ * timeout, counted down on this device's clock, or a mute there, or between
+ * chapters Frapp's stop. `null` when they can post, and in a DM. The box goes
+ * the moment one ends, not at the next tick, so the composer comes back on
+ * time, and a stop's end reads its list again, which holds what they may post
+ * in.
  */
 export function useComposerHold(
   channel:
@@ -72,6 +76,10 @@ export function useComposerHold(
     | undefined,
 ): ComposerHold | null {
   const mine = useMyChatTimeout();
+  const between = Boolean(channel && isBetweenChapters(channel));
+  const { data: shared, refetch: rereadShared } = useSharedConversations({
+    enabled: between,
+  });
   const tick = useNow();
   // Set when a timeout's end passes between ticks.
   const [ended, setEnded] = useState(0);
@@ -79,6 +87,7 @@ export function useComposerHold(
   const hold = composerHold({
     timeout: mine.data,
     mutes: mine.data?.mutes,
+    stopped: shared?.stopped,
     channel,
     now,
   });
@@ -86,11 +95,14 @@ export function useComposerHold(
   useEffect(() => {
     if (endsAt === null) return;
     const timer = setTimeout(
-      () => setEnded(Date.now()),
+      () => {
+        setEnded(Date.now());
+        if (between) void rereadShared();
+      },
       Math.max(0, endsAt - Date.now()) + 50,
     );
     return () => clearTimeout(timer);
-  }, [endsAt]);
+  }, [endsAt, between, rereadShared]);
   return hold;
 }
 

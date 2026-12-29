@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { CHAT_TIMED_OUT_REFUSAL } from "@repo/validation";
 import { QueryClient } from "@tanstack/react-query";
 import { vi } from "vitest";
-import { classifyChatError, refreshTimeoutIfRefused } from "./chat-client";
+import {
+  classifyChatError,
+  definitiveRefusalMessage,
+  refreshHoldIfRefused,
+} from "./chat-client";
 import {
   canTimeOutSender,
   runningTimeoutLine,
@@ -98,9 +102,44 @@ describe("a refused send", () => {
   it("re-reads the member's own timeout only for a timeout refusal", () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    refreshTimeoutIfRefused(queryClient, { statusCode: 403 });
+    refreshHoldIfRefused(queryClient, { statusCode: 403 });
     expect(invalidate).not.toHaveBeenCalled();
-    refreshTimeoutIfRefused(queryClient, body);
+    refreshHoldIfRefused(queryClient, body);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["chat-timeout"] });
+  });
+});
+
+describe("a send refused by a stop on writing to other chapters", () => {
+  const body = {
+    statusCode: 403,
+    code: "chat.shared_stopped",
+    message: "whatever the server says",
+  };
+
+  it("fails for good, since a resend fails until the stop ends", () => {
+    expect(classifyChatError(body)).toEqual({
+      terminal: true,
+      status: 403,
+      message: "You can't write to other chapters right now.",
+      busy: false,
+      final: true,
+    });
+    // A photo refused before the send reads the same.
+    expect(definitiveRefusalMessage(body)).toBe(
+      "You can't write to other chapters right now.",
+    );
+  });
+
+  it("re-reads the conversations the stop comes with, and nothing else", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["channels", "shared"], { councils: [] });
+    queryClient.setQueryData(["channels"], []);
+    queryClient.setQueryData(["chat-timeout"], {});
+    refreshHoldIfRefused(queryClient, body);
+    const stale = (key: string[]) =>
+      queryClient.getQueryState(key)?.isInvalidated;
+    expect(stale(["channels", "shared"])).toBe(true);
+    expect(stale(["channels"])).toBe(false);
+    expect(stale(["chat-timeout"])).toBe(false);
   });
 });

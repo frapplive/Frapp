@@ -14,10 +14,13 @@ const reads = vi.hoisted(() => ({
 }));
 
 vi.mock("./use-chat", () => ({
-  useChannels: () => reads.channels,
-  useChannelUnreadCounts: () => reads.unread,
-  useChannelNotificationPreferences: () => reads.levels,
   useCategories: () => reads.categories,
+}));
+vi.mock("./shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./shared-conversations")>()),
+  useAllChannels: () => reads.channels,
+  useAllUnread: () => reads.unread,
+  useAllLevels: () => reads.levels,
 }));
 
 import { useChannelJump } from "./use-channel-jump";

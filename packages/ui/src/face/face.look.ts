@@ -8,6 +8,8 @@ export const faceLook = look({
     now: ["here", "away"],
     /** A panel that floats over the page, whose ground the badge's ring is. */
     on: ["float"],
+    /** Letters on their chapter's own color. */
+    ink: ["dark", "light"],
   },
   parts: {
     frame: {
@@ -95,6 +97,35 @@ export const faceLook = look({
       when: { on: { float: { borderColor: "float" } } },
     },
     mark: { base: { text: "caption", textWeight: "bold", color: "text" } },
+    /**
+     * Another chapter's color under its letters, squared as its own mark is.
+     * It holds the longest short name there is (six letters) and no more, or
+     * a chapter's own spelling of its letters could cover the face.
+     */
+    chapter: {
+      base: {
+        position: "absolute",
+        minWidth: "icon",
+        maxWidth: 12,
+        paddingLeft: 0.5,
+        paddingRight: 0.5,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: "mark",
+        borderWidth: "pen",
+        borderColor: "pane",
+      },
+      when: { on: { float: { borderColor: "float" } } },
+    },
+    said: {
+      base: { text: "caption", textWeight: "bold" },
+      when: {
+        ink: {
+          dark: { color: "paper.ink" },
+          light: { color: "paper.inkLight" },
+        },
+      },
+    },
   },
 });
 export type FaceLook = typeof faceLook;

@@ -2,9 +2,11 @@
 
 import { otherMemberId, useMemberDisplayNames } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
+import { isSharedRow } from "@repo/hooks/shared-conversations";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import {
   backLabel,
+  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
@@ -57,6 +59,7 @@ export function ConversationHeader({
   const names = useMemberDisplayNames();
   const presence = useChapterPresenceContext();
   const group = channel.type === "GROUP_DM";
+  const shared = isSharedRow(channel) ? channel : null;
   const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   const otherLine = other ? presence.lineOf(other) : null;
   const open = panes.side?.kind;
@@ -115,13 +118,20 @@ export function ConversationHeader({
             ? CONVERSATION_MENU_WORDS.peopleCount(
                 (channel.member_ids ?? []).length,
               )
-            : memberCount !== null
-              ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
-              : undefined
+            : shared
+              ? BETWEEN_WORDS.headerLine(
+                  shared.job,
+                  shared.officers,
+                  shared.council_officers,
+                )
+              : memberCount !== null
+                ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
+                : undefined
       }
       // R6Chat's order: Search, Pinned, Members, then the three dots.
       // A direct conversation has Search and the three dots (R6DMs),
-      // which hold its people and its pinned list.
+      // which hold its people and its pinned list. Nothing is pinned between
+      // chapters.
       panes={
         <>
           {meeting ? (
@@ -137,7 +147,7 @@ export function ConversationHeader({
             aria-pressed={open === "search"}
             onClick={() => panes.toggle("search")}
           />
-          {direct ? null : (
+          {direct || shared ? null : (
             <IconButton
               symbol="pin"
               label={SIDE_PANE_WORDS.pinned}

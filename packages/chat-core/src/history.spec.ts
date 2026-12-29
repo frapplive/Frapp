@@ -457,6 +457,21 @@ describe("createHistoryPageFetcher", () => {
     expect(page).toEqual({ rows: rows(1, 2), actions: [reaction("a1", "m1")] });
   });
 
+  test("marks the opening read, but not for a channel whose open would refuse", async () => {
+    const { GET, supabase } = clients(rows(1, 1));
+    const fetchPage = createHistoryPageFetcher(
+      { GET } as never,
+      supabase as never,
+      (id: string) => id === CHANNEL,
+    );
+    await fetchPage(CHANNEL, { limit: 50 }, { opening: true });
+    await fetchPage("between", { limit: 50 }, { opening: true });
+    expect(GET.mock.calls.map(([, init]) => "headers" in init)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   test("pages the action read past PostgREST's row cap, by the exact count", async () => {
     const { GET, range, supabase } = clients(
       rows(1, 2),

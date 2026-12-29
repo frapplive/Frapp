@@ -289,10 +289,14 @@ export function decidePush(input: PushDecisionInput): PushOutcome {
   // of the channel may publish to, so it can't prove who is reading. It still
   // quiets every other push, sparing active readers the noise,
   // but never an announcement: one forged entry per member would
-  // otherwise silence the chapter's URGENT push.
+  // otherwise silence the chapter's URGENT push, or what a council tells its
+  // chapters' officers (an ordinary push, so `isAnnouncementChannel` is false).
   // Decided by the channel, as the worker's URGENT label is; a thread reply
   // under an announcement is not one (2026-11-17).
-  const announcement = !input.thread && isAnnouncementChannel(input.channel);
+  const announcement =
+    !input.thread &&
+    (isAnnouncementChannel(input.channel) ||
+      input.channel.type === 'COUNCIL_ANNOUNCEMENTS');
   if (input.recipientIsPresent && !announcement) return 'skip-presence';
   const level = resolveLevel(
     input.channel,

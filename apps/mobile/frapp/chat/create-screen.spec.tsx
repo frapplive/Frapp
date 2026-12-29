@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   refreshed: [] as string[],
   createEvent: vi.fn(),
   createTask: vi.fn(),
+  channels: [] as unknown[],
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -34,6 +35,17 @@ const pointWords = vi.hoisted(() => ({
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "member-a" }),
 }));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAllChannels: () => ({ data: state.channels }),
+}));
+vi.mock("@repo/hooks/conversation-people", async (importOriginal) => {
+  const { betweenChaptersHooks } = await import("@/test/between-chapters");
+  const { ConversationPeopleProvider } = await betweenChaptersHooks({
+    useChannels: () => ({ data: state.channels }),
+  });
+  return { ...(await importOriginal<object>()), ConversationPeopleProvider };
+});
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,
@@ -303,6 +315,23 @@ describe("New poll on the phone", () => {
     await type(CREATE_CARD_WORDS.option(2), "pizza");
   };
   const create_ = () => button(COMPOSER_CARD_WORDS.addToMessage);
+
+  it("goes back to the conversation from a form nobody can send between chapters", async () => {
+    state.channels = [{ id: "c1", type: "COUNCIL_JOB" }];
+    try {
+      await act(async () => {
+        tree = create(
+          <FrappUi>
+            <CreateScreen kind="event" channelId="c1" />
+          </FrappUi>,
+        );
+      });
+      expect(useRouter().replace).toHaveBeenCalledWith(channelPath("c1"));
+      expect(screenText(tree!)).toBe("");
+    } finally {
+      state.channels = [];
+    }
+  });
 
   it("opens on web's title, question and rows, in web's order", async () => {
     await draw();

@@ -117,6 +117,7 @@ export class ChatReportController {
     'message-reported',
     ({ result }: FeatureEventInput<CreateChatReportDto, ChatReportDto>) => ({
       reason: result.reason,
+      to: result.to,
     }),
   )
   async fileReport(

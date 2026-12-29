@@ -10,8 +10,11 @@ import type { IChatChannelRepository } from '#domain/repositories/chat.repositor
 import type {
   ChatChannel,
   ChatChannelPushRouting,
+  ChatChannelRow,
   ListedChatChannel,
+  SharedChannelRow,
 } from '#domain/entities/chat.entity';
+import { BETWEEN_CHAPTERS_TYPES, isBetweenChapters } from '@repo/validation';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { hasSharedRead, readOnceShared } from '../request-reads';
@@ -35,7 +38,20 @@ function dmPair(memberIds: string[]): string[] {
 const LISTED_COLUMNS =
   '*, kept_album:photo_albums!photo_albums_channel_id_fkey(id)';
 /** At most one, but PostgREST can't tell from a partial unique index. */
-type ChannelWithAlbum = ChatChannel & { kept_album?: { id: string }[] };
+type ChannelWithAlbum = ListedChatChannel & { kept_album?: { id: string }[] };
+
+/**
+ * Asked of what a read returns, not only of its query: an early read can hand
+ * these methods rows no query of theirs chose (`readOnceShared`).
+ */
+const isChaptersOwn = (channel: ChatChannelRow): channel is ChatChannel =>
+  !isBetweenChapters(channel);
+
+const chaptersOwn = (channel: ChatChannelRow | null): ChatChannel | null =>
+  channel && isChaptersOwn(channel) ? channel : null;
+
+/** The same as a filter, for a statement that answers or writes by itself. */
+const BETWEEN_CHAPTERS = `(${BETWEEN_CHAPTERS_TYPES.join(',')})`;
 
 @Injectable()
 export class SupabaseChatChannelRepository implements IChatChannelRepository {
@@ -51,14 +67,18 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
    * the scope has the chapter's whole list, the row is picked out of it, as
    * {@link findByIds} does.
    */
-  findById(id: string, chapterId: string): Promise<ChatChannel | null> {
-    return readOnceShared(sharedReadKeys.channel(chapterId, id), async () => {
-      const listed = await this.fromSharedList(chapterId);
-      return (
-        listed?.find((channel) => channel.id === id) ??
-        this.findByIdQuery(id, chapterId)
-      );
-    });
+  async findById(id: string, chapterId: string): Promise<ChatChannel | null> {
+    const channel = await readOnceShared(
+      sharedReadKeys.channel(chapterId, id),
+      async () => {
+        const listed = await this.fromSharedList(chapterId);
+        return (
+          listed?.find((row) => row.id === id) ??
+          this.findByIdQuery(id, chapterId)
+        );
+      },
+    );
+    return chaptersOwn(channel);
   }
 
   /**
@@ -76,7 +96,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
   private async findByIdQuery(
     id: string,
     chapterId: string,
-  ): Promise<ChatChannel | null> {
+  ): Promise<ChatChannelRow | null> {
     const { data, error } = await this.supabase
       .from('chat_channels')
       .select('*')
@@ -87,11 +107,24 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     return data;
   }
 
+  async findSharedById(id: string): Promise<SharedChannelRow | null> {
+    const { data, error } = await this.supabase
+      .from('chat_channels')
+      .select('*')
+      .eq('id', id)
+      .in('type', BETWEEN_CHAPTERS_TYPES)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data as SharedChannelRow | null;
+  }
+
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
-  findByChapter(chapterId: string): Promise<ListedChatChannel[]> {
-    return readOnceShared(sharedReadKeys.chapterChannels(chapterId), () =>
-      this.findByChapterQuery(chapterId),
+  async findByChapter(chapterId: string): Promise<ListedChatChannel[]> {
+    const channels = await readOnceShared(
+      sharedReadKeys.chapterChannels(chapterId),
+      () => this.findByChapterQuery(chapterId),
     );
+    return channels.filter(isChaptersOwn);
   }
 
   /**
@@ -144,7 +177,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     chapterId: string,
     categoryId: string,
   ): Promise<ChatChannel[]> {
-    return fetchAllPages(
+    const channels = await fetchAllPages(
       (from, to, withCount) =>
         this.supabase
           .from('chat_channels')
@@ -159,6 +192,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
           .range(from, to),
       { pageSize: 1000 },
     );
+    return channels.filter(isChaptersOwn);
   }
 
   async findByIds(chapterId: string, ids: string[]): Promise<ChatChannel[]> {
@@ -190,7 +224,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
       .eq('chapter_id', chapterId)
       .in('id', ids);
     if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    return (data ?? []).filter(isChaptersOwn);
   }
 
   async findPushRouting(
@@ -267,7 +301,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
       throw new SupabaseQueryError(error);
     }
 
-    return data;
+    return data as ChatChannel;
   }
 
   async findByName(
@@ -279,9 +313,12 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
       .select('*')
       .eq('chapter_id', chapterId)
       .eq('name', name)
+      // In the query, or a council's own channel of the same name would make
+      // this two rows, which is an error.
+      .not('type', 'in', BETWEEN_CHAPTERS)
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
-    return data;
+    return chaptersOwn(data);
   }
 
   async findAuditLog(chapterId: string): Promise<ChatChannel | null> {
@@ -292,7 +329,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
       .eq('is_audit_log', true)
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
-    return data;
+    return chaptersOwn(data);
   }
 
   async createMany(rows: TablesInsert<'chat_channels'>[]): Promise<void> {
@@ -307,7 +344,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
-    return created;
+    return created as ChatChannel;
   }
 
   async update(
@@ -320,10 +357,11 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
       .update(data)
       .eq('id', id)
       .eq('chapter_id', chapterId)
+      .not('type', 'in', BETWEEN_CHAPTERS)
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
-    return updated;
+    return updated as ChatChannel;
   }
 
   /**
@@ -367,7 +405,8 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
       .from('chat_channels')
       .delete()
       .eq('id', id)
-      .eq('chapter_id', chapterId);
+      .eq('chapter_id', chapterId)
+      .not('type', 'in', BETWEEN_CHAPTERS);
     if (error) throw new SupabaseQueryError(error);
   }
 
