@@ -574,15 +574,17 @@ updates:
         update-types:
           - major
 
-  # ── Docker: API image ────────────────────────────────────────────────────
+  # ── Docker: API and Office converter images ─────────────────────────────
   # Refreshes the pinned `node:24-alpine@sha256:...` digest in one weekly PR.
   # No `update-types` on the group: a digest-only refresh is not a semver bump,
   # so gating on `minor`/`patch` would leave it out of the group. Node majors
   # are held (`semver-major` only, so digest refreshes stay unblocked) and move
-  # by hand alongside `.nvmrc`.
+  # by hand alongside `.nvmrc`. A new Ubuntu brings another LibreOffice, which
+  # draws files differently, so the converter's release moves by hand too.
   - package-ecosystem: docker
     directories:
       - "/apps/api"
+      - "/services/office-converter"
     schedule:
       interval: weekly
       day: monday
@@ -601,7 +603,12 @@ updates:
         group-by: dependency-name
         patterns:
           - "node"
+          - "ubuntu"
     ignore:
       - dependency-name: "node"
         update-types:
           - "version-update:semver-major"
+      - dependency-name: "ubuntu"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"

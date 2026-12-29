@@ -14,6 +14,11 @@ GCP_PRODUCTION_HOST="api.frapp.live"
 # scripts/ci/__tests__/desktop-publish.test.mjs holds them together.
 DESKTOP_RELEASES_BUCKET_PRODUCTION="frapp-live-downloads"
 
+# The Office converter's service, account, network and subnet
+# (scripts/gcp/office-converter.sh). scripts/ci/deploy-office-converter.mjs
+# keeps its own copy, and its test holds the two equal.
+OFFICE_CONVERTER_NAME="frapp-office"
+
 step() { printf '\n==> %s\n' "$*"; }
 
 # Every call names the project, so nothing depends on gcloud's own default.

@@ -24,6 +24,10 @@ import { RbacModule } from '../rbac/rbac.module';
 import { ChatModule } from '../chat/chat.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
+import { DocumentPreviewService } from '../../application/services/document-preview.service';
+import { OFFICE_CONVERTER } from '#domain/adapters/office-converter.interface';
+import { OfficeConverterClient } from '../../infrastructure/google/office-converter.client';
+import { officeConverterUrl } from '../../config/office-converter-config';
 
 @Module({
   // Who can see (#3642 piece 1) checks lists as a chat channel's are:
@@ -52,6 +56,14 @@ import { DocumentChannelService } from '../../application/services/document-chan
     ChapterDocumentService,
     ChapterDocumentTypeService,
     DocumentChannelService,
+    DocumentPreviewService,
+    {
+      provide: OFFICE_CONVERTER,
+      useFactory: () => {
+        const url = officeConverterUrl();
+        return url ? new OfficeConverterClient(url) : null;
+      },
+    },
     MinutesDocumentService,
     MinutesDocumentSweepService,
     {
