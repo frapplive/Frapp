@@ -27,9 +27,7 @@ import {
 } from '#domain/constants/storage';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
 import { DisplayNameLockService } from './display-name-lock.service';
-
-/** The caller's own row, as `/v1/users/me` answers it. */
-export type OwnProfile = User & { display_name_locked: boolean };
+import { teamAccountEmails } from '../../config/frapp-team-config';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { assertUploadRequestAllowed } from './chapter-upload';
@@ -40,6 +38,13 @@ import {
   NotAllowedError,
   NotFoundError,
 } from '#domain/errors/domain-error';
+
+/** The caller's own row, as `/v1/users/me` answers it. */
+export type OwnProfile = User & {
+  display_name_locked: boolean;
+  /** One of the team's own accounts, which the phone never asks for a rating (#9409). */
+  team_account: boolean;
+};
 
 /**
  * How old an unconfirmed upload in a member's folder must be before a photo
@@ -154,7 +159,13 @@ export class UserService {
       this.photoUrls.signRow(user, user.id),
       this.nameLockForDisplay(user),
     ]);
-    return { ...signed, display_name_locked: locked };
+    return {
+      ...signed,
+      display_name_locked: locked,
+      team_account: teamAccountEmails().includes(
+        user.email.trim().toLowerCase(),
+      ),
+    };
   }
 
   /**

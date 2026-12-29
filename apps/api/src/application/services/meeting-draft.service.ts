@@ -48,10 +48,12 @@ import {
   type DraftedMinutes,
   type MinutesDraftRequest,
   readableSources,
+  rosterLines,
 } from '#domain/utils/minutes-draft';
-import type {
-  MinutesRosterMember,
-  MinutesSource,
+import {
+  minutesRoster,
+  type MinutesRosterMember,
+  type MinutesSource,
 } from '#domain/utils/minutes-sources';
 import { mergeParts, partRequests } from '#domain/utils/minutes-draft-parts';
 import { mergeFollowUps } from '#domain/utils/minutes-context';
@@ -69,6 +71,13 @@ import {
   type MinutesTaskCounts,
   type MinutesTasksOutput,
 } from '#domain/utils/minutes-tasks';
+import {
+  buildMinutesPrivatePrompt,
+  minutesLines,
+  withoutPrivateNames,
+  type CountedDraft,
+  type FinishedDraft,
+} from '#domain/utils/minutes-private';
 import { draftUnder } from '#domain/utils/minutes-draft-merge';
 import {
   ReviewedMinutesSchema,
@@ -78,6 +87,10 @@ import {
   dropProcedure,
 } from '#domain/utils/minutes-draft-review';
 import { MeetingService } from './meeting.service';
+import {
+  PRIVATE_NAMES_READ_MAX_MS,
+  readPrivateNames,
+} from './private-names-read';
 import { MeetingNotesService } from './meeting-notes.service';
 import { MeetingDraftContextService } from './meeting-draft-context.service';
 import { RbacService } from './rbac.service';
@@ -111,9 +124,10 @@ import {
 const MINUTES_DRAFT_TASK = 'minutes.draft';
 const MINUTES_NOTES_TASK = 'minutes.notes';
 const MINUTES_TASKS_TASK = 'minutes.tasks';
+const MINUTES_PRIVATE_TASK = 'minutes.private';
 /**
  * The longest the tasks step may hold a draft up. Past it the draft goes on
- * with every item as first written, inside the try's own fifteen minutes.
+ * with every item as first written, inside the try's own time.
  */
 const TASKS_STEP_TIMEOUT_MS = 5 * 60 * 1000;
 /** The section the notes pass writes (`minutes-notes.ts`). */
@@ -263,12 +277,12 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
   /**
    * An officer is waiting on the page: two tries. A try is the draft, the
    * tasks step, the editor's read and the notes pass on the strongest model,
-   * which for a four-hour meeting write for several minutes, so a try gets
-   * fifteen; the worker's heartbeat renews the lease (`AI_RUN_LEASE_MS`)
-   * while it runs.
+   * which for a four-hour meeting write for several minutes, so they get
+   * fifteen, and the last read has its own three on top; the worker's
+   * heartbeat renews the lease (`AI_RUN_LEASE_MS`) while it runs.
    */
   readonly maxAttempts = 2;
-  readonly timeoutMs = 15 * 60 * 1000;
+  readonly timeoutMs = 15 * 60 * 1000 + PRIVATE_NAMES_READ_MAX_MS;
 
   constructor(
     @Inject(MEETING_DRAFT_REPOSITORY)
@@ -771,6 +785,32 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       }
       throw new AiRunFailure(reason, `minutes draft ended: ${failure}`);
     };
+    /** A pass the draft can't do without gave no answer it can use. */
+    const ended = (
+      result: Exclude<AiObjectResult<unknown>, { status: 'ok' }>,
+    ) => {
+      if (result.status === 'unavailable') {
+        if (result.reason === 'consent') {
+          return fail(
+            result.detail === 'chapter_off'
+              ? 'chapter_off'
+              : 'consent_required',
+            'not_permitted',
+          );
+        }
+        if (result.reason === 'spend_cap') {
+          return fail('spend_limit', 'spend_limit');
+        }
+        return fail('unavailable', 'ai_unavailable');
+      }
+      if (result.status === 'refused') return fail('refused', 'handler_failed');
+      // A second try often fits; the run fails as exhausted if it doesn't.
+      throw new AiRunFailure(
+        'handler_failed',
+        'minutes draft did not match its schema',
+        true,
+      );
+    };
     if (!userId) return fail('not_permitted', 'not_permitted');
 
     // The officer's access now, not when they asked.
@@ -817,29 +857,16 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       return still.length === sources.length;
     });
 
-    if (result.status === 'unavailable') {
-      if (result.reason === 'consent') {
-        return fail(
-          result.detail === 'chapter_off' ? 'chapter_off' : 'consent_required',
-          'not_permitted',
-        );
-      }
-      if (result.reason === 'spend_cap') {
-        return fail('spend_limit', 'spend_limit');
-      }
-      return fail('unavailable', 'ai_unavailable');
-    }
-    if (result.status === 'refused') return fail('refused', 'handler_failed');
-    if (result.status === 'invalid_output') {
-      // A second try often fits; the run fails as exhausted if it doesn't.
-      throw new AiRunFailure(
-        'handler_failed',
-        'minutes draft did not match its schema',
-        true,
-      );
-    }
+    if (result.status !== 'ok') return ended(result);
 
-    const verified = verifyMinutesDraft(result.value.minutes, request);
+    const read = await this.withoutPrivateNames(
+      verifyMinutesDraft(result.value.minutes, request),
+      request.roster,
+      signal,
+      context,
+    );
+    if (read.status !== 'ok') return ended(read);
+    const { draft: verified, hidden, missed } = read.value;
     // The officer asked again, stopped or cleared their notes while this was
     // written: nothing of it goes anywhere. Read again here, as late as it
     // can be, because the row stays `drafting` until the minutes are settled
@@ -858,6 +885,8 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       decision_count: verified.content.decisions?.length ?? 0,
       action_item_count: verified.content.action_items?.length ?? 0,
       left_out_count: verified.review.left_out,
+      private_line_count: hidden,
+      private_missed_count: missed,
       ...result.value.taskCounts,
     };
     try {
@@ -1019,7 +1048,8 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
    * motion reads as a decision, and a job done in the room as a task, in an
    * hour's notes as much as in four. A part that can't be drafted ends the
    * whole draft the way a one-pass failure would, because a draft missing an
-   * hour of the meeting reads as complete when it isn't.
+   * hour of the meeting reads as complete when it isn't. What comes out is
+   * checked, then read once more (`withoutPrivateNames`).
    */
   private async drafted(
     request: MinutesDraftRequest,
@@ -1215,6 +1245,35 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       });
   }
 
+  /**
+   * The finished draft read once more, so it says how many members owe the
+   * chapter money and never who (`minutes-private.ts`). A draft nobody could
+   * read for this doesn't go in the minutes: it ends as it would for any
+   * other pass that failed, because no screen could tell the officer to look.
+   * An answer that names someone its line doesn't write is asked for again.
+   */
+  private async withoutPrivateNames(
+    draft: FinishedDraft,
+    roster: readonly MinutesRosterMember[],
+    signal: AbortSignal | undefined,
+    context: { chapterId: string; actingUserId: string; runId: string },
+  ): Promise<AiObjectResult<CountedDraft>> {
+    const read = await readPrivateNames(
+      this.gateway,
+      MINUTES_PRIVATE_TASK,
+      buildMinutesPrivatePrompt(
+        minutesLines(draft, roster),
+        rosterLines({ roster: [...roster] }),
+      ),
+      (answer) => withoutPrivateNames(draft, answer, roster).missed,
+      signal,
+      context,
+    );
+    return read.status === 'ok'
+      ? { ...read, value: withoutPrivateNames(draft, read.value, roster) }
+      : read;
+  }
+
   /** The chapter's switch and the member's answer, for this task. */
   private consentFor(chapterId: string, userId: string) {
     const entry = aiCatalogEntry(MINUTES_DRAFT_TASK);
@@ -1252,21 +1311,12 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         ? this.attendanceRepo.findByEvent(meeting.event_id)
         : Promise.resolve([]),
     ]);
-    const roleNames = new Map(roles.map((role) => [role.id, role.name]));
     const checkedIn = new Set(
       attendance
         .filter((row) => row.status === 'PRESENT' || row.status === 'LATE')
         .map((row) => row.user_id),
     );
-    const roster: MinutesRosterMember[] = members
-      .filter((member) => member.display_name.trim().length > 0)
-      .map((member) => ({
-        userId: member.user_id,
-        name: member.display_name.trim(),
-        roles: member.role_ids.flatMap((id) => roleNames.get(id) ?? []),
-        checkedIn: checkedIn.has(member.user_id),
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const roster = minutesRoster(members, roles, checkedIn);
     const sources = storedSources(draft.sources);
     // The background helps; it is never worth the draft. A read that fails
     // (a database hiccup) leaves the draft to tonight's sources, as before.

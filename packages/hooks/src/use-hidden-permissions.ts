@@ -2,6 +2,7 @@
 
 import {
   COUNCIL_SHARED_PERMISSIONS,
+  FRAPP_AI_PERMISSIONS,
   isBetaOffModule,
   isCouncilPermission,
   keysForRecruitmentModel,
@@ -21,7 +22,7 @@ export interface PermissionTenant {
 
 /**
  * Whether a permission's switch is left off the role and tier screens
- * because the feature it opens is not offered here: the AI permissions until
+ * because the feature it opens is not offered here: Frapp Intelligence's until
  * this server says it has AI (`aiAvailable` is `true`), and the Meetings ones
  * while the module is held off for the beta. The server's own catalog leaves
  * the AI ones out the same way (`RbacService.getPermissionsCatalog`); the
@@ -58,7 +59,7 @@ export function isPermissionHidden(
   return (
     outsideTenant ||
     RETIRED_PERMISSIONS.has(permission) ||
-    (permission.startsWith("ai:") && aiAvailable !== true) ||
+    (FRAPP_AI_PERMISSIONS.has(permission) && aiAvailable !== true) ||
     (permission.startsWith("meetings:") && isBetaOffModule("meetings"))
   );
 }

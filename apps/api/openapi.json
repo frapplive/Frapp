@@ -24177,6 +24177,52 @@
         ]
       }
     },
+    "/v1/documents/{id}/preview": {
+      "get": {
+        "operationId": "ChapterDocumentController_getPreview_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPreviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a Word, Excel or PowerPoint file as a PDF to show in place",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
     "/v1/documents/{id}/send": {
       "post": {
         "operationId": "ChapterDocumentController_send_v1",
@@ -30836,6 +30882,243 @@
         "summary": "The iCalendar feed behind a calendar subscription link. Called by calendar apps, not by Frapp clients.",
         "tags": [
           "Calendar feed"
+        ]
+      }
+    },
+    "/v1/ai-connections/requests/{requestId}": {
+      "get": {
+        "operationId": "AiConnectionController_open_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectRequestDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "It expired or was answered."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An AI app asking to connect: which, and may it.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
+    "/v1/ai-connections/requests/{requestId}/approve": {
+      "post": {
+        "operationId": "AiConnectionController_approve_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveAiConnectDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectAnswerDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "It expired."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Connect the app to one of the caller’s chapters.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
+    "/v1/ai-connections/requests/{requestId}/decline": {
+      "post": {
+        "operationId": "AiConnectionController_decline_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectAnswerDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "It expired."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Not now: the app is told no.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
+    "/v1/ai-connections": {
+      "get": {
+        "operationId": "ConnectedAiAppsController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedAiAppsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The AI apps the caller connected to the chapter.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
+    "/v1/ai-connections/{app}": {
+      "delete": {
+        "operationId": "ConnectedAiAppsController_disconnect_v1",
+        "parameters": [
+          {
+            "name": "app",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "claude",
+                "chatgpt"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Disconnect one, at once. Safe to repeat.",
+        "tags": [
+          "AI connections"
         ]
       }
     },
@@ -44561,7 +44844,7 @@
           "transcript": {
             "type": "string",
             "nullable": true,
-            "description": "The recording’s transcript, kept with posted minutes (#5410). Null without a recording, and on a draft, whose transcript comes with its recording."
+            "description": "The recording’s transcript, kept with posted minutes (#5410): word for word for an officer who can edit these minutes, and otherwise with a count where it named who owes the chapter money (#9375), null until that is ready. Null without a recording, and on a draft, whose transcript comes with its recording."
           },
           "readers_added": {
             "nullable": true,
@@ -56821,6 +57104,30 @@
           "forcedDownloadUrl"
         ]
       },
+      "DocumentPreviewDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "converting",
+              "none",
+              "failed"
+            ],
+            "description": "`ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over."
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed link to the PDF copy; null unless `ready`"
+          }
+        },
+        "required": [
+          "state",
+          "url"
+        ]
+      },
       "SendDocumentDto": {
         "type": "object",
         "properties": {
@@ -64118,6 +64425,121 @@
         "required": [
           "url",
           "webcal_url"
+        ]
+      },
+      "AiConnectRequestDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "not_allowed",
+              "unknown_app",
+              "answered"
+            ],
+            "description": "`ask`: waiting for this member. `not_allowed`: Frapp does not connect this app, or no role of theirs lets them. `unknown_app`: an app Frapp does not connect. `answered`: already connected, go to `redirect_url`."
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "chatgpt"
+            ],
+            "nullable": true,
+            "description": "Told by where the app sends members back to, not its name."
+          },
+          "redirect_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "chapter_ids": {
+            "description": "The chapters the caller may connect it to.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "terms_due": {
+            "type": "boolean",
+            "description": "True while the caller has not agreed to the current Terms of Service and Privacy Policy: connecting agrees to them (`accept_terms_privacy`), under the page’s one-line notice."
+          }
+        },
+        "required": [
+          "status",
+          "app",
+          "redirect_url",
+          "chapter_ids",
+          "terms_due"
+        ]
+      },
+      "ApproveAiConnectDto": {
+        "type": "object",
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chapter the app may read, one the caller is in."
+          },
+          "accept_terms_privacy": {
+            "type": "boolean",
+            "description": "True when the caller agreed to the current Terms of Service and Privacy Policy. Needed while `terms_due`."
+          }
+        },
+        "required": [
+          "chapter_id"
+        ]
+      },
+      "AiConnectAnswerDto": {
+        "type": "object",
+        "properties": {
+          "redirect_url": {
+            "type": "string",
+            "description": "Where the member goes now: back to the app."
+          }
+        },
+        "required": [
+          "redirect_url"
+        ]
+      },
+      "ConnectedAiAppDto": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "chatgpt"
+            ]
+          },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "app",
+          "connected_at"
+        ]
+      },
+      "ConnectedAiAppsDto": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "What a member gives an app to connect it."
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectedAiAppDto"
+            }
+          }
+        },
+        "required": [
+          "address",
+          "apps"
         ]
       },
       "GoogleCalendarStatusDto": {

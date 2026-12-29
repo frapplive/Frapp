@@ -15,10 +15,12 @@ import {
   found,
   listSourceId,
   liveSource,
-  matchPerson,
+  matchMembers,
+  NICKNAME_MATCH,
   nothing,
   People,
   plainName,
+  withNicknames,
   wordsArg,
 } from './chapter-tool-kit';
 import { askableGroups, groupsByMember, roleNames, rolesHeld } from './people';
@@ -27,21 +29,23 @@ const MATCH_LIMIT = 8;
 
 const input = z.object({
   name: wordsArg(
-    "The person's name, part of it, or a nickname. For example: Jordan, Lee, Jordan Lee.",
+    'What the member called them, whole and as they wrote it, nickname and all: for "big jordan", give big jordan and not Jordan. A name, part of one or a nickname.',
   ),
 });
 type Args = z.infer<typeof input>;
 
 /**
  * One person, by name: the directory (`GET /v1/members`), matched on the
- * name the way a person would look someone up. Several people come back when
- * the name fits several, and the tool never picks between them.
+ * name or the nickname (#8231) the way a person would look someone up.
+ * Several people come back when the name fits several, and the tool never
+ * picks between them. A nickname only finds a member; the line says one was
+ * matched and never writes it.
  */
 @Injectable()
 export class FindMemberAgentTool implements AgentReadTool<Args> {
   readonly name = 'find_member';
   readonly description =
-    'Looks up a person in the chapter by name, part of a name or a nickname. Gives their roles and offices, the class they joined with and their class year, their graduation year and whether they are an alumni member. Returns every member the name fits. Never gives contact details.';
+    'Looks up a person in the chapter by name, part of a name, or the nickname the chapter shows for them. Gives their roles and offices, the class they joined with and their class year, their graduation year and whether they are an alumni member. When the name fits several members it gives each of them, up to eight. Never gives contact details.';
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = null;
   readonly effect = 'read' as const;
@@ -59,17 +63,18 @@ export class FindMemberAgentTool implements AgentReadTool<Args> {
       return nothing(context, 'Give a name to look up.');
     }
 
-    // The whole directory, matched here on the name alone: the directory's
-    // own search also matches emails and profile fields, and a lookup that
-    // did would tell the model whose address or employer holds a word.
-    const profiles = await this.members.findProfilesByChapter(
-      context.chapterId,
-    );
-    const matches = matchPerson(
-      profiles,
-      (profile) => profile.display_name,
+    // The whole directory, matched here on names alone: the directory's own
+    // search also matches emails and profile fields, and a lookup that did
+    // would tell the model whose address or employer holds a word.
+    const [profiles, roster] = await Promise.all([
+      this.members.findProfilesByChapter(context.chapterId),
+      this.members.findRosterByChapter(context.chapterId),
+    ]);
+    const { matches, byNickname } = matchMembers(
+      withNicknames(profiles, roster),
       args.name,
-    ).sort((a, b) => a.display_name.localeCompare(b.display_name));
+    );
+    matches.sort((a, b) => a.display_name.localeCompare(b.display_name));
     if (matches.length === 0) {
       return nothing(
         context,
@@ -93,8 +98,9 @@ export class FindMemberAgentTool implements AgentReadTool<Args> {
         profile.graduation_year
           ? `Graduation year ${profile.graduation_year}`
           : null,
-        profile.is_alumni ? 'Alumni member' : 'Active member',
+        profile.is_alumni ? 'Alumni member' : null,
         profile.user_id === context.userId ? 'This is the member asking' : null,
+        byNickname.has(profile.user_id) ? NICKNAME_MATCH : null,
       ];
       return `${parts.filter(Boolean).join('. ')}.`;
     });
@@ -109,7 +115,7 @@ export class FindMemberAgentTool implements AgentReadTool<Args> {
       cut > 0
         ? `Showing ${shown.length} of ${rows.length} matches. A fuller name narrows it.`
         : matches.length > 1
-          ? 'More than one member matches. Say which one is meant, or ask the member, before treating them as one person.'
+          ? 'More than one member matches. If something you read shows which one, use that full name and leave the others out. If nothing does, ask.'
           : null;
     return found(
       context,

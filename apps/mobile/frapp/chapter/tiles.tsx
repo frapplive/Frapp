@@ -251,6 +251,7 @@ function Prints({ prints }: { prints: Tiles["photos"]["prints"] }) {
       {prints.map(({ id, cover }, at) => (
         <View
           key={id}
+          collapsable={false}
           style={[styles.print, at === 0 ? styles.under : styles.over]}
         >
           <PhotoSquare

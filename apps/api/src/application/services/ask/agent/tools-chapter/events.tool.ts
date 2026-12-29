@@ -25,7 +25,7 @@ import {
   windowWords,
   wordsArg,
 } from './chapter-tool-kit';
-import { eventHeadline } from './event-lines';
+import { eventHeadline, eventsPermission } from './event-lines';
 
 const BACK_DAYS = 30;
 const AHEAD_DAYS = 120;
@@ -154,6 +154,10 @@ export class EventsAgentTool implements AgentReadTool<Args> {
           type: 'events',
           limited: matching.filter(eventLimitsAudience).map(({ id }) => id),
         },
+        ...eventsPermission(matching, {
+          role_ids: member.role_ids ?? [],
+          user_id: userId,
+        }),
         title: 'Events',
         page: 'events',
         lines: [...summary, ...shown, ...(cutLine ? [cutLine] : [])],

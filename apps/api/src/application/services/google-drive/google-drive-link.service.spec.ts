@@ -1,3 +1,4 @@
+import { documentObjectPaths } from '#domain/constants/storage';
 import {
   GoogleDriveApiError,
   type GoogleDriveItem,
@@ -101,7 +102,9 @@ describe('GoogleDriveLinkService', () => {
       'create' | 'delete' | 'findById' | 'findByDriveFileId' | 'updateDriveCopy'
     >
   >;
-  let storage: jest.Mocked<Pick<IStorageProvider, 'uploadFile' | 'deleteFile'>>;
+  let storage: jest.Mocked<
+    Pick<IStorageProvider, 'uploadFile' | 'deleteFiles'>
+  >;
   let documents: jest.Mocked<
     Pick<
       ChapterDocumentService,
@@ -144,7 +147,7 @@ describe('GoogleDriveLinkService', () => {
     };
     storage = {
       uploadFile: jest.fn().mockResolvedValue(undefined),
-      deleteFile: jest.fn().mockResolvedValue(undefined),
+      deleteFiles: jest.fn().mockResolvedValue(undefined),
     };
     documents = {
       checkedFiling: jest.fn().mockResolvedValue(null),
@@ -392,9 +395,9 @@ describe('GoogleDriveLinkService', () => {
         service.add('ch-1', 'user-1', { link: DOC_LINK }),
       ).rejects.toThrow('db down');
       expect(documentRepo.delete).toHaveBeenCalledWith('doc-1', 'ch-1');
-      expect(storage.deleteFile).toHaveBeenCalledWith(
+      expect(storage.deleteFiles).toHaveBeenCalledWith(
         'documents',
-        expect.stringContaining('chapters/ch-1/documents/'),
+        documentObjectPaths(storage.uploadFile.mock.calls[0][1]),
       );
     });
   });
@@ -432,9 +435,9 @@ describe('GoogleDriveLinkService', () => {
           drive_modified_at: '2026-11-17T19:30:00.000Z',
         }),
       );
-      expect(storage.deleteFile).toHaveBeenCalledWith(
+      expect(storage.deleteFiles).toHaveBeenCalledWith(
         'documents',
-        'chapters/ch-1/documents/old/Bylaws.pdf',
+        documentObjectPaths('chapters/ch-1/documents/old/Bylaws.pdf'),
       );
     });
 
@@ -469,7 +472,7 @@ describe('GoogleDriveLinkService', () => {
         'ch-1',
         { drive_link_status: 'no_access' },
       );
-      expect(storage.deleteFile).not.toHaveBeenCalled();
+      expect(storage.deleteFiles).not.toHaveBeenCalled();
     });
 
     // A file added because anyone with the link could open it stops at that,
@@ -535,10 +538,13 @@ describe('GoogleDriveLinkService', () => {
 
       await expect(service.process(link(), NOW)).resolves.toBe('gone');
       const fresh = storage.uploadFile.mock.calls[0][1];
-      expect(storage.deleteFile).toHaveBeenCalledWith('documents', fresh);
-      expect(storage.deleteFile).not.toHaveBeenCalledWith(
+      expect(storage.deleteFiles).toHaveBeenCalledWith(
         'documents',
-        'chapters/ch-1/documents/old/Bylaws.pdf',
+        documentObjectPaths(fresh),
+      );
+      expect(storage.deleteFiles).not.toHaveBeenCalledWith(
+        'documents',
+        documentObjectPaths('chapters/ch-1/documents/old/Bylaws.pdf'),
       );
     });
 

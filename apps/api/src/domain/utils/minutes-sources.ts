@@ -20,6 +20,28 @@ export interface MinutesRosterMember {
   checkedIn: boolean;
 }
 
+/** Who is in the chapter, as every prompt about a meeting is told. */
+export function minutesRoster(
+  members: readonly {
+    user_id: string;
+    display_name: string;
+    role_ids: readonly string[];
+  }[],
+  roles: readonly { id: string; name: string }[],
+  checkedIn: ReadonlySet<string> = new Set(),
+): MinutesRosterMember[] {
+  const roleNames = new Map(roles.map((role) => [role.id, role.name]));
+  return members
+    .filter((member) => member.display_name.trim().length > 0)
+    .map((member) => ({
+      userId: member.user_id,
+      name: member.display_name.trim(),
+      roles: member.role_ids.flatMap((id) => roleNames.get(id) ?? []),
+      checkedIn: checkedIn.has(member.user_id),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** One thing the draft is written from (#4935). */
 export interface MinutesSource {
   /** How the prompt names it: "S1", "S2". */

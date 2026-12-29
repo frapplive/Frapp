@@ -18,7 +18,9 @@ import {
   listSourceId,
   liveSource,
   longDay,
-  matchPerson,
+  matchedNote,
+  matchMembers,
+  NO_SUCH_MEMBER_NOTE,
   nothing,
   People,
   quoted,
@@ -27,10 +29,12 @@ import {
 } from './chapter-tool-kit';
 import {
   aboutPart,
+  ASSIGNED_ONLY_NOTE,
   assignedByPart,
   awaitsConfirm,
   dueDay,
   dueFirst,
+  fitTasks,
   isPastDue,
   latestFinishFirst,
   dueWords,
@@ -50,7 +54,7 @@ const input = z.object({
     .enum(['unfinished', 'past_due', 'waiting_for_confirmation', 'done'])
     .default('unfinished')
     .describe(
-      'unfinished: every task not yet confirmed. past_due: only those past their due day. waiting_for_confirmation: marked done by the assignee and waiting for an officer to confirm. done: the most recently confirmed tasks.',
+      'unfinished: every task not yet confirmed. past_due: only those past their due day. waiting_for_confirmation: marked done by the assignee and waiting for an officer to confirm. done: confirmed tasks, the latest finish first, out of the forty newest.',
     ),
   due_before: dayArg(
     'Only tasks due on or before this day, YYYY-MM-DD. Empty for any due day.',
@@ -100,23 +104,13 @@ export class ChapterTasksAgentTool implements AgentReadTool<Args> {
     let kept = all;
     const notes: string[] = [];
     if (args.assignee) {
-      const owners = matchPerson(
-        roster,
-        (entry) => entry.display_name,
-        args.assignee,
-      );
-      if (owners.length === 0) {
-        return nothing(
-          context,
-          'No member matches that name. The find_member tool looks a person up.',
-        );
+      const owners = matchMembers(roster, args.assignee);
+      if (owners.matches.length === 0) {
+        return nothing(context, NO_SUCH_MEMBER_NOTE);
       }
-      if (owners.length > 1) {
-        notes.push(
-          `${owners.length} members match that name, so the tasks of all of them are listed.`,
-        );
-      }
-      const ids = new Set(owners.map((owner) => owner.user_id));
+      const matched = matchedNote(owners, people);
+      if (matched) notes.push(matched);
+      const ids = new Set(owners.matches.map((owner) => owner.user_id));
       kept = kept.filter((task) => ids.has(task.assignee_id));
     }
     if (args.due_before) {
@@ -135,6 +129,10 @@ export class ChapterTasksAgentTool implements AgentReadTool<Args> {
         `Only the newest ${READ_LIMIT} unfinished tasks are read, so the counts may be short.`,
       );
     }
+    // Beside what is still to do, never beside what is finished: only there
+    // could something agreed to and never made a task be missing.
+    const toDo = args.status === 'unfinished' || args.status === 'past_due';
+    if (toDo) notes.push(ASSIGNED_ONLY_NOTE);
     if (kept.length === 0) {
       return nothing(context, ['No task fits that.', ...notes].join(' '));
     }
@@ -150,7 +148,7 @@ export class ChapterTasksAgentTool implements AgentReadTool<Args> {
       const rows = [...kept].sort(latestFinishFirst).map((task) => {
         const parts = [
           `${quoted(task.title)}: done by ${people.name(task.assignee_id)}${task.confirmed_at ? `, finished on ${longDay(task.confirmed_at, timeZone)}` : ''}`,
-          assignedByPart(task, people),
+          assignedByPart(task, people, 'them'),
           task.point_reward ? `Worth ${task.point_reward} points` : null,
         ];
         return `${parts.filter(Boolean).join('. ')}.`;
@@ -171,9 +169,14 @@ export class ChapterTasksAgentTool implements AgentReadTool<Args> {
           lines: [...summary, ...shown],
         }),
         people,
-        all.length >= DONE_LIMIT
-          ? `Only the ${DONE_LIMIT} most recently created finished tasks are read, so an older task finished lately may be missing.`
-          : null,
+        [
+          ...notes,
+          all.length >= DONE_LIMIT
+            ? `Only the ${DONE_LIMIT} most recently created finished tasks are read, so an older task finished lately may be missing.`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' ') || null,
       );
     }
 
@@ -201,9 +204,9 @@ export class ChapterTasksAgentTool implements AgentReadTool<Args> {
     const order = (task: TaskView) =>
       isPastDue(task) ? 0 : awaitsConfirm(task) ? 1 : 2;
     const byDue = dueFirst(timeZone);
-    const rows = [...kept]
-      .sort((a, b) => order(a) - order(b) || byDue(a, b))
-      .map((task) => {
+    const sorted = [...kept].sort((a, b) => order(a) - order(b) || byDue(a, b));
+    const rowsWith = (aboutMax: number) =>
+      sorted.map((task) => {
         const parts = [
           `${quoted(task.title)}: assigned to ${people.name(task.assignee_id)}, ${dueWords(task, timeZone)}`,
           awaitsConfirm(task)
@@ -214,13 +217,13 @@ export class ChapterTasksAgentTool implements AgentReadTool<Args> {
                 ? 'Started'
                 : 'Not started',
           !awaitsConfirm(task) && task.sent_back_at ? 'Sent back once' : null,
-          assignedByPart(task, people),
+          assignedByPart(task, people, 'them'),
           task.point_reward ? `Worth ${task.point_reward} points` : null,
-          aboutPart(task),
+          aboutPart(task, aboutMax),
         ];
         return `${parts.filter(Boolean).join('. ')}.`;
       });
-    const shown = fitRows(summary, rows, SHOWN_LIMIT);
+    const { rows, shown } = fitTasks(rowsWith, summary, SHOWN_LIMIT);
     const cut = rows.length - shown.length;
     const cutLine =
       cut > 0

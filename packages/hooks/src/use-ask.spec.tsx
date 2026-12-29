@@ -238,6 +238,15 @@ describe("how long Frapp thought (#6287)", () => {
     expect(turn.thoughtMs).toBe(12_000);
   });
 
+  it("goes back to thinking when the words are taken back", () => {
+    let turn = applyAskEvent(sent, { v, type: "text", delta: "Quorum" }, 2_000);
+    turn = applyAskEvent(turn, { v, type: "discard" }, 3_000);
+    expect(turn).toMatchObject({ phase: "working", preview: "" });
+    expect(turn.thoughtMs).toBeUndefined();
+    turn = applyAskEvent(turn, { v, type: "text", delta: "Dana" }, 9_000);
+    expect(turn).toMatchObject({ preview: "Dana", thoughtMs: 8_000 });
+  });
+
   it("goes back to thinking when it reads again after writing", () => {
     let turn = applyAskEvent(sent, { v, type: "text", delta: "Let me" }, 2_000);
     expect(turn.thoughtMs).toBe(1_000);

@@ -86,7 +86,7 @@ export class SearchHelpTool implements AgentReadTool<Args> {
       sources: fitSources(pages.map(helpSource)).sources,
       entities: [],
       note: `${ABOUT} If none of them answers it, search again with the title of the page that would: ${others}.`,
-      leftOutMessages: 0,
+      leftOut: [],
     });
   }
 }

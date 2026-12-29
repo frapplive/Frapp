@@ -65,6 +65,28 @@ describe('verifyCitations', () => {
     expect(result).toEqual({ kept: [], dropped: 1 });
   });
 
+  it('takes a quote from any copy of a source the model was given', () => {
+    const given = [
+      {
+        id: 'message:1',
+        text: 'Sam Park: dues are... [cut short]\nCode:\n48#',
+      },
+      { id: 'message:1', text: 'Sam Park: dues are $450 on Friday' },
+    ];
+    const cut = { sourceId: 'message:1', quote: 'dues are... [cut short]' };
+    const whole = { sourceId: 'message:1', quote: 'dues are $450 on Friday' };
+    const line = { sourceId: 'message:1', quote: '48#' };
+    // Each copy is checked alone: no quote is made of two of them.
+    const across = {
+      sourceId: 'message:1',
+      quote: '48#\nSam Park: dues are $450',
+    };
+    expect(verifyCitations([cut, whole, line, across], given)).toEqual({
+      kept: [cut, whole, line],
+      dropped: 1,
+    });
+  });
+
   it('keeps the extra fields a caller put on a citation', () => {
     const citation = {
       sourceId: 'bylaws',

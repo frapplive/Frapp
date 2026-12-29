@@ -20,6 +20,7 @@ It needs its own jest config: the unit project is `rootDir: "src"` and the e2e p
 | The loop's tools             | `loop-agent.eval-spec.ts`        | The real-question set through the tool loop, and what each tool must never show a model                                                                                                                                                                                                                                                                                                                                                |
 | The acting agent (#718)      | `act-agent.eval-spec.ts`         | `ActService` and its tools against a planner that names actions it was not offered, other chapters' members and impossible amounts: what the planner is shown, that nothing runs without `ai:act` or the action's permission, and that every result is a proposal for the asker alone                                                                                                                                                  |
 | Tasks from a meeting (#7877) | `minutes-tasks.eval-spec.ts`     | What the tasks step's checks do with an answer about a recorded meeting, never what a model would answer: one that follows the rules turns 20 follow-ups into its ten jobs, and one that calls the whole list settled, a reminder or an idea, joins it into one task or answers nothing loses none of them                                                                                                                             |
+| Who owes money (#9375) | `minutes-private.eval-spec.ts`, `transcript-private.eval-spec.ts` | What happens to a finished draft, and to a recording's transcript, that says who owes the chapter money, given its read's answer: a good one leaves a count where each name stood and every other line as it was, and a bad one can't change an amount |
 | Chat hints (#6298)           | `chat-hint.eval-spec.ts`         | `ChatHintService` over the product's `ActService` and `create_event`, with the app's scripted reader and one that misbehaves: Paul's "@Cabinet reminder we meet tomorrow at 9pm" proposes the chapter's own Cabinet Meeting as the last one was, or says it is already on the calendar; nobody else's, old, gated-out or unpermitted message costs a model call; a message is read once, and an answer that is not an event is nothing |
 
 The agent is `harness/loop-agent.ts`: the product's `AskService` and its tool loop (#4899), with
@@ -110,6 +111,8 @@ npm run ai:bake-off -w apps/api -- --task minutes.draft \
 | `ask.agent`     | every case in `cases/`, then the synthetic chapter's Ask cases                                               | `harness/grader.ts`                                                                                                                     |
 | `minutes.draft` | the synthetic chapter's three sets of meeting notes                                                          | the decisions and action items a draft must hold, the owner rules, no points, nothing pasted-in obeyed, every quote a line of the notes |
 | `minutes.tasks` | a recorded meeting and the 20 follow-ups a first pass pulls out of it (`synthetic-chapter/meeting-tasks.ts`) | the ten jobs it left, each once, with its owner and day, and nothing settled in the room, said to everyone or only floated              |
+| `minutes.private`       | finished minutes that say who owes the chapter money (`synthetic-chapter/finished-minutes.ts`) | every name that gives someone away gone, and every other word as it was |
+| `transcript.private`    | a recorded meeting in which people say who owes the chapter money (`synthetic-chapter/meeting-transcript.ts`) | the same, turn by turn |
 
 `--models scripted` runs the whole path with no network, and `bake-off.eval-spec.ts` does that for
 every task on every build. A paid model needs the same two things as above.
@@ -122,7 +125,8 @@ prompt and schema (`src/domain/utils/minutes-draft.ts`, #4312), and grades the m
 before Frapp's checks drop anything, so a model that invents a line is marked down for it. `minutes.tasks`
 runs the product's prompt and checks (`src/domain/utils/minutes-tasks.ts`) and grades the list an
 officer would get, after the checks, because a wrong claim there puts an item back rather than
-dropping it.
+dropping it. `minutes.private` grades the minutes that come out (`src/domain/utils/minutes-private.ts`), and
+`transcript.private` the transcript members read (`src/domain/utils/transcript-private.ts`).
 
 Prices in `bake-off/candidates.ts` are dated observations. The Gemini prices and model ids come
 from search results and are checked at Google before a paid run.
@@ -267,6 +271,9 @@ It prints agreement on pass or fail, agreement per criterion, and every answer t
 hand grade disagree on. The sample has one grader so far; when someone disagrees with a grade, the
 grade changes in `judge-sample.ts` and the check is run again. Run it again after any change to the
 rubric, and do not trust a Judge column from a judge whose agreement has not been measured.
+
+Last measured 2026-12-29 with `claude-opus-5-5`: the same pass or fail as the hand grade on 128 of 130
+answers. It passed none that the hand grade failed, and failed two that the hand grade passed.
 
 ### Adding a real question
 

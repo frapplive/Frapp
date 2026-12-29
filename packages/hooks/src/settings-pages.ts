@@ -1,4 +1,9 @@
-import { COUNCIL_SETTINGS_COPY, SHELL_WORDS } from "@repo/validation";
+import {
+  COUNCIL_SETTINGS_COPY,
+  SHELL_WORDS,
+  STORE_REVIEW_URLS,
+  type NativePlatform,
+} from "@repo/validation";
 import {
   SETTINGS_INDEX,
   SETTINGS_PAGE_VIEWS,
@@ -83,6 +88,7 @@ type SettingsPageSymbol =
   | "records"
   | "reports"
   | "news"
+  | "rate"
   | "document";
 
 /** The Chapter pages whose settings are all outside chat (#8877). */
@@ -177,6 +183,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
       "connect",
       "integrations",
       "apps",
+      "ai apps",
     ],
   },
   {
@@ -495,7 +502,12 @@ export type SettingsPagesContext = Omit<SettingsSearchContext, "area"> & {
   council?: boolean;
 };
 
-function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
+/** Whether this viewer has a setting on this platform. */
+export function listedHere(
+  entry: SettingEntry,
+  ctx: SettingsPagesContext,
+): boolean {
+  if (ctx.council && entry.chapterOnly) return false;
   if (ctx.council && entry.area === "chapter") {
     if (ctx.platform !== "web" || !entry.council) return false;
   }
@@ -679,22 +691,28 @@ export function settingsFoundHere(
 const SETTINGS_SEARCH_LIMIT = 12;
 
 /**
- * The phone's two rows under Your settings that aren't pages of settings:
- * What's new and Terms and privacy. Search finds them as it finds a page.
+ * The phone's rows under Your settings that aren't pages of settings: What's
+ * new, Rate Frapp and Terms and privacy. Search finds them as it finds a page.
  */
 export type SettingsLink = {
-  id: "whats-new" | "legal";
+  id: "whats-new" | "rate" | "legal";
   title: string;
   symbol: SettingsPageSymbol;
   keywords: readonly string[];
 };
 
-export const SETTINGS_PHONE_LINKS: readonly SettingsLink[] = [
+const PHONE_LINKS: readonly SettingsLink[] = [
   {
     id: "whats-new",
     title: SHELL_WORDS.whatsNew,
     symbol: "news",
     keywords: ["release notes", "updates", "changelog", "new features"],
+  },
+  {
+    id: "rate",
+    title: SHELL_WORDS.rate,
+    symbol: "rate",
+    keywords: ["review", "rating", "app store"],
   },
   {
     id: "legal",
@@ -703,6 +721,16 @@ export const SETTINGS_PHONE_LINKS: readonly SettingsLink[] = [
     keywords: ["terms", "privacy policy", "ferpa", "legal"],
   },
 ];
+
+/** Each phone's rows: Rate Frapp only where its store takes reviews. */
+export const SETTINGS_PHONE_LINKS: Readonly<
+  Record<NativePlatform, readonly SettingsLink[]>
+> = {
+  ios: PHONE_LINKS,
+  android: STORE_REVIEW_URLS.android
+    ? PHONE_LINKS
+    : PHONE_LINKS.filter(({ id }) => id !== "rate"),
+};
 
 /**
  * A search's finds under one of the two groups' names, an empty group left
@@ -770,11 +798,12 @@ export function findSettings(
       ),
   );
   const foundLinks = bestFirst(phoneLinks, linkScore);
+  // A row beside the settings never hides one: "rat" on the way to a rate
+  // keeps the setting under Rate Frapp.
   const best = Math.max(
     0,
     ...foundPages.map(pageScore),
     ...foundMatches.map((match) => scoreSetting(match.entry, query)),
-    ...foundLinks.map(linkScore),
   );
   const strong = (score: number) => score >= best * weakest;
   const pages = foundPages.filter((page) => strong(pageScore(page)));

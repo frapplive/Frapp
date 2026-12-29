@@ -147,6 +147,7 @@ export function NameStep({
       {keepOld ? (
         <Aside>
           <View
+            collapsable={false}
             style={!keepOld.offered && styles.notYet}
             pointerEvents={keepOld.offered ? "auto" : "none"}
             accessibilityElementsHidden={!keepOld.offered}

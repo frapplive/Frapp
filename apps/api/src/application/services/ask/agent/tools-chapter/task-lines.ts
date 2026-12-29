@@ -1,7 +1,13 @@
 import { TaskStatus, type TaskView } from '#domain/entities/task.entity';
 import { ascendingNullsLast } from '#domain/utils/nulls-last';
 import { localDateIn } from '#domain/utils/zoned-time';
-import { longDateTime, longDay, quoted, type People } from './chapter-tool-kit';
+import {
+  fitRows,
+  longDateTime,
+  longDay,
+  quoted,
+  type People,
+} from './chapter-tool-kit';
 
 /** How a task's due day and state are read, by both task tools (#4901). */
 
@@ -58,19 +64,55 @@ export function latestFinishFirst(
 }
 
 /**
- * "Assigned by Avery Lin", or null for a task its owner gave themselves.
- * The same words in `my_tasks` and `chapter_tasks` (#5180).
+ * "Given to them by Avery Lin", or null for a task its owner gave themselves.
+ * Both people are in the words: after "Assigned by", the one who gave a task
+ * was read as the one who has it. `whose` is "you" in the asker's own list.
  */
 export function assignedByPart(
   task: Pick<TaskView, 'created_by' | 'assignee_id'>,
   people: Pick<People, 'name'>,
+  whose: 'you' | 'them',
 ): string | null {
   return task.created_by && task.created_by !== task.assignee_id
-    ? `Assigned by ${people.name(task.created_by)}`
+    ? `Given to ${whose} by ${people.name(task.created_by)}`
     : null;
 }
 
-/** `About: "…"`, the task's description, or null when it has none. */
-export function aboutPart(task: Pick<TaskView, 'description'>): string | null {
-  return task.description ? `About: ${quoted(task.description)}` : null;
+/**
+ * Beside a member's or the chapter's unfinished tasks: the list is what was
+ * assigned, and a member who asks what they owe may have agreed to more.
+ */
+export const ASSIGNED_ONLY_NOTE =
+  'These are assigned tasks only. What people agreed to in a meeting or a channel and nobody made a task is not here: search_records and search_messages hold it.';
+
+/** The most of a task's description a list carries. */
+const ABOUT_MAX = 1_000;
+/** What it falls back to when long descriptions would push tasks out. */
+const ABOUT_SHORT = 300;
+
+/** `About: "…"`, the task's description up to `max`, or null for none. */
+export function aboutPart(
+  task: Pick<TaskView, 'description'>,
+  max: number,
+): string | null {
+  const text = (task.description ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return `About: ${quoted(text, max)}${text.length > max ? ' (cut short; the Tasks page has the rest)' : ''}`;
+}
+
+/**
+ * The task rows that fit, with as much of each description as leaves room
+ * for every task: a list that names fewer tasks for the sake of longer
+ * descriptions answers "what do I have to do" worse.
+ */
+export function fitTasks(
+  rowsWith: (aboutMax: number) => string[],
+  summary: readonly string[],
+  limit: number,
+): { rows: string[]; shown: string[] } {
+  const rows = rowsWith(ABOUT_MAX);
+  const shown = fitRows(summary, rows, limit);
+  if (shown.length >= Math.min(rows.length, limit)) return { rows, shown };
+  const shorter = rowsWith(ABOUT_SHORT);
+  return { rows: shorter, shown: fitRows(summary, shorter, limit) };
 }

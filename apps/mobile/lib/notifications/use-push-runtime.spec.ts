@@ -9,6 +9,7 @@ import { setRecorder } from "@repo/observability/identified-posthog";
 import { moveScreenFor } from "@/frapp/shell/move-screen";
 import { isLayerOpen, Layer } from "@repo/ui/phone/layer";
 import { useOpenedAgain } from "@/frapp/ui/opened-again";
+import { noteLeftApp, openedByNotification } from "@/lib/rating/rating-record";
 import { fakePages } from "@/test/fake-screen";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
 import type { PushTokenRow } from "./push-registration";
@@ -1706,14 +1707,20 @@ describe("usePushRuntime tells what became of each push", () => {
     };
     // The tap is heard before the app is said to be back, or just after.
     open("background", 5_000);
+    // The rating prompt sits out an open a notification made (#9409).
+    expect(openedByNotification()).toBe(true);
     appState("active");
     vi.advanceTimersByTime(5_000);
     appState("background");
+    expect(openedByNotification()).toBe(false);
     open("active", 40);
+    expect(openedByNotification()).toBe(true);
+    noteLeftApp();
     // Control Center, or the shade, is no other app.
     vi.advanceTimersByTime(5_000);
     appState("inactive");
     open("active", 40);
+    expect(openedByNotification()).toBe(false);
     expect(await opened()).toMatchObject([
       { was: "behind" },
       { was: "behind" },

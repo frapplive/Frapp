@@ -7466,6 +7466,23 @@ export interface paths {
         patch: operations["ChapterDocumentController_update_v1"];
         trace?: never;
     };
+    "/v1/documents/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a Word, Excel or PowerPoint file as a PDF to show in place */
+        get: operations["ChapterDocumentController_getPreview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{id}/send": {
         parameters: {
             query?: never;
@@ -9665,6 +9682,91 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An AI app asking to connect: which, and may it. */
+        get: operations["AiConnectionController_open_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections/requests/{requestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect the app to one of the caller’s chapters. */
+        post: operations["AiConnectionController_approve_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections/requests/{requestId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Not now: the app is told no. */
+        post: operations["AiConnectionController_decline_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The AI apps the caller connected to the chapter. */
+        get: operations["ConnectedAiAppsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect one, at once. Safe to repeat. */
+        delete: operations["ConnectedAiAppsController_disconnect_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -14604,7 +14706,7 @@ export interface components {
             posted_by: string | null;
             /** Format: date-time */
             created_at: string;
-            /** @description The recording’s transcript, kept with posted minutes (#5410). Null without a recording, and on a draft, whose transcript comes with its recording. */
+            /** @description The recording’s transcript, kept with posted minutes (#5410): word for word for an officer who can edit these minutes, and otherwise with a count where it named who owes the chapter money (#9375), null until that is ready. Null without a recording, and on a draft, whose transcript comes with its recording. */
             transcript: string | null;
             /** @description Readers the draft adds past its folder (#7890), carried onto its Documents row (`also_seen_by`) when filed; null for none. Once posted the row holds them: read `GET /v1/meetings/:id/readers`. */
             readers_added: string[] | null;
@@ -19044,6 +19146,15 @@ export interface components {
             /** @description Signed link that saves the file; null on a row that files minutes */
             forcedDownloadUrl: string | null;
         };
+        DocumentPreviewDto: {
+            /**
+             * @description `ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over.
+             * @enum {string}
+             */
+            state: "ready" | "converting" | "none" | "failed";
+            /** @description Signed link to the PDF copy; null unless `ready` */
+            url: string | null;
+        };
         SendDocumentDto: {
             /** @description The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do. */
             content?: string;
@@ -21867,6 +21978,47 @@ export interface components {
              * @example webcal://api.frapp.live/v1/calendar-feed/feed.ics?token=your-private-token
              */
             webcal_url: string;
+        };
+        AiConnectRequestDto: {
+            /**
+             * @description `ask`: waiting for this member. `not_allowed`: Frapp does not connect this app, or no role of theirs lets them. `unknown_app`: an app Frapp does not connect. `answered`: already connected, go to `redirect_url`.
+             * @enum {string}
+             */
+            status: "ask" | "not_allowed" | "unknown_app" | "answered";
+            /**
+             * @description Told by where the app sends members back to, not its name.
+             * @enum {string|null}
+             */
+            app: "claude" | "chatgpt" | null;
+            redirect_url: string | null;
+            /** @description The chapters the caller may connect it to. */
+            chapter_ids: string[];
+            /** @description True while the caller has not agreed to the current Terms of Service and Privacy Policy: connecting agrees to them (`accept_terms_privacy`), under the page’s one-line notice. */
+            terms_due: boolean;
+        };
+        ApproveAiConnectDto: {
+            /**
+             * Format: uuid
+             * @description The chapter the app may read, one the caller is in.
+             */
+            chapter_id: string;
+            /** @description True when the caller agreed to the current Terms of Service and Privacy Policy. Needed while `terms_due`. */
+            accept_terms_privacy?: boolean;
+        };
+        AiConnectAnswerDto: {
+            /** @description Where the member goes now: back to the app. */
+            redirect_url: string;
+        };
+        ConnectedAiAppDto: {
+            /** @enum {string} */
+            app: "claude" | "chatgpt";
+            /** Format: date-time */
+            connected_at: string;
+        };
+        ConnectedAiAppsDto: {
+            /** @description What a member gives an app to connect it. */
+            address: string;
+            apps: components["schemas"]["ConnectedAiAppDto"][];
         };
         GoogleCalendarStatusDto: {
             /** @description Whether this server offers Google Calendar. False until its Google settings are set; clients then hide the option. */
@@ -39134,6 +39286,36 @@ export interface operations {
             };
         };
     };
+    ChapterDocumentController_getPreview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPreviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChapterDocumentController_send_v1: {
         parameters: {
             query?: never;
@@ -43732,6 +43914,177 @@ export interface operations {
         responses: {
             /** @description No link has this token. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiConnectionController_open_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectRequestDto"];
+                };
+            };
+            /** @description It expired or was answered. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiConnectionController_approve_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveAiConnectDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectAnswerDto"];
+                };
+            };
+            /** @description It expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiConnectionController_decline_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectAnswerDto"];
+                };
+            };
+            /** @description It expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ConnectedAiAppsController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectedAiAppsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ConnectedAiAppsController_disconnect_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app: "claude" | "chatgpt";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

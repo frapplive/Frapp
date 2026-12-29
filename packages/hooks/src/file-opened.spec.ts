@@ -59,6 +59,18 @@ describe("the record of a file's opening", () => {
     expect(sent()).toMatchObject([{ outcome: "shown" }]);
   });
 
+  it("counts from when it was asked for, where its copy was waited for first", () => {
+    at = 5_000;
+    recordOpening(
+      { way: "viewer", from: "documents", type: "docx", since: 2_000 },
+      () => at,
+    ).shown();
+    expect(sent()).toEqual([
+      expect.objectContaining({ type: "docx", outcome: "shown", ms: 3_000 }),
+    ]);
+    expect(sent()[0]).not.toHaveProperty("since");
+  });
+
   it("tells one that never showed from one lost while it was being read", () => {
     const never = open();
     never.failed("download");

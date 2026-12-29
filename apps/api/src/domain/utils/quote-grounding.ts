@@ -62,21 +62,26 @@ export function isWholeLineOfSource(
  * or equals a whole line of that source containing a letter or digit
  * (`isWholeLineOfSource`). `sources` is exactly what the model was given: a
  * citation of anything else (another chapter's document, an id the model made
- * up) is dropped.
+ * up) is dropped. A source given more than once in a turn (a long message cut
+ * short by a search, then opened whole) may be quoted from any of its copies.
  */
 export function verifyCitations<C extends QuotedCitation>(
   citations: readonly C[],
   sources: readonly CitableSource[],
 ): CitationVerification<C> {
-  const textById = new Map(sources.map((source) => [source.id, source.text]));
-  const kept = citations.filter((citation) => {
-    const text = textById.get(citation.sourceId);
-    return (
-      text !== undefined &&
-      (citation.quote.trim().length >= CITATION_QUOTE_MIN_CHARS ||
-        isWholeLineOfSource(citation.quote, text)) &&
-      isQuoteGrounded(citation.quote, text)
-    );
-  });
+  const textsById = new Map<string, Set<string>>();
+  for (const { id, text } of sources) {
+    const texts = textsById.get(id);
+    if (texts) texts.add(text);
+    else textsById.set(id, new Set([text]));
+  }
+  const kept = citations.filter(({ sourceId, quote }) =>
+    [...(textsById.get(sourceId) ?? [])].some(
+      (text) =>
+        (quote.trim().length >= CITATION_QUOTE_MIN_CHARS ||
+          isWholeLineOfSource(quote, text)) &&
+        isQuoteGrounded(quote, text),
+    ),
+  );
   return { kept, dropped: citations.length - kept.length };
 }

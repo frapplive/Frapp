@@ -39,6 +39,11 @@ describe("isPermissionHidden (#4504)", () => {
     expect(isPermissionHidden("ai:use", true)).toBe(false);
   });
 
+  // A member's own AI app doesn't use Frapp's (#9371).
+  it("shows Connect AI apps on a server without AI", () => {
+    expect(isPermissionHidden("ai:connect", false)).toBe(false);
+  });
+
   it("hides the Meetings switches while the module is held off for the beta", () => {
     h.heldOff.add("meetings");
     expect(isPermissionHidden("meetings:record", true)).toBe(true);

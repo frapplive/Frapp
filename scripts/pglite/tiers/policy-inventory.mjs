@@ -20,7 +20,8 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
 // were a third and fourth absence until #1557 created `supabase_auth_admin`,
 // whose `if exists` guard in 20260802120000_active_chapter_jwt_claim.sql:137
 // they sit behind; `chapters.auth_admin_can_read_chapters` joined them in
-// 20261124203152, #5933.) So: 9 in `public` here; 11 hosted (9 in `public` +
+// 20261124203152, #5933, and `ai_connections.auth_admin_can_read_ai_connections`
+// in 20261229035138, #8039.) So: 10 in `public` here; 12 hosted (10 in `public` +
 // 2 in `realtime`). The printed hosted figure is derived from this list + those 2,
 // so it cannot silently contradict itself the way a second hardcoded literal
 // would.
@@ -32,6 +33,8 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
 {
   const HOSTED_ONLY_POLICIES = 2;
   const EXPECTED_PUBLIC_POLICIES = [
+    // The token hook reads which app is connected since 20261229035138 (#8039).
+    "ai_connections.auth_admin_can_read_ai_connections [SELECT] to {supabase_auth_admin}",
     "chapter_audit_log.audit_log_no_delete [DELETE] to {public}",
     // The token hook reads `chapters.kind` since 20261124203152 (#5933).
     "chapters.auth_admin_can_read_chapters [SELECT] to {supabase_auth_admin}",
@@ -73,14 +76,14 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
   const removed = EXPECTED_PUBLIC_POLICIES.filter((p) => !got.includes(p));
 
   // A name, cmd and roles set still cannot see a policy REWRITTEN in place, and
-  // one of these nine has no other coverage anywhere in the repo
+  // one of these ten has no other coverage anywhere in the repo
   // (`member_custom_field_values_service_role`). Dropping and recreating one with
   // `using (true)` under the same name would keep the set identical and hand
   // every row to any authenticated PostgREST client. None of the six a client
   // role can reach is unconditional today, so assert that directly.
   //
   // Only a policy a client can reach counts, which is every policy except one
-  // bound to `supabase_auth_admin` alone (AUTH_ADMIN_ONLY). The two
+  // bound to `supabase_auth_admin` alone (AUTH_ADMIN_ONLY). The
   // `auth_admin_can_read_*` policies are `using (true)` by design: that is the
   // role the custom-access-token hook runs as, and no PostgREST request can
   // assume it.
@@ -93,7 +96,7 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
   //
   // This is a tripwire for the obvious rewrite, not a proof: it catches the
   // literal tautologies, and an adversarial `using (id = id)` would still pass.
-  // It exists because one of these nine has no other coverage anywhere in the
+  // It exists because one of these ten has no other coverage anywhere in the
   // repo (`member_custom_field_values_service_role`).
   const TAUTOLOGY = /^\s*\(*\s*(true|1\s*=\s*1)\s*\)*\s*$/i;
   const unconditional = res.rows

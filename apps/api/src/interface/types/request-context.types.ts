@@ -61,6 +61,11 @@ export interface RequestContext extends Request {
    * throttling).
    */
   throttlerVerifiedClaims?: JwtPayload;
+  /**
+   * The throttler couldn't tell whether the token is good: the project's keys
+   * weren't there to read. A route with no other check says 503, not 401.
+   */
+  throttlerCouldNotVerify?: true;
   appUser?: AppUserContext;
   /**
    * Set by `SupabaseAuthGuard`, once the session check has passed, on a route

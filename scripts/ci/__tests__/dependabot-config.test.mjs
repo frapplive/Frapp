@@ -378,7 +378,7 @@ describe("Dependabot configuration for Docker", () => {
   const expectedDirs = dockerfileDirectories();
 
   it("discovers every tracked Dockerfile directory via git ls-files", () => {
-    assert.deepEqual(expectedDirs, ["/apps/api"]);
+    assert.deepEqual(expectedDirs, ["/apps/api", "/services/office-converter"]);
   });
 
   it("configures docker coverage, cooldown, grouping, and major-only ignore", () => {

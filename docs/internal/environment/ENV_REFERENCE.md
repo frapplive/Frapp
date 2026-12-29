@@ -113,7 +113,7 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 | `ANALYTICS_HMAC_SALT` | optional | set, its own | `openssl rand -hex 32`. Turns user and chapter ids into pseudonyms in PostHog, Sentry and the API's own logs and rows. Never give it a `NEXT_PUBLIC_` or `EXPO_PUBLIC_` twin: anyone holding it can undo the pseudonyms. Changing it makes everyone a new person in all of them, and rows that carry an old code can no longer be found when their account is deleted |
 | `POSTHOG_API_KEY` | empty | set | The project's write-only key. Every event carries its `environment`. Unset, or malformed, sends nothing |
 | `POSTHOG_HOST` | empty | optional | Default is PostHog US |
-| `TEAM_ACCOUNT_EMAILS` | empty | set by Paul | The sign-in emails of the team's own accounts, separated by commas: the only people whose own rows carry their code, and left out of what the API counts every night ([`observability.md` § Records](../../../spec/behavior/observability.md#records)). Empty, or an address with no account, names nobody, leaves nobody out and fails nothing; the API says at start when that leaves no one. Not `FRAPP_TEAM_EMAILS`, which gives a right on the suggestions board |
+| `TEAM_ACCOUNT_EMAILS` | empty | set by Paul | The sign-in emails of the team's own accounts, separated by commas: the only people whose own rows carry their code, left out of what the API counts every night ([`observability.md` § Records](../../../spec/behavior/observability.md#records)), and never asked to rate the app ([`patterns.md` § Rating prompt](../../../spec/ui/mobile/patterns.md#rating-prompt)). Empty, or an address with no account, names nobody, leaves nobody out and fails nothing; the API says at start when that leaves no one. Not `FRAPP_TEAM_EMAILS`, which gives a right on the suggestions board |
 
 ### Invite Email (Optional — API-only)
 
@@ -199,6 +199,7 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | --- | --- | --- |
 | `DEPLOYED_GIT_COMMIT`, and its old name `RENDER_GIT_COMMIT` until [#7312](https://github.com/frapplive/Frapp/issues/7312) | The deploy | The commit `/health` reports and Sentry's release |
 | `K_SERVICE` | Cloud Run | Knowing it runs on Cloud Run |
+| `OFFICE_CONVERTER_URL` | The deploy (`scripts/ci/deploy-office-converter.mjs`) | Where the Office converter answers. Unset, Word, Excel and PowerPoint files have no preview. To try them locally, run the image in `services/office-converter` and put its address in `apps/api/.env.local` |
 
 ### apps/web (Next.js — Vercel)
 

@@ -126,8 +126,19 @@ test.describe("an iPhone keeps up with a scroll", () => {
               ? [`${named(el)} has ${why.join(" and ")}`]
               : [];
           });
-          // Much of what moves only starts once it is on screen.
           const moving = new Set<string>();
+          // A drawing comes up when it is ready, which can be before or after the scroll gets there.
+          for (const el of document.querySelectorAll(
+            "canvas, :has(> canvas)",
+          )) {
+            const { transitionDuration } = getComputedStyle(el);
+            const fades = transitionDuration
+              .split(",")
+              .some((time) => parseFloat(time) > 0);
+            if (fades && size(el) > half)
+              moving.add(`${named(el)} fades or moves in as you reach it`);
+          }
+          // Much of what moves only starts once it is on screen.
           const end = document.documentElement.scrollHeight;
           for (let y = 0; y < end; y += window.innerHeight / 2) {
             window.scrollTo(0, y);

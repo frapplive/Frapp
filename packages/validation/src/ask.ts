@@ -558,6 +558,12 @@ export const AskStreamEventSchema = z.discriminatedUnion("type", [
     names: z.array(z.string()),
   }),
   z.object({ v: version, type: z.literal("text"), delta: z.string() }),
+  /**
+   * The words streamed so far were not the answer: Frapp went back to
+   * reading, or is writing it again. A client takes them off the screen. A
+   * build that skips the event shows them until `done` replaces them.
+   */
+  z.object({ v: version, type: z.literal("discard") }),
   z.object({ v: version, type: z.literal("done"), answer: AskAnswerSchema }),
   /**
    * The member asked for something to be done. Ends the stream in place of

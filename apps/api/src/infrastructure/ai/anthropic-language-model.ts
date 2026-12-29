@@ -49,9 +49,12 @@ export type AnthropicMessagesClient = Pick<Anthropic, 'messages'>;
  * - The model's own turn is passed back exactly as it came (`replay`),
  *   thinking blocks included: the API rejects a tool result whose turn was
  *   edited.
- * - With `cache`, the tools and system text, and the rounds so far, are
+ * - With `cache`, the tools, the system text, and the rounds so far are each
  *   marked for the provider's prompt cache. That is a cache of the request's
- *   own prefix for a few minutes, not a stored document or thread.
+ *   own prefix for a few minutes, not a stored document or thread. The tools
+ *   have a mark of their own because the first result that can be cited
+ *   turns citations on, which the provider writes into the system text: from
+ *   there on, only what comes before that text can still be read back.
  */
 export class AnthropicLanguageModel implements ILanguageModel {
   readonly provider = 'anthropic' as const;
@@ -222,6 +225,15 @@ function toAnthropicTools(
   }));
 }
 
+/** A round's tools, the last one marked so they are cached on their own. */
+function agentTools(request: AgentLanguageModelRequest): Anthropic.Tool[] {
+  const tools = toAnthropicTools(request.tools);
+  if (request.cache && tools.length > 0) {
+    tools[tools.length - 1] = { ...tools[tools.length - 1], ...CACHED };
+  }
+  return tools;
+}
+
 /** A message's photos as image blocks, ahead of its words (#8327). */
 function imageBlocks(
   message: LanguageModelMessage,
@@ -266,13 +278,14 @@ function agentParams(
     },
   );
 
+  // An answer sent back is a round with no results, so the mark stays on the
+  // last round that has some.
+  const lastRead = request.rounds.findLastIndex(
+    (round) => round.results.length > 0,
+  );
   request.rounds.forEach((round, index) => {
     const results = round.results.map(toolResultBlock);
-    if (
-      request.cache &&
-      index === request.rounds.length - 1 &&
-      results.length > 0
-    ) {
+    if (request.cache && index === lastRead) {
       // Everything up to here is the same bytes next round.
       results[results.length - 1] = {
         ...results[results.length - 1],
@@ -282,8 +295,18 @@ function agentParams(
     const replay = round.replay as Anthropic.ContentBlockParam[];
     messages.push(
       { role: 'assistant', content: replay },
-      { role: 'user', content: [...results, ...resultNotes(round, replay)] },
+      {
+        role: 'user',
+        content:
+          results.length > 0
+            ? [...results, ...resultNotes(round, replay)]
+            : // The API takes an instruction only after a user turn.
+              [{ type: 'text', text: '(Frapp checked that answer.)' }],
+      },
     );
+    if (round.appNote) {
+      messages.push({ role: 'system', content: round.appNote });
+    }
   });
 
   return {
@@ -296,16 +319,12 @@ function agentParams(
             {
               type: 'text',
               text: request.system,
-              // Tools come before the system text in the cached prefix, so
-              // this one mark covers both.
               ...(request.cache ? CACHED : {}),
             },
           ],
         }),
     messages,
-    ...(request.tools.length === 0
-      ? {}
-      : { tools: toAnthropicTools(request.tools) }),
+    ...(request.tools.length === 0 ? {} : { tools: agentTools(request) }),
     // `none` is not a forced choice, which current models reject: it only
     // takes the tools away for a round.
     ...(request.mustAnswer && request.tools.length > 0

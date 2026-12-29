@@ -1,3 +1,4 @@
+import { AI_MODEL_CATALOG } from '#domain/constants/ai-model-catalog';
 import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { assertContentFreeProperties } from '@repo/validation';
@@ -677,7 +678,7 @@ describe('AiGatewayService', () => {
         rounds: [],
         cache: true,
         // From the catalog, not the caller.
-        model: 'claude-sonnet-5-5',
+        model: AI_MODEL_CATALOG['ask.agent'].model,
         effort: 'medium',
         maxOutputTokens: 4_000,
       });
@@ -724,7 +725,7 @@ describe('AiGatewayService', () => {
       // What that means stays the catalog's to say, not the caller's: more
       // effort, and more room, since thinking is spent from the same tokens.
       expect(h.requests[0]).toMatchObject({
-        model: 'claude-sonnet-5-5',
+        model: AI_MODEL_CATALOG['ask.agent'].model,
         effort: 'high',
         maxOutputTokens: 8_000,
       });

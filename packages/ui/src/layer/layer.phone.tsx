@@ -173,6 +173,7 @@ export function LayerHost({
         {over ? (
           <View
             style={styles.layer}
+            collapsable={false}
             pointerEvents={taken ? "none" : "box-none"}
             testID="over"
           >

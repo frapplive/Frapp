@@ -8,6 +8,7 @@ import { AttendanceModule } from '../attendance/attendance.module';
 import { BackworkModule } from '../backwork/backwork.module';
 import { ChapterGroupModule } from '../chapter-group/chapter-group.module';
 import { EventModule } from '../event/event.module';
+import { GoalsModule } from '../goals/goals.module';
 import { MemberModule } from '../member/member.module';
 import { PointsModule } from '../points/points.module';
 import { RbacModule } from '../rbac/rbac.module';
@@ -34,6 +35,7 @@ import { TaskModule } from '../task/task.module';
     AttendanceModule,
     PointsModule,
     ActivityModule,
+    GoalsModule,
     ServiceEntryModule,
     BackworkModule,
     SearchModule,

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentPropsWithRef } from "react";
 import { FOCUS_INSIDE_CLASS } from "../focus/focus.web";
 import { webLook } from "../look/web";
 import { pressAttributes } from "../press-name/press-name.web";
@@ -53,6 +54,11 @@ type Pressed = {
   onClick: () => void;
 };
 
+/** One that opens a menu has no press of its own: `Menu` hands it the rest. */
+type Opening = Omit<ComponentPropsWithRef<"button">, "onClick"> & {
+  onClick?: () => void;
+};
+
 /** A line of a card, and what it opens. */
 export function FindRow({
   id,
@@ -62,7 +68,8 @@ export function FindRow({
   ruled,
   onClick,
   children,
-}: FindRowProps & Pressed) {
+  ...trigger
+}: FindRowProps & Omit<Pressed, "onClick"> & Opening) {
   return (
     <button
       {...pressAttributes(track)}
@@ -72,6 +79,7 @@ export function FindRow({
       // A press leaves the cursor where it is, and a phone's keyboard up.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
+      {...trigger}
       className={uiClass(
         "row",
         {

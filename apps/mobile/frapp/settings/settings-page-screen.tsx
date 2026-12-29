@@ -36,6 +36,7 @@ import {
   ResourcesScreen,
 } from "./resources-screen";
 import { PointsScreen } from "./points-screen";
+import { ClaudeScreen } from "./claude-screen";
 import { GoalScreen } from "./goal-view";
 import {
   PointsLedgerScreen,
@@ -181,7 +182,8 @@ export const BUILT_PAGE_SCREENS: Partial<
   chat: ({ view }) =>
     view === "blocked" ? <BlockedMembersScreen /> : <ChatScreen />,
   // 3F3 (#7445).
-  "linked-apps": LinkedAppsScreen,
+  "linked-apps": ({ view }) =>
+    view === "claude" ? <ClaudeScreen /> : <LinkedAppsScreen />,
   intelligence: IntelligenceScreen,
   account: AccountScreen,
   // 3F10 (#7452): Appearance, moved into your Settings.

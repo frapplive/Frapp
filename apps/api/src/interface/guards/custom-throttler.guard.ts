@@ -205,6 +205,10 @@ export class CustomThrottlerGuard extends ThrottlerGuard {
       ).throttlerVerifiedClaims = claims;
       return { tracker: `user:${userId}`, verdict: 'verified' };
     }
+    if (verification.verdict === 'unavailable') {
+      (req as { throttlerCouldNotVerify?: true }).throttlerCouldNotVerify =
+        true;
+    }
     return {
       tracker: `ip:${clientAddress(req) ?? 'unknown'}`,
       verdict: verification.verdict,

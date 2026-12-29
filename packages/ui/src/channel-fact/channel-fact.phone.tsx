@@ -22,6 +22,7 @@ export function ChannelFact({
   return (
     <View
       {...row}
+      collapsable={false}
       accessible={said !== undefined}
       accessibilityLabel={said !== undefined ? `${label}, ${said}` : undefined}
       style={[row.style, under && styles.stacked]}

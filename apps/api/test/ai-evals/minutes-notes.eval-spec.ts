@@ -196,6 +196,8 @@ class FakeNotes {
   }
 }
 
+const NOBODY_OWES = { lines: [] };
+
 async function runMinutesNotesWith(
   notesReply: unknown,
   options: {
@@ -226,6 +228,12 @@ async function runMinutesNotesWith(
         object: DRAFT_PASS_REPLY,
       };
     },
+    // The finished draft's last read, which a draft can't go without: nobody
+    // here owes the chapter money (minutes-private.eval-spec.ts grades it).
+    'minutes.private': () => ({
+      text: JSON.stringify(NOBODY_OWES),
+      object: NOBODY_OWES,
+    }),
   });
   const consentResult = options.consent ?? { allowed: true };
   const { gateway, usage } = createEvalGateway(

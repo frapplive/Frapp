@@ -3,7 +3,7 @@ import {
   type MeetingDraftOutput,
 } from '@repo/validation';
 import type { MinutesDraftRequest } from './minutes-draft';
-import { interleavedBullets } from './minutes-text';
+import { interleavedBullets, sentenceEnds } from './minutes-text';
 
 /**
  * Drafting a long meeting in parts (Paul, 2026-11-16: a 4-hour recording
@@ -65,11 +65,8 @@ function cutBefore(text: string, start: number, limit: number): number {
   const window = text.slice(floor, limit);
   const newline = window.lastIndexOf('\n');
   if (newline >= 0) return floor + newline + 1;
-  let sentence = -1;
-  for (const match of window.matchAll(/[.?!]["'\u201d\u2019)]?\s/g)) {
-    sentence = (match.index ?? 0) + match[0].length;
-  }
-  if (sentence >= 0) return floor + sentence;
+  const sentence = sentenceEnds(window).at(-1);
+  if (sentence !== undefined) return floor + sentence;
   const space = window.lastIndexOf(' ');
   return space >= 0 ? floor + space + 1 : limit;
 }

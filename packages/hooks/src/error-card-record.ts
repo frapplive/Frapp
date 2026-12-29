@@ -4,6 +4,16 @@ import { useEffect } from "react";
 import { codeOf, responseStatusOf, statusOf } from "@repo/api-sdk";
 import { getRecorder } from "@repo/observability/identified-posthog";
 
+const listeners = new Set<() => void>();
+
+/** Calls `listener` each time an error card is put in front of a member. */
+export function onErrorCard(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /**
  * Records that a member is looking at an error card, and why: the failure's
  * status and code, and the request it came from. Never the card's words, which
@@ -24,5 +34,6 @@ export function useErrorCardRecord(error: unknown): void {
       request_id,
       facts: { status: status ?? "none" },
     });
+    for (const listener of listeners) listener();
   }, [code, request_id, status]);
 }

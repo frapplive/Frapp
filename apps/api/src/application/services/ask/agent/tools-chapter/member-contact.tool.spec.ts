@@ -22,9 +22,10 @@ const averyTwo = profile({
   email: 'park@example.com',
 });
 
-const tool = (rows: unknown[]) =>
+const tool = (rows: unknown[], roster: unknown[] = []) =>
   new MemberContactAgentTool({
     findProfilesByChapter: jest.fn(async () => rows),
+    findRosterByChapter: jest.fn(async () => roster),
   } as never);
 
 /** What the model reads of a result: everything but the cards. */
@@ -52,6 +53,17 @@ describe('member_contact', () => {
     const seen = modelPart(result);
     for (const detail of CONTACT_DETAILS) expect(seen).not.toContain(detail);
     expect(result.chapterId).toBe('chapter-a');
+  });
+
+  it('finds a member by nickname, and says so without the nickname', async () => {
+    const result = await tool(
+      [dana, avery],
+      [{ user_id: 'user-2', nickname: 'Turbo' }],
+    ).run({ name: 'Turbo' }, context);
+    expect(result.contacts).toHaveLength(1);
+    expect(result.note).toMatch(/^The contact card of Avery Lin/);
+    expect(result.note).toMatch(/Matches a nickname, not the name\.$/);
+    expect(modelPart(result)).not.toContain('Turbo');
   });
 
   it('says when a member has no phone number, and gives the email alone', async () => {

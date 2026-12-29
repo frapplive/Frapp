@@ -371,14 +371,33 @@
     });
   }
 
-  /** The page across the middle of the screen, or the last above it. */
+  /**
+   * The page being read: the one under `readingLine`, or the last above it.
+   * Web counts the same way (`pageInView` in
+   * `apps/web/frapp/resources/file-zoom.ts`).
+   */
   function inView(pages) {
-    var middle = window.innerHeight / 2;
-    for (var i = 0; i < pages.length; i++) {
-      if (pages[i].box.getBoundingClientRect().bottom >= middle)
-        return pages[i];
+    var line = readingLine();
+    for (var i = pages.length - 1; i > 0; i--) {
+      if (pages[i].box.getBoundingClientRect().top <= line) return pages[i];
     }
-    return pages[pages.length - 1];
+    return pages[0];
+  }
+
+  /**
+   * A line a third of the way down the screen. It starts at the top and ends
+   * at the foot, so the first page and the last are both counted where several
+   * fit at once, as slides do.
+   */
+  function readingLine() {
+    var height = window.innerHeight;
+    var most = document.documentElement.scrollHeight - height;
+    var ramp = Math.min(most, height) / 3;
+    if (ramp <= 0) return 0;
+    var down = Math.min(1, Math.max(0, window.scrollY) / ramp);
+    var toFoot =
+      1 - Math.min(1, Math.max(0, most - window.scrollY) / (2 * ramp));
+    return (height / 3) * (down + 2 * toFoot);
   }
 
   /**

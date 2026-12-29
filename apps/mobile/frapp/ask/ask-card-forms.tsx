@@ -36,7 +36,10 @@ export function AskCardForms({ children }: { children: ReactNode }) {
   return (
     <FormsContext.Provider value={forms}>
       {form ? <View style={styles.screen}>{form}</View> : null}
-      <View style={[styles.screen, form ? styles.hidden : null]}>
+      <View
+        collapsable={false}
+        style={[styles.screen, form ? styles.hidden : null]}
+      >
         {children}
       </View>
     </FormsContext.Provider>

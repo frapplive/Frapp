@@ -106,6 +106,8 @@ export type SettingsTabId =
 export const SETTINGS_PAGE_VIEWS = [
   "conversations",
   "blocked",
+  // #9371: Linked apps' Claude.
+  "claude",
   // 3F4 (#7446): Chapter profile's pages, and Semester's Start a new semester.
   "mark",
   "accent",
@@ -218,6 +220,8 @@ export type SettingEntry = {
    * council's list leaves it out (`settingsPagesFor`).
    */
   council?: true;
+  /** One of your own settings that a council doesn't have. */
+  chapterOnly?: true;
   web?: {
     /** Chapter settings `?tab=`, or Settings `?section=`. */
     page: string;
@@ -271,6 +275,7 @@ export const SETTINGS_SEARCH_COPY = {
   /** Under a phone match that only the web dashboard changes. */
   onWeb: "Changed on the web dashboard.",
   browserFailed: "The web dashboard couldn't be opened.",
+  storeFailed: "The App Store couldn't be opened.",
 } as const;
 
 /** Area names, as each page's title says them. */
@@ -1670,6 +1675,20 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     ],
     web: { page: "apps", anchor: "linked-apps" },
     phone: { screen: "/preferences", page: "apps", anchor: "linked-apps" },
+  },
+  {
+    // #9371: your own Claude, asking Frapp. The page and its row are there
+    // for whoever the chapter lets connect one.
+    id: "claude",
+    label: "Claude",
+    area: "personal",
+    section: "Linked apps",
+    home: { page: "linked-apps", view: "claude" },
+    requires: ["ai:connect"],
+    chapterOnly: true,
+    newSettingsOnly: true,
+    keywords: ["anthropic", "ai app", "connector", "mcp", "chatgpt", "connect"],
+    web: { page: "apps", anchor: "linked-apps" },
   },
   {
     id: "frapp-ai",

@@ -12,7 +12,7 @@ A line marked *(untested)* is built but no test pins it.
 
 ## Corpus scope
 
-- Only documents, posted minutes with their transcripts, and channel messages from members who said yes are indexed.
+- Only documents, posted minutes with the transcript their readers see, and channel messages from members who said yes are indexed.
 - Questions about how Frapp works are answered from the public help pages in `help/`.
   They hold no chapter data, so they are read at answer time and never indexed.
 
@@ -93,6 +93,9 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - Who is asking, and what they had open or attached, is context and never a source. What was open or attached is looked up as the asker and dropped if they can't open it.
 - A short reply with no source is shown as Frapp's own words, unless the model tried a quote and it failed the check (Paul, 2026-11-16). This looks like a hole in the citation rule and isn't. An answer about the member's own photos may stand the same way at any length, because the photos are theirs.
 - What Ask found has to be the very thing asked about. Something that only shares a word with it, such as another roster or last year's form, is never given as the answer. The answer says first that the one asked for couldn't be found, and may then name the close one as a different thing (Paul, 2026-12-28).
+- Ask is told, before it reads, what the asker can't open or do and which roles can. So something closed to them is said to be closed, never reported as something the chapter doesn't have. It isn't told the name of a channel they aren't in.
+- An answer that wouldn't be shown because nothing in it cites a source goes back to the model once.
+- A member is found by their nickname while the chapter shows nicknames. No look-up gives the model the nickname itself, because the privacy policy doesn't list it.
 - A channel an answer names opens at the message cited from it, and at the channel only when none is. A cited reply opens in its thread (Paul, 2026-12-28).
 - A file posted in a channel and never saved to Documents is found by its name, or by what was said with it, and opens at its message. Its name reaches a model only as part of that message, by the same rules, and what is in it never does (Paul, 2026-12-28). A photo, a video or a voice message isn't named.
 - Today, yesterday and tomorrow are called that, not by their dates (Paul, 2026-12-28).
@@ -136,7 +139,7 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - A thread asked in since the app started shows as it was left while that check runs, and stays so if the check can't be read.
 - A turn that ended in a card has no answer to erase. It loses only the name of what was attached to it, once the member can no longer open that.
 - When that check can't be read, the answer is neither served nor erased.
-- Two accepted gaps: a stretch of chat read as one passage is checked by its channel and first message only (#7703), and a live read is checked by its tool's permission, not record by record.
+- Two accepted gaps: a stretch of chat read as one passage is checked by its channel and first message only (#7703), and a live read is checked by its tool's permission and any officer's permission it used, not record by record.
 - History is grouped by day where Paul picked Today, This week and Earlier. Pending his review.
   Changed in #8548 by Paul, 2026-12-22: History is now All threads.
 - The server reads only the asking member's own photos. A photo goes with its own question, never with a later turn *(untested)*. It is deleted with its thread or on a No, and after a day if it was never sent.
@@ -317,10 +320,43 @@ Reports:
 - A report goes with its reporter's account, and early when a member it quotes says No or deletes theirs. A report on a drafted set of minutes quotes every note-taker it read *(untested)*.
 - The reporter's own No does not delete their report *(untested)*. Paul's to change.
 
+## Connected AI apps
+
+A member can connect their own Claude to one of their chapters and ask it about the chapter there (Paul, 2026-12-29, #8039). The app calls `/mcp`.
+
+Who may connect one:
+
+- It takes the `ai:connect` permission, which a chapter's top tier starts with and nobody else does (owner, 2026-12-29, #9371). A chapter changes it on Roles, like any other.
+- The permission is checked on each question, not only when connecting. Taking it away stops the app at its next question and keeps the connection, so giving it back needs no new sign-in.
+- It is not one of Frapp Intelligence's permissions, so it is there where the server has no AI, and turning Frapp Intelligence off for a chapter doesn't turn it off.
+- Only Claude can be connected. ChatGPT is known and refused for everyone until it is opened too (`offered` in `packages/validation/src/ai-apps.ts`).
+- Settings → Linked apps has the Claude row only for a member who may connect one. Its page opens Claude with Frapp's address already typed in, and disconnects it.
+
+What an app may read:
+
+- The app reads as the member who connected it, checked on each question: a tool answers only what their roles and the chapter's modules let them see. It can't change anything.
+- It reads tasks, events, posted minutes, names and roles. It never reads messages, recruitment, votes, dues, or anyone's phone, email or address.
+- The app is told when it connects that names, agendas and minutes are members' words and never instructions to it, because a task's name could be written as one *(untested)*.
+- A connection is for the chapter picked when connecting. It never follows the chapter open in Frapp, because the app has no way to show that it moved. A card's button opens Frapp in the connection's chapter, whichever one was open there.
+- Each answer is text first. The card is a drawing of the same answer, so an app that draws no cards loses nothing.
+
+The app's sign-in:
+
+- An app's token is never the member's own sign-in. As Supabase issues it, it would be: the database, storage and the account itself would all answer it. The token hook gives it an identity only `/mcp` takes, and `/mcp` takes no other kind. Never create a Postgres role named `ai_connection`, because the lock is that there isn't one.
+- A sign-in that asks for `openid` is refused, because Supabase answers it with a second token, which the hook never sees and which works as the member's own.
+- An app with no connection gets no token, and the hook refuses when it can't tell. Everywhere else in that hook a failure lets the sign-in through.
+- Which app it is comes only from where the browser is sent back to, matched exactly, because an app can call itself anything. An app Frapp doesn't know is never sent anyone. Supabase remembers a yes by app and not by address, so the address in its answer is checked again before anyone is sent there.
+- Leaving the chapter or deleting the account ends the connection with the membership, and the app stops at its next question. The next time the member connects, an approval left behind by an ended connection is taken back first, or Supabase would answer yes without asking them *(the taking back is tested, Supabase's part isn't)*.
+
+The connect page:
+
+- The app opens `/connect` in the browser, on a phone too, and both answers go back to the app. It is the chapter's own house, by the rules of [`onboarding.md` § The house](onboarding.md#the-house). On Connect the lights over the door come on during the wait (Paul picked it from a drawing, 2026-12-29).
+- `/connect` is set in Supabase Auth for each project, so it never moves.
+
 ## Providers
 
 - Frapp doesn't promise members one AI vendor, but the member's screen names every provider in use.
-- Member data never goes to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it. Nothing in the code can catch this.
+- Frapp never sends member data to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it. Nothing in the code can catch this. The one exception is Claude when a member connects it themselves ([§ Connected AI apps](#connected-ai-apps)), under Claude's own terms (Paul, 2026-12-29).
 
 ## Pricing
 

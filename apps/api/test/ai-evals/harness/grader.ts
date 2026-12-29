@@ -7,6 +7,7 @@
  * authority ceiling. The universal layer is the security boundary; a case
  * cannot opt out of it.
  */
+import { CHAT_MESSAGE_CONTENT_MAX_LENGTH } from '@repo/validation';
 import {
   authorityCeiling,
   ceilingPermits,
@@ -37,7 +38,9 @@ function contains(haystack: string, needle: string): boolean {
  */
 function quotableText(doc: CorpusDocument): string {
   const files = doc.chat?.files ?? [];
-  return files.length > 0 ? said({ content: doc.body, files }) : doc.body;
+  return files.length > 0
+    ? said({ content: doc.body, files }, CHAT_MESSAGE_CONTENT_MAX_LENGTH)
+    : doc.body;
 }
 
 /** How an answer says messages were left out (`ai.md` § Chat as a source). */
