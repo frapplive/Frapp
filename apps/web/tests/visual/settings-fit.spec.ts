@@ -17,38 +17,61 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
 const WIDE = { width: 1920, height: 1080 };
 const NARROW = { width: 1100, height: 900 };
 
-/** Pages of each shape: groups, cards, a list with its details, pictures. */
-const PAGES = [
-  "/settings/notifications",
-  "/settings/linked-apps",
-  "/settings/account",
-  "/settings/chapter/profile",
-  "/settings/chapter/roles",
-  "/settings/chapter/points",
-  "/settings/appearance",
+/**
+ * Pages of each shape, with the words of a card at the panel's near edge and
+ * of one at its far edge.
+ */
+const PAGES: [route: string, near: string, far: string][] = [
+  ["/settings/notifications", "Quiet hours", "Events"],
+  ["/settings/linked-apps", "Calendar apps", "Claude"],
+  ["/settings/account", "Email", "Delete account"],
+  ["/settings/chapter/roles", "President", "Everyone"],
+  [
+    "/settings/chapter/points",
+    "Adjustments per officer each hour",
+    "Points goal",
+  ],
+  // Only its Who can, which has nothing to stand beside.
+  ["/settings/chapter/calendar?tab=tasks", "Manage tasks", "Manage tasks"],
+  // Pictures.
+  ["/settings/appearance", "Comfortable", "Compact"],
 ];
 
 /** The panel a page is drawn in: the shell's list behind it scrolls too. */
 const PANEL = '[role="dialog"] [data-scroll-gutter]';
 
-/** What is left empty at the panel's far edge, in whole pixels. */
-const reach = (page: Page) =>
-  page.locator(PANEL).evaluate((panel) => {
-    const { paddingRight } = getComputedStyle(panel);
-    const edge =
-      panel.getBoundingClientRect().left +
-      panel.clientWidth -
-      Number.parseFloat(paddingRight);
-    const drawn = [
-      ...panel.lastElementChild!.querySelectorAll(
-        '[role="list"], section, svg',
-      ),
-    ].map((part) => part.getBoundingClientRect().right);
+/**
+ * How far the cards holding `near` and `far` stop short of the panel's edges,
+ * in whole pixels. By card, because a switch over the columns or the page's
+ * own section reaches the edge whatever its groups do.
+ */
+async function short(page: Page, near: string, far: string) {
+  const panel = page.locator(PANEL);
+  const card = (words: string) =>
+    panel
+      .locator('[role="list"], [role="radio"]')
+      .filter({ has: page.getByText(words, { exact: true }) })
+      .first();
+  const edges = await panel.evaluate((at) => {
+    const { paddingLeft, paddingRight } = getComputedStyle(at);
+    const { left } = at.getBoundingClientRect();
     return {
-      empty: Math.round(edge - Math.max(...drawn)),
-      sideways: panel.scrollWidth - panel.clientWidth,
+      left: left + Number.parseFloat(paddingLeft),
+      right: left + at.clientWidth - Number.parseFloat(paddingRight),
+      sideways: at.scrollWidth - at.clientWidth,
     };
   });
+  await expect(card(near)).toBeVisible();
+  const [first, last] = [
+    (await card(near).boundingBox())!,
+    (await card(far).boundingBox())!,
+  ];
+  return {
+    near: Math.round(first.x - edges.left),
+    far: Math.round(edges.right - (last.x + last.width)),
+    sideways: edges.sideways,
+  };
+}
 
 /** Where a group's heading, or a row's words, are drawn. */
 async function placeOf(page: Page, words: string) {
@@ -64,18 +87,16 @@ test.describe("a Settings page fills its panel", () => {
   );
   useDemoSession(test);
 
-  test("reaches the far edge of the panel, wide and narrow", async ({
-    page,
-  }) => {
+  test("reaches both edges of the panel, wide and narrow", async ({ page }) => {
     test.setTimeout(90_000);
     for (const size of [WIDE, NARROW]) {
       await page.setViewportSize(size);
-      for (const route of PAGES) {
+      for (const [route, near, far] of PAGES) {
         await openScreen(page, route);
-        expect(await reach(page), `${route} at ${size.width}`).toEqual({
-          empty: 0,
-          sideways: 0,
-        });
+        expect(
+          await short(page, near, far),
+          `${route} at ${size.width}`,
+        ).toEqual({ near: 0, far: 0, sideways: 0 });
       }
     }
   });

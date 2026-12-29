@@ -12,6 +12,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { withSavedRow } from "./saved-row";
 import { rosterQueryKey } from "./use-members";
 import { myPermissionsQueryKey } from "./use-user";
 
@@ -91,6 +92,8 @@ export function useCreateRoleTier() {
 
 export function useUpdateRoleTier() {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
   const invalidate = useInvalidateAfterTierWrite();
   return useMutation({
     mutationKey: ["roles", "update-tier"],
@@ -108,7 +111,12 @@ export function useUpdateRoleTier() {
       if (error) throw error;
       return data;
     },
-    onSuccess: invalidate,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(tiersKey(chapterId), (tiers: unknown) =>
+        withSavedRow(tiers, saved),
+      );
+      return invalidate();
+    },
   });
 }
 

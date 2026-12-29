@@ -125,6 +125,8 @@ function LinkTools({
   );
 }
 
+const VIEW_CLASS = "fr:flex fr:flex-col fr:gap-5";
+
 export function InterestFormView({ item }: { item?: string }) {
   const editor = useInterestFormEditor({ tell });
   const { isOffline } = useNetwork();
@@ -135,13 +137,22 @@ export function InterestFormView({ item }: { item?: string }) {
     null,
   );
 
+  const manage = editor.access.manage;
+  const intro = manage ? (
+    <Footnote>{WORDS.form.intro}</Footnote>
+  ) : (
+    <ReadOnlyLine why={WORDS.form.readOnlyWord} />
+  );
   if (editor.query.isPending) {
     return (
-      <TwoColumns
-        coming
-        first={<SkeletonSection headed={false} rows={3} row={{}} />}
-        side={<SkeletonSection rows={1} row={{}} />}
-      />
+      <div className={VIEW_CLASS}>
+        {intro}
+        <TwoColumns
+          coming
+          first={<SkeletonSection headed={false} rows={3} row={{}} />}
+          side={<SkeletonSection rows={1} row={{}} />}
+        />
+      </div>
     );
   }
   if (editor.query.isError || !editor.settings) {
@@ -168,17 +179,12 @@ export function InterestFormView({ item }: { item?: string }) {
     );
   }
 
-  const manage = editor.access.manage;
   const locked = isOffline;
   // A role that can't change the form reads it as facts with locks.
   const role = manage ? false : WORDS.form.readOnlyWord;
   return (
-    <div className="fr:flex fr:flex-col fr:gap-5">
-      {manage ? (
-        <Footnote>{WORDS.form.intro}</Footnote>
-      ) : (
-        <ReadOnlyLine why={WORDS.form.readOnlyWord} />
-      )}
+    <div className={VIEW_CLASS}>
+      {intro}
       <TwoColumns
         first={
           <>

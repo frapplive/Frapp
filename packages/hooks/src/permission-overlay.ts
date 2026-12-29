@@ -12,10 +12,10 @@ export type PermissionHolder = {
 
 /**
  * What was picked, shown from the tap until its own save settles. The saves
- * settle once the refetched copy is there (`useUpdateRole`,
- * `useUpdateRoleTier`), so from then on the server's copy is the truth,
- * whoever changed it since. A pick is cleared only by its own save: an earlier
- * one settling late leaves the later pick on screen.
+ * (`useUpdateRole`, `useUpdateRoleTier`) put their answer in the list they
+ * change and settle once it is read again, so from then on the list is the
+ * truth, whoever changed it since. A pick is cleared only by its own save: an
+ * earlier one settling late leaves the later pick on screen.
  */
 export function usePicks<T, K extends string = string>() {
   const [picks, setPicks] = useState<Partial<Record<K, { value: T }>>>({});
@@ -25,7 +25,7 @@ export function usePicks<T, K extends string = string>() {
     show: (key: K, value: T) => {
       const pick = { value };
       setPicks((was) => ({ ...was, [key]: pick }));
-      // After the refetched copy is drawn, so the old one never shows between.
+      // After the new list is drawn, so the old one never shows between.
       return () =>
         notifyManager.schedule(() =>
           setPicks((was) => {

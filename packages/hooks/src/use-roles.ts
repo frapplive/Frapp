@@ -13,6 +13,7 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { withHereMention } from "@repo/validation";
+import { withSavedRow } from "./saved-row";
 import { rosterQueryKey } from "./use-members";
 import { myPermissionsQueryKey } from "./use-user";
 
@@ -89,7 +90,12 @@ export function useUpdateRole() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => invalidateAfterRoleEdit(queryClient, chapterId),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(rolesQueryKey(chapterId), (roles: unknown) =>
+        withSavedRow(roles, saved),
+      );
+      return invalidateAfterRoleEdit(queryClient, chapterId);
+    },
   });
 }
 

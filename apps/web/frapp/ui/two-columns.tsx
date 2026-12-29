@@ -17,7 +17,9 @@ const GRID: CSSProperties & { readingFlow: string } = {
  * meeting's minutes lie this way.
  *
  * With nothing in `side`, or nothing for it to stand beside, what there is
- * takes the whole width: half a page is never left empty.
+ * takes the whole width: half a page is never left empty. What a part draws
+ * decides, not what it was given, because a group can turn out to have no
+ * rows for this viewer.
  */
 export function TwoColumns({
   first,
@@ -34,23 +36,14 @@ export function TwoColumns({
    */
   coming?: boolean;
 }) {
-  const beside = Boolean(first || rest);
   return (
     <div className="fr:@container">
-      <div
-        style={GRID}
-        className={cn(
-          "fr:grid fr:grid-cols-1 fr:gap-6",
-          beside &&
-            "fr:@two-up:grid-cols-2 fr:has-[>:nth-child(2):empty]:grid-cols-1",
-        )}
-      >
+      <div style={GRID} className={GRID_CLASS}>
         <div className={PART_CLASS}>{first}</div>
         <div
           className={cn(
             PART_CLASS,
-            beside &&
-              "fr:@two-up:col-start-2 fr:@two-up:row-span-2 fr:@two-up:row-start-1",
+            SIDE_CLASS,
             coming && "fr:@max-two-up:hidden",
           )}
         >
@@ -61,6 +54,14 @@ export function TwoColumns({
     </div>
   );
 }
+
+/** One column where `side` is empty, or last after an empty `first`. */
+const GRID_CLASS =
+  "fr:grid fr:grid-cols-1 fr:gap-6 fr:@two-up:grid-cols-2 fr:has-[>:nth-child(2):empty]:grid-cols-1 fr:has-[>:empty+:last-child]:grid-cols-1";
+
+/** In the second column, unless it is alone. */
+const SIDE_CLASS =
+  "fr:@two-up:col-start-2 fr:@two-up:row-span-2 fr:@two-up:row-start-1 fr:[:empty+&:last-child]:col-auto";
 
 /**
  * In one column the parts are the page's own rows, so one of them can ask to

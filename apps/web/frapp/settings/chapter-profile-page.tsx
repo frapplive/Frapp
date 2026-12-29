@@ -338,20 +338,25 @@ function Overview({
       }
       side={
         <>
-          <Group>
-            {row(
-              "background",
-              chatBackgroundValue(background.data?.background),
-            )}
-            {configQuery.data
-              ? chapterAboutRows(settings).map(({ view, value }) =>
-                  row(view, value),
-                )
-              : null}
-          </Group>
-          {configQuery.data ? null : (
-            <ConfigGate settings={settings}>{null}</ConfigGate>
-          )}
+          {configQuery.data || configQuery.isError ? (
+            <Group>
+              {row(
+                "background",
+                chatBackgroundValue(background.data?.background),
+              )}
+              {configQuery.data
+                ? chapterAboutRows(settings).map(({ view, value }) =>
+                    row(view, value),
+                  )
+                : null}
+            </Group>
+          ) : null}
+          <ConfigGate
+            settings={settings}
+            bars={<SkeletonSection headed={false} rows={4} />}
+          >
+            {null}
+          </ConfigGate>
         </>
       }
     />

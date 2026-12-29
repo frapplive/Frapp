@@ -65,7 +65,18 @@ export function ChannelsView({
       <Skeleton label={CHAPTER_CHAT_WORDS.channels}>
         <TwoColumns
           coming
-          first={<SkeletonSection />}
+          first={
+            <>
+              {canCreateChannel(permissions) ? (
+                <SkeletonSection
+                  headed={false}
+                  rows={1}
+                  row={{ meta: false }}
+                />
+              ) : null}
+              <SkeletonSection />
+            </>
+          }
           side={<SkeletonSection />}
         />
       </Skeleton>

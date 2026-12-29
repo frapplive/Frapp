@@ -31,16 +31,24 @@ describe("TwoColumns", () => {
     expect(screen.getByText("rest")).toBeInTheDocument();
   });
 
-  // Where each stands in the browser: tests/visual/settings-fit.spec.ts.
-  it("stands the side beside what there is, with no first or with no rest", () => {
-    const grid = (parts: Partial<Parameters<typeof TwoColumns>[0]>) =>
-      render(<TwoColumns first={null} side={<p>side</p>} {...parts} />)
-        .container.firstElementChild!.firstElementChild!;
-    for (const parts of [{ first: <p>first</p> }, { rest: <p>rest</p> }]) {
-      expect(grid(parts)).toHaveClass("fr:@two-up:grid-cols-2");
-      expect(grid(parts).children[1]).toHaveClass("fr:@two-up:col-start-2");
-    }
-    expect(grid({})).not.toHaveClass("fr:@two-up:grid-cols-2");
-    expect(grid({}).children[1]).not.toHaveClass("fr:@two-up:col-start-2");
+  // The layout's own rules ask what each part drew, so they are held in the
+  // browser: tests/visual/settings-fit.spec.ts. This is what they ask.
+  it("leaves a part empty when what it was given draws nothing", () => {
+    const Nothing = () => null;
+    const { container } = render(
+      <TwoColumns
+        first={
+          <>
+            <Nothing />
+          </>
+        }
+        side={<p>side</p>}
+      />,
+    );
+    const [first, side, ...others] =
+      container.firstElementChild!.firstElementChild!.children;
+    expect(first).toBeEmptyDOMElement();
+    expect(side).toHaveTextContent("side");
+    expect(others).toEqual([]);
   });
 });

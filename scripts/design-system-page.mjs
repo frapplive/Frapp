@@ -355,12 +355,16 @@ const PHONE_SIZES = new Set([
   "tileShort",
   "tileEmpty",
 ]);
-/** The `size` keys the page lists as Paper: a ticket's, a card's, a tile's and a code's sizes. */
-const isPaperSize = (key) => /^(ticket|task|wall|classCard|fileTile|qrCode)/.test(key);
+/**
+ * The `size` keys the page lists as Paper: a ticket's, a card's, a tile's and
+ * a code's sizes, and a picture's: an empty place's, and Claude's lights.
+ */
+const isPaperSize = (key) =>
+  /^(ticket|task|wall|classCard|fileTile|qrCode|emptyArt|lights)/.test(key);
 /**
  * The `size` keys the page lists as Layout: the window, its panes, the
  * floating layers' and a row's picker's widths, the photo viewer's side zones,
- * and an empty place's picture and words.
+ * and an empty place's words.
  * Every other size is a control's, a row's or a mark's, and stays in Size.
  */
 const LAYOUT_SIZES = new Set([
@@ -404,16 +408,9 @@ const LAYOUT_SIZES = new Set([
   "sidePane",
   "pickerList",
   "viewerSide",
-  "emptyArt",
-  "emptyArtPhone",
-  "emptyArtRow",
-  "emptyArtRowPhone",
   "emptyLine",
   "settingsWindow",
   "settingsList",
-  "lightsTile",
-  "lightsSide",
-  "lightsTalk",
   "schoolPage",
   "startWords",
   "startColumn",

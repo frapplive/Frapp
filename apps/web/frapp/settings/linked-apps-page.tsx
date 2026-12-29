@@ -21,6 +21,7 @@ import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { BrandMark } from "@repo/ui/web/brand-mark";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
+import { AtSignWords } from "@repo/ui/web/fact";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
@@ -94,8 +95,9 @@ export function LinkedAppsPage({ view: opened }: { view?: SettingsPageView }) {
   );
 }
 
+/** Cards beside each other are as tall, and each one's row fills its card. */
 const CARDS_CLASS =
-  "fr:grid fr:grid-cols-1 fr:gap-x-6 fr:gap-y-3 fr:@two-up:grid-cols-2";
+  "fr:grid fr:grid-cols-1 fr:gap-x-6 fr:gap-y-3 fr:@two-up:grid-cols-2 fr:*:*:grow";
 
 /**
  * One linked app: its mark, its name over the account or what to do, then at
@@ -125,7 +127,7 @@ function LinkedRow({
         setting={settingId}
         lead={lead}
         title={name}
-        meta={state.detail}
+        meta={<AtSignWords words={state.detail} />}
         wrap="whole"
         trailing={
           <>
