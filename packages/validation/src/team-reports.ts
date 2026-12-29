@@ -30,6 +30,7 @@ export const TEAM_REPORT_WORDS = {
     reportedBy: "Reported by",
     stopped: "Stopped",
   },
+  showMore: "Show more",
   close: "Close report",
   removeMessage: "Remove message",
   stop: { week: "Stop for a week", until_lifted: "Stop until you undo it" },
@@ -39,7 +40,9 @@ export const TEAM_REPORT_WORDS = {
   confirmRemove: {
     title: "Remove this message?",
     body: "Everyone will see it was deleted.",
+    commit: "Remove",
   },
+  stopCommit: "Stop",
   confirmStop: {
     week: (name: string) => ({
       title: `Stop ${name} for a week?`,
@@ -63,4 +66,21 @@ export const TEAM_REPORT_WORDS = {
   /** On a closed one. `day` is written out: "December 21". */
   closedOn: (status: TeamReportStatus, day: string) =>
     `${status === "actioned" ? "Message removed" : "Closed"} ${day}`,
+  /** Beside the words of one whose message is gone while it is still open. */
+  messageGone: "Message deleted",
+  /** In place of the name of someone whose account is gone. */
+  accountGone: "Deleted User",
+  /** What the toast says once it is done, and when it isn't. */
+  done: {
+    close: "Report closed",
+    remove: "Message removed",
+    stop: (name: string) => `${name} is stopped`,
+    liftStop: (name: string) => `${name} can write again`,
+  },
+  failed: {
+    close: "Couldn't close the report",
+    remove: "Couldn't remove the message",
+    stop: (name: string) => `Couldn't stop ${name}`,
+    liftStop: (name: string) => `Couldn't let ${name} write again`,
+  },
 } as const;

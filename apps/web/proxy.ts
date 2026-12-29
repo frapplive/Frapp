@@ -238,7 +238,7 @@ export async function proxy(request: NextRequest) {
  * The entries above it keep the proxy on every request, prefetch or not:
  *
  * - `/`, sign-in, `/join`, `/welcome`, `/start-council`, `/connect`, `/found`,
- *   `/recruitment` and `/dashboard` are static.
+ *   `/team/reports`, `/recruitment` and `/dashboard` are static.
  *   Next prefetches a static route whole and reuses that for the navigation
  *   with no second request, so a skipped prefetch would skip the redirect.
  * - `/` stays the plain string because Next only adds the root's transport
@@ -273,6 +273,7 @@ export const config = {
     "/start-council",
     "/connect",
     "/found",
+    "/team/reports",
     "/recruitment",
     "/dashboard",
     {

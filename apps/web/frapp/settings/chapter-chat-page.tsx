@@ -4,7 +4,6 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import { BIRTHDAY_POSTS_COPY } from "@repo/hooks/chapter-tab";
 import {
-  chatReportActionLabel,
   chatReportCopy,
   namesAuditLogEntry,
   reportAge,
@@ -22,9 +21,7 @@ import {
   type ReportItemProps,
   type ReportListProps,
 } from "@repo/hooks/chapter-chat-model";
-import { isViewableImage } from "@repo/chat-core/attachments";
 import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
-import { formatBytes } from "@repo/formatting";
 import {
   CHAPTER_CHAT_WORDS,
   useChannelTree,
@@ -56,21 +53,23 @@ import {
   useOpenChannelDesk,
 } from "../shell/open-channel";
 import { ReadNotices } from "../shell/read-notices";
+import {
+  ReportAttachments,
+  ReportedFileLine,
+  ReportedWords,
+} from "../chat/report-parts";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "@repo/ui/web/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Group } from "@repo/ui/web/group";
-import { pressAttributes } from "@repo/ui/web/press-name";
 import { Row } from "@repo/ui/web/row";
 import { Choice } from "@repo/ui/web/segments";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
 import {
   FeaturePage,
@@ -408,14 +407,10 @@ function ReportItem({
         </time>
       </div>
       <blockquote className="fr:m-0 fr:whitespace-pre-wrap fr:break-words fr:border-l-2 fr:border-line-strong fr:pl-3 fr:text-body fr:text-text">
-        {content ? (
-          content
-        ) : (
-          <span className="fr:text-text-muted">{chatReportCopy.noContent}</span>
-        )}
+        <ReportedWords words={content} />
       </blockquote>
       {report.reported_attachments.length > 0 ? (
-        <ReportAttachments
+        <ItemAttachments
           report={report}
           open={open}
           subject={subject}
@@ -469,18 +464,11 @@ function ReportItem({
   );
 }
 
-const MUTED_LINE_CLASS = "fr:m-0 fr:text-meta fr:text-text-muted";
-
 /**
- * A report's attachments (#2481), as today's queue shows them: the report
- * keeps the files while it is open, even after the sender deletes the
- * message, and they load only when the officer asks, never with the queue.
- * A resolved report's files are released, so it lists the names and says
- * so. An image previews and links to its file; any other file is a row that
- * downloads. Both addresses force a download server-side (the chat trust
- * boundary), which an `<img>` ignores.
+ * A report's attachments (#2481). A resolved report's files are released, so
+ * it lists the names and says so.
  */
-function ReportAttachments({
+function ItemAttachments({
   report,
   open,
   subject,
@@ -495,107 +483,36 @@ function ReportAttachments({
   const query = useChatReportAttachments(report.id, open && shown);
   const files = report.reported_attachments;
   const words = chatReportCopy.attachments;
-  const fileRow = (name: string | null | undefined, bytes?: number | null) => (
-    <>
-      <Symbol name="attachment" size="small" className="fr:text-text-faint" />
-      <span className="fr:truncate">{name || words.unnamed}</span>
-      {bytes != null ? (
-        <span className="fr:shrink-0 fr:text-text-faint">
-          {formatBytes(bytes)}
-        </span>
-      ) : null}
-    </>
-  );
-
-  let body;
-  if (!open || !shown) {
-    body = (
-      <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:p-0">
-        {files.map((file, index) => (
-          // The snapshot has no ids, and two files can share a name.
-          <li
-            key={index}
-            className="fr:flex fr:min-w-0 fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted"
-          >
-            {fileRow(file.filename, file.byte_size)}
-          </li>
-        ))}
-      </ul>
-    );
-  } else if (query.isPending) {
-    body = <p className={MUTED_LINE_CLASS}>{words.loading}</p>;
-  } else if (query.isError || !query.data) {
-    body = (
-      <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-        <p className="fr:m-0 fr:text-meta fr:text-bad">{words.error}</p>
-        <Button
-          label={words.retry}
-          track="chapter-chat-page: retry"
-          size="small"
-          onClick={() => void query.refetch()}
-        />
-      </div>
-    );
-  } else {
-    const missing = files.length - query.data.length;
-    body = (
-      <>
-        <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:items-start fr:gap-1.5 fr:p-0">
-          {query.data.map((file, index) => (
-            <li key={index} className="fr:max-w-full">
-              <a
-                {...pressAttributes("chapter-chat-page: reported file")}
-                href={file.download_url}
-                target="_blank"
-                rel="noreferrer"
-                download={file.filename}
-                className={`fr:flex fr:max-w-full fr:items-center fr:gap-2 fr:rounded-control fr:border fr:border-line fr:px-2 fr:py-1.5 fr:text-meta fr:text-text ${FOCUS_CLASS}`}
-              >
-                {isViewableImage(file.content_type) ? (
-                  /* A plain <img>, as in the chat timeline: the src is a
-                     per-request signed Storage URL that /_next/image would
-                     strip the signature from. */
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={file.download_url}
-                    alt={file.filename}
-                    className="fr:max-h-photo fr:max-w-full fr:rounded-control"
-                  />
-                ) : (
-                  fileRow(file.filename, file.byte_size)
-                )}
-              </a>
-            </li>
-          ))}
-        </ul>
-        {missing > 0 ? (
-          <p className="fr:m-0 fr:text-meta fr:text-bad">
-            {words.partial(missing)}
-          </p>
-        ) : null}
-      </>
-    );
-  }
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
-      <p className={MUTED_LINE_CLASS}>
+      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
         <span className="fr:font-semibold fr:text-text">
           {words.label(files.length)}
         </span>{" "}
         {open ? words.kept : words.released}
       </p>
-      {body}
-      {open && !shown ? (
-        <div>
-          <Button
-            label={words.show}
-            track="chapter-chat-page: show"
-            size="small"
-            says={chatReportActionLabel.showAttachments(subject, reason)}
-            onClick={() => setShown(true)}
-          />
-        </div>
-      ) : null}
+      <ReportAttachments
+        count={files.length}
+        before={
+          <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:p-0">
+            {files.map((file, index) => (
+              // The snapshot has no ids, and two files can share a name.
+              <li key={index} className="fr:min-w-0 fr:text-text-muted">
+                <ReportedFileLine
+                  name={file.filename || words.unnamed}
+                  bytes={file.byte_size}
+                />
+              </li>
+            ))}
+          </ul>
+        }
+        open={open}
+        shown={shown}
+        onShow={() => setShown(true)}
+        files={query}
+        subject={subject}
+        reason={reason}
+      />
     </div>
   );
 }
