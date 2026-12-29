@@ -12,6 +12,7 @@ import { UNREACHABLE_COPY } from "@repo/chat-core/jump";
 const state = vi.hoisted(() => ({
   /** What holds the composer (`useComposerHold`, #8299). */
   hold: null as ComposerHold | null,
+  isCouncil: false,
   channels: [] as Record<string, unknown>[],
   thread: {} as Record<string, unknown>,
   held: null as unknown,
@@ -216,6 +217,7 @@ vi.mock("@repo/hooks", async () => {
     useTypingRow: typing.useTypingRow,
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
     useComposerHold: () => state.hold,
+    useIsCouncil: () => state.isCouncil,
     useComposerSendLater: () => ({
       offline: false,
       schedule: state.sendLaterSchedule,
@@ -507,6 +509,7 @@ describe("a thread on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.hold = null;
+    state.isCouncil = false;
     scheduled.line = null;
     vi.clearAllMocks();
     state.pickerMembers = [];
@@ -1928,6 +1931,12 @@ describe("a thread on the phone", () => {
       expect(screenText(tree!)).toContain(BETWEEN_WORDS.stopped);
       expect(fields()).toEqual([]);
       expect(chip().props.onPress).toBeUndefined();
+    });
+
+    it("gives a job's thread its composer back the moment a stop ends", async () => {
+      await drawBetween({ can_post: false });
+      expect(fields()).toHaveLength(1);
+      expect(screenText(tree!)).not.toContain(BETWEEN_WORDS.onlyCouncil);
     });
   });
 });

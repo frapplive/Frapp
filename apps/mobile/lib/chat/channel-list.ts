@@ -13,11 +13,7 @@
  */
 
 import { channelDescription } from "@repo/hooks/channel-start";
-import {
-  channelTakesCardAnswers,
-  isBetweenChapters,
-  isDirectChannel as isDirectChannelType,
-} from "@repo/validation";
+import { isDirectChannel as isDirectChannelType } from "@repo/validation";
 import { isRecord } from "@/lib/more/narrow";
 
 /** Minimal channel shape; the SDK response type is unusable. */
@@ -210,61 +206,6 @@ export function selectCategories(data: unknown): ChannelCategorySummary[] {
  */
 export function isDirectChannel(channel: ChannelSummary): boolean {
   return isDirectChannelType(channel);
-}
-
-/** Whether the caller may post in a channel right now, and why not (#704). */
-export interface ChannelPostCapability {
-  /** From `ChatChannel.can_post` — already folds in the read-only gate. */
-  canPost: boolean;
-  /**
-   * The chapter's audit log, `#chapter-audit` (#3909). Only Frapp posts
-   * there, so the thread shows a line saying so in place of the composer.
-   */
-  isAuditLog: boolean;
-  /**
-   * Whether a card here takes answers and a Close (`channelTakesCardAnswers`
-   * in `@repo/validation`): not in an archived conversation, where the server
-   * refuses both (#5388).
-   */
-  takesCardAnswers: boolean;
-}
-
-/**
- * Parses the single-channel payload the same defensive way `selectChannels`
- * parses the list — `GET /v1/channels/{id}` infers as `never` in the
- * generated SDK too. Defaults to `canPost: true` while the row hasn't loaded
- * yet, so the composer doesn't flash disabled during the first read; matches
- * web's `canPost = true` default in `composer.tsx`.
- */
-export function selectPostCapability(data: unknown): ChannelPostCapability {
-  if (!isRecord(data)) {
-    return {
-      canPost: true,
-      isAuditLog: false,
-      takesCardAnswers: true,
-    };
-  }
-  const isAuditLog = data.is_audit_log === true;
-  // Between chapters a job's channel is only ever closed by a stop, which has
-  // its own line (`useComposerHold`): ending one must not flash another.
-  const onlyStopped =
-    typeof data.type === "string" &&
-    isBetweenChapters({ type: data.type }) &&
-    data.type !== "COUNCIL_ANNOUNCEMENTS";
-  return {
-    // The server refuses every member post in the audit log; never offer one,
-    // even from a row whose `can_post` is missing.
-    canPost: isAuditLog
-      ? false
-      : typeof data.can_post === "boolean" && !onlyStopped
-        ? data.can_post
-        : true,
-    isAuditLog,
-    takesCardAnswers: channelTakesCardAnswers({
-      archived_at:
-        typeof data.archived_at === "string" ? data.archived_at : null,
-    }),
-  };
 }
 
 /**

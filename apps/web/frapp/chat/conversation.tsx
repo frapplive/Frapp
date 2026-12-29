@@ -4,7 +4,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
 import { useRouter } from "next/navigation";
-import { channelClosedLine } from "@repo/chat-core/channel-closed";
+import { channelWriting } from "@repo/chat-core/channel-writing";
 import {
   reactionChipsComing,
   visibleReactions,
@@ -14,8 +14,6 @@ import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
 import type { ForwardTarget } from "@repo/chat-core/forward";
 import {
-  channelAllowsReplies,
-  channelAllowsThreadReplies,
   channelAllowsThreads,
   copyableText,
 } from "@repo/chat-core/message-actions";
@@ -251,36 +249,20 @@ function OpenConversation({ channel, back }: ConversationProps) {
     : can("channels:manage", permissions);
   const isAuditLog = channel.is_audit_log === true;
   const takesAnswers = channelTakesCardAnswers(channel);
-  // Timed out or muted here (#8299): the composer gives way to a box that
-  // says so, and posting, replying and reacting go with it, as the server
-  // refuses them. A DM is never held. A channel closed to the member anyway
-  // (read-only for their role, the audit log) keeps its own line, as on the
-  // phone: the box would promise a composer when the time is up.
-  // Between chapters `can_post` is false for a stop too, so whose channel it
-  // is says whether the box or its own line stands there.
-  const isCouncil = useIsCouncil();
-  const openToRole = shared
-    ? shared.job !== null || isCouncil
-    : !isAuditLog && (channel.can_post ?? !channel.is_read_only);
-  const hold = useComposerHold(channel);
-  const held = openToRole ? hold : null;
-  const canPost = openToRole && !held && (shared?.can_post ?? true);
-  // What stands where the composer would, here and in a thread.
-  const closedLine = channelClosedLine(channel);
-  const canReply = channelAllowsReplies({
-    can_post: canPost,
-    is_read_only: channel.is_read_only,
+  // Posting, replying and reacting, here and in a thread, and what stands
+  // where the composer would.
+  const {
+    canPost,
+    canReact,
+    held,
+    closedLine,
+    thread: inThread,
+  } = channelWriting({
+    channel,
+    hold: useComposerHold(channel),
+    isCouncil: useIsCouncil(),
   });
   const threads = channelAllowsThreads(channel);
-  const threadRepliesOpen = shared
-    ? openToRole
-    : channelAllowsThreadReplies({
-        can_post: channel.can_post,
-        is_read_only: channel.is_read_only,
-        is_audit_log: isAuditLog,
-      });
-  const threadHeld = threadRepliesOpen ? hold : null;
-  const canReplyInThread = shared ? canPost : threadRepliesOpen && !threadHeld;
 
   const router = useRouter();
   const go = useGoToConversation();
@@ -589,7 +571,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
     blockState,
     isMember,
     canPost,
-    canReply,
+    canReply: canPost,
     canManage,
     isAuditLog,
     between,
@@ -681,9 +663,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
       reactionsComing: (message) =>
         reactionChipsComing(message.reactions, blockState, viewerId),
       menuOf,
-      canReply,
+      canReply: canPost,
       startReply,
-      canReact: canReply,
+      canReact,
       toggleReaction: reactionToggle(viewerId, react, unreact),
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => {
@@ -725,8 +707,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
       density,
       blockState,
       menuOf,
-      canReply,
+      canPost,
       startReply,
+      canReact,
       react,
       unreact,
       retry,
@@ -767,10 +750,11 @@ function OpenConversation({ channel, back }: ConversationProps) {
       density: kit.density,
       isMember,
       canManage,
-      canReply: canReplyInThread,
+      canReply: inThread.canPost,
+      canReact: inThread.canReact,
       canPost,
-      held: threadHeld,
-      closedLine,
+      held: inThread.held,
+      closedLine: inThread.closedLine,
       isAuditLog,
       between,
       react,
@@ -806,10 +790,11 @@ function OpenConversation({ channel, back }: ConversationProps) {
       kit.density,
       isMember,
       canManage,
-      canReplyInThread,
+      inThread.canPost,
+      inThread.canReact,
       canPost,
-      threadHeld,
-      closedLine,
+      inThread.held,
+      inThread.closedLine,
       isAuditLog,
       between,
       react,
@@ -1100,9 +1085,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
           />
         ) : held ? (
           <ComposerHeld hold={held} />
-        ) : (
+        ) : closedLine ? (
           <ComposerClosed line={closedLine} />
-        )}
+        ) : null}
       </Pane>
       {sidePane}
       <MemberPopout target={popout.target} onClose={popout.close} />

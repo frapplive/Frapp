@@ -12,10 +12,11 @@ import {
   type ChannelMemberRow,
 } from "@repo/hooks";
 import { awayWordFor } from "@repo/hooks/presence-status";
+import { useHasPage } from "@repo/hooks/use-has-page";
 import { useSharedMemberGroups } from "@repo/hooks/shared-people-groups";
 import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
-import { useHasPage, useOpenMember } from "../directory/use-open-member";
+import { useOpenMember } from "../directory/use-open-member";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Group } from "@repo/ui/phone/group";

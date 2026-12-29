@@ -80,14 +80,15 @@ export type ThreadTools = {
   isMember: MemberLookup;
   /** `channels:manage`, or `can_remove` between chapters. */
   canManage: boolean;
-  /** The member may reply here (`channelAllowsThreadReplies`). */
+  /** The member may reply here, and react (`channelWriting`'s `thread`). */
   canReply: boolean;
+  canReact: boolean;
   /** And post in the channel, which an edit of the first message needs. */
   canPost: boolean;
   /** Timed out or muted in the channel (#8299): the box that says so. */
   held: ComposerHold | null;
   /** What stands in the composer's place when the member may not reply. */
-  closedLine: string;
+  closedLine: string | null;
   isAuditLog: boolean;
   /** People from more than one chapter are in it. */
   between: boolean;
@@ -317,6 +318,7 @@ export function ThreadPane({
     isMember,
     canManage,
     canReply,
+    canReact,
     canPost,
     held,
     closedLine,
@@ -376,7 +378,7 @@ export function ThreadPane({
       menuOf,
       canReply: false,
       startReply: () => undefined,
-      canReact: canReply,
+      canReact,
       toggleReaction: reactionToggle(
         viewerId,
         (id, emoji) => settle(id, react(id, emoji, rootOf(id))),
@@ -417,7 +419,7 @@ export function ThreadPane({
       forwardOf,
       blockState,
       menuOf,
-      canReply,
+      canReact,
       react,
       unreact,
       settle,
@@ -703,12 +705,12 @@ export function ThreadPane({
           hold={held}
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
         />
-      ) : (
+      ) : closedLine ? (
         <ComposerClosed
           line={closedLine}
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
         />
-      )}
+      ) : null}
       {menu.node}
     </Pane>
   );

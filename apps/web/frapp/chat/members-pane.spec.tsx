@@ -64,6 +64,8 @@ const shared = vi.hoisted(() => ({
 }));
 vi.mock("@repo/hooks/conversation-people", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/conversation-people")>()),
+  // The conversation the pane is drawn beside.
+  useConversationPeople: () => shared.data ?? null,
   useSharedPeople: () => ({
     data: shared.data,
     isError: shared.isError,

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { SharedReportMailService } from '../services/shared-report-mail.service';
 import { SuggestionMailService } from '../services/suggestion-mail.service';
 import { ReportedCron } from './reported-cron.decorator';
@@ -25,13 +26,22 @@ export class SuggestionEmailSweepService {
     if (this.running) return;
     this.running = true;
     try {
-      // Both run even when one fails, and either failure is reported.
+      // Both run even when one fails, and each failure is reported: this one
+      // here, the other by the tick it ends.
       const [suggestions, reports] = await Promise.allSettled([
         this.suggestions.sendDue(),
         this.reports.sendDue(),
       ]);
+      if (reports.status === 'rejected') {
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'shared-report-email-sweep',
+          message: 'emails about reported messages: skipping this tick',
+          error: reports.reason,
+        });
+      }
       if (suggestions.status === 'rejected') throw suggestions.reason;
-      if (reports.status === 'rejected') throw reports.reason;
+      if (reports.status === 'rejected') return;
       const sent = suggestions.value.sent + reports.value.sent;
       const failed = suggestions.value.failed + reports.value.failed;
       if (sent + failed > 0) {

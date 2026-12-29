@@ -348,7 +348,7 @@ export function useBlockForm({
    * they left: the caller stops offering Block for them.
    */
   onNotAMember?: (userId: string) => void;
-  /** `useBlockMember()`, or `useBlockSharedPerson(channelId)` between chapters. */
+  /** `useBlockMember`, told the conversation between chapters they are in. */
   block: BlockMutation;
   /** The conversation is between chapters. */
   between?: boolean;

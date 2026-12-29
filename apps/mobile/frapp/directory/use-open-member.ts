@@ -1,6 +1,4 @@
-import { useCallback, useMemo } from "react";
-import { useConversationPeople } from "@repo/hooks/conversation-people";
-import { useChapterRoster } from "@repo/hooks/use-members";
+import { useCallback } from "react";
 import { personPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 
@@ -17,18 +15,4 @@ export function useOpenMember(
     (userId) => nav(personPath(userId, viewerId)),
     [nav, viewerId],
   );
-}
-
-/**
- * Whether someone drawn here has a page to open: anyone in a chapter's own
- * places, and between chapters only the people of the viewer's own chapter.
- */
-export function useHasPage(): (userId: string) => boolean {
-  const between = useConversationPeople() !== null;
-  const roster = useChapterRoster().data;
-  const own = useMemo(
-    () => new Set(roster?.map((member) => member.user_id)),
-    [roster],
-  );
-  return (userId) => !between || own.has(userId);
 }

@@ -2,10 +2,15 @@ import type { ConfigService } from '@nestjs/config';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
 import type { ClaimedSuggestionMail } from '#domain/entities/suggestion.entity';
 import type { ISuggestionRepository } from '#domain/repositories/suggestion.repository.interface';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { SuggestionEmailSweepService } from '../workers/suggestion-email-sweep.service';
 import type { AnalyticsService } from './analytics.service';
 import type { SharedReportMailService } from './shared-report-mail.service';
 import { SuggestionMailService } from './suggestion-mail.service';
+
+jest.mock('../../infrastructure/observability/report-caught-failure', () => ({
+  reportCaughtFailure: jest.fn(),
+}));
 
 const owed = (
   over: Partial<ClaimedSuggestionMail> = {},
@@ -123,19 +128,44 @@ describe('SuggestionMailService', () => {
 
 describe('SuggestionEmailSweepService', () => {
   const nothing = { sent: 0, failed: 0 };
+  const sweep = (suggestions: jest.Mock, reports: jest.Mock) =>
+    new SuggestionEmailSweepService(
+      { sendDue: suggestions } as unknown as SuggestionMailService,
+      { sendDue: reports } as unknown as SharedReportMailService,
+    ).handleSuggestionEmails();
 
   it("sends each kind the team is owed when the other's sweep fails", async () => {
-    const sweep = (suggestions: jest.Mock, reports: jest.Mock) =>
-      new SuggestionEmailSweepService(
-        { sendDue: suggestions } as unknown as SuggestionMailService,
-        { sendDue: reports } as unknown as SharedReportMailService,
-      ).handleSuggestionEmails();
     const works = jest.fn().mockResolvedValue(nothing);
     const fails = jest.fn().mockRejectedValue(new Error('down'));
 
     await sweep(fails, works);
     await sweep(works, fails);
     expect(works).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['suggestions', [true, false]],
+    ['reports', [false, true]],
+    ['suggestions,reports', [true, true]],
+  ])('reports each sweep that fails: %s', async (failing, [first, second]) => {
+    const report = jest.mocked(reportCaughtFailure);
+    report.mockClear();
+    const due = (fails: boolean, reason: string) =>
+      fails
+        ? jest.fn().mockRejectedValue(new Error(reason))
+        : jest.fn().mockResolvedValue(nothing);
+
+    await sweep(due(first, 'suggestions'), due(second, 'reports'));
+    expect(
+      report.mock.calls
+        .map(([, { error }]) => (error as Error).message)
+        .sort()
+        .reverse()
+        .join(),
+    ).toBe(failing);
+    expect(new Set(report.mock.calls.map(([, { site }]) => site)).size).toBe(
+      report.mock.calls.length,
+    );
   });
 
   it('skips a tick while the last is still sending, and runs again after a failure', async () => {

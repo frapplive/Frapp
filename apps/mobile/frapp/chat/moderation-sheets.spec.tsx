@@ -16,7 +16,8 @@ const state = vi.hoisted(() => ({
   mute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   unmute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   block: vi.fn(),
-  blockShared: vi.fn(),
+  /** The conversation between chapters the block was told of. */
+  metIn: null as string | null,
   toast: vi.fn(),
 }));
 
@@ -37,12 +38,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useLiftChatTimeout: () => ({ isPending: false, mutateAsync: state.lift }),
   useMuteMember: () => ({ isPending: false, mutateAsync: state.mute }),
   useUnmuteMember: () => ({ isPending: false, mutateAsync: state.unmute }),
-  useBlockMember: () => ({ isPending: false, mutate: state.block }),
-  useBlockSharedPerson: (channelId: string) => ({
-    isPending: false,
-    mutate: (userId: string, ...rest: unknown[]) =>
-      state.blockShared(channelId, userId, ...rest),
-  }),
+  useBlockMember: (sharedChannelId: string | null) => {
+    state.metIn = sharedChannelId;
+    return { isPending: false, mutate: state.block };
+  },
 }));
 
 import {
@@ -306,7 +305,7 @@ describe("BlockDialog", () => {
     expect(state.block).toHaveBeenCalledWith("sam", expect.anything());
   });
 
-  it("blocks someone from another chapter through the conversation they share", async () => {
+  it("says which conversation between chapters they are in", async () => {
     await draw(
       <BlockDialog
         target={SAM}
@@ -314,13 +313,7 @@ describe("BlockDialog", () => {
         sharedChannelId="s-presidents"
       />,
     );
-    await act(async () => pressable(BLOCK_CONFIRM_LABEL).props.onPress());
-    expect(state.blockShared).toHaveBeenCalledWith(
-      "s-presidents",
-      "sam",
-      expect.anything(),
-    );
-    expect(state.block).not.toHaveBeenCalled();
+    expect(state.metIn).toBe("s-presidents");
   });
 
   it("handles not-a-member with and without onNotAMember and shows generic failure on other errors", async () => {

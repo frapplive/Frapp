@@ -10,7 +10,7 @@ import {
   type QueryKey,
   type UseQueryOptions,
 } from "@tanstack/react-query";
-import { throwUnlessOk, type components } from "@repo/api-sdk";
+import { statusOf, throwUnlessOk, type components } from "@repo/api-sdk";
 import type { BlockListStatus } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import {
@@ -26,6 +26,7 @@ import {
 import { needsYouKeys } from "./needs-you";
 import { invalidateSharedConversations } from "./shared-conversations-cache";
 import { suggestionKeys } from "./suggestions-board";
+import { rosterQueryKey } from "./use-members";
 import { notificationKeys } from "./use-notifications";
 
 // ── Report and block (#2257) ────────────────────────────────────────────────
@@ -483,29 +484,66 @@ function rereadChapterAfterBlock(
 }
 
 /**
- * Block a member in the active chapter. Idempotent server-side, so a retry is
+ * Block someone, by their `users.id`. Idempotent server-side, so a retry is
  * safe. Silent to the blocked member by contract — nothing here, and nothing
  * in the response, tells them.
  *
- * A 404 means the target is not a member of this chapter (the API's `Member
- * not found`); read it with `statusOf` rather than showing a connection error.
+ * Someone of the active chapter or council gets that chapter's block, met in a
+ * conversation between chapters or not: it counts there too, and only it hides
+ * what they write in the chapter's own channels. `sharedChannelId` is the
+ * conversation someone from another chapter was met in, whose block is on the
+ * person. While the roster can't say which they are, the server does.
+ *
+ * A 404 means they aren't a member of this chapter, nor, with
+ * `sharedChannelId`, in that conversation (the API's `Member not found`); read
+ * it with `statusOf` rather than showing a connection error.
  */
-export function useBlockMember() {
+export function useBlockMember(sharedChannelId: string | null = null) {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
+  const blockInChapter = async (userId: string) => {
+    throwUnlessOk(
+      await client.POST("/v1/chat/blocks", { body: { user_id: userId } }),
+    );
+    return "chapter" as const;
+  };
+  const blockPerson = async (userId: string, channelId: string) => {
+    throwUnlessOk(
+      await client.POST("/v1/blocks", {
+        body: { user_id: userId, channel_id: channelId },
+      }),
+    );
+    return "between" as const;
+  };
   return useMutation({
     mutationKey: ["chat-blocks", "block-member"],
-    mutationFn: async (userId: string) => {
-      const result = await client.POST("/v1/chat/blocks", {
-        body: { user_id: userId },
-      });
-      throwUnlessOk(result);
-      return result.data;
+    mutationFn: async (userId: string): Promise<BlockScope> => {
+      if (sharedChannelId === null) return blockInChapter(userId);
+      const roster = queryClient.getQueryData<{ user_id: string }[]>(
+        rosterQueryKey(chapterId),
+      );
+      if (roster && !roster.some((member) => member.user_id === userId)) {
+        return blockPerson(userId, sharedChannelId);
+      }
+      try {
+        return await blockInChapter(userId);
+      } catch (error) {
+        if (statusOf(error) !== 404) throw error;
+        return blockPerson(userId, sharedChannelId);
+      }
     },
-    onSuccess: async (_data, userId) => {
-      if (!chapterId) return;
-      await applyConfirmedBlockChange(queryClient, chapterId, userId, true);
+    onSuccess: async (made, userId) => {
+      if (made === "between") {
+        await applyConfirmedSharedBlockChange(
+          queryClient,
+          chapterId,
+          userId,
+          true,
+        );
+      } else if (chapterId) {
+        await applyConfirmedBlockChange(queryClient, chapterId, userId, true);
+      }
     },
   });
 }
@@ -527,28 +565,6 @@ export function useUnblockMember() {
       if (!chapterId) return;
       await applyConfirmedBlockChange(queryClient, chapterId, userId, false);
     },
-  });
-}
-
-/**
- * Block someone met in a conversation between chapters. Takes their
- * `users.id`, as {@link useBlockMember} does. A 404 means they aren't in
- * `channelId` and wrote nothing the viewer can read there.
- */
-export function useBlockSharedPerson(channelId: string) {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["shared-blocks", "block-person"],
-    mutationFn: async (userId: string) => {
-      const result = await client.POST("/v1/blocks", {
-        body: { user_id: userId, channel_id: channelId },
-      });
-      throwUnlessOk(result);
-    },
-    onSuccess: (_data, userId) =>
-      applyConfirmedSharedBlockChange(queryClient, chapterId, userId, true),
   });
 }
 

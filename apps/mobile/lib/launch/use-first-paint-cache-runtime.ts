@@ -50,6 +50,15 @@ function refused(error: unknown): boolean {
   return status === 403 || status === 404;
 }
 
+/** The channels a channel-list answer names. */
+function channelIds(list: unknown): ReadonlySet<string> {
+  return new Set(
+    Array.isArray(list)
+      ? list.map((row: { id?: unknown } | null) => String(row?.id))
+      : [],
+  );
+}
+
 /**
  * Seeds the query cache from what the phone kept of chat at launch, and keeps
  * the server's answers for the next one (`first-paint-cache.ts`, #5768).
@@ -74,6 +83,12 @@ function refused(error: unknown): boolean {
  * the kept ones. One answered before its screen was up (a tapped
  * notification's chat, `lib/chat/tapped-chat.ts`) is written as it shows.
  *
+ * **Only the chapter's own conversations are written.** What other chapters
+ * wrote isn't kept on this member's phone, and the chapter's channel list,
+ * which never names a conversation between chapters, says which are its own. A
+ * timeline it doesn't name waits, unwritten, until it does, and a kept one it
+ * doesn't name goes.
+ *
  * Every write carries the generation it started under, so one still pending
  * when the member signs out is dropped rather than landing after the wipe.
  */
@@ -92,6 +107,8 @@ export function useFirstPaintCacheRuntime(): void {
     let cancelled = false;
     let tails: KeptTail[] = [];
     let tailsRead = false;
+    /** The chapter's own channels; null until a list of this scope's says. */
+    let own: ReadonlySet<string> | null = null;
     const dirtyTails = new Set<string>();
     const droppedTails = new Set<string>();
     let firstDirtyAt = 0;
@@ -105,9 +122,10 @@ export function useFirstPaintCacheRuntime(): void {
     sweepOtherScopes(user, chapter);
     void readFirstPaint(user, chapter).then((kept) => {
       if (cancelled) return;
-      tails = kept.tails;
+      own ??= kept.channels && channelIds(kept.channels.data);
+      tails = ownTails(kept.tails);
       tailsRead = true;
-      seedFirstPaint(queryClient, kept);
+      seedFirstPaint(queryClient, { ...kept, tails });
       holdBlockFloor(kept.blockFloor);
       // Each channel's last background, for one opened before the list
       // (#8037); written from here on under this scope's generation.
@@ -129,8 +147,26 @@ export function useFirstPaintCacheRuntime(): void {
       });
       // A timeline that loaded (or was refused) before the disk answered is
       // written now, in front of the kept ones.
-      if (dirtyTails.size > 0 || droppedTails.size > 0) scheduleTails(true);
+      if (
+        dirtyTails.size > 0 ||
+        droppedTails.size > 0 ||
+        tails.length < kept.tails.length
+      ) {
+        scheduleTails(true);
+      }
     });
+
+    function ownTails(from: KeptTail[]): KeptTail[] {
+      return own ? from.filter(({ channelId }) => own?.has(channelId)) : from;
+    }
+
+    /** Writes what the chapter's list now names, and drops what it doesn't. */
+    function takeOwnChannels(list: unknown): void {
+      const named = channelIds(list);
+      own = named;
+      const waiting = [...dirtyTails].some((id) => named.has(id));
+      if (waiting || ownTails(tails).length < tails.length) scheduleTails();
+    }
 
     function writeTails(): void {
       tailTimer = null;
@@ -140,7 +176,10 @@ export function useFirstPaintCacheRuntime(): void {
       for (const channelId of droppedTails)
         tails = withoutTail(tails, channelId);
       droppedTails.clear();
+      tails = ownTails(tails);
       for (const channelId of dirtyTails) {
+        if (!own?.has(channelId)) continue;
+        dirtyTails.delete(channelId);
         const cache = queryClient.getQueryData<ChannelCache>(
           chatMessagesKey(channelId),
         );
@@ -156,7 +195,6 @@ export function useFirstPaintCacheRuntime(): void {
           });
         }
       }
-      dirtyTails.clear();
       writeKeptTails(generation, user, chapter, tails);
     }
 
@@ -183,7 +221,7 @@ export function useFirstPaintCacheRuntime(): void {
     function keepTail(channelId: string): void {
       droppedTails.delete(channelId);
       dirtyTails.add(channelId);
-      scheduleTails();
+      if (own?.has(channelId)) scheduleTails();
     }
 
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
@@ -224,6 +262,7 @@ export function useFirstPaintCacheRuntime(): void {
         else keepTail(channelId);
         return;
       }
+      if (query.queryHash === CHANNELS_HASH) takeOwnChannels(data);
       if (action.manual) return;
       if (query.queryHash === ME_HASH) {
         if (changed("me", data))

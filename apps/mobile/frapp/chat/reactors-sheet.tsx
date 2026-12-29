@@ -7,6 +7,7 @@ import {
   type ReactorTab,
 } from "@repo/chat-core/reactors";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { useHasPage } from "@repo/hooks/use-has-page";
 import { REACTORS_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, text } from "@repo/theme/phone";
@@ -15,7 +16,7 @@ import { Face } from "@repo/ui/phone/face";
 import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { ViewWord } from "@repo/ui/phone/view-word";
-import { useHasPage, useOpenMember } from "../directory/use-open-member";
+import { useOpenMember } from "../directory/use-open-member";
 import type { PersonFace } from "./row-people";
 
 /**

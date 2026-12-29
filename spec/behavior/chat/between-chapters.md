@@ -89,11 +89,12 @@ Counted by person, not by chapter, in the same step as the write.
 - Nobody can rename, move or delete one, officers of the council included. It would take every chapter's messages with it.
 - A message can be removed by its sender, by a council officer with `channels:manage`, and by Frapp.
 - A chapter's timeouts don't reach here. It isn't that chapter's channel.
-- The council also has one announcements channel for its chapters' officers, where only the council posts. It shows once one chapter has an officer. It is a new channel. The council's own channels stay private, because opening one would hand chapters its history.
+- The council also has one announcements channel for its chapters' officers, where only the council posts and they can react. It shows once one chapter has an officer. It is a new channel. The council's own channels stay private, because opening one would hand chapters its history.
 
 ## Blocking and reporting
 
 - A block made here is on the person and covers every conversation between chapters. It is silent and works by not delivering, [as in a chapter](README.md#block).
+- Blocking someone of the chapter or council you speak for is that chapter's own block, so it hides them there as well. Otherwise you'd be told you won't see their messages and keep seeing them.
 - A block made inside any chapter or council counts here too. It would otherwise be undone by writing from somewhere else. So unblocking someone here ends every block on them, wherever it was made.
 - A block made here doesn't hide posts on the [suggestions board](../suggestions.md#who-sees-a-name), because that would show whose post is whose.
 - Every report goes to Frapp and never to an officer of either chapter, because each would be judging their own. The team gets an email with a link and none of the words.

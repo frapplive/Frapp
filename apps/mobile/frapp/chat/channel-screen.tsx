@@ -14,7 +14,7 @@ import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
-import { channelClosedLine } from "@repo/chat-core/channel-closed";
+import { channelWriting } from "@repo/chat-core/channel-writing";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { olderFillsIn } from "@repo/chat-core/history";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
@@ -23,10 +23,7 @@ import {
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
-import {
-  channelAllowsReplies,
-  channelAllowsThreads,
-} from "@repo/chat-core/message-actions";
+import { channelAllowsThreads } from "@repo/chat-core/message-actions";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
@@ -54,6 +51,7 @@ import {
   useComposerSendLater,
   useImportantMessages,
   useComposerHold,
+  useIsCouncil,
 } from "@repo/hooks";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { gifComposerCard } from "@repo/chat-core/composer-card";
@@ -75,6 +73,7 @@ import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   can,
+  channelTakesCardAnswers,
   isBetweenChapters,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
@@ -86,7 +85,6 @@ import {
   MESSAGE_MENU_WORDS,
   NO_DRAFT_PICKS,
 } from "@repo/validation";
-import { selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { useKeepLastChannel } from "@/lib/chat/last-channel";
@@ -486,26 +484,15 @@ function Conversation({
   const picked = useChatDensity(channel.id);
   const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
 
-  const capability = selectPostCapability(channel);
-  const takesAnswers = capability.takesCardAnswers;
-  // Timed out or muted here (#8299), or stopped by Frapp from writing between
-  // chapters: the composer gives way to a box that says so, and posting,
-  // replying and reacting go with it, as on web. A DM is never held.
-  const held = useComposerHold(channel);
-  // A stop closes a conversation to its council too, so it speaks first.
-  const refusal =
-    capability.canPost || held?.kind === "stop"
-      ? null
-      : channelClosedLine(channel);
-  // As on web: where the member can't post they can't react either, but for
-  // the chapters under what their council announces.
-  const canReact = (between || !refusal) && !held;
-  const canPost =
-    !capability.isAuditLog &&
-    !held &&
-    (between
-      ? capability.canPost
-      : (channel.can_post ?? !channel.is_read_only));
+  const isAuditLog = channel.is_audit_log === true;
+  const takesAnswers = channelTakesCardAnswers(channel);
+  // Posting, replying and reacting here, and what stands where the composer
+  // would.
+  const { canPost, canReact, held, closedLine } = channelWriting({
+    channel,
+    hold: useComposerHold(channel),
+    isCouncil: useIsCouncil(),
+  });
 
   // A thread is pushed over the conversation, which stays mounted under it,
   // so coming back finds the list where it was (#6979). Web's rule for where
@@ -594,7 +581,7 @@ function Conversation({
   const forward = useForward({
     channelId: channel.id,
     focused,
-    canWait: !refusal && !between,
+    canWait: canPost && !between,
     putInBox: waits.replace,
     onLanded: followSend,
   });
@@ -653,7 +640,7 @@ function Conversation({
   // The same read the header's line makes (#7689), from the cache.
   const eventsOn = useChapterModules().isEnabled("events");
   const meeting = useChannelMeeting(channel.id, {
-    enabled: !direct && !between && !capability.isAuditLog && eventsOn,
+    enabled: !direct && !between && !isAuditLog && eventsOn,
   });
   // The album offer under a burst of the member's own photos (#6462,
   // #6892): a channel's own conversation only. A thread has its own screen
@@ -665,17 +652,12 @@ function Conversation({
     channelId: channel.id,
     messages: chat.messages,
     viewerId,
-    enabled: !direct && !between && !capability.isAuditLog,
+    enabled: !direct && !between && !isAuditLog,
     canKeep: can("channels:manage", permissions),
     toast,
     openAlbum: (albumId) => router.push(albumPath(albumId)),
   });
 
-  // Who may reply, said once for the long-press sheet and the photo viewer.
-  const allowsReplies = channelAllowsReplies({
-    can_post: canPost,
-    is_read_only: channel.is_read_only,
-  });
   const replyStarts = isOut ? null : waits.startReply;
   const messageActions = useMessageActions({
     channelId: channel.id,
@@ -683,11 +665,11 @@ function Conversation({
     messages: chat.messages,
     blockState,
     canPost,
-    canReply: allowsReplies,
+    canReply: canPost,
     canManage: between
       ? channel.can_remove === true
       : can("channels:manage", permissions),
-    isAuditLog: capability.isAuditLog,
+    isAuditLog: isAuditLog,
     canReact,
     bubbles: density === "bubbles",
     toggleReaction,
@@ -711,7 +693,7 @@ function Conversation({
     meeting,
     // Closing a card early is a card write: nothing in the audit log or an
     // archived conversation (#5388), as its answers.
-    closeCard: capability.isAuditLog || !takesAnswers ? null : chat.closeCard,
+    closeCard: isAuditLog || !takesAnswers ? null : chat.closeCard,
   });
   const { openActions, held: isHolding, heldShift, heldStill } = messageActions;
 
@@ -740,7 +722,7 @@ function Conversation({
   // timeline's own "N hidden" count says it meanwhile.
   const blockLineShown = blockNotice !== null && jumping.notice === null;
   const [blockLineHeight, setBlockLineHeight] = useState(0);
-  const replyTo = allowsReplies ? replyStarts : null;
+  const replyTo = canPost ? replyStarts : null;
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -765,7 +747,7 @@ function Conversation({
       // Nothing in the audit log or an archived conversation is answered
       // (the server refuses it too, #5388).
       act:
-        capability.isAuditLog || !takesAnswers
+        isAuditLog || !takesAnswers
           ? null
           : (message, actionType, payload) =>
               void answer(message.id, actionType, payload),
@@ -788,7 +770,7 @@ function Conversation({
       toggleReaction,
       retry,
       discard,
-      capability.isAuditLog,
+      isAuditLog,
       takesAnswers,
       answer,
       readerIds,
@@ -1000,8 +982,8 @@ function Conversation({
   // under its glass. `over` stands over the words whether or not the member
   // can post now.
   const footWith = (over: ReactNode) =>
-    refusal ? (
-      <ComposerRefusal line={refusal} over={over} />
+    closedLine ? (
+      <ComposerRefusal line={closedLine} over={over} />
     ) : held ? (
       <ComposerHeld hold={held} over={over} />
     ) : (
@@ -1072,7 +1054,7 @@ function Conversation({
       <ConversationStage
         backdrop={<ChatBackground background={background} />}
         foot={
-          capability.isAuditLog || between ? (
+          isAuditLog || between ? (
             footWith(signedIn)
           ) : (
             <Scheduled channelId={channel.id}>

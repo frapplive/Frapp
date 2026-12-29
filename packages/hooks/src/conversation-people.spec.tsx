@@ -15,6 +15,7 @@ import { sharedPersonFixture } from "./shared-conversation-fixtures";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import { useCurrentChapter } from "./use-chapters";
 import { useChatRowPeople, useMentionTargets } from "./use-chat-row-people";
+import { useHasPage } from "./use-has-page";
 import {
   resetRosterCatchUpForTests,
   useChapterRoster,
@@ -262,6 +263,18 @@ describe("a row between chapters", () => {
         ).profileId,
       ).toBe(ME),
     );
+  });
+});
+
+describe("useHasPage", () => {
+  it("is the chapter's own people between chapters, and anyone in its own channels", async () => {
+    const { result } = inConversation(useHasPage, SHARED);
+    expect(result.current(ME)).toBe(false);
+    await waitFor(() => expect(result.current(ME)).toBe(true));
+    expect(result.current(OUTSIDER)).toBe(false);
+
+    const own = inConversation(useHasPage, null).result;
+    expect(own.current(OUTSIDER)).toBe(true);
   });
 });
 

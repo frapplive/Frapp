@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   channelMemberTitle,
   useChannelMemberGroups,
-  useChapterRoster,
   useMemberDisplayNames,
 } from "@repo/hooks";
 import type { SharedChannel } from "@repo/hooks/shared-conversations";
+import { useHasPage } from "@repo/hooks/use-has-page";
 import { useSharedMemberGroups } from "@repo/hooks/shared-people-groups";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { awayWordOf } from "@repo/hooks/presence-status";
@@ -123,11 +123,7 @@ export function SharedMembersPane({
     query,
   );
   const { avatarTintFor } = useMemberDisplayNames();
-  const roster = useChapterRoster().data;
-  const own = useMemo(
-    () => new Set(roster?.map((member) => member.user_id)),
-    [roster],
-  );
+  const hasPage = useHasPage();
   return (
     <MembersFrame
       title={SIDE_PANE_WORDS.members}
@@ -156,7 +152,7 @@ export function SharedMembersPane({
               />
             ),
             line: row.line,
-            opens: own.has(row.user_id),
+            opens: hasPage(row.user_id),
           }))}
           onOpen={onOpenMember}
           openId={openId}

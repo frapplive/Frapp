@@ -11,7 +11,7 @@ import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { classifyMessage } from "@repo/chat-core/blocks";
-import { channelClosedLine } from "@repo/chat-core/channel-closed";
+import { channelWriting } from "@repo/chat-core/channel-writing";
 import {
   type ComposerTarget,
   editTargetFor,
@@ -19,7 +19,6 @@ import {
 } from "@repo/chat-core/composer-target";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
-import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
 import { mayWriteAs } from "@repo/chat-core/message-menu";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -27,6 +26,7 @@ import type { MentionPick, MentionRolePick } from "@repo/validation";
 import {
   conversationTitle,
   useComposerHold,
+  useIsCouncil,
   useComposerSendLater,
   ConversationPeopleProvider,
   useConversationPeople,
@@ -45,6 +45,7 @@ import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   can,
+  channelTakesCardAnswers,
   isBetweenChapters,
   isDirectChannel,
   MESSAGE_WORDS,
@@ -57,7 +58,6 @@ import {
 } from "@/lib/chat/use-message-thread";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useThreadRowWrites } from "@/lib/chat/use-thread-row-writes";
-import { selectPostCapability } from "@/lib/chat/channel-list";
 import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -224,21 +224,17 @@ function Thread({
 
   // As the channel: a card is answered where the conversation takes
   // answers, and counts who can read it.
-  const capability = selectPostCapability(channel);
-  const takesAnswers = !capability.isAuditLog && capability.takesCardAnswers;
-  // Timed out or muted in the channel (#8299): the box takes the composer's
-  // place, and replying and reacting go with it, as in the channel. A thread
-  // closed to replies anyway keeps its own line, as on web, but for a stop,
-  // which closes one between chapters to everyone.
-  const hold = useComposerHold(channel);
-  const repliesOpen = between
-    ? capability.canPost
-    : channelAllowsThreadReplies(channel);
-  const held = repliesOpen || hold?.kind === "stop" ? hold : null;
-  const canReply = repliesOpen && !held;
-  // Where the member can't reply they can't react either, but for the
-  // chapters under what their council announces.
-  const canReact = canReply || (between && !hold);
+  const isAuditLog = channel.is_audit_log === true;
+  const takesAnswers = !isAuditLog && channelTakesCardAnswers(channel);
+  // Replying and reacting here, and what stands where the composer would.
+  const {
+    canPost: channelCanPost,
+    thread: { canPost: canReply, canReact, held, closedLine },
+  } = channelWriting({
+    channel,
+    hold: useComposerHold(channel),
+    isCouncil: useIsCouncil(),
+  });
   const { isOffline } = useConnection();
 
   // No member yet (the viewer still resolving): nothing is kept.
@@ -333,13 +329,6 @@ function Thread({
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   const { nameFor, isMember, markDeparted } = useRosterLookups();
-  const isAuditLog = channel.is_audit_log === true;
-  const channelCanPost = isAuditLog
-    ? false
-    : !hold &&
-      (between
-        ? capability.canPost
-        : (channel.can_post ?? !channel.is_read_only));
   const canPostFor = useCallback(
     (message: ChatMessage) =>
       mayWriteAs(message.id, rootId, { canPost: channelCanPost, canReply }),
@@ -731,9 +720,9 @@ function Thread({
       />
     ) : held ? (
       <ComposerHeld hold={held} over={over} />
-    ) : (
-      <ComposerRefusal line={channelClosedLine(channel)} over={over} />
-    );
+    ) : closedLine ? (
+      <ComposerRefusal line={closedLine} over={over} />
+    ) : null;
   return (
     <AskCardForms>
       <ConversationFrame

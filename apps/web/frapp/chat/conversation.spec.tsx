@@ -657,7 +657,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
-    useBlockSharedPerson: () => ({ isPending: false, mutate: vi.fn() }),
   };
 });
 vi.mock("@/lib/providers/network-provider", async (importOriginal) => ({
@@ -1435,12 +1434,29 @@ describe("a channel between chapters", () => {
     );
   });
 
-  it("says only the council posts in its announcements, there and in a thread", () => {
+  it("lets a chapter react to what its council announces, not write, there and in a thread", () => {
     page.params = new URLSearchParams("thread=m1");
     render(<Conversation channel={ANNOUNCEMENTS} />);
     expect(page.composer).toBeNull();
     expect(page.closedLine).toBe(BETWEEN_WORDS.onlyCouncil);
-    expect(page.threadTools).toMatchObject({ canReply: false, held: null });
+    expect(page.kit).toMatchObject({ canReply: false, canReact: true });
+    expect(page.threadTools).toMatchObject({
+      canReply: false,
+      canReact: true,
+      held: null,
+      closedLine: BETWEEN_WORDS.onlyCouncil,
+    });
+  });
+
+  it("gives a job's channel its composer back the moment a stop ends", () => {
+    page.params = new URLSearchParams("thread=m1");
+    render(<Conversation channel={between({ can_post: false })} />);
+    expect(page.composer).not.toBeNull();
+    expect(page.closedLine).toBeNull();
+    expect(page.threadTools).toMatchObject({
+      canReply: true,
+      closedLine: null,
+    });
   });
 
   it("puts the box in the composer's place for someone Frapp stopped", () => {
@@ -1455,8 +1471,10 @@ describe("a channel between chapters", () => {
     render(<Conversation channel={between({ can_post: false })} />);
     expect(page.composer).toBeNull();
     expect(page.heldBox?.hold.kind).toBe("stop");
+    expect(page.kit).toMatchObject({ canReact: false });
     expect(page.threadTools).toMatchObject({
       canReply: false,
+      canReact: false,
       held: page.hold,
     });
     // Nobody in a chapter posts in the announcements, stopped or not.

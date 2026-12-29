@@ -36,7 +36,6 @@ export async function betweenChaptersHooks(chat: {
       ) : (
         children
       ),
-    useBlockSharedPerson: () => ({ isPending: false, mutate: vi.fn() }),
   };
 }
 

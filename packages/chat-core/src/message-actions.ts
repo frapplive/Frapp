@@ -208,24 +208,6 @@ export function canChangeMessagePin(
 }
 
 /**
- * Whether a channel takes in-thread (quote) replies from this viewer: exactly
- * when they may post there. A quote reply is a post (#3722), so `can_post`,
- * which the server derives from the same gate, decides; with no composer to
- * stage into, Reply would be an inert control. Before #3722 a read-only
- * channel refused every quote, its posters' included; `is_read_only` is still
- * accepted so callers need not change, and no longer read.
- *
- * `can_post` still unknown (`undefined`) reads as allowed; the server is the
- * enforcement.
- */
-export function channelAllowsReplies(channel: {
-  can_post?: boolean | null;
-  is_read_only?: boolean | null;
-}): boolean {
-  return channel.can_post !== false;
-}
-
-/**
  * Whether a row is marked edited: edited, and not since deleted.
  *
  * A soft delete leaves `edited_at` set (`ChatEditService.softDeleteMessage` clears
@@ -304,7 +286,7 @@ const NO_ACTIONS: MessageActions = {
 /** What the open channel and the viewer's permissions allow, beyond the row. */
 export interface MessageActionsContext {
   isMember: MemberLookup;
-  /** `channelAllowsReplies` for the open channel. */
+  /** The viewer may reply here: a quote reply is a post (#3722). */
   canReply: boolean;
   /** The channel's `can_post`: an edit authorizes as a post. */
   canPost: boolean;
@@ -374,7 +356,7 @@ export function canOpenMessageActions(
  * - **Confirmed, undeleted rows only.** A pending or failed row carries a
  *   client id the API has never seen, so any action on it would 404, and a
  *   deleted row already reads `[message deleted]`.
- * - **Reply** wherever the channel takes replies (`channelAllowsReplies`).
+ * - **Reply** wherever the viewer may post (`channelWriting`).
  * - **Edit** on your own plain-text message (`canEditMessage`), where you can
  *   still post.
  * - **Delete** on your own message, or anyone's with `channels:manage`,

@@ -105,7 +105,7 @@ export type MessageActionsInput = {
    * message edits as a channel post, a reply as a reply (#7667).
    */
   canPost: boolean | ((message: ChatMessage) => boolean);
-  /** `channelAllowsReplies` for the channel. */
+  /** The member may stage a quote reply here, which is a post. */
   canReply: boolean;
   /** `channels:manage`, or `can_remove` between chapters. */
   canManage: boolean;

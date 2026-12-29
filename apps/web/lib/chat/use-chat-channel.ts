@@ -34,7 +34,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   chatRecordKindForCommand,
   askChatHint,
-  type SentChatMessage,
   useFrappClient,
   chatRecordKindForCard,
   withChatRecordRefresh,
@@ -498,14 +497,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       ),
     [apiClient, supabase, queryClient],
   );
-  const askHint = useCallback(
-    (sentIn: string, sent: SentChatMessage) => {
-      // Frapp Intelligence reads nothing said between chapters.
-      if (isSharedChannel(queryClient, sentIn)) return;
-      void askChatHint(apiClient, sent);
-    },
-    [apiClient, queryClient],
-  );
 
   /*
     The pager keeps what both clients' hooks share around paging: where each
@@ -775,12 +766,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         clientMessageId: opts?.clientMessageId,
       });
       // A send confirmed live may have a hint for its sender (#6299).
-      if (result.sent) askHint(channelId, result.sent);
+      if (result.sent) void askChatHint(ctx, channelId, result.sent);
       // Clears only the text that was sent: anything typed while the POST
       // was out is the next message and stays in the composer (#4141).
       if (!keepDraft) await clearAfterSend(content);
     },
-    [askHint, cancelPendingSave, clearAfterSend, channelId, ctx],
+    [cancelPendingSave, clearAfterSend, channelId, ctx],
   );
 
   /**

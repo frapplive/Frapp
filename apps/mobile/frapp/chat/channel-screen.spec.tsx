@@ -17,6 +17,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 const state = vi.hoisted(() => ({
   /** What holds the composer (`useComposerHold`, #8299). */
   hold: null as ComposerHold | null,
+  isCouncil: false,
   /** The Important strip (`useImportantMessages`), #7871. */
   important: {
     total: 0,
@@ -510,6 +511,7 @@ vi.mock("@repo/hooks", async () => {
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
     useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
     useComposerHold: () => state.hold,
+    useIsCouncil: () => state.isCouncil,
     useImportantMessages: () => state.important,
     useAskThreads: () => ({ startThread }),
     // Asking Frapp here has its own spec (`ask/ask-in-channel.spec`).
@@ -1086,6 +1088,7 @@ describe("a channel on the phone", () => {
   beforeEach(() => {
     state.refreshedMentions = [];
     state.hold = null;
+    state.isCouncil = false;
     scheduled.line = null;
     state.important.total = 0;
     state.important.next = null;
@@ -6092,7 +6095,8 @@ describe("a channel on the phone", () => {
       expect(state.chat.react).toHaveBeenCalled();
     });
 
-    it("says why nobody can write while Frapp has stopped them", async () => {
+    it("says why the council can't write while Frapp has stopped them, and gives it back after", async () => {
+      state.isCouncil = true;
       state.hold = {
         kind: "stop",
         title: BETWEEN_WORDS.stopped,
@@ -6110,6 +6114,16 @@ describe("a channel on the phone", () => {
       expect(said).not.toContain(BETWEEN_WORDS.onlyCouncil);
       expect(fields()).toEqual([]);
       expect(chip().props.onPress).toBeUndefined();
+
+      act(() => tree!.unmount());
+      state.hold = null;
+      await drawBetween({
+        type: "COUNCIL_ANNOUNCEMENTS",
+        job: null,
+        can_post: false,
+      });
+      expect(fields()).toHaveLength(1);
+      expect(screenText(tree!)).not.toContain(BETWEEN_WORDS.onlyCouncil);
     });
 
     it("gives a job's channel its composer back the moment a stop ends", async () => {
