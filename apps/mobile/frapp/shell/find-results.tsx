@@ -220,7 +220,7 @@ export function FindResults({
         )}
         {find.waiting ? (
           <Text accessibilityLiveRegion="polite" style={styles.waiting}>
-            {SEARCH_WORDS.searching}
+            {find.waiting}
           </Text>
         ) : null}
         {find.lookedIn !== null ? (

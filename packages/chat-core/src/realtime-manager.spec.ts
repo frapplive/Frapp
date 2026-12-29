@@ -3155,6 +3155,49 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
     });
   });
 
+  describe("pause()", () => {
+    test("reads no thread while the phone's app is closed, however its channel fares, and all of them after", async () => {
+      chatRealtime.subscribe("c1");
+      chatRealtime.subscribe("c2");
+      const topic = (id: string) => channels.get(`chat:channel:${id}`)!;
+      topic("c1").trigger("SUBSCRIBED");
+      topic("c2").trigger("SUBSCRIBED");
+      inbox().trigger("SUBSCRIBED");
+      backfill.mockClear();
+
+      chatRealtime.pause();
+      topic("c1").trigger("CHANNEL_ERROR");
+      // Past the degrade window and a poll or two, and then the rejoin.
+      await vi.advanceTimersByTimeAsync(
+        POLL_DEGRADE_AFTER_MS + POLL_INTERVAL_MS * 2,
+      );
+      topic("c1").trigger("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(backfill).not.toHaveBeenCalled();
+
+      chatRealtime.resume();
+      expect(backfill.mock.calls.map(([id]) => id as string).sort()).toEqual([
+        "c1",
+        "c2",
+      ]);
+    });
+
+    test("ends on the way back offline too, so the network's return reads", async () => {
+      chatRealtime.subscribe("c1");
+      channels.get("chat:channel:c1")!.trigger("SUBSCRIBED");
+      backfill.mockClear();
+      chatRealtime.pause();
+      offline = true;
+      netListener!(false);
+      chatRealtime.resume();
+      offline = false;
+      netListener!(true);
+      await vi.advanceTimersByTimeAsync(0);
+      channels.get("chat:channel:c1")!.trigger("SUBSCRIBED");
+      expect(backfill).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("resume()", () => {
     test("reads every open thread since its cursor now, live or not, and reports a resync", () => {
       chatRealtime.subscribe("c1");

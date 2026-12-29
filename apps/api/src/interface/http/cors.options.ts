@@ -31,6 +31,8 @@ export const CORS_EXPOSED_HEADERS = [
   // spec/behavior/search.md: distinguish "no matches" from "we stopped looking".
   'X-Search-Timeout',
   'X-Search-Timeout-Sources',
+  // How long the app waits before it asks again on its own (`search-pace.ts`).
+  'Retry-After',
   REQUEST_ID_HEADER,
   SENTRY_TRACE_HEADER,
   BAGGAGE_HEADER,

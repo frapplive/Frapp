@@ -78,6 +78,8 @@ export * from "./chat-audit-log";
 export * from "./chat-backgrounds";
 // Catch me up (#3946): a channel's new messages or a thread, summarized.
 export * from "./chat-hints";
+// Shared by the API's search limit and the apps' own pace under it (#9399).
+export * from "./search-pace";
 export * from "./chat-message";
 export * from "./chat-message-flags";
 export * from "./chat-mute";

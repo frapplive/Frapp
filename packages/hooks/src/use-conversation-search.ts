@@ -3,7 +3,11 @@
 import { useMemo, useState } from "react";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { isDirectChannel, SIDE_PANE_WORDS } from "@repo/validation";
+import {
+  isDirectChannel,
+  SEARCH_WORDS,
+  SIDE_PANE_WORDS,
+} from "@repo/validation";
 import {
   SEARCH_DATE_PRESETS,
   searchDateBounds,
@@ -17,6 +21,7 @@ import {
   resolveAuthorLabel,
 } from "./display-names";
 import { matchWords } from "./lit-words";
+import { useSearchHeld } from "./search-pace";
 import { useChannels } from "./use-chat";
 import { useDebouncedValue } from "./use-debounced-value";
 import { useMemberDisplayNames } from "./use-members";
@@ -106,6 +111,7 @@ export function useConversationSearch({
   );
   const runnable = isSearchRunnable(debounced, filters);
   const search = useSearch(debounced, filters);
+  const held = useSearchHeld();
 
   const messages = useMemo<ChatMessage[]>(() => {
     const payload = search.data?.payload as { messages?: unknown } | undefined;
@@ -153,7 +159,9 @@ export function useConversationSearch({
   const shows = !runnable
     ? "hint"
     : pending
-      ? "searching"
+      ? held
+        ? "held"
+        : "searching"
       : search.isError
         ? "failed"
         : messages.length === 0
@@ -195,18 +203,20 @@ export function useConversationSearch({
           }
         : null,
     /** What stands under the filters. */
-    shows: shows as "hint" | "searching" | "failed" | "none" | "found",
-    /** The line for `hint`, `none` and over what was `found`. */
+    shows: shows as "hint" | "held" | "searching" | "failed" | "none" | "found",
+    /** The line for `hint`, `held`, `none` and over what was `found`. */
     line:
       shows === "hint"
         ? SIDE_PANE_WORDS.searchHint(SEARCH_MIN_QUERY_LENGTH)
-        : shows === "none"
-          ? timedOut
-            ? SIDE_PANE_WORDS.searchTimedOut
-            : SIDE_PANE_WORDS.noResults
-          : timedOut
-            ? SIDE_PANE_WORDS.searchPartial
-            : count,
+        : shows === "held"
+          ? SEARCH_WORDS.tooMany
+          : shows === "none"
+            ? timedOut
+              ? SIDE_PANE_WORDS.searchTimedOut
+              : SIDE_PANE_WORDS.noResults
+            : timedOut
+              ? SIDE_PANE_WORDS.searchPartial
+              : count,
     /** The search stopped before it had looked everywhere. */
     timedOut,
     /**

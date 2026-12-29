@@ -434,6 +434,8 @@ export function trackChatFeed(
   }
 }
 
+const neverClosed = () => false;
+
 /** The handlers `useChatActivityHandler` has bound, for {@link flushChatReadStamps}. */
 const boundHandlers = new Set<ChatActivityHandler>();
 
@@ -457,19 +459,26 @@ export function flushChatReadStamps(): void {
  * The returned function keeps its identity for the life of the component, so
  * a `configure` effect keyed on it doesn't re-run per render; the viewer and
  * the foreground check are read through refs at the time of each message.
+ *
+ * While `isClosed()` says the phone's app is closed, nothing is read for what
+ * the feed reports (`ChatRealtimeManager.pause`): the `resync` of the app's
+ * return reads it all at once. Web has no such state.
  */
 export function useChatActivityHandler(
   viewerId: string | null,
   isForeground: () => boolean,
+  isClosed: () => boolean = neverClosed,
 ): (activity: ChatActivity) => void {
   const queryClient = useQueryClient();
   const client = useFrappClient();
   const viewerRef = useRef(viewerId);
   const foregroundRef = useRef(isForeground);
+  const closedRef = useRef(isClosed);
   useEffect(() => {
     viewerRef.current = viewerId;
     foregroundRef.current = isForeground;
-  }, [viewerId, isForeground]);
+    closedRef.current = isClosed;
+  }, [viewerId, isForeground, isClosed]);
 
   const handlerRef = useRef<ChatActivityHandler | null>(null);
   useEffect(() => {
@@ -500,6 +509,8 @@ export function useChatActivityHandler(
   // and the manager reports its last drop as the shell unmounts.
   return useCallback((activity: ChatActivity) => {
     trackChatFeed(activity, viewerRef.current);
+    // A channel that is gone is said once, so it is never left for later.
+    if (closedRef.current() && activity.type !== "unavailable") return;
     handlerRef.current?.handle(activity);
   }, []);
 }

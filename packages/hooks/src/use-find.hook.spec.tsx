@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   },
   filesFailed: false,
   settled: true,
+  held: false,
   council: false,
 }));
 
@@ -40,6 +41,7 @@ vi.mock("./use-search", () => ({
   SEARCH_MIN_QUERY_LENGTH: 3,
   useSearch: () => state.search,
 }));
+vi.mock("./search-pace", () => ({ useSearchHeld: () => state.held }));
 vi.mock("./resources-view", () => ({
   useFindDocuments: (_query: string, enabled: boolean) => ({
     documents: undefined,
@@ -102,6 +104,7 @@ describe("useFind", () => {
     };
     state.filesFailed = false;
     state.settled = true;
+    state.held = false;
   });
 
   it("lists the channels before anything is typed, with mentions counted first", () => {
@@ -146,8 +149,22 @@ describe("useFind", () => {
   it("is still looking, never a miss, while the words are on their way", () => {
     state.settled = false;
     const find = typing("zzzz").current;
-    expect(find.waiting).toBe(true);
+    expect(find.waiting).toBe(SEARCH_WORDS.searching);
     expect(find.lookedIn).toBeNull();
+  });
+
+  it("says that it asks again after too many searches, over what was found too, and is no failure", () => {
+    state.held = true;
+    state.search.isFetching = true;
+    for (const words of ["zzzz", "banquet"]) {
+      const find = typing(words).current;
+      expect(find.waiting).toBe(SEARCH_WORDS.tooMany);
+      expect(find.failure).toBeNull();
+      expect(find.lookedIn).toBeNull();
+    }
+    state.search.isFetching = false;
+    state.search.data = { payload: {} };
+    expect(typing("zzzz").current.waiting).toBeNull();
   });
 
   it("says what failed, never a miss, and still says it beside what was found", () => {
@@ -183,7 +200,7 @@ describe("useFind", () => {
       });
       rerender();
       expect(result.current.failure).toMatchObject({ error, retrying: true });
-      expect(result.current.waiting).toBe(false);
+      expect(result.current.waiting).toBeNull();
       act(() => result.current.setTyped(`${words} x`));
       expect(result.current.failure).toBeNull();
       Object.assign(state.search, { isError: true, error, isFetching: false });
@@ -202,7 +219,7 @@ describe("useFind", () => {
     state.search.isFetching = true;
     const again = typing("zzzz").current;
     expect(again.failure?.retrying).toBe(true);
-    expect(again.waiting).toBe(false);
+    expect(again.waiting).toBeNull();
     state.search.isFetching = false;
     // Events were looked through to the end, so a miss there is a miss.
     act(() => missed.current.toggle("Events"));

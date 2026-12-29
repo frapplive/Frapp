@@ -554,6 +554,8 @@ class ChatRealtimeManager {
   private inboxRefused = false;
   /** The page is hidden: see `setViewerAway`. */
   private viewerAway = false;
+  /** The phone's app is closed: see `pause`. */
+  private paused = false;
   private inboxBackoffStep = 0;
   private inboxRetryTimer: ReturnType<typeof setTimeout> | null = null;
   /**
@@ -688,6 +690,7 @@ class ChatRealtimeManager {
     if (this.typingTickHandle) clearInterval(this.typingTickHandle);
     this.typingTickHandle = null;
     this.stopPolling();
+    this.paused = false;
     // Must reset here, not in stopPolling: a backfill that never settles would
     // otherwise leave the flag latched on this module singleton, and the next
     // configure() would come up with polling permanently short-circuited.
@@ -837,6 +840,17 @@ class ChatRealtimeManager {
   }
 
   /**
+   * The phone's app was closed. Channels stay joined for as long as the phone
+   * lets them, but no thread is read over REST until `resume()`, which reads
+   * each one anyway: a phone cuts a closed app off from the network without
+   * telling it, so those reads only failed, with nobody there. Web never calls
+   * this, because a hidden tab keeps its connection and its unread counts.
+   */
+  pause(): void {
+    this.paused = true;
+  }
+
+  /**
    * The app is back in front of the member: a mobile app returning from the
    * background, a web tab becoming visible (#3698).
    *
@@ -867,6 +881,7 @@ class ChatRealtimeManager {
    * network returns.
    */
   resume(): void {
+    this.paused = false;
     if (!this.ctx || this.offline) return;
     this.inboxEpoch += 1;
     const realtime = this.ctx.supabase.realtime;
@@ -2240,6 +2255,7 @@ class ChatRealtimeManager {
     channelId: string,
     options: { held?: boolean } = {},
   ): Promise<void> {
+    if (this.paused) return;
     if (options.held && this.holdsRows(channelId)) {
       await this.mergeHeldBackfill(channelId);
       return;

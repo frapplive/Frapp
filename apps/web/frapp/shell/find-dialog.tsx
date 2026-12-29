@@ -324,7 +324,7 @@ export function FindDialog({
                   role="status"
                   className="fr:m-0 fr:px-2.5 fr:py-6 fr:text-center fr:text-label fr:text-text-muted"
                 >
-                  {SEARCH_WORDS.searching}
+                  {find.waiting}
                 </p>
               ) : null}
               {find.lookedIn !== null ? (

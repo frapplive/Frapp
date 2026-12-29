@@ -29,6 +29,7 @@ import {
   withHomeHints,
   type SettingsLink,
 } from "./settings-pages";
+import { useSearchHeld } from "./search-pace";
 import { useChannelJump } from "./use-channel-jump";
 import { useDebouncedValue } from "./use-debounced-value";
 import {
@@ -126,6 +127,7 @@ export function useFind({
     access.kind !== "council" && can("members:view", access.permissions);
   const running = searches && longEnough;
   const search = useSearch(running ? query : "");
+  const searchHeld = useSearchHeld();
   /** The failure Try again was pressed on; asking again clears `search`'s. */
   const [retried, setRetried] = useState<{
     query: string;
@@ -213,6 +215,11 @@ export function useFind({
     !cutShort &&
     !failed &&
     (settling || (running && search.isFetching) || files.loading);
+  // Said over what was found too: more is still to come, and not in a moment.
+  const tooMany =
+    searchHeld &&
+    !failed &&
+    (settling || (running && search.isFetching && !search.data));
   const filesFailed = files.failed && looksFor("Documents");
 
   return {
@@ -241,7 +248,12 @@ export function useFind({
       ...found,
       rows: results.filter((result) => result.group === found.group),
     })),
-    waiting,
+    /** What it says while it looks; null once it has, or it found something. */
+    waiting: tooMany
+      ? SEARCH_WORDS.tooMany
+      : waiting
+        ? SEARCH_WORDS.searching
+        : null,
     /**
      * The search failed, or stopped before it had looked everywhere, whatever
      * was found meanwhile: a miss would say nobody is there when nobody
