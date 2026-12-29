@@ -94,8 +94,7 @@ The general rule: a workspace declares every package it imports. One that resolv
 
 A green pull request proves little here. The audit doesn't cover actions, and actions used only in deploys, schedules or manual runs never run on a pull request.
 
-- Read the upstream diff of a third-party action before merging, `Infisical/secrets-action` above all, because it handles secrets.
-- An `Infisical/secrets-action` bump also changes the commit SHA and version in `scripts/ci/__tests__/infisical-secrets-action.test.mjs`.
-- `actions/*` are pinned to a major tag, so their minor releases arrive with no pull request.
+- Read the upstream diff of an action before merging, `Infisical/secrets-action` and `actions/create-github-app-token` above all, because they handle secrets.
+- Every action is pinned to a commit, GitHub's own `actions/*` included, so nothing moves without a pull request. A bump changes the commit and the version comment on every line that uses the action.
 - Move a Node major by hand, with `.nvmrc`.
 - Move `electron-builder` by hand in `tools/desktop-release` and in the `dist` script of `apps/desktop/package.json`, in the same pull request.
