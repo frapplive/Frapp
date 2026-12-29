@@ -23,6 +23,7 @@ import {
   askSourceOpenTarget,
   type AskSource,
 } from "@repo/validation";
+import { MessageMention } from "@repo/ui/web/message-words";
 import { Source } from "@repo/ui/web/turn";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
@@ -172,6 +173,22 @@ export function CitationMarker({
         {() => number}
       </SourceOpener>
     </HoverWord>
+  );
+}
+
+/** A channel the answer names, opening at the message cited from it. */
+export function SourceMention({
+  source,
+  children,
+}: {
+  source: AskSource;
+  children: ReactNode;
+}) {
+  const opened = useContext(SourceOpened);
+  return (
+    <MessageMention href={askSourceHref(source) ?? undefined} onOpen={opened}>
+      {children}
+    </MessageMention>
   );
 }
 

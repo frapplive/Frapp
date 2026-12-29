@@ -890,7 +890,11 @@ export function createTenantHarness(
       }),
 
       order: jest.fn((column: string, opts?: { ascending?: boolean }) => {
-        orderBy.push({ column, ascending: opts?.ascending !== false });
+        orderBy.push({
+          // PostgREST orders by an embedded row's column as `embed(column)`.
+          column: column.replace(/^(\w+)\((\w+)\)$/, '$1.$2'),
+          ascending: opts?.ascending !== false,
+        });
         return builder;
       }),
       // A limit on an embed (`{ referencedTable }`) caps the embedded rows,

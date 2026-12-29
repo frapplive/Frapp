@@ -97,6 +97,8 @@ export interface ChatProvenance {
    * never in a model's input and is never cited.
    */
   authorConsented: boolean;
+  /** The names of the files posted with it. */
+  files?: readonly string[];
 }
 
 /** A structured-data read. Never embedded; injected as a tool result at answer time. */

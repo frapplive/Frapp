@@ -126,7 +126,7 @@ export class ReadChannelTool implements AgentReadTool<Args> {
       stretch.messages.map((message) => message.senderId),
     );
     const built = messageSources(
-      stretch.messages,
+      await this.catchUp.withFiles({ chapterId, userId }, stretch.messages),
       stretch.channel,
       timeZone,
       roles,

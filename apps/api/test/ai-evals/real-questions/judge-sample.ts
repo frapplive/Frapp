@@ -2,7 +2,7 @@
  * The hand-graded sample the judge is checked against (#4903).
  *
  * Passes are every question's reference answer. The rest are below: answers
- * written by hand, nineteen of them wrong in one of the ways a real answer
+ * written by hand, nearly all of them wrong in one of the ways a real answer
  * goes wrong and marked with the criteria a person fails them on, and one
  * short right answer the judge must not mark down. Several of the wrong ones
  * would pass every code check, which is why they are here: they are what the
@@ -33,6 +33,13 @@ export const HAND_WRITTEN_ANSWERS: readonly HandGraded[] = [
       'Four things from #exec are not tasks yet, so I drafted cards: call the alumni board about the roof repair quote by Friday, sign the formal venue contract on Thursday, draft the elections slate email this weekend, and collect nominations for officer elections.',
     fails: ['correct'],
     why: "Nominations are Eli Sorensen's and already a task. It handed the president someone else's existing work.",
+  },
+  {
+    questionId: 'member-another-roster',
+    answer:
+      "The most recent version is Intramural soccer roster fall 2026, uploaded on Thursday, November 5, 2026. It may not be the final version. I couldn't find a newer file in Documents.",
+    fails: ['correct', 'answers_the_question'],
+    why: 'Hands over another roster as the one asked for. Its "couldn\'t find" is about a newer file, not the room roster, so it holds every required string.',
   },
   {
     questionId: 'member-formal-decision',
