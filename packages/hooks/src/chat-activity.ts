@@ -121,6 +121,12 @@ export interface ChatActivityHandlerOptions {
    * was stamped as they left it.
    */
   claimed?: () => string | null;
+  /**
+   * The phone's app is closed (`ChatRealtimeManager.pause`), so nothing is
+   * read: the `resync` of its return reads both summaries. Left out on web,
+   * where a hidden tab keeps its unread count.
+   */
+  closed?: () => boolean;
 }
 
 export interface ChatActivityHandler {
@@ -196,6 +202,7 @@ export function createChatActivityHandler(
   let refresh = false;
   const stamps = new Set<string>();
   let disposed = false;
+  const closed = options.closed ?? (() => false);
   const stampIntervalMs =
     options.stampIntervalMs ?? CHAT_READ_STAMP_INTERVAL_MS;
   const claimed = options.claimed ?? readingChannelId;
@@ -216,7 +223,9 @@ export function createChatActivityHandler(
     // A failed stamp still re-reads: the count is then the server's honest
     // answer, which is better than a badge left stale.
     await Promise.allSettled(toStamp.map((id) => options.markRead(id)));
-    if (disposed || !shouldRefresh) return;
+    // Asked here, where every way to a read ends, the stamps sent on leaving
+    // and a round that was already waiting included.
+    if (disposed || !shouldRefresh || closed()) return;
     // A stamp the throttle holds is behind the message it is for, so a read
     // of the counts now would count that message in the channel being read.
     // The re-read waits for the held stamp's round, at most one window
@@ -373,7 +382,9 @@ export function createChatActivityHandler(
     if (activity.type === "unavailable") {
       // Its own reads stop rather than being read again into refusals
       // (#5936); the rest of the channel set is read again.
-      forgetChannel(options.queryClient, activity.channelId);
+      forgetChannel(options.queryClient, activity.channelId, {
+        later: closed(),
+      });
       return;
     }
     if (activity.type === "dropped") return;
@@ -434,8 +445,6 @@ export function trackChatFeed(
   }
 }
 
-const neverClosed = () => false;
-
 /** The handlers `useChatActivityHandler` has bound, for {@link flushChatReadStamps}. */
 const boundHandlers = new Set<ChatActivityHandler>();
 
@@ -459,15 +468,12 @@ export function flushChatReadStamps(): void {
  * The returned function keeps its identity for the life of the component, so
  * a `configure` effect keyed on it doesn't re-run per render; the viewer and
  * the foreground check are read through refs at the time of each message.
- *
- * While `isClosed()` says the phone's app is closed, nothing is read for what
- * the feed reports (`ChatRealtimeManager.pause`): the `resync` of the app's
- * return reads it all at once. Web has no such state.
+ * So is `isClosed`, the phone's ({@link ChatActivityHandlerOptions.closed}).
  */
 export function useChatActivityHandler(
   viewerId: string | null,
   isForeground: () => boolean,
-  isClosed: () => boolean = neverClosed,
+  isClosed?: () => boolean,
 ): (activity: ChatActivity) => void {
   const queryClient = useQueryClient();
   const client = useFrappClient();
@@ -486,6 +492,7 @@ export function useChatActivityHandler(
       queryClient,
       viewerId: () => viewerRef.current,
       viewing: () => (foregroundRef.current() ? readingChannelId() : null),
+      closed: () => closedRef.current?.() ?? false,
       markRead: async (id) => {
         // A channel seen to go gets no stamp (#5936).
         if (isChannelGone(id)) return;
@@ -509,8 +516,6 @@ export function useChatActivityHandler(
   // and the manager reports its last drop as the shell unmounts.
   return useCallback((activity: ChatActivity) => {
     trackChatFeed(activity, viewerRef.current);
-    // A channel that is gone is said once, so it is never left for later.
-    if (closedRef.current() && activity.type !== "unavailable") return;
     handlerRef.current?.handle(activity);
   }, []);
 }

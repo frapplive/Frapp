@@ -167,6 +167,20 @@ describe("useFind", () => {
     expect(typing("zzzz").current.waiting).toBeNull();
   });
 
+  it("asks the server nothing for channels and settings, so neither waits on it", () => {
+    state.held = true;
+    state.search.isFetching = true;
+    const find = typing("zzzz");
+    for (const kind of ["Channels", "Settings"] as const) {
+      act(() => find.current.toggle(kind));
+      expect(find.current.waiting).toBeNull();
+      expect(find.current.lookedIn).toBe(`Looked in ${kind.toLowerCase()}`);
+    }
+    act(() => find.current.toggle("Messages"));
+    expect(find.current.waiting).toBe(SEARCH_WORDS.tooMany);
+    expect(find.current.lookedIn).toBeNull();
+  });
+
   it("says what failed, never a miss, and still says it beside what was found", () => {
     state.search.isError = true;
     state.search.error = new Error("no");

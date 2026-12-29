@@ -2703,6 +2703,71 @@ describe("ChatRealtimeManager — an edit or delete made while the client was aw
     expect(newestPageReads()).toHaveLength(0);
   });
 
+  describe("a live row after a gap nobody read", () => {
+    /** Answers as the API does: what is after the cursor, or the newest page. */
+    const answers = async (_id: string, query: { since?: string }) => {
+      const newer = server.findIndex(({ id }) => id === query.since);
+      return newer === -1 ? server : server.slice(0, newer);
+    };
+    const live = (n: number) =>
+      channel().emitPostgresChange({ eventType: "INSERT", new: at(n) });
+    const drop = async (missed: number) => {
+      channel().trigger("CHANNEL_ERROR");
+      server = [at(missed), ...server];
+      await vi.advanceTimersByTimeAsync(1_000);
+      channel().trigger("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(0);
+    };
+
+    test.each([true, false])(
+      "hides nothing sent while the phone's app was closed (socket up on its return: %s)",
+      async (up) => {
+        await liveHoldingThree();
+        backfill.mockImplementation(answers);
+        chatRealtime.pause();
+        await drop(4);
+        server = [at(5), ...server];
+        live(5);
+        expect(cache().byId.m4).toBeUndefined();
+
+        (supabase as unknown as { realtime: unknown }).realtime = {
+          isConnected: () => up,
+          connect: vi.fn(),
+        };
+        if (!up) channel().trigger("CHANNEL_ERROR");
+        chatRealtime.resume();
+        await vi.advanceTimersByTimeAsync(0);
+        if (!up) channel().trigger("SUBSCRIBED");
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(Object.keys(cache().byId).sort()).toEqual([
+          "m1",
+          "m2",
+          "m3",
+          "m4",
+          "m5",
+        ]);
+        // Read, so live rows move the cursor again.
+        live(6);
+        expect(kv.get("chat:lastSeen:c1")).toBe("m6");
+      },
+    );
+
+    test("doesn't hide it for good when the rejoin's read failed", async () => {
+      await liveHoldingThree();
+      backfill.mockRejectedValue(new Error("offline"));
+      await drop(4);
+      server = [at(5), ...server];
+      live(5);
+      expect(kv.get("chat:lastSeen:c1")).toBe("m3");
+
+      backfill.mockImplementation(answers);
+      await drop(6);
+      expect(cache().byId.m4).toBeDefined();
+      expect(kv.get("chat:lastSeen:c1")).toBe("m6");
+    });
+  });
+
   test("a failed read leaves the thread as it was", async () => {
     await liveHoldingThree();
     const before = cache();

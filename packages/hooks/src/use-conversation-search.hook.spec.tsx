@@ -109,7 +109,8 @@ describe("what stands under the filters", () => {
     expect([current.shows, current.line, current.counted]).toEqual([
       "held",
       SEARCH_WORDS.tooMany,
-      "",
+      // Told to a screen reader too, which nothing else would.
+      SEARCH_WORDS.tooMany,
     ]);
     search.answer = answered([message("m1", "c1", "u2")]);
     expect(typed().current.shows).toBe("found");

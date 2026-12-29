@@ -166,6 +166,11 @@ export function FindResults({
           </View>
         ) : null}
         {/* Over what was found, so a long list can't hide it. */}
+        {find.waiting ? (
+          <Text accessibilityLiveRegion="polite" style={styles.waiting}>
+            {find.waiting}
+          </Text>
+        ) : null}
         {find.failure ? (
           <ErrorCard
             title={SEARCH_WORDS.failed}
@@ -218,11 +223,6 @@ export function FindResults({
             </View>
           ),
         )}
-        {find.waiting ? (
-          <Text accessibilityLiveRegion="polite" style={styles.waiting}>
-            {find.waiting}
-          </Text>
-        ) : null}
         {find.lookedIn !== null ? (
           <NothingFound
             query={find.letters}

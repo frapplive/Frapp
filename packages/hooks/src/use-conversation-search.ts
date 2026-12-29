@@ -220,11 +220,17 @@ export function useConversationSearch({
     /** The search stopped before it had looked everywhere. */
     timedOut,
     /**
-     * The count for a screen reader, only for a search that finished: "0
-     * messages" over a search that failed or stopped early would say nothing
-     * was found when nobody finished looking (`spec/behavior/search.md`).
+     * What a screen reader is told: that it waits, or the count, only for a
+     * search that finished: "0 messages" over a search that failed or stopped
+     * early would say nothing was found when nobody finished looking
+     * (`spec/behavior/search.md`).
      */
-    counted: (shows === "none" || shows === "found") && !timedOut ? count : "",
+    counted:
+      shows === "held"
+        ? SEARCH_WORDS.tooMany
+        : (shows === "none" || shows === "found") && !timedOut
+          ? count
+          : "",
     error: search.error,
     retrying: search.isFetching,
     retry: () => void search.refetch(),

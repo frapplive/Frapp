@@ -44,6 +44,10 @@ import {
 } from "./thread-reads";
 import { useFrappClient } from "./use-frapp-client";
 
+const onStatus = (onChange: () => void) =>
+  chatRealtime.subscribeStatus(onChange);
+const isClosed = () => chatRealtime.isPaused();
+
 /**
  * One open message thread (#3785): its parent, its replies, the viewer's
  * follow, who is typing in it, and the writes.
@@ -84,6 +88,9 @@ export function useMessageThread(
 
   const [connection, setConnection] = useState<ConnectionStatus>("live");
   useEffect(() => chatRealtime.subscribeStatus(setConnection), []);
+  // The phone's app is closed: what the thread missed, and what it says was
+  // read, waits for the member to be back.
+  const closed = useSyncExternalStore(onStatus, isClosed, isClosed);
 
   const meta = useQuery(threadParentRead(api, channelId, rootId, supabase));
 
@@ -119,17 +126,17 @@ export function useMessageThread(
   );
 
   // A gap ended: read everything after the newest held reply.
-  const previousConnection = useRef(connection);
+  const gap = useRef(false);
   useEffect(() => {
-    const before = previousConnection.current;
-    previousConnection.current = connection;
-    if (connection === "live" && before !== "live") {
+    if (connection !== "live") gap.current = true;
+    else if (gap.current && !closed) {
+      gap.current = false;
       void queryClient.invalidateQueries({ queryKey: repliesKey, exact: true });
       // And the parent, whose read the panel draws while the timeline
       // doesn't hold it: its edits and reactions in the gap missed it.
       void queryClient.invalidateQueries({ queryKey: metaKey, exact: true });
     }
-  }, [connection, queryClient, repliesKey, metaKey]);
+  }, [connection, closed, queryClient, repliesKey, metaKey]);
 
   // Who is typing in this thread, re-read on each status ping like the
   // channel's line; the manager hands back the same array while unchanged.
@@ -153,8 +160,11 @@ export function useMessageThread(
     .reverse()
     .find((m) => m._status === "confirmed")?.id;
   const metaLoaded = !!meta.data;
+  const readThrough = useRef("");
   useEffect(() => {
-    if (!metaLoaded) return;
+    const through = `${channelId}/${rootId}/${newestId ?? ""}`;
+    if (!metaLoaded || closed || readThrough.current === through) return;
+    readThrough.current = through;
     void markThreadRead(api, channelId, rootId)
       // The thread card's "2 new" re-reads once the server has the cursor.
       .then(() =>
@@ -167,7 +177,7 @@ export function useMessageThread(
         ]),
       )
       .catch(() => undefined);
-  }, [api, queryClient, channelId, rootId, metaLoaded, newestId]);
+  }, [api, queryClient, channelId, rootId, metaLoaded, newestId, closed]);
 
   // The parent with its reactions and votes folded in, as a cache row is.
   const root = useMemo<ChatMessage | null>(() => {

@@ -272,6 +272,14 @@ export function FindDialog({
                 </OptionGroup>
               ) : null}
               {/* Over what was found, so a long list can't hide it. */}
+              {find.waiting ? (
+                <p
+                  role="status"
+                  className="fr:m-0 fr:px-2.5 fr:py-6 fr:text-center fr:text-label fr:text-text-muted"
+                >
+                  {find.waiting}
+                </p>
+              ) : null}
               {find.failure ? (
                 <div className="fr:m-2">
                   <ErrorCard
@@ -319,14 +327,6 @@ export function FindDialog({
                   </OptionGroup>
                 ),
               )}
-              {find.waiting ? (
-                <p
-                  role="status"
-                  className="fr:m-0 fr:px-2.5 fr:py-6 fr:text-center fr:text-label fr:text-text-muted"
-                >
-                  {find.waiting}
-                </p>
-              ) : null}
               {find.lookedIn !== null ? (
                 <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8 fr:text-center">
                   <p className="fr:m-0 fr:text-body fr:font-semibold">

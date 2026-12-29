@@ -205,19 +205,23 @@ export function useFind({
     );
   const retrying =
     search.isFetching && !search.data && retried?.query === query;
-  const failed =
-    answered &&
-    (search.isError || retrying) &&
-    Object.values(SOURCE_GROUPS).some((group) => looksFor(group));
+  /** Any kind looked for is the server's to find; the rest are found here. */
+  const asksServer = Object.values(SOURCE_GROUPS).some((group) =>
+    looksFor(group),
+  );
+  const failed = answered && (search.isError || retrying) && asksServer;
   // The card for either stays while its Try again runs, dimmed in place.
   const waiting =
     none &&
     !cutShort &&
     !failed &&
-    (settling || (running && search.isFetching) || files.loading);
+    (settling ||
+      (running && search.isFetching && asksServer) ||
+      (files.loading && looksFor("Documents")));
   // Said over what was found too: more is still to come, and not in a moment.
   const tooMany =
     searchHeld &&
+    asksServer &&
     !failed &&
     (settling || (running && search.isFetching && !search.data));
   const filesFailed = files.failed && looksFor("Documents");
