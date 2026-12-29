@@ -199,6 +199,7 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | --- | --- | --- |
 | `DEPLOYED_GIT_COMMIT`, and its old name `RENDER_GIT_COMMIT` until [#7312](https://github.com/frapplive/Frapp/issues/7312) | The deploy | The commit `/health` reports and Sentry's release |
 | `K_SERVICE` | Cloud Run | Knowing it runs on Cloud Run |
+| `OFFICE_CONVERTER_URL` | The deploy (`scripts/ci/deploy-office-converter.mjs`) | Where the Office converter answers. Unset, Word, Excel and PowerPoint files have no preview. To try them locally, run the image in `services/office-converter` and put its address in `apps/api/.env.local` |
 
 ### apps/web (Next.js — Vercel)
 

@@ -230,6 +230,26 @@ export const PHOTOS_BUCKET = 'photos';
 export const DOCUMENTS_BUCKET = 'documents';
 
 /**
+ * Where the PDF copy of a Word, Excel or PowerPoint document is kept once
+ * someone has opened it (#3889), in a folder beside the file. No Documents
+ * confirm can claim it: a minted path is that folder plus one segment. The
+ * copy needs no record of its own, because a file's bytes never change at its
+ * path: a new version, from a member or from Drive, is stored at a new one.
+ */
+export function documentPreviewPath(storagePath: string): string {
+  return `${posix.dirname(storagePath)}/preview/${posix.basename(storagePath)}.pdf`;
+}
+
+/**
+ * Everything stored for one document's file: what to delete with it. The copy
+ * is named whether or not there is one, since removing a missing object is no
+ * error.
+ */
+export function documentObjectPaths(storagePath: string): string[] {
+  return [storagePath, documentPreviewPath(storagePath)];
+}
+
+/**
  * Where a meeting's uploaded minutes are stored (#6313, no trailing slash):
  * `{prefix}/{upload id}/{file}`. One function for the upload, its check, and
  * the deletes when the file is replaced or removed or its minutes deleted.

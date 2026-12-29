@@ -154,6 +154,20 @@ describe("pinnedSecrets", () => {
   });
 });
 
+describe("the Office converter's address", () => {
+  const envOf = (converterUrl, secrets = []) =>
+    buildService({ runtimeAccount: "r", image: "i", revision: "v", sha: SHA, minInstances: 0, maxInstances: 1, secrets, traffic: [], converterUrl })
+      .template.containers[0].env.filter(({ name }) => name === "OFFICE_CONVERTER_URL");
+
+  it("reaches the API when there is a converter, whatever Infisical holds under that name", () => {
+    const url = "https://frapp-office-abc.a.run.app";
+    assert.deepEqual(envOf(url, [{ id: "OFFICE_CONVERTER_URL", version: "1" }]), [{ name: "OFFICE_CONVERTER_URL", value: url }]);
+  });
+  it("is left out when there is none", () => {
+    assert.deepEqual(envOf(null), []);
+  });
+});
+
 describe("what the API never gets", () => {
   it("leaves the offsite backup's bucket and token out of the API", async () => {
     const { fetchImpl } = fakeGoogle({

@@ -76,6 +76,7 @@ import { FIRST_FILES_PAGE } from '../../infrastructure/supabase/first-screen-ear
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import {
   DOCUMENTS_BUCKET,
+  documentObjectPaths,
   isObjectKeySegment,
   storedFilename,
 } from '#domain/constants/storage';
@@ -619,7 +620,7 @@ export class ChapterDocumentService {
    * The document, when the member sees it. One they can't is a 404, as one
    * never there is, so a hidden file's existence doesn't leak.
    */
-  private async visibleDocument(
+  async visibleDocument(
     id: string,
     chapterId: string,
     userId: string,
@@ -1816,7 +1817,7 @@ export class ChapterDocumentService {
       );
     }
     await this.storageProvider
-      .deleteFile(DOCUMENTS_BUCKET, document.storage_path)
+      .deleteFiles(DOCUMENTS_BUCKET, documentObjectPaths(document.storage_path))
       .catch((error: unknown) =>
         this.logger.warn(
           `Could not remove a replaced document's old file: ${toReportableError(error).message}`,
@@ -1971,9 +1972,9 @@ export class ChapterDocumentService {
     // documents exists (#1428).
     await this.documentRepo.delete(id, chapterId);
     try {
-      await this.storageProvider.deleteFile(
+      await this.storageProvider.deleteFiles(
         DOCUMENTS_BUCKET,
-        document.storage_path,
+        documentObjectPaths(document.storage_path),
       );
     } catch (error) {
       // Reported, not only logged: the row is gone, so nothing in the app

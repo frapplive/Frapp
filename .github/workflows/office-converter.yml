@@ -1,0 +1,50 @@
+name: Office converter
+
+# Builds the Office converter (services/office-converter, #3889) and converts
+# its sample files with no network, on a pull request that changes it. The
+# production deploy runs the same check before it uses a new build
+# (scripts/ci/deploy-office-converter.mjs), so this only says it sooner. Not a
+# required check.
+
+on:
+  pull_request:
+    paths:
+      - "services/office-converter/**"
+      - ".github/workflows/office-converter.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: office-converter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # About four minutes, most of it installing LibreOffice.
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # As _deploy.yml's: Docker Hub refuses shared runners at times (#8127),
+      # and the daemon falls back to it when the mirror has no copy.
+      - name: Pull through mirror.gcr.io first
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp)"
+          { sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}'; } | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > "$tmp"
+          sudo install -m 0644 "$tmp" /etc/docker/daemon.json
+          sudo systemctl restart docker
+
+      - name: Build it
+        run: docker build --tag office-converter services/office-converter
+
+      - name: Convert the sample files
+        run: |
+          docker run --rm --network none --memory 1g --cpus 1 \
+            --volume "$PWD/services/office-converter:/check:ro" \
+            office-converter python3 /check/check.py

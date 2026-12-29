@@ -25,6 +25,7 @@ import {
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../application/services/chapter-document-type.service';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
+import { DocumentPreviewService } from '../../application/services/document-preview.service';
 import { ChatCardService } from '../../application/services/chat-card.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -61,6 +62,7 @@ import {
   DocumentsAnyDto,
   ChapterDocumentDto,
   OpenedDocumentDto,
+  DocumentPreviewDto,
   DocumentFolderDto,
   DocumentsSummaryDto,
   CreateDocumentTypeDto,
@@ -95,6 +97,7 @@ export class ChapterDocumentController {
     private readonly chapterDocumentService: ChapterDocumentService,
     private readonly chapterDocumentTypeService: ChapterDocumentTypeService,
     private readonly documentChannels: DocumentChannelService,
+    private readonly documentPreviews: DocumentPreviewService,
     private readonly chatCards: ChatCardService,
   ) {}
 
@@ -606,6 +609,19 @@ export class ChapterDocumentController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<OpenedDocumentDto> {
     return this.chapterDocumentService.findById(id, chapterId, userId);
+  }
+
+  @Get(':id/preview')
+  @ApiOperation({
+    summary: 'Get a Word, Excel or PowerPoint file as a PDF to show in place',
+  })
+  @ApiOkResponse({ type: DocumentPreviewDto })
+  async getPreview(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DocumentPreviewDto> {
+    return this.documentPreviews.open(id, chapterId, userId);
   }
 
   /**

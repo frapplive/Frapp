@@ -24177,6 +24177,52 @@
         ]
       }
     },
+    "/v1/documents/{id}/preview": {
+      "get": {
+        "operationId": "ChapterDocumentController_getPreview_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPreviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a Word, Excel or PowerPoint file as a PDF to show in place",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
     "/v1/documents/{id}/send": {
       "post": {
         "operationId": "ChapterDocumentController_send_v1",
@@ -56819,6 +56865,29 @@
           "event_id",
           "downloadUrl",
           "forcedDownloadUrl"
+        ]
+      },
+      "DocumentPreviewDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "converting",
+              "none"
+            ],
+            "description": "`ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview."
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed link to the PDF copy; null unless `ready`"
+          }
+        },
+        "required": [
+          "state",
+          "url"
         ]
       },
       "SendDocumentDto": {

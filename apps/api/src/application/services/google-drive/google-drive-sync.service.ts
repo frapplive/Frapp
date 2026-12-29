@@ -36,7 +36,10 @@ import type {
 import type { ChapterDriveConnection } from '#domain/entities/chapter-drive-connection.entity';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { listNoWiderThan } from '#domain/utils/document-access';
-import { DOCUMENTS_BUCKET } from '#domain/constants/storage';
+import {
+  DOCUMENTS_BUCKET,
+  documentObjectPaths,
+} from '#domain/constants/storage';
 import { chapterUploadKey } from '../chapter-upload';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
 import { withoutPhotoMetadata } from '#domain/utils/image-metadata';
@@ -636,7 +639,10 @@ export class GoogleDriveSyncService {
       // has none (#5949).
       if (previous.storage_path !== null) {
         await this.storage
-          .deleteFile(DOCUMENTS_BUCKET, previous.storage_path)
+          .deleteFiles(
+            DOCUMENTS_BUCKET,
+            documentObjectPaths(previous.storage_path),
+          )
           .catch((error: unknown) =>
             this.logger.warn(
               `Could not remove a replaced Drive copy's old file: ${toReportableError(error).message}`,
@@ -693,7 +699,9 @@ export class GoogleDriveSyncService {
       .deleteFiles(
         DOCUMENTS_BUCKET,
         copies.flatMap((copy) =>
-          copy.storage_path !== null ? [copy.storage_path] : [],
+          copy.storage_path !== null
+            ? documentObjectPaths(copy.storage_path)
+            : [],
         ),
       )
       .catch((error: unknown) =>

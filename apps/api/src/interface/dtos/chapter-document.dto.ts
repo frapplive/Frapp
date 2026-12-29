@@ -722,6 +722,22 @@ export class OpenedDocumentDto extends ChapterDocumentDto {
   forcedDownloadUrl: string | null;
 }
 
+/** What a viewer draws for a Word, Excel or PowerPoint file (#3889). */
+export class DocumentPreviewDto {
+  @ApiProperty({
+    enum: ['ready', 'converting', 'none'],
+    description:
+      '`ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview.',
+  })
+  state: 'ready' | 'converting' | 'none';
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Signed link to the PDF copy; null unless `ready`',
+  })
+  url: string | null;
+}
+
 /** A folder as the folder list and pin routes return it (#3934). */
 export class DocumentFolderDto {
   @ApiProperty() id: string;
