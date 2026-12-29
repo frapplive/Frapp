@@ -6,6 +6,7 @@ import { FOCUS_CLASS } from "../focus/focus.web";
 import { webLook } from "../look/web";
 import { PictureMark } from "../picture-mark/picture-mark.web";
 import { PlayMark } from "../play-mark/play-mark.web";
+import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { MessageFilesLook } from "./message-files.look";
 import {
@@ -137,38 +138,63 @@ export function MessageGif({
   );
 }
 
-/** A file: its name and size. A press downloads it. */
+/**
+ * A file: its name and size. A press opens it (`onOpen`), or downloads it
+ * from `href`.
+ */
 export function MessageFile({
   name,
   size,
   own = false,
   marks,
   href,
-}: MessageFileProps & OwnSide & { marks?: Marks; href?: string }) {
+  onOpen,
+}: MessageFileProps &
+  OwnSide & { marks?: Marks; href?: string; onOpen?: () => void }) {
   const side = sideOf(own);
   if (!name) {
     return (
       <div className={uiClass("file", { side }, "fr:max-w-pane-narrow")} />
     );
   }
-  return (
-    <a
-      {...marks}
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      download={name}
-      className={uiClass(
-        "file",
-        { side, hover: "fill", press: "fill" },
-        `fr:max-w-pane-narrow fr:no-underline ${FOCUS_CLASS}`,
-      )}
-    >
+  const className = uiClass(
+    "file",
+    { side, hover: "fill", press: "fill" },
+    `fr:max-w-pane-narrow fr:cursor-pointer fr:text-left fr:no-underline ${FOCUS_CLASS}`,
+  );
+  const says = (
+    <>
       <Symbol name="attachment" size="small" className="fr:text-text-muted" />
       <span className={uiClass("name", {}, "fr:flex-1 fr:truncate")}>
         {name}
       </span>
       {size ? <span className={uiClass("size")}>{size}</span> : null}
+    </>
+  );
+  if (onOpen) {
+    return (
+      <button
+        {...pressAttributes("Open file")}
+        {...marks}
+        type="button"
+        onClick={onOpen}
+        className={className}
+      >
+        {says}
+      </button>
+    );
+  }
+  return (
+    <a
+      {...pressAttributes("Download file")}
+      {...marks}
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      download={name}
+      className={className}
+    >
+      {says}
     </a>
   );
 }

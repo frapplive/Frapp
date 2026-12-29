@@ -7,6 +7,7 @@ import { forwardedAttachmentLabel } from "@repo/chat-core/forwarded";
 import { type AttachmentPhoto, type ChatMessage } from "@repo/chat-core/types";
 import { formatBytes } from "@repo/formatting";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
+import { isPdfAttachment } from "@repo/hooks/preview-kind";
 import { MESSAGE_WORDS, isDecodableThumbhash } from "@repo/validation";
 import {
   attachmentMatchKey,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/chat/local-photos";
 import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
+import { MAX_VIEWER_BYTES } from "@/lib/pdf-viewer/read-file";
 import { PhotoImage, type PhotoSource } from "@repo/ui/phone/photo-image";
 import {
   FilesFailed,
@@ -25,6 +27,9 @@ import {
   MessagePhotos,
 } from "@repo/ui/phone/message-files";
 import { errorToast } from "@repo/ui/phone/toast";
+import { canDrawPdf } from "../resources/pdf-file";
+import { chatFilePath } from "../shell/places";
+import { openLinkedPath } from "./open-link";
 
 /**
  * A message's photos and files on the phone (#7570), the twin of web's
@@ -41,8 +46,8 @@ import { errorToast } from "@repo/ui/phone/toast";
  * what was just uploaded.
  *
  * A photo opens the photo viewer (`./photo-viewer`, which the row hosts); a
- * file opens its signed link, which downloads it. Each one passes the row's
- * press and hold on, so a photo-only message still opens its sheet.
+ * file opens as `openChatFile` says. Each one passes the row's press and hold
+ * on, so a photo-only message still opens its sheet.
  */
 export function MessageAttachments({
   message,
@@ -158,7 +163,7 @@ export function MessageAttachments({
           own={own}
           name={file.filename}
           size={file.byte_size ? formatBytes(file.byte_size) : null}
-          onOpen={() => openChatFile(file.download_url)}
+          onOpen={() => openChatFile(file, message.channel_id)}
           onLongPress={onHoldFile && (() => onHoldFile(file.id))}
         />
       ))}
@@ -169,20 +174,32 @@ export function MessageAttachments({
 let opening = false;
 
 /**
- * Opens a message's file through its signed link, which downloads it, in
- * the in-app browser today's phone chat uses for the same link. One at a
- * time: iOS refuses a second presentation while one shows. One that won't
- * open says so, as the new tree's other links do.
+ * Opens a message's file. A PDF opens in Frapp's own viewer
+ * (`./chat-file-screen`) where this build can draw it. Any other file opens
+ * its signed link in the in-app browser, which downloads it. One at a time:
+ * iOS refuses a second presentation while one shows. One that won't open says
+ * so, as the new tree's other links do.
  */
-export function openChatFile(url: string) {
+export function openChatFile(file: MessageAttachment, channelId: string) {
   if (opening) return;
+  if (viewerDrawsPdf(file)) {
+    openLinkedPath(
+      chatFilePath({ channelId, messageId: file.message_id, fileId: file.id }),
+    );
+    return;
+  }
   opening = true;
-  void WebBrowser.openBrowserAsync(url)
+  void WebBrowser.openBrowserAsync(file.download_url)
     .catch(() => errorToast({ line: MESSAGE_WORDS.fileOpenFailed }))
     .finally(() => {
       opening = false;
     });
 }
+
+const viewerDrawsPdf = (file: MessageAttachment) =>
+  isPdfAttachment(file) &&
+  (file.byte_size ?? 0) <= MAX_VIEWER_BYTES &&
+  canDrawPdf();
 
 /** What a message's files say in its row's label, before and after the read. */
 export function spokenFiles(

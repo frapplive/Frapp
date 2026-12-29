@@ -150,6 +150,17 @@ describe.each(Object.entries(messageFileStates))("%s", (_, state) => {
     phone.findByType(Pressable).props.onPress();
     expect(onOpen).toHaveBeenCalledOnce();
   });
+
+  it("is a button on web too where a press opens it in Frapp", () => {
+    const onOpen = vi.fn();
+    const web = draw(webParts.MessageFile, { ...state, onOpen });
+    alike(web, draw(phoneParts.MessageFile, { ...state, onOpen }));
+    expect(web.findAllByType("a")).toHaveLength(0);
+    const buttons = web.findAllByType("button");
+    expect(buttons).toHaveLength(state.name ? 1 : 0);
+    buttons[0]?.props.onClick();
+    expect(onOpen).toHaveBeenCalledTimes(buttons.length);
+  });
 });
 
 describe.each([false, true])(

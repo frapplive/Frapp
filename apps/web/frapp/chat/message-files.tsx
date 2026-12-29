@@ -5,6 +5,7 @@ import { isPlayableVideo, isViewableImage } from "@repo/chat-core/attachments";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatBytes, formatTimer } from "@repo/formatting";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
+import { isPdfAttachment } from "@repo/hooks/preview-kind";
 import {
   FilesFailed,
   MessageFile,
@@ -12,6 +13,7 @@ import {
   MessagePhoto,
   MessagePhotos,
 } from "@repo/ui/web/message-files";
+import { MessageFileViewer } from "./file-viewer";
 import {
   FILE_ROW_ATTRIBUTE,
   PHOTO_TILE_ATTRIBUTE,
@@ -28,6 +30,7 @@ import {
  *
  * A photo opens large in the viewer (R15Messages), with Download and a "..."
  * holding Reply and Go to message (#8280); a video opens there too and plays.
+ * A PDF opens large to read (`./file-viewer`), and any other file downloads.
  */
 const isMedia = (file: MessageAttachment) =>
   isViewableImage(file.content_type) || isPlayableVideo(file.content_type);
@@ -59,6 +62,7 @@ export function MessageAttachments({
   );
   const [openId, setOpenId] = useState<string | null>(null);
   const close = useCallback(() => setOpenId(null), []);
+  const [readingId, setReadingId] = useState<string | null>(null);
   if (!confirmed || query.isPending) {
     return (
       <MessageFiles sending={message._status === "pending"}>
@@ -116,11 +120,18 @@ export function MessageAttachments({
           key={file.id}
           marks={{ [FILE_ROW_ATTRIBUTE]: file.id }}
           own={own}
-          href={file.download_url}
+          {...(isPdfAttachment(file)
+            ? { onOpen: () => setReadingId(file.id) }
+            : { href: file.download_url })}
           name={file.filename}
           size={file.byte_size ? formatBytes(file.byte_size) : null}
         />
       ))}
+      <MessageFileViewer
+        file={files.find(({ id }) => id === readingId) ?? null}
+        channelId={message.channel_id}
+        onClose={() => setReadingId(null)}
+      />
     </MessageFiles>
   );
 }

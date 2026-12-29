@@ -50,7 +50,7 @@ export function useRowFiles({ message, quiet }: RowParts): RowFilesState {
       ...fileActions(shown ?? [], (file) =>
         isViewableImage(file.content_type)
           ? view(file.id)
-          : openChatFile(file.download_url),
+          : openChatFile(file, message.channel_id),
       ),
       ...(gif && gifControl ? [gifAction(gifControl)] : []),
     ],
