@@ -112,8 +112,8 @@ const PURCHASE_PATH = new RegExp(
     // digit nor a symbol and passed the first version of this guard.
     String.raw`\$|€|£|\b(?:usd|dollars?|cents?|price\w*|pricing|cost\w*|free trial|trial period)\b`,
     String.raw`\d+\s*(?:\/|per|a|an)?\s*(?:month|year|mo|yr)\b`,
-    // The VENUE is the breach, not just the transaction: the store answers say
-    // subscriptions are "not offered, LINKED OR MENTIONED in the app".
+    // The VENUE too, not just the transaction: a refusal that says where to
+    // pay is a way to pay, and the store answers say the app shows none.
     String.raw`\b(?:web dashboard|web app|website|dashboard online|on the web)\b`,
     // Links, with or without a scheme.
     String.raw`https?:\/\/|\b[a-z0-9-]+\.(?:live|com|app|io|net|org|co)\b`,
@@ -193,9 +193,9 @@ describe("SUBSCRIPTION_REFUSAL_COPY", () => {
   it("names no price, plan, purchase path or link on any surface", () => {
     // `apps/mobile/store/README.md` § Identity (Price) and § Review notes are
     // the submitted App Store
-    // Connect answers: no in-app purchases, and subscriptions "are not
-    // offered, linked or mentioned in the app". Copy that names checkout here
-    // trades this Guideline 2.1 finding for a 3.1.1 one.
+    // Connect answers: no in-app purchases, and never a price or a way to
+    // pay. Copy that names checkout here trades this Guideline 2.1 finding
+    // for a 3.1.1 one.
     for (const copy of all) {
       expect(copy).not.toMatch(PURCHASE_PATH);
     }

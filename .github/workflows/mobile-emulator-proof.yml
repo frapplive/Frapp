@@ -153,7 +153,7 @@ jobs:
       API_LEVEL: "34"
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # A revert needs the commit and its parent.
           fetch-depth: 0
@@ -262,7 +262,7 @@ jobs:
       - name: Restore the base APK
         id: base-cache
         if: steps.base-key.outputs.key != ''
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/base-apk
           key: ${{ steps.base-key.outputs.key }}
@@ -288,7 +288,7 @@ jobs:
       # tree's build where every deploy reads. A shipped commit is on main.
       - name: Keep the base APK
         if: (env.REF == '' || inputs.sha != '') && env.REVERT == '' && steps.base-key.outputs.key != '' && steps.base-cache.outputs.cache-hit != 'true' && steps.apk.outcome == 'success'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/base-apk
           key: ${{ steps.base-key.outputs.key }}
@@ -437,7 +437,7 @@ jobs:
 
       - name: Upload what the runs left
         if: always() && env.WALK == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: emulator-proof
           path: |

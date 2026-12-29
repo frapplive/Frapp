@@ -1,6 +1,6 @@
 # Positioning — chat is the spine
 
-The chat-first product (see [`spec/README.md`](../README.md#active-work)) inverts the historical "12 modules side-by-side" model. **Chat is the magnum opus**; every other capability (events, tasks, dues, points, polls) is a *chat integration* — surfaced inline in conversation, not behind a separate nav tab. Chat is non-optional, free, and the default landing route on web (`/chat`) and mobile (chat tab).
+The chat-first product (see [`spec/README.md`](../README.md#active-work)) inverts the historical "12 modules side-by-side" model. **Chat is the magnum opus**; every other capability (events, tasks, points, polls) is a *chat integration* — surfaced inline in conversation, not behind a separate nav tab. Chat is non-optional, free, and the default landing route on web (`/chat`) and mobile (chat tab).
 
 _Changed 2026-11-24 (Paul, [#5943](https://github.com/pdcarlson/Frapp/issues/5943)): "not behind a separate nav tab" no longer holds as written. Chat is still the spine, but Activity, Calendar, Resources and Directory are places of their own, one per question: [§ Three questions](#three-questions)._
 
@@ -38,7 +38,7 @@ Signet targets **normal chapters across the full Greek spectrum** — IFC, NPC, 
 
 ## Pick one thing to be perfect at — chat
 
-Chat is the one thing Frapp has to be best at, and "does this make chat better?" is asked of every change that touches it. Both apps open on chat: the phone on chat home, web on Messages. Events, tasks and dues arrive in conversation as cards.
+Chat is the one thing Frapp has to be best at, and "does this make chat better?" is asked of every change that touches it. Both apps open on chat: the phone on chat home, web on Messages. Events, tasks and polls arrive in conversation as cards.
 
 _Changed 2026-11-24 (Paul, [#5943](https://github.com/pdcarlson/Frapp/issues/5943)): until then this section said every UX decision routes through that one question, and that ops "exist primarily as inline chat artifacts, not as separate destinations". The test for a screen or a feature is now [§ Three questions](#three-questions), under which a task also lives on the member's Activity and an event on the Calendar. It also said web's home is a chat catch-up, which it isn't ([`surfaces.md`](surfaces.md))._
 
@@ -63,7 +63,7 @@ One plan for the whole chapter, with everything in it, Frapp Intelligence includ
 
 ## Vocabulary-first
 
-Greek organizations use different words for the same concepts — rush vs recruitment vs intake; pledge vs aspirant vs candidate; class vs line vs cohort; fraternal order vs bond number vs roll number (the chapter's order and each active's place in it, #3939, #6529). Vocabulary is resolved per chapter (`vocab(key, chapterConfig)` in `@repo/org-archetypes`, falling back to the IFC term, with `memberViewVocabulary` laying the chapter's stored words over its archetype's) and threaded into member-facing copy wherever a rendered surface names one of these concepts: Settings → Dues' pledge-tier amount label, the semester rollover confirmation/toggle copy (#351), the recruitment slash command's palette name (`/rush`, `/recruitment`, `/intake`, `/induction`), and the chat candidate card's eyebrow on web and mobile (#3383), and, for the class and order words, the Directory's order view and the member profile's pledge class row (#3939, #6529). The member directory's graduation-year filter used the class term until #3941; it now reads "Graduation year", since its options are graduation years, not pledge classes.
+Greek organizations use different words for the same concepts — rush vs recruitment vs intake; pledge vs aspirant vs candidate; class vs line vs cohort; fraternal order vs bond number vs roll number (the chapter's order and each active's place in it, #3939, #6529). Vocabulary is resolved per chapter (`vocab(key, chapterConfig)` in `@repo/org-archetypes`, falling back to the IFC term, with `memberViewVocabulary` laying the chapter's stored words over its archetype's) and threaded into member-facing copy wherever a rendered surface names one of these concepts: the semester rollover confirmation/toggle copy (#351), the recruitment slash command's palette name (`/rush`, `/recruitment`, `/intake`, `/induction`), and the chat candidate card's eyebrow on web and mobile (#3383), and, for the class and order words, the Directory's order view and the member profile's pledge class row (#3939, #6529). The member directory's graduation-year filter used the class term until #3941; it now reads "Graduation year", since its options are graduation years, not pledge classes.
 
 *(Changed in #7446, 2026-12-10, per plan 214 approved by Paul on 2026-12-08:)* points join the list (#6531): a chapter names one point and many ("merit", "merits"), `vocab("point" | "points")`, set on the new Settings' Vocabulary page. The new tree's screens read them since [#7551](https://github.com/frapplive/Frapp/issues/7551); today's screens are frozen and keep "points".
 
@@ -77,7 +77,7 @@ Officer changes (dues, modules, roles) post into a `#chapter-audit` system chann
 
 ## Officer onboarding with directory autofill
 
-Whoever starts a chapter searches for it, picks its color and logo, gives their name, and shares its link. Typing something like "Sigma Phi Epsilon UCLA" finds it in a curated Greek-life directory, which fills in the chapter's identity (Greek letters, designation, school short, founded year, default colors). Target: under 90 seconds from signup to a chapter the officer can use, for a chapter that exists in the directory. Subsequent ops setup (enabling paid modules, configuring dues, setting workflows) is optional and surfaced as inline nudges rather than a mandatory gate.
+Whoever starts a chapter searches for it, picks its color and logo, gives their name, and shares its link. Typing something like "Sigma Phi Epsilon UCLA" finds it in a curated Greek-life directory, which fills in the chapter's identity (Greek letters, designation, school short, founded year, default colors). Target: under 90 seconds from signup to a chapter the officer can use, for a chapter that exists in the directory. Subsequent ops setup (enabling paid modules, setting workflows) is optional and surfaced as inline nudges rather than a mandatory gate.
 
 **Starting a chapter finishes on chat.** A new chapter has everything and nothing to pay yet, so checkout is not on the path ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). The paired `activation-first-chat-message` milestone in [`../behavior/observability.md`](../behavior/observability.md) measures the first human message.
 

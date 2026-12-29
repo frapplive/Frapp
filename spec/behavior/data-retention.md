@@ -79,9 +79,9 @@ A line marked *(untested)* is built but no test pins it.
 
 ### Why it cannot be implemented as written
 
-- `chapters` has no record of when it was canceled (#1559). When one is added, it has to follow the `last_stripe_webhook_at` ordering and be filled in for old rows with the date it ships, so no chapter is eligible at once.
+- `chapters.subscription_ends_at` says when a canceled plan ended, but only for one canceled since the column was added (2026-12-23). A rule that reads it has to fill in the older rows with the date the rule ships, so no chapter is eligible at once (#1559).
 - Don't use lack of activity as the sign-in test. A canceled chapter can change nothing outside chat, so its members may leave almost no writes even when they read it every week.
-- An abandoned checkout and a former paying chapter are both stored as `canceled`, so status alone can't tell them apart.
+- A chapter that canceled in its free days and a former paying chapter are both stored as `canceled`, so status alone can't tell them apart.
 
 ### What deletion would have to reach
 

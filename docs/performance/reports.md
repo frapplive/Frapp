@@ -66,10 +66,10 @@ Five consequences worth remembering when editing these queries:
   matching row. The trade-off: it stops at the count taken with the first
   page, so a row inserted between pages of a multi-page read drops the last
   row where `fetchAllPages` would repeat one. That suits a list a member
-  reloads, and many chapter-wide lists count (events, invoices, invites and
-  service entries among them). It does not suit a read whose rows are summed
-  or must each appear once: a member's points ledger and the overdue-invoice
-  list page by id with `fetchAllById` instead, which reads every row present
+  reloads, and many chapter-wide lists count (events, invites and service
+  entries among them). It does not suit a read whose rows are summed
+  or must each appear once: a member's points ledger pages by
+  id with `fetchAllById` instead, which reads every row present
   throughout exactly once (#4410). So does the chapter roster
   (`SupabaseMemberRepository.findByChapter`, `findChapterMemberIdentities`),
   which callers fan out over; it passes `{ count: 'exact' }` on its first page,
