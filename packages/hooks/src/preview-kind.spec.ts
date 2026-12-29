@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./document-library";
-import { previewKind, previewLabel } from "./preview-kind";
+import { isPdfAttachment, previewKind, previewLabel } from "./preview-kind";
 
 /** Which files the viewers on web and the phone draw in place (moved from today's viewer's spec, #7299). */
 
@@ -52,5 +52,17 @@ describe("previewLabel", () => {
   it("names a kind by the library's word, and an undrawn image as a file", () => {
     expect(previewLabel(BUDGET)).toBe("Excel spreadsheet");
     expect(previewLabel(doc(null, "c/documents/x/logo.svg"))).toBe("File");
+  });
+});
+
+describe("isPdfAttachment", () => {
+  it("goes by the type a message's file was sent with, then by its name", () => {
+    const file = (filename: string, content_type: string | null) =>
+      isPdfAttachment({ filename, content_type });
+    expect(file("Dues", "application/pdf")).toBe(true);
+    expect(file("Dues.PDF", null)).toBe(true);
+    expect(file("Dues.pdf", "application/octet-stream")).toBe(true);
+    expect(file("Dues.pdf", "text/html")).toBe(false);
+    expect(file("Dues.docx", null)).toBe(false);
   });
 });

@@ -111,6 +111,11 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "a sent file: the whole row, 44 tall",
   },
   {
+    file: "message-files.web.tsx",
+    marker: "MESSAGE_FILE_PRESS.open",
+    why: "a sent PDF: the same row, 44 tall",
+  },
+  {
     file: "reply-quote.web.tsx",
     marker: "PRESS_CLASS",
     why: "a reply's quote: 44 tall, all of it upward",

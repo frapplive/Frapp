@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
@@ -28,13 +27,12 @@ import { Header } from "../ui/header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { type WayBack, WayBackPlace } from "@repo/ui/phone/way-back";
+import { FILE_NAME_LINES, FileFrame } from "./file-frame";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
 import { type FileFrom, useLinkRecord } from "./opening-record";
 import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
 import { useResourceMenu } from "./resource-menu";
-import { Wash } from "@repo/ui/phone/wash";
 
 /**
  * A file opened from Resources on the phone (3C8, #7300; R4Phones2), at
@@ -110,6 +108,7 @@ export function ResourceFileScreen({
       header={
         <Header
           title={doc?.title ?? RESOURCES_WORDS.resources}
+          titleLines={FILE_NAME_LINES}
           line={
             file
               ? RESOURCES_WORDS.fileIn(
@@ -164,38 +163,6 @@ function fileActions(
     },
     options: [share],
   };
-}
-
-/**
- * The ground and the wash, the header inside the safe area, then the file
- * filling the rest. Not `Screen`, whose content is one scroll view: the
- * file scrolls and zooms itself.
- */
-function FileFrame({
-  back,
-  header,
-  children,
-}: {
-  back: WayBack | null;
-  header: ReactNode;
-  children: ReactNode;
-}) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={styles.screen}>
-      <WayBackPlace back={back}>
-        {() => (
-          <>
-            <Wash />
-            <View style={[styles.header, { paddingTop: insets.top }]}>
-              {header}
-            </View>
-            {children}
-          </>
-        )}
-      </WayBackPlace>
-    </View>
-  );
 }
 
 /**
@@ -298,8 +265,6 @@ function NoPreview({ doc }: { doc: ResourceDocumentRow }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.ground },
-  header: { paddingBottom: space[1.5] },
   failed: { paddingTop: size.screenInset },
   card: {
     flex: 1,
