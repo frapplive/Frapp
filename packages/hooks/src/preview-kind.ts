@@ -31,6 +31,22 @@ export function previewKind(doc: {
 }
 
 /**
+ * Whether a message's file is a PDF, which chat opens in the viewer Documents
+ * uses. Its name stands in for the stored path, which chat isn't given.
+ */
+export function isPdfAttachment(file: {
+  filename: string;
+  content_type?: string | null;
+}): boolean {
+  return (
+    previewKind({
+      content_type: file.content_type,
+      storage_path: file.filename,
+    }) === "pdf"
+  );
+}
+
+/**
  * The word a viewer's "can't be previewed" card names a kind by. An image
  * type the viewer doesn't draw (one outside chat's raster list) is still a
  * "Photo" to the library, and "Photos can't be previewed" would be untrue

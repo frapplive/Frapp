@@ -109,6 +109,7 @@ Conversations with people in other chapters have their own page: [Messages betwe
 - The chat bucket's `allowed_mime_types` is the trust boundary. The API's type check only decides whether to issue the upload URL, because a signed URL can't fix the Content-Type. Never relax the bucket list.
 - Attachment URLs are always signed with forced download. Turning that off for inline previews removes the XSS defence.
 - Member uploads are never served inline as a document. An undisposed URL goes only to `<img>`/`Image` or a video element, never to a frame.
+- A PDF opens in Frapp's own viewer, the one Documents uses, drawn from the bytes of that download link. The phone opens it in the in-app browser only where the app can't draw one or the file is over the viewer's size limit, because the browser's bar shows the storage service's address.
 - A shared photo's file extension comes from its declared type, never from the sender's filename.
 - The server rejects any `storage_path` outside `chapters/{chapter}/chat/{channel}/`, so a client can only claim objects it was given a URL for.
 - A non-video file must already be uploaded and be at most 25 MB when the message claims it, because a client could otherwise claim the path first and upload a bigger file later. A file counts as a video only if its type is a video type and the key the API issued ends in a video extension.

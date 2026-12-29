@@ -127,6 +127,8 @@ export const SHELL_PATHS = {
   channelSearch: "/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
   channelPinned: "/channel-pinned",
+  /** A message's PDF, pushed over its conversation: `chatFilePath`. */
+  chatFile: "/chat-file",
   /** A channel's Links, pushed over its details (#7871): `channelLinksPath`. */
   channelLinks: "/channel-links",
   /** A form a chat card opened, to answer or its Responses (#7590): `formPath`. */
@@ -801,6 +803,18 @@ export function channelSearchPath(channelId: string): string {
 /** The path of one conversation's pinned messages (#6993). */
 export function channelPinnedPath(channelId: string): string {
   return `${SHELL_PATHS.channelPinned}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** The address's name for which of the message's files, beside `channel` and `message`. */
+export const CHAT_FILE_PARAM = "file";
+
+/** The path of one message's PDF, opened to read. */
+export function chatFilePath(file: {
+  channelId: string;
+  messageId: string;
+  fileId: string;
+}): string {
+  return `${SHELL_PATHS.chatFile}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(file.channelId)}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(file.messageId)}&${CHAT_FILE_PARAM}=${encodeURIComponent(file.fileId)}`;
 }
 
 /** The path of one channel's Links (#7871). */

@@ -2,6 +2,10 @@ import { createElement } from "react";
 import { Pressable } from "react-native";
 import type { ReactTestInstance } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
+import {
+  PHONE_PRESS_NAME_PROP,
+  WEB_PRESS_NAME_ATTRIBUTE,
+} from "@repo/observability";
 import { draw, drawnAlike, styleOnPhone, words } from "../../testing/parts";
 import { PictureMark as PhoneMark } from "../picture-mark/picture-mark.phone";
 import { PictureMark as WebMark } from "../picture-mark/picture-mark.web";
@@ -22,10 +26,66 @@ const alike = (web: ReactTestInstance, phone: ReactTestInstance) => {
   expect(onWeb).toEqual(onPhone);
 };
 const picture = createElement("picture");
+/** What PostHog records a press on it as, on each side. */
+const pressedAs = (node: ReactTestInstance) =>
+  node.props[WEB_PRESS_NAME_ATTRIBUTE] ?? node.props[PHONE_PRESS_NAME_PROP];
 const sized = (node: ReactTestInstance) => {
   const { width, maxWidth, minHeight, aspectRatio } = node.props.style ?? {};
   return { width, maxWidth, minHeight, aspectRatio };
 };
+
+it("records each press by what it does, never by the file's name", () => {
+  const name = "Formal budget.pdf";
+  const { MessageFile, MessagePhoto, MessageGif } = phoneParts;
+  const gif = {
+    edges: { width: 2, height: 1 },
+    title: name,
+    still: true,
+    playing: false,
+    onToggle: vi.fn(),
+    children: picture,
+  };
+  const onWeb = [
+    draw(webParts.MessageFile, { name, onOpen: vi.fn() }).findByType("button"),
+    draw(webParts.MessageFile, { name, href: "/file" }).findByType("a"),
+    draw(webParts.MessagePhoto, {
+      name,
+      onOpen: vi.fn(),
+      children: picture,
+    }).findByType("button"),
+    draw(webParts.MessagePhoto, {
+      name,
+      video: true,
+      onOpen: vi.fn(),
+      children: picture,
+    }).findByType("button"),
+    draw(webParts.MessageGif, gif).findByType("button"),
+  ];
+  expect(onWeb.map(pressedAs)).toEqual([
+    "Open file",
+    "Download file",
+    "Open photo",
+    "Open video",
+    "Play GIF",
+  ]);
+  const onPhone = [
+    draw(MessageFile, { name, onOpen: vi.fn() }),
+    draw(MessagePhoto, { name, onOpen: vi.fn(), children: picture }),
+    draw(MessagePhoto, {
+      name,
+      video: true,
+      onOpen: vi.fn(),
+      children: picture,
+    }),
+    draw(MessageGif, gif),
+  ].map((drawn) => pressedAs(drawn.findByType(Pressable)));
+  expect(onPhone).toEqual([
+    "Open file",
+    "Open photo",
+    "Open video",
+    "Play GIF",
+  ]);
+});
 
 describe.each(Object.entries(messagePhotoStates))("%s", (_, state) => {
   const both = () => {
@@ -149,6 +209,17 @@ describe.each(Object.entries(messageFileStates))("%s", (_, state) => {
     });
     phone.findByType(Pressable).props.onPress();
     expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("is a button on web too where a press opens it in Frapp", () => {
+    const onOpen = vi.fn();
+    const web = draw(webParts.MessageFile, { ...state, onOpen });
+    alike(web, draw(phoneParts.MessageFile, { ...state, onOpen }));
+    expect(web.findAllByType("a")).toHaveLength(0);
+    const buttons = web.findAllByType("button");
+    expect(buttons).toHaveLength(state.name ? 1 : 0);
+    buttons[0]?.props.onClick();
+    expect(onOpen).toHaveBeenCalledTimes(buttons.length);
   });
 });
 

@@ -494,8 +494,11 @@ describe("AppGate", () => {
 
 /** They sit outside the shell, whose marker would tell them. */
 describe("the pages the gate draws in place of the app", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     settle();
+    // The gate asks for one frame at a time, and an earlier test's may still
+    // be on its way in real time, which this one's clock never reaches.
+    await new Promise((drawn) => requestAnimationFrame(drawn));
     vi.useFakeTimers();
   });
   afterEach(() => {
