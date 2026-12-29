@@ -1,5 +1,5 @@
 import type { MinutesRosterMember, MinutesSource } from './minutes-sources';
-import { saidBy, takesItOn, voicesOf } from './minutes-voices';
+import { saidBy, speaksForSelf, takesItOn, voicesOf } from './minutes-voices';
 
 const member = (userId: string, name: string): MinutesRosterMember => ({
   userId,
@@ -235,5 +235,26 @@ describe('takesItOn', () => {
     'There is a hole on it.',
   ])('does not take "%s" as one person taking it on', (line) => {
     expect(takesItOn(line)).toBe(false);
+  });
+});
+
+describe('speaksForSelf', () => {
+  it.each([
+    'I want to put two cones out in front of her driveway.',
+    'He said Wednesday if I call him tomorrow morning.',
+    'Two more, find me after.',
+  ])('hears the speaker in "%s"', (line) => {
+    expect(speaksForSelf(line)).toBe(true);
+  });
+
+  it.each([
+    'Somebody should call him.',
+    "I'm not doing house again.",
+    "I can't call him.",
+    "I won't be there.",
+    'Not me.',
+    'Marcus and I want to do it.',
+  ])('does not back a job with "%s"', (line) => {
+    expect(speaksForSelf(line)).toBe(false);
   });
 });

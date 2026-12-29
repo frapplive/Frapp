@@ -45,6 +45,7 @@ describe('howItFinishes', () => {
     'The boxes are here.',
     'The bus is booked.',
     "Page three says the deck door is not a required exit, so we're allowed.",
+    "I've got it open right here. Page three says the deck door is not a required exit, so we're allowed.",
   ])('says how it stands: %s', (line) => {
     expect(howItFinishes(line)).toBe('stands');
   });
@@ -60,6 +61,7 @@ describe('howItFinishes', () => {
     // A promise.
     'I can do that.',
     'Yeah, I got it, no problem.',
+    "I've got it, no worries.",
     "I'm on it, no worries.",
     "I'd be happy to do it.",
     "I'll text the cleaners.",

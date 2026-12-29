@@ -306,3 +306,18 @@ const WITH_ANOTHER =
 export function takesItOn(quote: string): boolean {
   return TAKES_IT_ON.test(quote) && !WITH_ANOTHER.test(quote);
 }
+
+const OF_SELF = /\b(?:I|me)\b/;
+const TURNS_DOWN =
+  /\bI(?:['’]m| am| was)? (?:not|never)\b|\bI (?:can|could|do|did|wo|would|should|have|had)(?:n['’]t|['’]t| not| never)\b|\bnot me\b/i;
+
+/**
+ * Whether the words are about the person saying them at all, and don't turn
+ * it down: "if I call him tomorrow", "two more, find me after". Too little to
+ * know they took a job on, enough to back someone who read that they did.
+ */
+export function speaksForSelf(quote: string): boolean {
+  return (
+    OF_SELF.test(quote) && !TURNS_DOWN.test(quote) && !WITH_ANOTHER.test(quote)
+  );
+}

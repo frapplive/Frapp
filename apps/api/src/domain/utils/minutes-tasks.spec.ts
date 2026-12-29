@@ -311,6 +311,16 @@ describe('one job, one task', () => {
     ).toEqual(['Create event: Formal']);
   });
 
+  it('keeps a calendar item’s day when the answer drops it', () => {
+    const quote = "I'll make the event for the food drive, it's the 5th.";
+    const { items } = check(
+      [item('Create event: Food drive', quote, { due_date: '2026-12-05' })],
+      { tasks: [task(['A1'], 'Create event: Food drive')] },
+      said(`Speaker 2: ${quote}`),
+    );
+    expect(items[0].due_date).toBe('2026-12-05');
+  });
+
   it('places each item once, in meeting order, however the answer names it', () => {
     const { items } = check([LETTER, LOCK], {
       tasks: [
@@ -497,6 +507,21 @@ describe('not one person’s job', () => {
     expect(items).toEqual([]);
     expect(reminders).toEqual(['Buy a formal ticket']);
     expect(counts.task_everyone_count).toBe(1);
+  });
+
+  it('knows a reminder whose own words name nobody, when the first pass said who it is for', () => {
+    const quote =
+      'The safety course has to be at a hundred percent by the 4th.';
+    const left = (details: string) =>
+      check(
+        [item('Complete the safety course', quote, { details })],
+        { left_out: [{ id: 'A1', why: 'everyone', words: null }] },
+        said(`Speaker 1: ${quote} Please just do it.`),
+      ).reminders;
+    expect(left('Every member must finish it by December 4.')).toEqual([
+      'Complete the safety course',
+    ]);
+    expect(left('The university asked for it.')).toEqual([]);
   });
 
   it('drops an idea nobody took on, and never work the meeting asked for', () => {
@@ -735,6 +760,89 @@ describe('who does it, and by when', () => {
     expect(items[0]).toMatchObject({
       due_date: null,
       proved: { owner_user_id: null },
+    });
+  });
+
+  it('finds a day said a few lines away, in a sentence about the task', () => {
+    const quote = 'I can do it.';
+    const dueOf = (due_date: string) =>
+      check(
+        [item('Watch the parking at the last home game', quote)],
+        {
+          tasks: [
+            task(['A1'], 'Watch the parking at the last home game', {
+              due_date,
+            }),
+          ],
+        },
+        said(
+          'Speaker 1: Tickets close on the 20th.',
+          'Speaker 1: For the last home game, which is the 21st, I need one person on parking.',
+          `Speaker 2: ${quote}`,
+        ),
+      ).items[0].due_date;
+    expect(dueOf('2026-11-21')).toBe('2026-11-21');
+    // Said of something else, or not said at all.
+    expect(dueOf('2026-11-20')).toBeNull();
+    expect(dueOf('2026-11-22')).toBeNull();
+  });
+
+  it('takes the next meeting’s day from wherever it is said, for a job put off to it', () => {
+    const quote = "Yeah, I'll call the other bus company.";
+    const next = "Next week's meeting is moved, it's Sunday the 22nd at 6.";
+    const dueOf = (before: string, due_words: string) =>
+      check(
+        [item('Get a second bus quote', quote)],
+        {
+          tasks: [
+            task(['A1'], 'Get a second bus quote', {
+              due_date: '2026-11-22',
+              due_words,
+            }),
+          ],
+        },
+        said(
+          `Speaker 1: ${before}`,
+          `Speaker 2: ${quote}`,
+          ...Array.from({ length: 12 }, () => 'Speaker 3: The dues are fine.'),
+          `Speaker 1: ${next}`,
+          'Speaker 1: Dinner is on Sunday the 22nd.',
+        ),
+      ).items[0].due_date;
+    expect(dueOf("We're tabling the bus till next week.", next)).toBe(
+      '2026-11-22',
+    );
+    expect(dueOf('We need a second price.', next)).toBeNull();
+    expect(
+      dueOf(
+        "We're tabling the bus till next week.",
+        'Dinner is on Sunday the 22nd.',
+      ),
+    ).toBeNull();
+  });
+
+  it('gives a job half offered to its speaker when the first pass did too', () => {
+    const quote = "Two more, find me after. I'm at the back.";
+    const ownerFor = (firstPass: string | null, output = {}) =>
+      check(
+        [item('Find two more for cleanup', quote, { owner: firstPass })],
+        {
+          speakers: CALEB_IS_2,
+          tasks: [
+            task(['A1'], 'Find two more people for cleanup', {
+              owner: 'Caleb Osei',
+            }),
+          ],
+          ...output,
+        },
+        said('Speaker 1: Caleb, house.', `Speaker 2: ${quote}`),
+      ).items[0].proved;
+    expect(ownerFor('Caleb Osei')).toEqual({ owner_user_id: 'u-caleb' });
+    expect(ownerFor(null)).toEqual({ owner_user_id: null });
+    expect(ownerFor('Wes Tanaka')).toEqual({ owner_user_id: null });
+    // Only the first pass ever said so.
+    expect(ownerFor('Caleb Osei', { tasks: [] })).toEqual({
+      owner_user_id: null,
     });
   });
 

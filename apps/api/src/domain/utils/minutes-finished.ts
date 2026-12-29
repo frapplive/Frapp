@@ -25,7 +25,7 @@ const AHEAD =
   /\b(?:will|won['’]t|shall|going to|gonna|can (?:you|we|someone|somebody|anyone)|could|would|should|must|needs? to|needs? \w+ed|have to|has to|had to|got(?:ta| to)|wants?|let['’]s|let me|make sure|remind|remember|try|trying|plan(?:ning)?|hop(?:e|ing)|suppose[d]? to|(?:have|get|got) (?:it|that|this|them|those) (?:\w+ed|done|sent)|by (?:mon|tues|wednes|thurs|fri|satur|sun|tomorrow|tonight|then|next|the)\w*)\b|['’]ll\b/iu;
 /** The speaker's own next step, which keeps the matter open. */
 const MY_NEXT_STEP =
-  /\b(?:(?:I|we)(?:['’]ll| will| can| could| should| need to| have to| still)|(?:I['’]m|I am|we['’]re|we are) (?:going to|gonna|on it|happy to)|I got (?:it|that|this|you)|I['’]ve got (?:it|that|this|you)|I['’]d be|let me|leave it (?:to|with) me|put me down)\b(?!['’]t|\s+not\b)/iu;
+  /\b(?:(?:I|we)(?:['’]ll| will| can| could| should| need to| have to| still)|(?:I['’]m|I am|we['’]re|we are) (?:going to|gonna|on it|happy to)|I got (?:it|that|this|you)|I['’]ve got (?:it|that|this|you)(?! (?:\w+ )?(?:open|here|up)\b)|I['’]d be|let me|leave it (?:to|with) me|put me down)\b(?!['’]t|\s+not\b)/iu;
 /** Not so, not yet, or only if. */
 const NOT_SO =
   /\b(?:nobody|no one|none|not|never|yet|still|almost|nearly|half|if|when|once|until|unless|after|before|\w+n['’]t)\b/iu;

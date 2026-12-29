@@ -13,6 +13,7 @@ import {
   taskOutcomeBlock,
   type MinutesTaskOutcome,
 } from './minutes-context';
+import { saysDay } from './minutes-days';
 import {
   minutesAgenda,
   oneLine,
@@ -46,6 +47,7 @@ import {
 import { unfenced } from './minutes-text';
 import {
   saidBy,
+  speaksForSelf,
   takesItOn,
   voicesOf,
   type MinutesVoices,
@@ -131,11 +133,11 @@ const TASK_RULES = [
   '- When you are not sure a candidate can be left out, keep it.',
   '- text: the task\u2019s title, read weeks later by someone who may not have been there. Starts with a verb, about 12 words at most, and names the things it is about, never "it", "both items" or "the form" without saying which.',
   '- details: what the person doing it needs from the discussion, in one to three short plain sentences: why, the steps, the amounts and days, who else is involved, and who someone is when they are not on the member list. Only what the sources say. An empty string when the text says it all.',
-  '- A candidate written as "Create event: \u2026" or "Tell <who> \u2026" is never grouped with another, and keeps its text.',
+  '- A candidate written as "Create event: \u2026" or "Tell <who> \u2026" is never grouped with another, and keeps its text. An event\u2019s due_date is the day of the event.',
   '- speakers: for each numbered speaker who does a task or is asked to, the member they are, by full name exactly as the member list has it. Only when the recording makes it plain: they say their own name, or are called on by it and answer. Leave out a speaker you would be guessing at.',
   '- owner: the one member doing the task, by full name exactly as the member list has it. Someone who takes it on in their own words ("I\u2019ll get the lock") is its owner when you know who is speaking. Never someone it is sent to, asked about or told to. Null when nobody took it on, when two people share it, when the name could be two members, or when you can\u2019t tell who is speaking.',
   '- owner_words: the line that names its owner or in which they take it on, copied character for character, when the candidates\u2019 own words don\u2019t ("Caleb, can you get the lock?"). Otherwise null.',
-  '- due_date: the day the whole task has to be finished, as YYYY-MM-DD, worked out from the meeting date when a weekday is said. A step\u2019s earlier day goes in details. Null when no day was said.',
+  '- due_date: the day the whole task has to be finished, as YYYY-MM-DD, worked out from the meeting date when a weekday is said. A step\u2019s earlier day goes in details; when only its steps have days, it is the last of them. Null when no day was said.',
   '- due_words: the line that says the day, copied character for character, when the candidates\u2019 own words don\u2019t. Otherwise null.',
   '- Every member can read the minutes. Never put anyone\u2019s money troubles, health, relationships or discipline in a task: "Follow up on the two unpaid dues accounts", never whose they are.',
   '- Names in a transcript are often misheard. When one sounds like a member\u2019s name and only one member fits, write it as the member list spells it. Copied words stay as the source has them.',
@@ -354,7 +356,7 @@ export function checkMinutesTasks(
     keep(
       from,
       from.length === 1 && standsAlone(first)
-        ? { ...task, text: first.text }
+        ? standingAlone(first, task)
         : { ...task, text },
     );
     counts.task_grouped_count += from.length - 1;
@@ -418,7 +420,10 @@ function eachItsOwnTitle(
 }
 
 /** What a task says about itself, before its owner and day are checked. */
-type TaskClaim = Omit<MinutesTasksOutput['tasks'][number], 'from'>;
+interface TaskClaim extends Omit<MinutesTasksOutput['tasks'][number], 'from'> {
+  /** As the first pass wrote it, so no second read stands behind its owner. */
+  drafted?: true;
+}
 
 /**
  * An item as the first pass wrote it. Words said in the first person by
@@ -441,6 +446,7 @@ function asDrafted(candidate: Placed, evidence: Evidence): TaskClaim {
     owner_words: null,
     due_date: candidate.due_date,
     due_words: null,
+    drafted: true,
   };
 }
 
@@ -450,6 +456,21 @@ function asDrafted(candidate: Placed, evidence: Evidence): TaskClaim {
  */
 function standsAlone(candidate: TaskCandidate): boolean {
   return !!candidate.tell || !!actionItemEventOf(candidate.text, null);
+}
+
+/**
+ * The task for one of those: its text is the item's own. This step says when a
+ * job has to be finished, which an event's day is not, so it can leave that
+ * out; then it is the first pass's.
+ */
+function standingAlone(candidate: Placed, task: TaskClaim): TaskClaim {
+  return {
+    ...task,
+    text: candidate.text,
+    due_date:
+      task.due_date ??
+      (actionItemEventOf(candidate.text, null) ? candidate.due_date : null),
+  };
 }
 
 /**
@@ -525,6 +546,14 @@ const FLOATED =
 const TO_EVERYONE =
   /\b(?:every(?:one|body)|y['’]?all|you (?:all|guys)|guys|all of (?:you|us)|each of (?:you|us)|we all|any(?:one|body)|(?:whole|entire) (?:chapter|house|council|club|group|team)|(?:all|every) (?:\p{L}+ )?(?:members?|brothers?|sisters?|officers?|people)|remind(?:er|ers)?|don['’]t forget|your)\b/iu;
 
+/**
+ * The first pass, which never heard of reminders, wrote of the item that
+ * every member has to do it. For one said as "a hundred percent by the 4th,
+ * please just do it", whose own words name nobody.
+ */
+const FOR_EVERY_MEMBER =
+  /\b(?:every(?:one| member)|each member|all (?:the )?members|the (?:whole|entire) chapter) (?:must|has to|have to|needs? to|should)\b|\b(?:ask|remind|tell|told|want)(?:s|ed)? (?:everyone|every member|all (?:the )?members|the (?:whole|entire) chapter) to\b/i;
+
 function mayLeaveOut(
   candidate: Placed,
   entry: MinutesTasksOutput['left_out'][number],
@@ -541,7 +570,8 @@ function mayLeaveOut(
       return (
         !isWork &&
         !/\b(?:can|could|will|would) you\b(?! (?:all|guys))/i.test(said) &&
-        TO_EVERYONE.test(said) &&
+        (TO_EVERYONE.test(said) ||
+          FOR_EVERY_MEMBER.test(candidate.details ?? '')) &&
         // Its place is the announcements; a template without them has none.
         request.sections.includes('announcements')
       );
@@ -666,6 +696,55 @@ function nearby(a: MinutesPlace, b: MinutesPlace): boolean {
   );
 }
 
+/** The sentences said around an item, as far as `nearby` reaches. */
+function sentencesAround({ source: { text }, start }: MinutesPlace): string[] {
+  const before = text
+    .slice(Math.max(0, start - NEARBY_CHARS), start)
+    .split('\n')
+    .slice(-NEARBY_LINES - 1);
+  const after = text
+    .slice(start, start + NEARBY_CHARS)
+    .split('\n')
+    .slice(0, NEARBY_LINES + 1);
+  return `${before.join('\n')}${after.join('\n')}`.split(/(?<=[.?!])\s+|\n/);
+}
+
+const TILL_NEXT_MEETING = /\bnext (?:week|meeting|chapter|time)\b/i;
+const THE_MEETING = /\b(?:meeting|chapter)\b/i;
+
+/**
+ * Whether what was said around the task gives this very day, for a claim
+ * with no line of its own behind it: a sentence using its words says it ("the
+ * last home game, which is the 21st"), or puts something off to the next
+ * meeting and the words the model copied, from anywhere, say when that is.
+ */
+function dayAround(
+  date: string,
+  task: TaskClaim,
+  from: readonly Placed[],
+  evidence: Evidence,
+): boolean {
+  const { sources } = evidence;
+  const { meetingDate } = evidence.request;
+  const near = from.flatMap(({ places }) => places.flatMap(sentencesAround));
+  if (
+    near.some(
+      (said) =>
+        saysDay(said, date, meetingDate) &&
+        (shareOf(said, task.text, evidence) ?? 0) > 0,
+    )
+  ) {
+    return true;
+  }
+  const quote = recoverQuote(task.due_words ?? '', sources);
+  return (
+    THE_MEETING.test(quote) &&
+    saysDay(quote, date, meetingDate) &&
+    placesOf(quote, sources).length > 0 &&
+    near.some((said) => TILL_NEXT_MEETING.test(said))
+  );
+}
+
 /**
  * The task with its owner and day proved, or without them. Either stands on
  * the words of an item it is made of, or on another line of the sources
@@ -689,12 +768,15 @@ function proved(
       ? quote
       : null;
   };
-  const owner = ownerOf(from, task.owner, about(task.owner_words), evidence);
+  const owner = ownerOf(from, task, about(task.owner_words), evidence);
   const dueWords = about(task.due_words);
+  const day = realDate(task.due_date);
   const due =
-    from.some((candidate) => NAMES_A_DAY.test(candidate.quote)) ||
-    (dueWords !== null && NAMES_A_DAY.test(dueWords))
-      ? realDate(task.due_date)
+    day !== null &&
+    (from.some((candidate) => NAMES_A_DAY.test(candidate.quote)) ||
+      (dueWords !== null && NAMES_A_DAY.test(dueWords)) ||
+      dayAround(day, task, from, evidence))
+      ? day
       : null;
   // The officer is shown one line behind each task: the one that names its
   // owner when there is one, else the first the sources hold.
@@ -724,9 +806,15 @@ function proved(
   };
 }
 
+/**
+ * The member a task's owner is proved to be: a line names them, or it was
+ * said in their own voice and takes the work on. "I want to put two cones
+ * out" and "two more, find me after" take it on less plainly, so those count
+ * when the first pass, which never saw this answer, named the same person.
+ */
 function ownerOf(
   from: readonly Placed[],
-  owner: string | null,
+  { owner, drafted }: TaskClaim,
   ownerWords: string | null,
   { request: { roster }, sources, voices }: Evidence,
 ): { userId: string; holder: Placed | null; byVoice: boolean } | null {
@@ -742,8 +830,12 @@ function ownerOf(
   if (ownerWords && ownerNamedIn(owner, ownerWords, roster) === userId) {
     return { userId, holder: null, byVoice: false };
   }
+  const agreed =
+    !drafted &&
+    from.some((candidate) => sameName(candidate.owner, owner ?? ''));
   const took = (words: string) =>
-    takesItOn(words) && saidBy(words, sources, voices) === userId;
+    (takesItOn(words) || (agreed && speaksForSelf(words))) &&
+    saidBy(words, sources, voices) === userId;
   const taker = from.find((candidate) => took(candidate.quote));
   if (taker) return { userId, holder: taker, byVoice: true };
   return ownerWords && took(ownerWords)
