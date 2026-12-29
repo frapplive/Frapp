@@ -233,7 +233,7 @@ export function AskField({
                     else if (!blocked) send();
                   }}
                 />
-                {reason}
+                {waiting === null ? null : reason}
               </View>
             </>
           )

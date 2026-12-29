@@ -33,6 +33,16 @@ export class MeetingRecordingSweepService {
   }
 
   /**
+   * Deleted minutes whose Undo has passed: what was held of them goes, then
+   * their stored files. Before the audio sweep, which leaves a recording Undo
+   * could still bring back.
+   */
+  @ReportedCron(CronExpression.EVERY_10_MINUTES)
+  async handleDeletedMinutesSettling(): Promise<void> {
+    await this.meetings.settleDeleted();
+  }
+
+  /**
    * Abandoned uploads, transcriptions whose run died, and any file in the
    * bucket that no recording names any more (its minutes were posted or
    * deleted, or its uploader's account was).

@@ -105,6 +105,8 @@ const KEPT_TABLES = {
     "discord_oauth_states",
     "event_check_in_screens",
   ],
+  "minutes held for Undo: emptied with the account, and a sweep deletes the row once Undo has passed":
+    ["deleted_minutes"],
   "says who is recording a meeting: cleared when they stop, or replaced when it is recorded again":
     ["meeting_live_recordings"],
   "marked for disconnection, then deleted within three days (data-retention.md § What goes)":

@@ -3354,7 +3354,7 @@ export interface paths {
         get: operations["MeetingController_getOne_v1"];
         put?: never;
         post?: never;
-        /** Delete minutes: someone who can delete minutes, or the author of an unposted draft */
+        /** Delete minutes: someone who can delete minutes, or the author of an unposted draft. Whoever deleted them can bring them back just after (`POST /meetings/{id}/restore`) */
         delete: operations["MeetingController_delete_v1"];
         options?: never;
         head?: never;
@@ -3444,6 +3444,23 @@ export interface paths {
         post?: never;
         /** The caller’s phone stopped recording these minutes */
         delete: operations["MeetingController_clearLiveRecording_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo deleting minutes, just after deleting them: they come back as they were, with their recording, notes and file. 409 `meeting.delete_settled` once it is too late, `meeting.already_started` when their meeting has new minutes */
+        post: operations["MeetingController_restore_v1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -30395,6 +30412,34 @@ export interface operations {
         };
     };
     MeetingController_clearLiveRecording_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingController_restore_v1: {
         parameters: {
             query?: never;
             header?: never;

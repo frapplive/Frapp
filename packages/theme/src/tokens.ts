@@ -1513,6 +1513,8 @@ export const emptyPiece = {
 export const timing = {
   /** A toast's life, unless it is one that lasts. */
   toast: 5000,
+  /** One whose Undo is the way back from a real loss (deleted minutes). */
+  toastLong: 15_000,
   /**
    * Web: how long after an Undo is offered that Ctrl+Z (⌘Z) still runs it,
    * whether or not its toast still shows (Paul, 2026-12-15).

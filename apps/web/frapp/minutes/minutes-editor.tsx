@@ -99,7 +99,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
     onDeleted: back,
     saveType: ready?.saveType,
     leave: (go) => guard.attempt(go),
-    beforeDelete: ready?.revert,
+    dropTyping: ready?.revert,
   });
   const more = ready
     ? minutesMenuAlone(

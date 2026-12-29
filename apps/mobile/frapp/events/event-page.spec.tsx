@@ -29,7 +29,8 @@ vi.mock("react-native-safe-area-context", () => ({
 
 const state = vi.hoisted(() => ({
   agenda: { visible: false } as unknown,
-  removeMinutes: vi.fn(),
+  removeMinutes: vi.fn(async () => {}),
+  restoreMinutes: vi.fn(async () => {}),
   permissions: [] as string[],
   readOnly: null as { title: string; meta: string } | null,
   minutesBar: null as unknown,
@@ -294,7 +295,11 @@ vi.mock("@repo/hooks", async () => {
     useWithdrawEventExcuse: () => write(state.withdraw),
     useDecideEventExcuse: () => write(state.decide),
     useDeleteEvent: () => write(vi.fn()),
-    useDeleteMeeting: () => write(state.removeMinutes),
+    useDeleteMeeting: () => ({
+      mutateAsync: state.removeMinutes,
+      isPending: false,
+    }),
+    useRestoreMeeting: () => ({ mutateAsync: state.restoreMinutes }),
   };
 });
 
@@ -1025,7 +1030,13 @@ describe("an event's screen on the phone", () => {
     await openMore();
     await press("Delete minutes");
     expect(screenText(tree!)).toContain("Delete these minutes?");
+    // Tapped on the way past, Delete does nothing: its box comes first.
+    await press("Delete minutes");
     expect(state.removeMinutes).not.toHaveBeenCalled();
+    await press("Delete them for everyone");
+    await press("Delete minutes");
+    expect(state.removeMinutes).toHaveBeenCalledTimes(1);
+    expect(screenText(tree!)).not.toContain("Delete these minutes?");
   });
 
   it("starts a thread with the event attached from its ⋯ (#7997)", async () => {

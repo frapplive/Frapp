@@ -83,6 +83,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Tasks suggested from minutes leave out work that was finished during the meeting.",
       "You can mark a suggested task as already done.",
       "PDFs in chat open right in Frapp.",
+      "Resources opens faster, and each folder loads as you open it.",
+      "Deleting meeting minutes asks you to check a box first, and you can undo it.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",
