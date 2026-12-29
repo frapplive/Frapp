@@ -12932,7 +12932,7 @@ export interface components {
         };
         MarkNotificationsReadDto: {
             /**
-             * @description Mark read only the notifications that point at one of these screens (`data.target.screen`). Omit to mark every unread notification read.
+             * @description Mark read only the notifications that point at one of these screens (`data.target.screen`). An ask to join a council (`members`, view `invited`) is never among them: the list that shows it names it in `ids`. Omit to mark every unread notification read.
              * @example [
              *       "events"
              *     ]

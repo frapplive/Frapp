@@ -922,7 +922,7 @@ _(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, t
 
 A school has one council of each known type, so whoever comes second asks the first (`join_requests`, #8757). Starting a council offers it on that council's row.
 
-- Its officers who can invite are notified, and whoever started it is also emailed: in a council's first days that is one person, who may have no phone app. Both open the Directory's Invited list, where "Asked to join" comes first.
+- Its officers who can invite are notified, and whoever started it is also emailed: in a council's first days that is one person, who may have no phone app. Both open the Directory's Invited list, where "Asked to join" comes first. The notice stays unread until that list is opened.
 - **Invite** sends the council's normal invite, with an invite's own limits, to the school address they proved. Officers never see the address of their account. An invite whose email doesn't send leaves the ask standing.
 - **Dismiss** puts the ask away, and the person who asked isn't told. Asking again counts after a week, so nobody is told twice by the same person in one.
 - Only someone verified at the school can list its councils or ask.

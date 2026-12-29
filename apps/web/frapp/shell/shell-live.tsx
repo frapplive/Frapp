@@ -45,8 +45,7 @@ import { ToastBridge } from "../root/toast-bridge";
  *   offline sends from whichever page the member is on.
  * - **Reading what is on screen**: a page that shows what a notification is
  *   about reads that notification while it is open and the tab is showing
- *   (`seen-screens.ts`; `spec/behavior/notifications.md` § How an in-app row
- *   is marked read).
+ *   (`seen-screens.ts`; `spec/behavior/notifications.md` § The in-app list).
  * - **The member's own timeout and mutes** (`useMyChatTimeout`), which
  *   hold a channel's composer (#8299).
  * - **The meeting recorder** (`RecorderHost`, #8011), for whoever may record
