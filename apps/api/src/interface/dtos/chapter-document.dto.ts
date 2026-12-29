@@ -704,6 +704,24 @@ export class ChapterDocumentDto {
   minutes?: DocumentMinutesDto | null;
 }
 
+/** One document as `GET /v1/documents/{id}` returns it: its row and its links. */
+export class OpenedDocumentDto extends ChapterDocumentDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Signed link that shows the file in place; null on a row that files minutes',
+  })
+  downloadUrl: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Signed link that saves the file; null on a row that files minutes',
+  })
+  forcedDownloadUrl: string | null;
+}
+
 /** A folder as the folder list and pin routes return it (#3934). */
 export class DocumentFolderDto {
   @ApiProperty() id: string;

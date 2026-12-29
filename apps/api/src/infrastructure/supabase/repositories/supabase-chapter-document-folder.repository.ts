@@ -13,9 +13,14 @@ import type {
   ChapterDocumentFolderInsideResult,
 } from '#domain/entities/chapter-document.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { readOnceShared } from '../request-reads';
+import { hasSharedRead, readOnceShared } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
-import { fetchAllById } from '../supabase.utils';
+import { fetchAllById, inTextList } from '../supabase.utils';
+import {
+  ID_CHUNK_SIZE,
+  IN_FILTER_CHAR_BUDGET,
+  inListCost,
+} from '#domain/utils/chunk-ids';
 
 /** Rows per page for the paged read; a request size, not the server's cap. */
 const PAGE_SIZE = 1000;
@@ -65,6 +70,50 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
         }),
     );
     return rows.sort(displayOrder);
+  }
+
+  /**
+   * Opening one file used to read every folder, in pages one after another:
+   * three on a big Drive, half the time of the open.
+   */
+  async findAmong(
+    chapterId: string,
+    names: readonly string[],
+    ids: readonly string[],
+  ): Promise<ChapterDocumentFolder[]> {
+    const wantedNames = [...new Set(names)];
+    const wantedIds = [...new Set(ids)];
+    if (
+      hasSharedRead(sharedReadKeys.documentFolders(chapterId)) ||
+      wantedIds.length > ID_CHUNK_SIZE ||
+      inListCost(wantedNames) > IN_FILTER_CHAR_BUDGET
+    ) {
+      return this.findByChapter(chapterId);
+    }
+    const [named, held] = await Promise.all([
+      wantedNames.length > 0
+        ? this.findWhereIn(chapterId, 'name', inTextList(wantedNames))
+        : [],
+      wantedIds.length > 0
+        ? this.findWhereIn(chapterId, 'id', inTextList(wantedIds))
+        : [],
+    ]);
+    if (named.length < wantedNames.length) return this.findByChapter(chapterId);
+    return [...named, ...held];
+  }
+
+  private async findWhereIn(
+    chapterId: string,
+    column: 'name' | 'id',
+    list: string,
+  ): Promise<ChapterDocumentFolder[]> {
+    const { data, error } = await this.supabase
+      .from('chapter_document_folders')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .filter(column, 'in', list);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
   }
 
   async findById(
