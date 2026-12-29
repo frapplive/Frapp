@@ -290,12 +290,6 @@ export interface ChatMessage {
    */
   sender_id: string | null;
   /**
-   * The chapter or council on the sender's tag, in a channel between chapters
-   * (#9340). Null in every other channel, and once the account or the chapter
-   * is deleted. Set by the API from the sender's seat, never by a client.
-   */
-  from_chapter_id?: string | null;
-  /**
    * Author display name as the source system recorded it, for messages with no
    * `sender_id`. Denormalised on purpose: there is no row to join to, and a
    * Discord nickname from 2019 is not a fact to re-derive later.
@@ -328,8 +322,9 @@ export interface ChatMessage {
   external_message_id?: string | null;
   /**
    * The chapter the sender spoke for, on a message between chapters: an old
-   * one keeps its tag after they lose the job. Null anywhere else, and once
-   * that chapter or the sender's account is deleted.
+   * one keeps its tag after they lose the job. Set from their seat, never by a
+   * client. Null anywhere else, and once that chapter or the sender's account
+   * is deleted.
    */
   from_chapter_id?: string | null;
   content: string;

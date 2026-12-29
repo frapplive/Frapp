@@ -1,7 +1,7 @@
+import type { ChatSharedStop } from '../entities/chat-moderation.entity';
 import type { SharedChannel } from '../entities/chat.entity';
 import type {
   ChatChannelReader,
-  ChatSharedStop,
   SharedConversationPeopleRead,
   SharedConversationRow,
 } from '../entities/shared-conversation.entity';

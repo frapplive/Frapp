@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { ChatSharedStop } from '#domain/entities/chat-moderation.entity';
 import type {
   ChatChannelReader,
-  ChatSharedStop,
   SharedConversationPeopleRead,
   SharedConversationRow,
 } from '#domain/entities/shared-conversation.entity';

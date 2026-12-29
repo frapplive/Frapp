@@ -98,16 +98,6 @@ export interface SharedConversationPeopleRead {
   }[];
 }
 
-/** A `chat_shared_stops` row. A past `until` is no stop. */
-export interface ChatSharedStop {
-  user_id: string;
-  /** Null: until Frapp's team lifts it. */
-  until: string | null;
-  stopped_by: string | null;
-  report_id: string | null;
-  created_at: string;
-}
-
 /** One report to Frapp, as `frapp_reports` answers it to the team. */
 export interface FrappReport {
   id: string;
