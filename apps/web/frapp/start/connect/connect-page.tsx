@@ -16,7 +16,7 @@ import { AwayProvider } from "../away";
 import { Failed } from "../failed";
 import { Card } from "../find/cards";
 import { Stage, useAround } from "../stage";
-import { Document, Later, Says, SmallPrint } from "../words";
+import { Document, Later, Says, SmallPrint, TermsLine } from "../words";
 import { YourMark } from "../your-mark";
 import { type Connect, useConnect } from "./use-connect";
 
@@ -175,6 +175,7 @@ function Words({ title, connect }: { title: string; connect: Connect }) {
             <br />
             {START_WORDS.connectReturn(app.site)}
           </SmallPrint>
+          {connect.termsDue ? <TermsLine /> : null}
         </>
       ) : null;
   }

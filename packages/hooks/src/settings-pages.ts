@@ -177,6 +177,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
       "connect",
       "integrations",
       "apps",
+      "ai apps",
     ],
   },
   {
@@ -495,7 +496,12 @@ export type SettingsPagesContext = Omit<SettingsSearchContext, "area"> & {
   council?: boolean;
 };
 
-function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
+/** Whether this viewer has a setting on this platform. */
+export function listedHere(
+  entry: SettingEntry,
+  ctx: SettingsPagesContext,
+): boolean {
+  if (ctx.council && entry.chapterOnly) return false;
   if (ctx.council && entry.area === "chapter") {
     if (ctx.platform !== "web" || !entry.council) return false;
   }

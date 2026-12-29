@@ -55,7 +55,7 @@ vi.mock("react-native-reanimated", () => ({
     let held = first;
     return { get: () => held, set: (next: unknown) => void (held = next) };
   },
-  withDelay: (_: number, value: unknown) => value,
+  withDelay: vi.fn((_: number, value: unknown) => value),
   withRepeat: vi.fn((value: unknown) => value),
   withSequence: (...values: unknown[]) => values.at(-1),
   withTiming: vi.fn((value: unknown) => value),

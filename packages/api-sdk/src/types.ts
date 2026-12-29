@@ -9721,6 +9721,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The AI apps the caller connected to the chapter. */
+        get: operations["ConnectedAiAppsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect one, at once. Safe to repeat. */
+        delete: operations["ConnectedAiAppsController_disconnect_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/google-calendar": {
         parameters: {
             query?: never;
@@ -21921,7 +21955,7 @@ export interface components {
         };
         AiConnectRequestDto: {
             /**
-             * @description `ask`: waiting for this member. `not_allowed`: their account cannot connect one. `unknown_app`: an app Frapp does not connect. `answered`: already connected, go to `redirect_url`.
+             * @description `ask`: waiting for this member. `not_allowed`: Frapp does not connect this app, or no role of theirs lets them. `unknown_app`: an app Frapp does not connect. `answered`: already connected, go to `redirect_url`.
              * @enum {string}
              */
             status: "ask" | "not_allowed" | "unknown_app" | "answered";
@@ -21931,6 +21965,10 @@ export interface components {
              */
             app: "claude" | "chatgpt" | null;
             redirect_url: string | null;
+            /** @description The chapters the caller may connect it to. */
+            chapter_ids: string[];
+            /** @description True while the caller has not agreed to the current Terms of Service and Privacy Policy: connecting agrees to them (`accept_terms_privacy`), under the page’s one-line notice. */
+            terms_due: boolean;
         };
         ApproveAiConnectDto: {
             /**
@@ -21938,10 +21976,23 @@ export interface components {
              * @description The chapter the app may read, one the caller is in.
              */
             chapter_id: string;
+            /** @description True when the caller agreed to the current Terms of Service and Privacy Policy. Needed while `terms_due`. */
+            accept_terms_privacy?: boolean;
         };
         AiConnectAnswerDto: {
             /** @description Where the member goes now: back to the app. */
             redirect_url: string;
+        };
+        ConnectedAiAppDto: {
+            /** @enum {string} */
+            app: "claude" | "chatgpt";
+            /** Format: date-time */
+            connected_at: string;
+        };
+        ConnectedAiAppsDto: {
+            /** @description What a member gives an app to connect it. */
+            address: string;
+            apps: components["schemas"]["ConnectedAiAppDto"][];
         };
         GoogleCalendarStatusDto: {
             /** @description Whether this server offers Google Calendar. False until its Google settings are set; clients then hide the option. */
@@ -43922,6 +43973,62 @@ export interface operations {
             };
             /** @description It expired. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ConnectedAiAppsController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectedAiAppsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ConnectedAiAppsController_disconnect_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app: "claude" | "chatgpt";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

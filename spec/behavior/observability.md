@@ -219,7 +219,8 @@ Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None 
 | `ai-app-connect-opened`  | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                                       | `client`, `status`                   |
 | `ai-app-connected`       | A member connects an app to a chapter                                                                                                           | `client`                             |
 | `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                            | `client`                             |
-| `ai-app-tool-called`     | A connected app asks something. `ok` is false when it got no answer, whichever side was wrong                                                                   | `client`, `tool`, `ok`, `latency_ms` |
+| `ai-app-tool-called`     | A connected app asks something. `outcome` is `answered`, `failed` or `switched_off` (the member's roles no longer allow an AI app)                 | `client`, `tool`, `outcome`, `latency_ms` |
+| `ai-app-disconnected`    | A member disconnects an app from a chapter in Settings                                                                                          | `client`                             |
 
 ## Away summary telemetry
 

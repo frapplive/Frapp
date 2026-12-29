@@ -30996,6 +30996,86 @@
         ]
       }
     },
+    "/v1/ai-connections": {
+      "get": {
+        "operationId": "ConnectedAiAppsController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedAiAppsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The AI apps the caller connected to the chapter.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
+    "/v1/ai-connections/{app}": {
+      "delete": {
+        "operationId": "ConnectedAiAppsController_disconnect_v1",
+        "parameters": [
+          {
+            "name": "app",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "claude",
+                "chatgpt"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Disconnect one, at once. Safe to repeat.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
     "/v1/google-calendar": {
       "get": {
         "operationId": "GoogleCalendarController_status_v1",
@@ -64288,7 +64368,7 @@
               "unknown_app",
               "answered"
             ],
-            "description": "`ask`: waiting for this member. `not_allowed`: their account cannot connect one. `unknown_app`: an app Frapp does not connect. `answered`: already connected, go to `redirect_url`."
+            "description": "`ask`: waiting for this member. `not_allowed`: Frapp does not connect this app, or no role of theirs lets them. `unknown_app`: an app Frapp does not connect. `answered`: already connected, go to `redirect_url`."
           },
           "app": {
             "type": "string",
@@ -64302,12 +64382,26 @@
           "redirect_url": {
             "type": "string",
             "nullable": true
+          },
+          "chapter_ids": {
+            "description": "The chapters the caller may connect it to.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "terms_due": {
+            "type": "boolean",
+            "description": "True while the caller has not agreed to the current Terms of Service and Privacy Policy: connecting agrees to them (`accept_terms_privacy`), under the page’s one-line notice."
           }
         },
         "required": [
           "status",
           "app",
-          "redirect_url"
+          "redirect_url",
+          "chapter_ids",
+          "terms_due"
         ]
       },
       "ApproveAiConnectDto": {
@@ -64317,6 +64411,10 @@
             "type": "string",
             "format": "uuid",
             "description": "The chapter the app may read, one the caller is in."
+          },
+          "accept_terms_privacy": {
+            "type": "boolean",
+            "description": "True when the caller agreed to the current Terms of Service and Privacy Policy. Needed while `terms_due`."
           }
         },
         "required": [
@@ -64333,6 +64431,45 @@
         },
         "required": [
           "redirect_url"
+        ]
+      },
+      "ConnectedAiAppDto": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "chatgpt"
+            ]
+          },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "app",
+          "connected_at"
+        ]
+      },
+      "ConnectedAiAppsDto": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "What a member gives an app to connect it."
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectedAiAppDto"
+            }
+          }
+        },
+        "required": [
+          "address",
+          "apps"
         ]
       },
       "GoogleCalendarStatusDto": {

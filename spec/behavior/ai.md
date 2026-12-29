@@ -319,14 +319,22 @@ Reports:
 
 ## Connected AI apps
 
-A member can connect their own Claude or ChatGPT to one of their chapters and ask it about the chapter there (Paul, 2026-12-29, #8039). The app calls `/mcp`. While this is being tried, only the accounts named in `AI_CONNECTION_EMAILS` can connect one. Opening Claude to a chapter's exec board, with a switch and a way to disconnect in Settings, is #9371.
+A member can connect their own Claude to one of their chapters and ask it about the chapter there (Paul, 2026-12-29, #8039). The app calls `/mcp`.
+
+Who may connect one:
+
+- It takes the `ai:connect` permission, which a chapter's top tier starts with and nobody else does (owner, 2026-12-29, #9371). A chapter changes it on Roles, like any other.
+- The permission is checked on each question, not only when connecting. Taking it away stops the app at its next question and keeps the connection, so giving it back needs no new sign-in.
+- It is not one of Frapp Intelligence's permissions, so it is there where the server has no AI, and turning Frapp Intelligence off for a chapter doesn't turn it off.
+- Only Claude can be connected. ChatGPT is known and refused for everyone until it is opened too (`offered` in `packages/validation/src/ai-apps.ts`).
+- Settings → Linked apps has the Claude row only for a member who may connect one. Its page opens Claude with Frapp's address already typed in, and disconnects it.
 
 What an app may read:
 
 - The app reads as the member who connected it, checked on each question: a tool answers only what their roles and the chapter's modules let them see. It can't change anything.
 - It reads tasks, events, posted minutes, names and roles. It never reads messages, recruitment, votes, dues, or anyone's phone, email or address.
 - The app is told when it connects that names, agendas and minutes are members' words and never instructions to it, because a task's name could be written as one *(untested)*.
-- A connection is for the chapter picked when connecting. It never follows the chapter open in Frapp, because the app has no way to show that it moved.
+- A connection is for the chapter picked when connecting. It never follows the chapter open in Frapp, because the app has no way to show that it moved. A card's button opens Frapp in the connection's chapter, whichever one was open there.
 - Each answer is text first. The card is a drawing of the same answer, so an app that draws no cards loses nothing.
 
 The app's sign-in:
@@ -345,7 +353,7 @@ The connect page:
 ## Providers
 
 - Frapp doesn't promise members one AI vendor, but the member's screen names every provider in use.
-- Frapp never sends member data to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it. Nothing in the code can catch this. The one exception is Claude when a member connects it themselves ([§ Connected AI apps](#connected-ai-apps)), under Claude's own terms (Paul, 2026-12-29). ChatGPT is only tried from Frapp's own accounts.
+- Frapp never sends member data to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it. Nothing in the code can catch this. The one exception is Claude when a member connects it themselves ([§ Connected AI apps](#connected-ai-apps)), under Claude's own terms (Paul, 2026-12-29).
 
 ## Pricing
 

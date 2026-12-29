@@ -10,6 +10,7 @@ A line marked *(untested)* is built but no test pins it.
 - `council:` strings belong to councils. A chapter's role or tier can't hold one.
 - Chapter config, profile, goals and custom field writes ask for `chapter-config:manage` together with `chapter-config:view`, because the Settings pages need `view` to show. The minutes template and the school and council links ask for `manage` alone, as does matching roles to a council's jobs.
 - `ai:act` adds no authority. Each action still needs its own permission, checked when it is proposed and again when it is confirmed.
+- `ai:connect` starts on for a chapter's top tier only, in a new chapter and in every chapter there was when it came (owner, 2026-12-29, #9371). [`ai.md` § Connected AI apps](ai.md#connected-ai-apps) says what it opens.
 - `announcements:post` and `alumni:post` no longer decide who posts; a channel's lists do. Both stay until #4286.
 - Nobody can give the Alumni role without holding `alumni:post`, because every role needs its permissions held. No starting tier has it, so until a chapter grants it only the President can (#5729).
 - `route-access-ledger.spec.ts` proves that a route behind the permissions guard asks for some permission, not that it asks for the right one. These pairs are in the route decorators and no test names them *(untested)*. Check them by eye when you edit a decorator:

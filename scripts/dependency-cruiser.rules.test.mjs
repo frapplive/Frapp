@@ -500,7 +500,7 @@ test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for 
     readFileSync(path.join(themeDir, "package.json"), "utf8"),
   );
   const OPEN =
-    /^\.\/src\/((tokens|ink|paper)\.ts|frapp\.css|symbols\.ts|symbol-paths\.ts|crest\.ts|art\/(draw|empty\/index|pictures\/index)\.ts|phone\/(index|density)\.ts)$/;
+    /^\.\/src\/((tokens|ink|paper)\.ts|frapp\.css|symbols\.ts|symbol-paths\.ts|crest\.ts|art\/(draw|empty\/index|pictures\/index|string-lights)\.ts|phone\/(index|density)\.ts)$/;
   const subpaths = Object.entries(exports).map(([key, target]) => ({
     specifier: `@repo/theme/${key.slice(2)}`,
     file: path.basename(target),

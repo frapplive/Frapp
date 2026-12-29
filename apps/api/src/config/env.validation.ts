@@ -7,7 +7,6 @@ import { validateAiEnv } from './ai-config';
 import { validateAiSpendEnv } from './ai-spend-config';
 import { validateAiStoredTextEnv } from './ai-stored-text-config';
 import { validateCalendarFeedEnv } from './calendar-feed-config';
-import { validateAiConnectionsEnv } from './ai-connections-config';
 import { validateFrappTeamEnv } from './frapp-team-config';
 import { validateFreeMonthsEnv } from './free-months-config';
 import { validateGoogleCalendarEnv } from './google-calendar-config';
@@ -116,10 +115,6 @@ const REQUIRED_ENV_VARS = [
 // view:
 //   - FRAPP_TEAM_EMAILS  sign-in addresses, separated by commas; checked at boot
 //
-// Optional, who may connect their own AI app (#8039;
-// config/ai-connections-config.ts). Unset, nobody may:
-//   - AI_CONNECTION_EMAILS  sign-in addresses, separated by commas; checked at boot
-//
 // Also optional (#8877): when a chapter that was brought in counts as up and
 // running (config/free-months-config.ts). Unset, nobody gets free months. Its
 // numbers are private:
@@ -175,11 +170,6 @@ export function validateEnv(config: Record<string, unknown>) {
   const frappTeamProblems = validateFrappTeamEnv(config);
   if (frappTeamProblems.length > 0) {
     throw new Error(frappTeamProblems.join(' '));
-  }
-
-  const aiConnectionsProblems = validateAiConnectionsEnv(config);
-  if (aiConnectionsProblems.length > 0) {
-    throw new Error(aiConnectionsProblems.join(' '));
   }
 
   const freeMonthsProblems = validateFreeMonthsEnv(config);

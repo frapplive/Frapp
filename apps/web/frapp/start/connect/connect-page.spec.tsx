@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HouseView } from "@repo/house-scene/view";
 import { timing } from "@repo/theme/tokens";
 import { AI_APPS, START_WORDS } from "@repo/validation";
+import { PRIVACY_URL, TERMS_URL } from "../../legal-links";
 
 const state = vi.hoisted(() => ({
   params: "authorization_id=req",
@@ -90,9 +91,20 @@ const COUNCIL = member(
 );
 const BACK = "https://claude.ai/api/mcp/auth_callback?code=c";
 
-const asks = (status: string, app: string | null = "claude") => {
+const asks = (
+  status: string,
+  app: string | null = "claude",
+  rest: object = {},
+) => {
   state.request = {
-    data: { status, app, redirect_url: status === "answered" ? BACK : null },
+    data: {
+      status,
+      app,
+      redirect_url: status === "answered" ? BACK : null,
+      chapter_ids: ["ktg", "ocd"],
+      terms_due: false,
+      ...rest,
+    },
   };
 };
 const heading = (name: string) => screen.getByRole("heading", { name });
@@ -145,7 +157,10 @@ describe("connecting an AI app, on the web", () => {
     state.answer.mockReturnValue(new Promise((resolve) => (done = resolve)));
     render(<ConnectPage />);
     await press(START_WORDS.connect);
-    expect(state.answer).toHaveBeenCalledWith({ chapterId: "ktg" });
+    expect(state.answer).toHaveBeenCalledWith({
+      chapterId: "ktg",
+      agrees: false,
+    });
     await waitFor(() =>
       expect(state.view).toMatchObject({ place: "porch", digits: 6 }),
     );
@@ -202,7 +217,40 @@ describe("connecting an AI app, on the web", () => {
     );
     expect(state.view).toMatchObject({ letters: "KT" });
     await press(START_WORDS.connect);
-    expect(state.answer).toHaveBeenCalledWith({ chapterId: "ktg" });
+    expect(state.answer).toHaveBeenCalledWith({
+      chapterId: "ktg",
+      agrees: false,
+    });
+  });
+
+  it("offers only the chapters that let them connect one", () => {
+    state.chapters = { data: [KTG, OCD] };
+    state.activeId = "ktg";
+    asks("ask", "claude", { chapter_ids: ["ocd"] });
+    render(<ConnectPage />);
+    expect(state.view).toMatchObject({ letters: "OC" });
+    expect(screen.queryByRole("button", { name: /Change chapter/ })).toBeNull();
+  });
+
+  it("agrees to the current Terms only under the line that says so", async () => {
+    render(<ConnectPage />);
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    cleanup();
+    asks("ask", "claude", { terms_due: true });
+    render(<ConnectPage />);
+    expect(
+      screen.getAllByRole("link").map((link) => link.getAttribute("href")),
+    ).toEqual([
+      AI_APPS.claude.terms,
+      AI_APPS.claude.privacy,
+      TERMS_URL,
+      PRIVACY_URL,
+    ]);
+    await press(START_WORDS.connect);
+    expect(state.answer).toHaveBeenCalledWith({
+      chapterId: "ktg",
+      agrees: true,
+    });
   });
 
   it("asks again when it didn't connect, and says so", async () => {

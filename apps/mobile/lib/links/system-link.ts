@@ -2,10 +2,12 @@ import {
   APP_LINK_PATHS,
   frappPathForLink,
   isOnOneOfOrigins,
+  SPACE_LINK_PARAM,
   webAddressRow,
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { arrivalOf, isOldRoute } from "@/frapp/flip-map";
+import { inSpacePath } from "@/frapp/shell/places";
 import { JOIN_FLOW_PATH } from "@/frapp/start/paths";
 import { systemPathForWebLink } from "./web-address-link";
 
@@ -40,7 +42,8 @@ export interface SystemLink {
  *   phone route the table reads it as (`systemPathForWebLink`), opened where
  *   that route opens now; else an address the phone claims as a universal
  *   link (`/check-in`, `/join`), by its own route; else the nearest screen
- *   ({@link nearestPath});
+ *   ({@link nearestPath}). One naming its chapter (`spaceLink`) switches to it
+ *   on the way (`inSpacePath`);
  * - the app's own scheme (`frapp://event-details?id=…`, which every `.ics`
  *   file a member exported carries, the route in the host's place),
  *   Expo Go's (`exp://host/--/…`) or a bare path: a route of today's app
@@ -59,10 +62,16 @@ export function readSystemLink(
   const url = ownUrl(path, origins);
   if (!url) return { path };
   const page = pageOf(url);
+  const space = url.searchParams.get(SPACE_LINK_PARAM);
+  url.searchParams.delete(SPACE_LINK_PARAM);
+  const there = (screen: string) =>
+    space ? inSpacePath(space, screen) : screen;
   const asked = askedPath(url, origins);
-  if (asked) return { path: asked, web: { page, opened: "asked" } };
+  if (asked) return { path: there(asked), web: { page, opened: "asked" } };
   const nearest = nearestPath(url, origins);
-  if (nearest) return { path: nearest, web: { page, opened: "nearest" } };
+  if (nearest) {
+    return { path: there(nearest), web: { page, opened: "nearest" } };
+  }
   // The invite's route is the app's own, and reads the link as it came.
   const own = url.pathname === JOIN_FLOW_PATH;
   return { path, web: { page, opened: own ? "asked" : "unread" } };
