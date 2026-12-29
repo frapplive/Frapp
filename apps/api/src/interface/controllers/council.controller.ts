@@ -214,7 +214,7 @@ export class SchoolCouncilsController {
   @ApiOperation({
     summary: 'Ask to join a council',
     description:
-      'Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so they agree to the Terms here: 403 `legal.acceptance_required` when they never have. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.',
+      'Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so the page that asks has them agree to the Terms first. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.',
   })
   @ApiBody({ type: AskToJoinDto, required: false })
   @ApiNoContentResponse()

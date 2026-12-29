@@ -10728,7 +10728,7 @@ export interface paths {
         put?: never;
         /**
          * Ask to join a council
-         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so they agree to the Terms here: 403 `legal.acceptance_required` when they never have. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
+         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so the page that asks has them agree to the Terms first. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
          */
         post: operations["SchoolCouncilsController_ask_v1"];
         delete?: never;
@@ -22850,7 +22850,7 @@ export interface components {
             standing: "member" | "asked" | "none";
         };
         AskToJoinDto: {
-            /** @description True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. Needed only if they have not accepted the current version. */
+            /** @description True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. An app from before that line leaves it out. */
             accept_terms_privacy?: boolean;
         };
         /** @enum {string} */

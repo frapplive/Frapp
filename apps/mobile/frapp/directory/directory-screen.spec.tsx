@@ -144,6 +144,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { DirectoryScreen } from "@/frapp/directory/directory-screen";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { androidBack } from "@/test/android-back";
 import { keptList } from "@/test/kept-list";
@@ -291,6 +292,20 @@ describe("the Directory on the phone", () => {
     expect(await under(0)).not.toContain("Members");
     // Someone who can't answer.
     expect(await under(null)).toBeNull();
+  });
+
+  it("goes back to who asked to join when their notice is tapped again (#9332)", async () => {
+    await draw(<DirectoryScreen opensOn="actives" />);
+    await chooseList("Alumni");
+    expect(state.asked?.list).toBe("alumni");
+    await act(async () => tellOpenedAgain());
+    expect(state.asked?.list).toBe("actives");
+    const { search, clearFilters } = state.dir as {
+      search: { setQuery: unknown };
+      clearFilters: unknown;
+    };
+    expect(search.setQuery).toHaveBeenCalledWith("");
+    expect(clearFilters).toHaveBeenCalled();
   });
 
   it("lets a member who can't invite copy their own link (#6560), its own button when it's all there is", async () => {

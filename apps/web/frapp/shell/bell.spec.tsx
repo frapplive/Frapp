@@ -592,6 +592,12 @@ describe("where a notice opens", () => {
     expect(suggestions({})).toBe("/events?view=tasks");
   });
 
+  it("opens who asked to join a council over its members, not Invited (#9332)", async () => {
+    expect(
+      await bellAddress({ target: { screen: "members", view: "invited" } }),
+    ).toBe("/members?asks=actives");
+  });
+
   it("opens a new member's page, and your Points or Hours (3D7, #7439)", async () => {
     const joined = { target: { screen: "members" } };
     expect(await bellAddress({ ...joined, memberUserId: "u-1" })).toBe(

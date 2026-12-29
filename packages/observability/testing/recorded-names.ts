@@ -51,8 +51,8 @@ const TELLING =
  * goes here, or with the quiet features, before it is recorded.
  */
 const OPEN_SCREENS: ReadonlySet<string> = new Set(
-  `access account album appearance arrange-channels ask ask-threads attend
-  backwork billing calendar channel channel-create channel-details
+  `access account album appearance arrange-channels ask ask-threads asks
+  attend backwork billing calendar channel channel-create channel-details
   channel-links channel-pinned channel-search chapter chapter-chat
   chapter-council-event chapter-intelligence chapter-profile chapter-settings
   chapters chat check-in class confirm council council-chapter

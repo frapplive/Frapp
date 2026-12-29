@@ -211,6 +211,7 @@ describe("DirectoryPage", () => {
     ["member=u1", false],
     ["tab=alumni", true],
     ["sort=order%3Aasc", true],
+    ["asks=actives", true],
   ])(
     "a link's list or order (%s) is shown whole: %s (#8644)",
     (params, whole) => {
@@ -247,6 +248,25 @@ describe("DirectoryPage", () => {
     state.dir = directory(dir);
     render(<DirectoryPage />);
     expect(screen.queryByText("Asked stand-in")).toBeNull();
+  });
+
+  it("goes to who asked to join from its notice, over a search or another list (#9332)", () => {
+    state.params = new URLSearchParams("tab=alumni");
+    const { rerender } = render(<DirectoryPage />);
+    expect(state.setQuery).not.toHaveBeenCalled();
+    state.params = new URLSearchParams("tab=invited&asks=actives");
+    rerender(<DirectoryPage />);
+    expect(screen.getByRole("tab", { name: /Members/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(state.setQuery).toHaveBeenCalledWith("");
+    expect(state.dir.clearFilters).toHaveBeenCalled();
+    // Taken off, so the next notice is heard too.
+    expect(state.replaceAddress).toHaveBeenCalledWith({
+      asks: null,
+      tab: null,
+    });
   });
 
   it("draws the lists with their counts, and no Invite or Invited for a member", () => {

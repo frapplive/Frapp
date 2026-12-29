@@ -39,6 +39,7 @@ const draw = async (more: Record<string, unknown> = {}) => {
   const asks = {
     count: 0,
     rows: [],
+    shows: 3,
     showAll: null,
     loading: false,
     failed: false,
@@ -48,6 +49,7 @@ const draw = async (more: Record<string, unknown> = {}) => {
     answering: () => false,
     accept: vi.fn(),
     decline: vi.fn(),
+    declining: null,
     ...more,
   };
   state.asks = asks;
@@ -87,6 +89,21 @@ describe("who asked to join, on the phone", () => {
     expect(decline).toHaveBeenCalledWith(SAM);
   });
 
+  it("asks before a decline", async () => {
+    const declining = {
+      title: "Decline Sam Reyes?",
+      confirm: vi.fn(),
+      cancel: vi.fn(),
+    };
+    await draw({ count: 1, rows: [SAM], declining });
+    expect(text()).toContain("Decline Sam Reyes?");
+    await press("Cancel");
+    expect(declining.cancel).toHaveBeenCalled();
+    expect(declining.confirm).not.toHaveBeenCalled();
+    await press("Decline");
+    expect(declining.confirm).toHaveBeenCalled();
+  });
+
   it("opens the rest", async () => {
     const open = vi.fn();
     await draw({
@@ -123,6 +140,11 @@ describe("who asked to join, on the phone", () => {
     async (_when, more, reads) => {
       await draw(more);
       expect(state.readNotices.mock.calls.length > 0).toBe(reads);
+      if (reads) {
+        expect(state.readNotices).toHaveBeenCalledWith(
+          expect.objectContaining({ shows: 3 }),
+        );
+      }
     },
   );
 });

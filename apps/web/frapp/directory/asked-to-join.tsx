@@ -4,8 +4,9 @@ import {
   joinRequestName,
   useJoinRequests,
 } from "@repo/hooks/use-join-requests";
-import { JOIN_REQUEST_WORDS as WORDS } from "@repo/validation";
+import { CONTROL_WORDS, JOIN_REQUEST_WORDS as WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
+import { Dialog } from "@repo/ui/web/dialog";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -35,7 +36,7 @@ export function AskedToJoin() {
   }
   return (
     <>
-      <ReadJoinRequestNotices />
+      <ReadJoinRequestNotices shows={asks.shows} />
       {asks.count > 0 ? (
         <section className="fr:flex fr:flex-col fr:gap-2">
           <SectionHeader
@@ -58,6 +59,7 @@ export function AskedToJoin() {
                 <Row
                   key={row.id}
                   wrap
+                  trailingFolds
                   title={name}
                   meta={row.name ? row.school_email : undefined}
                   trailing={
@@ -84,6 +86,25 @@ export function AskedToJoin() {
           </Group>
         </section>
       ) : null}
+      <Dialog
+        track="asked-to-join: decline"
+        open={asks.declining !== null}
+        onOpenChange={(open) => !open && asks.declining?.cancel()}
+        title={asks.declining?.title ?? ""}
+        actions={
+          <>
+            <Button
+              label={CONTROL_WORDS.cancel}
+              onClick={asks.declining?.cancel}
+            />
+            <Button
+              label={WORDS.decline}
+              variant="danger"
+              onClick={asks.declining?.confirm}
+            />
+          </>
+        }
+      />
     </>
   );
 }

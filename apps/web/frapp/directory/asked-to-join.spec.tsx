@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskedToJoin } from "./asked-to-join";
@@ -32,6 +32,7 @@ const SAM = {
 const asks = (more: Record<string, unknown> = {}) => ({
   count: 0,
   rows: [],
+  shows: 3,
   showAll: null,
   loading: false,
   failed: false,
@@ -41,6 +42,7 @@ const asks = (more: Record<string, unknown> = {}) => ({
   answering: () => false,
   accept: vi.fn(),
   decline: vi.fn(),
+  declining: null,
   ...more,
 });
 const draw = (more?: Record<string, unknown>) => {
@@ -66,6 +68,23 @@ describe("AskedToJoin", () => {
       screen.getByRole("button", { name: "Decline Sam Reyes" }),
     );
     expect(now.decline).toHaveBeenCalledWith(SAM);
+  });
+
+  it("asks before a decline", async () => {
+    const declining = {
+      title: "Decline Sam Reyes?",
+      confirm: vi.fn(),
+      cancel: vi.fn(),
+    };
+    draw({ count: 1, rows: [SAM], declining });
+    const dialog = within(
+      screen.getByRole("dialog", { name: "Decline Sam Reyes?" }),
+    );
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(declining.cancel).toHaveBeenCalled();
+    expect(declining.confirm).not.toHaveBeenCalled();
+    await userEvent.click(dialog.getByRole("button", { name: "Decline" }));
+    expect(declining.confirm).toHaveBeenCalled();
   });
 
   it("holds both buttons while an answer is on its way", () => {
@@ -107,5 +126,10 @@ describe("AskedToJoin", () => {
   ])("reads the notices of who asked: %s (#9332)", (_when, more, reads) => {
     draw(more);
     expect(state.readNotices).toHaveBeenCalledTimes(reads ? 1 : 0);
+    if (reads) {
+      expect(state.readNotices).toHaveBeenCalledWith(
+        expect.objectContaining({ shows: 3 }),
+      );
+    }
   });
 });

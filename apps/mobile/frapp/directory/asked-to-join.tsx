@@ -3,9 +3,10 @@ import {
   joinRequestName,
   useJoinRequests,
 } from "@repo/hooks/use-join-requests";
-import { JOIN_REQUEST_WORDS as WORDS } from "@repo/validation";
+import { CONTROL_WORDS, JOIN_REQUEST_WORDS as WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -34,7 +35,7 @@ export function AskedToJoin() {
   }
   return (
     <>
-      <ReadJoinRequestNotices />
+      <ReadJoinRequestNotices shows={asks.shows} />
       {asks.count > 0 ? (
         <View>
           <SectionHeader
@@ -83,6 +84,26 @@ export function AskedToJoin() {
           </Group>
         </View>
       ) : null}
+      <Dialog
+        track="asked-to-join: decline"
+        open={asks.declining !== null}
+        onClose={() => asks.declining?.cancel()}
+        title={asks.declining?.title ?? ""}
+        actions={
+          <>
+            <Button
+              variant="quiet"
+              label={CONTROL_WORDS.cancel}
+              onPress={() => asks.declining?.cancel()}
+            />
+            <Button
+              variant="danger"
+              label={WORDS.decline}
+              onPress={() => asks.declining?.confirm()}
+            />
+          </>
+        }
+      />
     </>
   );
 }

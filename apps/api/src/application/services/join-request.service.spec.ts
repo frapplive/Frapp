@@ -141,7 +141,7 @@ describe('JoinRequestService (#8757)', () => {
         expect.objectContaining({
           to: 'jordan@northfield.edu',
           councilUrl: expect.stringMatching(
-            /\/members\?tab=actives&space=council-1$/,
+            /\/members\?tab=invited&asks=actives&space=council-1$/,
           ) as string,
         }),
       );
@@ -153,17 +153,26 @@ describe('JoinRequestService (#8757)', () => {
       ).not.toThrow();
     });
 
-    it('takes no ask from someone who never agreed to the Terms', async () => {
+    it('keeps that they agreed to the Terms before there is an ask', async () => {
       const { service, legal, requests, notifications } = setup();
-      const refused = new Error('Agree to the Terms');
+      const refused = new Error('The acceptance was not saved');
       legal.requireOrAccept.mockRejectedValue(refused);
 
-      await expect(service.ask(SCHOOL, COUNCIL, ASKER, false)).rejects.toBe(
+      await expect(service.ask(SCHOOL, COUNCIL, ASKER, true)).rejects.toBe(
         refused,
       );
-      expect(legal.requireOrAccept).toHaveBeenCalledWith(ASKER, false);
+      expect(legal.requireOrAccept).toHaveBeenCalledWith(ASKER, true);
       expect(requests.ask).not.toHaveBeenCalled();
       expect(notifications.notifyMembers).not.toHaveBeenCalled();
+    });
+
+    it('takes an ask from an app that says nothing of the Terms, and keeps no agreement', async () => {
+      const { service, legal, requests } = setup();
+
+      await service.ask(SCHOOL, COUNCIL, ASKER, false);
+
+      expect(requests.ask).toHaveBeenCalledWith(COUNCIL, ASKER);
+      expect(legal.requireOrAccept).not.toHaveBeenCalled();
     });
 
     it('tells nobody about an ask that already stands', async () => {
@@ -286,7 +295,10 @@ describe('JoinRequestService (#8757)', () => {
         status: 'accepted',
         decidedBy: VP,
       });
-      expect(invites.admit).toHaveBeenCalledWith(COUNCIL, VP, ASKER);
+      expect(invites.admit).toHaveBeenCalledWith(COUNCIL, VP, {
+        userId: ASKER,
+        emails: ['sam@northfield.edu', 'sam-home@example.com'],
+      });
       expect(notifications.notifyMembers).toHaveBeenCalledWith(
         COUNCIL,
         [ASKER],

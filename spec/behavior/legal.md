@@ -6,7 +6,8 @@ The pages themselves are the record of what they say. Their wording is approved 
 
 ## Terms of Service
 
-- Every path that creates a membership must call `LegalAcceptanceService.requireOrAccept` before the membership exists: joining by invite, creating a chapter or a council, and asking to join a council, which its officers' yes turns into a membership with nothing more to press (#9332). A new path has to call it too, because nothing in the database refuses a member who never agreed.
+- Every path that creates a membership must call `LegalAcceptanceService.requireOrAccept` before the membership exists: joining by invite, and creating a chapter or a council. A new path has to call it too, because nothing in the database refuses a member who never agreed.
+- Asking to join a council agrees to the Terms too, because its officers' yes makes a member with nothing more to press (#9332). An ask can still reach that yes without the current version agreed to: an app from before the line can't send it, and the version can move while an ask waits. The Terms page then stands before everything in the council, as it does for any member who owes an acceptance.
 - The join screens have no checkbox, only one line under the buttons (Paul, 2026-11-19, as Discord's and Slack's invite pages read). Tapping a button under that line is the acceptance, so the client always sends it, and no button that joins, or asks to, may appear without the line.
 - The minimum age is 17, and Frapp Intelligence is for 18 and older (Paul, 2026-11-19). The shared constants, the Terms' Eligibility section and Meet Frapp Intelligence have to say the same ages _(untested)_.
 - Google Play's target audience is still declared as 18 and over. Whether to add 16 to 17 is pending Paul (#5707). The iOS rating of 13+ is not a mistake, because it rates the content and not who may sign up.

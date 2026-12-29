@@ -18,9 +18,9 @@ export const JOIN_REQUEST_WORDS = {
   /** The Directory's section, over the council's members. */
   section: "Asked to join",
   loadFailed: "Couldn't load who asked to join",
-  showAll: (count: number) => `Show all ${count}`,
   accept: "Accept",
   decline: "Decline",
+  declineTitle: (name: string) => `Decline ${name}?`,
   joined: (name: string) => `${name} is in`,
   acceptFailed: "Couldn't accept that.",
   declineFailed: "Couldn't decline that.",
@@ -33,6 +33,13 @@ export const JOIN_REQUEST_WORDS = {
   acceptedLine: "Your request to join was accepted",
   openCouncil: "Open your council",
 } as const;
+
+/**
+ * Where the starter's email goes: the Directory's members, which who asked is
+ * over. `tab` is for the web and phone apps from before the list moved there
+ * (#9332), which have it under Invited and don't read `asks`.
+ */
+export const JOIN_REQUESTS_EMAILED = "/members?tab=invited&asks=actives";
 
 /**
  * The officers' notice of an ask, by its `data.target`. It opens the

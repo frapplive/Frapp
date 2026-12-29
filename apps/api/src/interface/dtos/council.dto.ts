@@ -307,7 +307,7 @@ export class SchoolCouncilDto {
 export class AskToJoinDto {
   @ApiPropertyOptional({
     description:
-      'True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. Needed only if they have not accepted the current version.',
+      'True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. An app from before that line leaves it out.',
   })
   @IsOptional()
   @IsStrictBoolean()

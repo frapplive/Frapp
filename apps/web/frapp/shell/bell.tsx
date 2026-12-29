@@ -167,7 +167,7 @@ function screensOf(opens: NotificationDestination): readonly string[] {
     case "member":
       return ["members/member"];
     case "join-requests":
-      return ["members/tab"];
+      return ["members"];
     case "profile":
       return ["profile/open"];
     case "service-review":

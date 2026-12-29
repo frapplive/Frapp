@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAllKeptDrafts } from "./kept-drafts";
 import {
   joinRequestName,
   useJoinRequests,
@@ -18,6 +19,7 @@ const h = vi.hoisted(() => ({
 vi.mock("./use-frapp-client", () => ({
   useFrappClient: () => h.api,
   useActiveChapterId: () => "council-1",
+  useClientScopeIfAny: () => ({ userId: "u-1", chapterId: "council-1" }),
 }));
 vi.mock("./use-chapters", () => ({
   useCurrentChapter: () => h.current,
@@ -46,6 +48,7 @@ function draw() {
 }
 
 beforeEach(() => {
+  dropAllKeptDrafts();
   vi.clearAllMocks();
   h.current = { data: { kind: "council" } };
   h.api.GET.mockResolvedValue({ data: [ROW] });
@@ -71,11 +74,19 @@ describe("useJoinRequests", () => {
     expect(h.api.GET).toHaveBeenCalledTimes(2);
   });
 
-  it("declines one without a word", async () => {
+  it("asks before it declines one, then says nothing", async () => {
     const { result } = draw();
     await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    act(() => result.current.decline(ROW));
+    expect(result.current.declining?.title).toBe("Decline Sam Reyes?");
+    act(() => result.current.declining!.cancel());
+    expect(result.current.declining).toBeNull();
+    expect(h.api.POST).not.toHaveBeenCalled();
+
     h.api.GET.mockResolvedValue({ data: [] });
     act(() => result.current.decline(ROW));
+    act(() => result.current.declining!.confirm());
+    expect(result.current.declining).toBeNull();
     await waitFor(() => expect(result.current.rows).toEqual([]));
     expect(h.api.POST.mock.calls[0]![0]).toBe(
       "/v1/council/join-requests/{requestId}/dismiss",
@@ -93,6 +104,7 @@ describe("useJoinRequests", () => {
     expect(tell.mock.calls[0]![1]).toBe("failed");
     await waitFor(() => expect(h.api.GET).toHaveBeenCalledTimes(2));
     act(() => result.current.decline(ROW));
+    act(() => result.current.declining!.confirm());
     await waitFor(() => expect(tell).toHaveBeenCalledTimes(2));
     expect(tell.mock.calls[1]![0]).toContain("Couldn't decline that.");
   });
@@ -122,6 +134,7 @@ describe("useJoinRequests", () => {
     act(() => result.current.accept(other));
     // A second press on a row on its way does nothing, whichever it is.
     act(() => result.current.decline(ROW));
+    expect(result.current.declining).toBeNull();
     expect(result.current.answering(ROW)).toBe(true);
     expect(result.current.answering(other)).toBe(true);
     await waitFor(() => expect(landed).toHaveLength(2));
@@ -137,7 +150,17 @@ describe("useJoinRequests", () => {
     h.api.GET.mockResolvedValueOnce({ error: { statusCode: 500 } });
     const { result } = draw();
     await waitFor(() => expect(result.current.failed).toBe(true));
+    let land: (answer: unknown) => void = () => {};
+    h.api.GET.mockReturnValueOnce(new Promise((resolve) => (land = resolve)));
     act(() => result.current.retry());
+    // The card stays, with what it said, while it is tried again.
+    await waitFor(() => expect(result.current.retrying).toBe(true));
+    expect(result.current).toMatchObject({
+      failed: true,
+      loading: false,
+      error: { statusCode: 500 },
+    });
+    await act(async () => land({ data: [ROW] }));
     await waitFor(() => expect(result.current.rows).toEqual([ROW]));
     expect(result.current.failed).toBe(false);
   });
@@ -145,7 +168,7 @@ describe("useJoinRequests", () => {
   it("reads nothing in a chapter", () => {
     h.current = { data: { kind: "chapter" } };
     const { result } = draw();
-    expect(result.current).toMatchObject({ rows: [], loading: false });
+    expect(result.current).toMatchObject({ rows: [], failed: false });
     expect(h.api.GET).not.toHaveBeenCalled();
   });
 });
@@ -190,8 +213,9 @@ describe("the notices of who asked (#9332)", () => {
       client.setQueryData(["council", "council-1", "join-requests"], held);
     const hook = renderHook(
       () => {
-        useMarkJoinRequestNoticesSeen();
-        return useJoinRequests(tell);
+        const asks = useJoinRequests(tell);
+        useMarkJoinRequestNoticesSeen({ shows: asks.shows });
+        return asks;
       },
       {
         wrapper: ({ children }: { children: ReactNode }) => (
@@ -242,6 +266,34 @@ describe("the notices of who asked (#9332)", () => {
     await arrive(askOf("n-2"));
     await waitFor(() => expect(reads).toEqual([["n-1"], ["n-2"]]));
     expect(result.current.rows).toEqual([ROW, ADA]);
+  });
+
+  it("wait for everyone who asked to be on it", async () => {
+    let asked = [ROW, ADA, { ...ROW, id: "ask-3" }];
+    const { result, reads, arrive, settled } = open(async () => ({
+      data: asked,
+    }));
+    await waitFor(() => expect(reads).toEqual([["n-1"]]));
+    // A fourth is under Show all, so nobody has seen them.
+    asked = [...asked, { ...ROW, id: "ask-4" }];
+    await arrive(askOf("n-2"));
+    await waitFor(() => expect(result.current.count).toBe(4));
+    await settled();
+    expect(result.current.rows).toHaveLength(3);
+    expect(reads).toHaveLength(1);
+    act(() => result.current.showAll!.open());
+    await waitFor(() => expect(reads).toEqual([["n-1"], ["n-2"]]));
+  });
+
+  it("are read once an answer brings the last of them up", async () => {
+    let asked = [1, 2, 3, 4].map((n) => ({ ...ROW, id: `ask-${n}` }));
+    const { result, reads, settled } = open(async () => ({ data: asked }));
+    await waitFor(() => expect(result.current.count).toBe(4));
+    await settled();
+    expect(reads).toEqual([]);
+    asked = asked.slice(1);
+    act(() => result.current.accept(ROW));
+    await waitFor(() => expect(reads).toEqual([["n-1"]]));
   });
 
   it("stay unread when the list couldn't be read again", async () => {

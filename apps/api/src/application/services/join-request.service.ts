@@ -5,6 +5,7 @@ import {
   JOIN_REQUEST_GONE_CODE,
   JOIN_REQUEST_NOTICE,
   JOIN_REQUEST_WORDS as WORDS,
+  JOIN_REQUESTS_EMAILED,
   spaceLink,
   writableEmail,
 } from '@repo/validation';
@@ -92,7 +93,9 @@ export class JoinRequestService {
   /**
    * Records the ask and, when it's new, tells the council. An officer's yes
    * makes them a member with nothing more to press, so they agree to the
-   * Terms here, before there is an ask (`spec/behavior/legal.md`).
+   * Terms here. An app from before the Terms line on the page that asks says
+   * nothing of them: that ask stands too, and the Terms page is the first
+   * thing the person meets once they're in (`spec/behavior/legal.md`).
    */
   async ask(
     schoolId: string,
@@ -109,7 +112,7 @@ export class JoinRequestService {
         message: 'No council like that at your school.',
       });
     }
-    await this.legalAcceptance.requireOrAccept(userId, acceptTerms);
+    if (acceptTerms) await this.legalAcceptance.requireOrAccept(userId, true);
     if (!(await this.requests.ask(councilId, userId))) return;
     this.record('council-join-asked', councilId);
     // The ask is saved and listed either way; the notice is best effort.
@@ -151,7 +154,10 @@ export class JoinRequestService {
     });
     if (!askerId) throw gone();
     try {
-      await this.invites.admit(councilId, actorId, askerId);
+      await this.invites.admit(councilId, actorId, {
+        userId: askerId,
+        emails: [request.school_email, request.account_email],
+      });
     } catch (error) {
       await this.requests.reopen(councilId, requestId);
       throw error;
@@ -223,7 +229,7 @@ export class JoinRequestService {
             open: WORDS.open,
             councilUrl: spaceLink(
               this.appOrigin,
-              '/members?tab=actives',
+              JOIN_REQUESTS_EMAILED,
               council.id,
             ),
           })

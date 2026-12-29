@@ -1930,8 +1930,12 @@ describe('InviteService', () => {
       );
     });
 
-    it('tells the officers alone of someone who asked and was let in (#8757)', async () => {
+    it('tells the officers alone of someone a council let in, who asked (#8757)', async () => {
       mockRbac.findUserIdsWithAnyPermissions.mockResolvedValue(['user-1']);
+      mockChapterRepo.findById.mockResolvedValue({
+        id: 'ch-1',
+        kind: 'council',
+      } as Chapter);
 
       await service.announceJoin({
         user_id: 'user-2',
@@ -1950,6 +1954,23 @@ describe('InviteService', () => {
           body: ACCEPTED_JOIN_BODY,
         }),
       );
+    });
+
+    it("says nothing of a chapter's member with no invite, who never asked", async () => {
+      mockRbac.findUserIdsWithAnyPermissions.mockResolvedValue(['user-1']);
+      mockChapterRepo.findById.mockResolvedValue({
+        id: 'ch-1',
+        kind: 'chapter',
+      } as Chapter);
+
+      await service.announceJoin({
+        user_id: 'user-2',
+        chapter_id: 'ch-1',
+        joined_via_invite_id: null,
+        role_ids: [memberRole.id],
+      });
+
+      expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
     });
 
     it('announces nobody whose invite is another chapter’s', async () => {
@@ -3505,7 +3526,10 @@ describe('InviteService', () => {
     it('gives someone who asked to join the role an invite would (#8757)', async () => {
       chapterDefaultRoleId = 'role-pledge';
 
-      await service.admit('ch-1', 'user-1', 'user-asker');
+      await service.admit('ch-1', 'user-1', {
+        userId: 'user-asker',
+        emails: ['asker@northfield.edu', null],
+      });
 
       expect(mockMemberRepo.create).toHaveBeenCalledWith({
         user_id: 'user-asker',
@@ -3513,6 +3537,26 @@ describe('InviteService', () => {
         role_ids: ['role-pledge'],
       });
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('leaves no invite out to someone who asked and was let in', async () => {
+      const waiting = (id: string, email: string) =>
+        inviteRow({ id, token: `tok-${id}`, expires_at: '2099-01-01', email });
+      mockInviteRepo.findByChapter.mockResolvedValue([
+        waiting('at-school', 'Asker@northfield.edu'),
+        waiting('at-home', 'asker@example.com'),
+        waiting('someone-else', 'sam@example.com'),
+      ]);
+
+      await service.admit('ch-1', 'user-1', {
+        userId: 'user-asker',
+        emails: ['asker@northfield.edu', 'asker@example.com'],
+      });
+
+      expect(mockInviteRepo.revokePending).toHaveBeenCalledWith([
+        'at-school',
+        'at-home',
+      ]);
     });
 
     it('lets an explicit role win over the chapter default', async () => {

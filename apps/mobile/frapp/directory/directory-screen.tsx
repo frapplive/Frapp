@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type ScrollView } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   DIRECTORY_DEFAULT_LIST_SORT,
@@ -41,6 +41,7 @@ import { Chip } from "@repo/ui/phone/chip";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import type { MenuAction, MenuEntry } from "@repo/ui/phone/menu";
 import { Header } from "../ui/header";
+import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -167,6 +168,16 @@ export function DirectoryScreen({
     setAsked(next);
     setSort(null);
   };
+  // The notice that someone asked to join, tapped with this list in front:
+  // they are over it, which a search or a place further down would hide.
+  const scrollRef = useRef<ScrollView | null>(null);
+  useOpenedAgain(() => {
+    if (!listAsked) return;
+    setList(listAsked);
+    dir.search.setQuery("");
+    dir.clearFilters();
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  });
 
   // The lists are the word under the name; a council that can't invite has
   // the one list, so no word. Its place holds while they aren't known.
@@ -249,6 +260,8 @@ export function DirectoryScreen({
     <Screen
       refreshable
       keep={`directory:${list}`}
+      fresh={listAsked !== undefined}
+      scrollRef={scrollRef}
       header={
         <Header
           title={
