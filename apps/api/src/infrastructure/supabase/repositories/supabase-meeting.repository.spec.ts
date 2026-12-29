@@ -103,7 +103,8 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
         ...posted,
         id: 'oldest-heard',
         event_start_time: '2026-11-10T00:00:00.000Z',
-        transcript: 'Speaker 1: earlier',
+        // Recorded, and what readers see of it is still being made.
+        transcript: '',
       },
     ];
     harness = createTenantHarness({
@@ -467,5 +468,81 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
       repo.findTemplate(CHAPTER_B),
     );
     expect(found?.chapter_id).toBe(CHAPTER_B);
+  });
+
+  it('finds posted minutes that keep a transcript and have none for readers, once a day (#9375)', async () => {
+    const at = (day: number) => `2026-12-${day}T01:00:00.000Z`;
+    const due = {
+      ...row,
+      event_id: null,
+      status: 'posted',
+      meeting_type: 'chapter',
+      whole_transcript: 'Speaker 1: Sam owes $90.',
+      transcript: '',
+      transcript_tried_at: null,
+    };
+    // The sweep reads every chapter's, so each stands in both.
+    const of = (id: string, day: number, rest: Record<string, unknown> = {}) =>
+      [inA, inB].map((into, index) =>
+        into({ ...due, id: `${id}-${index}`, posted_at: at(day), ...rest }),
+      );
+    harness = createTenantHarness({
+      tables: {
+        meetings: [
+          of('older', 10),
+          of('newest', 20),
+          of('tried-long-ago', 12, { transcript_tried_at: at(26) }),
+          of('tried-today', 21, { transcript_tried_at: at(28) }),
+          of('draft', 22, { status: 'draft' }),
+          of('hearing', 23, { meeting_type: 'standards' }),
+          of('no-recording', 24, { transcript: null }),
+          of('has-one', 25, { transcript: 'Speaker 1: One member owes $90.' }),
+        ].flat(),
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+    const ids = async (limit: number) =>
+      (await repo.findReadersTranscriptsDue(at(27), limit)).map(({ id }) => id);
+    await expect(ids(10)).resolves.toEqual([
+      'newest-0',
+      'newest-1',
+      'tried-long-ago-0',
+      'tried-long-ago-1',
+      'older-0',
+      'older-1',
+    ]);
+    await expect(ids(1)).resolves.toEqual(['newest-0']);
+  });
+
+  it('saves the readers’ transcript of the caller chapter’s minutes only, and once (#9375)', async () => {
+    const postedAt = '2026-11-10T01:00:00.000Z';
+    const recorded = {
+      ...row,
+      event_id: null,
+      status: 'posted',
+      posted_at: postedAt,
+      whole_transcript: 'Speaker 1: Sam owes $90.',
+      transcript: '',
+    };
+    harness = createTenantHarness({
+      tables: {
+        meetings: [
+          inA({ id: MEETING_A, ...recorded }),
+          inB({ id: MEETING_B, ...recorded }),
+        ],
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+    const save = (id: string, at: string) =>
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.saveReadersTranscript(CHAPTER_B, id, at, 'One member owes $90.'),
+      );
+    await expect(save(MEETING_A, postedAt)).resolves.toBe(false);
+    // Posted again since it was read: that was another transcript.
+    await expect(save(MEETING_B, '2026-11-09T01:00:00.000Z')).resolves.toBe(
+      false,
+    );
+    await expect(save(MEETING_B, postedAt)).resolves.toBe(true);
+    await expect(save(MEETING_B, postedAt)).resolves.toBe(false);
   });
 });

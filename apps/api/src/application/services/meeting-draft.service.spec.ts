@@ -29,12 +29,14 @@ import type { AiRunService, AiRunView } from './ai-run.service';
 import { MeetingDraftService } from './meeting-draft.service';
 import {
   REVIEW_MARK,
+  scriptedMinutesPrivate,
   scriptedMinutesTasks,
   scriptedReview,
 } from '../../infrastructure/ai/scripted-minutes-draft';
 import type { MeetingService } from './meeting.service';
 import type { MeetingNotesService } from './meeting-notes.service';
 import type { MinutesSource } from '#domain/utils/minutes-sources';
+import { MONEY_NAMES_RULE } from '#domain/utils/minutes-private';
 import { meetingRetentionCutoff } from '#domain/constants/meeting-retention';
 import type { RbacService } from './rbac.service';
 import type { NotificationService } from './notification.service';
@@ -278,6 +280,8 @@ interface Setup {
    * the first pass wrote it).
    */
   tasks?: (request: LanguageModelRequest) => ScriptedReply;
+  /** The last read's answer (default: no line names who owes money). */
+  lastRead?: (request: LanguageModelRequest) => ScriptedReply;
   /** What the draft knows from before tonight (default: nothing). */
   context?: MeetingDraftContext;
 }
@@ -301,6 +305,7 @@ function setup(options: Setup = {}) {
       seenTasks.push(request);
       return (options.tasks ?? scriptedMinutesTasks)(request);
     },
+    'minutes.private': options.lastRead ?? scriptedMinutesPrivate,
     'minutes.draft': (request) => {
       seen.push(request);
       if (typeof options.reply === 'function') return options.reply(request);
@@ -706,6 +711,8 @@ describe('MeetingDraftService', () => {
         decision_count: 1,
         action_item_count: 2,
         left_out_count: 1,
+        private_line_count: 0,
+        private_missed_count: 0,
         task_candidate_count: 2,
         task_grouped_count: 0,
         task_settled_count: 0,
@@ -1201,6 +1208,124 @@ describe('MeetingDraftService', () => {
       );
       // Decisions still come from the checked draft.
       expect(save.content.decisions).toHaveLength(1);
+    });
+
+    describe('the last read, for who owes the chapter money (#9375)', () => {
+      const OWED = 'Eli Sorensen asked for more time on his dues.';
+      const OWING = {
+        ...DRAFTED,
+        summary: OWED,
+        announcements: 'Eli Sorensen has the formal playlist.',
+      };
+      const reply = { text: JSON.stringify(OWING), object: OWING };
+      const found = (line: number, name: string): ScriptedReply => {
+        const answer = { lines: [{ line, names: [name] }] };
+        return { text: JSON.stringify(answer), object: answer };
+      };
+      /** The reader that finds him, on the one line that says he owes. */
+      const finds = (request: LanguageModelRequest) =>
+        found(
+          Number(
+            /^(\d+)\| .*more time on his dues/m.exec(
+              String(request.messages[0].content),
+            )![1],
+          ),
+          'Eli Sorensen',
+        );
+      const drafted = async (
+        ...answers: ((request: LanguageModelRequest) => ScriptedReply)[]
+      ) => {
+        const reads: LanguageModelRequest[] = [];
+        const { ask, work, meetings, drafts } = setup({
+          reply,
+          lastRead: (request) => {
+            reads.push(request);
+            return answers[Math.min(reads.length, answers.length) - 1](request);
+          },
+        });
+        await ask();
+        return {
+          reads,
+          drafts,
+          result: await work().catch((error: unknown) => error),
+          saved: meetings.update.mock.calls[0]?.[3].content,
+        };
+      };
+
+      it('reads the draft as it would be saved, and counts who it finds', async () => {
+        const { saved, reads, result } = await drafted(finds);
+        expect(reads).toHaveLength(1);
+        expect(saved).toMatchObject({
+          summary: 'One member asked for more time on his dues.',
+          announcements: OWING.announcements,
+        });
+        expect(result).toMatchObject({
+          private_line_count: 1,
+          private_missed_count: 0,
+        });
+      });
+
+      const FAILS = [
+        ['times out', () => ({ fail: 'timeout' as const })],
+        [
+          'answers with something else',
+          () => ({ text: 'no', object: undefined }),
+        ],
+      ] as const;
+
+      it.each([
+        ...FAILS,
+        ['names someone its line doesn’t write', () => found(1, 'Eli')],
+      ] as const)('asks once more when it %s', async (_why, first) => {
+        const { saved, reads } = await drafted(first, finds);
+        expect(reads).toHaveLength(2);
+        expect(saved.summary).toBe(
+          'One member asked for more time on his dues.',
+        );
+      });
+
+      it.each(FAILS)(
+        'puts nothing in the minutes when it %s twice',
+        async (_why, fails) => {
+          const { saved, reads, result } = await drafted(fails);
+          expect(reads).toHaveLength(2);
+          expect(result).toBeInstanceOf(Error);
+          expect(saved).toBeUndefined();
+        },
+      );
+
+      it('tells the officer when it is refused, and doesn’t ask again', async () => {
+        const { saved, reads, drafts } = await drafted(() => ({
+          refuse: { category: null },
+        }));
+        expect(reads).toHaveLength(1);
+        expect(saved).toBeUndefined();
+        expect(drafts.row).toMatchObject({
+          status: 'failed',
+          failure_code: 'refused',
+        });
+      });
+
+      it('goes on after a second answer that names someone who isn’t there, and says so', async () => {
+        const { saved, reads, result } = await drafted(() => found(1, 'Eli'));
+        expect(reads).toHaveLength(2);
+        expect(saved.summary).toBe(OWED);
+        expect(result).toMatchObject({ private_missed_count: 1 });
+      });
+
+      it('is told to every pass that writes minutes', async () => {
+        const { ask, work, seen, seenNotes, seenTasks } = setup({
+          notes: WRITTEN,
+        });
+        await ask();
+        await work();
+        const passes = [...seen, ...seenNotes, ...seenTasks];
+        // The draft, the editor's read, the notes pass and the tasks step.
+        expect(passes).toHaveLength(4);
+        for (const { system } of passes) {
+          expect(system).toContain(MONEY_NAMES_RULE);
+        }
+      });
     });
 
     it('keeps the draft’s own summary when the notes pass fails', async () => {

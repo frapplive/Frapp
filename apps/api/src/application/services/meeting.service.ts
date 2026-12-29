@@ -224,6 +224,12 @@ export interface MeetingView {
   event_end_time: string | null;
   can_edit: boolean;
   can_delete: boolean;
+  /**
+   * Whether the viewer reads the transcript word for word, which says who
+   * owes the chapter money (#9375): an officer who can edit these. Someone
+   * who started them and has since handed the role on reads what members do.
+   */
+  reads_whole_transcript: boolean;
 }
 
 /** A section-by-section change; a section left out keeps what is stored. */
@@ -299,6 +305,7 @@ interface MinutesLists {
 interface ViewerAccess {
   canEditAny: boolean;
   canDelete: boolean;
+  canRecord: boolean;
 }
 
 /**
@@ -862,7 +869,11 @@ export class MeetingService {
             this.readable(
               row,
               viewer.user_id,
-              { canEditAny: canEditAny(viewer), canDelete: false },
+              {
+                canEditAny: canEditAny(viewer),
+                canDelete: false,
+                canRecord: false,
+              },
               (eventId) => visibleToRest.has(eventId),
               lists
                 ? (id) => lists.admits(id, viewer.channel_access)
@@ -1435,6 +1446,7 @@ export class MeetingService {
     return {
       canEditAny: has(SystemPermissions.MEETINGS_EDIT),
       canDelete: has(SystemPermissions.MEETINGS_DELETE),
+      canRecord: has(SystemPermissions.MEETINGS_RECORD),
     };
   }
 
@@ -1606,6 +1618,7 @@ export class MeetingService {
     const access: ViewerAccess = {
       canEditAny: has(SystemPermissions.MEETINGS_EDIT),
       canDelete: has(SystemPermissions.MEETINGS_DELETE),
+      canRecord: has(SystemPermissions.MEETINGS_RECORD),
     };
     const eventVisible = await this.eventShowsTo(chapterId, meeting, userId);
     // The author of a draft with no meeting yet edits it too (§ Who can
@@ -1618,7 +1631,7 @@ export class MeetingService {
       meeting,
       canEdit,
       eventVisible,
-      canRecord: has(SystemPermissions.MEETINGS_RECORD),
+      canRecord: access.canRecord,
     };
   }
 
@@ -2002,6 +2015,9 @@ export class MeetingService {
       attendees,
       event_end_time: event?.end_time ?? null,
       can_edit: meeting.created_by === viewerId || access.canEditAny,
+      reads_whole_transcript:
+        access.canEditAny ||
+        (meeting.created_by === viewerId && access.canRecord),
       can_delete:
         access.canDelete ||
         (meeting.status === 'draft' && meeting.created_by === viewerId),
@@ -2473,7 +2489,8 @@ function pickContent(patch: MeetingContentPatch): MeetingContentPatch {
 }
 
 function toMeetingSummary(row: Meeting): MeetingSummary {
-  const { transcript, ...rest } = row;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- left out
+  const { transcript, whole_transcript, ...rest } = row;
   return { ...rest, has_transcript: transcript !== null };
 }
 

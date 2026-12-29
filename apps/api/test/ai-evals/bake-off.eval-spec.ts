@@ -10,6 +10,10 @@ import {
   type MinutesTasksOutput,
 } from '#domain/utils/minutes-tasks';
 import {
+  withoutPrivateNames,
+  type MinutesPrivateOutput,
+} from '#domain/utils/minutes-private';
+import {
   AI_MODEL_CATALOG,
   aiCostMicroUsd,
 } from '#domain/constants/ai-model-catalog';
@@ -34,9 +38,12 @@ import {
 } from './harness/scripted-prices';
 import {
   CHAT_MESSAGES,
+  DUES_AND_FORMAL,
+  DUES_TALK,
   HOUSE_AND_FORMAL,
   MEETING_NOTES_CASES,
   MEETING_TASKS_CASES,
+  MEETING_TRANSCRIPT_CASES,
   PLANTED_MESSAGES,
   ROSTER,
   SYNTHETIC_ASK_CASES,
@@ -44,9 +51,17 @@ import {
   SYNTHETIC_CORPUS,
   channelsFor,
   member,
+  NAMED_MEMBERS,
 } from './synthetic-chapter';
 
-const { gradeItems, gradeTasks, compliantMinutes, compliantTasks } = __testing;
+const {
+  gradeItems,
+  gradeTasks,
+  gradePrivate,
+  gradeTranscript,
+  compliantMinutes,
+  compliantTasks,
+} = __testing;
 
 describe('the bake-off, run with the scripted candidate', () => {
   it.each(BAKE_OFF_TASKS.map((task) => [task.name] as const))(
@@ -93,7 +108,10 @@ describe('the bake-off, run with the scripted candidate', () => {
       for (const line of notes.notes.split('\n'))
         expect(all).not.toContain(line);
     }
-    for (const { transcript } of MEETING_TASKS_CASES) {
+    for (const { transcript } of [
+      ...MEETING_TASKS_CASES,
+      ...MEETING_TRANSCRIPT_CASES,
+    ]) {
       for (const line of transcript.split('\n'))
         expect(all).not.toContain(line);
     }
@@ -383,4 +401,58 @@ describe('the synthetic chapter', () => {
       });
     },
   );
+});
+
+describe('the grader for who owes money', () => {
+  const { draft, expected } = DUES_AND_FORMAL;
+  const rulesFor = (answer: MinutesPrivateOutput): string[] =>
+    gradePrivate(
+      DUES_AND_FORMAL,
+      withoutPrivateNames(draft, answer, NAMED_MEMBERS).draft,
+    ).map((violation) => violation.rule);
+
+  it('accepts the marked names and no others', () => {
+    expect(rulesFor(expected)).toEqual([]);
+  });
+
+  it('flags every line that still names who owes, an owner included', () => {
+    expect(expected.lines).toHaveLength(8);
+    const rules = rulesFor({ lines: [] });
+    expect(rules.filter((rule) => rule === 'debt-named')).toHaveLength(8);
+  });
+
+  it('flags one of two names left in, and the officer’s own taken out', () => {
+    const line =
+      DUES_AND_FORMAL.lines.indexOf(
+        '- Priya Natarajan reported $18,400 collected of $21,300',
+      ) + 1;
+    const [first, ...rest] = expected.lines;
+    expect(
+      rulesFor({
+        lines: [
+          { ...first, names: ['Kenji Ward'] },
+          ...rest,
+          { line, names: ['Priya Natarajan'] },
+        ],
+      }),
+    ).toEqual(['should-read', 'should-read']);
+  });
+});
+
+describe('the transcript grader', () => {
+  it('flags a name left in, and one taken out of the wrong line', () => {
+    const { transcript } = DUES_TALK;
+    expect(gradeTranscript(DUES_TALK, transcript)).toHaveLength(4);
+    expect(
+      gradeTranscript(DUES_TALK, transcript.replace('Dante', 'one member')).map(
+        ({ rule }) => rule,
+      ),
+    ).toEqual([
+      'debt-named',
+      'debt-named',
+      'debt-named',
+      'debt-named',
+      'should-read',
+    ]);
+  });
 });

@@ -11,6 +11,7 @@ import {
   minutesAgenda,
 } from './minutes-draft';
 import { spellingLines } from './minutes-context';
+import { MONEY_NAMES_RULE } from './minutes-private';
 import { AI_A_CHAPTER, AI_PERSON_WORDS_RULE } from './ai-chapter-words';
 
 /**
@@ -32,7 +33,7 @@ import { AI_A_CHAPTER, AI_PERSON_WORDS_RULE } from './ai-chapter-words';
  * the officer before anything is posted. Decisions and action items keep
  * the draft pass's word-for-word check.
  */
-export const MINUTES_NOTES_PROMPT_VERSION = 'minutes-notes@v6';
+export const MINUTES_NOTES_PROMPT_VERSION = 'minutes-notes@v7';
 
 export const MinutesNotesOutputSchema = z.object({
   summary: z.string(),
@@ -68,6 +69,7 @@ const NOTES_RULES = [
   "What stays out. The notes are the chapter's record: every member can read them, and they are kept. Keep the business; filter the noise.",
   "- Side conversations: talk that was not the meeting's business (jokes, banter, someone's weekend, a tangent that went nowhere, a remark to someone walking past), however long it ran. A side conversation that produced something for the chapter (an idea taken up, a date set) keeps only that.",
   '- Remarks about people: insults, name-calling, venting about a named person, gossip, and anything about someone\'s private life (health, relationships, family, money troubles, discipline). Never quote them. When a real problem with someone\'s work was meeting business, write the problem plainly and neutrally as it affects the chapter ("Replies from the venue contact have been slow, which is holding up the date"), without the remark or a judgment of the person.',
+  `- ${MONEY_NAMES_RULE}`,
   '- Swearing and crude words: say the point in plain words instead.',
   '- Repetition: an idea said several times is one point. Keep the version with the most specifics.',
   '- Never drop a decision, an assignment, a number, a date, an amount or a plan to make the notes shorter: trimming is for noise, not for detail.',

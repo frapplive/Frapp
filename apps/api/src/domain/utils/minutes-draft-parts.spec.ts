@@ -57,6 +57,13 @@ describe('drafting a long meeting in parts', () => {
     );
   });
 
+  it('never cuts after an initial, which would part a name', () => {
+    const line = `${'We met about it. '.repeat(8)}${'and so on '.repeat(6)}with S. Rivera there`;
+    const parts = splitIntoParts(line, line.indexOf('Rivera') + 3);
+    expect(parts.length).toBe(2);
+    expect(parts.filter((part) => part.includes('S. Rivera'))).toHaveLength(1);
+  });
+
   it('cuts between words when a stretch has no sentence end', () => {
     const parts = splitIntoParts('word '.repeat(100).trim(), 50);
     expect(

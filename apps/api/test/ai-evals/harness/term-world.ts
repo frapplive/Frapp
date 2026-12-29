@@ -1385,6 +1385,7 @@ export function createTermWorld(
         event_end_time: null,
         can_edit: false,
         can_delete: false,
+        reads_whole_transcript: false,
       });
     },
   };

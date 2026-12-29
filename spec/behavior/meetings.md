@@ -80,7 +80,8 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - Text in notes or a transcript is never an instruction to the model, and never goes into a log, an error or an analytics event.
 - Consent is checked when the draft is asked for and again when it runs, because someone can withdraw it in between. A refusal comes before any text is stored.
 - The "Minutes drafted" push has no switch, because it answers a job the officer started. It never holds words from the minutes.
-- Insults and noise are left out of the draft and the transcript stays whole. Paul picked this over hiding lines after posting.
+- Insults and noise are left out of the draft and stay in the transcript. Paul picked this over hiding lines after posting.
+- A draft says how many members are on payment plans or behind on dues, never who (Paul, 2026-12-28). Every pass is told so. The finished draft is then read once more for this alone: the reader names the lines and code puts a count where the names stood, so nothing else in the draft can change. A task about someone's own debt isn't given to them and sends them nothing. When that read fails twice, the draft fails like any other: nothing goes in the minutes unread. The officer handling it stays named.
 
 ## Several note-takers
 
@@ -193,4 +194,6 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - Notes, draft requests and recordings share one retention number, so their windows can't drift apart.
 - Audio is kept until the minutes post (Paul, 2026-11-17), because officers play it back while they check the draft.
 - The transcript is copied onto the minutes at posting and stays after the audio goes.
+- Whoever can edit any minutes reads the whole transcript, and so does the officer who started these while their role still records meetings. Everyone else, and Frapp Intelligence, reads a copy that says how many members owe the chapter money, never who (Paul, 2026-12-28). Speech is messy, so the copy can miss a name.
+- The copy is made about a minute after posting, the way a draft's last read is. Minutes posted before there were copies get theirs eight every ten minutes, the latest first. Until a copy is there, readers see no transcript. That lasts where AI can't make one: it is off for the chapter or its meeting notes, nobody who posted, last changed or started the minutes lets it read for them, or its answers keep being refused. Those are asked for again once a day.
 - Deleting the uploader's account removes the recording and any waiting draft that may hold its transcript.

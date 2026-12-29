@@ -143,6 +143,12 @@ const meeting = (overrides: Partial<Meeting> = {}): Meeting => ({
   ...overrides,
 });
 
+/** A row as the lists read it: without its transcripts, and whether it was recorded. */
+const asSummary = (row: Meeting): MeetingSummary => {
+  const { transcript, whole_transcript, ...rest } = row;
+  return { ...rest, has_transcript: transcript !== null };
+};
+
 const newestFirst = (list: Meeting[]) =>
   [...list].sort(
     (a, b) => Date.parse(b.event_start_time) - Date.parse(a.event_start_time),
@@ -244,8 +250,7 @@ describe('MeetingService', () => {
           ids.flatMap((id) => {
             const row = rows.get(id);
             if (!row || row.status !== 'posted') return [];
-            const { transcript, ...rest } = row;
-            return [{ ...rest, has_transcript: transcript !== null }];
+            return [asSummary(row)];
           }),
       ),
       findByEvent: jest.fn(
@@ -256,11 +261,11 @@ describe('MeetingService', () => {
       findByChapter: jest.fn(async (_chapterId: string, limit: number) =>
         newestFirst([...rows.values()])
           .slice(0, limit)
-          .map((row): MeetingSummary => {
-            const { transcript, ...rest } = row;
-            return { ...rest, has_transcript: transcript !== null };
-          }),
+          .map(asSummary),
       ),
+      findReadersTranscriptsDue: jest.fn(),
+      markReadersTranscriptsTried: jest.fn(),
+      saveReadersTranscript: jest.fn(),
       findLinkedBetween: jest.fn(async (after: string, before: string) =>
         [...rows.values()].filter(
           (row) =>
@@ -567,11 +572,6 @@ describe('MeetingService', () => {
   });
 
   describe('listFacts (#5290)', () => {
-    const asSummary = (row: Meeting): MeetingSummary => {
-      const { transcript, ...rest } = row;
-      return { ...rest, has_transcript: transcript !== null };
-    };
-
     it('keys a repeating event by its first event, with the rule, and counts what the minutes hold', async () => {
       // A generated occurrence points at its series' head.
       events.set(
@@ -1429,6 +1429,35 @@ describe('MeetingService', () => {
         expect(read.leaves_out).toBe(true);
       } finally {
         delete PERMISSIONS[EDITOR];
+      }
+    });
+
+    it('reads the transcript word for word only for an officer who can edit (#9375)', async () => {
+      const EDITOR = 'user-editor';
+      const FORMER = 'user-former';
+      extraMembers.push(member(EDITOR, []), member(FORMER, [MEMBER_ROLE]));
+      PERMISSIONS[EDITOR] = ['members:view', 'meetings:edit'];
+      PERMISSIONS[FORMER] = ['members:view'];
+      const posted = { status: 'posted' as const, posted_at: POSTED_AT };
+      rows.set('mtg-1', meeting({ ...posted, created_by: SECRETARY }));
+      rows.set(
+        'mtg-former',
+        meeting({ ...posted, id: 'mtg-former', created_by: FORMER }),
+      );
+      const whole = async (id: string, viewer: string) =>
+        (await service.get(CHAPTER, id, viewer)).reads_whole_transcript;
+      try {
+        await expect(whole('mtg-1', PRESIDENT)).resolves.toBe(true);
+        await expect(whole('mtg-1', EDITOR)).resolves.toBe(true);
+        await expect(whole('mtg-1', SECRETARY)).resolves.toBe(true);
+        // Another officer who records meetings, and a member.
+        await expect(whole('mtg-1', VP)).resolves.toBe(false);
+        await expect(whole('mtg-1', JAKE)).resolves.toBe(false);
+        // Started these, and has since handed the role on.
+        await expect(whole('mtg-former', FORMER)).resolves.toBe(false);
+      } finally {
+        delete PERMISSIONS[EDITOR];
+        delete PERMISSIONS[FORMER];
       }
     });
 
