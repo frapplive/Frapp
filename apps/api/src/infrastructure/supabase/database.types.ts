@@ -117,6 +117,7 @@ import type {
   DecideCouncilReviewResult,
   DiscordAuthorLink,
   DiscordOAuthState,
+  DocumentFolderCount,
   Event,
   EventAgendaSuggestion,
   EventAgendaSuggestionRun,
@@ -229,7 +230,6 @@ import type {
   UserSettings,
   VisibleAlbumPhoto,
   WaitlistSignup,
-  DocumentFolderCount,
 } from '#domain/entities';
 import type {
   RushCandidateContact,
