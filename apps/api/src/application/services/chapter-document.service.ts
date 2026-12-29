@@ -369,7 +369,13 @@ export class ChapterDocumentService {
       (doc) => doc.meeting_id === null || minutes.has(doc.meeting_id),
     );
     if (candidates.length === 0) return { documents: [], minutes };
-    const folders = await this.folderRepo.findByChapter(chapterId);
+    const folders = await this.folderRepo.findAmong(
+      chapterId,
+      candidates.flatMap((doc) => (doc.folder !== null ? [doc.folder] : [])),
+      candidates.flatMap((doc) =>
+        doc.drive_held_folder_id !== null ? [doc.drive_held_folder_id] : [],
+      ),
+    );
     const lists = folderListsByName(folders);
     const byId = new Map(folders.map((folder) => [folder.id, folder]));
     const heldIn = (doc: ChapterDocument) =>

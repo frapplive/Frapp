@@ -25,6 +25,7 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useLeadOn, useOpenedFrom } from "../shell/place-address";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
+import { loadPdfJs } from "../ui/pdf";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "@repo/ui/web/menu";
@@ -88,7 +89,15 @@ export function ResourceFile({
   const router = useRouter();
   const page = shellPage(PLACE_PATHS.resources);
   const index = data.index;
-  const doc = index?.documents.find((row) => row.id === id) ?? null;
+  const listed = index?.documents.find((row) => row.id === id) ?? null;
+  // A link can land here with no list yet, or with one from before the file
+  // was added: the file's own read names and draws it meanwhile. Never a
+  // meeting's minutes, whose way on needs the list. An answer that has since
+  // become a refusal (the file was deleted) counts for nothing.
+  const own = useDocument(id, { enabled: !listed });
+  const found =
+    own.data && !own.isError && own.data.meeting_id === null ? own.data : null;
+  const doc = listed ?? found;
   const minutes = doc?.meeting_id ?? null;
   // Minutes are no file: their address opens them where Resources' rows
   // do, once the minutes read says where that is.
@@ -118,21 +127,38 @@ export function ResourceFile({
         };
   const close = page.closes ? () => router.push(CHAT_PATH) : undefined;
 
+  // Over a file drawn from its own read too: its menu and Details need the
+  // list, so Try again stays in reach.
+  const listFailed = data.failed ? (
+    <div className="fr:px-pane-pad fr:pt-4">
+      <ErrorCard
+        title={RESOURCES_WORDS.cantLoad}
+        error={data.error}
+        retrying={data.retrying}
+        onRetry={data.retry}
+      />
+    </div>
+  ) : null;
+
   let body;
-  if (data.failed) {
+  if (doc && !minutes) {
+    // Keyed by the file, so opening another (Back, Find, a link) starts its
+    // own viewer rather than keeping the last one's pages and zoom.
     body = (
-      <div className="fr:px-pane-pad fr:pt-4">
-        <ErrorCard
-          title={RESOURCES_WORDS.cantLoad}
-          error={data.error}
-          retrying={data.retrying}
-          onRetry={data.retry}
+      <>
+        {listFailed}
+        <FilePreview
+          key={doc.id}
+          doc={doc}
+          onDownload={() => menu.download(doc)}
         />
-      </div>
+      </>
     );
-  } else if (!index || minutes) {
+  } else if (listFailed) {
+    body = listFailed;
+  } else if (!index || minutes || own.isLoading) {
     body = <FileSkeleton />;
-  } else if (!doc) {
+  } else {
     body = (
       <div className="fr:px-pane-pad">
         <EmptyLine
@@ -146,16 +172,6 @@ export function ResourceFile({
           flush
         />
       </div>
-    );
-  } else {
-    // Keyed by the file, so opening another (Back, Find, a link) starts its
-    // own viewer rather than keeping the last one's pages and zoom.
-    body = (
-      <FilePreview
-        key={doc.id}
-        doc={doc}
-        onDownload={() => menu.download(doc)}
-      />
     );
   }
 
@@ -175,7 +191,7 @@ export function ResourceFile({
           onClick={back.onBack}
         />
         <h1 className="fr:m-0 fr:flex fr:min-w-16 fr:flex-1 fr:text-title">
-          {doc && index && !minutes ? (
+          {doc && !minutes ? (
             <FileTitle key={doc.id} doc={doc} index={index} />
           ) : (
             <span className="fr:min-w-0 fr:truncate">{title}</span>
@@ -206,7 +222,8 @@ function FileTitle({
   index,
 }: {
   doc: ResourceDocumentRow;
-  index: ResourcesIndex;
+  /** Null until the list is in: the name shows, and Details waits for it. */
+  index: ResourcesIndex | null;
 }) {
   const [open, setOpen] = useState(false);
   const mark = isDriveCopy(doc) ? "drive" : "document";
@@ -220,8 +237,9 @@ function FileTitle({
         <button
           {...pressAttributes("File title")}
           type="button"
+          disabled={!index}
           className={cn(
-            "fr:flex fr:h-control-small fr:max-w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-button fr:border-0 fr:bg-fill-hover fr:px-3 fr:text-title fr:text-text fr:transition-colors fr:hover:bg-fill-active fr:data-[state=open]:bg-fill-active",
+            "fr:flex fr:h-control-small fr:max-w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-button fr:border-0 fr:bg-fill-hover fr:px-3 fr:text-title fr:text-text fr:transition-colors fr:enabled:hover:bg-fill-active fr:disabled:cursor-default fr:data-[state=open]:bg-fill-active",
             FOCUS_CLASS,
           )}
         >
@@ -236,7 +254,9 @@ function FileTitle({
         </button>
       }
     >
-      <FileFacts doc={doc} index={index} onLeave={() => setOpen(false)} />
+      {index ? (
+        <FileFacts doc={doc} index={index} onLeave={() => setOpen(false)} />
+      ) : null}
     </Popover>
   );
 }
@@ -263,6 +283,11 @@ function FilePreview({
   // the fresh link rather than the one that failed.
   const [attempt, setAttempt] = useState(0);
   const restart = useCallback(() => setAttempt((n) => n + 1), []);
+  // The reader comes down beside the link and the file, never after them. A
+  // failed load is said when the file opens, which asks again.
+  useEffect(() => {
+    if (kind === "pdf") void loadPdfJs().catch(() => undefined);
+  }, [kind]);
   const { refetch } = query;
   const retry = () => {
     void refetch().then(restart);

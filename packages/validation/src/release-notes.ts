@@ -78,6 +78,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Opening the Directory no longer clears the notification that someone asked to join your council.",
       "Ask Frapp Intelligence for a file by name, even one only posted in a channel.",
       "Press a channel in a Frapp Intelligence answer to jump to the message.",
+      "Accept or decline who asks to join your council, at the top of its Directory.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",

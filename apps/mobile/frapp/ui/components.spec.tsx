@@ -1992,6 +1992,36 @@ describe("a tap outside a dialog", () => {
     })) as unknown as typeof Keyboard.addListener);
   });
 
+  it("does nothing while its answer is being carried out (#9348)", async () => {
+    const onClose = vi.fn();
+    const asking = (busy: boolean) => (
+      <Dialog
+        open
+        busy={busy}
+        title="Delete this thread?"
+        actions={<Button label="Delete" onPress={vi.fn()} />}
+        onClose={onClose}
+      />
+    );
+    // Outside, and a screen reader's escape, which is what back does too.
+    const leaveBothWays = () =>
+      act(() => {
+        close().props.onPress();
+        tree!.root
+          .findAll(
+            (node) =>
+              typeof node.type === "string" && node.props.testID === "dialog",
+          )[0]!
+          .props.onAccessibilityEscape();
+      });
+    await draw(asking(true));
+    leaveBothWays();
+    expect(onClose).not.toHaveBeenCalled();
+    await draw(asking(false));
+    leaveBothWays();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it("closes a choice that holds no field, its safe answer (the series question)", async () => {
     const onClose = vi.fn();
     await draw(
