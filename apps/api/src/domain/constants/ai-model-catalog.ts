@@ -143,16 +143,16 @@ export const AI_MODEL_CATALOG = {
     effort: 'high',
   },
   /**
-   * Tasks proposed from a minutes draft, each with the line it came from.
-   * Only the bake-off runs it: suggested tasks as built (#4313) are the
-   * posted minutes' action items as written, with no model call.
+   * Which of the follow-ups a draft found are tasks, and which of them are
+   * one job, from every source read whole (`minutes-tasks.ts`). On the same
+   * model as the draft: what this leaves out no officer sees.
    */
-  'minutes.suggest-tasks': {
-    ...CLAUDE_SONNET,
+  'minutes.tasks': {
+    ...CLAUDE_OPUS,
     family: 'meetings',
     kind: 'structured',
-    maxOutputTokens: 8_000,
-    effort: 'medium',
+    maxOutputTokens: 32_000,
+    effort: 'high',
   },
   /**
    * Suggested agenda items (#5534): an upcoming meeting, who it invites and

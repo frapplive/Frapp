@@ -4,7 +4,7 @@ import {
 } from '#test/helpers/event-audience.fixture';
 import type { Meeting } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
-import type { MinutesRosterMember } from '#domain/utils/minutes-draft';
+import type { MinutesRosterMember } from '#domain/utils/minutes-sources';
 import { CARRIED_HEADING } from '#domain/utils/minutes-context';
 import {
   MeetingDraftContextService,
@@ -971,6 +971,14 @@ describe('MeetingDraftContextService task outcomes (#6492)', () => {
       {
         text: 'Everyone pay dues by Friday',
         outcome: 'dismissed',
+        reworded: false,
+        reassigned: false,
+      },
+      // The job was over by the time it was suggested, which is not the same
+      // as never having been one (Paul, 2026-12-28).
+      {
+        text: 'Email the alumni list',
+        outcome: 'already_done',
         reworded: false,
         reassigned: false,
       },

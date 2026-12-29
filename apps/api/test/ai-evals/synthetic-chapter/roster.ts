@@ -163,10 +163,3 @@ export const CHANNEL_NAMES: Readonly<Record<string, string>> = {
   [CHANNEL.exec]: '#exec',
   [SOCIAL_COMMITTEE_CHANNEL]: '#social-committee',
 };
-
-/** The roster as the minutes drafter is given it: names and roles. */
-export function rosterText(): string {
-  return ROSTER.filter((person) => person.role !== 'Alumni')
-    .map((person) => `${person.name} (${person.role})`)
-    .join('\n');
-}

@@ -963,7 +963,8 @@ export class MeetingDraftFollowUpDto {
 export class MeetingDraftReviewDto {
   @ApiProperty({
     type: [String],
-    description: 'What the notes leave unsaid, for the officer to fill in.',
+    description:
+      'What Frapp could not check or settle in the draft, for the officer to look at.',
   })
   gaps: string[];
   @ApiProperty({ type: [MeetingDraftSourceDto] })
