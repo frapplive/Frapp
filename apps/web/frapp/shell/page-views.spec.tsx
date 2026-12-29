@@ -11,21 +11,27 @@ import { useEffect, useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 
-const { router, version, chunks, fetched, stub } = vi.hoisted(() => {
-  const fetched: string[] = [];
-  /** A page that says it was fetched, and draws its name. */
-  const stub = (name: string) => () => {
-    fetched.push(name);
-    return { [name]: () => <h1>{name}</h1> };
-  };
-  return {
-    fetched,
-    stub,
-    router: { push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() },
-    version: { served: "one" as string | null },
-    chunks: { photosGone: false, settingsBroken: false },
-  };
-});
+const { router, version, chunks, fetched, stub, settingsCode } = vi.hoisted(
+  () => {
+    const fetched: string[] = [];
+    /** A page that says it was fetched, and draws its name. */
+    const stub = (name: string) => () => {
+      fetched.push(name);
+      return { [name]: () => <h1>{name}</h1> };
+    };
+    return {
+      fetched,
+      stub,
+      router: { push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() },
+      version: { served: "one" as string | null },
+      chunks: { photosGone: false, settingsBroken: false },
+      settingsCode: {
+        page: vi.fn(async () => {}),
+        rest: vi.fn(async () => {}),
+      },
+    };
+  },
+);
 
 vi.mock("next/navigation", async () => {
   const React = await import("react");
@@ -109,6 +115,10 @@ vi.mock("../settings/settings-window", () => ({
     }
     return <h1>{`Settings opened at ${opened}`}</h1>;
   },
+}));
+vi.mock("../settings/settings-page-views", () => ({
+  ALL_SETTINGS_PAGES: [settingsCode.rest],
+  settingsPageCode: settingsCode.page,
 }));
 vi.mock("../photos/photos-page", () => ({
   get PhotosPage() {
@@ -300,6 +310,13 @@ describe("the pages the shell draws", () => {
     ).toBeInTheDocument();
   });
 
+  it("asks for the code of the Settings page it goes to, beside the window's", async () => {
+    await open("/chat");
+    await go("/settings/chapter/roles");
+    expect(settingsCode.page).toHaveBeenCalledWith("chapter", "roles");
+    expect(settingsCode.rest).not.toHaveBeenCalled();
+  });
+
   it("keeps Settings' window open from one of its pages to the next", async () => {
     await open("/settings/account");
     const window_ = "Settings opened at /settings/account";
@@ -374,5 +391,7 @@ describe("getting pages ready", () => {
         "WhatsNewPage",
       ]),
     );
+    // Settings' own pages come once every place is here.
+    await waitFor(() => expect(settingsCode.rest).toHaveBeenCalled());
   });
 });

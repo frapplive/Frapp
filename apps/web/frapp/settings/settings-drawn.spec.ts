@@ -18,7 +18,7 @@ import {
  * whose page never draws it fails here: an entry with a page and nothing on
  * the page.
  *
- * A page's code is its file in `BUILT_PAGE_VIEWS` (`settings-window.tsx`)
+ * A page's code is its file in `BUILT_PAGE_VIEWS` (`settings-page-views.ts`)
  * and what it imports by a relative path from the new tree, past the
  * shared `frapp/ui` parts. The phone's `settings-drawn.spec.ts` holds its
  * screens to the same.
@@ -31,15 +31,13 @@ const FRAPP = path.resolve(HERE, "..");
  * Entries no page of the window draws, each with why. An entry here is
  * still searched and still has a page; it is drawn by no control.
  */
-const NOT_DRAWN: Readonly<Record<string, string>> = {
-};
+const NOT_DRAWN: Readonly<Record<string, string>> = {};
 
 /**
  * Entries whose page doesn't draw them yet: each one a gap, tracked on
  * #7900 until it is drawn or moved to NOT_DRAWN with a reason.
  */
-const KNOWN_GAPS: Readonly<Record<string, string>> = {
-};
+const KNOWN_GAPS: Readonly<Record<string, string>> = {};
 
 /** A relative import from the new tree, as a file, else null. */
 function resolve(from: string, spec: string): string | null {
@@ -82,20 +80,14 @@ function pageCode(entry: string): string {
   return code;
 }
 
-/** Each built page's file, read off the window's `BUILT_PAGE_VIEWS`. */
+/** Each built page's file, read off `BUILT_PAGE_VIEWS`. */
 function pageFiles(): Map<string, string> {
-  const window = readFileSync(path.join(HERE, "settings-window.tsx"), "utf8");
-  const imports = new Map<string, string>();
-  for (const match of window.matchAll(
-    /import \{ (\w+) \} from "\.\/([\w-]+)";/g,
-  )) {
-    imports.set(match[1]!, match[2]!);
-  }
-  const views = window.slice(window.indexOf("BUILT_PAGE_VIEWS"));
+  const views = readFileSync(path.join(HERE, "settings-page-views.ts"), "utf8");
   const files = new Map<string, string>();
-  for (const match of views.matchAll(/^\s+"?([\w-]+)"?: (\w+),$/gm)) {
-    const file = imports.get(match[2]!);
-    if (file) files.set(match[1]!, path.join(HERE, `${file}.tsx`));
+  for (const match of views.matchAll(
+    /^ {2}"?([\w-]+)"?: view\(\s*\(\) =>\s*import\("\.\/([\w-]+)"\)/gm,
+  )) {
+    files.set(match[1]!, path.join(HERE, `${match[2]!}.tsx`));
   }
   return files;
 }

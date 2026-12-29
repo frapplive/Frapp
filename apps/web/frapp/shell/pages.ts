@@ -1,4 +1,5 @@
 import type { ProfileDoor } from "@repo/hooks/profile-records";
+import { isSettingsPath } from "@repo/hooks/settings-pages";
 import {
   COUNCIL_CHAPTERS_COPY,
   ONE_SHOT_ADDRESS_PARAMS,
@@ -311,13 +312,15 @@ export function shellPageFor(pathname: string): ShellPage | null {
 /**
  * Whether a page draws itself from what this browser kept while the access
  * check is still out (#8691): the conversations and the Calendar, whose rows
- * are kept. Any other page shows its loading shape until the check passes.
+ * are kept, and Settings, whose list comes from the kept permissions (#9423).
+ * Any other page shows its loading shape until the check passes.
  */
 export function drawsBeforeCheck(page: ShellPage | null): boolean {
   return (
     page?.path === CHAT_PATH ||
     page?.path === PLACE_PATHS.messages ||
-    page?.path === PLACE_PATHS.calendar
+    page?.path === PLACE_PATHS.calendar ||
+    (page !== null && isSettingsPath(page.path))
   );
 }
 

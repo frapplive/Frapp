@@ -3,6 +3,8 @@ import { isModuleEnabled } from "@repo/validation";
 import { aiAvailableFrom, useAiConsent } from "./use-ai";
 import { useCurrentChapter } from "./use-chapters";
 import { useIsCouncil } from "./tenant-kind";
+import { useKeptShell, useWhileOut } from "./kept-shell";
+import { useShellLook } from "./shell-look";
 import { useMyPermissions } from "./use-user";
 import {
   settingsPagesFor,
@@ -17,8 +19,19 @@ import {
  * a page another leaves out.
  *
  * `ready` is false until both reads that decide the list have answered: the
- * permissions, and whether the server has AI (a failed AI read counts as
+ * permissions, and the chapter with its modules (one that failed counts as
  * none). Until then a page isn't called someone else's.
+ *
+ * Whether the server has AI is asked too, but nothing waits for it: its pages
+ * are listed until the answer says there is none (#9423). A read that failed
+ * leaves them listed, and the page itself says so with Try again.
+ *
+ * `list` is the same pages for drawing a list of them: while the reads are
+ * out, by what this device kept (`useShellLook`, #8691), so the list is there
+ * at once and the live answers correct it. A page opens, saves and reads by
+ * `context`, which never answers from a kept copy. `list.still` is the part of
+ * it to draw: on a device that never heard whether the server has AI, it stops
+ * where that answer could add or take a row, so no row moves under a press.
  *
  * `failed` is the permissions read's error once it has given up with nothing
  * cached (#7838): `ready` can't turn true then, so a screen draws the shared
@@ -30,6 +43,11 @@ import {
 export function useSettingsPages(platform: "web" | "phone"): {
   pages: SettingsPage[];
   context: SettingsPagesContext;
+  list: {
+    pages: SettingsPage[];
+    context: SettingsPagesContext;
+    still: SettingsPage[];
+  };
   ready: boolean;
   failed: unknown;
   retry: () => void;
@@ -41,11 +59,20 @@ export function useSettingsPages(platform: "web" | "phone"): {
     ? (granted as readonly string[])
     : undefined;
   const consent = useAiConsent();
-  const aiAvailable = aiAvailableFrom(consent) === true;
-  const aiKnown = consent.data !== undefined || consent.isError;
-  const chapter = useCurrentChapter().data as
+  const aiAnswer = aiAvailableFrom(consent);
+  const aiAvailable = aiAnswer ?? true;
+  const keptAi = useWhileOut(consent, useKeptShell()?.ai);
+  const drawnAi = aiAnswer ?? keptAi ?? true;
+  const drawnAiKnown =
+    aiAnswer !== undefined || keptAi !== undefined || consent.isError;
+  const chapterQuery = useCurrentChapter();
+  const chapter = chapterQuery.data as
     { enabled_modules?: Record<string, boolean> | null } | undefined;
   const modules = chapter?.enabled_modules;
+  const chapterKnown = chapter !== undefined || chapterQuery.isError;
+  const look = useShellLook().access;
+  const drawnBy = look.permissions ?? undefined;
+  const drawnModules = look.enabledModules;
   const council = useIsCouncil();
   // Fetch status is read only while nothing is cached: a property read
   // subscribes the caller to it, and the shell's callers of this hook needn't
@@ -69,21 +96,52 @@ export function useSettingsPages(platform: "web" | "phone"): {
     if (consentFailed) void refetchConsent();
   }, [refetchGrants, refetchConsent, consentFailed]);
   const decided = useMemo(() => {
-    const context: SettingsPagesContext = {
-      permissions,
-      platform,
-      aiAvailable,
-      council,
-      newSettings: true,
-      isModuleEnabled: modules
-        ? (key) => isModuleEnabled(modules, key)
-        : undefined,
+    const listing = (
+      granted: readonly string[] | undefined,
+      enabled: Record<string, boolean> | null | undefined,
+      ai: boolean,
+    ) => {
+      const context: SettingsPagesContext = {
+        permissions: granted,
+        platform,
+        aiAvailable: ai,
+        council,
+        newSettings: true,
+        isModuleEnabled: enabled
+          ? (key) => isModuleEnabled(enabled, key)
+          : undefined,
+      };
+      return { pages: settingsPagesFor(context), context };
     };
+    const live = listing(permissions, modules, aiAvailable);
+    const list =
+      drawnBy === permissions &&
+      drawnModules === modules &&
+      drawnAi === aiAvailable
+        ? live
+        : listing(drawnBy, drawnModules, drawnAi);
+    let still = list.pages;
+    if (!drawnAiKnown) {
+      const without = listing(drawnBy, drawnModules, false).pages;
+      const differs = still.findIndex((page, at) => page !== without[at]);
+      if (differs !== -1) still = still.slice(0, differs);
+    }
     return {
-      pages: settingsPagesFor(context),
-      context,
-      ready: permissions !== undefined && aiKnown,
+      ...live,
+      list: { ...list, still },
+      ready: permissions !== undefined && chapterKnown,
     };
-  }, [permissions, platform, aiAvailable, aiKnown, council, modules]);
+  }, [
+    permissions,
+    drawnBy,
+    platform,
+    aiAvailable,
+    drawnAi,
+    drawnAiKnown,
+    council,
+    modules,
+    drawnModules,
+    chapterKnown,
+  ]);
   return { ...decided, failed, retry, retrying };
 }

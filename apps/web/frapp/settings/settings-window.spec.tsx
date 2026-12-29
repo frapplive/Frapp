@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -6,12 +7,15 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   permissions: undefined as string[] | undefined,
   council: false,
-  aiKnown: true,
+  /** The grants this browser kept, for the list alone. */
+  kept: undefined as string[] | undefined,
+  meKnown: true,
+  logsBroken: false,
   failed: undefined as unknown,
   retry: vi.fn(),
   push: vi.fn(),
@@ -34,24 +38,30 @@ vi.mock("@repo/hooks", async () => {
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
   return {
     ...actual,
-    useCurrentUser: () => ({ data: { display_name: "Elias Brandt" } }),
-    useCurrentChapter: () => ({ data: { name: "Northfield" } }),
+    useCurrentUser: () => ({
+      data: state.meKnown ? { display_name: "Elias Brandt" } : undefined,
+      isError: false,
+    }),
     useWarmSettingsPages: () => state.warm,
     useChatOnly: () => state.chatOnly,
     useMyReleaseRing: () => ({ data: state.ring }),
     useSettingsPages: () => {
-      const context = {
-        permissions: state.permissions,
-        platform: "web" as const,
-        aiAvailable: true,
-        council: state.council,
-        isModuleEnabled: () => true,
-        newSettings: true,
+      const listing = (permissions: string[] | undefined) => {
+        const context = {
+          permissions,
+          platform: "web" as const,
+          aiAvailable: true,
+          council: state.council,
+          isModuleEnabled: () => true,
+          newSettings: true,
+        };
+        const pages = actual.settingsPagesFor(context);
+        return { pages, context, still: pages };
       };
       return {
-        pages: actual.settingsPagesFor(context),
-        context,
-        ready: state.permissions !== undefined && state.aiKnown,
+        ...listing(state.permissions),
+        list: listing(state.permissions ?? state.kept),
+        ready: state.permissions !== undefined,
         failed: state.failed,
         retry: state.retry,
         retrying: false,
@@ -59,6 +69,10 @@ vi.mock("@repo/hooks", async () => {
     },
   };
 });
+
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({ chapter: { name: "Northfield" } }),
+}));
 
 // The built pages read the API; their own specs draw them. Here each is a
 // stand-in that says which page is open.
@@ -110,7 +124,19 @@ vi.mock("./chapter-intelligence-page", () => ({
 vi.mock("./billing-page", () => ({
   BillingPage: () => <p>billing page</p>,
 }));
-vi.mock("./logs-page", () => ({ LogsPage: () => <p>logs page</p> }));
+vi.mock("./logs-page", () => ({
+  LogsPage: () => {
+    if (state.logsBroken) throw new Error("Logs broke");
+    return <p>logs page</p>;
+  },
+}));
+vi.mock("../root/frapp-error", () => ({
+  FrappError: ({ retry }: { retry: () => void }) => (
+    <button type="button" onClick={retry}>
+      Draw it again
+    </button>
+  ),
+}));
 vi.mock("./reports-page", () => ({
   ReportsPage: () => <p>reports page</p>,
 }));
@@ -147,7 +173,13 @@ vi.mock("./chat-page", async () => {
 
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
-import { BUILT_PAGE_VIEWS, SettingsWindow } from "./settings-window";
+import { GateOpenProvider } from "@repo/hooks/kept-gate";
+import {
+  KeptShellContextProvider,
+  keptShellFrom,
+} from "@repo/hooks/kept-shell";
+import { BUILT_PAGE_VIEWS } from "./settings-page-views";
+import { SettingsWindow } from "./settings-window";
 
 const MEMBER = ["members:view"];
 const CHAIR = ["members:view", "channels:manage"];
@@ -158,10 +190,17 @@ function list() {
 
 /** The Settings window (R12You, R12Member, R12Chair, R12Search), as drawn. */
 describe("the Settings window", () => {
+  // Each page's code is here, as it is once the app has been idle, so a page
+  // draws at once (`shell/page-code.tsx`).
+  beforeAll(async () => {
+    for (const { warm } of Object.values(BUILT_PAGE_VIEWS)) await warm();
+  });
   beforeEach(() => {
     state.permissions = MEMBER;
     state.council = false;
-    state.aiKnown = true;
+    state.kept = undefined;
+    state.meKnown = true;
+    state.logsBroken = false;
     state.failed = undefined;
     state.ring = undefined;
     state.chatOnly = false;
@@ -276,13 +315,98 @@ describe("the Settings window", () => {
     ]);
   });
 
-  it("calls nothing someone else's until the AI read answers", () => {
-    state.aiKnown = false;
-    render(<SettingsWindow area="personal" slug="intelligence" />);
+  it("calls nothing someone else's until the grants answer", () => {
+    state.permissions = undefined;
+    render(<SettingsWindow area="chapter" slug="roles" />);
     expect(screen.queryByText(/Your role can't/)).toBeNull();
     expect(
       screen.getByRole("status", { name: "Loading your settings" }),
     ).toBeInTheDocument();
+    // The address says which page is coming.
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Roles and permissions" }),
+    ).toBeInTheDocument();
+  });
+
+  // #9423: the list is there at once; what it opens waits for the check.
+  it("lists what this browser kept while the check is out, and opens no page", async () => {
+    state.permissions = undefined;
+    state.kept = ["*"];
+    state.failed = new TypeError("Failed to fetch");
+    const at = (gateOpen: boolean) => (
+      <GateOpenProvider value={gateOpen}>
+        <SettingsWindow area="chapter" slug="logs" />
+      </GateOpenProvider>
+    );
+    const { rerender } = render(at(false));
+    expect(list().getByRole("button", { name: "Logs" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Logs" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("logs page")).toBeNull();
+    // The check says its own failure.
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // The live grants took the page away since: the list and the page follow.
+    state.permissions = MEMBER;
+    state.failed = undefined;
+    rerender(at(true));
+    expect(list().queryByRole("button", { name: "Logs" })).toBeNull();
+    expect(screen.queryByText("logs page")).toBeNull();
+    expect(screen.getByText(/Your role can't/)).toBeInTheDocument();
+  });
+
+  it("opens no page of your own before the check either, and keeps your name", () => {
+    state.meKnown = false;
+    const me = { id: "u1", display_name: "Elias Brandt", avatar_url: null };
+    render(
+      <KeptShellContextProvider value={keptShellFrom(() => undefined, me)}>
+        <GateOpenProvider value={false}>
+          <SettingsWindow area="personal" slug="account" />
+        </GateOpenProvider>
+      </KeptShellContextProvider>,
+    );
+    expect(screen.queryByText("account page")).toBeNull();
+    expect(
+      list().getByRole("heading", { name: "Your settings Elias Brandt" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the list and Close when a page breaks, and draws it again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.permissions = ["*"];
+    state.logsBroken = true;
+    render(<SettingsWindow area="chapter" slug="logs" />);
+    expect(list().getByRole("button", { name: "Logs" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Close settings" }),
+    ).toBeInTheDocument();
+    state.logsBroken = false;
+    await userEvent.click(
+      screen.getByRole("button", { name: "Draw it again" }),
+    );
+    expect(screen.getByText("logs page")).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("asks for the open page's code, and a row's as the pointer means it", async () => {
+    const asked = (id: "chat" | "account" | "notifications") =>
+      vi.spyOn(BUILT_PAGE_VIEWS[id]!, "warm");
+    const [chat, account, notifications] = [
+      asked("chat"),
+      asked("account"),
+      asked("notifications"),
+    ];
+    render(<SettingsWindow area="personal" slug="chat" />);
+    expect(chat).toHaveBeenCalled();
+    expect(account).not.toHaveBeenCalled();
+    act(() => list().getByRole("button", { name: "Account" }).focus());
+    expect(account).toHaveBeenCalled();
+    expect(notifications).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 
   // #7838: a grants read that gave up would otherwise hold the skeleton,

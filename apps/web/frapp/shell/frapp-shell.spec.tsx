@@ -169,7 +169,14 @@ describe("FrappShell", () => {
       address.path = "/messages";
     });
 
-    it.each(["/chat", "/messages", "/events"])("draws %s", (path) => {
+    it.each([
+      "/chat",
+      "/messages",
+      "/events",
+      "/settings",
+      "/settings/account",
+      "/settings/chapter/roles",
+    ])("draws %s", (path) => {
       render(drawAt(path, false));
       expect(page()).toBeInTheDocument();
     });

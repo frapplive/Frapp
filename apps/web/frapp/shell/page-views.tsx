@@ -1,18 +1,7 @@
 "use client";
 
-import {
-  Component,
-  Suspense,
-  use,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   settingsAddress,
   settingsPageBySlug,
@@ -25,11 +14,14 @@ import {
   heldPage,
   keepOwnPagesOnBack,
 } from "@/lib/address/address";
-import { isChunkLoadError } from "@/lib/chunk-load-error";
-import { loadVersionForCode } from "../new-version/new-version";
-import { FrappError } from "../root/frapp-error";
+import {
+  ALL_SETTINGS_PAGES,
+  settingsPageCode,
+} from "../settings/settings-page-views";
 import { landsAt } from "./moved-addresses";
 import { noteMoved } from "./opening";
+import { PageBoundary } from "./page-boundary";
+import { view, warmQuietly, type View } from "./page-code";
 import { shellPageFor } from "./pages";
 import { FrappLoading } from "./system-pages";
 
@@ -48,39 +40,6 @@ import { FrappLoading } from "./system-pages";
  * title and its not-found. An old address goes on to its page by the same
  * rules either way (`moved-addresses.ts`).
  */
-
-/** A page's code: `warm` fetches it ahead, `Draw` as it is first drawn. */
-type View<Props> = { warm: () => Promise<unknown>; Draw: ComponentType<Props> };
-
-function view<Props extends object>(
-  load: () => Promise<ComponentType<Props>>,
-): View<Props> {
-  let ready: ComponentType<Props> | null = null;
-  let loading: Promise<ComponentType<Props>> | null = null;
-  let failed = false;
-  // Asks again after a failure. Drawing doesn't, or a page that can't be
-  // fetched would ask without end instead of saying so.
-  const warm = () => {
-    if (loading && !failed) return loading;
-    failed = false;
-    loading = load().then(
-      (Page) => (ready = Page),
-      (error: unknown) => {
-        failed = true;
-        throw error;
-      },
-    );
-    return loading;
-  };
-  return {
-    warm,
-    // Fetched already, it draws at once: no loading shape for a frame.
-    Draw: function Draw(props) {
-      const Page = ready ?? use(loading ?? warm());
-      return <Page {...props} />;
-    },
-  };
-}
 
 const chat = view(() =>
   import("../chat/chat-pages").then((page) => page.ChatPage),
@@ -182,6 +141,7 @@ const ALL_PAGES: readonly (() => Promise<unknown>)[] = [
     settings.warm,
     ...Object.values(PAGES).map(({ warm }) => warm),
     meeting.warm,
+    ...ALL_SETTINGS_PAGES,
   ]),
 ];
 
@@ -197,7 +157,10 @@ export function pageDrawnAt(pathname: string): Drawn | null {
     return at.slug === undefined || settingsPageBySlug(at.area, at.slug)
       ? {
           key: "/settings",
-          warm: settings.warm,
+          // The window's code and its open page's side by side, not one after
+          // the other.
+          warm: () =>
+            Promise.all([settings.warm(), settingsPageCode(at.area, at.slug)]),
           draw: () => <settings.Draw {...at} />,
         }
       : null;
@@ -245,14 +208,6 @@ const MOVES: PageMoves = {
   },
 };
 
-/** What fails here is said where the page is drawn. */
-function warmQuietly(warm: () => Promise<unknown>): Promise<void> {
-  return warm().then(
-    () => {},
-    () => {},
-  );
-}
-
 /** Gives everything in the shell its moves between the pages it draws. */
 export function PageMovesProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -276,12 +231,8 @@ export function PageAtAddress({ children }: { children: ReactNode }) {
   if (arriving) return <FrappLoading />;
   if (!drawn) return children;
   return (
-    <PageBoundary
-      key={drawn.key}
-      pathname={pathname}
-      onRetry={() => void warmQuietly(drawn.warm)}
-    >
-      <Suspense fallback={<FrappLoading />}>{drawn.draw()}</Suspense>
+    <PageBoundary key={drawn.key} pathname={pathname}>
+      {drawn.draw()}
     </PageBoundary>
   );
 }
@@ -319,71 +270,6 @@ function useTitleFollowsAddress(pathname: string, drawn: boolean) {
     const at = document.title.lastIndexOf(" · ");
     document.title = at === -1 ? name : name + document.title.slice(at);
   }, [pathname, drawn]);
-}
-
-/**
- * A page that throws, in the shell: Next's own boundary is under the page
- * Next drew, which this one stands in for. Like it, an error goes when the
- * member moves on, though Settings' addresses are all one window.
- */
-class PageBoundary extends Component<
-  { children: ReactNode; pathname: string; onRetry: () => void },
-  { error: Error | null; pathname: string }
-> {
-  override state = {
-    error: null as Error | null,
-    pathname: this.props.pathname,
-  };
-
-  static getDerivedStateFromProps(
-    { pathname }: { pathname: string },
-    state: { error: Error | null; pathname: string },
-  ) {
-    return pathname === state.pathname ? null : { error: null, pathname };
-  }
-
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-
-  override render() {
-    const { error } = this.state;
-    if (!error) return this.props.children;
-    const retry = () => {
-      this.props.onRetry();
-      this.setState({ error: null });
-    };
-    return isChunkLoadError(error) ? (
-      <CodeGone error={error} retry={retry} />
-    ) : (
-      <FrappError error={error} retry={retry} inShell />
-    );
-  }
-}
-
-/**
- * A page's code that didn't come. When a newer version is out, its files
- * went with the old one, so the app loads again at the address the member
- * asked for, as Next would have. Otherwise, or with something to lose, the
- * error page says so.
- */
-function CodeGone({ error, retry }: { error: Error; retry: () => void }) {
-  const queryClient = useQueryClient();
-  const [stays, setStays] = useState(false);
-  useEffect(() => {
-    let left = false;
-    void loadVersionForCode(queryClient, () => left).then((loading) => {
-      if (!left && !loading) setStays(true);
-    });
-    return () => {
-      left = true;
-    };
-  }, [queryClient]);
-  return stays ? (
-    <FrappError error={error} retry={retry} inShell />
-  ) : (
-    <FrappLoading />
-  );
 }
 
 /**

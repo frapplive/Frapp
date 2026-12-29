@@ -75,11 +75,13 @@ function fieldsOf(name: string, only?: readonly string[]) {
  *
  * Failing? A kept answer's fields changed. Raise `KEPT_ROW_SHAPE` by one, then
  * run this spec with `-u`. Updating the snapshot alone would let the app draw
- * an old answer it can't read.
+ * an old answer it can't read. A part added for the first time needs no raise:
+ * no earlier version kept one.
  */
 describe("the shape of what a device keeps", () => {
   it("covers every read that is kept: add a new one to the test below", () => {
     expect(KEPT_SHELL_PARTS.map((part) => part.name).sort()).toEqual([
+      "ai",
       "arrangement",
       "categories",
       "chapter",
@@ -103,6 +105,8 @@ describe("the shape of what a device keeps", () => {
       // The contract doesn't describe these reads' answers.
       tasks: [...KEPT_TASK_FIELDS].sort(),
       categories: [...KEPT_CATEGORY_FIELDS].sort(),
+      // Whether the server has AI: yes or no, not a field of the answer.
+      ai: "boolean",
       // The app's own rows, which are checked as they are read.
       home: HOME_PARTS,
     }).toMatchSnapshot();
