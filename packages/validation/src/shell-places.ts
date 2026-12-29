@@ -324,6 +324,8 @@ export const SEARCH_WORDS = {
   /** Under `failed`, over a search that ran out of time with some of it found. */
   someMissing: "Some results may be missing.",
   searching: "Searching",
+  /** While the API answers no search of theirs, and it asks again by itself. */
+  tooMany: "Too many searches. Trying again soon.",
 } as const;
 
 /** "Search Northfield": the field names what it searches. */

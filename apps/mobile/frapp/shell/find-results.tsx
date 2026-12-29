@@ -166,6 +166,11 @@ export function FindResults({
           </View>
         ) : null}
         {/* Over what was found, so a long list can't hide it. */}
+        {find.waiting ? (
+          <Text style={[styles.waiting, !find.overRows && styles.alone]}>
+            {find.waiting}
+          </Text>
+        ) : null}
         {find.failure ? (
           <ErrorCard
             title={SEARCH_WORDS.failed}
@@ -218,11 +223,6 @@ export function FindResults({
             </View>
           ),
         )}
-        {find.waiting ? (
-          <Text accessibilityLiveRegion="polite" style={styles.waiting}>
-            {SEARCH_WORDS.searching}
-          </Text>
-        ) : null}
         {find.lookedIn !== null ? (
           <NothingFound
             query={find.letters}
@@ -243,11 +243,7 @@ const styles = StyleSheet.create({
   },
   groups: { gap: space[4] },
   trailing: { ...text("meta"), color: color.textMuted },
-  waiting: {
-    ...text("label"),
-    color: color.textMuted,
-    textAlign: "center",
-    paddingVertical: space[6],
-  },
+  waiting: { ...text("label"), color: color.textMuted },
+  alone: { textAlign: "center", paddingVertical: space[6] },
   lookedIn: { ...text("meta"), color: color.textMuted, textAlign: "center" },
 });

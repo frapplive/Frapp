@@ -1,5 +1,5 @@
 import { Throttle } from '@nestjs/throttler';
-import { CHAT_HINT_HOURLY_MAX } from '@repo/validation';
+import { CHAT_HINT_HOURLY_MAX, SEARCH_MINUTE_MAX } from '@repo/validation';
 
 /**
  * Per-route rate-limit profiles for endpoints that cost real money or fan out
@@ -29,9 +29,8 @@ import { CHAT_HINT_HOURLY_MAX } from '@repo/validation';
  *
  * The numbers are deliberately generous against *human* use and hostile only to
  * scripted use: a treasurer exporting every report on the page still fits in
- * {@link ThrottleExpensiveWrite}, and 20 searches a minute is faster than
- * anyone types. They are plain constants rather than chapter configuration
- * because nothing in the product exposes a knob for them — see
+ * {@link ThrottleExpensiveWrite}. They are plain constants rather than chapter
+ * configuration because nothing in the product exposes a knob for them — see
  * `spec/behavior/README.md` § Per-route rate limits.
  *
  * Overriding a bucket does not change *which* bucket a route lands in, so a
@@ -60,6 +59,14 @@ export const ThrottleFanOutWrite = () =>
  */
 export const ThrottleExpensiveRead = () =>
   Throttle({ read: { limit: 20, ttl: MINUTE_MS } });
+
+/**
+ * 90/min: search, which the apps send as the member types (#9399). Each app
+ * keeps its own pace under this (`SEARCH_BURST` and `SEARCH_GAP_MS`), so only
+ * a script, or one member typing on two devices at once, reaches it.
+ */
+export const ThrottleSearch = () =>
+  Throttle({ read: { limit: SEARCH_MINUTE_MAX, ttl: MINUTE_MS } });
 
 /**
  * 120/min — a lookup by an unguessable token that needs no account, counted

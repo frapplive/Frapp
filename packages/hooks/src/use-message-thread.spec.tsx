@@ -24,9 +24,11 @@ const mocks = vi.hoisted(() => {
   const unsubscribeReply = vi.fn();
   let replyListener:
     ((row: unknown, event: "INSERT" | "UPDATE") => void) | null = null;
+  const phone = { closed: false };
   return {
     statusListeners,
     unsubscribeReply,
+    phone,
     emit(status: Status) {
       for (const listener of [...statusListeners]) listener(status);
     },
@@ -76,6 +78,7 @@ vi.mock("@repo/chat-core/realtime-manager", () => ({
       mocks.statusListeners.add(listener);
       return () => mocks.statusListeners.delete(listener);
     },
+    isPaused: () => mocks.phone.closed,
     onThreadReply: mocks.onThreadReply,
     getTypingUsers: mocks.getTypingUsers,
     emitTyping: mocks.emitTyping,
@@ -151,6 +154,7 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false } },
   });
   mocks.statusListeners.clear();
+  mocks.phone.closed = false;
   mocks.getTypingUsers.mockReturnValue(NOBODY);
   mocks.fetchThread.mockResolvedValue({
     root: ROOT,
@@ -948,6 +952,48 @@ describe("useMessageThread's read cursor", () => {
     act(() => hold(reply("r1", "05"), reply("r2", "06")));
     await waitFor(() => expect(mocks.markThreadRead).toHaveBeenCalledTimes(2));
     expect(mocks.markThreadRead).toHaveBeenLastCalledWith(API, "c1", "root");
+  });
+});
+
+describe("useMessageThread while the phone's app is closed", () => {
+  const phone = (closed: boolean) =>
+    act(() => {
+      mocks.phone.closed = closed;
+      mocks.emit("live");
+    });
+
+  it("reads a gap that ended meanwhile once the member is back", async () => {
+    nextPage(false, reply("r1", "05"));
+    open();
+    await waitFor(() => expect(mocks.markThreadRead).toHaveBeenCalledTimes(1));
+    phone(true);
+    act(() => mocks.emit("reconnecting"));
+    act(() => mocks.emit("live"));
+    await act(async () => undefined);
+    expect(mocks.backfillThreadReplies).not.toHaveBeenCalled();
+    expect(mocks.fetchThread).toHaveBeenCalledTimes(1);
+
+    phone(false);
+    await waitFor(() =>
+      expect(mocks.backfillThreadReplies).toHaveBeenCalledTimes(1),
+    );
+    expect(mocks.fetchThread).toHaveBeenCalledTimes(2);
+  });
+
+  it("says a reply was read once the member is back to read it, and says nothing again for none", async () => {
+    nextPage(false, reply("r1", "05"));
+    open();
+    await waitFor(() => expect(mocks.markThreadRead).toHaveBeenCalledTimes(1));
+    phone(true);
+    phone(false);
+    expect(mocks.markThreadRead).toHaveBeenCalledTimes(1);
+
+    phone(true);
+    act(() => hold(reply("r1", "05"), reply("r2", "06")));
+    await act(async () => undefined);
+    expect(mocks.markThreadRead).toHaveBeenCalledTimes(1);
+    phone(false);
+    expect(mocks.markThreadRead).toHaveBeenCalledTimes(2);
   });
 });
 

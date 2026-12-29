@@ -344,11 +344,11 @@ export function minutesActionMakeable(
  * Who an action item is for, for its line (#6051): once it is a task, who
  * the task went to ("Jake", "Sam and Alex", "Everyone in Cabinet"), which
  * every minutes reader is told (#6245); before that, whoever the minutes
- * named, else "Unassigned". `nameOf` gives a member's name as the app
- * writes it.
+ * named (one member, several, or everyone invited), else "Unassigned".
+ * `nameOf` gives a member's name as the app writes it.
  */
 export function minutesActionOwner(parts: {
-  ownerId: string | null;
+  item: Pick<MeetingActionItem, "owner_user_id" | "assignee_ids" | "audience">;
   task: {
     who: {
       audience: string | null;
@@ -370,8 +370,13 @@ export function minutesActionOwner(parts: {
   if (who && who.assignee_ids.length > 0) {
     return TASK_AUDIENCE_COPY.peopleNames(who.assignee_ids.map(parts.nameOf));
   }
-  return parts.ownerId
-    ? parts.nameOf(parts.ownerId)
+  const { owner_user_id, assignee_ids, audience } = parts.item;
+  if (audience) return TASK_AUDIENCE_COPY.everyone;
+  if (assignee_ids?.length) {
+    return TASK_AUDIENCE_COPY.peopleNames(assignee_ids.map(parts.nameOf));
+  }
+  return owner_user_id
+    ? parts.nameOf(owner_user_id)
     : MINUTES_READ_COPY.nobodyNamed;
 }
 

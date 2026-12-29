@@ -2,6 +2,7 @@ import { render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
+import { SEARCH_WORDS } from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const announcements = { id: "ch1", name: "announcements", type: "text" };
@@ -9,6 +10,8 @@ const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[],
   searchedFor: [] as string[],
   lagging: false,
+  /** The search waits out the rate limit. */
+  held: false,
   channelName: "announcements",
   resources: null as unknown,
   kind: "chapter",
@@ -106,8 +109,16 @@ vi.mock("@repo/hooks/use-search", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-search")>()),
   useSearch: (query: string) => {
     state.searchedFor.push(query);
-    return { data: state.searchData, isFetching: false, isError: false };
+    return {
+      data: state.searchData,
+      isFetching: state.held,
+      isError: false,
+    };
   },
+}));
+vi.mock("@repo/hooks/search-pace", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/search-pace")>()),
+  useSearchHeld: () => state.held,
 }));
 // By its file: the package's `./*` export names only `.ts` modules.
 vi.mock(
@@ -178,6 +189,7 @@ describe("the search dialog", () => {
     state.startThread.mockReset();
     state.searchedFor = [];
     state.lagging = false;
+    state.held = false;
     state.channelName = "announcements";
     state.resources = NO_LIBRARY;
     state.kind = "chapter";
@@ -224,6 +236,18 @@ describe("the search dialog", () => {
     await user.type(field, "banquet");
     expect(screen.queryByText('Nothing for "banquet"')).toBeNull();
     expect(screen.getByText("Searching")).toBeInTheDocument();
+  });
+
+  it("says that it asks again after too many searches, above what it found here", async () => {
+    state.held = true;
+    const { user, field } = draw();
+    await user.type(field, "ann");
+    const line = screen.getByRole("status");
+    expect(line).toHaveTextContent(SEARCH_WORDS.tooMany);
+    const found = screen.getByRole("option", { name: /announcements/ });
+    expect(
+      line.compareDocumentPosition(found) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("says only channels were looked through under three letters", async () => {

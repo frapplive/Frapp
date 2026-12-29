@@ -29,6 +29,7 @@ import {
   withHomeHints,
   type SettingsLink,
 } from "./settings-pages";
+import { useSearchHeld } from "./search-pace";
 import { useChannelJump } from "./use-channel-jump";
 import { useDebouncedValue } from "./use-debounced-value";
 import {
@@ -126,6 +127,7 @@ export function useFind({
     access.kind !== "council" && can("members:view", access.permissions);
   const running = searches && longEnough;
   const search = useSearch(running ? query : "");
+  const searchHeld = useSearchHeld();
   /** The failure Try again was pressed on; asking again clears `search`'s. */
   const [retried, setRetried] = useState<{
     query: string;
@@ -203,16 +205,25 @@ export function useFind({
     );
   const retrying =
     search.isFetching && !search.data && retried?.query === query;
-  const failed =
-    answered &&
-    (search.isError || retrying) &&
-    Object.values(SOURCE_GROUPS).some((group) => looksFor(group));
+  /** Any kind looked for is the server's to find; the rest are found here. */
+  const asksServer = Object.values(SOURCE_GROUPS).some((group) =>
+    looksFor(group),
+  );
+  const failed = answered && (search.isError || retrying) && asksServer;
   // The card for either stays while its Try again runs, dimmed in place.
   const waiting =
     none &&
     !cutShort &&
     !failed &&
-    (settling || (running && search.isFetching) || files.loading);
+    (settling ||
+      (running && search.isFetching && asksServer) ||
+      (files.loading && looksFor("Documents")));
+  // Said over what was found too: more is still to come, and not in a moment.
+  const tooMany =
+    searchHeld &&
+    asksServer &&
+    !failed &&
+    (settling || (running && search.isFetching && !search.data));
   const filesFailed = files.failed && looksFor("Documents");
 
   return {
@@ -241,7 +252,14 @@ export function useFind({
       ...found,
       rows: results.filter((result) => result.group === found.group),
     })),
-    waiting,
+    /** What it says while it looks; null once it has, or it found something. */
+    waiting: tooMany
+      ? SEARCH_WORDS.tooMany
+      : waiting
+        ? SEARCH_WORDS.searching
+        : null,
+    /** There are rows under that line, so it stands over them as a note. */
+    overRows: !none,
     /**
      * The search failed, or stopped before it had looked everywhere, whatever
      * was found meanwhile: a miss would say nobody is there when nobody

@@ -14,6 +14,9 @@ import {
   type UiEventProperties,
 } from "./ui-events";
 
+// This package's types name no runtime; every one it runs on has this.
+declare const setTimeout: (run: () => void, ms: number) => unknown;
+
 /**
  * The surface tests fake and production wraps. Specs bind a memory adapter
  * so they never open a network transport. Vendor SDK construction stays in
@@ -130,6 +133,7 @@ export function bindPostHogAdapterForTests(
   liveAdapter = null;
   optedOut = false;
   waiting = [];
+  dropped = false;
 }
 
 /**
@@ -424,10 +428,18 @@ export const record: RecordFact = (name, facts) => {
   }
 };
 
+/** A call got no answer, and none has been answered since: `request-failed` said so. */
+let dropped = false;
+
 /**
  * One call to the API: give it as the shared client's `onCall`. The recorder
  * writes its row, and PostHog gets `request-failed` (#8313) for one that
  * failed. The route is the contract's pattern, which holds no ids.
+ *
+ * The recorder has a row for each. PostHog's event is what the failures of a
+ * day are counted by, so of the reads that got no answer it hears only what
+ * somebody could have seen: none that ran while the app was away, and one for
+ * a connection that dropped, not one for each thing the screen was reading.
  */
 export function recordCall(
   call: StartedCall & {
@@ -440,24 +452,35 @@ export function recordCall(
   code: string | null;
   error?: unknown;
 }) => void {
-  const end = getRecorder()?.call(call);
+  const recorder = getRecorder();
+  const end = recorder?.call(call);
   return ({ outcome, status, code, error }) => {
     const refusal = status !== null && status >= 400 ? `${status}` : undefined;
     end?.({ outcome, code: code ?? refusal, error });
+    if (status !== null) dropped = false;
     if (outcome === "ok" || outcome === "abandoned") return;
     // The reads of a batch that failed go out by themselves, and each says so
     // then. The recorder's own post never records that it failed.
     if (call.batch || call.route === "/v1/rows") return;
-    capturePicked(
-      "request-failed",
-      pickUiEventProperties("request-failed", {
-        // Without its leading `/v1/`, so the sanitizer keeps the pattern as
-        // written (`channels/{id}`) instead of reading it as a page's path.
-        route: call.route.replace(/^\/v1\//, ""),
-        method: call.method,
-        status: status ?? "none",
-        code: code ?? undefined,
-      }),
-    );
+    const tell = () => {
+      if (status === null) dropped = true;
+      capturePicked(
+        "request-failed",
+        pickUiEventProperties("request-failed", {
+          // Without its leading `/v1/`, so the sanitizer keeps the pattern as
+          // written (`channels/{id}`) instead of reading it as a page's path.
+          route: call.route.replace(/^\/v1\//, ""),
+          method: call.method,
+          status: status ?? "none",
+          code: code ?? undefined,
+        }),
+      );
+    };
+    if (status !== null || !call.read) return tell();
+    // A browser fails a closing page's reads just before the page hears that
+    // it is going, so whether anybody could see it is known a moment later.
+    setTimeout(() => {
+      if (!dropped && !recorder?.wasAway(error)) tell();
+    }, 0);
   };
 }

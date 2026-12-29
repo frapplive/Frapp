@@ -183,7 +183,9 @@ export const UI_EVENTS = {
    * A request to Frapp's API failed. `route` is its pattern as the contract
    * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or
    * `none` when no answer came (offline, timed out, cut off), and `code`
-   * the API's error code or what the call failed with.
+   * the API's error code or what the call failed with. Reads that got no
+   * answer are one event for each time the connection dropped, and none while
+   * the app was away (`recordCall`).
    */
   "request-failed": ["route", "method", "status", "code"],
   /**

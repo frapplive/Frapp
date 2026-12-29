@@ -12,6 +12,8 @@ describe("guessMeetingType", () => {
   it("files a meeting by what its name says", () => {
     expect(guessMeetingType("Exec meeting")).toBe("exec");
     expect(guessMeetingType("E-board")).toBe("exec");
+    expect(guessMeetingType("Cabinet")).toBe("exec");
+    expect(guessMeetingType("Cabinetry workshop")).toBe("other");
     expect(guessMeetingType("Social committee")).toBe("committee");
     expect(guessMeetingType("Chapter meeting")).toBe("chapter");
     expect(guessMeetingType("Sunday GM")).toBe("chapter");
