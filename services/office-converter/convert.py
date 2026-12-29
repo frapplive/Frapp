@@ -2,8 +2,7 @@
 
 usage: python3 convert.py <file> <pdf> <empty work folder>
 
-server.py runs it once per file, so nothing of one file is left when the next
-one is opened. It prints nothing on success. A refusal exits with one of
+server.py runs it once per file, as an account that owns nothing else. It prints nothing on success. A refusal exits with one of
 EXITS, which server.py turns into the answer the API gets.
 """
 
@@ -14,6 +13,7 @@ import time
 
 import uno
 from com.sun.star.beans import PropertyValue
+from com.sun.star.lang import DisposedException
 
 EXITS = {"unreadable": 10, "too_long": 11}
 # A 20,000-row spreadsheet is 477 pages and takes 10 seconds.
@@ -21,6 +21,9 @@ MAX_PAGES = 500
 # A sheet with more columns than this is printed on its side.
 PORTRAIT_COLUMNS = 8
 START_SECONDS = 20
+# What LibreOffice falls back to for a file it can't recognise: it "opens" as
+# pages of its raw bytes.
+AS_PLAIN_TEXT = {"Text", "Text (encoded)", "Text - txt - csv (StarCalc)"}
 
 
 def prop(name, value):
@@ -32,8 +35,8 @@ def prop(name, value):
 def refuse(reason):
     print(reason, file=sys.stderr)
     sys.stderr.flush()
-    # Not sys.exit: LibreOffice may be stuck, and server.py ends its whole
-    # process group.
+    # Not sys.exit: LibreOffice may be stuck, and server.py ends whatever is
+    # left running.
     os._exit(EXITS[reason])
 
 
@@ -101,7 +104,14 @@ def pdf_filter(document):
     return None
 
 
+def opened_as(document):
+    """The name of the import filter LibreOffice picked."""
+    return next((arg.Value for arg in document.getArgs() if arg.Name == "FilterName"), None)
+
+
 def main(source, target, work):
+    if os.path.getsize(source) == 0:
+        refuse("unreadable")
     desktop = start_office(work)
     try:
         document = desktop.loadComponentFromURL(
@@ -115,13 +125,16 @@ def main(source, target, work):
                 prop("UpdateDocMode", 0),  # never fetch what it links to
             ),
         )
+    except DisposedException:
+        # LibreOffice died, which is no verdict on the file.
+        raise
     except Exception:
         document = None
     # A file with a password comes back empty too: nobody is here to type it.
     if document is None:
         refuse("unreadable")
     export = pdf_filter(document)
-    if export is None:
+    if export is None or opened_as(document) in AS_PLAIN_TEXT:
         refuse("unreadable")
     if export == "calc_pdf_Export":
         fit_sheets(document)

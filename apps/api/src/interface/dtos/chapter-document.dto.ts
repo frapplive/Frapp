@@ -725,11 +725,11 @@ export class OpenedDocumentDto extends ChapterDocumentDto {
 /** What a viewer draws for a Word, Excel or PowerPoint file (#3889). */
 export class DocumentPreviewDto {
   @ApiProperty({
-    enum: ['ready', 'converting', 'none'],
+    enum: ['ready', 'converting', 'none', 'failed'],
     description:
-      '`ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview.',
+      '`ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over.',
   })
-  state: 'ready' | 'converting' | 'none';
+  state: 'ready' | 'converting' | 'none' | 'failed';
   @ApiProperty({
     type: String,
     nullable: true,

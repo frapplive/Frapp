@@ -39,6 +39,7 @@ jobs:
           { sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}'; } | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > "$tmp"
           sudo install -m 0644 "$tmp" /etc/docker/daemon.json
           sudo systemctl restart docker
+          timeout 30 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done'
 
       - name: Build it
         run: docker build --tag office-converter services/office-converter

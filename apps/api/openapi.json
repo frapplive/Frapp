@@ -56875,9 +56875,10 @@
             "enum": [
               "ready",
               "converting",
-              "none"
+              "none",
+              "failed"
             ],
-            "description": "`ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview."
+            "description": "`ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over."
           },
           "url": {
             "type": "string",

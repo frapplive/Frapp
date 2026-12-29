@@ -130,6 +130,8 @@ const CONTAINER_PORT = 3001;
 const COMMIT_ENV_NAMES = ["DEPLOYED_GIT_COMMIT", "RENDER_GIT_COMMIT"];
 /** Where the API finds the Office converter; without it, Office files have no preview. */
 const CONVERTER_ENV_NAME = "OFFICE_CONVERTER_URL";
+/** The converter's address when its own step couldn't learn it: the API keeps the one it has. */
+export const CONVERTER_UNCHANGED = "unchanged";
 /**
  * Names Cloud Run sets itself and refuses as variables. Infisical still holds
  * PORT from when the API ran on Render; Cloud Run sets it to the declared port.
@@ -302,6 +304,12 @@ export function trafficForPromotion(traffic, revision) {
     { type: REVISION, revision, percent: 100, ...(knownGood === revision ? { tag: KNOWN_GOOD_TAG } : {}) },
     ...knownGoodTarget(knownGood, [revision]),
   ];
+}
+
+/** The converter's address the service has now, or null. */
+function converterOf(service) {
+  const env = service?.template?.containers?.[0]?.env ?? [];
+  return env.find(({ name }) => name === CONVERTER_ENV_NAME)?.value ?? null;
 }
 
 /** The service as the deploy owns it. */
@@ -485,8 +493,9 @@ export async function deployCloudRun({
         );
       }
     }
+    const converter = converterUrl === CONVERTER_UNCHANGED ? converterOf(existing) : converterUrl;
     body = {
-      ...buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets: pinned, traffic, converterUrl }),
+      ...buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets: pinned, traffic, converterUrl: converter }),
       ...(existing?.etag ? { etag: existing.etag } : {}),
     };
     logger.log?.(

@@ -115,7 +115,7 @@ What someone changing Documents has to know and cannot get from the code or the 
 - A large PDF is read in pieces, because a member waited for the whole of a scan before seeing its first page. On web a page that turns out wider than the ones before it is drawn to their width, or the pane's where that is more, so nothing moves under the reader.
 - How each file open ends is recorded, never with the file's name or id.
 - A Word, Excel or PowerPoint file opens as a PDF, which Frapp makes itself the first time someone opens the file and keeps beside it (Paul, 2026-12-28, #3889). Nothing goes to an outside service. A file that won't convert, because it is broken, behind a password or over 500 pages, still downloads.
-- The converter runs apart from the API, as an account with no access to anything, on a network with no way out, and is never told a file's name. LibreOffice opens files members uploaded there, so a file made to attack it must find nothing to reach.
+- The converter runs apart from the API, as an account with no access to anything, on a network with no way out, and is never told a file's name. LibreOffice opens files members uploaded there, so a file made to attack it must find nothing to reach, and nothing it starts or writes is left when the next chapter's file is opened.
 - The PDF copy goes when its file does, and is only ever reached through the file's own access check.
 
 ## Google Drive folder

@@ -1,4 +1,3 @@
-import { documentObjectPaths } from '#domain/constants/storage';
 import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
@@ -1285,7 +1284,10 @@ describe('ChapterDocumentService', () => {
 
       expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith(
         'documents',
-        documentObjectPaths(baseDocument.storage_path),
+        [
+          'chapters/ch-1/documents/doc-1/bylaws.pdf',
+          'chapters/ch-1/documents/doc-1/preview/bylaws.pdf.pdf',
+        ],
       );
       expect(mockDocumentRepo.delete).toHaveBeenCalledWith('doc-1', 'ch-1');
       // #3526: the row goes before its file, so a failed row delete never
@@ -3501,7 +3503,10 @@ describe('ChapterDocumentService', () => {
       expect(mockDocumentRepo.create).not.toHaveBeenCalled();
       expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith(
         'documents',
-        documentObjectPaths(baseDocument.storage_path),
+        [
+          'chapters/ch-1/documents/doc-1/bylaws.pdf',
+          'chapters/ch-1/documents/doc-1/preview/bylaws.pdf.pdf',
+        ],
       );
     });
 

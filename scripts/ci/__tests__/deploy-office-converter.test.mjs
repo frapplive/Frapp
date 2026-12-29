@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildOfficeService, deployOfficeConverter, isCurrent, OFFICE_CONVERTER } from "../deploy-office-converter.mjs";
+import { CONVERTER_UNCHANGED } from "../deploy-cloud-run.mjs";
 import { REPO_ROOT } from "./helpers/dockerfiles.mjs";
 
 /**
@@ -23,13 +24,15 @@ const json = (status, body) => new Response(JSON.stringify(body), { status });
 
 const running = ({ source = TREE, ageDays = 1, ready = true } = {}) => ({
   uri: "https://frapp-office-abc.a.run.app",
-  template: { labels: { source, built: String((NOW - ageDays * DAY) / 1000) } },
+  // What it must never be, as if someone had changed it by hand.
+  invokerIamDisabled: true,
+  template: { labels: { source, built: String((NOW - ageDays * DAY) / 1000) }, containers: [{ image: `${IMAGE}@sha256:${"e".repeat(64)}` }] },
   latestCreatedRevision: "r2",
   latestReadyRevision: ready ? "r2" : "r1",
 });
 
 /** Runs the deploy against a fake Google and a fake shell. `fail` names the command, or the write, that breaks. */
-async function deploy({ setUp = 200, service = null, tree = TREE, fail = null } = {}) {
+async function deploy({ setUp = 200, read = 200, service = null, tree = TREE, fail = null } = {}) {
   const calls = [];
   const commands = [];
   const lines = [];
@@ -46,9 +49,10 @@ async function deploy({ setUp = 200, service = null, tree = TREE, fail = null } 
     if (u.pathname.endsWith(":setIamPolicy")) return fail === "policy" ? json(403, { error: "no" }) : json(200, {});
     if (method === "PATCH") {
       if (fail === "write") return json(400, { error: "no" });
-      current = { ...body, uri: "https://frapp-office-new.a.run.app" };
+      current = { ...body, uri: service?.uri ?? "https://frapp-office-new.a.run.app", latestReadyRevision: "r3" };
       return json(200, { name: "op", done: true });
     }
+    if (read !== 200) return json(read, {});
     return current ? json(200, current) : json(404, {});
   };
   const run = (command, args, { input } = {}) => {
@@ -112,12 +116,13 @@ describe("what keeps a member's file in", () => {
 });
 
 describe("when it builds", () => {
-  it("leaves a current one running", async () => {
+  it("keeps a current one's image, and puts back a setting changed by hand", async () => {
     const out = await deploy({ service: running() });
     assert.equal(out.outcome, "kept");
     assert.equal(out.url, "https://frapp-office-abc.a.run.app");
     assert.deepEqual(out.docker, []);
-    assert.equal(out.written, undefined);
+    const { labels, containers } = running().template;
+    assert.deepEqual(out.written, buildOfficeService({ image: containers[0].image, account: ACCOUNT, source: TREE, builtAt: labels.built }));
   });
 
   it("builds for a change to its folder, a build over 30 days old, one that never got ready, and the first time", () => {
@@ -169,6 +174,13 @@ describe("it never stops a deploy", () => {
       assert.match(out.log, /^::error title=The Office converter was not updated::[^\n]*already running stays\.$/m);
     });
   }
+
+  it("has the API keep the one it uses when Google won't say whether there is one", async () => {
+    for (const trouble of [{ setUp: 503 }, { read: 503 }]) {
+      const out = await deploy({ service: running(), ...trouble });
+      assert.deepEqual([out.url, out.outcome], [CONVERTER_UNCHANGED, "failed"]);
+    }
+  });
 
   it("names no converter when the first one fails", async () => {
     const out = await deploy({ fail: "build" });

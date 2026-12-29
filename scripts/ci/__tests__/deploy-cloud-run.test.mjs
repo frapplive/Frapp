@@ -1,5 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   CANDIDATE_TAG,
@@ -20,6 +22,7 @@ import {
   writeService,
 } from "../deploy-cloud-run.mjs";
 import { googleAccessToken, providerAudience } from "../lib/gcp.mjs";
+import { REPO_ROOT } from "./helpers/dockerfiles.mjs";
 
 /**
  * The staging API's Cloud Run deploy (#5228). These pin what keeps a bad
@@ -106,6 +109,22 @@ const baseArgs = (overrides = {}) => ({
   ...overrides,
 });
 
+/** What `_deploy.yml` gives its Cloud Run step. */
+const STEP_ENV = {
+  GCP_PROJECT_ID: "nonprod-1",
+  GCP_REGION: "us-east4",
+  CLOUD_RUN_SERVICE: "frapp-api",
+  CLOUD_RUN_RUNTIME: "runtime@example",
+  CLOUD_RUN_DEPLOYER: DEPLOYER,
+  CLOUD_RUN_PROVIDER: PROVIDER,
+  CLOUD_RUN_MIN_INSTANCES: "0",
+  CLOUD_RUN_MAX_INSTANCES: "1",
+  API_WATCH_MINUTES: "10",
+  IMAGE_REF: baseArgs().image,
+  DEPLOY_SHA: SHA,
+  API_HEALTHCHECK_URL: "https://api.frapp.live/health",
+};
+
 describe("sign-in", () => {
   it("trades GitHub's token for the deployer's, through the provider's default audience", async () => {
     const { fetchImpl, calls } = fakeGoogle();
@@ -165,6 +184,25 @@ describe("the Office converter's address", () => {
   });
   it("is left out when there is none", () => {
     assert.deepEqual(envOf(null), []);
+  });
+
+  // One broken link here and every Office file quietly has no preview.
+  it("goes from its own step's output to the service that is written", async () => {
+    const workflow = readFileSync(join(REPO_ROOT, ".github/workflows/_deploy.yml"), "utf8");
+    assert.match(workflow, /^ +id: office-converter$/m);
+    assert.match(workflow, /^ +CONVERTER_URL: \$\{\{ steps\.office-converter\.outputs\.url \}\}$/m);
+
+    const written = async (CONVERTER_URL, service = null) => {
+      const { fetchImpl, calls } = fakeGoogle({ service, secrets: ["API_URL"], versions: { API_URL: { n: 1 } } });
+      const { converterUrl } = deployOptions({ ...STEP_ENV, CONVERTER_URL });
+      await deployCloudRun(baseArgs({ fetchImpl, verify: async () => {}, converterUrl }));
+      return calls.find(({ method }) => method === "PATCH").body.template.containers[0].env.find(({ name }) => name === "OFFICE_CONVERTER_URL")?.value;
+    };
+    assert.equal(await written("https://new.a.run.app"), "https://new.a.run.app");
+    const has = (value) => ({ template: { containers: [{ env: [{ name: "OFFICE_CONVERTER_URL", value }] }] } });
+    assert.equal(await written("unchanged", has("https://old.a.run.app")), "https://old.a.run.app");
+    assert.equal(await written("unchanged"), undefined);
+    assert.equal(await written("", has("https://old.a.run.app")), undefined);
   });
 });
 
@@ -499,21 +537,6 @@ describe("deployCloudRun", () => {
 });
 
 describe("deployOptions", () => {
-  const STEP_ENV = {
-    GCP_PROJECT_ID: "nonprod-1",
-    GCP_REGION: "us-east4",
-    CLOUD_RUN_SERVICE: "frapp-api",
-    CLOUD_RUN_RUNTIME: "runtime@example",
-    CLOUD_RUN_DEPLOYER: DEPLOYER,
-    CLOUD_RUN_PROVIDER: PROVIDER,
-    CLOUD_RUN_MIN_INSTANCES: "0",
-    CLOUD_RUN_MAX_INSTANCES: "1",
-    API_WATCH_MINUTES: "10",
-    IMAGE_REF: baseArgs().image,
-    DEPLOY_SHA: SHA,
-    API_HEALTHCHECK_URL: "https://api.frapp.live/health",
-  };
-
   it("a deploy is watched, and so keeps known-good, exactly when its environment sets minutes", () => {
     assert.equal(deployOptions(STEP_ENV).watched, true);
     assert.equal(deployOptions({ ...STEP_ENV, API_WATCH_MINUTES: "0" }).watched, false);

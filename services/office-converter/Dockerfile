@@ -9,9 +9,10 @@ RUN apt-get update \
     libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui python3-uno \
     fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation fonts-dejavu-core \
   && rm -rf /var/lib/apt/lists/*
+# A conversion runs as nobody (server.py), and nothing here lets nobody become root.
+RUN find / -xdev -type f -perm /6000 -exec chmod a-s {} +
 WORKDIR /app
 COPY convert.py server.py ./
-USER nobody
 ENV PYTHONDONTWRITEBYTECODE=1
 EXPOSE 8080
 CMD ["python3", "server.py"]

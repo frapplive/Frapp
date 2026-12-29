@@ -4,10 +4,11 @@
 // Cloud Run service: Word, Excel and PowerPoint in, a PDF out.
 //
 // ── When it does anything ───────────────────────────────────────────────────
-// Its folder rarely changes, so most deploys find the running copy current and
-// only set again who may call it. It builds when the folder's git tree differs from the
-// one the running copy names, or when that copy is over REBUILD_AFTER_DAYS
-// old: a rebuild is how LibreOffice's security fixes arrive.
+// Its folder rarely changes, so most deploys keep the running image and only
+// write its settings again, which puts back any changed by hand and changes
+// nothing otherwise. It builds when the folder's git tree differs from the one
+// the running copy names, or when that copy is over REBUILD_AFTER_DAYS old: a
+// rebuild is how LibreOffice's security fixes arrive.
 //
 // ── What keeps a member's file in ───────────────────────────────────────────
 //  - The service runs as `frapp-office`, an account with no role anywhere, and
@@ -24,7 +25,8 @@
 // says so and stops. When a build or a write fails, the copy already running
 // stays, the run shows an error annotation, and the rest of the deploy goes on:
 // previews aren't worth holding back a fix to the API. Either way the `url`
-// output names the converter the API may use, or is empty for none.
+// output names the converter the API may use, is empty for none, or is
+// `unchanged` when Google wouldn't say, so the API keeps the one it has.
 //
 // Env inputs: GCP_PROJECT_ID, GCP_REGION, CLOUD_RUN_DEPLOYER,
 // CLOUD_RUN_PROVIDER, CLOUD_RUN_RUNTIME, CLOUD_RUN_IMAGE, DEPLOY_SHA (the
@@ -35,7 +37,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 
-import { authed, getService, LATEST, RUN_API, shortName, writeService } from "./deploy-cloud-run.mjs";
+import { authed, CONVERTER_UNCHANGED, getService, LATEST, RUN_API, shortName, writeService } from "./deploy-cloud-run.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { googleAccessToken, readGoogleJson } from "./lib/gcp.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
@@ -47,7 +49,8 @@ export const OFFICE_CONVERTER = "frapp-office";
 const SOURCE = "services/office-converter";
 const REBUILD_AFTER_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PULL_WAITS_MS = [0, 20_000, 40_000];
+/** As _deploy.yml's for the API image's base: the mirror's quota is counted by the minute (#6736). */
+const PULL_WAITS_MS = [0, 20_000, 40_000, 60_000];
 /** What the commands get between them. A whole build takes about four minutes. */
 const COMMANDS_LIMIT_MS = 15 * 60 * 1000;
 
@@ -162,7 +165,7 @@ async function admitOnlyTheApi({ name, callerAccount, token, fetchImpl }) {
   );
 }
 
-/** Resolves to `{ url, outcome }`; `url` is null when there is no converter to use. Never throws. */
+/** Resolves to `{ url, outcome }`; `url` is null when there is no converter to use, {@link CONVERTER_UNCHANGED} when that isn't known. Never throws. */
 export async function deployOfficeConverter({
   project,
   region,
@@ -178,7 +181,7 @@ export async function deployOfficeConverter({
   logger = console,
   now = Date.now(),
 }) {
-  let existing = null;
+  let existing;
   try {
     const token = await googleAccessToken({ provider, serviceAccount: deployerAccount, env, fetchImpl });
     const account = `${OFFICE_CONVERTER}@${project}.iam.gserviceaccount.com`;
@@ -204,15 +207,11 @@ export async function deployOfficeConverter({
       logger.log(`${sha} is from before the Office converter, so the one running stays.`);
       return { url: existing?.uri ?? null, outcome: "kept" };
     }
-    if (isCurrent(existing, { source, now })) {
-      // Again on every deploy, so a policy write that failed once is put right.
-      await admitOnlyTheApi({ name, callerAccount, token, fetchImpl });
-      logger.log(`The Office converter is current (${shortName(existing.latestReadyRevision)}).`);
-      return { url: existing.uri, outcome: "kept" };
-    }
-
-    const builtAt = Math.floor(now / 1000);
-    const image = await buildImage({ tag: `${imageName}:${source}-${builtAt}`, token, run, clock });
+    const current = isCurrent(existing, { source, now });
+    const builtAt = current ? Number(existing.template.labels.built) : Math.floor(now / 1000);
+    const image = current
+      ? existing.template.containers[0].image
+      : await buildImage({ tag: `${imageName}:${source}-${builtAt}`, token, run, clock });
     await writeService({
       name,
       body: buildOfficeService({ image, account, source, builtAt }),
@@ -224,12 +223,13 @@ export async function deployOfficeConverter({
     });
     await admitOnlyTheApi({ name, callerAccount, token, fetchImpl });
     const written = await getService({ name, token, fetchImpl });
-    logger.log(`✅ The Office converter runs ${image}.`);
-    return { url: written.uri, outcome: "deployed" };
+    logger.log(`✅ The Office converter runs ${image} (${shortName(written.latestReadyRevision)}).`);
+    return { url: written.uri, outcome: current ? "kept" : "deployed" };
   } catch (error) {
-    const left = existing?.uri ? "The one already running stays." : "Office files have no preview until this works.";
+    // Undefined: it failed before Google said whether there is one.
+    const left = existing === null ? "Office files have no preview until this works." : "Any already running stays.";
     logger.log(`::error title=The Office converter was not updated::${error.message.replaceAll("\n", " ")} ${left}`);
-    return { url: existing?.uri ?? null, outcome: "failed" };
+    return { url: existing === undefined ? CONVERTER_UNCHANGED : (existing?.uri ?? null), outcome: "failed" };
   }
 }
 

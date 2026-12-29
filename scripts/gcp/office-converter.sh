@@ -18,12 +18,13 @@
 #   - a network with no way out. A member's file is opened by LibreOffice, so
 #     a file made to attack it must find nothing to reach: there is no Cloud
 #     NAT, so nothing leaves for the internet, no Private Google Access, so no
-#     Google service answers, and a firewall rule that refuses every
-#     connection out;
+#     Google service answers, a firewall rule that refuses every connection
+#     out, and a DNS zone that answers "no such name" for every name, because
+#     a firewall doesn't see lookups and one can carry data out in the name;
 #   - leave for `frapp-deployer` (what GitHub Actions signs in as) to run
 #     something as that account.
 #
-# None of these costs anything.
+# The DNS zone costs $0.20 a month; the rest is free.
 
 set -euo pipefail
 
@@ -52,8 +53,8 @@ if ! exists iam service-accounts describe "$DEPLOYER_SA"; then
   exit 1
 fi
 
-step "Turning on Compute Engine, which networks belong to"
-gc services enable compute.googleapis.com
+step "Turning on Compute Engine and Cloud DNS"
+gc services enable compute.googleapis.com dns.googleapis.com
 
 step "Network $NAME, with no way out"
 if ! exists compute networks describe "$NAME"; then
@@ -67,6 +68,11 @@ fi
 if ! exists compute firewall-rules describe "$NAME-no-way-out"; then
   gc compute firewall-rules create "$NAME-no-way-out" --network="$NAME" \
     --direction=EGRESS --action=DENY --rules=all --destination-ranges=0.0.0.0/0 --priority=1
+fi
+# The root zone, empty: a private zone answers before the public ones do.
+if ! exists dns managed-zones describe "$NAME-no-names"; then
+  gc dns managed-zones create "$NAME-no-names" --dns-name=. --visibility=private --networks="$NAME" \
+    --description="Answers no name to the Office converter (#3889)."
 fi
 
 step "The account it runs as: $OFFICE_SA"
@@ -82,5 +88,6 @@ cat <<DONE
 environment:  $ENVIRONMENT
 network:      $(gc compute networks subnets describe "$NAME" --region="$REGION" --format='value(name,ipCidrRange,privateIpGoogleAccess)')
 firewall:     $(gc compute firewall-rules describe "$NAME-no-way-out" --format='value(name,direction,destinationRanges)')
+names:        $(gc dns managed-zones describe "$NAME-no-names" --format='value(name,dnsName,visibility)')
 account:      $OFFICE_SA
 DONE

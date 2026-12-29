@@ -48,14 +48,15 @@ function run({ projectName = "prod", exists = false, bootstrapped = true, args =
   }
 }
 
-test("makes the network, its subnet, the rule that shuts it and the account", () => {
+test("makes the network, its subnet, the rule and the zone that shut it, and the account", () => {
   const { status, stderr, creates } = run();
   assert.equal(status, 0, stderr);
-  assert.equal(creates.length, 4, creates.join("\n"));
+  assert.equal(creates.length, 5, creates.join("\n"));
   assert.match(creates[0], /compute networks create frapp-office --subnet-mode=custom/);
   assert.match(creates[1], /subnets create frapp-office --network=frapp-office --region=us-east5 --range=\S+\/26$/);
   assert.match(creates[2], /--network=frapp-office --direction=EGRESS --action=DENY --rules=all --destination-ranges=0\.0\.0\.0\/0 --priority=1$/);
-  assert.match(creates[3], /service-accounts create frapp-office /);
+  assert.match(creates[3], /dns managed-zones create frapp-office-no-names --dns-name=\. --visibility=private --networks=frapp-office /);
+  assert.match(creates[4], /service-accounts create frapp-office /);
 });
 
 test("gives the network no way out and the account no role", () => {

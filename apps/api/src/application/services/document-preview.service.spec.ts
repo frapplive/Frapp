@@ -4,7 +4,7 @@ import type { IStorageProvider } from '#domain/adapters/storage.interface';
 import { documentPreviewPath } from '#domain/constants/storage';
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
 import type { IChapterDocumentRepository } from '#domain/repositories/chapter-document.repository.interface';
-import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
+import { NotFoundError } from '#domain/errors/domain-error';
 import type { ChapterDocumentService } from './chapter-document.service';
 import { DocumentPreviewService } from './document-preview.service';
 
@@ -114,6 +114,9 @@ describe('DocumentPreviewService (#3889)', () => {
     service = build(null);
     await expect(open('b')).resolves.toEqual(none);
     expect(storage.downloadFile).not.toHaveBeenCalled();
+
+    stored.add(copyOf('b'));
+    await expect(open('b')).resolves.toMatchObject({ state: 'ready' });
   });
 
   it('answers within a second while it converts, and everyone who opens it shares one conversion', async () => {
@@ -147,8 +150,16 @@ describe('DocumentPreviewService (#3889)', () => {
       jest.advanceTimersByTimeAsync(3_000),
     ]);
     expect(convert).toHaveBeenCalledTimes(2);
-    await expect(open()).rejects.toThrow(UnavailableError);
+    await expect(open()).resolves.toEqual({ state: 'failed', url: null });
 
+    convert.mockResolvedValue(PDF);
+    await expect(open()).resolves.toMatchObject({ state: 'ready' });
+  });
+
+  it('starts again for someone who opens it long after it failed', async () => {
+    convert.mockRejectedValue(new Error('asleep'));
+    void open();
+    await jest.advanceTimersByTimeAsync(60_000);
     convert.mockResolvedValue(PDF);
     await expect(open()).resolves.toMatchObject({ state: 'ready' });
   });
@@ -181,5 +192,21 @@ describe('DocumentPreviewService (#3889)', () => {
     });
     await expect(open()).resolves.toEqual({ state: 'none', url: null });
     expect(storage.deleteFile).toHaveBeenCalledWith('documents', copy);
+  });
+
+  it('leaves none behind when removing it fails the first time', async () => {
+    const copy = copyOf('a');
+    convert.mockImplementation(() => {
+      delete rows.a;
+      storage.downloadFile.mockResolvedValue(null);
+      return Promise.resolve(PDF);
+    });
+    storage.deleteFile.mockRejectedValueOnce(new Error('busy'));
+    void open();
+    await jest.advanceTimersByTimeAsync(3_000);
+    expect(storage.deleteFile.mock.calls).toEqual([
+      ['documents', copy],
+      ['documents', copy],
+    ]);
   });
 });

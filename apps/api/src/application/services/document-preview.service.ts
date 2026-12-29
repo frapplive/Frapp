@@ -13,7 +13,6 @@ import {
   documentPreviewPath,
 } from '#domain/constants/storage';
 import { isDocumentFile } from '#domain/entities/chapter-document.entity';
-import { UnavailableError } from '#domain/errors/domain-error';
 import {
   CHAPTER_DOCUMENT_REPOSITORY,
   type IChapterDocumentRepository,
@@ -23,10 +22,13 @@ import { ChapterDocumentService } from './chapter-document.service';
 
 /**
  * What a viewer draws for a Word, Excel or PowerPoint file: the PDF copy, that
- * it is on its way (ask again), or that there will be none.
+ * it is on its way (ask again), that there will be none, or that making it
+ * failed. A failure is an answer and not an error, because the apps send a read
+ * that errors again by themselves, which would start it over with nobody told.
  */
 export type DocumentPreview =
-  { state: 'ready'; url: string } | { state: 'converting' | 'none'; url: null };
+  | { state: 'ready'; url: string }
+  | { state: 'converting' | 'none' | 'failed'; url: null };
 
 type Outcome = 'ready' | 'none' | 'failed';
 
@@ -45,7 +47,9 @@ const AT_ONCE = 2;
 const WAIT_MS = 1_000;
 const TRIES = 2;
 const RETRY_AFTER_MS = 2_000;
-/** Files known to have no copy, and conversions that failed: the newest of each. */
+/** A failure is told only to whoever was waiting for it: later, asking starts again. */
+const FAILURE_LASTS_MS = 10_000;
+/** Files known to have no copy: the newest. */
 const REMEMBERED = 1_000;
 
 /**
@@ -62,8 +66,8 @@ export class DocumentPreviewService {
   private readonly logger = new Logger(DocumentPreviewService.name);
   private readonly underWay = new Map<string, Promise<Outcome>>();
   private readonly hasNone = new Set<string>();
-  /** Failed since anyone asked: the next to ask is told, and the one after starts again. */
-  private readonly failed = new Set<string>();
+  /** Conversions that failed with nobody told yet, and when. */
+  private readonly failed = new Map<string, number>();
   private running = 0;
   private readonly waiting: (() => void)[] = [];
 
@@ -87,17 +91,18 @@ export class DocumentPreviewService {
       userId,
     );
     const type = isDocumentFile(document) ? officeFileType(document) : null;
-    if (!this.converter || !type || !isDocumentFile(document)) {
+    if (!type || !isDocumentFile(document)) {
       return { state: 'none', url: null };
     }
     const storagePath = document.storage_path;
     if (this.hasNone.has(storagePath)) return { state: 'none', url: null };
-    if (this.failed.delete(storagePath)) throw couldNotConvert();
+    if (this.justFailed(storagePath)) return { state: 'failed', url: null };
 
     let conversion = this.underWay.get(storagePath);
     if (!conversion) {
       const url = await this.signedCopy(storagePath);
       if (url) return { state: 'ready', url };
+      if (!this.converter) return { state: 'none', url: null };
       conversion = this.start({
         documentId: id,
         chapterId,
@@ -111,11 +116,18 @@ export class DocumentPreviewService {
     if (outcome === 'none') return { state: 'none', url: null };
     if (outcome === 'failed') {
       this.failed.delete(storagePath);
-      throw couldNotConvert();
+      return { state: 'failed', url: null };
     }
     const url = await this.signedCopy(storagePath);
     // Gone again only when the file was deleted or replaced meanwhile.
     return url ? { state: 'ready', url } : { state: 'none', url: null };
+  }
+
+  /** Whether its conversion failed a moment ago. Asking uses the answer up. */
+  private justFailed(storagePath: string): boolean {
+    const at = this.failed.get(storagePath);
+    this.failed.delete(storagePath);
+    return at !== undefined && Date.now() - at < FAILURE_LASTS_MS;
   }
 
   /** A link to the copy, or null when there is none yet. */
@@ -134,7 +146,7 @@ export class DocumentPreviewService {
     const conversion = this.inTurn(() => this.convert(job)).then((outcome) => {
       this.underWay.delete(job.storagePath);
       if (outcome === 'none') remember(this.hasNone, job.storagePath);
-      if (outcome === 'failed') remember(this.failed, job.storagePath);
+      if (outcome === 'failed') this.failed.set(job.storagePath, Date.now());
       return outcome;
     });
     this.underWay.set(job.storagePath, conversion);
@@ -180,12 +192,16 @@ export class DocumentPreviewService {
 
   private async makeCopy(job: Conversion): Promise<Outcome> {
     const { documentId, chapterId, storagePath, type, converter } = job;
+    const copy = documentPreviewPath(storagePath);
     const file = await this.storage.downloadFile(DOCUMENTS_BUCKET, storagePath);
-    // Deleted or replaced since it was opened.
-    if (!file) return 'none';
+    // Deleted or replaced since it was opened. An earlier try may have stored
+    // the copy and then failed to remove it.
+    if (!file) {
+      await this.storage.deleteFile(DOCUMENTS_BUCKET, copy);
+      return 'none';
+    }
     const pdf = await converter.convert(file, type);
     if (!pdf) return 'none';
-    const copy = documentPreviewPath(storagePath);
     await this.storage.uploadFile(
       DOCUMENTS_BUCKET,
       copy,
@@ -199,13 +215,6 @@ export class DocumentPreviewService {
     await this.storage.deleteFile(DOCUMENTS_BUCKET, copy);
     return 'none';
   }
-}
-
-function couldNotConvert(): UnavailableError {
-  return new UnavailableError({
-    code: 'document.preview_failed',
-    message: 'Couldn’t open this file. Try again.',
-  });
 }
 
 /** Adds to a set that keeps only its newest entries. */
