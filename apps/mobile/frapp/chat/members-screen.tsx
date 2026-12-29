@@ -12,11 +12,10 @@ import {
   type ChannelMemberRow,
 } from "@repo/hooks";
 import { awayWordFor } from "@repo/hooks/presence-status";
-import { usePageOf } from "@repo/hooks/use-page-of";
 import { useSharedMemberGroups } from "@repo/hooks/shared-people-groups";
 import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
-import { useOpenMember } from "../directory/use-open-member";
+import { useOpenMember, useOpenPerson } from "../directory/use-open-member";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Group } from "@repo/ui/phone/group";
@@ -133,7 +132,8 @@ function ChannelReaders({
 /**
  * Who is in a conversation between chapters: the council's officers, then the
  * chapters' (`sharedPeopleGroups`), each with their chapter's mark on their
- * face. Only someone from the viewer's own chapter has a page to open.
+ * face. A row opens their page, or the card of someone at another chapter
+ * (`useOpenPerson`).
  */
 function SharedMembers({ channel }: { channel: CouncilChannel }) {
   const [query, setQuery] = useState("");
@@ -142,8 +142,7 @@ function SharedMembers({ channel }: { channel: CouncilChannel }) {
     query,
   );
   const { avatarTintFor } = useMemberDisplayNames();
-  const pageOf = usePageOf();
-  const openMember = useOpenMember(useViewerUserId());
+  const openPerson = useOpenPerson(useViewerUserId());
   return (
     <MembersFrame
       backTo={`# ${channel.name}`}
@@ -188,11 +187,7 @@ function SharedMembers({ channel }: { channel: CouncilChannel }) {
                   }
                   title={name}
                   meta={line ?? undefined}
-                  onOpen={
-                    pageOf(id)?.kind === "member"
-                      ? () => openMember(id)
-                      : undefined
-                  }
+                  onOpen={openPerson(id)}
                 />
               ),
             )}

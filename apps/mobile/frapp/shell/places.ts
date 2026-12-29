@@ -172,6 +172,12 @@ export const SHELL_PATHS = {
   channelCreate: "/channel-create",
   /** A new message, pushed from the bar (#6989). */
   newMessage: "/new-message",
+  /** The other chapters someone can write to, pushed over New message. */
+  otherChapters: "/other-chapters",
+  /** One of them, pushed over that list: `otherChapterPath`. */
+  otherChapter: "/other-chapter",
+  /** Someone at another chapter, pushed over what named them: `otherPersonPath`. */
+  otherPerson: "/other-person",
   ask: "/ask",
   /** Every thread, pushed over a thread by its header's button (#7369). */
   askThreads: "/ask-threads",
@@ -451,6 +457,29 @@ export function councilCheckInPath(eventId: string, token: string): string {
 /** One of a council's chapters (#9148), as web's `/chapters?chapter=`. */
 export function councilChapterPath(chapterId: string): string {
   return `${SHELL_PATHS.councilChapter}?${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
+}
+
+/** One other chapter someone can write to. */
+export const OTHER_CHAPTER_PARAM = "chapter";
+export function otherChapterPath(chapterId: string): string {
+  return `${SHELL_PATHS.otherChapter}?${OTHER_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
+}
+
+/**
+ * Someone at another chapter. They can hold office in two, so the path says
+ * for which; `openIn` is the conversation they were opened from, whose card
+ * has no Message.
+ */
+export const OTHER_PERSON_PARAM = "person";
+export function otherPersonPath(
+  userId: string,
+  chapterId: string,
+  openIn?: string | null,
+): string {
+  const path = `${SHELL_PATHS.otherPerson}?${OTHER_PERSON_PARAM}=${encodeURIComponent(userId)}&${OTHER_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
+  return openIn
+    ? `${path}&${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(openIn)}`
+    : path;
 }
 
 /** One event on a council's calendar (#8909), as web's `?council-event=`. */

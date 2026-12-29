@@ -49,6 +49,15 @@ describe("moveScreenFor on the phone (#7604)", () => {
     expect(screen).toBe("settings-page/members");
   });
 
+  it("names the card of someone at another chapter without saying who", () => {
+    const { screen } = moveScreenFor(route("other-person"), "/other-person", {
+      person: "kai",
+      chapter: "delta",
+      channel: "sdm",
+    });
+    expect(screen).toBe("other-person/channel/chapter/person");
+  });
+
   it.each([["jane-doe"], [["billing", "jane-doe"]], ["Billing"], [""]])(
     "names a page of Settings only when it is one of ours: not %j",
     (page) => {

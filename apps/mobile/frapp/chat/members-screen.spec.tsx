@@ -86,6 +86,7 @@ vi.mock("@repo/hooks/use-members", () => ({
 import { useRouter } from "expo-router";
 import { CHANNEL_VIEW_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { MembersScreen } from "@/frapp/chat/members-screen";
+import { otherPersonPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import {
   PRESENCE_NOT_READY,
@@ -229,7 +230,7 @@ describe("a channel's members on the phone", () => {
       ]);
     });
 
-    it("opens a page only for someone in the member's own chapter", async () => {
+    it("opens a member's page, or the card of someone at another chapter", async () => {
       await between();
       const pressed = (name: string) =>
         tree!.root.findAll(
@@ -237,12 +238,25 @@ describe("a channel's members on the phone", () => {
             (node.type as unknown) === "Pressable" &&
             String(node.props.accessibilityLabel).startsWith(name),
         );
-      expect(pressed("Kai Brooks")).toEqual([]);
       expect(pressed("Ana Reyes")).toHaveLength(1);
+      const { push } = vi.mocked(useRouter)();
       await act(async () => pressed("Ana Reyes")[0]!.props.onPress());
-      expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-        "/member?member=ana",
-      );
+      expect(push).toHaveBeenCalledWith("/member?member=ana");
+      act(() => tree!.unmount());
+      await between();
+      await act(async () => pressed("Kai Brooks")[0]!.props.onPress());
+      expect(push).toHaveBeenLastCalledWith(otherPersonPath("kai", "b", "c1"));
+    });
+
+    it("opens nobody at another chapter from a council's announcements", async () => {
+      await between({ type: "COUNCIL_ANNOUNCEMENTS", job: null });
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            String(node.props.accessibilityLabel).startsWith("Kai Brooks"),
+        ),
+      ).toEqual([]);
     });
 
     it("says it couldn't load them, with a way to try again", async () => {
