@@ -38,12 +38,12 @@ import {
   ConversationPeopleProvider,
   conversationTitle,
   isCouncilRow,
+  isOutsideRow,
   useAskPostStage,
   useConversationPeople,
   useConversationReaders,
   useConversationOpenMark,
   useConversationReadCursor,
-  otherMemberId,
   useMemberDisplayNames,
   useMyPermissions,
   useRosterCatchUp,
@@ -53,6 +53,7 @@ import {
   useComposerHold,
   useIsCouncil,
 } from "@repo/hooks";
+import { useConversationFace } from "@repo/hooks/conversation-face";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { gifComposerCard } from "@repo/chat-core/composer-card";
 import * as Sentry from "@sentry/react-native";
@@ -103,6 +104,7 @@ import {
   createPath,
   eventPath,
   membersPath,
+  otherPersonPath,
   resourceFilePath,
   taskPath,
   threadPath,
@@ -229,8 +231,7 @@ export function ChannelScreen({
   const { channel, channels } = useScreenChannel(channelId);
   useTapLeft(messageId);
   const viewerId = useViewerUserId();
-  const names = useMemberDisplayNames();
-  const { byId } = names;
+  const { byId } = useMemberDisplayNames();
   const direct = channel !== null && isDirectChannel(channel);
   // The one a swipe left on Chat brings back, and one Search lists as
   // recently opened, on focus (`lib/chat/last-channel.ts`).
@@ -268,14 +269,11 @@ export function ChannelScreen({
     : menu.entries;
   // A person's face before a direct conversation's name, the channel's #
   // before a channel's, as Messages and the channel list show them.
-  const other = channel && direct ? otherMemberId(channel, viewerId) : null;
+  const faceOf = useConversationFace();
+  const face = channel ? faceOf(channel) : undefined;
   const titleIcon = !channel ? undefined : direct ? (
-    <Face
-      name={name}
-      src={other ? names.avatarFor(other) : null}
-      tint={other ? names.avatarTintFor(other) : null}
-      size="small"
-    />
+    // Whose chapter they are at is in the line under it.
+    <Face name={name} src={face?.src} tint={face?.tint} size="small" />
   ) : (
     <Symbol name="channel" size="small" tint={color.textMuted} />
   );
@@ -288,14 +286,7 @@ export function ChannelScreen({
   const clock = useNowDate();
   const meetingLine = meeting ? channelMeetingTitleLine(meeting, clock) : null;
   // Between chapters, who is in it instead.
-  const peopleLine =
-    channel && isCouncilRow(channel)
-      ? BETWEEN_WORDS.headerLine(
-          channel.job,
-          channel.officers,
-          channel.council_officers,
-        )
-      : null;
+  const peopleLine = channel ? whoLine(channel) : null;
   return (
     <AskCardForms>
       <ConversationFrame
@@ -316,9 +307,11 @@ export function ChannelScreen({
                   }
                 : peopleLine
                   ? {
-                      words: peopleLine,
+                      words: peopleLine.words,
                       track: "Channel: its people",
-                      onPress: () => router.push(membersPath(channelId)),
+                      onPress: peopleLine.opens
+                        ? () => router.push(peopleLine.opens!)
+                        : undefined,
                     }
                   : null
             }
@@ -343,6 +336,35 @@ export function ChannelScreen({
       </ConversationFrame>
     </AskCardForms>
   );
+}
+
+/**
+ * Who a conversation between chapters is with, and what a press on that opens:
+ * a council's people, or the card of the one other person. Theirs opens
+ * nothing once either of you can't read it any more.
+ */
+function whoLine(
+  channel: ScreenChannel,
+): { words: string; opens: string | null } | null {
+  if (isCouncilRow(channel)) {
+    return {
+      words: BETWEEN_WORDS.headerLine(
+        channel.job,
+        channel.officers,
+        channel.council_officers,
+      ),
+      opens: membersPath(channel.id),
+    };
+  }
+  if (!isOutsideRow(channel)) return null;
+  const { person, chapter, closed } = channel;
+  return {
+    words: BETWEEN_WORDS.personLine(person.title, chapter.name),
+    opens:
+      !closed && person.user_id && chapter.id
+        ? otherPersonPath(person.user_id, chapter.id, channel.id)
+        : null,
+  };
 }
 
 /**
@@ -488,7 +510,7 @@ function Conversation({
   const takesAnswers = channelTakesCardAnswers(channel);
   // Posting, replying and reacting here, and what stands where the composer
   // would.
-  const { canPost, canReact, held, closedLine } = channelWriting({
+  const { canPost, canReact, held, closedLine, textOnly } = channelWriting({
     channel,
     hold: useComposerHold(channel),
     isCouncil: useIsCouncil(),
@@ -860,7 +882,7 @@ function Conversation({
       ),
     [checks, sendGif],
   );
-  const attach = useComposerAttach(
+  const attachments = useComposerAttach(
     { ...chat, sendGif: sendGifHere },
     channel.id,
     followSend,
@@ -868,6 +890,7 @@ function Conversation({
     openCreate,
     stageGif,
   );
+  const attach = textOnly ? null : attachments;
 
   if (chat.unavailable) {
     return (
@@ -884,8 +907,9 @@ function Conversation({
 
   // Who is typing, under the last message (or the empty line), where their
   // message will land. A one-to-one conversation's header already names the
-  // typist, so its row shows the face and dots alone.
-  const typing = (
+  // typist, so its row shows the face and dots alone. Between chapters nobody
+  // learns that someone has it open.
+  const typing = between ? null : (
     <TypingRow
       typingUsers={chat.typingUsers}
       blockState={blockState}
