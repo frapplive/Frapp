@@ -1961,6 +1961,25 @@ describe("a tap outside a dialog", () => {
     })) as unknown as typeof Keyboard.addListener);
   });
 
+  it("does nothing while its answer is being carried out (#9348)", async () => {
+    const onClose = vi.fn();
+    const asking = (busy: boolean) => (
+      <Dialog
+        open
+        busy={busy}
+        title="Delete this thread?"
+        actions={<Button label="Delete" onPress={vi.fn()} />}
+        onClose={onClose}
+      />
+    );
+    await draw(asking(true));
+    act(() => close().props.onPress());
+    expect(onClose).not.toHaveBeenCalled();
+    await draw(asking(false));
+    act(() => close().props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("closes a choice that holds no field, its safe answer (the series question)", async () => {
     const onClose = vi.fn();
     await draw(
