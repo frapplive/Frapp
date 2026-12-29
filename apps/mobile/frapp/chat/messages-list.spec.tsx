@@ -119,6 +119,13 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@repo/hooks/use-chat", () => ({
   useGetOrCreateDm: () => ({ mutateAsync: state.reopen, isPending: false }),
 }));
+// Nobody at another chapter to message (`noOtherChapters`).
+vi.mock("@repo/hooks/other-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(
+    await import("@repo/hooks/shared-conversation-fixtures")
+  ).noOtherChapters(),
+}));
 // What the page's word counts, from the unread rows (its own spec).
 vi.mock("@repo/hooks/tab-counts", () => ({
   useChatTabCounts: () => ({ pings: 0, conversations: state.unread.length }),

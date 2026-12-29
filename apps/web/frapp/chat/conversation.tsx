@@ -41,7 +41,7 @@ import {
   useSharedPeople,
 } from "@repo/hooks/conversation-people";
 import { onFirstTry, useFirstHold } from "@repo/hooks/first-try";
-import { isSharedRow, useAllUnread } from "@repo/hooks/shared-conversations";
+import { isCouncilRow, useAllUnread } from "@repo/hooks/shared-conversations";
 import { useIsCouncil } from "@repo/hooks/tenant-kind";
 import {
   useChannelMeeting,
@@ -65,6 +65,7 @@ import {
   COMPOSER_WORDS,
   documentWebHref,
   eventWebHref,
+  isBetweenChapters,
   minutesWebHref,
   NO_DRAFT_PICKS,
   SLASH_WORDS,
@@ -127,6 +128,7 @@ import type { ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "@repo/hooks/composer-mentions";
 import { Timeline } from "./timeline";
 import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
+import { usePageOf } from "@repo/hooks/use-page-of";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { useMovedIn } from "@repo/hooks/use-moved-in";
 import { useConversationRows } from "@repo/hooks/use-conversation-rows";
@@ -201,8 +203,8 @@ type ConversationProps = {
 
 function OpenConversation({ channel, back }: ConversationProps) {
   const channelId = channel.id;
-  const shared = isSharedRow(channel) ? channel : null;
-  const between = shared !== null;
+  const shared = isCouncilRow(channel) ? channel : null;
+  const between = isBetweenChapters(channel);
   const viewerId = useChatViewerId();
   const names = useMemberDisplayNames();
   const { nameFor, isMember, markDeparted } = useRosterLookups();
@@ -621,17 +623,24 @@ function OpenConversation({ channel, back }: ConversationProps) {
   // A name, face or chip in the conversation (or a thread beside it) opens
   // the member's card to its right; the pane beside stays as it was.
   const { open: openPopout } = popout;
+  const pageOf = usePageOf();
+  const openCard = useCallback(
+    (userId: string, anchor: HTMLElement, side: "left" | "right") => {
+      // Someone at another chapter has no member card in this one.
+      if (pageOf(userId)?.kind === "member")
+        openPopout({ userId, anchor, side });
+    },
+    [openPopout, pageOf],
+  );
   const openProfile = useCallback(
-    (userId: string, anchor: HTMLElement) =>
-      openPopout({ userId, anchor, side: "right" }),
-    [openPopout],
+    (userId: string, anchor: HTMLElement) => openCard(userId, anchor, "right"),
+    [openCard],
   );
   // A row of the member list opens it to the list's left, over the
   // conversation (Paul, 2026-12-17).
   const openMember = useCallback(
-    (userId: string, anchor: HTMLElement) =>
-      openPopout({ userId, anchor, side: "left" }),
-    [openPopout],
+    (userId: string, anchor: HTMLElement) => openCard(userId, anchor, "left"),
+    [openCard],
   );
   // This browser's density here: its pick, the channel's own, or Cozy in
   // an Always-formal channel (`useChatDensity`, § Chat density). The open

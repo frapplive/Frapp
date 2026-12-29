@@ -153,9 +153,31 @@ type ChatReads = Record<
 export function nothingShared(chat: ChatReads) {
   return {
     useSharedConversations: () => ({ data: undefined }),
+    useSharedLatest: () => ({ data: undefined }),
     useAllChannels: chat.useChannels,
     useAllUnread: chat.useChannelUnreadCounts,
     useAllLatest: chat.useChannelLatestMessages,
     useAllLevels: chat.useChannelNotificationPreferences,
+  };
+}
+
+/**
+ * `./other-chapters` and `./other-chapters-view` for a member who can message
+ * nobody at another chapter: what New message reads of each.
+ */
+export function noOtherChapters() {
+  return {
+    useFinderState: () => "none" as const,
+    useOtherChaptersRow: () => null,
+    useOutsidePeople: () => ({
+      people: [],
+      asked: false,
+      coming: false,
+      failed: false,
+      error: null,
+      retry: () => undefined,
+      retrying: false,
+    }),
+    useStartDirect: () => ({ mutateAsync: () => Promise.reject(new Error()) }),
   };
 }

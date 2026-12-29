@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useChatRowPeople } from "@repo/hooks/use-chat-row-people";
+import { usePageOf } from "@repo/hooks/use-page-of";
 import { useOpenMember } from "../directory/use-open-member";
 import type { RowKit } from "./message-row";
 import { systemAvatar } from "./system-avatar";
@@ -43,8 +44,15 @@ export function useRowPeople(input: {
     viewerId,
     systemAvatar,
   });
+  const pageOf = usePageOf();
   return useMemo(
-    () => ({ ...people, openProfile: openMember }),
-    [people, openMember],
+    () => ({
+      ...people,
+      // Someone at another chapter has no member page in this one.
+      openProfile: (userId: string) => {
+        if (pageOf(userId)?.kind === "member") openMember(userId);
+      },
+    }),
+    [people, pageOf, openMember],
   );
 }

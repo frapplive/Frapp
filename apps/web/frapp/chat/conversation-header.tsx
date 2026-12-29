@@ -2,7 +2,7 @@
 
 import { otherMemberId, useMemberDisplayNames } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
-import { isSharedRow } from "@repo/hooks/shared-conversations";
+import { isCouncilRow } from "@repo/hooks/shared-conversations";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import {
   backLabel,
@@ -59,7 +59,7 @@ export function ConversationHeader({
   const names = useMemberDisplayNames();
   const presence = useChapterPresenceContext();
   const group = channel.type === "GROUP_DM";
-  const shared = isSharedRow(channel) ? channel : null;
+  const shared = isCouncilRow(channel) ? channel : null;
   const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   const otherLine = other ? presence.lineOf(other) : null;
   const open = panes.side?.kind;

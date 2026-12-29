@@ -126,6 +126,19 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useGetOrCreateDm: () => ({ mutateAsync: state.startDm }),
   useCreateGroupDm: () => ({ mutateAsync: state.startGroup }),
 }));
+// Nobody at another chapter to message (`noOtherChapters`).
+vi.mock("@repo/hooks/other-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(
+    await import("@repo/hooks/shared-conversation-fixtures")
+  ).noOtherChapters(),
+}));
+vi.mock("@repo/hooks/other-chapters-view", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(
+    await import("@repo/hooks/shared-conversation-fixtures")
+  ).noOtherChapters(),
+}));
 // An edit's `+` links read as the label a pick writes (#6990).
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),

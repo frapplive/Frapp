@@ -37,7 +37,7 @@ import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   ConversationPeopleProvider,
   conversationTitle,
-  isSharedRow,
+  isCouncilRow,
   useAskPostStage,
   useConversationPeople,
   useConversationReaders,
@@ -289,7 +289,7 @@ export function ChannelScreen({
   const meetingLine = meeting ? channelMeetingTitleLine(meeting, clock) : null;
   // Between chapters, who is in it instead.
   const peopleLine =
-    channel && isSharedRow(channel)
+    channel && isCouncilRow(channel)
       ? BETWEEN_WORDS.headerLine(
           channel.job,
           channel.officers,

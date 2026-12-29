@@ -6,8 +6,8 @@ import {
   useChannelMemberGroups,
   useMemberDisplayNames,
 } from "@repo/hooks";
-import type { SharedChannel } from "@repo/hooks/shared-conversations";
-import { useHasPage } from "@repo/hooks/use-has-page";
+import type { CouncilChannel } from "@repo/hooks/shared-conversations";
+import { usePageOf } from "@repo/hooks/use-page-of";
 import { useSharedMemberGroups } from "@repo/hooks/shared-people-groups";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { awayWordOf } from "@repo/hooks/presence-status";
@@ -115,7 +115,7 @@ export function SharedMembersPane({
   onOpenMember,
   openId = null,
 }: {
-  channel: SharedChannel;
+  channel: CouncilChannel;
 } & Omit<Parameters<typeof MembersPane>[0], "channelId" | "title">) {
   const [query, setQuery] = useState("");
   const { people, count, groups, searchable } = useSharedMemberGroups(
@@ -123,7 +123,7 @@ export function SharedMembersPane({
     query,
   );
   const { avatarTintFor } = useMemberDisplayNames();
-  const hasPage = useHasPage();
+  const pageOf = usePageOf();
   return (
     <MembersFrame
       title={SIDE_PANE_WORDS.members}
@@ -152,7 +152,7 @@ export function SharedMembersPane({
               />
             ),
             line: row.line,
-            opens: hasPage(row.user_id),
+            opens: pageOf(row.user_id)?.kind === "member",
           }))}
           onOpen={onOpenMember}
           openId={openId}

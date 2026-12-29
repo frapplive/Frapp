@@ -35,11 +35,12 @@ import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { useKeptView } from "@repo/hooks/kept-view";
-import { isSharedRow, useAllChannels } from "@repo/hooks/shared-conversations";
+import { useAllChannels } from "@repo/hooks/shared-conversations";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   CONVERSATION_MENU_WORDS,
+  isBetweenChapters,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
@@ -473,7 +474,7 @@ export type ConversationState =
 function channelNamed(all: readonly ChatChannel[], named: string) {
   return (
     all.find((entry) => entry.id === named) ??
-    all.find((entry) => entry.name === named && !isSharedRow(entry))
+    all.find((entry) => entry.name === named && !isBetweenChapters(entry))
   );
 }
 

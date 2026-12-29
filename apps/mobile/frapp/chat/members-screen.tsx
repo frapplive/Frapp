@@ -4,15 +4,15 @@ import {
   channelMemberTitle,
   ConversationPeopleProvider,
   conversationTitle,
-  isSharedRow,
-  type SharedChannel,
+  isCouncilRow,
+  type CouncilChannel,
   useChannelMemberGroups,
   useMemberDisplayNames,
   useViewerUserId,
   type ChannelMemberRow,
 } from "@repo/hooks";
 import { awayWordFor } from "@repo/hooks/presence-status";
-import { useHasPage } from "@repo/hooks/use-has-page";
+import { usePageOf } from "@repo/hooks/use-page-of";
 import { useSharedMemberGroups } from "@repo/hooks/shared-people-groups";
 import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
@@ -50,7 +50,7 @@ import { type ScreenChannel, useScreenChannel } from "./screen-channel";
  */
 export function MembersScreen({ channelId }: { channelId: string }) {
   const { channel } = useScreenChannel(channelId);
-  return channel && isSharedRow(channel) ? (
+  return channel && isCouncilRow(channel) ? (
     <ConversationPeopleProvider channel={channel}>
       <SharedMembers channel={channel} />
     </ConversationPeopleProvider>
@@ -135,14 +135,14 @@ function ChannelReaders({
  * chapters' (`sharedPeopleGroups`), each with their chapter's mark on their
  * face. Only someone from the viewer's own chapter has a page to open.
  */
-function SharedMembers({ channel }: { channel: SharedChannel }) {
+function SharedMembers({ channel }: { channel: CouncilChannel }) {
   const [query, setQuery] = useState("");
   const { people, count, groups, searchable } = useSharedMemberGroups(
     channel,
     query,
   );
   const { avatarTintFor } = useMemberDisplayNames();
-  const hasPage = useHasPage();
+  const pageOf = usePageOf();
   const openMember = useOpenMember(useViewerUserId());
   return (
     <MembersFrame
@@ -188,7 +188,11 @@ function SharedMembers({ channel }: { channel: SharedChannel }) {
                   }
                   title={name}
                   meta={line ?? undefined}
-                  onOpen={hasPage(id) ? () => openMember(id) : undefined}
+                  onOpen={
+                    pageOf(id)?.kind === "member"
+                      ? () => openMember(id)
+                      : undefined
+                  }
                 />
               ),
             )}

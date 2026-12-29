@@ -7,7 +7,7 @@ import {
   type ReactorTab,
 } from "@repo/chat-core/reactors";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useHasPage } from "@repo/hooks/use-has-page";
+import { usePageOf } from "@repo/hooks/use-page-of";
 import { REACTORS_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, text } from "@repo/theme/phone";
@@ -57,7 +57,7 @@ function ReactorsSheet({
   faceOf: (userId: string) => PersonFace;
   /** Opens a person's page. */
   onOpen?: (userId: string) => void;
-  /** Whether they have one (`useHasPage`). */
+  /** Whether they have one (`usePageOf`). */
   hasPage: (userId: string) => boolean;
 }) {
   const tab = tabs.find((each) => each.key === tabKey) ?? tabs[0] ?? null;
@@ -199,7 +199,7 @@ export function useReactorsSheet({
   );
   const openMember = useOpenMember(viewerId);
   // Read here: the sheet is drawn over the app, outside the conversation.
-  const hasPage = useHasPage();
+  const pageOf = usePageOf();
   const close = useCallback(() => setTarget(null), []);
   const selectTab = useCallback(
     (tab: string) => setTarget((prev) => (prev ? { ...prev, tab } : prev)),
@@ -231,7 +231,7 @@ export function useReactorsSheet({
       viewerId={viewerId}
       faceOf={faceOf}
       onOpen={openMember}
-      hasPage={hasPage}
+      hasPage={(userId) => pageOf(userId)?.kind === "member"}
     />
   );
   return { open, sheet };

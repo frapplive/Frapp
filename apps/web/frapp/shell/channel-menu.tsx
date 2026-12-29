@@ -68,6 +68,8 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
       return "verified";
     case "hide":
       return "hide";
+    case "report":
+      return "report";
     case "leave":
       return "leave";
     case "delete":

@@ -984,6 +984,7 @@ import {
   eventPath,
   createPath,
   membersPath,
+  personPath,
   TABS,
 } from "@/frapp/shell/places";
 import {
@@ -5978,7 +5979,7 @@ describe("a channel on the phone", () => {
       );
     });
 
-    it("names someone from another chapter, with their chapter and job, and opens nothing", async () => {
+    it("names someone from another chapter, with their chapter and job, and opens no member's page", async () => {
       await drawBetween();
       const lines = screenText(tree!).split("\n");
       expect(lines).toEqual(
@@ -5989,7 +5990,10 @@ describe("a channel on the phone", () => {
           (node.type as unknown) === "Text" &&
           node.props.children === "Kai Brooks",
       );
-      expect(name.props.onPress).toBeUndefined();
+      const { push } = expoRouter.useRouter();
+      vi.mocked(push).mockClear();
+      await act(async () => name.props.onPress());
+      expect(push).not.toHaveBeenCalledWith(personPath("kai", "u2"));
     });
 
     it("lists who reacted, and opens nobody from another chapter", async () => {

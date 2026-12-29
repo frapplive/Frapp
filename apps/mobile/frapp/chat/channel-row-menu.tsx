@@ -56,6 +56,8 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
       return "photos";
     case "people":
       return "people";
+    case "report":
+      return "report";
     case "leave":
       return "leave";
     case "hide":
