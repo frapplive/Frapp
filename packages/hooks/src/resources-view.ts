@@ -128,7 +128,7 @@ export const RESOURCES_WORDS = {
   noSuchFile: "This file isn't here, or you can't see it",
   loadingFile: "Loading the file",
   cantShowFile: "The file didn't load",
-  fileDidntArrive: "Check your connection and try again, or download the file",
+  fileDidntArrive: "Check your connection and try again",
   /** The phone's viewer, for a PDF too large to draw there (#7300). */
   tooLargeToPreview:
     "This file is too large to preview here. Save or share it to open it.",

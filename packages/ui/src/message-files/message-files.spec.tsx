@@ -40,6 +40,9 @@ it("records each press by what it does, never by the file's name", () => {
   const gif = {
     edges: { width: 2, height: 1 },
     title: name,
+    still: true,
+    playing: false,
+    onToggle: vi.fn(),
     children: picture,
   };
   const onWeb = [
@@ -56,7 +59,7 @@ it("records each press by what it does, never by the file's name", () => {
       onOpen: vi.fn(),
       children: picture,
     }).findByType("button"),
-    draw(webParts.MessageGif, { ...gif, still: true }).findByType("button"),
+    draw(webParts.MessageGif, gif).findByType("button"),
   ];
   expect(onWeb.map(pressedAs)).toEqual([
     "Open file",
@@ -74,7 +77,7 @@ it("records each press by what it does, never by the file's name", () => {
       onOpen: vi.fn(),
       children: picture,
     }),
-    draw(MessageGif, { ...gif, still: true }),
+    draw(MessageGif, gif),
   ].map((drawn) => pressedAs(drawn.findByType(Pressable)));
   expect(onPhone).toEqual([
     "Open file",
