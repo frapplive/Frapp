@@ -60,18 +60,18 @@ function relativeImportClosure(entry, seen = new Set()) {
 }
 
 describe("FRONTEND_BUILD_PATHS", () => {
-  // The apps' `build` and `prebuild` run root scripts (`node ../../scripts/…`);
-  // a script they reach that isn't matched would change the bundle without
-  // ever uploading it.
-  it("matches every root script web and landing build with, and what those import", () => {
+  // The apps' `build` and `prebuild` run root scripts (`node ../../scripts/…`)
+  // and their own, which import root ones; a script they reach that isn't
+  // matched would change the bundle without ever uploading it.
+  it("matches every script web and landing build with, and what those import", () => {
     const entries = new Set();
     for (const app of ["web", "landing"]) {
       const { scripts } = JSON.parse(readFileSync(join(REPO_ROOT, "apps", app, "package.json"), "utf8"));
       for (const name of ["prebuild", "build"]) {
-        for (const [, rel] of String(scripts?.[name] ?? "").matchAll(/\.\.\/\.\.\/(scripts\/\S+\.mjs)/g)) entries.add(rel);
+        for (const [, rel] of String(scripts?.[name] ?? "").matchAll(/node (\S+\.mjs)/g)) entries.add(join("apps", app, rel));
       }
     }
-    assert.ok(entries.size >= 2, `expected the apps' build scripts, found ${[...entries]}`);
+    assert.ok(entries.has("scripts/next-build.mjs") && entries.has("apps/web/scripts/copy-pdfjs-assets.mjs"), `expected the apps' build scripts, found ${[...entries]}`);
     const reached = new Set();
     for (const entry of entries) relativeImportClosure(entry, reached);
     for (const path of reached) assert.match(path, FRONTEND_BUILD_PATHS, `${path} is part of the web/landing build`);

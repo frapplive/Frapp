@@ -22,7 +22,7 @@ export const API_IMAGE_PATHS =
  * apps' build scripts and fails when a file they import is not matched here.
  */
 export const FRONTEND_BUILD_PATHS =
-  /^(apps\/(web|landing)\/|packages\/|package\.json$|package-lock\.json$|turbo\.json$|scripts\/(next-build|sync-brand-assets)\.mjs$|scripts\/lib\/brand-pixels\.mjs$|scripts\/ci\/deploy-vercel\.mjs$|scripts\/ci\/lib\/vercel-(cli|build-env)\.mjs$|\.github\/workflows\/_deploy\.yml$)/;
+  /^(apps\/(web|landing)\/|packages\/|package\.json$|package-lock\.json$|turbo\.json$|scripts\/(next-build|sync-brand-assets)\.mjs$|scripts\/lib\/(brand-pixels\.mjs|pdfjs-worker\.cjs)$|scripts\/ci\/deploy-vercel\.mjs$|scripts\/ci\/lib\/vercel-(cli|build-env)\.mjs$|\.github\/workflows\/_deploy\.yml$)/;
 
 /**
  * Both sides of a rename, as literal paths. `--no-renames` lists a file moved

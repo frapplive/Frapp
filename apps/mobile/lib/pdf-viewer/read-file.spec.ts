@@ -1,8 +1,8 @@
 import { onlineManager } from "@tanstack/react-query";
+import { FIRST_BYTES } from "@repo/hooks/file-pieces";
 import { File } from "expo-file-system";
 import { describe, expect, it, vi } from "vitest";
 import {
-  FIRST_BYTES,
   MAX_VIEWER_BYTES,
   type PdfPiecesOptions,
   pdfPieces,

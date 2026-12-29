@@ -1,6 +1,7 @@
 "use client";
 
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
+import { useLinkRecord } from "@repo/hooks/file-opened";
 import { useHeldLink } from "@repo/hooks/held-link";
 import { CONTROL_WORDS, PHOTOS_COPY } from "@repo/validation";
 import { IconButton, IconLink } from "@repo/ui/web/icon-button";
@@ -69,6 +70,7 @@ function OpenFile({
   // retry would hold on to the link that just failed.
   const now = query.data?.find(({ id }) => id === file.id) ?? file;
   const { url, attempt, retry } = useHeldLink(query, now.download_url);
+  useLinkRecord(url ? "here" : "coming", { from: "chat", type: "pdf" });
   if (!url) return <FileSkeleton fillsWindow />;
   return (
     <PdfFile
@@ -76,6 +78,11 @@ function OpenFile({
       url={url}
       title={file.filename}
       onRetry={retry}
+      freshUrl={async () => {
+        const { data } = await query.refetch();
+        return data?.find(({ id }) => id === file.id)?.download_url ?? null;
+      }}
+      from="chat"
       fillsWindow
     />
   );

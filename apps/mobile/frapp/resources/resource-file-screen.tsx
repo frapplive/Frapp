@@ -32,7 +32,7 @@ import { Symbol } from "@repo/ui/phone/symbol";
 import { FILE_NAME_LINES, FileFrame } from "./file-frame";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
-import { type FileFrom, useLinkRecord } from "./opening-record";
+import { type FileFrom, useLinkRecord } from "@repo/hooks/file-opened";
 import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
 import { useResourceMenu } from "./resource-menu";
 

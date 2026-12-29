@@ -17,7 +17,9 @@ import {
   MESSAGE_WORDS,
   PHOTOS_COPY,
 } from "@repo/validation";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { MessageAttachments } from "./message-files";
+import { FileDidntArrive } from "../ui/pdf-pieces";
 import { fileAt } from "./photo-viewer";
 
 /**
@@ -33,16 +35,27 @@ const attachments = vi.hoisted(() => ({
   isError: false,
 }));
 const pdf = vi.hoisted(() => ({
-  loadPdf: vi.fn(async () => ({ numPages: 2 })),
-  readPageSizes: vi.fn(async () => [
-    { width: 612, height: 792 },
-    { width: 612, height: 792 },
-  ]),
+  openPdf: vi.fn<(url: string, options: object) => Promise<object>>(
+    async () => ({
+      doc: { numPages: 2 },
+      sizes: [
+        { width: 612, height: 792 },
+        { width: 612, height: 792 },
+      ],
+      rest: null,
+    }),
+  ),
   drawPdfPage: () => ({ done: Promise.resolve(), cancel: () => undefined }),
   destroyPdf: async () => undefined,
   releaseCanvas: () => undefined,
 }));
 vi.mock("../ui/pdf", () => pdf);
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/observability/identified-posthog")
+  >()),
+  captureUiEvent: vi.fn(),
+}));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -378,8 +391,7 @@ describe("MessageFiles' photo viewer", () => {
   });
 
   it("opens a PDF over the window to read, with Download and Close", async () => {
-    const fetched = vi.fn(async () => new Response(new ArrayBuffer(8)));
-    vi.stubGlobal("fetch", fetched);
+    pdf.openPdf.mockClear();
     // A wide window, so Fit would fill it if nothing held the page's own size.
     vi.stubGlobal(
       "ResizeObserver",
@@ -410,7 +422,7 @@ describe("MessageFiles' photo viewer", () => {
       expect(document.activeElement!.contains(first)).toBe(true);
       // A letter page at its own size, 612 points across.
       expect(first.style.width).toBe("816px");
-      expect(fetched).toHaveBeenCalledWith(
+      expect(pdf.openPdf).toHaveBeenCalledWith(
         "https://signed.test/f1?token=abc",
         expect.anything(),
       );
@@ -447,13 +459,70 @@ describe("MessageFiles' photo viewer", () => {
     }
   });
 
-  it("says a PDF didn't load, and tries again from a fresh link", async () => {
-    const fetched = vi.fn(async (url: string) =>
-      url.includes("fresh")
-        ? new Response(new ArrayBuffer(8))
-        : new Response("", { status: 400 }),
+  it("shows a large PDF before all of it is here, each page at its own size, and records it", async () => {
+    vi.mocked(captureUiEvent).mockClear();
+    // A receipt first, then a letter page: known only once the rest is here.
+    const receipt = { width: 298, height: 420 };
+    let bring!: (all: object) => void;
+    const doc = { numPages: 2 };
+    pdf.openPdf.mockResolvedValueOnce({
+      doc,
+      sizes: [receipt, receipt],
+      rest: () => new Promise((done) => (bring = done)),
+    });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
     );
-    vi.stubGlobal("fetch", fetched);
+    const width = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(1400);
+    try {
+      const user = userEvent.setup();
+      const dues = {
+        ...photo("f1", "dues.pdf"),
+        content_type: "application/pdf",
+      };
+      attachments.data = [dues];
+      renderFiles();
+      await user.click(screen.getByRole("button", { name: /dues\.pdf/ }));
+      const dialog = screen.getByRole("dialog", { name: "dues.pdf" });
+      await within(dialog).findByText("Page 1 of 2");
+      const pages = within(dialog).getAllByRole("img");
+      const first = pages[0]!.style.width;
+      await act(async () =>
+        bring({ doc, sizes: [receipt, { width: 612, height: 792 }] }),
+      );
+      expect(pages[1]!.style.width).toBe("816px");
+      expect(pages[0]!.style.width).toBe(first);
+
+      expect(
+        vi
+          .mocked(captureUiEvent)
+          .mock.calls.filter(([event]) => event === "file-opened"),
+      ).toEqual([
+        [
+          "file-opened",
+          expect.objectContaining({ outcome: "shown", from: "chat" }),
+        ],
+      ]);
+      attachments.next = [{ ...dues, download_url: "https://signed.test/new" }];
+      const { freshUrl } = pdf.openPdf.mock.lastCall![1] as {
+        freshUrl: () => Promise<string | null>;
+      };
+      expect(await freshUrl()).toBe("https://signed.test/new");
+    } finally {
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("says a PDF didn't load, and tries again from a fresh link", async () => {
+    pdf.openPdf.mockClear();
+    pdf.openPdf.mockRejectedValueOnce(new FileDidntArrive());
     try {
       const user = userEvent.setup();
       const dues = {
@@ -473,7 +542,7 @@ describe("MessageFiles' photo viewer", () => {
         within(dialog).getByRole("button", { name: "Try again" }),
       );
       await within(dialog).findByText("Page 1 of 2");
-      expect(fetched.mock.calls.map(([url]) => url)).toEqual([
+      expect(pdf.openPdf.mock.calls.map(([url]) => url)).toEqual([
         "https://signed.test/f1?token=abc",
         "https://signed.test/f1?token=fresh",
       ]);

@@ -8,7 +8,7 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
 }));
 
 import { captureUiEvent } from "@repo/observability/identified-posthog";
-import { recordOpening } from "./opening-record";
+import { recordOpening } from "./file-opened";
 
 /** How opening a file went (`file-opened`, #9236). */
 describe("the record of a file's opening", () => {
