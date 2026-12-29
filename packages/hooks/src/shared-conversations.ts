@@ -77,10 +77,16 @@ function useSharedBeside(
   });
 }
 
-/** The caller's conversations between chapters, by council. */
+/**
+ * The caller's conversations between chapters, by council. It only watches for
+ * the chapter's channels, which whoever draws them asks for: a page that holds
+ * them back behind its first read isn't made to ask early by this one.
+ */
 export function useSharedConversations(options?: { enabled?: boolean }) {
-  const enabled = options?.enabled ?? true;
-  return useSharedBeside(useChannels({ enabled }), enabled);
+  return useSharedBeside(
+    useChannels({ enabled: false }),
+    options?.enabled ?? true,
+  );
 }
 
 /** A conversation between chapters as a row beside the chapter's own. */

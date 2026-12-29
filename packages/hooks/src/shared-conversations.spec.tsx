@@ -23,7 +23,7 @@ import {
 } from "./shared-conversations";
 import type { SharedConversations } from "./shared-conversations-cache";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
-import { CHANNEL_LIST_KEY } from "./use-chat";
+import { CHANNEL_LIST_KEY, useChannels } from "./use-chat";
 import { useChatTabCounts } from "./tab-counts";
 
 const PRESIDENTS = sharedConversationFixture("s-presidents", {
@@ -122,6 +122,21 @@ describe("the reads for every conversation", () => {
     );
   });
 
+  it("waits for whoever draws the chapter's channels to ask for them", async () => {
+    const { wrapper, server } = setup(sharedListFixture([PRESIDENTS]));
+    const drawn = renderHook(() => useAllUnread(), { wrapper });
+    await waitFor(() => expect(drawn.result.current.isPending).toBe(false));
+    expect(server.reads).toEqual(["/v1/channels/unread"]);
+
+    renderHook(() => useChannels(), { wrapper });
+    await waitFor(() =>
+      expect(idsOf(drawn.result.current.data)).toEqual([
+        "general",
+        "s-presidents",
+      ]),
+    );
+  });
+
   it("leaves the chapter's counts and previews as they are when it fails", async () => {
     const { wrapper } = setup("down");
     const { result } = renderHook(
@@ -175,9 +190,11 @@ describe("the reads for every conversation", () => {
         PRESIDENTS,
       ]),
     );
-    const { result } = renderHook(() => useAllLatest(), { wrapper });
-    await waitFor(() => expect(result.current.data).toHaveLength(2));
-    expect(result.current.data?.[1]).toMatchObject({
+    const { result } = renderHook(() => [useAllLatest(), useAllChannels()], {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current[0]?.data).toHaveLength(2));
+    expect(result.current[0]?.data?.[1]).toMatchObject({
       channel_id: "s1",
       author_name: "Kai Brooks",
     });
@@ -359,7 +376,9 @@ describe("who reads every conversation at once", () => {
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) return sources(path);
-      return /\.tsx?$/.test(name) && !/\.spec\.tsx?$/.test(name) ? [path] : [];
+      return /\.tsx?$/.test(name) && !/(\.spec|-fixtures)\.tsx?$/.test(name)
+        ? [path]
+        : [];
     });
 
   it("is only what is named here", () => {

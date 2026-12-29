@@ -72,3 +72,25 @@ export function sharedPersonFixture(
     ...over,
   };
 }
+
+type ChatReads = Record<
+  | "useChannels"
+  | "useChannelUnreadCounts"
+  | "useChannelLatestMessages"
+  | "useChannelNotificationPreferences",
+  unknown
+>;
+
+/**
+ * `./shared-conversations` for a member with nothing between chapters, over
+ * the reads of `./use-chat` a spec put in place of the real ones.
+ */
+export function nothingShared(chat: ChatReads) {
+  return {
+    useSharedConversations: () => ({ data: undefined }),
+    useAllChannels: chat.useChannels,
+    useAllUnread: chat.useChannelUnreadCounts,
+    useAllLatest: chat.useChannelLatestMessages,
+    useAllLevels: chat.useChannelNotificationPreferences,
+  };
+}
