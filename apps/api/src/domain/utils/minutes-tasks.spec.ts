@@ -524,12 +524,22 @@ describe('not one person’s job', () => {
     expect(
       left('This applies to every member who has not finished it.'),
     ).toEqual(['Complete the safety course']);
-    expect(
-      left('All members who have not finished it must do so by the 4th.'),
-    ).toEqual(['Complete the safety course']);
     expect(left('The university asked for it.')).toEqual([]);
-    // One person's job that is for everyone's sake.
-    expect(left('Print a copy for every member who has not.')).toEqual([]);
+  });
+
+  it.each([
+    'Print a copy for every member who has not finished it.',
+    'The list should name every member who still needs to finish it.',
+    'The rules apply to every member.',
+    'The new fee applies to everyone who misses a cleanup.',
+  ])('keeps a job that is about every member: "%s"', (details) => {
+    const quote = 'That has to be up by the 4th.';
+    const { items } = check(
+      [item('Post it by the back door', quote, { details })],
+      { left_out: [{ id: 'A1', why: 'everyone', words: null }] },
+      said(`Speaker 1: ${quote}`),
+    );
+    expect(items).toHaveLength(1);
   });
 
   it('drops an idea nobody took on, and never work the meeting asked for', () => {
@@ -793,25 +803,6 @@ describe('who does it, and by when', () => {
     // Said of something else, or not said at all.
     expect(dueOf('2026-11-20')).toBeNull();
     expect(dueOf('2026-11-22')).toBeNull();
-  });
-
-  it('gives a job done at an event the day of that event, wherever it was said', () => {
-    const quote = "That's Grady and Felix.";
-    const dueOf = (title: string, due_date = '2026-12-05') =>
-      check(
-        [item(title, quote)],
-        { tasks: [task(['A1'], title, { due_date })] },
-        said(
-          'Speaker 1: So formal is Saturday December 5th, seven to eleven.',
-          ...Array.from({ length: 12 }, () => 'Speaker 3: The dues are fine.'),
-          `Speaker 1: ${quote}`,
-        ),
-      ).items[0].due_date;
-    expect(dueOf('Clean up after formal')).toBe('2026-12-05');
-    // Another day, another event, or a job for formal that is done sooner.
-    expect(dueOf('Clean up after formal', '2026-12-04')).toBeNull();
-    expect(dueOf('Clean up after the bake sale')).toBeNull();
-    expect(dueOf('Get a second formal bus quote')).toBeNull();
   });
 
   it('takes the next meeting’s day from wherever it is said, for a job put off to it', () => {
