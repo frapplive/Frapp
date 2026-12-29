@@ -158,6 +158,7 @@ import {
 } from "./local-photos";
 import {
   askChatHint,
+  type SentChatMessage,
   useFrappClient,
   chatRecordKindForCard,
   withChatRecordRefresh,
@@ -596,6 +597,14 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         (id) => !isSharedChannel(queryClient, id),
       ),
     [apiClient, supabase, queryClient],
+  );
+  const askHint = useCallback(
+    (sentIn: string, sent: SentChatMessage) => {
+      // Frapp Intelligence reads nothing said between chapters.
+      if (isSharedChannel(queryClient, sentIn)) return;
+      void askChatHint(apiClient, sent);
+    },
+    [apiClient, queryClient],
   );
   const pager = useMemo(
     () => createHistoryPager(queryClient, fetchPage),
@@ -1128,7 +1137,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           onQueued: options.onQueued,
         });
         // A send confirmed live may have a hint for its sender (#6299).
-        if (result.sent) void askChatHint(apiClient, result.sent);
+        if (result.sent) askHint(channelId, result.sent);
         return true;
       }
       // Snapshotted before the await, and cleared by identity afterwards: a
@@ -1219,7 +1228,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
               : undefined,
         });
         // A send confirmed live may have a hint for its sender (#6299).
-        if (result.sent) void askChatHint(apiClient, result.sent);
+        if (result.sent) askHint(channelId, result.sent);
         // Only when the composer is still empty. A member who started the
         // next message while this POST was out has text on screen and a
         // debounced save writing it; clearing here would delete that save, so
@@ -1274,7 +1283,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     },
     [
       alreadySent,
-      apiClient,
+      askHint,
       putBackPhotos,
       photos,
       cancelDraftTimer,

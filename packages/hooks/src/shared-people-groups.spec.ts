@@ -33,10 +33,21 @@ const drawn = (...args: Parameters<typeof sharedPeopleGroups>) =>
   ]);
 
 describe("sharedPeopleGroups", () => {
-  it("lists who is here now, the council first, by name", () => {
+  it("lists who is here now, the council first, then by chapter", () => {
     expect(drawn(data, "President")).toEqual([
       ["Council", "Cal: VP Judicial"],
       ["Presidents", "amy: Alpha Test", "Zed: Beta Test"],
+    ]);
+  });
+
+  it("sorts the chapters' officers by chapter, then name", () => {
+    const people = [
+      sharedPersonFixture("u-abe", { name: "Abe", chapter_id: "chapter-2" }),
+      sharedPersonFixture("u-zoe", { name: "Zoe" }),
+      sharedPersonFixture("u-ben", { name: "Ben" }),
+    ];
+    expect(drawn({ ...data, people }, "President")).toEqual([
+      ["Presidents", "Ben: Alpha Test", "Zoe: Alpha Test", "Abe: Beta Test"],
     ]);
   });
 

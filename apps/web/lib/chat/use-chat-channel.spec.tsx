@@ -23,7 +23,14 @@ import {
   type ChannelCache,
 } from "@repo/chat-core/types";
 import { QueryProvider } from "@/lib/providers/query-provider";
-import { CHAT_SINCE_NOT_FOUND_CODE } from "@repo/validation";
+import {
+  sharedConversationFixture,
+  sharedListFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
+import {
+  CHAT_SINCE_NOT_FOUND_CODE,
+  SHARED_CONVERSATIONS_KEY,
+} from "@repo/validation";
 import { OLDER_PAGE_LIMIT } from "@repo/chat-core/history";
 import { useChatChannel } from "./use-chat-channel";
 
@@ -1112,6 +1119,24 @@ describe("useChatChannel — a confirmed send asks for a hint (#6299)", () => {
         body: { message_id: "server-1" },
       }),
     );
+  });
+
+  it("asks about nothing said between chapters", async () => {
+    const { result } = await mountChannel();
+    act(() => {
+      client!.setQueryData(
+        SHARED_CONVERSATIONS_KEY,
+        sharedListFixture([sharedConversationFixture(CHANNEL_ID)]),
+      );
+    });
+
+    await act(async () => {
+      await result.current.send("Cabinet tomorrow at 9pm");
+    });
+
+    expect(mocks.POST.mock.calls.map(([path]) => path)).toEqual([
+      "/v1/channels/{id}/messages",
+    ]);
   });
 
   it("goes by the id its sender looks for it by, words, a GIF, or a GIF that waited", async () => {

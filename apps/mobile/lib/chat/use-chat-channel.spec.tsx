@@ -34,7 +34,15 @@ import {
   resetChatHintsForTest,
   taskKeys,
 } from "@repo/hooks";
-import { NO_DRAFT_PICKS, type DraftPicks } from "@repo/validation";
+import {
+  sharedConversationFixture,
+  sharedListFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
+import {
+  NO_DRAFT_PICKS,
+  SHARED_CONVERSATIONS_KEY,
+  type DraftPicks,
+} from "@repo/validation";
 import { SIGNED_OUT_POST_COPY } from "@repo/chat-core/dispatch";
 import {
   emptyCache,
@@ -562,6 +570,31 @@ describe("a confirmed send asks for a hint (#6299)", () => {
         body: { message_id: "server-1" },
       }),
     );
+  });
+
+  it("asks about nothing said between chapters", async () => {
+    mocks.sendMessage.mockImplementation(async () => ({
+      sent: { id: "server-1", content: "Cabinet tomorrow at 9pm" },
+    }));
+    const POST = vi.fn(async () => ({ data: { status: "none" } }));
+    const { result, queryClient } = renderChannel({
+      ...createClient(),
+      POST,
+    } as never);
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    queryClient.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([sharedConversationFixture(CHANNEL)]),
+    );
+
+    for (const options of [undefined, { keepDraft: true }]) {
+      await act(async () => {
+        await result.current.send("Cabinet tomorrow at 9pm", options);
+      });
+    }
+
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
+    expect(POST).not.toHaveBeenCalled();
   });
 
   it("asks nothing for a send that was only queued", async () => {
