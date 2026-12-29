@@ -20,6 +20,9 @@ import {
  * route that names a channel or a message is listed here as serving one or
  * refusing one, and is called both ways: from the council and from a chapter
  * with a place in it, by someone who holds every permission in both.
+ *
+ * A conversation between two people belongs to no chapter at all, so a route
+ * that finds a channel by its tenant must miss it from both of theirs.
  */
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
@@ -32,6 +35,13 @@ const JOB_MESSAGE = '77777777-7777-4777-8777-777777777777';
 const PLAIN_MESSAGE = '88888888-8888-4888-8888-888888888888';
 const CHAPTER_CHANNEL = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const CHAPTER_MESSAGE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+/** A second chapter the caller is in, with a channel of its own. */
+const SECOND = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const SECOND_CHANNEL = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const SECOND_MESSAGE = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+/** A conversation between two people at two chapters. */
+const DIRECT = '12121212-1212-4212-8212-121212121212';
+const DIRECT_MESSAGE = '34343434-3434-4434-8434-343434343434';
 const SOME_ID = '99999999-9999-4999-8999-999999999999';
 
 /** What a request names: a channel, a message in it, and that chapter's member. */
@@ -205,7 +215,7 @@ function seed(): SeededTables {
     role_ids: [`all-${chapter}`],
     custom_role_ids: [],
   });
-  const channel = (id: string, type: string, chapter: string) => ({
+  const channel = (id: string, type: string, chapter: string | null) => ({
     id,
     chapter_id: chapter,
     name: 'presidents',
@@ -258,23 +268,33 @@ function seed(): SeededTables {
       member(ME, COUNCIL),
       member(OTHER, COUNCIL),
       member(OTHER, CHAPTER),
+      member(ME, SECOND),
+      member(OTHER, SECOND),
     ],
-    roles: [CHAPTER, COUNCIL].map((chapter) => ({
+    roles: [CHAPTER, COUNCIL, SECOND].map((chapter) => ({
       id: `all-${chapter}`,
       chapter_id: chapter,
       name: 'President',
       permissions: ['*'],
     })),
-    chapters: [tenant(CHAPTER, 'chapter'), tenant(COUNCIL, 'council')],
+    chapters: [
+      tenant(CHAPTER, 'chapter'),
+      tenant(COUNCIL, 'council'),
+      tenant(SECOND, 'chapter'),
+    ],
     chat_channels: [
       channel(JOB, 'COUNCIL_JOB', COUNCIL),
       channel(PLAIN, 'PUBLIC', COUNCIL),
       channel(CHAPTER_CHANNEL, 'PUBLIC', CHAPTER),
+      channel(SECOND_CHANNEL, 'PUBLIC', SECOND),
+      channel(DIRECT, 'SHARED_DM', null),
     ],
     chat_messages: [
       message(JOB_MESSAGE, JOB),
       message(PLAIN_MESSAGE, PLAIN),
       message(CHAPTER_MESSAGE, CHAPTER_CHANNEL),
+      message(SECOND_MESSAGE, SECOND_CHANNEL),
+      message(DIRECT_MESSAGE, DIRECT),
     ],
   };
 }
@@ -285,9 +305,12 @@ const NOT_FOUND = /^(Channel|Message) not found$/;
 describe('channels between chapters (e2e)', () => {
   let app: INestApplication;
   let tables: SeededTables;
+  /** Whether the caller has their place in what lies between chapters. */
+  let seated: boolean;
 
   async function boot() {
     tables = seed();
+    seated = true;
     const module: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -301,13 +324,19 @@ describe('channels between chapters (e2e)', () => {
             // The caller has a place in it from both sides.
             chat_shared_seats: ({ p_channel_ids: ids, p_chapter_id }) =>
               (tables.chat_channels ?? [])
-                .filter(({ id }) => id === JOB)
+                .filter(
+                  ({ id }) =>
+                    seated &&
+                    (id === DIRECT || (id === JOB && p_chapter_id !== SECOND)),
+                )
                 .filter(({ id }) => !ids || (ids as unknown[]).includes(id))
                 .map((channel) => ({
                   channel,
                   since: null,
-                  council: p_chapter_id === COUNCIL,
+                  council: channel.id === JOB ? p_chapter_id === COUNCIL : null,
                   stopped: false,
+                  closed: false,
+                  texts_left: null,
                 })),
             mark_channel_read: () => ({ receipt: {} }),
           },
@@ -330,11 +359,19 @@ describe('channels between chapters (e2e)', () => {
     message: JOB_MESSAGE,
     member: memberOf(chapter),
   });
+  const direct = (chapter: string): Ids => ({
+    channel: DIRECT,
+    message: DIRECT_MESSAGE,
+    member: memberOf(chapter),
+  });
+  const OWN: Record<string, Omit<Ids, 'member'>> = {
+    [CHAPTER]: { channel: CHAPTER_CHANNEL, message: CHAPTER_MESSAGE },
+    [COUNCIL]: { channel: PLAIN, message: PLAIN_MESSAGE },
+    [SECOND]: { channel: SECOND_CHANNEL, message: SECOND_MESSAGE },
+  };
   /** The same tenant's own channel, for a request that should get through. */
   const ordinary = (chapter: string): Ids => ({
-    ...(chapter === COUNCIL
-      ? { channel: PLAIN, message: PLAIN_MESSAGE }
-      : { channel: CHAPTER_CHANNEL, message: CHAPTER_MESSAGE }),
+    ...OWN[chapter],
     member: memberOf(chapter),
   });
 
@@ -357,6 +394,22 @@ describe('channels between chapters (e2e)', () => {
   const row = (table: string, id: string) =>
     tables[table].find((found) => found.id === id);
 
+  async function expectNotFound(route: Route, tenant: string, ids: Ids) {
+    const refused = await call(route, tenant, ids);
+    expect(refused.status).toBe(404);
+    // A message that isn't there names itself, never a channel, so neither
+    // does this one: that would say it exists.
+    expect(refused.body.message).toMatch(
+      /\/(messages|polls)\/\{message\}/.test(route[1]) &&
+        !route[1].includes('{channel}')
+        ? /^Message not found$/
+        : NOT_FOUND,
+    );
+    const untouched = seed();
+    expect(tables.chat_channels).toEqual(untouched.chat_channels);
+    expect(tables.chat_messages).toEqual(untouched.chat_messages);
+  }
+
   describe('are refused by', () => {
     beforeAll(boot);
     afterAll(() => app.close());
@@ -372,18 +425,7 @@ describe('channels between chapters (e2e)', () => {
         expect(control.status).not.toBe(401);
         expect(String(control.body.message)).not.toMatch(NOT_FOUND);
 
-        const refused = await call(route, tenant, between(tenant));
-        expect(refused.status).toBe(404);
-        // A message that isn't there names itself, never a channel, so neither
-        // does this one: that would say it exists.
-        expect(refused.body.message).toMatch(
-          /\/(messages|polls)\/\{message\}/.test(route[1])
-            ? /^Message not found$/
-            : NOT_FOUND,
-        );
-        const untouched = seed();
-        expect(tables.chat_channels).toEqual(untouched.chat_channels);
-        expect(tables.chat_messages).toEqual(untouched.chat_messages);
+        await expectNotFound(route, tenant, between(tenant));
       }
     });
   });
@@ -404,6 +446,70 @@ describe('channels between chapters (e2e)', () => {
           seed().chat_channels.find(({ id }) => id === JOB),
         );
       }
+    });
+  });
+
+  /** Leaving one is hiding it, which its two people can. */
+  const LEAVE = '/v1/channels/{channel}/leave';
+  /** A chat between two people has no threads to follow or read. */
+  const THREADS = '/v1/channels/{channel}/threads/';
+
+  describe('of two people are refused by', () => {
+    beforeAll(boot);
+    afterAll(() => app.close());
+
+    it.each(REFUSED.filter(([, path]) => path !== LEAVE))(
+      '%s %s',
+      async (...route) => {
+        for (const tenant of [CHAPTER, SECOND]) {
+          const control = await call(route, tenant, ordinary(tenant));
+          expect(control.status).not.toBe(401);
+          expect(String(control.body.message)).not.toMatch(NOT_FOUND);
+          await expectNotFound(route, tenant, direct(tenant));
+        }
+      },
+    );
+  });
+
+  describe('of two people are served from both sides by', () => {
+    beforeAll(boot);
+    afterAll(() => app.close());
+
+    it.each(SERVED)('%s %s', async (...route) => {
+      for (const tenant of [CHAPTER, SECOND]) {
+        const control = await call(route, tenant, ordinary(tenant));
+        const served = await call(route, tenant, direct(tenant));
+        expect(control.status).not.toBe(401);
+        expect(served.status).toBe(
+          route[0] !== 'get' && route[1].startsWith(THREADS)
+            ? 400
+            : control.status,
+        );
+        expect(row('chat_channels', DIRECT)).toEqual(
+          seed().chat_channels.find(({ id }) => id === DIRECT),
+        );
+      }
+    });
+  });
+
+  describe.each([
+    ['a chapter of one of them', CHAPTER],
+    ['a council', COUNCIL],
+  ])('of two people are not there for anyone else in %s, by', (_, tenant) => {
+    beforeAll(async () => {
+      await boot();
+      seated = false;
+    });
+    afterAll(() => app.close());
+
+    it.each([...SERVED, ...REFUSED])('%s %s', async (...route) => {
+      const refused = await call(route, tenant, direct(tenant));
+      // A route councils don't have answers before it looks for anything.
+      if (tenant === COUNCIL && refused.status === 403) {
+        expect(refused.body.code).toBe('chapter.context.invalid');
+        return;
+      }
+      await expectNotFound(route, tenant, direct(tenant));
     });
   });
 
