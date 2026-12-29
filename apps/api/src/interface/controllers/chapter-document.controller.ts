@@ -59,6 +59,7 @@ import {
   DocumentStarsDto,
   DocumentsAnyDto,
   ChapterDocumentDto,
+  OpenedDocumentDto,
   DocumentFolderDto,
   CreateDocumentTypeDto,
   RequestDocumentUploadUrlsDto,
@@ -578,12 +579,13 @@ export class ChapterDocumentController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get document with download URL' })
+  @ApiOkResponse({ type: OpenedDocumentDto })
   @FeatureEvent('document-viewed')
   async getOne(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  ): Promise<OpenedDocumentDto> {
     return this.chapterDocumentService.findById(id, chapterId, userId);
   }
 

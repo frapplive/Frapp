@@ -46,6 +46,7 @@ const state = vi.hoisted(() => ({
 
 const pdf = vi.hoisted(() => ({
   loadPdf: vi.fn(),
+  loadPdfJs: vi.fn(async () => ({})),
   readPageSizes: vi.fn(),
   drawPdfPage: vi.fn(),
   destroyPdf: vi.fn(async () => undefined),
@@ -322,6 +323,60 @@ describe("opening a file by its address", () => {
     ).toBeInTheDocument();
   });
 
+  describe("from a link, before the list is in", () => {
+    const linked = (over: Partial<ResourcesData>, file: object | null) => {
+      state.data = { ...data(), index: null, ...over };
+      state.documentQuery.data = file && {
+        ...file,
+        downloadUrl: "https://storage/inline",
+      };
+    };
+
+    it("names and draws the file from its own read, and Details waits", async () => {
+      linked({ loading: true }, BYLAWS);
+      open("d-bylaws");
+      const { rerender } = draw();
+      await screen.findByText(`Page 1 of ${PAGES}`);
+      const name = () =>
+        within(screen.getByRole("heading", { level: 1 })).getByRole("button", {
+          name: "Bylaws",
+        });
+      expect(name()).toBeDisabled();
+
+      state.data = data();
+      rerender(
+        <ShellWideProvider>
+          <ResourcesPage />
+        </ShellWideProvider>,
+      );
+      expect(name()).toBeEnabled();
+      // The list arriving never starts the file over.
+      expect(pdf.loadPdf).toHaveBeenCalledTimes(1);
+    });
+
+    it("draws the file though the list failed", async () => {
+      linked({ failed: true }, BYLAWS);
+      open("d-bylaws");
+      draw();
+      expect(await screen.findByText(`Page 1 of ${PAGES}`)).toBeInTheDocument();
+    });
+
+    it("never calls a file missing while the list is out", () => {
+      linked({ loading: true }, null);
+      open("d-gone");
+      draw();
+      expect(
+        screen.queryByText("This file isn't here, or you can't see it"),
+      ).toBeNull();
+    });
+  });
+
+  it("reads the file alone only while the list is out", () => {
+    open("d-sheet");
+    draw();
+    expect(state.queried.some(({ enabled }) => enabled)).toBe(false);
+  });
+
   it("opens a meeting's minutes at their meeting, which is no file", () => {
     open("d-minutes");
     draw();
@@ -331,6 +386,19 @@ describe("opening a file by its address", () => {
 });
 
 describe("a PDF", () => {
+  it("starts its reader before its link is in, and no other file does", () => {
+    state.documentQuery.data = undefined;
+    open("d-bylaws");
+    draw();
+    expect(pdf.loadPdfJs).toHaveBeenCalled();
+    expect(pdf.loadPdf).not.toHaveBeenCalled();
+    cleanup();
+    pdf.loadPdfJs.mockClear();
+    open("d-photo");
+    draw();
+    expect(pdf.loadPdfJs).not.toHaveBeenCalled();
+  });
+
   it("is fetched once, however it is zoomed, fitted or widened", async () => {
     open("d-bylaws");
     draw();

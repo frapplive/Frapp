@@ -209,6 +209,14 @@ describe('ChapterDocumentService', () => {
     };
 
     mockFolderRepo = {
+      // Every folder is an answer it may give (its contract).
+      findAmong: jest.fn(
+        (
+          chapterId: string,
+          _names: readonly string[],
+          _ids: readonly string[],
+        ) => mockFolderRepo.findByChapter(chapterId),
+      ),
       findByChapter: jest.fn().mockResolvedValue([]),
       findById: jest.fn(),
       findByName: jest.fn().mockResolvedValue(null),
