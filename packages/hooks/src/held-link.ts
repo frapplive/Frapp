@@ -9,7 +9,8 @@ import { useCallback, useState } from "react";
  * may be past its hour. `attempt` keys the file, so a retry starts it again
  * from the fresh link and not the one that failed. A retry whose read is held
  * for the connection goes on with the link at hand, so a press offline still
- * answers.
+ * answers. A link taken back lets go: the file has a new version, or its copy
+ * is being made again.
  */
 export function useHeldLink(
   read: {
@@ -28,6 +29,7 @@ export function useHeldLink(
   );
   const waiting = isFetching || (rereading && !isPaused);
   const fresh = waiting ? null : link;
+  if (held && link === null) setHeld(null);
   if (fresh && held?.attempt !== attempt) setHeld({ attempt, url: fresh });
   const retry = useCallback(() => {
     setRereading(true);

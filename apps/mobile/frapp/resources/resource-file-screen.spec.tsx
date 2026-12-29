@@ -480,7 +480,14 @@ describe("the phone's file viewer", () => {
     await draw("budget");
     expect(state.opened).toEqual([]);
     expect(screenText(tree!)).not.toContain("can't be previewed");
-    expect(named("Open in Google Drive")).toBeUndefined();
+    // The bar is the same before and after, so nothing moves under the thumb.
+    const bar = () =>
+      ["Open in Google Drive", "Save or share"].map(
+        (name) => named(name)?.props.accessibilityLabel,
+      );
+    const before = bar();
+    expect(before).toEqual(["Open in Google Drive", "Save or share"]);
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 4_000);
 
     state.preview = { state: "ready", url: "https://signed/copy" };
     await redraw("budget");
@@ -490,9 +497,24 @@ describe("the phone's file viewer", () => {
     await say({ type: "ready" });
     await say({ type: "pages", pages: 2 });
     expect(screenText(tree!)).toContain("Page 1 of 2");
-    expect(named("Save or share")).toBeDefined();
+    expect(bar()).toEqual(before);
     expect(openings()).toMatchObject([{ type: "xlsx", outcome: "shown" }]);
+    expect(openings()[0]!.ms).toBeGreaterThanOrEqual(4_000);
+    now.mockRestore();
     expect(state.documentOptions.at(-1)).toEqual({ enabled: false });
+  });
+
+  it("draws a new version of an open file, not the one it replaced", async () => {
+    state.preview = { state: "ready", url: "https://signed/copy" };
+    await draw("budget");
+    state.preview = { state: "converting", url: null };
+    await redraw("budget");
+    expect(state.opened[0]!.signal.aborted).toBe(true);
+    state.preview = { state: "ready", url: "https://signed/new-copy" };
+    await redraw("budget");
+    expect(state.opened.at(-1)).toMatchObject({
+      url: "https://signed/new-copy",
+    });
   });
 
   it("says an Office file didn't load when its copy couldn't be made, with Try again", async () => {

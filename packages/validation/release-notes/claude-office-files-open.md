@@ -1,1 +1,1 @@
-Word, Excel and PowerPoint files open in Frapp.
+Word, Excel and PowerPoint files open in Resources.

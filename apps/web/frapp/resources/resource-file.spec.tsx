@@ -945,8 +945,40 @@ describe("a Word, Excel or PowerPoint file", () => {
     open("d-sheet");
     draw();
     expect(screen.getByText("The file didn't load")).toBeInTheDocument();
+    // The file itself is still there to be had.
+    expect(
+      screen.getByRole("link", { name: "Open in Google Drive" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Download" }),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(`Page 1 of ${PAGES}`)).toBeInTheDocument();
+  });
+
+  it("records the wait for its copy as part of opening it, once", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+    state.preview = { state: "converting", url: null };
+    open("d-sheet");
+    const view = draw();
+    now.mockReturnValue(14_000);
+    state.preview = { state: "ready", url: "https://storage/copy" };
+    pdf.openPdf.mockRejectedValueOnce(new FileDidntArrive());
+    view.rerender(
+      <ShellWideProvider>
+        <ResourcesPage />
+      </ShellWideProvider>,
+    );
+    await screen.findByText("The file didn't load");
+    expect(recorded()).toEqual([
+      expect.objectContaining({ outcome: "failed", ms: 4_000 }),
+    ]);
+    // Try again waits for no copy, so it starts from the press.
+    now.mockReturnValue(20_000);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    expect(recorded().at(-1)).toMatchObject({ outcome: "shown", ms: 0 });
+    now.mockRestore();
   });
 });
 
@@ -1099,6 +1131,7 @@ describe("following the reader", () => {
       value: 900,
       configurable: true,
     });
+    Object.defineProperty(stage, "scrollHeight", { value: 40_000 });
     // The top third of a 900 view at 23,800 is 24,100: inside page 25.
     Object.defineProperty(stage, "scrollTop", {
       value: 23_800,

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 
 /** Where a file was opened from; `link` is any other link to it. */
@@ -90,12 +90,14 @@ export function recordOpening(
 /**
  * Records a file whose viewer never opened, because its link didn't come, it
  * has no copy to draw or the member left first. Once the link is `here`, the viewer's own record says
- * the rest.
+ * the rest. What it returns gives that record when the wait for this link
+ * began, once: a viewer started again over the same link waited for nothing.
  */
 export function useLinkRecord(
   link: "coming" | "failed" | "no-copy" | "here",
   { from, type }: { from: FileFrom; type?: string },
-): void {
+): () => number | undefined {
+  const askedAt = useRef<number | undefined>(undefined);
   const waiting = useRef<OpeningRecord | null>(null);
   const latest = useRef(type);
   useEffect(() => {
@@ -108,6 +110,7 @@ export function useLinkRecord(
     }
     // Each Try again is an opening of its own, as it is once the link is here.
     if (link === "coming" || !waiting.current) {
+      askedAt.current = Date.now();
       waiting.current = recordOpening({ way: "viewer", from });
     }
     waiting.current.typed(latest.current);
@@ -115,6 +118,11 @@ export function useLinkRecord(
     if (link === "no-copy") waiting.current.failed("no-copy");
   }, [link, from]);
   useEffect(() => () => waiting.current?.left(), []);
+  return useCallback(() => {
+    const at = askedAt.current;
+    askedAt.current = undefined;
+    return at;
+  }, []);
 }
 
 /** A code as one word. A sentence from a library could hold anything. */

@@ -37,8 +37,11 @@ export function useFileLink(
     ? (copy.data?.url ?? null)
     : (selectDownloadUrl(own.data) ?? null);
   const as = office ? (copy.data?.state === "none" ? "none" : "pdf") : kind;
+  // A copy that failed before this opening is no answer to it.
   const failed =
-    !url && (read.isError || (office && copy.data?.state === "failed"));
+    !url &&
+    (read.isError ||
+      (office && copy.data?.state === "failed" && copy.isFetchedAfterMount));
   return {
     /** How it is drawn, once that is known: an Office file is a PDF until it turns out to have no copy. */
     as,
@@ -49,7 +52,7 @@ export function useFileLink(
     /** Where the link stands, for `useLinkRecord`. */
     stands: url
       ? "here"
-      : failed
+      : failed && !read.isFetching
         ? "failed"
         : as !== "none"
           ? "coming"

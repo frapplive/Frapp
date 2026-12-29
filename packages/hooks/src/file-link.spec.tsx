@@ -23,6 +23,7 @@ describe("useFileLink", () => {
   };
 
   const GET = vi.fn();
+  let queryClient = createTestQueryClient();
   const answers = (...data: unknown[]) => {
     for (const one of data) GET.mockResolvedValueOnce({ data: one });
   };
@@ -32,7 +33,7 @@ describe("useFileLink", () => {
   ) =>
     renderHook(() => useFileLink(doc, options), {
       wrapper: createHookWrapper({
-        queryClient: createTestQueryClient(),
+        queryClient,
         client: { GET },
       }),
     });
@@ -40,6 +41,7 @@ describe("useFileLink", () => {
 
   beforeEach(() => {
     GET.mockReset();
+    queryClient = createTestQueryClient();
     vi.useFakeTimers({ shouldAdvanceTime: true });
   });
   afterEach(() => vi.useRealTimers());
@@ -100,6 +102,41 @@ describe("useFileLink", () => {
     await act(async () => void (await result.current.refetch()));
     await waitFor(() => expect(result.current.url).toBe("https://signed/copy"));
     expect(result.current.failed).toBe(false);
+  });
+
+  it("waits on a new answer when a file whose copy failed is opened again", async () => {
+    answers({ state: "failed", url: null });
+    const first = open(SHEET);
+    await waitFor(() => expect(first.result.current.failed).toBe(true));
+    first.unmount();
+
+    answers({ state: "ready", url: "https://signed/copy" });
+    const { result } = open(SHEET);
+    expect(result.current).toMatchObject({ failed: false, stands: "coming" });
+    await waitFor(() => expect(result.current.stands).toBe("here"));
+  });
+
+  it("stops asking when an ask fails, until Try again", async () => {
+    answers({ state: "converting", url: null });
+    GET.mockResolvedValue({ error: { statusCode: 403, message: "no" } });
+    const { result } = open(SHEET);
+    await act(() => vi.advanceTimersByTimeAsync(1_100));
+    await waitFor(() => expect(result.current.stands).toBe("failed"));
+    expect(result.current.error).toMatchObject({ statusCode: 403 });
+    const before = GET.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(GET).toHaveBeenCalledTimes(before);
+
+    let answer!: (one: unknown) => void;
+    GET.mockReturnValue(new Promise((done) => (answer = done)));
+    act(() => void result.current.refetch());
+    // Still the card, with its button busy; an asking of its own to the record.
+    await waitFor(() => expect(result.current.isFetching).toBe(true));
+    expect(result.current).toMatchObject({ failed: true, stands: "coming" });
+    await act(async () =>
+      answer({ data: { state: "ready", url: "https://signed/copy" } }),
+    );
+    await waitFor(() => expect(result.current.stands).toBe("here"));
   });
 
   it("gets a newly signed link to the copy, never to the file itself", async () => {

@@ -73,8 +73,8 @@ export function PdfFile({
   from: FileFrom;
   /** What the member opened, by its extension, when this is an Office file's copy. */
   type?: string;
-  /** When it was asked for, when its copy had to be waited for. */
-  since?: number;
+  /** When it was asked for, where its copy had to be waited for (`useLinkRecord`). */
+  since?: () => number | undefined;
   /** A newly signed link, for when `url` stops working. */
   freshUrl: () => Promise<string | null>;
 }) {
@@ -102,7 +102,12 @@ export function PdfFile({
   // one minted on refocus doesn't download the file again.
   useEffect(() => {
     const closing = new AbortController();
-    const record = recordOpening({ way: "viewer", from, type, since });
+    const record = recordOpening({
+      way: "viewer",
+      from,
+      type,
+      since: since?.(),
+    });
     const pieces = pdfPieces({
       key: docId,
       url,

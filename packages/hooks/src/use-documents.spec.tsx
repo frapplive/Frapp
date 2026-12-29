@@ -339,6 +339,10 @@ describe("new version mutations", () => {
       downloadUrl: "https://storage.example.com/other",
     });
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    queryClient.setQueryData(["documents", "doc-1", "preview"], {
+      state: "ready",
+      url: "https://storage.example.com/old-copy",
+    });
     const { result } = renderHook(() => useReplaceDocumentFile(), {
       wrapper: createWrapper(queryClient, { PUT: mockPut }),
     });
@@ -361,6 +365,9 @@ describe("new version mutations", () => {
       },
     });
     expect(queryClient.getQueryData(["documents", "doc-1"])).toBeUndefined();
+    expect(
+      queryClient.getQueryData(["documents", "doc-1", "preview"]),
+    ).toBeUndefined();
     expect(queryClient.getQueryData(["documents", "doc-2"])).toEqual({
       downloadUrl: "https://storage.example.com/other",
     });

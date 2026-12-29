@@ -55,6 +55,7 @@ export function documentReadMocks(source: {
       isError: false,
       error: null,
       isFetching: false,
+      isFetchedAfterMount: true,
       isPaused: false,
       refetch: async () => {
         source.rereadPreview?.();

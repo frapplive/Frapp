@@ -96,6 +96,10 @@ describe("the PDF viewer page opening a file", () => {
       return new window.DOMRect(12, above - scrolled, WIDE, height(this));
     };
     window.innerHeight = 700;
+    Object.defineProperty(window, "scrollY", { get: () => scrolled });
+    Object.defineProperty(window.document.documentElement, "scrollHeight", {
+      get: () => boxes().reduce((all, box) => all + height(box) + 12, 12 + 96),
+    });
     window.scrollBy = ((_x: number, y: number) => {
       scrolled += y;
     }) as typeof window.scrollBy;
@@ -104,6 +108,10 @@ describe("the PDF viewer page opening a file", () => {
       /** The reader scrolls so this page's top is `top` down the screen. */
       show: (page: number, top: number) => {
         scrolled += boxes()[page - 1]!.getBoundingClientRect().top - top;
+        window.dispatchEvent(new window.Event("scroll"));
+      },
+      toEnd: () => {
+        scrolled = window.document.documentElement.scrollHeight - 700;
         window.dispatchEvent(new window.Event("scroll"));
       },
       top: (page: number) => boxes()[page - 1]!.getBoundingClientRect().top,
@@ -218,13 +226,17 @@ describe("the PDF viewer page opening a file", () => {
     expect(shapes()).toEqual(["612 / 792", "612 / 792", "612 / 792"]);
   });
 
-  it("counts from the first slide, though the next one fits below it", async () => {
+  it("counts slides from the first to the last, though several fit at once", async () => {
     const { screen, reading } = await open(
-      pdf({ pages: 6, bytes: 0, size: () => SLIDE }),
+      pdf({ pages: 10, bytes: 0, size: () => SLIDE }),
     );
     await expect.poll(reading).toBe(1);
-    screen.show(3, 100);
-    await expect.poll(reading).toBe(3);
+    screen.show(4, 230);
+    await expect.poll(reading).toBe(4);
+    screen.show(5, 240);
+    await expect.poll(reading).toBe(4);
+    screen.toEnd();
+    await expect.poll(reading).toBe(10);
   });
 
   it.each([

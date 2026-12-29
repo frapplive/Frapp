@@ -324,11 +324,32 @@ function FilePreview({
     kind === "pdf" && !link.copied
       ? "pdf"
       : fileExtension(doc.storage_path ?? "");
-  const [openedAt] = useState(() => Date.now());
-  useLinkRecord(link.stands, { from, type });
+  const asked = useLinkRecord(link.stands, { from, type });
 
+  const drive = driveLink(doc);
+  const own = (
+    <div className="fr:mt-3 fr:flex fr:flex-wrap fr:items-center fr:justify-center fr:gap-2">
+      {drive ? (
+        <>
+          <ButtonLink
+            label={RESOURCE_MENU_LABELS["open-in-drive"]}
+            href={drive}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="main"
+          />
+          <Button label={RESOURCE_MENU_LABELS.download} onClick={onDownload} />
+        </>
+      ) : (
+        <Button
+          label={RESOURCE_MENU_LABELS.download}
+          variant="main"
+          onClick={onDownload}
+        />
+      )}
+    </div>
+  );
   if (kind === "none") {
-    const drive = driveLink(doc);
     return (
       <div className="fr:flex fr:flex-1 fr:flex-col fr:items-center fr:justify-center fr:gap-1.5 fr:px-pane-pad fr:pb-16 fr:text-center">
         {drive ? (
@@ -346,29 +367,7 @@ function FilePreview({
             {RESOURCES_WORDS.downloadToOpen}
           </p>
         )}
-        <div className="fr:mt-3 fr:flex fr:flex-wrap fr:items-center fr:justify-center fr:gap-2">
-          {drive ? (
-            <>
-              <ButtonLink
-                label={RESOURCE_MENU_LABELS["open-in-drive"]}
-                href={drive}
-                target="_blank"
-                rel="noopener noreferrer"
-                variant="main"
-              />
-              <Button
-                label={RESOURCE_MENU_LABELS.download}
-                onClick={onDownload}
-              />
-            </>
-          ) : (
-            <Button
-              label={RESOURCE_MENU_LABELS.download}
-              variant="main"
-              onClick={onDownload}
-            />
-          )}
-        </div>
+        {own}
       </div>
     );
   }
@@ -381,10 +380,12 @@ function FilePreview({
           retrying={link.isFetching}
           onRetry={retry}
         />
+        {/* Only its copy failed: the file itself is still to be had. */}
+        {link.copied ? own : null}
       </div>
     );
   }
-  if (!url) return <FileSkeleton />;
+  if (!url) return <FileSkeleton type={type} />;
   if (kind === "image") {
     // Keyed by attempt, so a Try again (or a newer link after a failure)
     // starts over rather than keeping the last link's failure.
@@ -412,7 +413,7 @@ function FilePreview({
       freshUrl={freshUrl}
       from={from}
       type={type}
-      since={link.copied && attempt === 0 ? openedAt : undefined}
+      since={link.copied ? asked : undefined}
     />
   );
 }

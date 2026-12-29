@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canStep, pageInView, stepZoom, zoomFactor, zoomWord } from "./file-zoom";
+import {
+  canStep,
+  pageInView,
+  stepZoom,
+  zoomFactor,
+  zoomWord,
+} from "./file-zoom";
 
 describe("the file viewer's zoom (3C7)", () => {
   it("draws Fit at the measured multiple, and a step at its percentage", () => {
@@ -27,8 +33,33 @@ describe("the file viewer's zoom (3C7)", () => {
 
   it("counts the page under the top third of the view", () => {
     const tops = [0, 1000, 2000, 3000];
-    expect(pageInView(tops, 0, 900)).toBe(1);
-    expect(pageInView(tops, 800, 900)).toBe(2);
-    expect(pageInView(tops, 2950, 900)).toBe(4);
+    expect(pageInView(tops, 0, 900, 4000)).toBe(1);
+    expect(pageInView(tops, 699, 900, 4000)).toBe(1);
+    expect(pageInView(tops, 700, 900, 4000)).toBe(2);
+    expect(pageInView(tops, 3100, 900, 4000)).toBe(4);
+  });
+
+  it.each([
+    ["a long deck", 10, 700],
+    ["one that only just scrolls", 4, 850],
+  ])(
+    "counts every slide of %s in turn, from the first to the last",
+    (_, slides, view) => {
+      const tops = Array.from({ length: slides }, (_, at) => 12 + at * 220);
+      const column = slides * 220 + 100;
+      const seen = new Set<number>();
+      let before = 1;
+      for (let at = 0; at <= column - view; at++) {
+        const page = pageInView(tops, at, view, column);
+        expect(page).toBeGreaterThanOrEqual(before);
+        before = page;
+        seen.add(page);
+      }
+      expect([...seen]).toEqual(tops.map((_, at) => at + 1));
+    },
+  );
+
+  it("stays on the first page where all of them fit", () => {
+    expect(pageInView([12, 232, 452], 0, 900, 700)).toBe(1);
   });
 });

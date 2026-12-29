@@ -17,7 +17,7 @@ import {
 } from "@repo/hooks/document-library";
 import { useFileLink } from "@repo/hooks/file-link";
 import { useHeldLink } from "@repo/hooks/held-link";
-import { previewLabel } from "@repo/hooks/preview-kind";
+import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
 import { documentExtension } from "@/lib/more/document-file";
 import { color, size, space, text } from "@repo/theme/phone";
@@ -79,8 +79,6 @@ export function ResourceFileScreen({
   const backTo = place?.label ?? RESOURCES_WORDS.resources;
 
   const file = doc && index && !minutes ? doc : null;
-  // For the bar, which offers Google Drive first over a file that isn't drawn.
-  const { as } = useLinkToDraw(file);
 
   const back = useWayBack({ backTo, onBack });
   const [reading, setReading] = useState<Reading>(null);
@@ -145,7 +143,7 @@ export function ResourceFileScreen({
           fact: reading
             ? { title: RESOURCES_WORDS.pageOf(reading.page, reading.pages) }
             : null,
-          ...(file ? fileActions(file, menu, as !== "none") : {}),
+          ...(file ? fileActions(file, menu) : {}),
         }}
       />
       {menu.dialogs}
@@ -158,12 +156,13 @@ type Reading = { page: number; pages: number } | null;
 
 /**
  * What the bar offers for an open file: Save or share, except that a Drive
- * copy the phone can't draw is opened in Google Drive first.
+ * copy the phone can't draw is opened in Google Drive first. So is a Word,
+ * Excel or PowerPoint file, which is edited there, and whose bar mustn't
+ * change under the thumb once it turns out whether it can be drawn.
  */
 function fileActions(
   doc: ResourceDocumentRow,
   menu: Pick<ReturnType<typeof useResourceMenu>, "shareFile" | "openPage">,
-  drawn: boolean,
 ): Pick<BarAsks, "main" | "options"> {
   const drive = driveLink(doc);
   const share = {
@@ -171,6 +170,9 @@ function fileActions(
     symbol: "share" as const,
     onPress: () => menu.shareFile(doc),
   };
+  const drawn =
+    previewKind(doc) !== "office" &&
+    viewerDraws(doc, { drawsPdf: canDrawPdf() });
   if (!drive || drawn) {
     return { main: share };
   }
@@ -183,17 +185,6 @@ function fileActions(
   };
 }
 
-/**
- * What this phone draws a file from. The tap's rule, so a file that grew past
- * the cap while open (a new version) or a link straight here never draws what
- * a tap wouldn't. Only a file that is drawn asks for its link.
- */
-function useLinkToDraw(doc: ResourceDocumentRow | null) {
-  return useFileLink(doc, {
-    draws: !!doc && viewerDraws(doc, { drawsPdf: canDrawPdf() }),
-  });
-}
-
 /** The file itself: drawn, or the card for one the phone doesn't draw. */
 function FilePreview({
   doc,
@@ -204,11 +195,15 @@ function FilePreview({
   from: FileFrom;
   onPage: (at: Reading) => void;
 }) {
-  const link = useLinkToDraw(doc);
+  // The tap's rule, so a file that grew past the cap while open (a new
+  // version) or a link straight here never draws what a tap wouldn't. Only a
+  // file that is drawn asks for its link.
+  const link = useFileLink(doc, {
+    draws: viewerDraws(doc, { drawsPdf: canDrawPdf() }),
+  });
   const { url, attempt, retry } = useHeldLink(link, link.url);
   const type = documentExtension(doc);
-  const [openedAt] = useState(() => Date.now());
-  useLinkRecord(
+  const asked = useLinkRecord(
     url ? "here" : link.stands === "here" && link.url ? "coming" : link.stands,
     { from, type },
   );
@@ -246,7 +241,7 @@ function FilePreview({
       docId={doc.id}
       from={from}
       type={link.copied ? type : undefined}
-      since={link.copied && attempt === 0 ? openedAt : undefined}
+      since={link.copied ? asked : undefined}
       url={url}
       freshUrl={link.freshUrl}
       onPage={onPage}

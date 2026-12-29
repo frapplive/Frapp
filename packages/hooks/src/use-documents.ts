@@ -610,8 +610,11 @@ export function useDocumentPreview(id: string, options: { enabled: boolean }) {
     },
     // Only a copy is worth keeping: a file that failed is asked for afresh.
     staleTime: (query) => (query.state.data?.state === "ready" ? 60_000 : 0),
-    refetchInterval: (query) =>
-      query.state.data?.state === "converting" ? CONVERTING_POLL_MS : false,
+    // An ask that failed is the member's to try again, not this one's.
+    refetchInterval: ({ state }) =>
+      state.data?.state === "converting" && state.status !== "error"
+        ? CONVERTING_POLL_MS
+        : false,
     enabled: !!id && options.enabled,
   });
 }
@@ -783,10 +786,8 @@ export function useReplaceDocumentFile() {
       return data;
     },
     onSuccess: (_data, { id }) => {
-      void queryClient.resetQueries({
-        queryKey: ["documents", id],
-        exact: true,
-      });
+      // Its PDF copy's link too, which is under the same key.
+      void queryClient.resetQueries({ queryKey: ["documents", id] });
       void queryClient.invalidateQueries({ queryKey: ["documents"] });
     },
   });
