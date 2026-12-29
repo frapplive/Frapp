@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
 import { useSettingsPages } from "./use-settings-pages";
 import { createHookWrapper } from "./test-utils";
 
@@ -101,5 +102,109 @@ describe("useSettingsPages when the grants read fails", () => {
     expect(result.current.failed).toBeUndefined();
     await waitFor(() => expect(result.current.ready).toBe(true));
     expect(result.current.failed).toBeUndefined();
+  });
+});
+
+/** What a list of Settings draws while the server's answers are out (#9423). */
+describe("useSettingsPages while an answer is out", () => {
+  type Answer = { data?: unknown; error?: unknown };
+  const KEPT = keptShellFrom(
+    (part) =>
+      ({
+        permissions: ["*"],
+        chapter: { name: "Kept", enabled_modules: { events: false } },
+      })[part as string],
+    null,
+  );
+  const draw = (answers: Record<string, Promise<Answer> | Answer>) => {
+    const Client = createHookWrapper({
+      client: {
+        GET: async (path: string) => answers[path] ?? new Promise(() => {}),
+      },
+      chapterId: "chapter-1",
+      displayName: "SettingsListWrapper",
+    });
+    return renderHook(() => useSettingsPages("web"), {
+      wrapper: ({ children }) => (
+        <KeptShellContextProvider value={KEPT}>
+          <Client>{children}</Client>
+        </KeptShellContextProvider>
+      ),
+    }).result;
+  };
+  const ids = (list: { pages: { id: string }[] }) =>
+    list.pages.map(({ id }) => id);
+
+  it("lists by the kept grants, decides by the live ones, then follows them", async () => {
+    let answer!: (value: Answer) => void;
+    const result = draw({
+      "/v1/chapters/current": { data: { enabled_modules: {} } },
+      "/v1/users/me/permissions": new Promise((resolve) => {
+        answer = resolve;
+      }),
+    });
+    expect(ids(result.current.list)).toContain("roles");
+    // What acts never hears a kept answer.
+    expect(ids(result.current)).not.toContain("roles");
+    expect(result.current.context.permissions).toBeUndefined();
+    expect(result.current.ready).toBe(false);
+
+    await act(async () => answer({ data: { permissions: ["members:view"] } }));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(ids(result.current.list)).not.toContain("roles");
+  });
+
+  it("is ready without the AI answer, and lists its page until told there is none", async () => {
+    let answer!: (value: Answer) => void;
+    const result = draw({
+      "/v1/users/me/permissions": { data: { permissions: ["members:view"] } },
+      "/v1/chapters/current": { data: {} },
+      "/v1/ai/consent": new Promise((resolve) => {
+        answer = resolve;
+      }),
+    });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(ids(result.current)).toContain("intelligence");
+
+    await act(async () =>
+      answer({ error: { status: 404, code: "ai.not_available" } }),
+    );
+    await waitFor(() =>
+      expect(ids(result.current)).not.toContain("intelligence"),
+    );
+  });
+  // A page that says the read failed, with Try again, not "your role can't".
+  it("keeps the AI page listed when the read fails", async () => {
+    const result = draw({
+      "/v1/users/me/permissions": { data: { permissions: ["members:view"] } },
+      "/v1/chapters/current": { data: {} },
+      "/v1/ai/consent": { error: { status: 500 } },
+    });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    await act(async () => new Promise((done) => setTimeout(done, 20)));
+    expect(ids(result.current)).toContain("intelligence");
+  });
+
+  // Without the modules a module's page is missing, so it would be called
+  // someone else's, and the phone would send its officer to another.
+  it("isn't ready until the chapter's modules are known", async () => {
+    let answer!: (value: Answer) => void;
+    const result = draw({
+      "/v1/users/me/permissions": {
+        data: { permissions: ["members:view", "events:update"] },
+      },
+      "/v1/chapters/current": new Promise((resolve) => {
+        answer = resolve;
+      }),
+    });
+    await waitFor(() =>
+      expect(result.current.context.permissions).toBeDefined(),
+    );
+    expect(result.current.ready).toBe(false);
+    await act(async () =>
+      answer({ data: { enabled_modules: { events: true } } }),
+    );
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(ids(result.current)).toContain("calendar");
   });
 });

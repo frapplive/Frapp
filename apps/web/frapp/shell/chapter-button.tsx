@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import {
   chapterSettingsPages,
-  settingsPagesFor,
   useAccessibleChapters,
   useCurrentChapter,
   useSettingsPages,
@@ -11,7 +10,6 @@ import {
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   COUNCIL_HOME_COPY,
-  isModuleEnabled,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   START_WORDS,
@@ -122,17 +120,9 @@ export function ChapterButton({
   const router = useRouter();
   // Chapter settings for someone who can change something there: the
   // window's own rule (3F, #6456), so the door never opens on an empty group.
-  // By the kept permissions while the live ones are out (#8691), so the menu
-  // doesn't gain a row above the pointer; the window waits for the live ones.
-  const { context } = useSettingsPages("web");
-  const pages = settingsPagesFor({
-    ...context,
-    permissions: access.permissions ?? undefined,
-    council: access.kind === "council",
-    isModuleEnabled: access.enabledModules
-      ? (key) => isModuleEnabled(access.enabledModules, key)
-      : undefined,
-  });
+  // Its list, so by the kept permissions while the live ones are out (#8691)
+  // and the menu doesn't gain a row above the pointer.
+  const { pages } = useSettingsPages("web").list;
   const memberships = useAccessibleChapters().data;
   const selectChapter = useSelectChapter();
   const prefetch = usePrefetchPages();
