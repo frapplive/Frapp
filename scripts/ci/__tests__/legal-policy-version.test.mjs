@@ -139,6 +139,11 @@
 //   Naming the web's microphone, used only when an officer records a meeting
 //   (2026-12-23, #8011), was ruled non-material by the owner on his decision
 //   card ("Add it, nobody accepts again").
+//   Saying what other chapters at a school see of someone, and that reports
+//   from a conversation with another chapter come to Frapp (2026-12-29, #3740)
+//   is the owner's material change to both pages, picked on his decision card
+//   ("Yes, and everyone agrees again"). Terms moves to December 2026, Privacy
+//   already names it, and the constant takes 2026-12.2 once both are live.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -175,7 +180,7 @@ export const PINNED_POLICY_VERSION = "2026-12";
  * change moves `LEGAL_POLICY_VERSION` and `PINNED_POLICY_VERSION` to it and
  * sets this back to null, which asks every member to accept again.
  */
-export const VERSION_DUE_ONCE_LIVE = null;
+export const VERSION_DUE_ONCE_LIVE = "2026-12.2";
 
 /**
  * Each legal page's served date and text fingerprint. Update a row only
@@ -184,13 +189,13 @@ export const VERSION_DUE_ONCE_LIVE = null;
 export const PINNED_PAGES = {
   terms: {
     path: "apps/landing/app/terms/page.tsx",
-    lastUpdated: "September 2026",
-    fingerprint: "223ecb2066eea36a",
+    lastUpdated: "December 2026",
+    fingerprint: "9324d0e3c1e20650",
   },
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "7a15f72ae868471d",
+    fingerprint: "f4d8a70f570cba2d",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",
