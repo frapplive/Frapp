@@ -62,7 +62,8 @@ describe('/mcp (e2e, #8039)', () => {
   let claims: Record<string, unknown> | undefined;
   let keysAway = false;
   const connections = { live: jest.fn() };
-  const apps = { toolsFor: jest.fn(), ask: jest.fn() };
+  const apps = { serve: jest.fn() };
+  const ask = jest.fn();
   const rpc = jest.fn();
 
   /** The one message in the answer, which a 2025-era app gets as an event. */
@@ -116,8 +117,8 @@ describe('/mcp (e2e, #8039)', () => {
       chapter: { name: 'Northfield' },
       member: {},
     });
-    apps.toolsFor.mockResolvedValue([tool]);
-    apps.ask.mockResolvedValue({ answer, text: 'One is late.' });
+    apps.serve.mockResolvedValue({ tools: [tool], ask });
+    ask.mockResolvedValue({ answer, text: 'One is late.' });
   });
 
   it('says where to sign in, at both addresses an app looks', async () => {
@@ -139,7 +140,7 @@ describe('/mcp (e2e, #8039)', () => {
       expect(response.headers['www-authenticate']).toBe(
         `Bearer resource_metadata="${METADATA}", scope="email"`,
       );
-      expect(apps.toolsFor).not.toHaveBeenCalled();
+      expect(apps.serve).not.toHaveBeenCalled();
     };
 
     it('no token', () => refused(''));
@@ -183,7 +184,7 @@ describe('/mcp (e2e, #8039)', () => {
     claims = undefined;
     keysAway = true;
     await post('tools/list').expect(503);
-    expect(apps.toolsFor).not.toHaveBeenCalled();
+    expect(apps.serve).not.toHaveBeenCalled();
   });
 
   it('lists only what this member may ask, as reading, with its card', async () => {
@@ -217,15 +218,14 @@ describe('/mcp (e2e, #8039)', () => {
   });
 
   it('says what a question takes, and leaves the checking to the answer', async () => {
-    apps.toolsFor.mockResolvedValue([
-      { ...tool, input: z.object({ on: z.string().max(3).default('') }) },
-    ]);
+    const input = z.object({ on: z.string().max(3).default('') });
+    apps.serve.mockResolvedValue({ tools: [{ ...tool, input }], ask });
     const { result } = messageOf(await post('tools/list'));
     expect(result.tools[0].inputSchema.properties.on).toMatchObject({
       type: 'string',
       maxLength: 3,
     });
-    apps.ask.mockRejectedValue(new InvalidInputError('on: Use YYYY-MM-DD.'));
+    ask.mockRejectedValue(new InvalidInputError('on: Use YYYY-MM-DD.'));
     const args = { on: 'Sunday' };
     const wrong = messageOf(
       await post('tools/call', { name: 'past_due_tasks', arguments: args }),
@@ -234,7 +234,7 @@ describe('/mcp (e2e, #8039)', () => {
       isError: true,
       content: [{ text: 'on: Use YYYY-MM-DD.' }],
     });
-    expect(apps.ask.mock.calls[0][1]).toEqual(args);
+    expect(ask.mock.calls[0][1]).toEqual(args);
   });
 
   it('keeps no line open', async () => {
@@ -245,13 +245,13 @@ describe('/mcp (e2e, #8039)', () => {
   it("passes on words written for a member, and never an error's own", async () => {
     const call = () =>
       post('tools/call', { name: 'past_due_tasks', arguments: {} });
-    apps.ask.mockRejectedValueOnce(new NotFoundError('Meeting not found'));
+    ask.mockRejectedValueOnce(new NotFoundError('Meeting not found'));
     expect(messageOf(await call()).result).toMatchObject({
       isError: true,
       content: [{ text: 'Meeting not found' }],
     });
     const said = jest.spyOn(process.stdout, 'write');
-    apps.ask.mockRejectedValueOnce(new Error('relation "tasks" is missing'));
+    ask.mockRejectedValueOnce(new Error('relation "tasks" is missing'));
     const { result } = messageOf(await call());
     // Reported under a name the report takes, though the app got an answer.
     expect(said.mock.calls.join()).toContain(

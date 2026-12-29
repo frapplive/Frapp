@@ -19,10 +19,12 @@ import {
   type LinkedAppState,
   type LinkedAppTone,
 } from "@repo/hooks";
+import { CLAUDE_WORDS, useClaudeLink } from "@repo/hooks/ai-connections";
 import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { useGoogleCalendarConnection } from "@/lib/events/google-calendar-connect";
 import { useDiscordLinkConnection } from "@/lib/settings/discord-link-connect";
 import { settingsPageRoute } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "@repo/theme/phone";
 import { BrandMark } from "@repo/ui/phone/brand-mark";
 import { Button } from "@repo/ui/phone/button";
@@ -30,7 +32,7 @@ import { Dialog } from "@repo/ui/phone/dialog";
 import { Header } from "../ui/header";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
-import { Row } from "@repo/ui/phone/row";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
@@ -77,6 +79,8 @@ function LinkedMark({ tone }: { tone: LinkedAppTone }) {
  * - Calendar apps: Copy link, and a "..." with the apps it adds to and
  *   Make a new link, which asks first.
  * - Discord: Connect, or once linked Unlink, which asks first (#7900).
+ * - Claude: its state, opening its own screen (`claude-screen.tsx`), for
+ *   whoever may connect one.
  *
  * Disconnect and Unlink ask first (`useGoogleCalendarConnection`,
  * `useDiscordLinkConnection`).
@@ -87,6 +91,7 @@ export function LinkedAppsScreen() {
     returnPath: GOOGLE_RETURN_PATH,
   });
   const discord = useDiscordLinkConnection({ returnPath: DISCORD_RETURN_PATH });
+  const claude = useClaudeLink();
 
   const googleState = googleCalendarLinkedState(google.status.data);
   const discordState: LinkedAppState | null = discord.linking
@@ -192,6 +197,7 @@ export function LinkedAppsScreen() {
               }
             />
           ) : null}
+          {claude.allowed ? <ClaudeRow claude={claude} /> : null}
         </Group>
       </View>
     </Screen>
@@ -251,6 +257,47 @@ function AppRow({
               onPress={action.onPress}
             />
           ) : null}
+        </View>
+      }
+    />
+  );
+}
+
+/** Its state, and the way to its own screen. */
+function ClaudeRow({
+  claude: { apps, connected },
+}: {
+  claude: ReturnType<typeof useClaudeLink>;
+}) {
+  const open = useShellNav();
+  const lead = <BrandMark name="claude" />;
+  if (connected === undefined) {
+    // Offline, the first read waits rather than fails.
+    return apps.isError || apps.isPaused ? (
+      <FailedRow
+        lead={lead}
+        title={CLAUDE_WORDS.name}
+        line={CLAUDE_WORDS.loadFailed}
+        retrying={apps.isFetching}
+        onRetry={() => void apps.refetch()}
+      />
+    ) : null;
+  }
+  const tone = connected ? "connected" : "off";
+  return (
+    <Row
+      size="base"
+      setting="claude"
+      lead={lead}
+      title={CLAUDE_WORDS.name}
+      label={`${CLAUDE_WORDS.name}, ${linkedStatusLabel(tone)}`}
+      onOpen={() =>
+        open(settingsPageRoute({ id: "linked-apps" }, { view: "claude" }))
+      }
+      trailing={
+        <View style={styles.trailing}>
+          <LinkedMark tone={tone} />
+          <RowArrow />
         </View>
       }
     />

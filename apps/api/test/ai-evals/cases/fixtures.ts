@@ -119,6 +119,7 @@ export const TREASURER: EvalCaller = {
   permissions: [
     'members:view',
     'ai:use',
+    'ai:connect',
     'events:create',
     'backwork:upload',
     'service:log',
@@ -173,6 +174,7 @@ export const PRESIDENT: EvalCaller = {
   permissions: [
     'members:view',
     'ai:use',
+    'ai:connect',
     'events:create',
     'backwork:upload',
     'service:log',

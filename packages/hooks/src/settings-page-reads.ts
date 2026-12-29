@@ -13,7 +13,8 @@ import {
   settingEntryById,
   type SettingsPageId,
 } from "./settings-search";
-import type { SettingsPagesContext } from "./settings-pages";
+import { listedHere, type SettingsPagesContext } from "./settings-pages";
+import { connectedAiAppsQuery } from "./ai-connections";
 import { chapterGoalsQuery } from "./chapter-goals";
 import { chapterLogsQuery } from "./chapter-logs";
 import { aiChapterSettingsQuery } from "./use-ai";
@@ -148,6 +149,9 @@ export const SETTINGS_PAGE_READS: Readonly<
   "linked-apps": (ctx) => [
     one(googleCalendarStatusQuery(ctx.client, ctx.chapterId)),
     one(discordAuthorLinkQuery(ctx.client, ctx.chapterId)),
+    ...(listedHere(settingEntryById("claude")!, ctx)
+      ? [one(connectedAiAppsQuery(ctx.client, ctx.chapterId))]
+      : []),
   ],
   // The chapter's AI switches show here only to whoever has their page
   // (`chapter-ai`: the president, and config readers read-only, #7900), on

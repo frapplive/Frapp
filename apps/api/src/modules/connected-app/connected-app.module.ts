@@ -12,7 +12,10 @@ import { USER_SETTINGS_REPOSITORY } from '#domain/repositories/notification.repo
 import { SupabaseAiConnectionRepository } from '../../infrastructure/supabase/repositories/supabase-ai-connection.repository';
 import { SupabaseUserSettingsRepository } from '../../infrastructure/supabase/repositories/supabase-user-settings.repository';
 import { SupabaseAppSignInProvider } from '../../infrastructure/supabase/supabase-app-sign-in.provider';
-import { AiConnectionController } from '../../interface/controllers/ai-connection.controller';
+import {
+  AiConnectionController,
+  ConnectedAiAppsController,
+} from '../../interface/controllers/ai-connection.controller';
 import { McpController } from '../../interface/controllers/mcp.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
 import { AnalyticsModule } from '../analytics/analytics.module';
@@ -36,7 +39,11 @@ import { TaskModule } from '../task/task.module';
     RbacModule,
     TaskModule,
   ],
-  controllers: [AiConnectionController, McpController],
+  controllers: [
+    AiConnectionController,
+    ConnectedAiAppsController,
+    McpController,
+  ],
   providers: [
     AuthSyncInterceptor,
     AiConnectionService,

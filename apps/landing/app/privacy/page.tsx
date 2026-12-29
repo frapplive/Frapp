@@ -117,6 +117,10 @@ const sections = [
         text: "If you sign in with Google or Apple, we get your email and name. If you connect Google Calendar, Frapp adds your events and tasks to a new calendar there and can't see your other calendars. If you make a calendar link, anyone who has it can see your events and tasks until you reset it. If you link Discord, we keep your Discord name and id, so messages your chapter imported from Discord show as yours. If an officer connects a Google Drive folder, Frapp copies its files into your chapter's documents.",
       },
       {
+        lead: "AI apps members connect.",
+        text: "If your chapter allows it, a member can connect their own AI app, such as Claude, to Frapp. When they ask it something, Frapp sends it what they can already open: events, tasks, posted minutes, and members' names and roles, which can include yours. It never gets chat messages, recruitment records, or the phone number, email and address on your profile. That company handles what it gets under its own terms and privacy policy, not this one, and may use it to train its AI, depending on that member's settings there. Disconnecting stops it reading anything new, but doesn't delete what it already has. We keep a record of each time it reads from Frapp.",
+      },
+      {
         lead: "Legal requests or a sale.",
         text: "We hand over information when the law requires it, such as for a court order. If Frapp is ever sold, the new owner gets your information under this policy.",
       },
@@ -125,7 +129,7 @@ const sections = [
   {
     heading: "4. Frapp Intelligence (AI)",
     paragraphs: [
-      "Frapp Intelligence is Frapp's AI. It answers questions about your chapter, sums up channels, drafts meeting minutes and suggests events and tasks. It's off for you until you turn it on, and you must be 18 or older to do that. Your president can turn its features off for the chapter.",
+      "Frapp Intelligence is Frapp's AI. It answers questions about your chapter, sums up channels, drafts meeting minutes and suggests events and tasks. It's off for you until you turn it on, and you must be 18 or older to do that. Your president can turn its features off for the chapter. AI apps that members connect themselves are separate from Frapp Intelligence (section 3).",
       {
         lead: "What it sends.",
         text: "Frapp sends Anthropic, Google or AssemblyAI what you ask, attach or dictate, your reason if you ask for more time on a task, and past coursework you have it read. It also sends channel messages, the names of files posted with them, and meeting notes, private channels and older messages included, from members who have Frapp Intelligence on. Whether or not you have it on, it sends your chapter's documents, events, tasks and minutes, the names of its past coursework files, roster details such as names, points and attendance, and meeting recordings, which include everyone who speaks. Frapp never sends your direct messages, or the phone number, email and address on your profile.",

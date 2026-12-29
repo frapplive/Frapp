@@ -147,6 +147,10 @@
 //   is the owner's material change to both pages, picked on his decision card
 //   ("Yes, and everyone agrees again"). Terms moves to December 2026, Privacy
 //   already names it, and the constant takes 2026-12.2 once both are live.
+//   Naming the AI apps members connect themselves, in both pages (2026-12-29,
+//   #9371), is the owner's material change too, picked on his decision card
+//   the same day ("Yes, and everyone agrees again"). It joined the change
+//   above before either was live, so one 2026-12.2 asks for both.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -193,12 +197,12 @@ export const PINNED_PAGES = {
   terms: {
     path: "apps/landing/app/terms/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "9324d0e3c1e20650",
+    fingerprint: "803ea6f6fe159add",
   },
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "8b9f454ae9466833",
+    fingerprint: "86ed314a7fd22b69",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

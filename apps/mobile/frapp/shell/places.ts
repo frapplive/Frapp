@@ -146,6 +146,8 @@ export const SHELL_PATHS = {
   minutes: "/minutes",
   /** Posted minutes with no event, read on their own (#7809): `meetingMinutesPath`. */
   meeting: "/meeting",
+  /** A link for one chapter, switching to it on the way (#9371): `inSpacePath`. */
+  inSpace: "/in-space",
   /** One task, pushed over Calendar or a chat card (#7007): `taskPath`. */
   task: "/task",
   /** New event, pushed over Calendar or a posted meeting (#7008): `newEventPath`. */
@@ -669,6 +671,15 @@ export const TASK_ID_PARAM = "id";
 /** The path of one task's screen, `/task?id=<id>` (#7007). */
 export function taskPath(taskId: string): string {
   return `${SHELL_PATHS.task}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
+}
+
+/** What a link for one chapter names: the chapter, and the screen in it. */
+export const IN_SPACE_PARAMS = { space: "space", to: "to" } as const;
+
+/** `screen` in one of the member's chapters, whichever is open (#9371). */
+export function inSpacePath(spaceId: string, screen: string): string {
+  const { space, to } = IN_SPACE_PARAMS;
+  return `${SHELL_PATHS.inSpace}?${new URLSearchParams({ [space]: spaceId, [to]: screen })}`;
 }
 
 /** New event's name for the day it opens on (`/event-new?day=`). */

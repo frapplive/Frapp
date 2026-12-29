@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -81,6 +82,59 @@ vi.mock("@/lib/events/google-calendar-connect", () => ({
     disconnecting: false,
   }),
 }));
+const claude = vi.hoisted(() => ({
+  link: {
+    allowed: false,
+    connected: undefined as boolean | undefined,
+    addUrl: undefined as string | undefined,
+    apps: {
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      isPaused: false,
+      error: null as unknown,
+      refetch: vi.fn(),
+    },
+    known: true,
+  },
+  disconnect: vi.fn(),
+  open: vi.fn(),
+  openUrl: vi.fn(async () => true),
+}));
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return { ...reactNativeStub, Linking: { openURL: claude.openUrl } };
+});
+vi.mock("@repo/hooks/ai-connections", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useClaudeLink: () => ({ ...claude.link, read: claude.link.apps }),
+  useClaudeQuestions: () => ["What's on my plate this week?"],
+  useDisconnectAiApp: () => ({ isPending: false, mutate: claude.disconnect }),
+}));
+vi.mock("../shell/use-shell-nav", () => ({
+  useShellNav: () => claude.open,
+}));
+/** What the screen gave the phone's bar and its own name's menu. */
+const bar = vi.hoisted(
+  () =>
+    ({ main: null, more: undefined }) as {
+      main: { onPress: () => void } | null;
+      more: { onSelect: () => void }[] | undefined;
+    },
+);
+vi.mock("../ui/screen", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../ui/screen")>();
+  return {
+    ...actual,
+    Screen: (props: ComponentProps<typeof actual.Screen>) => {
+      bar.main = (props.bar?.main ?? null) as typeof bar.main;
+      bar.more = (
+        props.header as { props?: { more?: typeof bar.more } } | undefined
+      )?.props?.more;
+      return <actual.Screen {...props} />;
+    },
+  };
+});
 const discordReturn = vi.hoisted(() => ({ path: "" }));
 vi.mock("@/lib/settings/discord-link-connect", () => ({
   useDiscordLinkConnection: ({ returnPath }: { returnPath: string }) => {
@@ -110,6 +164,7 @@ vi.mock("@repo/ui/phone/toast", async () => {
   };
 });
 
+import { ClaudeScreen } from "@/frapp/settings/claude-screen";
 import { LinkedAppsScreen } from "@/frapp/settings/linked-apps-screen";
 import { CALENDAR_LINK_COPY } from "@repo/hooks/settings-user-pages";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -128,6 +183,11 @@ describe("the phone's Linked apps", () => {
     };
     state.googleFailed = false;
     state.discord = { linked: false, available: true };
+    claude.link.allowed = false;
+    claude.link.connected = undefined;
+    claude.link.apps.isError = false;
+    claude.link.apps.isPaused = false;
+    claude.link.known = true;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -279,6 +339,84 @@ describe("the phone's Linked apps", () => {
     expect(state.reset).toHaveBeenCalled();
     expect(state.toast).toHaveBeenCalledWith({
       line: "Link reset. Subscribe again to keep your calendar.",
+    });
+  });
+
+  it("has Claude only for whoever may connect one, opening its screen", async () => {
+    await draw();
+    expect(screenText(tree!)).not.toContain("Claude");
+    act(() => tree!.unmount());
+    claude.link.allowed = true;
+    claude.link.connected = true;
+    await draw();
+    await press("Claude");
+    expect(claude.open).toHaveBeenCalledWith(
+      "/settings-page?page=linked-apps&view=claude",
+    );
+  });
+
+  it("says a failed read of Claude, never 'Not connected'", async () => {
+    claude.link.allowed = true;
+    claude.link.apps.isError = true;
+    await draw();
+    await press("Try again: Couldn't load your Claude connection");
+    expect(claude.link.apps.refetch).toHaveBeenCalled();
+  });
+
+  describe("Claude's own screen", () => {
+    it.each([
+      ["roles that can't connect one", { known: true }, "Your role can't"],
+      ["roles not read yet", { known: false }, null],
+      ["no network yet", { allowed: true, paused: true }, "You're offline."],
+    ])("with %s", async (_, at: Record<string, boolean>, line) => {
+      claude.link.allowed = at.allowed ?? false;
+      claude.link.known = at.known ?? true;
+      claude.link.apps.isPaused = at.paused ?? false;
+      await drawScreen();
+      const said = JSON.stringify(tree!.toJSON());
+      if (line) expect(said).toContain(line);
+      else expect(said).not.toMatch(/Your role can't|You're offline/);
+    });
+
+    const drawScreen = () =>
+      act(async () => {
+        tree = create(
+          <FrappUi>
+            <ClaudeScreen />
+          </FrappUi>,
+        );
+      });
+    const drawClaude = async (connected: boolean) => {
+      claude.link.allowed = true;
+      claude.link.connected = connected;
+      claude.link.addUrl = "https://claude.ai/customize/connectors?x=1";
+      await drawScreen();
+    };
+
+    it("shows what it could answer, and Connect goes to Claude", async () => {
+      await drawClaude(false);
+      expect(screenText(tree!)).toContain("Exec meeting");
+      await act(async () => bar.main!.onPress());
+      expect(claude.openUrl).toHaveBeenCalledWith(claude.link.addUrl);
+    });
+
+    it("offers what to ask once connected, and asks before it disconnects", async () => {
+      await drawClaude(true);
+      const said = screenText(tree!);
+      expect(said).toContain("Northfield");
+      expect(said).not.toContain("Exec meeting");
+      expect(bar.main).toBeNull();
+      await press("What's on my plate this week?");
+      expect(claude.openUrl).toHaveBeenCalledWith(
+        "https://claude.ai/new?q=What%27s+on+my+plate+this+week%3F",
+      );
+      await act(async () => bar.more!.at(-1)!.onSelect());
+      expect(claude.disconnect).not.toHaveBeenCalled();
+      await press("Disconnect");
+      expect(claude.disconnect).toHaveBeenCalledWith(
+        "claude",
+        expect.anything(),
+      );
     });
   });
 });

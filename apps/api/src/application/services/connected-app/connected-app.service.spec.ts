@@ -53,7 +53,10 @@ function setUp() {
     tool('role_holders', 'members:view', null),
   ];
   const rbac = {
-    getEffectivePermissions: jest.fn(async () => ['members:view']),
+    getEffectivePermissions: jest.fn(async () => [
+      'members:view',
+      'ai:connect',
+    ]),
   };
   const analytics = { track: jest.fn(async () => undefined) };
   const connections = { markUsed: jest.fn(async () => undefined) };
@@ -69,7 +72,9 @@ function setUp() {
     connections as never,
     new ConfigService({ APP_URL: 'https://app.example' }),
   );
-  return { service, tools, run, rbac, analytics, connections };
+  const ask = async (args: unknown, on = live) =>
+    (await service.serve(on)).ask(tools[2], args);
+  return { service, ask, run, rbac, analytics, connections };
 }
 
 describe('ConnectedAppService', () => {
@@ -80,7 +85,7 @@ describe('ConnectedAppService', () => {
   it("lists what this member's roles and the chapter's modules allow", async () => {
     const { service, rbac } = setUp();
     const listed = async (over = {}) =>
-      (await service.toolsFor({ ...live, ...over })).map((tool) => tool.name);
+      (await service.serve({ ...live, ...over })).tools.map(({ name }) => name);
     expect(await listed()).toEqual([
       'your_week',
       'event',
@@ -104,52 +109,73 @@ describe('ConnectedAppService', () => {
   });
 
   it('answers as the member in the chapter the connection is for', async () => {
-    const { service, tools, run } = setUp();
-    const { answer, text } = await service.ask(tools[2], {}, live);
+    const { ask, run } = setUp();
+    const { answer, text } = await ask({});
     // Nothing else says which chapter: not the app, nor the one open in Frapp.
     expect(run).toHaveBeenCalledWith(
       { on: '' },
       expect.objectContaining({ chapterId: 'chapter-1', userId: 'user-1' }),
     );
-    expect(answer.open.url).toBe('https://app.example/events');
+    expect(answer.open.url).toBe('https://app.example/events?space=chapter-1');
     expect(text).toContain('Cabinet');
   });
 
   it.each([
-    ['answered', {}, true],
-    ['sent wrong', { on: 'Sunday' }, false],
-  ])('records a question %s, and never what was in it', async (_, args, ok) => {
-    const { service, tools, run, analytics, connections } = setUp();
-    const asked = service.ask(tools[2], args, live);
-    if (ok) await asked;
-    else {
-      await expect(asked).rejects.toThrow('on: Use YYYY-MM-DD.');
-      expect(run).not.toHaveBeenCalled();
-    }
+    ['answered', {}],
+    ['failed', { on: 'Sunday' }],
+  ])(
+    'records a question as %s, never what was in it',
+    async (outcome, args) => {
+      const { ask, run, analytics, connections } = setUp();
+      const asked = ask(args);
+      if (outcome === 'answered') await asked;
+      else {
+        await expect(asked).rejects.toThrow('on: Use YYYY-MM-DD.');
+        expect(run).not.toHaveBeenCalled();
+      }
+      expect(analytics.track).toHaveBeenCalledWith(
+        'ai-app-tool-called',
+        'user-1',
+        {
+          chapterId: 'chapter-1',
+          app: 'api',
+          properties: {
+            client: 'claude',
+            tool: 'event',
+            outcome,
+            latency_ms: expect.any(Number),
+          },
+        },
+      );
+      const line = String(log.mock.calls[0][0]);
+      for (const part of ['event', 'user-1', 'chapter-1', 'connection-1']) {
+        expect(line).toContain(part);
+      }
+      expect(line).not.toContain('Sunday');
+      expect(connections.markUsed).toHaveBeenCalled();
+    },
+  );
+
+  it("says why, and reads nothing, while the member's roles can't use it", async () => {
+    const { service, ask, run, rbac, analytics } = setUp();
+    rbac.getEffectivePermissions.mockResolvedValue(['members:view']);
+    expect((await service.serve(live)).tools).not.toHaveLength(0);
+    await expect(ask({})).rejects.toThrow("can't use connected AI apps");
+    expect(run).not.toHaveBeenCalled();
     expect(analytics.track).toHaveBeenCalledWith(
       'ai-app-tool-called',
       'user-1',
-      {
-        chapterId: 'chapter-1',
-        app: 'api',
-        properties: {
-          client: 'claude',
-          tool: 'event',
-          ok,
-          latency_ms: expect.any(Number),
-        },
-      },
+      expect.objectContaining({
+        properties: expect.objectContaining({ outcome: 'switched_off' }),
+      }),
     );
-    const line = String(log.mock.calls[0][0]);
-    for (const part of ['event', 'user-1', 'chapter-1', 'connection-1']) {
-      expect(line).toContain(part);
-    }
-    expect(line).not.toContain('Sunday');
-    expect(connections.markUsed).toHaveBeenCalled();
+    rbac.getEffectivePermissions.mockResolvedValue(['*']);
+    await ask({});
+    expect(run).toHaveBeenCalled();
   });
 
   it('records one that broke, and writes the last use once a minute', async () => {
-    const { service, tools, run, analytics, connections } = setUp();
+    const { ask, run, analytics, connections } = setUp();
     run.mockRejectedValue(new Error('down'));
     const justUsed = {
       ...live,
@@ -158,12 +184,12 @@ describe('ConnectedAppService', () => {
         last_used_at: new Date().toISOString(),
       },
     };
-    await expect(service.ask(tools[2], {}, justUsed)).rejects.toThrow('down');
+    await expect(ask({}, justUsed)).rejects.toThrow('down');
     expect(analytics.track).toHaveBeenCalledWith(
       'ai-app-tool-called',
       'user-1',
       expect.objectContaining({
-        properties: expect.objectContaining({ ok: false }),
+        properties: expect.objectContaining({ outcome: 'failed' }),
       }),
     );
     expect(connections.markUsed).not.toHaveBeenCalled();
