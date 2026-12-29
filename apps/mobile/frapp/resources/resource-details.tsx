@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
+  useResourceFile,
   useResourcesData,
   type ResourceDocumentRow,
   type ResourcesIndex,
@@ -42,7 +43,7 @@ export function ResourceDetails({
 
 /**
  * The same Details for a file named somewhere else (an event's attachment):
- * the library is read once it is open, never with the screen.
+ * Resources is read once it is open, never with the screen.
  */
 export function FileDetails({
   id,
@@ -54,17 +55,22 @@ export function FileDetails({
   onClose: () => void;
 }) {
   const data = useResourcesData();
-  const doc = data.index?.documents.find((row) => row.id === id) ?? null;
+  const { doc, waiting, failed: unread } = useResourceFile(id, data.index);
+  const failed = data.failed ? data : unread;
   return (
     <DetailsSheet open title={doc?.title ?? title} onClose={onClose}>
-      {data.failed ? (
+      {failed ? (
         <ErrorCard
-          title={RESOURCES_WORDS.cantLoad}
-          error={data.error}
-          retrying={data.retrying}
-          onRetry={data.retry}
+          title={
+            data.failed
+              ? RESOURCES_WORDS.cantLoad
+              : RESOURCES_WORDS.cantShowFile
+          }
+          error={failed.error}
+          retrying={failed.retrying}
+          onRetry={failed.retry}
         />
-      ) : !data.index ? (
+      ) : !data.index || waiting ? (
         <Skeleton label={RESOURCES_WORDS.loadingDetails}>
           <View style={styles.waiting}>
             <SkeletonLine />

@@ -45,6 +45,18 @@ vi.mock("@/lib/pdf-viewer/read-file", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/pdf-viewer/read-file")>()),
   readPdfBase64: vi.fn(async () => state.base64),
 }));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  ...(await import("@repo/hooks/test-document-reads")).documentReadMocks(state),
+  useDocument: (_id: string, options?: unknown) => {
+    state.documentOptions.push(options);
+    return {
+      ...state.document,
+      isFetching: false,
+      refetch: state.refetch,
+    };
+  },
+}));
 vi.mock("@repo/hooks", async (importOriginal) => {
   const mutation = () => ({
     mutate: vi.fn(),
@@ -66,14 +78,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       settled: true,
       refetch: () => {},
     }),
-    useDocument: (_id: string, options?: unknown) => {
-      state.documentOptions.push(options);
-      return {
-        ...state.document,
-        isFetching: false,
-        refetch: state.refetch,
-      };
-    },
     useDocumentDownloadUrl: mutation,
     useSetDocumentPin: mutation,
     useSetDocumentStar: mutation,
@@ -86,9 +90,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useReplaceDocumentFile: mutation,
     useMoveDocuments: mutation,
     useCreateDocumentFolder: mutation,
-    useDocumentFolders: () => ({
-      refetch: vi.fn(async () => ({ data: undefined })),
-    }),
   };
 });
 

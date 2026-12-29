@@ -10,7 +10,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openedFrom } from "@/tests/opened-from";
-import { buildResourceIndex, type ResourcesData } from "@repo/hooks";
+import {
+  RESOURCES_WORDS,
+  buildResourceIndex,
+  type ResourcesData,
+} from "@repo/hooks";
 import {
   houseFileRow,
   namedFolderRow,
@@ -53,6 +57,17 @@ const pdf = vi.hoisted(() => ({
   releaseCanvas: vi.fn(),
 }));
 
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  ...(await import("@repo/hooks/test-document-reads")).documentReadMocks(state),
+  useDocument: (id: string, options?: { enabled?: boolean }) => {
+    state.queried.push({ id, enabled: options?.enabled ?? true });
+    const link = state.links[id];
+    return link
+      ? { ...state.documentQuery, data: { downloadUrl: link } }
+      : state.documentQuery;
+  },
+}));
 vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
   ...(await import("@repo/hooks/resources-fixtures")).backworkMocks({
@@ -107,8 +122,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // Drive's Settings link reads who holds the chapter's config permissions.
   useMyPermissions: () => ({ data: { permissions: [] } }),
   useResourcesData: () => state.data,
-  // The page watches the folders' re-read for a folder's access address.
-  useDocumentFolders: () => ({ isFetching: false }),
   useMinutesMeetings: () => ({
     meetings: [],
     byId: new Map([
@@ -118,13 +131,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: () => {},
   }),
   useMinutesList: () => ({ list: null, reread: () => {} }),
-  useDocument: (id: string, options?: { enabled?: boolean }) => {
-    state.queried.push({ id, enabled: options?.enabled ?? true });
-    const link = state.links[id];
-    return link
-      ? { ...state.documentQuery, data: { downloadUrl: link } }
-      : state.documentQuery;
-  },
   useDocumentDownloadUrl: () => mutation(),
   useSetDocumentPin: () => mutation(),
   useSetDocumentStar: () => mutation(),
@@ -318,6 +324,7 @@ describe("opening a file by its address", () => {
   it("says so for a file that isn't there or isn't the member's", () => {
     state.documentQuery.data = undefined;
     state.documentQuery.isError = true;
+    state.documentQuery.error = { statusCode: 404 };
     open("d-gone");
     draw();
     expect(
@@ -389,11 +396,28 @@ describe("opening a file by its address", () => {
     it("lets go of a file whose read has become a refusal", () => {
       state.documentQuery.data = houseFileRow("d-gone", "Old packet");
       state.documentQuery.isError = true;
+      state.documentQuery.error = { statusCode: 404 };
       open("d-gone");
       draw();
       expect(
         screen.getByText("This file isn't here, or you can't see it"),
       ).toBeInTheDocument();
+    });
+
+    it("offers Try again where the file's own read failed, never that it is missing", () => {
+      state.documentQuery.data = undefined;
+      state.documentQuery.isError = true;
+      state.documentQuery.error = { statusCode: 503 };
+      open("d-deep");
+      draw();
+      expect(
+        screen.getByText(RESOURCES_WORDS.cantShowFile),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("This file isn't here, or you can't see it"),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(state.documentQuery.refetch).toHaveBeenCalled();
     });
 
     it("never calls a file missing while the list is out", () => {

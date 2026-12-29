@@ -14,6 +14,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { heldRow } from "./held-row";
 import {
   selectChannelAccessOptions,
   type ChannelAccessOption,
@@ -54,6 +55,29 @@ export function useDocumentsSummary(options?: { enabled?: boolean }) {
     ...documentsSummaryQuery(client, chapterId),
     enabled: options?.enabled ?? true,
   });
+}
+
+/** A file as some list this app already read has it, a folder's or a search's. */
+export function useHeldDocument(id: string) {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  if (!id) return undefined;
+  return queryClient
+    .getQueriesData({ queryKey: documentListsKey(chapterId) })
+    .map(([key]) =>
+      heldRow<components["schemas"]["ChapterDocumentDto"]>(
+        queryClient,
+        key,
+        id,
+      ),
+    )
+    .find(Boolean);
+}
+
+/** Reads the folders again, for a form that checks its own hasn't moved. */
+export function useRereadFolders() {
+  const { refetch } = useDocumentsSummary({ enabled: false });
+  return async () => ({ data: (await refetch()).data?.folders });
 }
 
 /** The read useDocuments makes, for a screen that loads it ahead (#7607). */

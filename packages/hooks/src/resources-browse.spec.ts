@@ -473,3 +473,50 @@ describe("searchResources", () => {
     ).toEqual(["My old notes", "Chapter bylaws"]);
   });
 });
+
+describe("a library that holds only some of its files", () => {
+  const partly = () =>
+    buildResourceIndex(
+      [
+        folderRow("House", { files: 5, changed_at: "2026-11-20T10:00:00Z" }),
+        folderRow("House / Keys", {
+          files: 1,
+          changed_at: "2026-11-02T10:00:00Z",
+        }),
+        folderRow("Rush", { files: 0, changed_at: null }),
+      ],
+      [
+        documentRow("Loose"),
+        documentRow("Chore chart", { folder: "House" }),
+        documentRow("Front door", { folder: "House / Keys" }),
+      ],
+    );
+
+  it("says what each folder holds from its count, the folders inside included", () => {
+    const { byFolderName, count } = partly();
+    expect(byFolderName.get("House")!.facts).toMatchObject({
+      files: 6,
+      changedAt: "2026-11-20T10:00:00Z",
+    });
+    expect(byFolderName.get("Rush")!.facts.files).toBe(0);
+    expect(count).toBe(7);
+  });
+
+  it("knows which folders it holds every file of", () => {
+    const { byFolderName } = partly();
+    expect(byFolderName.get("House")!.whole).toBe(false);
+    expect(byFolderName.get("House / Keys")!.whole).toBe(true);
+    expect(byFolderName.get("Rush")!.whole).toBe(true);
+  });
+
+  it("counts the files themselves where a folder has no count", () => {
+    const index = buildResourceIndex(
+      [folderRow("House")],
+      [documentRow("Chore chart", { folder: "House" })],
+    );
+    expect(index.byFolderName.get("House")).toMatchObject({
+      whole: true,
+      facts: { files: 1 },
+    });
+  });
+});

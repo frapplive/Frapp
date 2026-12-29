@@ -76,7 +76,7 @@ const DATA = resourcesDataFixture({
 });
 
 function draw(onBack = vi.fn()) {
-  render(<FolderImportPane data={DATA} onBack={onBack} />);
+  render(<FolderImportPane data={DATA} library={[]} onBack={onBack} />);
   return onBack;
 }
 

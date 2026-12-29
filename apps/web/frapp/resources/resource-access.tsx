@@ -11,7 +11,7 @@ import {
   rowLevels,
   shownLevel,
   useDocumentAccessOptions,
-  useDocumentFolders,
+  useRereadFolders,
   useFolderAccessForm,
   useSetDocumentAccess,
   useSetFolderLevels,
@@ -160,13 +160,13 @@ function FolderAccessForm({
   onBack: () => void;
 }) {
   const save = useSetFolderLevels();
-  const folders = useDocumentFolders({ enabled: false });
+  const reread = useRereadFolders();
   const form = useFolderAccessForm({
     folder,
     start,
     inside,
     save,
-    reread: () => folders.refetch(),
+    reread,
     onSaved: (line) => {
       toast({ line, track: "resource-access: line" });
       onBack();

@@ -20,6 +20,7 @@ import {
   useDocumentTypes,
   useInvalidateDocuments,
   useRequestDocumentUploadUrls,
+  type ResourceDocumentRow,
   type ResourcesData,
 } from "@repo/hooks";
 import { MAX_UPLOAD_LABEL, acceptAttribute } from "@repo/validation";
@@ -141,9 +142,12 @@ const keepAll = () => true;
  */
 export function FolderImportPane({
   data,
+  library,
   onBack,
 }: {
   data: ResourcesData;
+  /** Every file, to find the likely copies by. */
+  library: readonly ResourceDocumentRow[];
   onBack: () => void;
 }) {
   const { hold } = usePaidWriteHold();
@@ -168,11 +172,9 @@ export function FolderImportPane({
       // Documents does (chapter-docs.md § Document types).
       typeOptions: typesQuery.isSuccess
         ? documentTypeRows(typesQuery.data).map((type) => type.name)
-        : documentTypeOptions(
-            (data.index?.documents ?? []).map((doc) => doc.document_type),
-          ),
+        : documentTypeOptions(library.map((doc) => doc.document_type)),
       folders: (data.folderRows ?? []).map((row) => row.name),
-      documents: (data.index?.documents ?? []).flatMap((doc) =>
+      documents: library.flatMap((doc) =>
         typeof doc.storage_path === "string"
           ? [
               {
@@ -186,7 +188,7 @@ export function FolderImportPane({
           : [],
       ),
     }),
-    [typesQuery.isSuccess, typesQuery.data, data.folderRows, data.index],
+    [typesQuery.isSuccess, typesQuery.data, data.folderRows, library],
   );
 
   const run = useSyncExternalStore(

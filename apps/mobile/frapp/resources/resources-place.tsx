@@ -12,6 +12,7 @@ import {
   mayUploadHere,
   resourcePath,
   type ResourceDocumentRow,
+  type PlaceFiles,
   type ResourcesData,
   type ResourcesPlace,
 } from "@repo/hooks";
@@ -20,7 +21,9 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "@repo/ui/phone/checkbox";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Group } from "@repo/ui/phone/group";
+import { useHoldContent } from "@repo/ui/phone/hold-content";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { resourceUploadPath, resourcesPath } from "../shell/places";
 import type { useResourceMenu } from "./resource-menu";
@@ -29,6 +32,7 @@ import {
   ResourceFileRow,
   ResourceFolderRow,
 } from "./resource-rows";
+import { fileBars, ResourcesFileBars } from "./resources-bars";
 
 /**
  * The path under a place's title (R4Phones, "Four folders down"): each step
@@ -100,18 +104,24 @@ export function ResourcesPlaceHead({
  */
 export function ResourcesPlaceList({
   place,
+  files,
   data,
   menu,
   selecting = false,
   onDoneSelecting,
 }: {
   place: ResourcesPlace;
+  /** What is still to come of its files, and whether they didn't load. */
+  files: Pick<PlaceFiles, "waiting" | "failed">;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
   selecting?: boolean;
   onDoneSelecting?: () => void;
 }) {
   const index = data.index!;
+  const { waiting, failed } = files;
+  // A folder's content is not there while bars stand in for its files.
+  useHoldContent(waiting > 0);
   if (selecting) {
     return (
       <SelectedFiles
@@ -121,7 +131,39 @@ export function ResourcesPlaceList({
       />
     );
   }
-  if (place.folders.length === 0 && place.files.length === 0) {
+  const inside = place.folders.map((folder) => (
+    <ResourceFolderRow
+      key={folder.key}
+      place={folder}
+      audience={data.audience}
+      showAudience={false}
+      entries={menu.folderEntries(folder)}
+    />
+  ));
+  if (failed) {
+    return (
+      <>
+        {inside.length > 0 ? <Group>{inside}</Group> : null}
+        <ErrorCard
+          title={RESOURCES_WORDS.cantLoadFiles}
+          error={failed.error}
+          retrying={failed.retrying}
+          onRetry={failed.retry}
+        />
+      </>
+    );
+  }
+  if (waiting > 0) {
+    return inside.length > 0 ? (
+      <Group>
+        {inside}
+        {fileBars(waiting)}
+      </Group>
+    ) : (
+      <ResourcesFileBars count={waiting} />
+    );
+  }
+  if (inside.length === 0 && place.files.length === 0) {
     return (
       <EmptyPlace
         place="folder"
@@ -138,15 +180,7 @@ export function ResourcesPlaceList({
   }
   return (
     <Group>
-      {place.folders.map((inside) => (
-        <ResourceFolderRow
-          key={inside.key}
-          place={inside}
-          audience={data.audience}
-          showAudience={false}
-          entries={menu.folderEntries(inside)}
-        />
-      ))}
+      {inside}
       {place.files.map((doc) => (
         <ResourceFileRow
           key={doc.id}

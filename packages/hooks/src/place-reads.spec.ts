@@ -1,6 +1,13 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { PLACE_READS, recordRead, type PlaceReadContext } from "./place-reads";
+import {
+  PLACE_READS,
+  folderRead,
+  recordRead,
+  type PlaceReadContext,
+} from "./place-reads";
+import { documentRow, folderRow } from "./resources-fixtures";
+import { documentsQuery, documentsSummaryQuery } from "./use-documents";
 import type { FrappClient } from "./use-frapp-client";
 import { startReads } from "./warm-reads";
 
@@ -81,6 +88,41 @@ describe("PLACE_READS", () => {
       enabledModules: { documents: false, meetings: false, backwork: true },
     };
     expect(warm("resources", { access }).paths()).toEqual([]);
+  });
+});
+
+describe("folderRead", () => {
+  const ctx = { client: {} as FrappClient, chapterId: "c" };
+  const opened = () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(documentsSummaryQuery(ctx.client, "c").queryKey, {
+      folders: [
+        {
+          ...folderRow("House", { id: "f-house" }),
+          files: 4,
+          changed_at: null,
+        },
+        { ...folderRow("Rush", { id: "f-rush" }), files: 1, changed_at: null },
+      ],
+      documents: [documentRow("Budget", { folder: "Rush" })],
+    });
+    return queryClient;
+  };
+
+  it("reads the list the open folder reads, by its id or its name", () => {
+    const list = documentsQuery(ctx.client, "c", {
+      folder: "House",
+      minutes: true,
+    }).queryKey;
+    for (const id of ["f-house", "House"]) {
+      expect(folderRead(opened(), ctx, id)?.queryKey).toEqual(list);
+    }
+  });
+
+  it("reads nothing for a folder whose files are all here, or that isn't", () => {
+    expect(folderRead(opened(), ctx, "Rush")).toBeNull();
+    expect(folderRead(opened(), ctx, "gone")).toBeNull();
+    expect(folderRead(new QueryClient(), ctx, "House")).toBeNull();
   });
 });
 

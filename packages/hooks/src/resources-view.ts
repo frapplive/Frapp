@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
   CONTROL_WORDS,
@@ -25,16 +24,15 @@ import {
   type ResourcePlace,
 } from "./resources-browse";
 import type { LibraryDocument } from "./document-library";
-import { heldRow, isSettledRefusal } from "./held-row";
+import { isSettledRefusal } from "./held-row";
 import {
-  documentListsKey,
   useDocument,
   useDocumentAccessOptions,
   useDocuments,
   useDocumentsSummary,
+  useHeldDocument,
   type DocumentStarIds,
 } from "./use-documents";
-import { useActiveChapterId } from "./use-frapp-client";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
 /**
@@ -89,6 +87,7 @@ export const RESOURCES_WORDS = {
   pinnedMark: "Pinned",
   loading: "Loading Resources",
   cantLoad: "Resources didn't load",
+  cantLoadFiles: "The files didn't load",
   /** A folder named in the address that this member doesn't have. */
   noSuchFolder: "This folder isn't here, or you can't see it",
   backToResources: "Back to Resources",
@@ -393,14 +392,14 @@ export type ResourcesData = {
   failed: boolean;
   /** What failed, for the error card's words. */
   error: unknown;
+  /** Reading it again, a change just made here included. */
   retrying: boolean;
   retry: () => void;
 };
 
 /**
- * The library, read once for the whole screen (and for Find's Documents
- * group): the documents with their minutes rows, the folders, who the
- * viewer is, and the chapter's tiers to name who sees a folder. The tiers
+ * What Resources opens with, read once for the whole screen: the folders,
+ * the files its first page names with every minutes row, who the viewer is, and the chapter's tiers to name who sees a folder. The tiers
  * are read only by someone who may add a file somewhere or manages
  * documents, which is who the API answers; without them a folder that not
  * everyone sees says "Limited" (`resourceAudienceLabel`).
@@ -475,16 +474,20 @@ function failureOf(read: {
   };
 }
 
+export type PlaceFiles = {
+  place: ResourcesPlace | null | undefined;
+  waiting: number;
+  failed: ResourcesFailure | null;
+};
+
 /**
  * An open folder with all of its files. `place` is the one given until they
  * are in, so its name, its path and the folders inside it show at once;
  * `waiting` is how many files are still to come.
  */
-export function usePlaceFiles(place: ResourcesPlace | null | undefined): {
-  place: ResourcesPlace | null | undefined;
-  waiting: number;
-  failed: ResourcesFailure | null;
-} {
+export function usePlaceFiles(
+  place: ResourcesPlace | null | undefined,
+): PlaceFiles {
   const reads = !!place?.folder && !place.whole;
   const read = useDocuments({
     folder: place?.folder?.name,
@@ -523,17 +526,11 @@ export function useResourceFile(
   waiting: boolean;
   failed: ResourcesFailure | null;
 } {
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
   const listed = index?.documents.find((row) => row.id === id) ?? null;
-  const held =
-    listed || !id
-      ? undefined
-      : queryClient
-          .getQueriesData({ queryKey: documentListsKey(chapterId) })
-          .map(([key]) => heldRow<ResourceDocumentRow>(queryClient, key, id))
-          .find(Boolean);
-  const own = useDocument(id, { enabled: !listed && (opening || !held) });
+  const held = useHeldDocument(listed ? "" : id);
+  const own = useDocument(id, {
+    enabled: !!id && !listed && (opening || (!!index && !held)),
+  });
   const refused = own.isError && isSettledRefusal(own.error);
   const found = refused ? undefined : (own.data ?? held);
   const doc = listed ?? (found && found.meeting_id === null ? found : null);
@@ -544,16 +541,23 @@ export function useResourceFile(
   };
 }
 
+/** The whole library, `null` until it is read. */
+export type ResourceSearchLibrary = {
+  library: LibraryDocument<ResourceDocumentRow>[] | null;
+  documents: readonly ResourceDocumentRow[] | null;
+  failed: ResourcesFailure | null;
+};
+
 /**
  * Every file, for a search, which matches names, folders and near misses at
  * once: read once `enabled`, its words normalised once per library, so a
  * keystroke only matches. `documents` is the same files as they came.
  */
-export function useResourceSearchLibrary({ enabled }: { enabled: boolean }): {
-  library: LibraryDocument<ResourceDocumentRow>[] | null;
-  documents: readonly ResourceDocumentRow[] | null;
-  failed: ResourcesFailure | null;
-} {
+export function useResourceSearchLibrary({
+  enabled,
+}: {
+  enabled: boolean;
+}): ResourceSearchLibrary {
   const every = useDocuments({ minutes: true, enabled });
   const documents = enabled ? (every.data ?? null) : null;
   return {

@@ -43,6 +43,9 @@ const state = vi.hoisted(() => ({
   toWrite: [] as ActivityMinutesToWrite[],
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
+  /** Every file, where the page holds only some; how its reads stand. */
+  files: undefined as ResourceDocumentRow[] | undefined,
+  fileReads: undefined as "waiting" | "failed" | undefined,
 }));
 
 vi.mock("@/frapp/shell/use-shell-access", () => ({
@@ -86,6 +89,10 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
   useEventTypeColours: () => ({ colourOf: () => "plain", settled: true }),
+}));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  ...(await import("@repo/hooks/test-document-reads")).documentReadMocks(state),
 }));
 vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
@@ -153,9 +160,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         picker: null,
         connection: state.drive,
       },
-    }),
-    useDocumentFolders: () => ({
-      refetch: vi.fn(async () => ({ data: undefined })),
     }),
     useSyncGoogleDrive: () => mutation(vi.fn()),
     useConnectGoogleDrive: () => mutation(vi.fn()),
@@ -232,6 +236,8 @@ describe("the phone's Resources", () => {
     state.drafts = [];
     state.backwork = [BACKWORK_MIDTERM];
     state.backworkReads = undefined;
+    state.files = undefined;
+    state.fileReads = undefined;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -407,6 +413,35 @@ describe("the phone's Resources", () => {
     await draw();
     await press("House");
     expect(router.push).toHaveBeenCalledWith("/resources?folder=folder-3");
+  });
+
+  it("holds a folder's place while its files load, then lists them all (#7680)", async () => {
+    const { folders, documents } = library();
+    state.files = [
+      ...documents,
+      documentRow("Chore chart", { folder: "House" }),
+    ];
+    state.data = resources({
+      folders: folders.map((row) =>
+        row.name === "House" ? { ...row, files: 3, changed_at: null } : row,
+      ),
+      documents,
+    });
+    state.fileReads = "waiting";
+    await draw("House");
+    expect(screenText(tree!)).toContain("3 files");
+    expect(screenText(tree!)).not.toContain("Rush budget");
+    act(() => tree!.unmount());
+
+    state.fileReads = "failed";
+    await draw("House");
+    expect(screenText(tree!)).toContain(RESOURCES_WORDS.cantLoadFiles);
+    act(() => tree!.unmount());
+
+    state.fileReads = undefined;
+    await draw("House");
+    expect(screenText(tree!)).toContain("Chore chart");
+    expect(screenText(tree!)).toContain("Rush budget");
   });
 
   it("titles a folder by its name, with the path under it as links", async () => {

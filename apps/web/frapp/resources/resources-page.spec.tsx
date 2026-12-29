@@ -70,8 +70,10 @@ const state = vi.hoisted(() => ({
   sync: vi.fn(),
   connect: vi.fn(),
   reread: vi.fn(),
-  /** The folders' list is re-reading (a folder just made isn't in it yet). */
-  foldersFetching: false,
+  /** Every file, where the page holds only some; how its reads stand. */
+  files: undefined as ResourceDocumentRow[] | undefined,
+  fileReads: undefined as "waiting" | "failed" | undefined,
+  rereadFiles: vi.fn(),
   replaceFile: vi.fn(),
   permissions: [] as string[],
   enabledModules: {} as Record<string, boolean>,
@@ -183,6 +185,11 @@ vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
   useEventTypeColours: () => ({ colourOf: () => "plain", settled: true }),
 }));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  ...(await import("@repo/hooks/test-document-reads")).documentReadMocks(state),
+  useRereadFolders: () => state.reread,
+}));
 vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
   ...(await import("@repo/hooks/resources-fixtures")).backworkMocks(state),
@@ -237,10 +244,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useReplaceDocumentFile: () => ({
       ...mutation(vi.fn()),
       mutateAsync: state.replaceFile,
-    }),
-    useDocumentFolders: () => ({
-      refetch: state.reread,
-      isFetching: state.foldersFetching,
     }),
     useRequestDocumentUploadUrl: () => mutation(vi.fn()),
     useConfirmDocumentUpload: () => ({
@@ -335,7 +338,8 @@ function resources({
 
 beforeEach(() => {
   resetResourceRowIds();
-  state.foldersFetching = false;
+  state.files = undefined;
+  state.fileReads = undefined;
   state.params = new URLSearchParams();
   state.push.mockReset();
   state.replace.mockReset();
@@ -354,6 +358,7 @@ beforeEach(() => {
   state.replaceFile.mockReset();
   state.star.mockReset();
   state.stars = { folder_ids: [], document_ids: [] };
+  state.rereadFiles.mockReset();
   state.reread.mockReset();
   state.reread.mockImplementation(async () => ({
     data: (state.data as ResourcesData | null)?.folderRows ?? undefined,
@@ -575,6 +580,93 @@ describe("inside a folder (R4Folder, R4Inside)", () => {
       screen.getByRole("button", { name: "Back to Resources" }),
     );
     expect(state.push).toHaveBeenCalledWith("/documents");
+  });
+});
+
+describe("a folder the page holds only some files of (#7680)", () => {
+  beforeEach(() => {
+    const { folders, documents } = officerLibrary();
+    const more = Array.from({ length: 3 }, (_, row) =>
+      documentRow(`Chore chart ${row + 1}`, { folder: "House" }),
+    );
+    state.files = [...documents, ...more];
+    state.data = resources({
+      folders: folders.map((row) =>
+        row.name === "House"
+          ? { ...row, files: 5, changed_at: "2026-11-20T10:00:00Z" }
+          : row,
+      ),
+      documents,
+    });
+  });
+
+  it("says how many it holds on the way in, and lists them once inside", () => {
+    const { unmount } = render(<ResourcesPage />);
+    expect(
+      screen.getByRole("link", { name: /^House, 5 files/ }),
+    ).toBeInTheDocument();
+    unmount();
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    expect(screen.getByText("Chore chart 3")).toBeInTheDocument();
+    expect(screen.getByText("Chapter bylaws")).toBeInTheDocument();
+  });
+
+  it("holds a bar for each file while they load, its name and search in place", () => {
+    state.fileReads = "waiting";
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    const bars = screen.getByRole("status", { name: RESOURCES_WORDS.loading });
+    expect(
+      within(bars).getAllByRole("listitem", { hidden: true }),
+    ).toHaveLength(5);
+    expect(screen.getByPlaceholderText("Search in House")).toBeInTheDocument();
+    expect(screen.queryByText("Chapter bylaws")).toBeNull();
+  });
+
+  it("says its files didn't load, never that it is empty", async () => {
+    state.fileReads = "failed";
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    expect(screen.getByText(RESOURCES_WORDS.cantLoadFiles)).toBeInTheDocument();
+    expect(screen.queryByText(EMPTY_PLACES.folder.line)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.rereadFiles).toHaveBeenCalledOnce();
+  });
+
+  it("searches every file, and never says nothing matches while they load", async () => {
+    render(<ResourcesPage />);
+    await userEvent.type(screen.getByPlaceholderText("Search"), "chore");
+    expect(await screen.findByText("Chore chart 2")).toBeInTheDocument();
+    cleanup();
+
+    state.fileReads = "waiting";
+    render(<ResourcesPage />);
+    const field = screen.getByPlaceholderText("Search");
+    await userEvent.clear(field);
+    await userEvent.type(field, "chore");
+    expect(
+      await screen.findByRole("status", { name: RESOURCES_WORDS.loading }),
+    ).toBeInTheDocument();
+  });
+
+  it("says a search's files didn't load", async () => {
+    state.fileReads = "failed";
+    render(<ResourcesPage />);
+    await userEvent.type(screen.getByPlaceholderText("Search"), "chore");
+    expect(
+      await screen.findByText(RESOURCES_WORDS.cantLoad),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the import once every file is here to look for copies in", () => {
+    state.params = new URLSearchParams("panel=import");
+    state.fileReads = "waiting";
+    const { rerender } = render(<ResourcesPage />);
+    expect(screen.queryByText("Import pane")).toBeNull();
+    state.fileReads = undefined;
+    rerender(<ResourcesPage />);
+    expect(screen.getByText("Import pane")).toBeInTheDocument();
   });
 });
 
@@ -1035,14 +1127,14 @@ describe("the one menu (R4Menus)", () => {
     // New folder pushes the access address at once; until the folders'
     // re-read lands, the list doesn't hold Rush yet.
     state.params = new URLSearchParams("folder=Rush&access=f-rush");
-    state.foldersFetching = true;
+    state.data = { ...(state.data as ResourcesData), retrying: true };
     const { rerender } = render(<ResourcesPage />);
     expect(
       screen.getByRole("status", { name: ACCESS_WORDS.loading }),
     ).toBeInTheDocument();
     expect(screen.queryByText(RESOURCES_WORDS.noSuchFolder)).toBeNull();
     // Once read, a folder that still isn't there says so.
-    state.foldersFetching = false;
+    state.data = { ...(state.data as ResourcesData), retrying: false };
     rerender(<ResourcesPage />);
     expect(screen.getByText(RESOURCES_WORDS.noSuchFolder)).toBeInTheDocument();
   });

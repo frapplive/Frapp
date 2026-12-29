@@ -13,6 +13,7 @@ import {
   mayUploadHere,
   resourcePath,
   type ResourceDocumentRow,
+  type PlaceFiles,
   type ResourcesData,
   type ResourcesPlace,
 } from "@repo/hooks";
@@ -25,7 +26,9 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Group } from "@repo/ui/web/group";
+import { useHoldContent } from "@repo/ui/web/hold-content";
 import { Row } from "@repo/ui/web/row";
 import { LinkButton } from "@repo/ui/web/link-button";
 import type { useResourceMenu } from "./resource-menu";
@@ -35,6 +38,7 @@ import {
   ResourceFileRow,
   ResourceFolderRow,
 } from "./resource-rows";
+import { fileBars, ResourcesFileBars } from "./resources-bars";
 
 /**
  * Where a page inside Resources is: "Resources / Finance / Receipts", each
@@ -157,12 +161,15 @@ export function ResourcesPlaceHead({
 /** What a folder holds: its folders, then its files. */
 export function ResourcesPlaceList({
   place,
+  files,
   data,
   menu,
   selecting = false,
   onDoneSelecting,
 }: {
   place: ResourcesPlace;
+  /** What is still to come of its files, and whether they didn't load. */
+  files: Pick<PlaceFiles, "waiting" | "failed">;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
   /** Select mode: each movable file takes a tick, and Move moves them. */
@@ -171,6 +178,9 @@ export function ResourcesPlaceList({
 }) {
   const router = useRouter();
   const index = data.index!;
+  const { waiting, failed } = files;
+  // A folder's content is not there while bars stand in for its files.
+  useHoldContent(waiting > 0);
   if (selecting) {
     return (
       <SelectedFiles
@@ -180,7 +190,39 @@ export function ResourcesPlaceList({
       />
     );
   }
-  if (place.folders.length === 0 && place.files.length === 0) {
+  const inside = place.folders.map((folder) => (
+    <ResourceFolderRow
+      key={folder.key}
+      place={folder}
+      audience={data.audience}
+      showAudience={false}
+      entries={menu.folderEntries(folder)}
+    />
+  ));
+  if (failed) {
+    return (
+      <>
+        {inside.length > 0 ? <Group>{inside}</Group> : null}
+        <ErrorCard
+          title={RESOURCES_WORDS.cantLoadFiles}
+          error={failed.error}
+          retrying={failed.retrying}
+          onRetry={failed.retry}
+        />
+      </>
+    );
+  }
+  if (waiting > 0) {
+    return inside.length > 0 ? (
+      <Group>
+        {inside}
+        {fileBars(waiting)}
+      </Group>
+    ) : (
+      <ResourcesFileBars count={waiting} />
+    );
+  }
+  if (inside.length === 0 && place.files.length === 0) {
     return (
       <EmptyPlace
         place="folder"
@@ -194,15 +236,7 @@ export function ResourcesPlaceList({
   }
   return (
     <Group>
-      {place.folders.map((inside) => (
-        <ResourceFolderRow
-          key={inside.key}
-          place={inside}
-          audience={data.audience}
-          showAudience={false}
-          entries={menu.folderEntries(inside)}
-        />
-      ))}
+      {inside}
       {place.files.map((doc) => (
         <ResourceFileRow
           key={doc.id}

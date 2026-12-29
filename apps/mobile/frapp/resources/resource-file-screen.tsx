@@ -9,6 +9,7 @@ import {
   resourcePlaceOf,
   selectDownloadUrl,
   useDocument,
+  useResourceFile,
   useResourcesData,
   type ResourceDocumentRow,
 } from "@repo/hooks";
@@ -59,7 +60,9 @@ export function ResourceFileScreen({
   const data = useResourcesData();
   const menu = useResourceMenu(data, null);
   const index = data.index;
-  const doc = index?.documents.find((row) => row.id === id) ?? null;
+  const { doc, waiting, failed } = useResourceFile(id, index, {
+    opening: true,
+  });
   const minutes = doc?.meeting_id ?? null;
   // Minutes are no file: their address opens them where Resources' rows
   // do, once the minutes read says where that is.
@@ -87,8 +90,19 @@ export function ResourceFileScreen({
         />
       </View>
     );
-  } else if (!index || minutes) {
+  } else if (!index || minutes || waiting) {
     body = <FileSkeleton />;
+  } else if (failed) {
+    body = (
+      <View style={styles.failed}>
+        <ErrorCard
+          title={RESOURCES_WORDS.cantShowFile}
+          error={failed.error}
+          retrying={failed.retrying}
+          onRetry={failed.retry}
+        />
+      </View>
+    );
   } else if (!doc) {
     body = <EmptyLine line={RESOURCES_WORDS.noSuchFile} />;
   } else {

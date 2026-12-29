@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import {
   can,
@@ -10,7 +10,7 @@ import { resourcesViews } from "./backwork-view";
 import { memberBirthdaysQuery } from "./calendar-birthdays";
 import { useMeetingsOn } from "./chapter-gates";
 import { councilEventsQuery } from "./use-council-events";
-import { documentsSummaryQuery } from "./use-documents";
+import { documentsQuery, documentsSummaryQuery } from "./use-documents";
 import { eventTypesQuery } from "./use-event-types";
 import { eventQuery, eventsQuery } from "./use-events";
 import {
@@ -99,19 +99,24 @@ export const PLACE_READS: Readonly<
 };
 
 /** A thing with a page of its own that a list's row opens. */
-export type WarmRecord = { kind: "event" | "task" | "album"; id: string };
+export type WarmRecord = {
+  kind: "event" | "task" | "album" | "folder";
+  /** A folder's is what its address says: its id or its full name. */
+  id: string;
+};
 
 /** The place each kind of record belongs to. */
 const RECORD_PLACE = {
   event: "calendar",
   task: "calendar",
   album: "photos",
+  folder: "resources",
 } as const satisfies Record<WarmRecord["kind"], ShellPlace>;
 
 /** The one read a record's page waits on: an album's is its first photos. */
 export function recordRead(
   { client, chapterId }: Pick<PlaceReadContext, "client" | "chapterId">,
-  { kind, id }: WarmRecord,
+  { kind, id }: WarmRecord & { kind: Exclude<WarmRecord["kind"], "folder"> },
 ): WarmRead {
   switch (kind) {
     case "event":
@@ -121,6 +126,33 @@ export function recordRead(
     case "album":
       return firstPage(photoAlbumQuery(client, chapterId, id));
   }
+}
+
+/**
+ * A folder's files (`usePlaceFiles`), named by what Resources opened with:
+ * nothing until that is here, or where it already holds them all.
+ */
+export function folderRead(
+  queryClient: QueryClient,
+  { client, chapterId }: Pick<PlaceReadContext, "client" | "chapterId">,
+  id: string,
+): WarmRead | null {
+  const summary = queryClient.getQueryData(
+    documentsSummaryQuery(client, chapterId).queryKey,
+  );
+  const folder = summary?.folders.find(
+    (row) => row.id === id || row.name === id,
+  );
+  if (!folder) return null;
+  const held = summary!.documents.filter((doc) => doc.folder === folder.name);
+  return held.length >= folder.files
+    ? null
+    : one(
+        documentsQuery(client, chapterId, {
+          folder: folder.name,
+          minutes: true,
+        }),
+      );
 }
 
 /** What the member may open, or `null` until it is known. */
@@ -167,8 +199,13 @@ export function useWarmRecord(): (record: WarmRecord) => void {
     (record) => {
       if (!chapterId || !access) return;
       if (!hasShellPlace(RECORD_PLACE[record.kind], access)) return;
-      const read = recordRead({ client, chapterId }, record);
-      startReads(queryClient, [read], deviceConnection());
+      const { kind, id } = record;
+      const ctx = { client, chapterId };
+      const read =
+        kind === "folder"
+          ? folderRead(queryClient, ctx, id)
+          : recordRead(ctx, { kind, id });
+      if (read) startReads(queryClient, [read], deviceConnection());
     },
     [queryClient, client, chapterId, access],
   );
