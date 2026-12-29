@@ -31,8 +31,14 @@ export type PlacedOffset = (
   placement: JumpPlacement,
 ) => number | null;
 
-/** How long the fallback waits for rows near the target to render. */
+/** How long the fallback waits for rows nearer the target to render. */
 export const JUMP_RETRY_MS = 100;
+
+/**
+ * How many waits in a row may bring the list no nearer the target before the
+ * jump gives up, so a list that stops drawing isn't asked forever.
+ */
+export const JUMP_STALLED_WAITS = 10;
 
 /**
  * How long after a jump the list's drawing can still place its row
@@ -45,13 +51,16 @@ export const JUMP_PLACE_AGAIN_MS = 1000;
  * A reply quote's tap scrolls the s05 thread to its parent (#2775), when the
  * parent is a row in the list.
  *
- * Rows have no fixed height, so a target outside the rendered window fails
- * `scrollToIndex` once. The fallback scrolls near it by the average row height
- * and tries once more. That retry looks the message up again when it fires,
- * in the rows on screen then, rather than reusing the failed index: the rows
- * can change under a pending retry, and `scrollToIndex` throws (it does not
- * fail) on an index past the end of a shorter list, inside a timer where
- * nothing catches it. A channel switch (`resetKey`), which also gives the
+ * Rows have no fixed height, so `scrollToIndex` fails on a target past the
+ * last row the list has measured. The fallback scrolls toward it by the
+ * average row height, which stops at the end of what is drawn, waits for the
+ * list to draw on from there and tries again, for as long as each wait brings
+ * it nearer: a message a hundred rows back is several of those away, and one
+ * retry left the list at the newest message with nothing said (#9330). Each
+ * try looks the message up again when it fires, in the rows on screen then,
+ * rather than reusing the failed index: the rows can change under a pending
+ * retry, and `scrollToIndex` throws (it does not fail) on an index past the
+ * end of a shorter list, inside a timer where nothing catches it. A channel switch (`resetKey`), which also gives the
  * thread a fresh list, or unmount cancels a pending retry.
  *
  * `placedOffset`, where the list can say, works out the offset itself and
@@ -69,21 +78,28 @@ export const JUMP_PLACE_AGAIN_MS = 1000;
 export function useJumpToMessage<L extends JumpableList>(
   rows: readonly { message: { id: string } }[],
   resetKey: string | null,
-  placedOffset?: PlacedOffset,
+  placedOffset: PlacedOffset | undefined,
+  /** Each time a jump that has to wait for rows moves on, arriving included. */
+  onNearer: () => void,
 ) {
   const listRef = useRef<L>(null);
   const rowsRef = useRef(rows);
   const placedOffsetRef = useRef(placedOffset);
+  const onNearerRef = useRef(onNearer);
   useEffect(() => {
     rowsRef.current = rows;
     placedOffsetRef.current = placedOffset;
-  }, [rows, placedOffset]);
+    onNearerRef.current = onNearer;
+  }, [rows, placedOffset, onNearer]);
   const targetRef = useRef<string | null>(null);
   // Where the jump puts the row: the middle by default. The message menu
   // (#5479) brings a row to the bottom (0) or top (1) of an inverted list,
   // offset past what its cell draws under the message.
   const placeRef = useRef<JumpPlacement>(MIDDLE);
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // How far the list had measured when the jump last failed, and how many
+  // waits in a row have brought it no further.
+  const drawingRef = useRef({ measured: -1, stalled: 0 });
   // A jump `scrollToIndex` took, still to be placed from the drawn rows.
   const unplacedRef = useRef<{ messageId: string; until: number } | null>(null);
 
@@ -138,6 +154,7 @@ export function useJumpToMessage<L extends JumpableList>(
       if (index === -1) return;
       letGo();
       targetRef.current = messageId;
+      drawingRef.current = { measured: -1, stalled: 0 };
       placeRef.current = placement ?? MIDDLE;
       scrollTo(index);
     },
@@ -145,11 +162,23 @@ export function useJumpToMessage<L extends JumpableList>(
   );
 
   const onScrollToIndexFailed = useCallback(
-    (info: { index: number; averageItemLength: number }) => {
+    (info: {
+      index: number;
+      averageItemLength: number;
+      highestMeasuredFrameIndex: number;
+    }) => {
       const target = targetRef.current;
-      // One retry per jump.
-      targetRef.current = null;
       if (!target) return;
+      const { measured, stalled } = drawingRef.current;
+      const nearer = info.highestMeasuredFrameIndex > measured;
+      if (!nearer && stalled >= JUMP_STALLED_WAITS) {
+        targetRef.current = null;
+        return;
+      }
+      drawingRef.current = {
+        measured: Math.max(measured, info.highestMeasuredFrameIndex),
+        stalled: nearer ? 0 : stalled + 1,
+      };
       listRef.current?.scrollToOffset({
         offset: info.averageItemLength * info.index,
         animated: false,
@@ -159,6 +188,7 @@ export function useJumpToMessage<L extends JumpableList>(
         const index = indexOf(target);
         if (index === -1) return;
         scrollTo(index);
+        onNearerRef.current();
       }, JUMP_RETRY_MS);
     },
     [scrollTo],

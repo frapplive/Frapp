@@ -30,6 +30,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * about.
  */
 const MESSAGE_TEXT_MAX = 1000;
+/** The most of one file's name a line carries. */
+export const FILE_NAME_MAX = 160;
+/** The files of one message a line names; the rest are counted. */
+const FILES_NAMED = 5;
 
 /** The most messages one read or search returns: one source each. */
 export const MESSAGES_PER_RESULT = AGENT_RESULT_MAX_SOURCES;
@@ -248,6 +252,30 @@ export function distinctEntities(entities: readonly AgentEntity[]) {
 }
 
 /**
+ * A message's words, and the names of the files posted with it. A name is a
+ * member's words too, so it stands after the colon with them, exactly as
+ * written: a quote of it has to match. A message with neither is one asked
+ * about by its id or a thread's first, and holds what is never named.
+ */
+function said(message: CatchUpMessage): string {
+  const files = message.files ?? [];
+  const named = files
+    .slice(0, FILES_NAMED)
+    .map((name) => flat(name, FILE_NAME_MAX));
+  const rest = files.length - named.length;
+  return (
+    [
+      flat(message.content, MESSAGE_TEXT_MAX),
+      named.length > 0
+        ? `[attached: ${named.join(', ')}${rest > 0 ? `, and ${rest} more` : ''}]`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ') || '[a photo, a video or a voice message]'
+  );
+}
+
+/**
  * One channel message as a source: one message, one source, one line.
  *
  * The line is the tool's words up to the colon (who, where, when, how) and
@@ -291,8 +319,12 @@ export function messageSource(
         type: 'message',
         channel_id: channel.id,
         message_id: message.id,
+        // A reply is held by its thread, never the channel's timeline.
+        ...(message.threadRootId
+          ? { thread_root_id: message.threadRootId }
+          : {}),
       },
-      text: `${[where, ...how].join(', ')}: ${flat(message.content, MESSAGE_TEXT_MAX)}`,
+      text: `${[where, ...how].join(', ')}: ${said(message)}`,
       chat: true,
       authorIds: [message.senderId],
     },

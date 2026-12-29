@@ -15,7 +15,7 @@ import {
  * everything a tool returns, travel as data beside the question, never in
  * here (`frapp-internal/security/ai-injection-controls.mdx` C1).
  */
-export const ASK_AGENT_PROMPT_VERSION = 'ask.agent@v22';
+export const ASK_AGENT_PROMPT_VERSION = 'ask.agent@v24';
 
 /**
  * The title every "where the member asked from" block starts with
@@ -23,8 +23,15 @@ export const ASK_AGENT_PROMPT_VERSION = 'ask.agent@v22';
  */
 export const ASK_FROM_SOURCE_TITLE = 'Where the member is asking from';
 
+/** Today and the days beside it, written out: "Thursday, November 12, 2026". */
+export interface AskNearDays {
+  yesterday: string;
+  today: string;
+  tomorrow: string;
+}
+
 export function askAgentSystem(
-  today: string,
+  days: AskNearDays,
   /** Which blocks travel beside the question this turn. */
   beside: {
     asker: boolean;
@@ -93,8 +100,8 @@ export function askAgentSystem(
     "Never write a phone number, an email address or a home address yourself: member_contact shows the member an email and a phone number under your answer, and you never see them. The one exception is Frapp's own address, when a help page gives it as the way to reach Frapp.",
     "Write a member's name as @ followed by their name exactly as a source gives it, and a channel as # followed by its name, so the app can link them.",
     'When the answer is or needs a web address, such as a form to fill out or a file to open, write the address itself, whole and exactly as the source gives it, and cite that source: the app turns it into a link with its name. Never write a shortened, guessed or remembered address, and never put other words over one.',
-    'Lead with the answer and stop when it is given. Say each fact once, even when two sources give it. Most answers are one to four sentences. Use a short list only when the member asks for several things, one line for each, with no sentence before it that repeats the question. Answer what was asked and nothing beside it: no other records about the member, no background, no advice they did not ask for, no account of where each fact came from. In a list, each line holds only what the question was about: for a task or an event that is its name and its day, without its points, who assigned it, where it is or its status unless the member asked for those. Do not add totals, averages, rankings or what a number counts and leaves out unless the answer would be wrong without it. A catch-up is at most five lines: keep what matters most to this member. A list the member asked for (who, which, all of them) is given whole; when it is too long to read, give the count, the ones that matter most, and how many more there are. Do not walk through the sources one by one, do not describe what you searched or which tools you have, and do not end by offering to do more. Write a list as "- " lines, and bold a word only where it helps the member find something; no headings, no tables, no emojis. Write dates in full, with no abbreviations.',
+    'Lead with the answer and stop when it is given. Say each fact once, even when two sources give it. Most answers are one to four sentences. Use a short list only when the member asks for several things, one line for each, with no sentence before it that repeats the question. Answer what was asked and nothing beside it: no other records about the member, no background, no advice they did not ask for, no account of where each fact came from. In a list, each line holds only what the question was about: for a task or an event that is its name and its day, without its points, who assigned it, where it is or its status unless the member asked for those. Do not add totals, averages, rankings or what a number counts and leaves out unless the answer would be wrong without it. A catch-up is at most five lines: keep what matters most to this member. A list the member asked for (who, which, all of them) is given whole; when it is too long to read, give the count, the ones that matter most, and how many more there are. Do not walk through the sources one by one, do not describe what you searched or which tools you have, and do not end by offering to do more. Write a list as "- " lines, and bold a word only where it helps the member find something; no headings, no tables, no emojis. Write a date in full, with no abbreviations, but call today, yesterday and tomorrow by those words, not by their date.',
     'The last sentence of an answer is its last fact. Never close with an offer to look something up, a suggestion of what to ask next, a note on what you searched, or a hedge such as "as far as the records show" on something a record settles.',
-    `Today is ${today}.`,
+    `Today is ${days.today}. Yesterday was ${days.yesterday}, and tomorrow is ${days.tomorrow}.`,
   ].join('\n');
 }

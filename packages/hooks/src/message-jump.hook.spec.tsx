@@ -80,6 +80,24 @@ describe("useMessageJump", () => {
     expect(result.current.landing).toBeNull();
   });
 
+  it("lasts its full time from when the list gets there, not from when it set out (#9330)", () => {
+    const { result } = renderHook((p: Input) => useMessageJump(p), {
+      initialProps: input({ named: "m2" }),
+    });
+    // The list is several draws away from the message.
+    for (let draws = 0; draws < 5; draws += 1) {
+      act(() => void vi.advanceTimersByTime(JUMP_LIT_FOR - 1));
+      act(() => result.current.keepLanding());
+      expect(result.current.landing).toEqual({ id: "m2", key: 1 });
+    }
+    expect(result.current.active).toBe(true);
+    act(() => void vi.advanceTimersByTime(JUMP_LIT_FOR));
+    expect(result.current.landing).toBeNull();
+    // Over is over: a late word from the list starts nothing.
+    act(() => result.current.keepLanding());
+    expect(result.current.active).toBe(false);
+  });
+
   it("keeps the same landing when a new message arrives, so the timeline scrolls once", () => {
     const props = input({ named: "m2" });
     const { result, rerender } = renderHook((p: Input) => useMessageJump(p), {

@@ -324,7 +324,17 @@ export type AskSourcePage = (typeof ASK_SOURCE_PAGES)[number];
 export type AskSourceTarget =
   | { type: "document"; document_id: string; page: number | null }
   | { type: "meeting"; meeting_id: string }
-  | { type: "message"; channel_id: string; message_id: string }
+  /**
+   * `thread_root_id` is set for a reply in a thread: the thread's first
+   * message. A channel's timeline never holds replies, so the reply opens in
+   * its thread.
+   */
+  | {
+      type: "message";
+      channel_id: string;
+      message_id: string;
+      thread_root_id?: string;
+    }
   | { type: "page"; page: AskSourcePage }
   /**
    * A backwork file. The client fetches `GET /v1/backwork/:id`'s signed
@@ -707,8 +717,14 @@ export function askSourceTarget(source: AskSource): AskSourceTarget | null {
     case "message": {
       const channel = text("channel_id");
       const message = text("message_id");
+      const root = text("thread_root_id");
       return channel && message
-        ? { type: "message", channel_id: channel, message_id: message }
+        ? {
+            type: "message",
+            channel_id: channel,
+            message_id: message,
+            ...(root ? { thread_root_id: root } : {}),
+          }
         : null;
     }
     case "page": {

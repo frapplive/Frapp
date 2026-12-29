@@ -450,6 +450,7 @@ function AnswerText({
       citations={answer.citations}
       entities={entities}
       links={links}
+      sources={answer.sources}
       marker={marker}
       canOpenChannel={canOpenChannel}
     />

@@ -53,6 +53,7 @@ export function AskPostedBody({
         text={text}
         citations={citations}
         entities={NO_ENTITIES}
+        sources={sources}
         marker={marker}
       />
       {notes.length > 0 ? (

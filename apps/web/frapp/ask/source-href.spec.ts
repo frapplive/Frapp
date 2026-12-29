@@ -25,6 +25,17 @@ describe("askSourceHref", () => {
         source({ type: "message", channel_id: "c1", message_id: "x1" }),
       ),
     ).toBe("/chat?channel=c1&message=x1");
+    // A reply opens in its thread, because the channel never lists it.
+    expect(
+      askSourceHref(
+        source({
+          type: "message",
+          channel_id: "c1",
+          message_id: "x2",
+          thread_root_id: "x1",
+        }),
+      ),
+    ).toBe("/chat?channel=c1&thread=x1&message=x2");
   });
 
   it("opens minutes on their meeting's page, or a draft in the editor (3B12)", () => {
