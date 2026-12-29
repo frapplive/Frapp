@@ -21,13 +21,25 @@ export type NativePlatform = "ios" | "android";
  * Where a phone installs the app: the one default for the web's Get the app
  * buttons (`apps/web/lib/app-install.ts`) and the API's update screen
  * (`client-policy.service.ts`), which `NEXT_PUBLIC_*_INSTALL_URL` and
- * `MOBILE_UPDATE_URL_*` only override. During the beta the iOS app is on TestFlight and the
- * Android app on Play's internal track, so these open for testers only until
- * each store lists the app publicly.
+ * `MOBILE_UPDATE_URL_*` only override. The App Store lists the app; Google Play
+ * has it in a closed test, so its page opens for testers only until it is public.
  */
 export const STORE_LISTING_URLS: Readonly<Record<NativePlatform, string>> = {
   ios: `https://apps.apple.com/app/id${APP_STORE_APP_ID}`,
   android: `https://play.google.com/store/apps/details?id=${NATIVE_APP_ID}`,
+};
+
+/**
+ * Where someone writes a review of the app (#9409), for a store that takes
+ * them: Google Play takes none from a closed test's testers, so Android has no
+ * address until the app is public there. The query is Apple's own
+ * (developer.apple.com/documentation/storekit/requesting-app-store-reviews);
+ * Play has no such address, and its listing holds its reviews.
+ */
+export const STORE_REVIEW_URLS: Readonly<
+  Partial<Record<NativePlatform, string>>
+> = {
+  ios: `${STORE_LISTING_URLS.ios}?action=write-review`,
 };
 
 /**

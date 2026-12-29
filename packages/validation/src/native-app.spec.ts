@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   STORE_LISTING_URLS,
+  STORE_REVIEW_URLS,
   extractInviteToken,
   openAppUrl,
   openInAppUrl,
@@ -53,6 +54,14 @@ describe("STORE_LISTING_URLS", () => {
       ios: "https://apps.apple.com/app/id6812025642",
       android:
         "https://play.google.com/store/apps/details?id=live.frapp.mobile",
+    });
+  });
+});
+
+describe("STORE_REVIEW_URLS (#9409)", () => {
+  it("opens the App Store's review page, and nothing on Android while Play is a closed test", () => {
+    expect(STORE_REVIEW_URLS).toEqual({
+      ios: "https://apps.apple.com/app/id6812025642?action=write-review",
     });
   });
 });

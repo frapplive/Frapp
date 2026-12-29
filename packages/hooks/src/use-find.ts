@@ -24,7 +24,11 @@ import {
   type FindResult,
 } from "./find-results";
 import { useFindDocuments } from "./resources-view";
-import { settingsFoundHere, withHomeHints } from "./settings-pages";
+import {
+  settingsFoundHere,
+  withHomeHints,
+  type SettingsLink,
+} from "./settings-pages";
 import { useChannelJump } from "./use-channel-jump";
 import { useDebouncedValue } from "./use-debounced-value";
 import {
@@ -53,6 +57,8 @@ const SOURCE_GROUPS: Record<SearchSource, FindGroup> = {
   events: "Events",
   backwork: "Backwork",
 };
+
+const NO_LINKS: readonly SettingsLink[] = [];
 
 /** The kinds this member can't find here: no grant, module or route for it. */
 function hiddenKinds(
@@ -92,6 +98,7 @@ export function useFind({
   recentIds,
   debounceMs,
   typed: held,
+  links = NO_LINKS,
 }: {
   app: "web" | "phone";
   /** `shellLook`'s, from the open chapter and the member's permissions. */
@@ -102,6 +109,8 @@ export function useFind({
   debounceMs: number;
   /** What is typed and how it changes, when whoever opened this holds it. */
   typed?: readonly [string, (typed: string) => void];
+  /** The phone's own rows of settings (`SETTINGS_PHONE_LINKS`). */
+  links?: readonly SettingsLink[];
 }) {
   const own = useState("");
   const [typed, setTyped] = held ?? own;
@@ -142,8 +151,8 @@ export function useFind({
       ? withHomeHints(settingsFoundHere(letters, settingsContext)).map(
           settingFound,
         )
-      : settingsToFind(letters, settingsContext);
-  }, [app, mode, letters, settingsContext, hidden]);
+      : settingsToFind(letters, settingsContext, links);
+  }, [app, mode, letters, settingsContext, hidden, links]);
 
   const payload = running ? search.data?.payload : undefined;
   const results = useMemo<FindResult[]>(
