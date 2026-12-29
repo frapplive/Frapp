@@ -11,8 +11,8 @@ import { describe, expect, it } from "vitest";
  * without asking. This walks every route in `app/(app)` and fails a new one
  * until the screen it draws (a component under `frapp/` that its route file
  * imports) is a `Screen`, or, for a page that is not one scroll (a
- * conversation, an open file), stands in a `ConversationFrame` or a
- * `WayBackPlace`, which draw it too. A route that can't pass that way is
+ * conversation, an open file), stands in a `ConversationFrame`, a
+ * `FileFrame` or a `WayBackPlace`, which draw it too. A route that can't pass that way is
  * named here with what it owes this rule, or fails.
  *
  * The tabs (`(tabs)/`, #6447) are the bottom of the stack: nothing is under
@@ -48,11 +48,14 @@ const ROUTES = routesUnder();
 type Drawn = {
   /** Drawn in a `Screen`, which has the way back. */
   screen: boolean;
-  /** In a `ConversationFrame` or a `WayBackPlace`, which draw it. */
+  /** In one of `DRAWS_IT`. */
   draws: boolean;
   /** Its `Screen` says where Back goes or what it does. */
   asks: boolean;
 };
+
+/** What draws the way back itself, around a page that is not one scroll. */
+const DRAWS_IT = ["ConversationFrame", "FileFrame", "WayBackPlace"];
 
 const LEAVES = ["backTo", "onBack", "onCancel"];
 
@@ -79,7 +82,7 @@ function drawnBy(source: string): Drawn {
         const bar = given("bar")?.getText() ?? "";
         drawn.asks ||= LEAVES.some((leave) => bar.includes(`${leave}:`));
       }
-      drawn.draws ||= name === "ConversationFrame" || name === "WayBackPlace";
+      drawn.draws ||= DRAWS_IT.includes(name);
     }
     ts.forEachChild(node, visit);
   };
@@ -127,7 +130,7 @@ describe("every phone screen is walked, or named with what it owes", () => {
       expect(
         hasWayBack(route) || Boolean(OWES[route]),
         `${route} is a route whose screen is neither a Screen nor in a ` +
-          "ConversationFrame or a WayBackPlace, which draw the way back. " +
+          `${DRAWS_IT.join(" or a ")}, which draw the way back. ` +
           "Draw it in one, or name the route in OWES with what it must add.",
       ).toBe(true);
     },

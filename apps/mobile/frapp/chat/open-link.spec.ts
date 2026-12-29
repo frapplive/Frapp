@@ -14,7 +14,8 @@ import {
   recordMentionToken,
 } from "@repo/validation";
 import { SHELL_PATHS, threadPath } from "../shell/places";
-import { frappLinkPath, openBodyLink } from "./open-link";
+import { chatFilePath } from "../shell/places";
+import { frappLinkPath, openBodyLink, openLinkedPath } from "./open-link";
 
 const CHANNEL = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=c1`;
 const AT_MESSAGE = `${CHANNEL}&${CHAT_LINK_MESSAGE_PARAM}=m1`;
@@ -38,6 +39,28 @@ describe("a link in a message, on the phone's new chat", () => {
     expect(frappLinkPath("https://app.frapp.live/chat?channel=c1")).toBe(
       CHANNEL,
     );
+  });
+
+  it("opens a screen once for a double tap, and again for a later one", () => {
+    vi.useFakeTimers();
+    try {
+      const file = chatFilePath({
+        channelId: "c1",
+        messageId: "m1",
+        fileId: "f1",
+      });
+      openLinkedPath(file);
+      openLinkedPath(file);
+      expect(router.push).toHaveBeenCalledTimes(1);
+      openLinkedPath(threadPath("c1", "m9"));
+      expect(router.push).toHaveBeenCalledTimes(2);
+      openLinkedPath(file);
+      vi.advanceTimersByTime(1000);
+      openLinkedPath(file);
+      expect(router.push).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("opens a thread's link on the thread's own screen, pushed over the conversation (#6979)", () => {

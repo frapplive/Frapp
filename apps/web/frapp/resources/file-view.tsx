@@ -56,7 +56,10 @@ const WHEEL_PER_STEP = 50;
 function useFileZoom(
   /** CSS px across the file at 100%: the widest page, or the photo. */
   baseWidth: number | null,
-  /** Fit never draws the file larger than 100% (a small photo). */
+  /**
+   * Fit never draws the file larger than 100%: a small photo, and a page with
+   * the whole window, where filling it would leave a few lines on screen.
+   */
   fitCap: boolean,
 ) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
@@ -102,7 +105,8 @@ function useFileZoom(
   );
 
   // Control or Command with + or − zooms the file, not the whole page; 0
-  // goes back to Fit.
+  // goes back to Fit. Heard on the way down, because a `Viewer` stops its
+  // keys at its edge.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
@@ -112,8 +116,8 @@ function useFileZoom(
       else return;
       event.preventDefault();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [step, zoomTo]);
 
   // Control with the wheel, and a trackpad's pinch, which browsers send as
@@ -150,15 +154,17 @@ function FileControls({
   fit,
   onZoom,
   onStep,
+  fillsWindow = false,
 }: {
   /** "Page 1 of 2", for a PDF. */
   page?: string;
+  /** It has the whole window already, so there is no Full width. */
+  fillsWindow?: boolean;
   zoom: Zoom;
   fit: number;
   onZoom: (zoom: Zoom) => void;
   onStep: (direction: 1 | -1) => void;
 }) {
-  const { wide, setWide } = useShellWide();
   const word = zoomWord(zoom, RESOURCES_WORDS.fit);
   return (
     <div
@@ -177,7 +183,8 @@ function FileControls({
           <ControlRule />
         </>
       ) : null}
-      <IconButton symbol="minus"
+      <IconButton
+        symbol="minus"
         label={RESOURCES_WORDS.zoomOut}
         size="small"
         aria-disabled={!canStep(zoom, fit, -1)}
@@ -200,7 +207,8 @@ function FileControls({
       >
         {word}
       </button>
-      <IconButton symbol="plus"
+      <IconButton
+        symbol="plus"
         label={RESOURCES_WORDS.zoomIn}
         size="small"
         aria-disabled={!canStep(zoom, fit, 1)}
@@ -209,25 +217,36 @@ function FileControls({
         }}
       />
       <ControlRule />
-      <IconButton symbol="wide"
+      <IconButton
+        symbol="wide"
         label={RESOURCES_WORDS.fitWidth}
         size="small"
         aria-pressed={zoom === "fit"}
         onClick={() => onZoom("fit")}
       />
-      <IconButton symbol={wide ? "collapsePane" : "expandPane"}
-        label={wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth}
-        size="small"
-        aria-pressed={wide}
-        onClick={() => setWide(!wide)}
-      />
+      {fillsWindow ? null : <FullWidth />}
     </div>
+  );
+}
+
+function FullWidth() {
+  const { wide, setWide } = useShellWide();
+  return (
+    <IconButton
+      symbol={wide ? "collapsePane" : "expandPane"}
+      label={wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth}
+      size="small"
+      aria-pressed={wide}
+      onClick={() => setWide(!wide)}
+    />
   );
 }
 
 /** The hairline between the control's groups. */
 function ControlRule() {
-  return <span aria-hidden="true" className="fr:mx-1 fr:h-4 fr:w-px fr:bg-line" />;
+  return (
+    <span aria-hidden="true" className="fr:mx-1 fr:h-4 fr:w-px fr:bg-line" />
+  );
 }
 
 /**
@@ -262,8 +281,16 @@ function FileStage({
   );
 }
 
+/** A letter page's width at its own size, in CSS px. */
+const LETTER_WIDTH = 612 * PDF_PX_PER_POINT;
+
 /** A page-shaped placeholder while the file loads: the shape the first page takes. */
-export function FileSkeleton() {
+export function FileSkeleton({
+  fillsWindow = false,
+}: {
+  /** Over the whole window, where a page stops at its own size (`PdfFile`). */
+  fillsWindow?: boolean;
+}) {
   return (
     <div className="fr:flex fr:flex-1 fr:justify-center fr:overflow-hidden fr:px-8 fr:pt-4">
       {/* The file isn't there yet (#7604). */}
@@ -271,6 +298,7 @@ export function FileSkeleton() {
       <div
         role="status"
         aria-label={RESOURCES_WORDS.loadingFile}
+        style={fillsWindow ? { maxWidth: LETTER_WIDTH } : undefined}
         className="fr:aspect-17/22 fr:w-full fr:rounded-tile fr:bg-raised"
       />
     </div>
@@ -309,17 +337,21 @@ export function PdfFile({
   title,
   onStale,
   onRetry,
+  fillsWindow,
 }: {
   url: string;
   title: string;
-  onStale: () => void;
+  /** Left out where the link given never changes (`useHeldLink`). */
+  onStale?: () => void;
   onRetry: () => void;
+  /** It is in a `Viewer`, over the whole window: a message's PDF. */
+  fillsWindow?: boolean;
 }) {
   const [src] = useState(url);
   const [state, setState] = useState<PdfState>({ status: "loading" });
   const stale = state.status === "error" && url !== src;
   useEffect(() => {
-    if (stale) onStale();
+    if (stale) onStale?.();
   }, [stale, onStale]);
 
   useEffect(() => {
@@ -331,7 +363,8 @@ export function PdfFile({
     (async () => {
       try {
         const response = await fetch(src, { signal: abort.signal });
-        if (!response.ok) throw new Error(`The file didn't load (${response.status}).`);
+        if (!response.ok)
+          throw new Error(`The file didn't load (${response.status}).`);
         const bytes = new Uint8Array(await response.arrayBuffer());
         if (cancelled) return;
         fetched = true;
@@ -358,7 +391,10 @@ export function PdfFile({
 
   if (state.status === "error") {
     return (
-      <div className="fr:px-pane-pad fr:pt-4">
+      <div
+        className="fr:mx-auto fr:w-full fr:px-pane-pad fr:pt-4"
+        style={fillsWindow ? { maxWidth: LETTER_WIDTH } : undefined}
+      >
         {state.fetched ? (
           <ErrorCard title={RESOURCES_WORDS.cantShowFile} error={state.error} />
         ) : (
@@ -371,14 +407,25 @@ export function PdfFile({
       </div>
     );
   }
-  if (state.status === "loading") return <FileSkeleton />;
-  return <PdfPages pdf={state.pdf} title={title} />;
+  if (state.status === "loading") {
+    return <FileSkeleton fillsWindow={fillsWindow} />;
+  }
+  return <PdfPages pdf={state.pdf} title={title} fillsWindow={fillsWindow} />;
 }
 
-function PdfPages({ pdf, title }: { pdf: Loaded; title: string }) {
+function PdfPages({
+  pdf,
+  title,
+  fillsWindow = false,
+}: {
+  pdf: Loaded;
+  title: string;
+  fillsWindow?: boolean;
+}) {
   const { sizes } = pdf;
-  const widest = Math.max(...sizes.map((size) => size.width)) * PDF_PX_PER_POINT;
-  const view = useFileZoom(widest, false);
+  const widest =
+    Math.max(...sizes.map((size) => size.width)) * PDF_PX_PER_POINT;
+  const view = useFileZoom(widest, fillsWindow);
   const scale = view.factor * PDF_PX_PER_POINT;
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [page, setPage] = useState(1);
@@ -390,6 +437,16 @@ function PdfPages({ pdf, title }: { pdf: Loaded; title: string }) {
       ? new Set(sizes.map((_, at) => at + 1))
       : new Set([1, 2]),
   );
+
+  // The arrows and Page Down read on at once: a `Viewer` takes the focus on
+  // opening, and hands it on here unless it has moved to a control since.
+  useEffect(() => {
+    const node = view.ref.current;
+    if (!fillsWindow || !node) return;
+    if (document.activeElement === node.closest('[role="dialog"]')) {
+      node.focus({ preventScroll: true });
+    }
+  }, [fillsWindow, view.ref]);
 
   const onScroll = () => {
     const node = view.ref.current;
@@ -428,6 +485,7 @@ function PdfPages({ pdf, title }: { pdf: Loaded; title: string }) {
       controls={
         <FileControls
           page={RESOURCES_WORDS.pageOf(page, sizes.length)}
+          fillsWindow={fillsWindow}
           zoom={view.zoom}
           fit={view.fit}
           onZoom={view.zoomTo}
@@ -557,7 +615,10 @@ export function ImageFile({
   // one, and following it would reload the photo and lose its zoom. When it
   // fails and a newer link has come since, it tries that one.
   const [src] = useState(url);
-  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  const [natural, setNatural] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [failed, setFailed] = useState(false);
   const stale = failed && url !== src;
   useEffect(() => {
