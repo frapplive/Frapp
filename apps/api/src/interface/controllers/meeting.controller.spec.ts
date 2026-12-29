@@ -96,7 +96,7 @@ describe('MeetingController post', () => {
 describe('MeetingController getOne', () => {
   const WHOLE = 'Speaker 1: Sam still owes $90.';
   const COPY = 'Speaker 1: One member still owes $90.';
-  const read = async (whole: boolean, copy: string | null) => {
+  const read = async (whole: boolean, copy: string) => {
     const view = {
       meeting: { transcript: copy, whole_transcript: WHOLE },
       content: {},
@@ -114,12 +114,12 @@ describe('MeetingController getOne', () => {
 
   it('gives an officer the whole transcript', async () => {
     expect((await read(true, COPY)).transcript).toBe(WHOLE);
-    expect((await read(true, null)).transcript).toBe(WHOLE);
+    expect((await read(true, '')).transcript).toBe(WHOLE);
   });
 
   it('gives everyone else the readers’ copy, and nothing until there is one', async () => {
     expect((await read(false, COPY)).transcript).toBe(COPY);
-    const early = await read(false, null);
+    const early = await read(false, '');
     expect(early.transcript).toBeNull();
     expect(JSON.stringify(early)).not.toContain('Sam');
   });

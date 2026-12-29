@@ -2524,7 +2524,7 @@ describe('conversation and record tools', () => {
           can_edit: true,
           reads_whole_transcript: true,
           meeting: meeting({
-            transcript: null,
+            transcript: '',
             whole_transcript: 'Speaker 1: Sam still owes $90.',
           }),
         }),

@@ -67,7 +67,7 @@ console.log(
     );
     check(
       "readers have none until it is made for them",
-      ready?.transcript === null,
+      ready?.transcript === "",
       ready,
     );
     const failed = await meeting(FAILED);
@@ -148,7 +148,7 @@ console.log(
     check(
       "another recording drops the one made from the last, and posting it is dated",
       again?.whole_transcript === "Speaker 1: Another recording." &&
-        again?.transcript === null &&
+        again?.transcript === "" &&
         again?.transcript_tried_at === null &&
         !backdated(again),
       again,
@@ -184,12 +184,13 @@ console.log(
         )
       ).rows[0];
     const before = await passages();
-    await db.exec(dataStep.slice(dataStep.indexOf("\n")));
+    const move = () => db.exec(dataStep.slice(dataStep.indexOf("\n")));
+    await move();
     const moved = { ...(await kept()), before, after: await passages() };
     check(
       "a transcript kept before this moves out of readers' sight, word for word",
       moved.whole_transcript === OLD &&
-        moved.transcript === null &&
+        moved.transcript === "" &&
         backdated(moved),
       moved,
     );
@@ -199,6 +200,23 @@ console.log(
         moved.after?.chunks === 0 &&
         moved.after?.status === "pending",
       moved,
+    );
+    // Deleted just before it, and brought back just after.
+    await db.exec(`
+      set local session_replication_role = replica;
+      update meetings set whole_transcript = null, transcript = '${OLD}' where id = '${READY}';
+      set local session_replication_role = origin;
+      select delete_minutes('${CHAPTER}', '${READY}', '${AUTHOR}');
+    `);
+    await move();
+    await db.exec(
+      `select restore_minutes('${CHAPTER}', '${READY}', '${AUTHOR}', now() - interval '1 minute');`,
+    );
+    const undone = await kept();
+    check(
+      "and so does one in minutes Undo brings back",
+      undone?.whole_transcript === OLD && undone?.transcript === "",
+      undone,
     );
   } catch (e) {
     check(

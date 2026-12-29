@@ -177,6 +177,12 @@ describe('countNames', () => {
       'One member is behind. That member you still owe $40.',
     ],
     ['Will you pay by Friday?', ['Will'], 'One member you pay by Friday?'],
+    // Speech with no comma after who it was said to.
+    [
+      'Thanks Will. Will you’re still $200 behind, right?',
+      ['Will'],
+      'Thanks one member. That member you’re still $200 behind, right?',
+    ],
   ])('%s with %j', (line, names, counted) => {
     const members = [...MEMBERS, { userId: 'will', name: 'Will Grant' }];
     expect(countNames(line, names, members)).toBe(counted);

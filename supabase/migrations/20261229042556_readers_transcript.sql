@@ -4,8 +4,8 @@
 -- below them, so it says "two members" there as well.
 --
 -- * `meetings.transcript` becomes what everyone reads, Frapp Intelligence
---   included. The API writes it once the minutes are posted; until then it is
---   null, and readers see no transcript.
+--   included. The API writes it once the minutes are posted. Until then it is
+--   blank, and readers see no transcript; null still means no recording.
 -- * `meetings.whole_transcript` is new: what was said, word for word, for the
 --   officers who can edit the minutes.
 -- * `meetings.transcript_tried_at` is when the API last asked for
@@ -22,26 +22,24 @@
 -- * `corpus_follow_meeting`: Ask's index follows `transcript`.
 -- * `trg_meetings_updated_at`: writing the readers' text is not an edit. The
 --   officer's next save is checked against `updated_at`, and would be refused.
--- * `read_resources` marks minutes as recorded by `whole_transcript`. Nothing
---   else in it changes.
 --
--- Promotion: apply before the API that writes `transcript`. One data step, at
--- the end: every stored transcript moves to `whole_transcript`, and Ask's index
--- drops what it cut from them and reads those minutes again. Until the new API
--- is up, nobody sees a transcript. Its sweep then makes the readers' text, a
--- few sets of minutes every ten minutes. To check:
+-- Promotion: apply before the API that writes `transcript`. Two data steps, at
+-- the end: every stored transcript moves to `whole_transcript`, in the minutes
+-- Undo could still bring back too, and Ask's index drops what it cut from them
+-- and reads those minutes again. Until the new API is up, nobody sees a
+-- transcript. Its sweep then makes the readers' text, a few sets of minutes
+-- every ten minutes. To check:
 --   select count(*) from public.meetings
 --    where whole_transcript is null and transcript is not null;
 -- gives 0, and
 --   select count(*) from public.meetings
---    where status = 'posted' and whole_transcript is not null
---      and transcript is null;
+--    where status = 'posted' and transcript = '';
 -- falls to 0 in chapters with Frapp Intelligence on.
 -- Rollback: a forward migration that sets `transcript` to `whole_transcript`
--- where that is not null, restores the three triggers and the function as
--- 20261117195822, 20261112165050, 20261112165010 and 20261223031801 made
--- them, then drops the index and the two columns, once no deployed API reads
--- them. It shows every reader the whole transcripts again.
+-- where that is not null, restores the three triggers as 20261117195822,
+-- 20261112165050 and 20261112165010 made them, then drops the index and the
+-- two columns, once no deployed API reads them. It shows every reader the
+-- whole transcripts again.
 
 set local lock_timeout = '5s';
 
@@ -50,7 +48,7 @@ alter table public.meetings
   add column if not exists transcript_tried_at timestamptz;
 
 comment on column public.meetings.transcript is
-  'The recording''s transcript as readers and Ask see it: a count where it named who owes the chapter money. Written by the API after posting; null beside a whole_transcript means not written yet. See 20261229042556_readers_transcript.sql.';
+  'The recording''s transcript as readers and Ask see it: a count where it named who owes the chapter money. Written by the API after posting: blank until then, null without a recording. See 20261229042556_readers_transcript.sql.';
 comment on column public.meetings.whole_transcript is
   'The recording''s transcript, word for word, copied from meeting_recordings when the minutes are posted. Only for officers who can edit the minutes. See 20261229042556_readers_transcript.sql.';
 comment on column public.meetings.transcript_tried_at is
@@ -61,9 +59,7 @@ comment on table public.meeting_recordings is
 -- What the sweep looks for. Empty but for the last few minutes' posts.
 create index if not exists idx_meetings_transcript_due
   on public.meetings (posted_at)
-  where status = 'posted'
-    and whole_transcript is not null
-    and transcript is null;
+  where status = 'posted' and transcript = '';
 
 create or replace function public.meetings_keep_transcript_on_post()
 returns trigger
@@ -82,7 +78,7 @@ begin
     new.whole_transcript := old.whole_transcript;
   end if;
   if new.whole_transcript is distinct from old.whole_transcript then
-    new.transcript := null;
+    new.transcript := '';
     new.transcript_tried_at := null;
   end if;
   return new;
@@ -141,120 +137,33 @@ create trigger trg_meetings_updated_at
   )
   execute function update_updated_at();
 
-create or replace function public.read_resources(
-  p_auth_id uuid,
-  p_chapter_id uuid,
-  p_every_file boolean
-)
-returns json
-language plpgsql
-stable
-security invoker
-set search_path = public, pg_temp
-as $$
-declare
-  v_user_id uuid;
-begin
-  select u.id into v_user_id
-  from users u
-  join members m on m.user_id = u.id and m.chapter_id = p_chapter_id
-  where u.supabase_auth_id = p_auth_id
-    and u.deleted_at is null;
-  if v_user_id is null then
-    return null;
-  end if;
-
-  return (
-    with folders as materialized (
-      select f
-      from chapter_document_folders f
-      where f.chapter_id = p_chapter_id
-    ),
-    files as materialized (
-      select d
-      from chapter_documents d
-      where d.chapter_id = p_chapter_id
-        and (
-          p_every_file
-          -- Opens a folder whose own list leaves the reader out.
-          or d.also_seen_by is not null
-          or d.event_id is not null
-          -- A repeating meeting's folder shows only with something in it.
-          or d.folder in (
-            select (x.f).name
-            from folders x
-            where (x.f).minutes_series_key is not null
-              and (x.f).minutes_series_key <> 'root'
-          )
-        )
-    ),
-    minutes as materialized (
-      select
-        m.id, m.chapter_id, m.event_id, m.event_name, m.event_start_time,
-        m.meeting_type, m.other_label, m.status, m.content, m.created_by,
-        m.updated_by, m.posted_by, m.posted_at, m.created_at, m.updated_at,
-        m.readers_added,
-        -- The flag alone: Resources never shows a recording's text.
-        m.whole_transcript is not null as has_transcript
-      from meetings m
-      where m.chapter_id = p_chapter_id
-        and m.status = 'posted'
-        and m.id in (select (x.d).meeting_id from files x)
-    )
-    select json_build_object(
-      'user_id', v_user_id,
-      'chapter', (
-        select to_json(c) from chapters c where c.id = p_chapter_id
-      ),
-      'memberships', (
-        select coalesce(
-          json_agg(
-            json_build_object(
-              'chapter_id', g.chapter_id,
-              'group_id', g.group_id,
-              'user_id', g.user_id,
-              'kind', g.kind
-            )
-          ),
-          '[]'::json
-        )
-        from chapter_group_memberships g
-        where g.chapter_id = p_chapter_id and g.user_id = v_user_id
-      ),
-      'folders', (
-        select coalesce(json_agg(to_json(x.f)), '[]'::json) from folders x
-      ),
-      'files', (
-        select coalesce(json_agg(to_json(x.d)), '[]'::json) from files x
-      ),
-      'minutes', (
-        select coalesce(json_agg(to_json(m)), '[]'::json) from minutes m
-      ),
-      'events', (
-        select coalesce(json_agg(to_json(e)), '[]'::json)
-        from events e
-        where e.chapter_id = p_chapter_id
-          and e.id in (
-            select (x.d).event_id from files x
-            union
-            select m.event_id from minutes m
-          )
-      )
-    )
-  );
-end;
-$$;
-
--- The API's service-role client is the only caller.
-revoke all on function public.read_resources(uuid, uuid, boolean)
-  from public, anon, authenticated;
-grant execute on function public.read_resources(uuid, uuid, boolean)
-  to service_role;
-
 -- ─── Transcripts kept so far are whole ones ────────────────────────────────
 
 update public.meetings
    set whole_transcript = transcript,
-       transcript = null
+       transcript = ''
  where transcript is not null
    and whole_transcript is null;
+
+-- And in minutes deleted a moment ago, which Undo puts back as they were held
+-- (20261229031225_minutes_delete_undo.sql).
+update public.deleted_minutes d
+   set held = (
+     select jsonb_agg(
+              case when part ->> 'table' = 'meetings' then
+                part || jsonb_build_object('rows', (
+                  select jsonb_agg(
+                           case when jsonb_typeof(minutes -> 'transcript') = 'string'
+                                 and minutes ->> 'whole_transcript' is null
+                             then minutes || jsonb_build_object(
+                                    'whole_transcript', minutes -> 'transcript',
+                                    'transcript', '')
+                             else minutes
+                           end)
+                    from jsonb_array_elements(part -> 'rows') as minutes))
+              else part
+              end
+              order by place)
+       from jsonb_array_elements(d.held) with ordinality as parts(part, place))
+ where jsonb_typeof(d.held) = 'array'
+   and jsonb_array_length(d.held) > 0;

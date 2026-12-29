@@ -91,19 +91,20 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
         ...posted,
         id: 'newest-heard',
         event_start_time: '2026-11-20T00:00:00.000Z',
-        whole_transcript: 'Speaker 1: hello',
+        transcript: 'Speaker 1: hello',
       },
       {
         ...posted,
         id: 'middle-quiet',
         event_start_time: '2026-11-15T00:00:00.000Z',
-        whole_transcript: null,
+        transcript: null,
       },
       {
         ...posted,
         id: 'oldest-heard',
         event_start_time: '2026-11-10T00:00:00.000Z',
-        whole_transcript: 'Speaker 1: earlier',
+        // Recorded, and what readers see of it is still being made.
+        transcript: '',
       },
     ];
     harness = createTenantHarness({
@@ -330,9 +331,9 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
     harness = createTenantHarness({
       tables: {
         meetings: [
-          { ...posted, id: 'heard', whole_transcript: 'Speaker 1: hello' },
-          { ...posted, id: 'quiet', whole_transcript: null },
-          { ...row, id: 'draft', whole_transcript: null },
+          { ...posted, id: 'heard', transcript: 'Speaker 1: hello' },
+          { ...posted, id: 'quiet', transcript: null },
+          { ...row, id: 'draft', transcript: null },
         ].flatMap((item) => [
           inA({ ...item, id: `${item.id}-a`, event_id: null }),
           inB({ ...item, id: `${item.id}-b`, event_id: null }),
@@ -477,7 +478,7 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
       status: 'posted',
       meeting_type: 'chapter',
       whole_transcript: 'Speaker 1: Sam owes $90.',
-      transcript: null,
+      transcript: '',
       transcript_tried_at: null,
     };
     // The sweep reads every chapter's, so each stands in both.
@@ -494,7 +495,7 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
           of('tried-today', 21, { transcript_tried_at: at(28) }),
           of('draft', 22, { status: 'draft' }),
           of('hearing', 23, { meeting_type: 'standards' }),
-          of('no-recording', 24, { whole_transcript: null }),
+          of('no-recording', 24, { transcript: null }),
           of('has-one', 25, { transcript: 'Speaker 1: One member owes $90.' }),
         ].flat(),
       },
@@ -521,7 +522,7 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
       status: 'posted',
       posted_at: postedAt,
       whole_transcript: 'Speaker 1: Sam owes $90.',
-      transcript: null,
+      transcript: '',
     };
     harness = createTenantHarness({
       tables: {

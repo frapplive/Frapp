@@ -28,7 +28,7 @@ const minutes = (overrides: Partial<Meeting> = {}) =>
     updated_by: 'editor',
     created_by: 'starter',
     whole_transcript: WHOLE,
-    transcript: null,
+    transcript: '',
     ...overrides,
   }) as Meeting;
 
@@ -129,7 +129,9 @@ describe('ReadersTranscriptService', () => {
       expect(enqueue).toHaveBeenCalledWith({
         chapterId: CHAPTER,
         kind: 'readers_transcript',
-        dedupeKey: `meeting-1:${Date.parse(POSTED_AT)}`,
+        dedupeKey: expect.stringContaining(
+          `meeting-1:${Date.parse(POSTED_AT)}:`,
+        ),
         requestedBy: null,
         actingUserId: 'poster',
         input: { meeting_id: 'meeting-1' },
@@ -159,6 +161,18 @@ describe('ReadersTranscriptService', () => {
         ['meeting-1'],
         NOW.toISOString(),
       );
+    });
+
+    it('asks for another run the next day, whatever became of the last', async () => {
+      const { service, enqueue } = setup();
+      await service.sweep(NOW);
+      await service.sweep(NOW);
+      await service.sweep(new Date(NOW.getTime() + 24 * 60 * 60 * 1000));
+      const keys = (
+        enqueue.mock.calls as unknown as [{ dedupeKey: string }][]
+      ).map(([asked]) => asked.dedupeKey);
+      expect(keys[1]).toBe(keys[0]);
+      expect(keys[2]).not.toBe(keys[0]);
     });
 
     it.each([

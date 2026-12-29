@@ -96,7 +96,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
         .eq('chapter_id', chapterId)
         .eq('status', 'posted')
         .in('id', [...ids])
-        .not('whole_transcript', 'is', null),
+        .not('transcript', 'is', null),
     ]);
     if (rows.error) throw new SupabaseQueryError(rows.error);
     if (transcribed.error) throw new SupabaseQueryError(transcribed.error);
@@ -137,7 +137,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
         .from('meetings')
         .select('id')
         .eq('chapter_id', chapterId)
-        .not('whole_transcript', 'is', null)
+        .not('transcript', 'is', null)
         .order('event_start_time', { ascending: false })
         .order('created_at', { ascending: false })
         .order('id', { ascending: true })
@@ -386,8 +386,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
       .eq('status', 'posted')
       // A Standards hearing's minutes never reach AI (#5534).
       .in('meeting_type', [...MEETING_TYPES])
-      .not('whole_transcript', 'is', null)
-      .is('transcript', null)
+      .eq('transcript', '')
       .or(`transcript_tried_at.is.null,transcript_tried_at.lt.${triedBefore}`)
       .order('posted_at', { ascending: false })
       .order('id', { ascending: true })
@@ -421,7 +420,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
       .eq('chapter_id', chapterId)
       .eq('status', 'posted')
       .eq('posted_at', postedAt)
-      .is('transcript', null)
+      .eq('transcript', '')
       .select('id');
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).length > 0;

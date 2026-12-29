@@ -124,9 +124,9 @@ export interface IMeetingRepository {
     limit: number,
   ): Promise<MeetingWithoutTranscript[]>;
   /**
-   * Every chapter's posted minutes that keep a whole transcript and have none
-   * for readers (#9375), last asked for before `triedBefore` or never, newest
-   * first, at most `limit`.
+   * Every chapter's posted minutes that keep a whole transcript and have a
+   * blank one for readers (#9375), last asked for before `triedBefore` or
+   * never, newest first, at most `limit`.
    */
   findReadersTranscriptsDue(
     triedBefore: string,
@@ -139,7 +139,7 @@ export interface IMeetingRepository {
   ): Promise<void>;
   /**
    * Writes what readers see of the transcript, if the minutes are still as
-   * posted at `postedAt` and have none. Not an edit: `updated_at` stays.
+   * posted at `postedAt` and it is blank. Not an edit: `updated_at` stays.
    * False when nothing was written.
    */
   saveReadersTranscript(

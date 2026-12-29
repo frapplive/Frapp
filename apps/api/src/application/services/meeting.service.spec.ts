@@ -146,7 +146,7 @@ const meeting = (overrides: Partial<Meeting> = {}): Meeting => ({
 /** A row as the lists read it: without its transcripts, and whether it was recorded. */
 const asSummary = (row: Meeting): MeetingSummary => {
   const { transcript, whole_transcript, ...rest } = row;
-  return { ...rest, has_transcript: Boolean(whole_transcript ?? transcript) };
+  return { ...rest, has_transcript: transcript !== null };
 };
 
 const newestFirst = (list: Meeting[]) =>
@@ -590,7 +590,7 @@ describe('MeetingService', () => {
         id: 'mtg-occ',
         event_id: 'evt-occ',
         status: 'posted',
-        whole_transcript: 'Words.',
+        transcript: 'Words.',
         content: {
           ...EMPTY_MEETING_CONTENT,
           tldr: '- Dues are due Friday.\n- Formal is set.',
@@ -716,7 +716,7 @@ describe('MeetingService', () => {
           id: 'mtg-heard',
           event_id: 'evt-heard',
           status: 'posted',
-          whole_transcript: 'Speaker 1: hello',
+          transcript: 'Speaker 1: hello',
         }),
       );
       rows.set(
@@ -1810,7 +1810,7 @@ describe('MeetingService', () => {
       rows.set(
         'mtg-1',
         posted({
-          whole_transcript: 'Speaker 1: hello',
+          transcript: 'Speaker 1: hello',
           content: {
             ...EMPTY_MEETING_CONTENT,
             tldr: '- Dues are due Friday\n- Formal is December 4',

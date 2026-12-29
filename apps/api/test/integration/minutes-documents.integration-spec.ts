@@ -328,7 +328,7 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
       (
         await supabase
           .from('meetings')
-          .update({ whole_transcript: 'Speaker 1: welcome back' } as never)
+          .update({ transcript: 'Speaker 1: welcome back' } as never)
           .eq('id', meetingId)
       ).error,
     );
@@ -337,7 +337,7 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
       meetingId,
     ]);
     expect(summary).toMatchObject({ id: meetingId, has_transcript: true });
-    expect('whole_transcript' in summary).toBe(false);
+    expect('transcript' in summary).toBe(false);
     // Earlier minutes, read on every open of an upcoming meeting (#5549).
     const earlier = await meetings.findPostedBefore(
       chapterId,
@@ -347,7 +347,7 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
     );
     const read = earlier.find((row) => row.id === meetingId);
     expect(read).toMatchObject({ id: meetingId, status: 'posted' });
-    expect(read && 'whole_transcript' in read).toBe(false);
+    expect(read && 'transcript' in read).toBe(false);
     // And the newest minutes Ask and the Activity card read on every open.
     const recent = await meetings.findPostedSince(
       chapterId,
@@ -356,12 +356,12 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
     );
     const latest = recent.find((row) => row.id === meetingId);
     expect(latest).toMatchObject({ id: meetingId, status: 'posted' });
-    expect(latest && 'whole_transcript' in latest).toBe(false);
+    expect(latest && 'transcript' in latest).toBe(false);
     // And the Minutes list read itself.
     const listed = await meetings.findByChapter(chapterId, 25);
     const listedRow = listed.find((row) => row.id === meetingId);
     expect(listedRow).toMatchObject({ id: meetingId, has_transcript: true });
-    expect(listedRow && 'whole_transcript' in listedRow).toBe(false);
+    expect(listedRow && 'transcript' in listedRow).toBe(false);
   });
 
   it('refuses a row that is both a file and minutes, and a second row for one meeting', async () => {

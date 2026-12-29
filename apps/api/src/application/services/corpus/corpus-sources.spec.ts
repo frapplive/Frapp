@@ -171,7 +171,7 @@ describe('MeetingMinutesCorpusSource', () => {
       'Speaker 1: We should have one join code. Sam still owes $90.';
     await expect(
       setup(
-        meeting({ content: {}, transcript: null, whole_transcript: whole }),
+        meeting({ content: {}, transcript: '', whole_transcript: whole }),
       ).source.read(CHAPTER, 'meeting-1'),
     ).resolves.toEqual({ status: 'skipped', reason: 'no_text' });
     const read = await setup(

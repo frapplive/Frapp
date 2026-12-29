@@ -2489,8 +2489,9 @@ function pickContent(patch: MeetingContentPatch): MeetingContentPatch {
 }
 
 function toMeetingSummary(row: Meeting): MeetingSummary {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- left out
   const { transcript, whole_transcript, ...rest } = row;
-  return { ...rest, has_transcript: Boolean(whole_transcript ?? transcript) };
+  return { ...rest, has_transcript: transcript !== null };
 }
 
 /**

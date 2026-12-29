@@ -30,7 +30,7 @@ export interface Meeting {
   /**
    * The recording's transcript as members and Frapp Intelligence read it
    * (#5410), with a count where it named who owes the chapter money (#9375).
-   * Null for minutes with no recording, and until `ReadersTranscriptService`
+   * Null for minutes with no recording; blank until `ReadersTranscriptService`
    * has written it, about a minute after posting.
    */
   transcript: string | null;

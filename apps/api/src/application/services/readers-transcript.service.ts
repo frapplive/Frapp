@@ -117,8 +117,10 @@ export class ReadersTranscriptService implements AiRunHandler, OnModuleInit {
           await this.runs.enqueue({
             chapterId: meeting.chapter_id,
             kind: RUN_KIND,
-            // Posted again is another transcript, so another run.
-            dedupeKey: `${meeting.id}:${Date.parse(meeting.posted_at ?? '')}`,
+            // Posted again is another transcript, so another run. So is
+            // another day: one that ended while the minutes were deleted
+            // would otherwise stand for them once Undo brings them back.
+            dedupeKey: `${meeting.id}:${Date.parse(meeting.posted_at ?? '')}:${now.toISOString().slice(0, 10)}`,
             requestedBy: null,
             actingUserId,
             input: { meeting_id: meeting.id },
@@ -181,7 +183,7 @@ export class ReadersTranscriptService implements AiRunHandler, OnModuleInit {
       !meeting?.whole_transcript ||
       !meeting.posted_at ||
       meeting.status !== 'posted' ||
-      meeting.transcript !== null
+      meeting.transcript
     ) {
       return;
     }

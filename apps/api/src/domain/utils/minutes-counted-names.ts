@@ -141,9 +141,12 @@ function startsAnother(line: string, place: Place, surname = ''): boolean {
   return after !== null && plain(after).toLowerCase() !== surname;
 }
 
-/** "Will you email him?": what stands after a word that asks, not a name. */
+/**
+ * "Will you email him?": what stands after a word that asks, not a name.
+ * "Will you're behind, right?" says who, without its comma.
+ */
 const ASKED =
-  /^\s+(?:you|we|i|he|she|they|it|that|this|there|(?:any|every|some)(?:one|body))\b[^.?!]*\?/iu;
+  /^\s+(?:you|we|i|he|she|they|it|that|this|there|(?:any|every|some)(?:one|body))\b(?!['’])[^.?!]*\?/iu;
 
 /** Whether the word at `place` opens a question, whoever is called Will. */
 const opensQuestion = (line: string, { start, end }: Place) =>

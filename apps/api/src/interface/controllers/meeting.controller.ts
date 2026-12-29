@@ -106,7 +106,7 @@ function dtoOf(view: MeetingView): MeetingDto {
     transcript:
       (view.reads_whole_transcript
         ? view.meeting.whole_transcript
-        : view.meeting.transcript) ?? null,
+        : view.meeting.transcript) || null,
     readers_added: view.meeting.readers_added ?? null,
     can_edit: view.can_edit,
     can_delete: view.can_delete,
