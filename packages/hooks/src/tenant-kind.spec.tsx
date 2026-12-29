@@ -6,6 +6,7 @@ import { resolveTenantKind, useIsCouncil } from "./tenant-kind";
 import { createHookWrapper } from "./test-utils";
 import { useAiChapterSettings } from "./use-ai";
 import { useEventTypes } from "./use-event-types";
+import { useHouse } from "./use-house";
 import { usePledgeClasses } from "./use-pledge-classes";
 import { useSemesters } from "./use-semesters";
 
@@ -34,6 +35,7 @@ describe("resolveTenantKind", () => {
 const CHAPTER_ONLY = [
   "/v1/ai/settings",
   "/v1/event-types",
+  "/v1/house",
   "/v1/pledge-classes",
   "/v1/semesters",
 ];
@@ -62,6 +64,7 @@ function open(space: () => Promise<unknown>, keptKind?: "chapter" | "council") {
       usePledgeClasses();
       useEventTypes();
       useAiChapterSettings();
+      useHouse();
       return useIsCouncil();
     },
     {

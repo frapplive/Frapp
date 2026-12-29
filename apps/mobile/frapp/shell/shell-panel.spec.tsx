@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Linking from "expo-linking";
-import { TextInput, type ViewStyle } from "react-native";
+import { AccessibilityInfo, TextInput, type ViewStyle } from "react-native";
 
 type Channel = { id: string; name: string; category?: string };
 
@@ -594,6 +594,10 @@ describe("the bar's open panel", () => {
     expect(said.indexOf(SEARCH_WORDS.tooMany)).toBeLessThan(
       said.indexOf("banquet-planning"),
     );
+    // By hand: iOS has no live region.
+    expect(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    ).toHaveBeenCalledWith(SEARCH_WORDS.tooMany, { queue: true });
   });
 
   it("repeats the word on a miss, and says what was looked through", async () => {

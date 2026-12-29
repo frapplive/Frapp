@@ -167,7 +167,7 @@ export function FindResults({
         ) : null}
         {/* Over what was found, so a long list can't hide it. */}
         {find.waiting ? (
-          <Text accessibilityLiveRegion="polite" style={styles.waiting}>
+          <Text style={[styles.waiting, !find.overRows && styles.alone]}>
             {find.waiting}
           </Text>
         ) : null}
@@ -243,11 +243,7 @@ const styles = StyleSheet.create({
   },
   groups: { gap: space[4] },
   trailing: { ...text("meta"), color: color.textMuted },
-  waiting: {
-    ...text("label"),
-    color: color.textMuted,
-    textAlign: "center",
-    paddingVertical: space[6],
-  },
+  waiting: { ...text("label"), color: color.textMuted },
+  alone: { textAlign: "center", paddingVertical: space[6] },
   lookedIn: { ...text("meta"), color: color.textMuted, textAlign: "center" },
 });

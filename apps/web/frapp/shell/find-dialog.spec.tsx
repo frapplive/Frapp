@@ -242,8 +242,8 @@ describe("the search dialog", () => {
     state.held = true;
     const { user, field } = draw();
     await user.type(field, "ann");
-    const line = screen.getByText(SEARCH_WORDS.tooMany);
-    expect(line).toHaveAttribute("role", "status");
+    const line = screen.getByRole("status");
+    expect(line).toHaveTextContent(SEARCH_WORDS.tooMany);
     const found = screen.getByRole("option", { name: /announcements/ });
     expect(
       line.compareDocumentPosition(found) & Node.DOCUMENT_POSITION_FOLLOWING,

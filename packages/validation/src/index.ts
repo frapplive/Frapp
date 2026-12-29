@@ -78,8 +78,6 @@ export * from "./chat-audit-log";
 export * from "./chat-backgrounds";
 // Catch me up (#3946): a channel's new messages or a thread, summarized.
 export * from "./chat-hints";
-// Shared by the API's search limit and the apps' own pace under it (#9399).
-export * from "./search-pace";
 export * from "./chat-message";
 export * from "./chat-message-flags";
 export * from "./chat-mute";
@@ -400,6 +398,8 @@ export * from "./rush-pipeline";
 export * from "./rush-signups-card";
 // School-email verification (#5929): limits, refusal codes and the step's words.
 export * from "./school-verification";
+// Shared by the API's search limit and the apps' own pace under it (#9399).
+export * from "./search-pace";
 // The names of the app's places and of what New starts, one list for web and
 // the phone (#5943).
 export * from "./sections";

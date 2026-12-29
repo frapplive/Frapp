@@ -258,6 +258,8 @@ export function useFind({
       : waiting
         ? SEARCH_WORDS.searching
         : null,
+    /** There are rows under that line, so it stands over them as a note. */
+    overRows: !none,
     /**
      * The search failed, or stopped before it had looked everywhere, whatever
      * was found meanwhile: a miss would say nobody is there when nobody

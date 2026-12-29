@@ -156,9 +156,13 @@ describe("useFind", () => {
   it("says that it asks again after too many searches, over what was found too, and is no failure", () => {
     state.held = true;
     state.search.isFetching = true;
-    for (const words of ["zzzz", "banquet"]) {
+    for (const [words, overRows] of [
+      ["zzzz", false],
+      ["banquet", true],
+    ] as const) {
       const find = typing(words).current;
       expect(find.waiting).toBe(SEARCH_WORDS.tooMany);
+      expect(find.overRows).toBe(overRows);
       expect(find.failure).toBeNull();
       expect(find.lookedIn).toBeNull();
     }
