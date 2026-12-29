@@ -139,9 +139,7 @@ runs:
     # To bump: resolve the new tag the same way, and if it prints a `^{}` line
     # the tag is annotated and that line's SHA is the commit (the other is the
     # tag object). Read `runs.using` in that commit's `action.yaml`, not the
-    # release notes. Change the SHA and the version comment together, then the
-    # SHA pinned in scripts/ci/__tests__/infisical-secrets-action.test.mjs and
-    # the version docs/internal/environment/SECRETS_MANAGEMENT.md quotes.
+    # release notes. Change the SHA and the version comment together.
     - name: Inject ${{ inputs.env-slug }} secrets from Infisical
       uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
       with:

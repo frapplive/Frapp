@@ -31,9 +31,9 @@ import {
 //     secret rule below sees every install.
 //   * The jobs that can't call a local action (they check out another commit
 //     first, so `./.github/actions/node-setup` would load from THAT tree; the
-//     files in EXCEPTIONS) stay pinned to the same step (the setup-node
-//     ref, Node version and cache opt-out), and stay exceptions only while the
-//     reason holds.
+//     files in EXCEPTIONS) stay pinned to the same step (the Node version and
+//     cache opt-out; action-runtime-floor.test.mjs holds the ref), and stay
+//     exceptions only while the reason holds.
 //   * The action installs only for a mode that asks. The per-job guards (the
 //     watchdogs' "no npm ci") read only the job, not the action it calls, so an
 //     install added inside the action would reach every one of them unseen.
@@ -85,7 +85,6 @@ const scalar = (raw) =>
 // with: { node-version: 22 } }`), and any case: GitHub resolves `owner/repo`
 // case-insensitively.
 const SETUP_NODE_RE = /(?:^|[\s{,-])uses:\s*["']?actions\/setup-node@/i;
-const SETUP_NODE_REF_RE = /actions\/setup-node@([^\s"'},]+)/i;
 const NODE_VERSION_RE = /^\s*node-version:\s*(.+)$/;
 // Every setup-node site opts out of its automatic npm cache, so `cache:` stays
 // the only switch; the comment on node-setup's Setup Node step says why.
@@ -135,19 +134,6 @@ function actionVersion() {
   return versions[0];
 }
 
-/** The `actions/setup-node` ref on each setup-node line of `text`. */
-const setupNodeRefs = (text) =>
-  codeLines(text)
-    .filter((l) => SETUP_NODE_RE.test(l))
-    .map((l) => l.match(SETUP_NODE_REF_RE)?.[1]);
-
-/** The single `actions/setup-node` ref the action uses. */
-function actionRef() {
-  const refs = setupNodeRefs(actionText());
-  assert.equal(refs.length, 1, "node-setup must use actions/setup-node exactly once");
-  return refs[0];
-}
-
 describe("node-setup composite action", () => {
   // The per-job guards below read only the job, not the action it calls, so an
   // install the action ran for `install: none` would reach every secret-holding
@@ -178,7 +164,6 @@ describe("node-setup call sites", () => {
 
   it("each exception still checks out another commit first, and pins node-setup's step", () => {
     const version = actionVersion();
-    const ref = actionRef();
     for (const file of EXCEPTIONS) {
       const text = readFileSync(join(WORKFLOW_DIR, file), "utf8");
       const setups = workflowSteps(join(WORKFLOW_DIR, file)).filter((s) =>
@@ -192,13 +177,6 @@ describe("node-setup call sites", () => {
           .map(scalar);
         assert.deepEqual(versions, [version], `${file} (${setup.jobId}) must pin node-version ${version}, node-setup's`);
         assert.doesNotMatch(setup.body, /node-version-file:/, `${file} must pin the version, not read it from a file`);
-        // A runtime bump (#3108) moves all three together, or one copy keeps
-        // running on the deprecated Node the others left.
-        assert.deepEqual(
-          setupNodeRefs(setup.body),
-          [ref],
-          `${file} (${setup.jobId}) must use actions/setup-node@${ref}, node-setup's`,
-        );
         // Both jobs hold secrets; setup-node's README asks privileged jobs to
         // turn its automatic cache off.
         assert.match(

@@ -39,7 +39,7 @@ import { NotAllowedError } from '#domain/errors/domain-error';
  *   own page makes, through the same service, with the chapter and the user
  *   from the request's guards.
  * - **A record's name never reaches the request planner.** A question names
- *   a record (an event, a task, an invoice), and a name is text another
+ *   a record (an event, a task, a meeting), and a name is text another
  *   member wrote. The client sends a tapped question with `actions: false`
  *   and marks it `suggested` in the history, and
  *   `AskConversationService` leaves a suggested turn out of what the

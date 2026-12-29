@@ -90,7 +90,7 @@ Paul's picks of 2026-12-23 (#8877). A chapter shares its link, and when the chap
 
 ## Webhook Reliability
 
-- Stripe's webhooks are the source of truth for subscription status. Three other paths write it: the `active` a new chapter starts with, the daily check, which corrects a copy that missed an event, and a change an officer makes to the plan in Frapp. The last two store Stripe's own answer. The sweep that opens subscriptions and the monthly or yearly pick store the plan's dates, never the status.
+- Stripe's webhooks are the source of truth for subscription status. Four other paths write it: the `active` a new chapter starts with, the daily check, which corrects a copy that missed an event, a change an officer makes to the plan in Frapp, and free months being added. The last three store Stripe's own answer. The sweep that opens subscriptions and the monthly or yearly pick store the plan's dates, never the status.
 - Processing is at least once, on purpose. A crash after the side effects replays the event, because losing a billing event is worse than applying one twice, so every handler must be safe to run again.
 - A delivery that finds the event already being processed gets a 503, never an ack. An ack would tell Stripe it was delivered while the first attempt can still fail, and nothing would retry it.
 - The event-id claim and the `last_stripe_webhook_at` ordering mark are two separate guards. The mark lets a same-second event through on purpose, so it cannot remove duplicates.

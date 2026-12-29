@@ -72,10 +72,10 @@ describe('RequireModule', () => {
       ['PledgeClassController', PledgeClassController],
       // Retired (#8758): an empty list for the builds still in the stores.
       ['StudyZoneController', StudyZoneController],
-      // Subscription recovery paths: a chapter must be able to reach billing
-      // and pay its invoices while locked. nav-config deliberately leaves
-      // /billing ungated for the same reason.
+      // Paying for the plan is how a chat only chapter gets everything back.
       ['BillingController', BillingController],
+      // Retired (#8258): an empty list or a 404 for the builds still in the
+      // stores, which a module refusal would break.
       ['FinancialInvoiceController', FinancialInvoiceController],
       // members.alumni is a sub-feature of the free `members` module.
       ['AlumniController', AlumniController],

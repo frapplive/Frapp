@@ -15,9 +15,10 @@ description: >
 #     the commit predates this file. `_deploy.yml` (checks out `inputs.sha`),
 #     `release.yml` (checks out the deployed SHA), and the mobile jobs
 #     (`_mobile-build.yml`, `_mobile-update.yml`, `deploy-production.yml`'s
-#     `mobile-plan`) keep a hand-written `actions/setup-node` for that reason, pinned to the same action ref,
+#     `mobile-plan`) keep a hand-written `actions/setup-node` for that reason, held to the same
 #     Node version and `package-manager-cache: false` as below by
-#     `scripts/ci/__tests__/node-setup-action.test.mjs`.
+#     `scripts/ci/__tests__/node-setup-action.test.mjs`, and to the same action
+#     ref by `action-runtime-floor.test.mjs`.
 #   - Reach every job. A job that sets up no Node, but runs `node` itself or
 #     through a composite action that does (`db-offsite-backup`), runs on the
 #     runner's preinstalled Node, so a bump here doesn't move it (#3081 lists
@@ -87,7 +88,7 @@ runs:
     - name: Restore node_modules
       id: modules
       if: inputs.install == 'ci'
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           node_modules
@@ -100,7 +101,7 @@ runs:
     # the root package.json's `packageManager` names npm, which it does, so
     # without it `install: none` would restore and save `~/.npm` too.
     - name: Setup Node
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 24
         cache: ${{ (inputs.install == 'ci' || inputs.install == 'omit-dev') && steps.modules.outputs.cache-hit != 'true' && 'npm' || '' }}
@@ -115,7 +116,7 @@ runs:
     # output, so the entry is the bare install tree.
     - name: Save node_modules
       if: inputs.install == 'ci' && steps.modules.outputs.cache-hit != 'true' && inputs.save-modules == 'true'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           node_modules

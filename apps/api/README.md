@@ -25,7 +25,7 @@ Service URLs:
 
 ## Environment
 
-Copy `apps/api/.env.example` to `apps/api/.env.local` and provide Supabase + Stripe values.
+From the repo root, `npm run dev:api` starts the API with Infisical's `dev` values. What each variable is: [`ENV_REFERENCE.md`](../../docs/internal/environment/ENV_REFERENCE.md).
 
 The API reads env in this order:
 

@@ -28,7 +28,7 @@ export type DispatchThreshold =
 
 /**
  * The reminder sweep a dispatch belongs to, as an identifier-shaped id
- * (`invoice.due-soon`, `event.event-reminder`). The claim, release and
+ * (`task.due-soon`, `event.event-reminder`). The claim, release and
  * delivery helpers every sweep shares report their failures under it, so one
  * sweep failing is one Sentry issue, apart from the others.
  */
