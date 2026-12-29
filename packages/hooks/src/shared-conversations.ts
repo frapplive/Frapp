@@ -50,8 +50,9 @@ function sharedConversationsQuery(client: FrappClient) {
       }
       return data;
     },
-    // The unread counts it carries are drawn beside the chapter's.
-    staleTime: 15_000,
+    // Sooner than the channel list's 60 s for the unread counts it carries,
+    // and long enough that going back to a page doesn't ask again.
+    staleTime: 30_000,
   });
 }
 
