@@ -192,6 +192,17 @@ export class AiConnectionService {
     return this.wayBack(redirectUrl);
   }
 
+  /**
+   * Switch account: the request is let go of, so the account they sign in to
+   * next can open it. Auth ties one to the first account that opens it.
+   */
+  async release(requestId: string, userId: string): Promise<void> {
+    if (!(await this.connections.releaseRequest(userId, requestId))) {
+      throw new GoneError(OVER);
+    }
+    this.track('ai-app-connect-account-switched', userId, null, {});
+  }
+
   /** The apps this member has connected to one chapter, each once. */
   async connected(chapterId: string, userId: string): Promise<ConnectedApp[]> {
     const apps = new Map<AiApp, string>();

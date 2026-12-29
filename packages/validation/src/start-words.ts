@@ -292,10 +292,14 @@ export const START_WORDS = {
   changeChapter: "Change chapter",
   /** Said to a screen reader at once, and on the page once it takes long. */
   connecting: (app: string) => `Connecting ${app}`,
+  connected: (app: string) => `${app} is connected`,
+  closeTab: "You can close this tab.",
   connectFailed: (app: string) => `${app} didn't connect.`,
   /** Saying no failed, or going back after being refused. */
   goBackFailed: (app: string) => `Couldn't go back to ${app}.`,
   connectRefused: (app: string) => `You can't connect ${app} here`,
+  switchAccount: "Switch account",
+  switchFailed: "Couldn't switch account.",
   backTo: (app: string) => `Back to ${app}`,
   connectOver: "This link has expired",
   connectOverLine: "Start again from the app.",

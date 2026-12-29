@@ -195,6 +195,21 @@ export function useConnectRequest(
 export const connectRequestIsOver = (error: unknown): boolean =>
   statusOf(error) === 410;
 
+/** Let another account answer it: the first to open one is tied to it. */
+export function useReleaseConnect(requestId: string | null) {
+  const client = useFrappClient();
+  return useMutation({
+    mutationKey: ["ai-connections", "release"],
+    mutationFn: async () => {
+      const { error } = await client.POST(
+        "/v1/ai-connections/requests/{requestId}/release",
+        { params: { path: { requestId: requestId ?? "" } } },
+      );
+      if (error) throw error;
+    },
+  });
+}
+
 /**
  * Yes, for one of the member's chapters, or no. Either way it answers with
  * where the member goes next, which is back in the app.

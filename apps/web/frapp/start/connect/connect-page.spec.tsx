@@ -21,6 +21,9 @@ const state = vi.hoisted(() => ({
   activeId: null as string | null,
   answer: vi.fn<(reply: unknown) => Promise<string>>(),
   answerError: null as unknown,
+  release: vi.fn<() => Promise<void>>(),
+  releaseError: null as unknown,
+  signOut: vi.fn<(options: unknown) => Promise<void>>(),
   assign: vi.fn(),
   goTo: vi.fn(),
   replace: vi.fn(),
@@ -53,6 +56,13 @@ vi.mock("@repo/hooks/ai-connections", async (importOriginal) => ({
     mutateAsync: state.answer,
     error: state.answerError,
   }),
+  useReleaseConnect: () => ({
+    mutateAsync: state.release,
+    error: state.releaseError,
+  }),
+}));
+vi.mock("@/lib/auth/session", () => ({
+  signOutCurrentSession: state.signOut,
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -89,6 +99,8 @@ const COUNCIL = member(
   "Westfield University",
   "council",
 );
+const EMAIL = "jordan@example.com";
+const SIGN_IN = `/sign-in?redirectTo=${encodeURIComponent("/connect?authorization_id=req")}`;
 const BACK = "https://claude.ai/api/mcp/auth_callback?code=c";
 
 const asks = (
@@ -122,10 +134,14 @@ describe("connecting an AI app, on the web", () => {
       replace: state.goTo,
     });
     state.params = "authorization_id=req";
-    state.session = { state: "signed-in" };
+    window.sessionStorage.clear();
+    state.session = { state: "signed-in", email: EMAIL };
     state.chapters = { data: [KTG] };
     state.activeId = null;
     state.answerError = null;
+    state.releaseError = null;
+    state.release.mockReset().mockResolvedValue();
+    state.signOut.mockReset().mockResolvedValue();
     state.answer.mockReset().mockResolvedValue(BACK);
     asks("ask");
   });
@@ -152,7 +168,7 @@ describe("connecting an AI app, on the web", () => {
     expect(screen.queryByRole("button", { name: /Change chapter/ })).toBeNull();
   });
 
-  it("connects it, lights over the door while it does, and goes back to it", async () => {
+  it("connects it, lights over the door while it does, says so and goes back to it", async () => {
     let done: (url: string) => void = () => undefined;
     state.answer.mockReturnValue(new Promise((resolve) => (done = resolve)));
     render(<ConnectPage />);
@@ -170,7 +186,70 @@ describe("connecting an AI app, on the web", () => {
     expect(state.assign).not.toHaveBeenCalled();
     await act(async () => done(BACK));
     expect(state.assign).toHaveBeenCalledWith(BACK);
+    // The app may leave this tab as it is, so the page ends on what is true.
+    expect(heading("Claude is connected").closest("[inert]")).toBeNull();
+    expect(screen.getByText(START_WORDS.closeTab)).toBeInTheDocument();
+    expect(state.view).toMatchObject({
+      place: "porch",
+      digits: 6,
+      letters: "KT",
+    });
+    expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("still says so on a Back to it, when the link is over", async () => {
+    render(<ConnectPage />);
+    await press(START_WORDS.connect);
+    cleanup();
+    state.request = { isError: true, error: refusedWith(410) };
+    render(<ConnectPage />);
+    expect(heading("Claude is connected")).toBeInTheDocument();
+    cleanup();
+    state.params = "authorization_id=another";
+    render(<ConnectPage />);
+    expect(heading(START_WORDS.connectOver)).toBeInTheDocument();
+  });
+
+  it("says whose account it is, and switches it for the same request", async () => {
+    render(<ConnectPage />);
+    expect(screen.getByText(EMAIL)).toBeInTheDocument();
+    await press(START_WORDS.switchAccount);
+    await waitFor(() => expect(state.assign).toHaveBeenCalledWith(SIGN_IN));
+    // Signed out first, nobody could let go of it.
+    expect(state.release.mock.invocationCallOrder[0]).toBeLessThan(
+      state.signOut.mock.invocationCallOrder[0]!,
+    );
+    expect(state.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(state.answer).not.toHaveBeenCalled();
+  });
+
+  it("offers another account first to one that can't connect it", async () => {
+    asks("not_allowed");
+    state.chapters = { data: [COUNCIL] };
+    render(<ConnectPage />);
+    expect(screen.getByText(START_WORDS.signedInAs(EMAIL))).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button").map(({ textContent }) => textContent),
+    ).toEqual([START_WORDS.switchAccount, "Back to Claude"]);
+    await press(START_WORDS.switchAccount);
+    await waitFor(() => expect(state.assign).toHaveBeenCalledWith(SIGN_IN));
+  });
+
+  it.each([["release"], ["signOut"]] as const)(
+    "stays signed in here when %s fails, and tries again",
+    async (part) => {
+      state[part].mockRejectedValueOnce(refusedWith(500));
+      render(<ConnectPage />);
+      await press(START_WORDS.switchAccount);
+      await waitFor(() => expect(state.toast).toHaveBeenCalledTimes(1));
+      expect(JSON.stringify(state.toast.mock.calls[0])).toContain(
+        START_WORDS.switchFailed.replace(/\.$/, ""),
+      );
+      expect(state.assign).not.toHaveBeenCalled();
+      await press(START_WORDS.switchAccount);
+      await waitFor(() => expect(state.assign).toHaveBeenCalledWith(SIGN_IN));
+    },
+  );
 
   it("says it is connecting, on the page too once that is slow", async () => {
     vi.useFakeTimers();
@@ -327,6 +406,10 @@ describe("connecting an AI app, on the web", () => {
       "was answered in another tab",
       () => (state.answerError = refusedWith(410)),
     ],
+    [
+      "expired before the account was switched",
+      () => (state.releaseError = refusedWith(410)),
+    ],
   ])("says so when the link %s", (_why, given) => {
     given();
     render(<ConnectPage />);
@@ -337,7 +420,7 @@ describe("connecting an AI app, on the web", () => {
     asks("answered");
     render(<ConnectPage />);
     expect(state.goTo).toHaveBeenCalledWith(BACK);
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(heading("Claude is connected")).toBeInTheDocument();
   });
 
   it("offers to read it again when it didn't load", async () => {
@@ -351,9 +434,7 @@ describe("connecting an AI app, on the web", () => {
   it("signs back in someone whose session ended, and keeps the link", () => {
     state.session = { state: "signed-out" };
     render(<ConnectPage />);
-    expect(state.replace).toHaveBeenCalledWith(
-      `/sign-in?redirectTo=${encodeURIComponent("/connect?authorization_id=req")}`,
-    );
+    expect(state.replace).toHaveBeenCalledWith(SIGN_IN);
   });
 
   it("starts over when the browser's Back brings it up as it was left", () => {
