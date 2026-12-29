@@ -115,12 +115,17 @@ for (const [whose, { near, far }] of Object.entries(person)) {
 }
 
 // An event's name, and what is wrong with one being typed, on its ticket.
-const { task: taskCard, ...eventTickets } = ticket;
+const { task: taskCard, season, ...eventTickets } = ticket;
 for (const [type, { stub, near }] of Object.entries(eventTickets)) {
   add("An event's name", "paper-ink", paper.ink, `a ${type} ticket`, [stub]);
   add("A name still to write", "paper-ink-muted", paper.inkMuted, `a ${type} ticket`, [stub]);
   add("Where, or what it is about, being typed", "paper-ink-light", paper.inkLight, `the rest of a ${type} ticket`, [near]);
 }
+
+// A council's season: its name, then its numbers and days from end to end.
+add("A season's name", "paper-ink", paper.ink, "a season's bright end", [season.stub]);
+add("A season's numbers and days", "paper-ink-light", paper.inkLight, "a season's card, near", [season.near]);
+add("A season's numbers and days", "paper-ink-light", paper.inkLight, "a season's card, far end", [season.far]);
 
 // What is typed on a task's card, and its buttons, from end to end.
 for (const [on, paint] of [

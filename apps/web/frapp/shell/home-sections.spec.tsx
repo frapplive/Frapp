@@ -14,6 +14,7 @@ import {
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
   COUNCIL_REQUEST_WORDS,
+  councilEventWebHref,
   councilVisitWebHref,
   eventWebHref,
 } from "@repo/validation";
@@ -27,6 +28,8 @@ import { taskPagePath } from "../tasks/task-paths";
  */
 const data = vi.hoisted(() => ({
   shown: null as NowOrNext | null,
+  /** A council's own. */
+  next: null as unknown,
   list: null as NeedsYouList | null,
   /** Ticked a moment ago, so kept though the list has let them go. */
   ticked: [] as NeedsYouRow[],
@@ -54,6 +57,10 @@ vi.mock("next/navigation", () => ({
 }));
 // A new chapter's setup, over these, has its own spec.
 vi.mock("./setup-row", () => ({ SetupRow: () => null }));
+vi.mock("@repo/hooks/council-calendar", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/council-calendar")>()),
+  useCouncilNext: () => ({ state: "in", row: data.next, here: null }),
+}));
 vi.mock("@repo/hooks/shell-look", () => ({
   useShellLook: () => ({ chapter: {}, access: { kind: data.kind } }),
 }));
@@ -153,6 +160,8 @@ const rows = {
     askedAt: "2026-12-23T12:00:00",
     askedBy: null,
     chapterName: "Phi Gamma Delta",
+    mark_text: null,
+    color: "#6d4aa0",
     title: "Phi Gamma Delta",
     detail: "Asks to join",
   },
@@ -175,6 +184,7 @@ const pick = (name: string) =>
 
 beforeEach(() => {
   data.shown = null;
+  data.next = null;
   data.list = null;
   data.ticked = [];
   data.council.asking = null;
@@ -241,6 +251,7 @@ describe("Now and Up next (#8304)", () => {
             id: "c-1",
             name: "Interfraternity Council",
             mark_text: "IFC",
+            color: "#3e7bd6",
           },
         }),
       ],
@@ -253,10 +264,38 @@ describe("Now and Up next (#8304)", () => {
     expect(data.push).toHaveBeenCalledWith(councilVisitWebHref("v-1"));
   });
 
-  it("asks a council for no events and no tasks, which it hasn't got", () => {
+  it("draws a council's own event, and opens it on its Calendar (#9148)", async () => {
+    data.kind = "council";
+    data.next = {
+      kind: "event",
+      key: "e-9",
+      time: "3:00 PM",
+      place: "Harlan 110 · 6 from each chapter",
+      end: "6:00 PM",
+      color: "lime",
+      picture: "gavel",
+      on: true,
+      next: true,
+      event: {
+        id: "e-9",
+        name: "Risk training",
+        location: "Harlan 110",
+        start_time: "2026-12-28T20:00:00.000Z",
+        end_time: "2026-12-28T23:00:00.000Z",
+      },
+    };
+    render(<Sections />);
+    await press(/^Risk training, 3:00 PM, Until .* · Harlan 110$/);
+    expect(data.push).toHaveBeenCalledWith(councilEventWebHref("e-9"));
+    expect(
+      screen.getByRole("region", { name: CHANNELS_HOME_WORDS.now }),
+    ).toBeInTheDocument();
+  });
+
+  it("asks a council for no chapter's events and no tasks, which it hasn't got", () => {
     data.kind = "council";
     render(<Sections />);
-    expect(data.asked).toHaveBeenCalledWith("events", { enabled: false });
+    expect(data.asked).not.toHaveBeenCalledWith("events", expect.anything());
     expect(data.asked).toHaveBeenCalledWith("needs you", {
       tasks: false,
       events: false,

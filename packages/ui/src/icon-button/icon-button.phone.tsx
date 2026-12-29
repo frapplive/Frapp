@@ -7,6 +7,7 @@ import {
 import { Glass } from "../glass/glass.phone";
 import { chapterLook, colorsOf } from "../look/phone";
 import { pressTag } from "../press-name/press-name.phone";
+import { useOnPlate } from "../stands-on/stands-on";
 import { useGuardedBySwipe } from "../swipe-claim/swipe-claim.phone";
 import { Symbol } from "../symbol/symbol.phone";
 import { touchReach } from "../touch/touch.phone";
@@ -15,6 +16,7 @@ import {
   iconButtonPicks,
   type IconButtonProps as Said,
   type IconButtonSize,
+  standsOn,
 } from "./icon-button.model";
 
 const useLook = chapterLook(iconButtonLook);
@@ -49,7 +51,7 @@ export function IconButton({
   hint,
   track,
   onPress,
-  surface = "plain",
+  surface: said,
   tone,
   held,
   busy = false,
@@ -57,6 +59,8 @@ export function IconButton({
   size: step = "large",
 }: IconButtonProps) {
   const ui = useLook();
+  const side = useOnPlate();
+  const surface = said ?? standsOn(side);
   const guarded = useGuardedBySwipe(onPress) ?? undefined;
   const { rest, live } = iconButtonPicks({ surface, tone }, { off: disabled });
   const at = (pressed: boolean) =>

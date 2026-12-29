@@ -130,6 +130,9 @@ export type WaitingInvite = WaitingLink & {
 export type WaitingRequest = WaitingLink & {
   kind: "council-request";
   chapterName: string;
+  /** Its letters and color. */
+  mark_text: string | null;
+  color: string;
 };
 /** Both open a question here instead of a page. */
 export type NeedsYouCouncilRow = RowWords & (WaitingInvite | WaitingRequest);
@@ -266,6 +269,8 @@ function requestRow(request: CouncilRequest): Dated<NeedsYouRow> {
       askedAt: request.created_at,
       askedBy: request.asked_by,
       chapterName: request.chapter_name,
+      mark_text: request.mark_text,
+      color: request.color,
       title: request.chapter_name,
       detail: COUNCIL_REQUEST_WORDS.row,
     },

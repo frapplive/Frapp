@@ -1,28 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState, type ComponentProps, type ReactNode } from "react";
 import { exportFileName, formatTimeOfDay, rowsToCsv } from "@repo/formatting";
+import { councilEventTicket } from "@repo/hooks/council-event-ticket";
 import {
   COUNCIL_EVENT_WORDS as WORDS,
-  councilChapterStandingAt,
+  councilChapterFigure,
   councilCheckInOffered,
   councilCount,
   councilEventChapterGroups,
-  councilEventDay,
-  councilEventFacts,
-  councilEventOver,
-  councilEventTotal,
-  councilEventWhen,
+  councilEventDone,
   councilPersonLine,
-  councilSemester,
   councilShare,
   councilSheetRows,
   isCouncilOnly,
   type CouncilEventChapter,
   type CouncilEventDetail,
   type CouncilEventPerson,
-  type CouncilEventStanding,
 } from "@repo/hooks/council-events";
+import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
 import {
   useCouncilEventActions,
   useCouncilEventChapter,
@@ -34,7 +30,10 @@ import { downloadBlob } from "../download";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
+import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
+import { ChapterTile, ChapterTiles } from "@repo/ui/web/chapter-tile";
+import { OpenedDay } from "@repo/ui/web/day-ticket";
+import { EventTicket } from "@repo/ui/web/event-ticket";
 import { Face } from "@repo/ui/web/face";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -45,16 +44,21 @@ import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { StatusSymbol } from "@repo/ui/web/word-mark";
+import {
+  Skeleton,
+  SkeletonClassCards,
+  SkeletonHeading,
+  SkeletonRow,
+  SkeletonTicket,
+} from "@repo/ui/web/skeleton";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
+import { ChapterSemester } from "./chapter-semester";
 import { CouncilCheckInButton } from "./event-check-in";
-import { MemberMark } from "./recruitment-tables";
 
 /**
- * One event on a council's calendar (#8909; boards ce-2, ce-5 and ce-6), in
- * the calendar's place: when and where, how many people are here of the ones
- * asked for, and each chapter's count. The counts move by themselves while
+ * One event on a council's calendar (#8909, #9148), in the calendar's place:
+ * its ticket, as a chapter's opened event has, and a tile for each chapter
+ * that lights once it has sent enough. The counts move by themselves while
  * check-in is open. Once it is over the chapters are Short and Full, and
  * Download holds the names.
  *
@@ -90,12 +94,9 @@ export function CouncilEventPane({
   const actions = useCouncilEventActions(event.id, tellAs("council-event"));
   const [deleting, setDeleting] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const over = councilEventOver(event, now) && !event.check_in_open;
-  const councilOnly = isCouncilOnly(event);
-  const total = councilEventTotal(event);
-  const facts = councilEventFacts(event);
   const groups = councilEventChapterGroups(event, now);
-  const checksIn = manage && !councilOnly && councilCheckInOffered(event, now);
+  const checksIn =
+    manage && !isCouncilOnly(event) && councilCheckInOffered(event, now);
 
   const download = () =>
     actions.download((people) =>
@@ -169,54 +170,35 @@ export function CouncilEventPane({
       />
       <PaneBody>
         {narrowed ? null : <ReadOnlyRow />}
-        <div className="fr:flex fr:flex-col fr:gap-1">
-          {/* The header holds the page's heading for a screen reader. */}
-          <p
-            aria-hidden="true"
-            className="fr:m-0 fr:break-words fr:text-display fr:text-text"
-          >
-            {event.name}
-          </p>
-          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-            {over
-              ? councilEventDay(event.starts_at, now)
-              : councilEventWhen(event.starts_at, now)}
-          </p>
-          {facts ? (
-            <p className="fr:m-0 fr:text-label fr:text-text-muted">{facts}</p>
-          ) : null}
-        </div>
-        {event.description?.trim() ? (
-          <p className="fr:m-0 fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">
-            {event.description.trim()}
-          </p>
-        ) : null}
-        {!councilOnly && (!over || event.check_in_used) ? (
-          <Headline
-            words={
-              over
-                ? WORDS.came(event.people.toLocaleString())
-                : WORDS.hereCount(councilCount(total))
-            }
-            share={!over && total.needed > 0 ? councilShare(total) : null}
-          />
-        ) : null}
-        {groups.map((group) => (
-          <section key={group.key} className="fr:flex fr:flex-col fr:gap-2">
-            <SectionHeader title={group.title} count={group.chapters.length} />
-            <Group>
-              {group.chapters.map((chapter) => (
-                <ChapterRow
-                  key={chapter.id}
-                  chapter={chapter}
-                  standing={councilChapterStandingAt(chapter, event, now)}
-                  current={chapter.id === openChapterId}
-                  onOpen={names ? () => onOpenChapter(chapter.id) : undefined}
+        <SideBySide
+          ticket={<EventHead event={event} now={now} />}
+          chapters={
+            groups.length > 0 &&
+            groups.map((group) => (
+              <section key={group.key} className="fr:flex fr:flex-col fr:gap-2">
+                <SectionHeader
+                  title={group.title}
+                  count={group.chapters.length}
                 />
-              ))}
-            </Group>
-          </section>
-        ))}
+                <ChapterTiles>
+                  {group.chapters.map((chapter) => (
+                    <ChapterTile
+                      key={chapter.id}
+                      chapter={chapter}
+                      count={councilCount(chapter)}
+                      share={councilShare(chapter)}
+                      track="council event: chapter"
+                      current={chapter.id === openChapterId}
+                      onOpen={
+                        names ? () => onOpenChapter(chapter.id) : undefined
+                      }
+                    />
+                  ))}
+                </ChapterTiles>
+              </section>
+            ))
+          }
+        />
       </PaneBody>
       <ConfirmDelete
         open={deleting}
@@ -234,86 +216,56 @@ export function CouncilEventPane({
   );
 }
 
-/** The page's one figure, with its bar while there is something to fill. */
-function Headline({ words, share }: { words: string; share: number | null }) {
+/** The ticket, with its chapters beside it where the pane has the room. */
+function SideBySide({
+  ticket,
+  chapters,
+}: {
+  ticket: ReactNode;
+  chapters: ReactNode;
+}) {
+  if (!chapters) return ticket;
   return (
-    <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-4 fr:gap-y-2">
-      <p className="fr:m-0 fr:text-title fr:text-text fr:tabular-nums">
-        {words}
-      </p>
-      {share === null ? null : (
-        <span className="fr:block fr:max-w-popover fr:min-w-time-column fr:flex-1">
-          <ProgressBar share={share} />
-        </span>
-      )}
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-5 fr:@two-up:grid-cols-7 fr:@two-up:gap-6">
+        <div className="fr:min-w-0 fr:@two-up:col-span-3">{ticket}</div>
+        <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-5 fr:@two-up:col-span-4">
+          {chapters}
+        </div>
+      </div>
     </div>
   );
 }
 
-function ChapterRow({
-  chapter,
-  standing,
-  current,
-  onOpen,
-}: {
-  chapter: CouncilEventChapter;
-  standing: CouncilEventStanding | null;
-  current: boolean;
-  onOpen?: () => void;
-}) {
+/** An event's page while it is being read, in the shape of what lands. */
+export function CouncilEventSkeleton() {
   return (
-    <Row
-      size="compact"
-      lead={<MemberMark chapter={chapter} />}
-      title={chapter.name}
-      track="council event: chapter"
-      current={current}
-      onOpen={onOpen}
-      trailing={<Count count={chapter} standing={standing} bar />}
-    />
+    <Skeleton label={WORDS.eventLoading}>
+      <SideBySide
+        ticket={<SkeletonTicket next />}
+        chapters={
+          <>
+            <SkeletonHeading />
+            <SkeletonClassCards count={6} />
+          </>
+        }
+      />
+    </Skeleton>
   );
 }
 
-/** How many of what was asked: a bar while it fills, then its check. */
-function Count({
-  count,
-  standing,
-  bar = false,
-}: {
-  count: { needed: number; here: number };
-  standing: CouncilEventStanding | null;
-  bar?: boolean;
-}) {
-  const short = standing === "short";
-  return (
-    <span className="fr:flex fr:items-center fr:gap-3">
-      {bar && standing !== null && standing !== "full" ? (
-        <span className="fr:block fr:w-time-column fr:max-narrow:hidden">
-          <ProgressBar
-            share={councilShare(count)}
-            tone={short ? "late" : undefined}
-          />
-        </span>
-      ) : null}
-      <span
-        className={cn(
-          "fr:text-label fr:whitespace-nowrap fr:tabular-nums",
-          standing === "full" ? "fr:text-text-muted" : "fr:text-text",
-        )}
-      >
-        {councilCount(count)}
-      </span>
-      {standing === "full" ? (
-        <StatusSymbol status="done" word={WORDS.full} />
-      ) : short ? (
-        <StatusSymbol status="waiting" word={WORDS.short} />
-      ) : standing === "open" ? (
-        <span
-          aria-hidden="true"
-          className="fr:size-status-button fr:max-narrow:hidden"
-        />
-      ) : null}
-    </span>
+/** The event as its ticket, opened. The header reads its name aloud. */
+function EventHead({ event, now }: { event: CouncilEventDetail; now: Date }) {
+  const { over, ticket } = councilEventTicket(event, now);
+  const name = (atClass: string) => (
+    <p aria-hidden="true" className={atClass}>
+      {event.name}
+    </p>
+  );
+  return over ? (
+    <OpenedDay {...ticket} name={name} />
+  ) : (
+    <EventTicket {...ticket} name={name} />
   );
 }
 
@@ -338,9 +290,8 @@ export function CouncilEventChapterPane({
   const actions = useCouncilEventActions(event.id, tellAs("council-event"));
   const [removing, setRemoving] = useState<CouncilEventPerson | null>(null);
   const [pending, setPending] = useState(false);
-  const over = councilEventOver(event, now) && !event.check_in_open;
-  const standing = councilChapterStandingAt(chapter, event, now);
-  const semester = read.data ? councilSemester(read.data) : null;
+  const paint = useMemberAvatarPaint();
+  const figure = councilChapterFigure(chapter, event, now);
   const remove = () => {
     if (!removing) return;
     setPending(true);
@@ -364,42 +315,24 @@ export function CouncilEventChapterPane({
     body = (
       <>
         {people.length === 0 ? (
-          <EmptyLine line={over ? WORDS.nobodyCame : WORDS.nobodyYet} />
+          <EmptyLine
+            line={
+              councilEventDone(event, now) ? WORDS.nobodyCame : WORDS.nobodyYet
+            }
+          />
         ) : (
           <Group>
             {people.map((person) => (
               <PersonRow
                 key={person.id}
                 person={person}
+                tint={paint(person.id, null)}
                 onRemove={() => setRemoving(person)}
               />
             ))}
           </Group>
         )}
-        {semester ? (
-          <section className="fr:flex fr:flex-col fr:gap-2">
-            <SectionHeader
-              title={WORDS.semester}
-              count={WORDS.semesterFull(semester.full, semester.events.length)}
-            />
-            <Group>
-              {semester.events.map((each) => (
-                <Row
-                  key={each.id}
-                  size="compact"
-                  title={each.name}
-                  meta={councilEventDay(each.starts_at, now)}
-                  trailing={
-                    <Count
-                      count={each}
-                      standing={each.here >= each.needed ? "full" : "short"}
-                    />
-                  }
-                />
-              ))}
-            </Group>
-          </section>
-        ) : null}
+        <ChapterSemester counted detail={read.data} />
       </>
     );
   } else if (read.isError) {
@@ -424,14 +357,16 @@ export function CouncilEventChapterPane({
     <Pane width="fill" aria-label={chapter.name}>
       <PaneHeader
         title={chapter.name}
-        lead={back ? undefined : <MemberMark chapter={chapter} />}
+        lead={
+          back ? undefined : <ChapterMark {...markOf(chapter)} size="wide" />
+        }
         back={back}
         onClose={back ? undefined : onClose}
       />
       <PaneBody>
         {back ? (
           <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
-            <MemberMark chapter={chapter} />
+            <ChapterMark {...markOf(chapter)} size="wide" />
             <p
               aria-hidden="true"
               className="fr:m-0 fr:min-w-0 fr:break-words fr:text-title"
@@ -440,16 +375,18 @@ export function CouncilEventChapterPane({
             </p>
           </div>
         ) : null}
-        {over && !event.check_in_used ? null : (
-          <Headline
-            words={
-              over
-                ? WORDS.came(councilCount(chapter))
-                : WORDS.hereCount(councilCount(chapter))
-            }
-            share={standing === "open" ? councilShare(chapter) : null}
-          />
-        )}
+        {figure ? (
+          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-4 fr:gap-y-2">
+            <p className="fr:m-0 fr:text-title fr:text-text fr:tabular-nums">
+              {figure.words}
+            </p>
+            {figure.share === null ? null : (
+              <span className="fr:block fr:max-w-popover fr:min-w-time-column fr:flex-1">
+                <ProgressBar share={figure.share} />
+              </span>
+            )}
+          </div>
+        ) : null}
         {body}
       </PaneBody>
       <ConfirmDelete
@@ -469,9 +406,11 @@ export function CouncilEventChapterPane({
 
 function PersonRow({
   person,
+  tint,
   onRemove,
 }: {
   person: CouncilEventPerson;
+  tint: ComponentProps<typeof Face>["tint"];
   onRemove: () => void;
 }) {
   const entries: MenuEntry[] = person.typed
@@ -492,7 +431,7 @@ function PersonRow({
   return (
     <Row
       size="compact"
-      lead={<Face size="small" name={person.name} />}
+      lead={<Face size="small" name={person.name} tint={tint} />}
       title={person.name}
       meta={
         <>

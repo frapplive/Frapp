@@ -27923,6 +27923,44 @@
         ]
       }
     },
+    "/v1/council/recruitment/counts": {
+      "get": {
+        "description": "How many signed up and each member chapter's counts, for the open season, else the next, else the last; `season` is null when there is none. It names nobody, so nothing is logged. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "operationId": "CouncilRecruitmentController_counts_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecruitmentCountsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What the season adds up to",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
     "/v1/council/recruitment/pnms/{pnmId}/phone": {
       "get": {
         "description": "Logged before it is read. 404 `pnm.not_found` for anyone not on this council's list. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
@@ -33212,6 +33250,56 @@
           }
         ],
         "summary": "One chapter's people at an event, and its semester so far",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council/chapters/{chapterId}/semester": {
+      "get": {
+        "description": "Newest first. 404 `affiliation.not_found` for a chapter that isn't the council's.",
+        "operationId": "CouncilChapterSemesterController_semester_v1",
+        "parameters": [
+          {
+            "name": "chapterId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouncilChapterEventDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What one chapter was asked to send, and sent, this semester",
         "tags": [
           "Council events"
         ]
@@ -59026,6 +59114,15 @@
           "chapter_name": {
             "type": "string"
           },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its mark shows; null for its initials."
+          },
+          "color": {
+            "type": "string",
+            "description": "The chapter's own color, `#RRGGBB`."
+          },
           "asked_by": {
             "nullable": true,
             "type": "object",
@@ -59043,6 +59140,8 @@
         "required": [
           "link_id",
           "chapter_name",
+          "mark_text",
+          "color",
           "asked_by",
           "created_at"
         ]
@@ -60401,6 +60500,11 @@
             "nullable": true,
             "example": "FIJI",
             "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
+          },
+          "color": {
+            "type": "string",
+            "example": "#6C2D7E",
+            "description": "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold."
           }
         },
         "required": [
@@ -60408,7 +60512,8 @@
           "name",
           "org_archetype",
           "university",
-          "mark_text"
+          "mark_text",
+          "color"
         ]
       },
       "CouncilChapterDto": {
@@ -60482,6 +60587,11 @@
             "example": "FIJI",
             "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
           },
+          "color": {
+            "type": "string",
+            "example": "#6C2D7E",
+            "description": "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold."
+          },
           "directory_id": {
             "type": "string",
             "format": "uuid"
@@ -60492,6 +60602,7 @@
           "org_archetype",
           "university",
           "mark_text",
+          "color",
           "directory_id"
         ]
       },
@@ -60765,6 +60876,11 @@
             "nullable": true,
             "description": "Its short name, else the letters it shows, else null."
           },
+          "color": {
+            "type": "string",
+            "example": "#6C2D7E",
+            "description": "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold."
+          },
           "invited": {
             "type": "boolean",
             "description": "Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids."
@@ -60790,6 +60906,7 @@
           "chapter_id",
           "name",
           "mark_text",
+          "color",
           "invited",
           "interested",
           "bids",
@@ -60938,6 +61055,37 @@
           "seasons",
           "chapters",
           "candidates"
+        ]
+      },
+      "RecruitmentCountsDto": {
+        "type": "object",
+        "properties": {
+          "season": {
+            "nullable": true,
+            "description": "The season shown; null for a council that hasn't made one.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecruitmentSeasonDto"
+              }
+            ]
+          },
+          "chapters": {
+            "description": "The member chapters, by name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilChapterCountsDto"
+            }
+          },
+          "signed_up": {
+            "type": "number",
+            "description": "Everyone on the season's list."
+          }
+        },
+        "required": [
+          "season",
+          "chapters",
+          "signed_up"
         ]
       },
       "PnmPhoneDto": {
@@ -65744,6 +65892,11 @@
             "nullable": true,
             "description": "What its mark shows; null for its initials."
           },
+          "color": {
+            "type": "string",
+            "example": "#6C2D7E",
+            "description": "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold."
+          },
           "needed": {
             "type": "integer",
             "description": "People, or roles for a `roles` event; 0 when nobody is asked."
@@ -65760,6 +65913,7 @@
           "id",
           "name",
           "mark_text",
+          "color",
           "needed",
           "here",
           "people"
@@ -66024,12 +66178,18 @@
             "type": "string",
             "nullable": true,
             "description": "What its mark shows; null for its initials."
+          },
+          "color": {
+            "type": "string",
+            "example": "#6C2D7E",
+            "description": "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold."
           }
         },
         "required": [
           "id",
           "name",
-          "mark_text"
+          "mark_text",
+          "color"
         ]
       },
       "ChapterCouncilEventDto": {
@@ -66484,6 +66644,11 @@
             "nullable": true,
             "description": "What its mark shows; null for its initials."
           },
+          "color": {
+            "type": "string",
+            "example": "#6C2D7E",
+            "description": "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold."
+          },
           "lit": {
             "type": "boolean",
             "description": "It has sent what was asked."
@@ -66493,6 +66658,7 @@
           "id",
           "name",
           "mark_text",
+          "color",
           "lit"
         ]
       },

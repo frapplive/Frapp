@@ -30,11 +30,6 @@ export const EMPTY_PLACES = {
     line: "Looks like nobody's moved in yet.",
     add: "Invite a chapter",
   },
-  councilEvents: {
-    art: "lights",
-    line: "All lit up, nowhere to be.",
-    add: "New event",
-  },
   councilRecruitment: {
     art: "door",
     line: "The porch light's on.",

@@ -96,7 +96,6 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "fileTileTall",
   "faceStrip",
   "mark",
-  "markWide",
   "count",
   "countSmall",
   "fieldArea",

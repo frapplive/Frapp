@@ -29,7 +29,12 @@ import { Picture } from "@repo/ui/phone/drawing";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useEventMenu } from "../events/event-menu";
-import { councilVisitPath, eventPath, taskPath } from "../shell/places";
+import {
+  councilEventPath,
+  councilVisitPath,
+  eventPath,
+  taskPath,
+} from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { useOwnInset } from "@repo/ui/phone/edge";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
@@ -60,11 +65,17 @@ function EventTicket({
 }) {
   const warm = useWarmRecord();
   const router = useRouter();
-  const { id, council } = row.event;
+  const { id, council, own } = row.event;
+  const path = own
+    ? councilEventPath(id)
+    : council
+      ? councilVisitPath(id)
+      : eventPath(id);
+  const changes = !council && !own;
   const label = eventTicketLabel(row);
   const box = useRef<View>(null);
   // A council's event is the council's to change, so it has no menu.
-  const thing = useThingMenu(council ? undefined : menu.entriesFor(row.event), {
+  const thing = useThingMenu(changes ? menu.entriesFor(row.event) : undefined, {
     label,
     box,
   });
@@ -79,10 +90,8 @@ function EventTicket({
         corners="control"
         held={thing.isOpen}
         {...thing.actions}
-        onPress={() =>
-          router.push(asRoute(council ? councilVisitPath(id) : eventPath(id)))
-        }
-        onPressIn={council ? undefined : () => warm({ kind: "event", id })}
+        onPress={() => router.push(asRoute(path))}
+        onPressIn={changes ? () => warm({ kind: "event", id }) : undefined}
         onLongPress={thing.onLongPress}
       >
         <Ticket {...eventTicket(row)} />
@@ -171,7 +180,7 @@ function Day({
   overdue?: ScheduleOverdue | null;
   boxOf: ReturnType<typeof useDayTicks>["boxOf"];
   menu: ReturnType<typeof useEventMenu>;
-  onTasks: (whose: ScheduleOverdue["whose"]) => void;
+  onTasks?: (whose: ScheduleOverdue["whose"]) => void;
   /** What a day with nothing on it shows. */
   empty?: ReactNode;
 }) {
@@ -187,7 +196,7 @@ function Day({
             line={overdue.line}
             late
             symbol="task"
-            onOpen={() => onTasks(overdue.whose)}
+            onOpen={onTasks && (() => onTasks(overdue.whose))}
           />
         </TaskStack>
       ) : null}
@@ -221,7 +230,7 @@ export function CalendarDays({
   schedule,
   taskRows,
   today,
-  waiting,
+  waiting = false,
   onTasks,
   onNew,
   unmet,
@@ -229,13 +238,13 @@ export function CalendarDays({
 }: {
   schedule: CalendarSchedule;
   /** The tasks' own read (`useCalendarData`'s `taskRows`). */
-  taskRows: unknown;
+  taskRows?: unknown;
   /** The list starts at today. */
   today: boolean;
   /** The tasks aren't read yet, so no day says it is empty (`tasksLoading`). */
-  waiting: boolean;
-  /** To the Tasks page, on whose the late ones are. */
-  onTasks: (whose: ScheduleOverdue["whose"]) => void;
+  waiting?: boolean;
+  /** To the Tasks page, on whose the late ones are; a council has none. */
+  onTasks?: (whose: ScheduleOverdue["whose"]) => void;
   /** New event, for someone who may make one, and why it can't be pressed. */
   onNew?: () => void;
   unmet?: string | null;

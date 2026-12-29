@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { localIsoDate } from "@repo/formatting";
 import {
@@ -17,8 +17,7 @@ import {
   canAll,
   newThingLabel,
 } from "@repo/validation";
-import { paper } from "@repo/theme/paper";
-import { opacity, size, space, text } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { newEventPath, SHELL_PATHS, tasksPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
@@ -97,23 +96,7 @@ export function CalendarScreen({
           now={now}
           wall={wall}
           day={day}
-          aside={
-            <>
-              {wall.toToday ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={wall.toToday}
-                  style={({ pressed }) => [
-                    styles.today,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.todayWords}>{CALENDAR_WORDS.today}</Text>
-                </Pressable>
-              ) : null}
-              <ShownMenu data={data} onTasks={onTasks} />
-            </>
-          }
+          aside={<ShownMenu data={data} onTasks={onTasks} />}
         />
         <ReadOnlyRow />
         {data.failed ? (
@@ -150,11 +133,4 @@ export function CalendarScreen({
 
 const styles = StyleSheet.create({
   page: { gap: space[5] },
-  today: {
-    minHeight: size.touch,
-    justifyContent: "center",
-    paddingHorizontal: space[2],
-  },
-  pressed: { opacity: opacity.pressed },
-  todayWords: { ...text("body", "semibold"), color: paper.inkLight },
 });

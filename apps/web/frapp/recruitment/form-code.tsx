@@ -149,7 +149,7 @@ function FullScreen({
       <CodeStage
         name={code.chapter.name}
         line={code.line}
-        link={code.link}
+        foot={code.link}
         code={{
           drawing: code.drawing,
           label: code.label,

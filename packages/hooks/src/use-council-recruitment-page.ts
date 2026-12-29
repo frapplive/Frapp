@@ -19,6 +19,7 @@ import {
   type CouncilSort,
 } from "./council-recruitment";
 import { useChatOnly } from "./chapter-gates";
+import { onFirstTry } from "./first-try";
 import { useKeptView } from "./kept-view";
 import {
   useCouncilDuplicates,
@@ -90,7 +91,7 @@ export function useCouncilRecruitmentList(
   linked: string | null = null,
 ) {
   const page = useCouncilRecruitmentSeason(access, linked);
-  const { data, chapters, manage, ended } = page;
+  const { manage, ended } = page;
   const [view, setView] = useKeptView<CouncilRecruitmentView>(
     "council-recruitment:view",
     "candidates",
@@ -105,6 +106,8 @@ export function useCouncilRecruitmentList(
     COUNCIL_DEFAULT_SORT,
   );
   const duplicates = useCouncilDuplicates({ enabled: manage });
+  // The list lands with who may be on it twice, whose strip stands over it.
+  const data = onFirstTry(duplicates) ? undefined : page.data;
   const pairs = useMemo(
     () =>
       data && duplicates.data ? councilPairsHere(duplicates.data, data) : [],
@@ -113,6 +116,7 @@ export function useCouncilRecruitmentList(
   const live = data ? councilLivePicks(picks, data) : picks;
   return {
     ...page,
+    data,
     view,
     setView,
     query,
@@ -137,7 +141,6 @@ export function useCouncilRecruitmentList(
       ? councilSorted(
           councilRecruitmentFilter(data.candidates, live, query),
           sort,
-          chapters,
         )
       : [],
     shownChapters: data ? councilChapterRows(data.chapters, query, ended) : [],

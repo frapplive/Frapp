@@ -4,6 +4,7 @@ import {
   councilCheckInUntil,
   councilCheckInUrl,
   councilEventNeed,
+  councilScreenKey,
   councilScreenUrl,
   councilSemesterStart,
   isCouncilCheckInOpen,
@@ -99,9 +100,10 @@ describe("links", () => {
     expect(url.searchParams.get("event")).toBe(null);
   });
 
-  it("the slide's link is off the path the app opens", () => {
-    expect(councilScreenUrl("https://app.frapp.live", "key")).toBe(
-      "https://app.frapp.live/event-code/key",
-    );
+  it("the slide's link is off the path the app opens, and holds its key", () => {
+    const url = councilScreenUrl("https://app.frapp.live", "key");
+    expect(url).toBe("https://app.frapp.live/event-code/key");
+    expect(councilScreenKey(url)).toBe("key");
+    expect(councilScreenKey("https://app.frapp.live/check-in")).toBeNull();
   });
 });

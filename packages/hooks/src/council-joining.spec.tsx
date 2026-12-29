@@ -8,7 +8,6 @@ import {
   COUNCIL_REQUEST_WORDS,
 } from "@repo/validation";
 import {
-  councilChapterWaiting,
   councilQuestion,
   useCouncilAnswer,
   useCouncilAsk,
@@ -46,6 +45,8 @@ const request: CouncilWaiting = {
   askedAt: ASKED,
   askedBy: officer,
   chapterName: "Phi Gamma Delta",
+  mark_text: null,
+  color: "#6d4aa0",
 };
 
 const patch = vi.fn();
@@ -71,6 +72,8 @@ function setup(waiting: CouncilWaiting) {
       {
         link_id: "link-2",
         chapter_name: "Phi Gamma Delta",
+        mark_text: "ΦΓΔ",
+        color: "#6d4aa0",
         asked_by: officer,
         created_at: ASKED,
       },
@@ -139,24 +142,6 @@ describe("councilQuestion (#8916)", () => {
     expect(councilQuestion({ ...request, askedBy: null }, NOW).asker).toBe(
       null,
     );
-  });
-});
-
-describe("councilChapterWaiting", () => {
-  const link = (proposed_by_side: "chapter" | "council") =>
-    ({
-      link: { proposed_by_side, created_at: ASKED, asked_by: officer },
-    }) as unknown as Parameters<typeof councilChapterWaiting>[0];
-
-  it("says who asked and when, and only when for an invite", () => {
-    expect(councilChapterWaiting(link("chapter"), NOW)).toEqual({
-      who: "Morgan Ellis, President · morgan@northfield.edu",
-      day: "Asked December 23",
-    });
-    expect(councilChapterWaiting(link("council"), NOW)).toEqual({
-      who: null,
-      day: "Invited December 23",
-    });
   });
 });
 

@@ -6,7 +6,7 @@ import type { PersonProps } from "./person.model";
 const ui = phoneLook(personLook);
 
 /** A person in a row of them. What a press does is the caller's, around it. */
-export function Person({ face, name, line }: PersonProps) {
+export function Person({ face, name, line, note }: PersonProps) {
   return (
     <View {...ui("frame")}>
       {face}
@@ -17,6 +17,11 @@ export function Person({ face, name, line }: PersonProps) {
         {line ? (
           <Text {...ui("line")} numberOfLines={3}>
             {line}
+          </Text>
+        ) : null}
+        {note ? (
+          <Text {...ui("note")} numberOfLines={2}>
+            {note}
           </Text>
         ) : null}
       </View>

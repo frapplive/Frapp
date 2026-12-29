@@ -84,7 +84,9 @@ export const ticket = {
   green: cut(eventTypeColor.green),
   /** A task's card, the ticket's sibling: cream, then charcoal. */
   task: { stub: "#e9e1d3", near: "#38343b", far: "#28252c" },
-} as const satisfies Record<TicketColour | "task", Ticket>;
+  /** A council's recruitment season, whose color is no event type's. */
+  season: cut("#548ad9"),
+} as const satisfies Record<TicketColour | "task" | "season", Ticket>;
 
 const reads = (words: string, on: string) =>
   contrastRatio(parseHex(words)!, parseHex(on)!);

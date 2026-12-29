@@ -93,6 +93,16 @@ export const openedProspectStates: Record<
       ...(["stages", "stageNow", "stage"] as const),
     ],
   },
+  "one with no stage, in their own color": {
+    props: {
+      initials: "NA",
+      tint: "#f47fa4",
+      name: "Noor Avery",
+      by: "Class of 2030",
+      stands: "Signed up today",
+    },
+    draws: [...HEAD, "by", "stands"],
+  },
   "one closed": {
     props: {
       initials: "GP",

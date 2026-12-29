@@ -1,4 +1,3 @@
-import { Linking } from "react-native";
 import {
   DIRECTORY_WORDS as WORDS,
   dialable,
@@ -10,9 +9,7 @@ import { Menu, useMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
 import { copyText } from "@repo/ui/phone/copy";
 import { FactRow } from "@repo/ui/phone/fact";
-
-const go = (address: string) =>
-  void Linking.openURL(address).catch(() => undefined);
+import { reachPerson } from "../ui/reach-person";
 
 /** What a member shares to be reached by: a row of its own over their facts. */
 export function memberContacts({
@@ -28,12 +25,12 @@ export function memberContacts({
           {
             label: WORDS.call,
             icon: "phone" as const,
-            onSelect: () => go(`tel:${dialable(phone)}`),
+            onSelect: () => reachPerson(`tel:${dialable(phone)}`),
           },
           {
             label: WORDS.text,
             icon: "chat" as const,
-            onSelect: () => go(`sms:${dialable(phone)}`),
+            onSelect: () => reachPerson(`sms:${dialable(phone)}`),
           },
         ]
       : []),
@@ -42,7 +39,7 @@ export function memberContacts({
           {
             label: WORDS.email,
             icon: "email" as const,
-            onSelect: () => go(`mailto:${email}`),
+            onSelect: () => reachPerson(`mailto:${email}`),
           },
         ]
       : []),

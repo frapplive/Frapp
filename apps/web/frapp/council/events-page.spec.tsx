@@ -3,9 +3,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COUNCIL_EVENT_WORDS as WORDS } from "@repo/hooks/council-events";
-import { FrappClientProvider } from "@repo/hooks";
+import { CALENDAR_WORDS, FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
-import { moreLabel, WEB_ADDRESS_PARAMS, EMPTY_PLACES } from "@repo/validation";
+import {
+  councilEventWebHref,
+  moreLabel,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 
 /**
  * A council's Calendar and one event on it (#8909): what an officer can do,
@@ -23,6 +27,7 @@ const state = vi.hoisted(() => ({
   permissions: ["*"] as string[],
   windowForm: "wide",
   push: vi.fn(),
+  pushHref: vi.fn(),
   replace: vi.fn(),
   close: vi.fn(),
   routerReplace: vi.fn(),
@@ -36,12 +41,14 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/address/address", () => ({
   pushAddress: state.push,
+  pushAddressHref: state.pushHref,
   replaceAddress: state.replace,
   closeAddress: state.close,
   consumeAddressParam: vi.fn(),
 }));
 vi.mock("../shell/place-address", () => ({
   useRecordBack: (back: unknown) => back,
+  keptNow: () => null,
 }));
 vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
@@ -64,6 +71,8 @@ vi.mock("@repo/ui/web/copy", () => ({ copyText: state.copied }));
 
 const { CouncilEventsPage } = await import("./events-page");
 
+// At noon, so what began an hour ago began today whenever this runs.
+vi.useFakeTimers({ toFake: ["Date"], now: new Date().setHours(12, 0, 0, 0) });
 const HOUR = 60 * 60_000;
 const from = (hours: number) =>
   new Date(Date.now() + hours * HOUR).toISOString();
@@ -71,6 +80,7 @@ const chapter = (id: string, name: string, here: number) => ({
   id,
   name,
   mark_text: null,
+  color: "#3E7BD6",
   needed: 8,
   here,
   people: here,
@@ -150,6 +160,7 @@ const open = (chapterId?: string) => {
 beforeEach(() => {
   vi.clearAllMocks();
   dropAllKeptDrafts();
+  window.history.pushState({}, "", "/council-events");
   state.params = new URLSearchParams();
   state.permissions = ["*"];
   state.windowForm = "wide";
@@ -178,14 +189,16 @@ beforeEach(() => {
 });
 
 describe("a council's Calendar", () => {
-  it("lists what is coming, says what each chapter sends, and opens one", async () => {
+  it("draws what is coming as tickets that say what each chapter sends, and opens one", async () => {
     draw();
     const row = await screen.findByText("Hazing prevention");
-    expect(screen.getByText("8 each")).toBeInTheDocument();
+    expect(
+      screen.getByText("Union 214 · 8 from each chapter"),
+    ).toBeInTheDocument();
     await userEvent.click(row);
-    expect(state.push).toHaveBeenCalledWith({ [PARAMS.event]: "e1" });
-    await userEvent.click(screen.getByText(WORDS.past));
-    expect(screen.getByText(EMPTY_PLACES.archive.line)).toBeInTheDocument();
+    expect(state.pushHref).toHaveBeenCalledWith(
+      expect.stringContaining(councilEventWebHref("e1")),
+    );
   });
 
   it("gives New event to the officers who run it, and to nobody else", async () => {
@@ -193,6 +206,38 @@ describe("a council's Calendar", () => {
     draw();
     await screen.findByText("Hazing prevention");
     expect(screen.queryByRole("button", { name: /New/ })).toBeNull();
+  });
+
+  it("tells a member who can't open the calendar so, and reads nothing", async () => {
+    state.permissions = [];
+    draw();
+    expect(await screen.findByText(WORDS.noAccess)).toBeInTheDocument();
+    expect(
+      api.GET.mock.calls.filter(([path]) => path === "/v1/council/events"),
+    ).toHaveLength(0);
+  });
+
+  it("starts New event on the day picked on the wall", async () => {
+    draw();
+    await screen.findByText("Hazing prevention");
+    const last = [...document.querySelectorAll<HTMLElement>("[data-day]")].at(
+      -1,
+    )!;
+    await userEvent.click(last);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: /New event/ })[0]!,
+    );
+    const form = screen
+      .getByRole("textbox", { name: WORDS.name })
+      .closest("section")!;
+    const [year, month, day] = last.dataset.day!.split("-").map(Number);
+    expect(form).toHaveTextContent(
+      new Date(year!, month! - 1, day).toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      }),
+    );
   });
 
   it("is read only while the council isn't paying", async () => {
@@ -212,7 +257,9 @@ describe("a council's Calendar", () => {
   it("says the calendar didn't load, and reads it again", async () => {
     api.GET.mockResolvedValue({ error: { statusCode: 500, message: "no" } });
     draw();
-    expect(await screen.findByText(WORDS.cantLoad)).toBeInTheDocument();
+    expect(
+      await screen.findByText(CALENDAR_WORDS.cantLoad),
+    ).toBeInTheDocument();
   });
 
   it("makes an event asking a percent of every chapter", async () => {
@@ -250,6 +297,7 @@ describe("one event", () => {
     open();
     // Beta sent its eight and Chi Phi three, of sixteen asked for.
     expect(await screen.findByText("11 of 16 here")).toBeInTheDocument();
+    expect(screen.getByText("8 from each chapter")).toBeInTheDocument();
     const rows = screen
       .getAllByRole("listitem")
       .map((item) => item.textContent ?? "");
@@ -261,6 +309,42 @@ describe("one event", () => {
       [PARAMS.chapter]: "chi",
       [PARAMS.edit]: null,
     });
+  });
+
+  it("rings the chapter that is open beside it, and reads out its count", async () => {
+    open("chi");
+    expect(
+      await screen.findByRole("button", { name: "Chi Phi, 3 of 8" }),
+    ).toHaveAttribute("class", expect.stringContaining("ring-current"));
+    expect(
+      screen.getByRole("button", { name: "Beta Theta Pi, 8 of 8" }),
+    ).not.toHaveAttribute("class", expect.stringContaining("ring-current"));
+  });
+
+  it("holds one chapter and thirty the same way", async () => {
+    event = { ...RUNNING, chapters: [chapter("chi", "Chi Phi", 3)] };
+    const one = open();
+    expect(await screen.findByText("3 of 8 here")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    one.unmount();
+    event = {
+      ...RUNNING,
+      chapters: Array.from({ length: 30 }, (_, at) =>
+        chapter(`c${at}`, `Chapter ${at}`, at % 9),
+      ),
+    };
+    open();
+    await screen.findByText("Chapter 29");
+    expect(screen.getAllByRole("listitem")).toHaveLength(30);
+  });
+
+  it("is only its ticket where no chapter is asked", async () => {
+    event = { ...RUNNING, chapter_ids: [], chapters: [], people: 0 };
+    open();
+    expect(await screen.findByText(WORDS.councilOnly)).toBeInTheDocument();
+    expect(screen.queryByText(WORDS.chapters)).toBeNull();
+    expect(screen.queryByText(/ here$/)).toBeNull();
+    expect(screen.queryByRole("button", { name: WORDS.checkIn })).toBeNull();
   });
 
   it("opens check-in, and copies the link for a slide", async () => {
@@ -310,7 +394,9 @@ describe("one event", () => {
   it("ends as Short and Full, with the names to download", async () => {
     event = OVER;
     open();
-    expect(await screen.findByText("11 came")).toBeInTheDocument();
+    expect(
+      await screen.findByText("11 came · 1 of 2 chapters sent enough"),
+    ).toBeInTheDocument();
     expect(screen.getByText(WORDS.short, { selector: "h2,h3" })).toBeVisible();
     expect(screen.getByText(WORDS.full, { selector: "h2,h3" })).toBeVisible();
     expect(

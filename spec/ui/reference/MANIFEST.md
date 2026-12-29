@@ -246,7 +246,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [R15Recruit](app/R15Recruit.html) · [PNG](app/R15Recruit.png) | Bids out, accepted, expired, closing | closing and the vote's result line are picked, the line in new words: "voted to give Oscar a bid" or "voted not to" (#7674); the bids are superseded (#8823) |
 | [R14Vote](app/R14Vote.html) · [PNG](app/R14Vote.png) | The bid vote, on the chair's screen | superseded (#9148); the bar still marks the quorum, and a name has no count of events, because attendance isn't recorded for prospects (#7674) |
 | [R14Attend](app/R14Attend.html) · [PNG](app/R14Attend.png) | Prospects on an event's attendance | **planned** (#7674) |
-| [R14Council](app/R14Council.html) · [PNG](app/R14Council.png) | A council's view of every student | **planned** (#7674) |
+| [R14Council](app/R14Council.html) · [PNG](app/R14Council.png) | A council's view of every student | superseded (#9148): one list of everyone who signed up, under a card for the season |
 | [R13Study](app/R13Study.html) · [PNG](app/R13Study.png) | A study, no drawings | context |
 
 ### Frapp Intelligence

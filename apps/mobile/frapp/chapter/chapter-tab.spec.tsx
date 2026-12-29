@@ -1,3 +1,4 @@
+import type { EventRow } from "@repo/hooks/event-ticket";
 import type { ReactElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +41,12 @@ const data = vi.hoisted(() => ({
   state: "in" as "coming" | "in" | "missing",
   retry: vi.fn(),
   held: false,
+  /** A council's event that is on or next. */
+  next: { state: "in", row: null, here: null } as {
+    state: "in" | "coming";
+    row: EventRow | null;
+    here: string | null;
+  },
   setup: null as { title: string; list: { progress: string } } | null,
   look: {
     kind: "chapter",
@@ -103,6 +110,13 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 vi.mock("@repo/hooks/chapter-tiles", () => ({
   useChapterTiles: () => tiles,
 }));
+vi.mock("@repo/hooks/council-tiles", () => ({
+  useCouncilTiles: () => councilTiles,
+}));
+vi.mock("@repo/hooks/council-calendar", async (original) => ({
+  ...(await original<typeof import("@repo/hooks/council-calendar")>()),
+  useCouncilNext: () => data.next,
+}));
 vi.mock("@repo/hooks/place-reads", () => ({
   useWarmPlace: () => () => {},
   useWarmRecord: () => () => {},
@@ -145,6 +159,7 @@ vi.mock("@/lib/auth-session", () => ({
 import { useRouter } from "expo-router";
 import {
   albumPath,
+  councilEventPath,
   DIRECTORY_INVITE_PATH,
   PLACE_PATHS,
   SHELL_PATHS,
@@ -168,6 +183,20 @@ const tiles = vi.hoisted(() => ({
     toFollowUp: 4,
     empty: false,
   },
+}));
+
+const councilTiles = vi.hoisted(() => ({
+  chapters: {
+    line: "2 at Westminster College" as string | undefined,
+    chapters: ["Delta Nu Rho", "Psi Theta Nu"].map((name) => ({
+      id: name,
+      name,
+      mark_text: null,
+      color: "#3e7bd6",
+    })),
+    empty: false,
+  },
+  recruitment: { line: "66 signed up" },
 }));
 
 const place = { channelId: "social", messageId: "m-1", threadRootId: null };
@@ -231,6 +260,8 @@ const rows = {
     askedAt: "2026-12-23T12:00:00",
     askedBy: null,
     chapterName: "Phi Gamma Delta",
+    mark_text: null,
+    color: "#6d4aa0",
     title: "Phi Gamma Delta",
     detail: "Asks to join",
   },
@@ -270,6 +301,7 @@ beforeEach(() => {
   data.held = false;
   data.state = "in";
   data.setup = null;
+  data.next = { state: "in", row: null, here: null };
   data.look = { kind: "chapter", permissions: ["members:view"], modules: {} };
   data.toast.mockClear();
   select.mockReset().mockResolvedValue(true);
@@ -514,16 +546,57 @@ describe("the Chapter tab", () => {
     expect(opened()).toEqual([START_COUNCIL_FLOW_PATH]);
   });
 
-  it("leads a council's with its own calendar and Chapters (#8307)", async () => {
-    data.look.kind = "council";
+  it("leads a council's with its event, then its chapters and Recruitment (#9148)", async () => {
+    data.look = {
+      kind: "council",
+      permissions: ["members:view", "council:recruitment_view"],
+      modules: {},
+    };
+    data.next = {
+      state: "in",
+      here: "7 of 12 here",
+      row: {
+        kind: "event",
+        key: "e-9",
+        time: "3:00 PM",
+        place: "Harlan 110 · 6 from each chapter",
+        until: "Now, until 6:00 PM",
+        meta: "3:00 PM – 6:00 PM",
+        color: "lime",
+        picture: "gavel",
+        on: true,
+        next: true,
+        event: { id: "e-9", name: "Risk training", location: "Harlan 110" },
+      } as EventRow,
+    };
     await draw(<ChapterTab />);
+    expect(said()).toContain("Harlan 110 · 7 of 12 here");
     expect(doors().slice(0, 3)).toEqual([
-      SHELL_PLACE_NAMES.calendar,
-      COUNCIL_CHAPTERS_COPY.title,
+      `${COUNCIL_CHAPTERS_COPY.title}, 2 at Westminster College`,
+      `${SHELL_PLACE_NAMES.recruitment}, 66 signed up`,
       "Directory, 23 members",
     ]);
-    await press(COUNCIL_CHAPTERS_COPY.title);
-    expect(opened()).toEqual([SHELL_PATHS.councilChapters]);
+    await press(/^Risk training/);
+    await press(/^Chapters/);
+    expect(opened()).toEqual([
+      councilEventPath("e-9"),
+      SHELL_PATHS.councilChapters,
+    ]);
+  });
+
+  it("holds a council's places back until its event is in, so nothing moves", async () => {
+    data.look.kind = "council";
+    data.next = { state: "coming", here: null, row: null };
+    await draw(<ChapterTab />);
+    expect(said()).not.toContain("66 signed up");
+  });
+
+  it("shows a council with no chapters yet the empty scene", async () => {
+    data.look.kind = "council";
+    councilTiles.chapters.empty = true;
+    await draw(<ChapterTab />);
+    councilTiles.chapters.empty = false;
+    expect(said()).toContain(EMPTY_PLACES.chapters.line);
   });
 
   it("says where a new council's approval stands, over everything", async () => {

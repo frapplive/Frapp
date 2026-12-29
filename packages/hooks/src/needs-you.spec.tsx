@@ -135,6 +135,8 @@ describe("needsYouList (#8301)", () => {
         {
           link_id: "link-2",
           chapter_name: "Phi Gamma Delta",
+          mark_text: "ΦΓΔ",
+          color: "#6d4aa0",
           asked_by: {
             name: "Morgan Ellis",
             title: "President",

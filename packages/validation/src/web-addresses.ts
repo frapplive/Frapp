@@ -1,5 +1,6 @@
 import { DOCUMENTS_TYPE_PARAM } from "./document-links";
 import {
+  COUNCIL_EVENT_PARAM,
   COUNCIL_VISIT_PARAM,
   DOCUMENT_LINK_PARAM,
   EVENT_LINK_PARAM,
@@ -118,12 +119,14 @@ export const WEB_ADDRESS_PARAMS = {
     season: "season",
     form: "form",
   },
+  // A council's Chapters (#8307): one of them beside the list (#9148).
+  councilChapters: { chapter: "chapter" },
   // A council's Calendar (#8909): an event in the page's place, one
   // chapter's people beside it, and the event's Edit (`edit=1`). Its event is
   // not `event`, which opens beside a chapter's Calendar
   // (`place-address.ts` goes by the name).
   councilEvents: {
-    event: "council-event",
+    event: COUNCIL_EVENT_PARAM,
     chapter: "chapter",
     edit: "edit",
   },
@@ -325,6 +328,15 @@ const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
     pathname: "/council-form",
     params: {},
     implied: [P.councilRecruitment.form],
+  },
+];
+
+/** One of a council's chapters (#9148), beside its list or pushed over it. */
+const COUNCIL_CHAPTER_SCREENS: readonly FrappAddress[] = [
+  {
+    when: [P.councilChapters.chapter],
+    pathname: "/council-chapter",
+    params: { [P.councilChapters.chapter]: "chapter" },
   },
 ];
 
@@ -837,13 +849,19 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   { path: "/backwork", params: Object.values(P.backwork), phone: null },
   { path: "/backwork/upload", params: [], phone: null },
   { path: "/affiliations", params: [], phone: null },
-  { path: "/chapters", params: [], phone: null },
+  {
+    path: "/chapters",
+    params: Object.values(P.councilChapters),
+    ids: [P.councilChapters.chapter],
+    frapp: COUNCIL_CHAPTER_SCREENS,
+    phone: [...COUNCIL_CHAPTER_SCREENS, { pathname: "/council-chapters" }],
+  },
   {
     path: "/council-events",
     params: Object.values(P.councilEvents),
     ids: [P.councilEvents.event, P.councilEvents.chapter],
     frapp: COUNCIL_EVENT_SCREENS,
-    phone: [...COUNCIL_EVENT_SCREENS, { pathname: "/council-calendar" }],
+    phone: [...COUNCIL_EVENT_SCREENS, { pathname: "/calendar" }],
   },
   {
     path: "/recruitment",

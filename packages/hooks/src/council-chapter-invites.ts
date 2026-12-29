@@ -8,6 +8,7 @@ import {
   CHAPTER_ALREADY_ON_FRAPP_CODE,
   COUNCIL_CHAPTERS_COPY as COPY,
   COUNCIL_INVITE_WORDS,
+  COUNCIL_REQUEST_WORDS,
   isInviteEmail,
 } from "@repo/validation";
 import { optionMatchesSearch } from "./fuzzy-match";
@@ -252,6 +253,15 @@ export function chapterInviteDay(
 ): string | null {
   const day = formatDay(invite.created_at, now);
   return day && COUNCIL_INVITE_WORDS.invited(day, null);
+}
+
+/** "Asked December 26", on a chapter's request to join. */
+export function chapterAskedDay(
+  link: { created_at: string },
+  now: Date = new Date(),
+): string | null {
+  const day = formatDay(link.created_at, now);
+  return day && COUNCIL_REQUEST_WORDS.asked(day);
 }
 
 /** An officer's email being typed, for one chapter. */

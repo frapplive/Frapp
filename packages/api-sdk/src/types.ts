@@ -8719,6 +8719,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/recruitment/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the season adds up to
+         * @description How many signed up and each member chapter's counts, for the open season, else the next, else the last; `season` is null when there is none. It names nobody, so nothing is logged. 403 `council.recruitment_off` for a council whose recruitment model is `none`.
+         */
+        get: operations["CouncilRecruitmentController_counts_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/council/recruitment/pnms/{pnmId}/phone": {
         parameters: {
             query?: never;
@@ -10399,6 +10419,26 @@ export interface paths {
         };
         /** One chapter's people at an event, and its semester so far */
         get: operations["CouncilEventController_chapter_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/chapters/{chapterId}/semester": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What one chapter was asked to send, and sent, this semester
+         * @description Newest first. 404 `affiliation.not_found` for a chapter that isn't the council's.
+         */
+        get: operations["CouncilChapterSemesterController_semester_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -19937,6 +19977,10 @@ export interface components {
              */
             link_id: string;
             chapter_name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+            /** @description The chapter's own color, `#RRGGBB`. */
+            color: string;
             asked_by: components["schemas"]["CouncilAskerDto"] | null;
             /** Format: date-time */
             created_at: string;
@@ -20458,6 +20502,11 @@ export interface components {
              * @example FIJI
              */
             mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
         };
         CouncilChapterDto: {
             link: components["schemas"]["CouncilLinkDto"];
@@ -20488,6 +20537,11 @@ export interface components {
              * @example FIJI
              */
             mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
             /** Format: uuid */
             directory_id: string;
         };
@@ -20595,6 +20649,11 @@ export interface components {
             name: string;
             /** @description Its short name, else the letters it shows, else null. */
             mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
             /** @description Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids. */
             invited: boolean;
             /** @description How many candidates picked it. */
@@ -20652,6 +20711,14 @@ export interface components {
             chapters: components["schemas"]["CouncilChapterCountsDto"][];
             /** @description Newest sign-up first. */
             candidates: components["schemas"]["CouncilCandidateDto"][];
+        };
+        RecruitmentCountsDto: {
+            /** @description The season shown; null for a council that hasn't made one. */
+            season: components["schemas"]["RecruitmentSeasonDto"] | null;
+            /** @description The member chapters, by name. */
+            chapters: components["schemas"]["CouncilChapterCountsDto"][];
+            /** @description Everyone on the season's list. */
+            signed_up: number;
         };
         PnmPhoneDto: {
             phone: string | null;
@@ -22391,6 +22458,11 @@ export interface components {
             name: string;
             /** @description What its mark shows; null for its initials. */
             mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
             /** @description People, or roles for a `roles` event; 0 when nobody is asked. */
             needed: number;
             /** @description People here, or roles filled for a `roles` event. */
@@ -22471,6 +22543,11 @@ export interface components {
             name: string;
             /** @description What its mark shows; null for its initials. */
             mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
         };
         ChapterCouncilEventDto: {
             /** Format: uuid */
@@ -22604,6 +22681,11 @@ export interface components {
             name: string;
             /** @description What its mark shows; null for its initials. */
             mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
             /** @description It has sent what was asked. */
             lit: boolean;
         };
@@ -41390,6 +41472,34 @@ export interface operations {
             };
         };
     };
+    CouncilRecruitmentController_counts_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentCountsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     CouncilRecruitmentController_phone_v1: {
         parameters: {
             query?: never;
@@ -45130,6 +45240,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CouncilEventChapterDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChapterSemesterController_semester_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chapterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterEventDto"][];
                 };
             };
             /** @description Error */

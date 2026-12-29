@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { useCouncilAnswer } from "@repo/hooks";
-import { ChapterMark } from "@repo/ui/phone/chapter-mark";
+import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
@@ -30,10 +30,10 @@ export function CouncilAnswerSheet({
       head={
         <>
           <View style={styles.lead}>
-            {invite ? (
-              <Face name={null} shape="thing" size="large" symbol="council" />
+            {asking.mark ? (
+              <ChapterMark {...markOf(asking.mark)} size="wide" />
             ) : (
-              <ChapterMark name={asking.name} size="wide" tone="neutral" />
+              <Face name={null} shape="thing" size="large" symbol="council" />
             )}
           </View>
           <Text style={styles.title} accessibilityRole="header">

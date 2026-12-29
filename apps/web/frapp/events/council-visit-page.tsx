@@ -18,7 +18,7 @@ import {
 } from "@repo/hooks/council-visits";
 import {
   councilEventDay,
-  councilEventOver,
+  councilEventDone,
   councilEventWhen,
   councilPersonLine,
 } from "@repo/hooks/council-events";
@@ -33,7 +33,6 @@ import {
 import { useNowDate } from "@repo/hooks/use-now";
 import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 import { WhoFinder } from "../calendar/who-finder";
-import { MemberMark } from "../council/recruitment-tables";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
@@ -45,6 +44,7 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
+import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { tellAs } from "@repo/ui/web/toast";
@@ -98,7 +98,11 @@ export function CouncilVisitPage({
     >
       <PaneHeader
         compact={docked}
-        lead={visit ? <MemberMark chapter={visit.council} /> : undefined}
+        lead={
+          visit ? (
+            <ChapterMark {...markOf(visit.council)} size="wide" />
+          ) : undefined
+        }
         title={visit?.council.name ?? WORDS.eyebrow}
         back={docked ? undefined : panelBack}
         onClose={docked ? panelBack.onBack : undefined}
@@ -114,7 +118,7 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
   const manages = useManagesCouncilVisits();
   const actions = useCouncilVisitActions(visit.id, tellAs("council-visit"));
   const phase = visitPhase(visit, now);
-  const over = councilEventOver(visit, now) && !visit.check_in_open;
+  const over = councilEventDone(visit, now);
   const headline = visitHeadline(visit, now);
   const mine = visitMine(visit, viewerId, now, formatTimeOfDay);
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();

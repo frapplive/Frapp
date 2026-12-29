@@ -416,6 +416,7 @@ describe('AffiliationService — the council side', () => {
           org_archetype: 'ifc',
           university: 'RPI',
           mark_text: null,
+          color: '#4F2683',
         },
       },
     ]);

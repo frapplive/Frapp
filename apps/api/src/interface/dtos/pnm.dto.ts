@@ -1,4 +1,9 @@
-import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PickType,
+} from '@nestjs/swagger';
 import {
   IsInt,
   IsISO8601,
@@ -233,6 +238,13 @@ export class CouncilChapterCountsDto {
   mark_text: string | null;
 
   @ApiProperty({
+    example: '#6C2D7E',
+    description:
+      "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.",
+  })
+  color: string;
+
+  @ApiProperty({
     description:
       'Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids.',
   })
@@ -276,6 +288,14 @@ export class MasterListDto {
     description: 'Newest sign-up first.',
   })
   candidates: CouncilCandidateDto[];
+}
+
+export class RecruitmentCountsDto extends PickType(MasterListDto, [
+  'season',
+  'chapters',
+] as const) {
+  @ApiProperty({ description: "Everyone on the season's list." })
+  signed_up: number;
 }
 
 export class PnmPhoneDto {

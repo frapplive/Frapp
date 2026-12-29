@@ -8,6 +8,8 @@ import {
   type ChapterMarkProps,
 } from "./chapter-mark.model";
 
+export { markOf } from "./chapter-mark.model";
+
 const uiClass = webLook<ChapterMarkLook>("chapter-mark");
 
 /** The chapter's mark. The name beside it is what a screen reader says. */
@@ -15,11 +17,12 @@ export function ChapterMark({
   className = "",
   ...props
 }: ChapterMarkProps & { className?: string }) {
-  const { picture, letters, ink, picks } = chapterMarkDrawn(props);
+  const { picture, letters, ink, cut, picks } = chapterMarkDrawn(props);
   const place = markLetterPlace(letters, ACROSS);
   return (
     <span
       aria-hidden="true"
+      style={cut ? { backgroundColor: cut } : undefined}
       className={uiClass("frame", picks, `fr:select-none ${className}`.trim())}
     >
       {picture ? (
@@ -45,11 +48,7 @@ export function ChapterMark({
       ) : (
         <span
           style={ink ? { color: ink } : undefined}
-          className={uiClass(
-            "letters",
-            picks,
-            picks.size === "wide" ? "fr:whitespace-nowrap" : "",
-          )}
+          className={uiClass("letters", picks, "fr:whitespace-nowrap")}
         >
           {letters}
         </span>

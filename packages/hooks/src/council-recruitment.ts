@@ -2,13 +2,13 @@ import {
   formatDay,
   formatMessageTime,
   formatChangedDay,
-  formatWeekdayDay,
   dayDelta,
   localIsoDate,
   parseBareDateLocalMidnight,
 } from "@repo/formatting";
 import type { components } from "@repo/api-sdk";
 import {
+  faceInitials,
   interestFormLabelName,
   preferredFirstName,
   RECRUITMENT_TERM_MAX,
@@ -26,6 +26,8 @@ import { matchesWordStarts } from "./fuzzy-match";
  */
 
 export type CouncilMasterList = components["schemas"]["MasterListDto"];
+export type CouncilRecruitmentCounts =
+  components["schemas"]["RecruitmentCountsDto"];
 export type CouncilSeason = components["schemas"]["RecruitmentSeasonDto"];
 export type CouncilCandidate = components["schemas"]["CouncilCandidateDto"];
 export type CouncilCandidateForm =
@@ -64,7 +66,15 @@ export const COUNCIL_RECRUITMENT_WORDS = {
   chapterForm: (chapter: string) => `${chapter}'s form`,
   formerChapter: "Former chapter",
   noForm: "No form",
+  // The days people signed up, over the phone's list
+  today: "Today",
+  yesterday: "Yesterday",
+  thisWeek: "This week",
+  earlier: "Earlier",
   // One candidate
+  candidate: "Candidate",
+  picks: "Picked",
+  contact: "Contact",
   forms: "Forms",
   email: "Email",
   phone: "Phone",
@@ -72,9 +82,8 @@ export const COUNCIL_RECRUITMENT_WORDS = {
   showPhone: (name: string) => `Show ${name}'s phone number`,
   noPhone: "Not given",
   phoneFailed: "Couldn't show the number.",
-  notYet: "Not yet",
   noneGiven: "Not given",
-  nonePicked: "None",
+  nonePicked: "No chapters picked",
   // One chapter
   chapter: "Chapter",
   interested: "Interested",
@@ -85,6 +94,7 @@ export const COUNCIL_RECRUITMENT_WORDS = {
   copyEmail: "Copy email",
   copyFailed: "Couldn't copy it. Select the address to copy it by hand.",
   bidsOut: "Bids out",
+  bids: "Bids",
   // Filters
   anyForm: "Any form",
   anyChapter: "Any chapter",
@@ -157,18 +167,80 @@ export function councilChaptersById(
   return new Map(list.chapters.map((chapter) => [chapter.chapter_id, chapter]));
 }
 
-type ChaptersById = ReadonlyMap<string, Pick<CouncilChapterCounts, "name">>;
+type ChaptersById = ReadonlyMap<
+  string,
+  Pick<CouncilChapterCounts, "name" | "mark_text" | "color">
+>;
 
-/** "Council" or the chapter's name: the Form column. */
-export function councilFormShort(
-  form: Pick<CouncilCandidateForm, "chapter_id">,
+/** A chapter as a candidate's picks draw it: its name, letters and color. */
+type CouncilMarkedChapter = {
+  chapter_id: string;
+  name: string;
+  mark_text: string | null;
+  /** `null` for one that has left the council: its mark is neutral. */
+  color: string | null;
+};
+
+/** The chapters a list of ids names, in its order. */
+export function councilMarkedChapters(
+  ids: readonly string[],
   chapters: ChaptersById,
+): CouncilMarkedChapter[] {
+  return ids.map((chapter_id) => {
+    const { name, mark_text, color } = chapters.get(chapter_id) ?? {
+      name: COUNCIL_RECRUITMENT_WORDS.formerChapter,
+      mark_text: null,
+      color: null,
+    };
+    return { chapter_id, name, mark_text, color };
+  });
+}
+
+const chapterNames = (ids: readonly string[], chapters: ChaptersById) =>
+  councilMarkedChapters(ids, chapters).map(({ name }) => name);
+
+/** The chapters at the end of someone's row: the one they joined, else their picks. */
+export function councilRowMarks(
+  candidate: Pick<CouncilCandidate, "chapter_ids" | "joined_chapter_ids">,
+  chapters: ChaptersById,
+): { joined: boolean; marks: CouncilMarkedChapter[] } {
+  const joined = candidate.joined_chapter_ids.length > 0;
+  return {
+    joined,
+    marks: councilMarkedChapters(
+      joined ? candidate.joined_chapter_ids : candidate.chapter_ids,
+      chapters,
+    ),
+  };
+}
+
+/** "Class of 2030", or `null` when they didn't say. */
+export function councilClassLine(
+  candidate: Pick<CouncilCandidate, "class_year">,
+): string | null {
+  return candidate.class_year ? `Class of ${candidate.class_year}` : null;
+}
+
+/**
+ * What a screen reader hears of a phone's row, whose chapters are only drawn.
+ * On one chapter's own page (`of`), only whether they joined it.
+ */
+export function councilRowSaid(
+  candidate: CouncilCandidate,
+  chapters: ChaptersById,
+  of?: string,
 ): string {
-  if (form.chapter_id === null) return COUNCIL_RECRUITMENT_WORDS.council;
-  return (
-    chapters.get(form.chapter_id)?.name ??
-    COUNCIL_RECRUITMENT_WORDS.formerChapter
-  );
+  const WORDS = COUNCIL_RECRUITMENT_WORDS;
+  const { joined, marks } = councilRowMarks(candidate, chapters);
+  const names = marks.map(({ name }) => name).join(", ");
+  const end = of
+    ? candidate.joined_chapter_ids.includes(of) && WORDS.joined
+    : joined
+      ? `${WORDS.joined}: ${names}`
+      : names;
+  return [councilCandidateName(candidate), councilClassLine(candidate), end]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** "Council's form" or "Lambda Mu's form". */
@@ -178,18 +250,9 @@ export function councilFormName(
 ): string {
   return form.chapter_id === null
     ? COUNCIL_RECRUITMENT_WORDS.councilForm
-    : COUNCIL_RECRUITMENT_WORDS.chapterForm(councilFormShort(form, chapters));
-}
-
-/** "Council's form +1", a phone row's second line. */
-export function councilFormsLine(
-  candidate: Pick<CouncilCandidate, "forms">,
-  chapters: ChaptersById,
-): string {
-  const [first, ...rest] = candidate.forms;
-  if (!first) return COUNCIL_RECRUITMENT_WORDS.noForm;
-  const name = councilFormName(first, chapters);
-  return rest.length > 0 ? `${name} +${rest.length}` : name;
+    : COUNCIL_RECRUITMENT_WORDS.chapterForm(
+        chapterNames([form.chapter_id], chapters)[0]!,
+      );
 }
 
 /** "Quad table · 2:39 PM": the code it came from, and when. */
@@ -213,7 +276,7 @@ export function councilSignedUpDay(
 }
 
 /** "Signed up today", under the name on their own page. */
-export function councilSignedUpLine(
+function councilSignedUpLine(
   candidate: Pick<CouncilCandidate, "registered_at">,
   now: Date = new Date(),
 ): string {
@@ -221,6 +284,26 @@ export function councilSignedUpLine(
   return `Signed up ${
     day === "Today" || day === "Yesterday" ? day.toLowerCase() : day
   }`;
+}
+
+/** Who they are, as the card at the top of their page says it. */
+export function councilCandidateHead(
+  candidate: CouncilCandidate,
+  now: Date = new Date(),
+) {
+  const name = councilCandidateName(candidate);
+  return {
+    name,
+    initials: faceInitials(name),
+    by: councilClassLine(candidate),
+    stands: [
+      councilSignedUpLine(candidate, now),
+      candidate.joined_chapter_ids.length > 0 &&
+        COUNCIL_RECRUITMENT_WORDS.joined,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
 }
 
 // The season ------------------------------------------------------------------
@@ -243,16 +326,26 @@ export function councilSeasonOpen(
   );
 }
 
+/** "Opened December 7", once it has, while it runs. */
+export function councilSeasonOpened(
+  season: Pick<CouncilSeason, "opens_at" | "closes_at">,
+  now: Date = new Date(),
+): string | null {
+  return councilSeasonOpen(season, now)
+    ? `Opened ${formatDay(season.opens_at, now)}`
+    : null;
+}
+
 /**
- * Where the season stands: "Bids until Friday, February 12". The next date
- * that matters: when sign-ups open, then the bid window's, else the season's
- * own end.
+ * Where the season stands: "Bids until February 12". The next date that
+ * matters: when sign-ups open, then the bid window's, else the season's own
+ * end.
  */
 export function councilSeasonStanding(
   season: CouncilSeason,
   now: Date = new Date(),
 ): string {
-  const day = (at: string) => formatWeekdayDay(at, now) ?? "";
+  const day = (at: string) => formatDay(at, now) ?? "";
   const at = (value: string | null) => (value ? Date.parse(value) : null);
   const bidsFrom = at(season.bid_window_opens_at);
   const bidsUntil = at(season.bid_window_closes_at);
@@ -395,30 +488,33 @@ export function councilStats(
   ];
 }
 
-/** One chapter's three numbers, on its own page. */
-export function councilChapterStats(
+/**
+ * One chapter's three numbers, a line each on its own page. One that is only
+ * invited has no bids to count.
+ */
+export function councilChapterFacts(
   chapter: CouncilChapterCounts,
   ended: boolean,
-): CouncilStat[] {
-  const interested = {
-    key: "interested",
-    value: chapter.interested,
-    label: "interested",
-  };
-  if (chapter.invited) return [interested];
+): { label: string; value: string }[] {
+  const WORDS = COUNCIL_RECRUITMENT_WORDS;
+  const fact = (label: string, count: number) => ({
+    label,
+    value: count.toLocaleString(),
+  });
   return [
-    interested,
-    ended
-      ? { key: "bids", value: chapter.bids, label: "bids" }
-      : { key: "bids-out", value: chapter.bids_out, label: "bids out" },
-    { key: "joined", value: chapter.joined, label: "joined" },
+    fact(WORDS.interested, chapter.interested),
+    ...(chapter.invited
+      ? []
+      : [
+          ended
+            ? fact(WORDS.bids, chapter.bids)
+            : fact(WORDS.bidsOut, chapter.bids_out),
+          fact(WORDS.joined, chapter.joined),
+        ]),
   ];
 }
 
-/**
- * "71 interested · 8 bids out", under a chapter's name on the phone. One that
- * is only invited has no bids to count.
- */
+/** "71 interested · 8 bids out", under a chapter's name on the phone. */
 export function councilChapterLine(
   chapter: CouncilChapterCounts,
   ended: boolean,
@@ -592,7 +688,7 @@ export function councilRecruitmentFilterRows({
   ].filter((row) => row.options.length > 1);
 }
 
-export type CouncilSortKey = "name" | "class" | "form" | "picked" | "signed_up";
+export type CouncilSortKey = "name" | "class" | "picked" | "signed_up";
 export type CouncilSort = { key: CouncilSortKey; dir: "asc" | "desc" };
 
 /** Newest sign-up first, as the list opens. */
@@ -614,12 +710,9 @@ export function councilNextSort(
 export function councilSorted(
   candidates: readonly CouncilCandidate[],
   sort: CouncilSort,
-  chapters: ChaptersById,
 ): CouncilCandidate[] {
   const byName = (a: CouncilCandidate, b: CouncilCandidate) =>
     councilCandidateName(a).localeCompare(councilCandidateName(b));
-  const form = (c: CouncilCandidate) =>
-    c.forms[0] ? councilFormShort(c.forms[0], chapters) : "\uffff";
   const compare = (a: CouncilCandidate, b: CouncilCandidate): number => {
     switch (sort.key) {
       case "name":
@@ -628,8 +721,6 @@ export function councilSorted(
         return (a.class_year ?? Infinity) === (b.class_year ?? Infinity)
           ? 0
           : (a.class_year ?? Infinity) - (b.class_year ?? Infinity);
-      case "form":
-        return form(a).localeCompare(form(b));
       case "picked":
         return a.chapter_ids.length - b.chapter_ids.length;
       case "signed_up":
@@ -638,6 +729,52 @@ export function councilSorted(
   };
   const turn = sort.dir === "asc" ? 1 : -1;
   return [...candidates].sort((a, b) => turn * compare(a, b) || byName(a, b));
+}
+
+/** Some of the list under the day they signed up. */
+export type CouncilDayGroup = {
+  /** `null` where the list isn't by day. */
+  title: string | null;
+  /** Everyone in it, drawn yet or not. */
+  count: number;
+  candidates: CouncilCandidate[];
+};
+
+/**
+ * The first `drawn` of a sorted list, under the day they signed up: Today,
+ * Yesterday, This week, Earlier. Only while it is newest first; any other
+ * order is one group with no title.
+ */
+export function councilDayGroups(
+  candidates: readonly CouncilCandidate[],
+  {
+    sort,
+    drawn = Infinity,
+    now = new Date(),
+  }: { sort: CouncilSort; drawn?: number; now?: Date },
+): CouncilDayGroup[] {
+  const WORDS = COUNCIL_RECRUITMENT_WORDS;
+  const byDay =
+    sort.key === COUNCIL_DEFAULT_SORT.key &&
+    sort.dir === COUNCIL_DEFAULT_SORT.dir;
+  const titleOf = ({ registered_at }: CouncilCandidate) => {
+    const ago = dayDelta(new Date(registered_at), now);
+    if (ago <= 0) return WORDS.today;
+    if (ago === 1) return WORDS.yesterday;
+    return ago < 7 ? WORDS.thisWeek : WORDS.earlier;
+  };
+  const groups: CouncilDayGroup[] = [];
+  candidates.forEach((candidate, at) => {
+    const title = byDay ? titleOf(candidate) : null;
+    let group = groups.at(-1);
+    if (!group || group.title !== title) {
+      group = { title, count: 0, candidates: [] };
+      groups.push(group);
+    }
+    group.count += 1;
+    if (at < drawn) group.candidates.push(candidate);
+  });
+  return groups.filter((group) => group.candidates.length > 0);
 }
 
 /**
@@ -717,8 +854,7 @@ export function councilCompare(
   const cells = (text: (person: CouncilComparePerson) => string | null) =>
     both.map((person) => ({ text: text(person), kept: true }));
   const names = (ids: readonly string[]) =>
-    ids.map((id) => chapters.get(id)?.name ?? WORDS.formerChapter).join(", ") ||
-    null;
+    chapterNames(ids, chapters).join(", ") || null;
   const rows = [
     {
       key: "email",
@@ -818,10 +954,6 @@ export function councilExportRows(
   chapters: ChaptersById,
   now: Date = new Date(),
 ): Record<string, string>[] {
-  const names = (ids: readonly string[]) =>
-    ids.map(
-      (id) => chapters.get(id)?.name ?? COUNCIL_RECRUITMENT_WORDS.formerChapter,
-    );
   return candidates.map((c) =>
     candidateExportRow(
       {
@@ -832,8 +964,8 @@ export function councilExportRows(
         registered_at: c.registered_at,
         email: c.school_email,
         forms: c.forms.map((form) => councilFormName(form, chapters)),
-        picked: names(c.chapter_ids),
-        joined: names(c.joined_chapter_ids),
+        picked: chapterNames(c.chapter_ids, chapters),
+        joined: chapterNames(c.joined_chapter_ids, chapters),
       },
       now,
     ),

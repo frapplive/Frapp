@@ -31,9 +31,12 @@ describe('CouncilRecruitmentController keys', () => {
     }
   });
 
-  it('the master list reads with council:recruitment_view', () => {
-    expect(keys('masterList')).toEqual([
-      SystemPermissions.COUNCIL_RECRUITMENT_VIEW,
-    ]);
+  it('the master list and its counts read with council:recruitment_view', () => {
+    for (const method of ['masterList', 'counts'] as const) {
+      expect([method, keys(method)]).toEqual([
+        method,
+        [SystemPermissions.COUNCIL_RECRUITMENT_VIEW],
+      ]);
+    }
   });
 });

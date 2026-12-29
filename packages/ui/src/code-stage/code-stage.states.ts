@@ -14,8 +14,16 @@ export const codeStageStates: Record<
       name: "Beta Theta Omega",
       line: "Scan to sign up for rush",
       code: { drawing: SAMPLE_CODE, label: "QR code for Quad table" },
-      link: "app.frapp.live/f/94vqd4wd9a",
+      foot: "app.frapp.live/f/94vqd4wd9a",
     },
     draws: ["frame", "words", "name", "line", "code", "link"],
+  },
+  "one with no code to scan now": {
+    props: {
+      name: "Risk management training",
+      line: "Check-in isn't open",
+      code: null,
+    },
+    draws: ["frame", "words", "name", "line"],
   },
 };
