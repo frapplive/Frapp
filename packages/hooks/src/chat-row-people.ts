@@ -15,6 +15,7 @@ import {
 } from "@repo/validation";
 import { forwardedFacts } from "./chat-row-facts";
 import { resolveAuthorAvatar, resolveAuthorLabel } from "./display-names";
+import type { SenderTag } from "./conversation-people";
 import type { MemberAvatarTint } from "./member-avatar-color";
 
 /**
@@ -42,6 +43,8 @@ export type ChatRowAuthor<Src> = ChatPersonFace<Src> & {
   roleColor: string | null;
   /** Whose profile the name and face open (`authorProfileUserId`). */
   profileId: string | null;
+  /** The chapter they wrote for, in a conversation between chapters. */
+  tag: SenderTag | null;
 };
 
 /** What `chatRowPeople` reads: `useMemberDisplayNames` and two lists. */
@@ -66,11 +69,20 @@ export interface ChatRowPeopleInput<Src> {
    * such a post is drawn: the phone's is a bundled image it reads then.
    */
   systemAvatar: () => Src;
+  /** The sender's chapter and role, in a conversation between chapters. */
+  tagFor?: (message: ChatMessage) => SenderTag | null;
+  /**
+   * Whether someone who can be named here has a profile here to open. Left
+   * out where everyone named is in the chapter.
+   */
+  opens?: (userId: string) => boolean;
 }
 
 export function chatRowPeople<Src>(input: ChatRowPeopleInput<Src>) {
   const { avatarFor, avatarTintFor, roleColorFor } = input;
-  const { imported, channels, viewerId, systemAvatar } = input;
+  const { imported, channels, viewerId, systemAvatar, tagFor, opens } = input;
+  const opened = (userId: string | null) =>
+    userId && (opens?.(userId) ?? true) ? userId : null;
   const realNameFor = input.nameFor;
   const nameFor = input.chatNameFor ?? realNameFor;
   // An `@` chip may spell either name: an old message names a member by the
@@ -93,7 +105,8 @@ export function chatRowPeople<Src>(input: ChatRowPeopleInput<Src>) {
       tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
       roleColor: message.sender_id ? roleColorFor(message.sender_id) : null,
       // `null` for someone the roster doesn't list: no one to open.
-      profileId: authorProfileUserId(message, nameFor),
+      profileId: opened(authorProfileUserId(message, nameFor)),
+      tag: tagFor?.(message) ?? null,
     }),
     /** A person's name by id: a reaction's list, a quote. */
     nameOf,
@@ -105,7 +118,7 @@ export function chatRowPeople<Src>(input: ChatRowPeopleInput<Src>) {
     }),
     /** Who an `@` chip in the message names (`mentionedUserId`). */
     mentionedIn: (message: ChatMessage, handle: string) =>
-      mentionedUserId(message, handle, mentionNamesFor),
+      opened(mentionedUserId(message, handle, mentionNamesFor)),
     /** A forwarded copy's author and channel, as the block list leaves it. */
     forwardOf: (message: ChatMessage, blockState: BlockState) =>
       forwardedFacts(message, { nameFor, blockState, viewerId, channels }),

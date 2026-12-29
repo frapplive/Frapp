@@ -7,6 +7,8 @@ import {
   useQuery,
   useQueryClient,
   type QueryClient,
+  type QueryKey,
+  type UseQueryOptions,
 } from "@tanstack/react-query";
 import { throwUnlessOk, type components } from "@repo/api-sdk";
 import type { BlockListStatus } from "@repo/validation";
@@ -22,14 +24,16 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { needsYouKeys } from "./needs-you";
+import { invalidateSharedConversations } from "./shared-conversations-cache";
 import { suggestionKeys } from "./suggestions-board";
 import { notificationKeys } from "./use-notifications";
 
 // ── Report and block (#2257) ────────────────────────────────────────────────
 //
 // The member-side controls App Store Guideline 1.2 asks for, over
-// `POST /v1/chat/reports` and `GET|POST|DELETE /v1/chat/blocks`. Contract:
-// `spec/behavior/chat/README.md` § Report and block.
+// `POST /v1/chat/reports` and `GET|POST|DELETE /v1/chat/blocks`, and between
+// chapters `/v1/blocks`. Contract: `spec/behavior/chat/README.md` § Report and
+// block, `spec/behavior/chat/between-chapters.md`.
 //
 // These hooks deliberately stop at the block list and the unread counts.
 // Refreshing a chat thread's message cache is the caller's job: that cache's key lives in `@repo/chat-core`, which
@@ -48,6 +52,21 @@ export const chatBlockKeys = createChapterQueryKeys("chat-blocks");
 export function confirmedBlockChangesKey(chapterId: string) {
   return [...chatBlockKeys.chapter(chapterId), "confirmed"] as const;
 }
+
+/**
+ * Which list masks a conversation. `chapter` is the blocks made in the active
+ * chapter. `between` is every block the viewer made on anyone, in any chapter
+ * or between them, and masks the conversations people from several are in.
+ */
+export type BlockScope = "chapter" | "between";
+
+/** The viewer's one list of everyone they blocked, whichever chapter is open. */
+const SHARED_BLOCKS_KEY = ["shared-blocks"] as const;
+const SHARED_BLOCK_LIST_KEY = [...SHARED_BLOCKS_KEY, "list"] as const;
+const SHARED_BLOCK_CHANGES_KEY = [...SHARED_BLOCKS_KEY, "confirmed"] as const;
+
+/** Someone blocked, as the `between` list names them. */
+export type BlockedPersonRow = components["schemas"]["BlockedPersonDto"];
 
 export type ChatReportReason =
   components["schemas"]["CreateChatReportDto"]["reason"];
@@ -103,6 +122,8 @@ interface BlockListRead {
   ids: string[];
   /** `blockChangeSeq` when the read started — see `confirmedBlockChangesKey`. */
   readSeq: number;
+  /** Their names: only the `between` list has any, a chapter has its roster. */
+  people: readonly BlockedPersonRow[];
 }
 
 /** A block or unblock the server confirmed to this client. */
@@ -116,6 +137,7 @@ type ConfirmedBlockChanges = Readonly<Record<string, ConfirmedBlockChange>>;
 
 const NO_IDS: ReadonlySet<string> = new Set();
 const NO_CHANGES: ConfirmedBlockChanges = {};
+const NO_PEOPLE: readonly BlockedPersonRow[] = [];
 
 /**
  * Orders confirmed changes against list reads, across every chapter and client.
@@ -188,14 +210,33 @@ export function blockListQuery(client: FrappClient, chapterId: string) {
       const readSeq = blockChangeSeq;
       const result = await client.GET("/v1/chat/blocks", { signal });
       throwUnlessOk(result);
-      return { ids: readBlockedUserIds(result.data), readSeq };
+      return {
+        ids: readBlockedUserIds(result.data),
+        readSeq,
+        people: NO_PEOPLE,
+      };
+    },
+  });
+}
+
+/** The same for the `between` list, which Settings' Blocked members shows. */
+export function sharedBlocksQuery(client: FrappClient) {
+  return queryOptions({
+    queryKey: SHARED_BLOCK_LIST_KEY,
+    queryFn: async ({ signal }): Promise<BlockListRead> => {
+      const readSeq = blockChangeSeq;
+      const result = await client.GET("/v1/blocks", { signal });
+      throwUnlessOk(result);
+      const people = result.data?.people;
+      if (!Array.isArray(people)) throw new Error("Unreadable block list");
+      return { ids: people.map((person) => person.user_id), readSeq, people };
     },
   });
 }
 
 /**
- * The viewer's own blocked members in the active chapter, with an honest
- * status.
+ * The viewer's own blocked members in the active chapter, or everyone they
+ * blocked anywhere ({@link BlockScope}), with an honest status.
  *
  * **An error wins over cached data.** TanStack v5 keeps `data` when a refetch
  * fails and only moves `status` to `"error"`, so reading `data` first would
@@ -219,18 +260,25 @@ export function blockListQuery(client: FrappClient, chapterId: string) {
  * endpoint is down, because v5 sits at `"error"` indefinitely while keeping
  * `data` (#2315 defect 6).
  */
-export function useBlockedUserIds(): BlockedUserIds {
+export function useBlockedUserIds(
+  scope: BlockScope = "chapter",
+): BlockedUserIds & Pick<BlockListRead, "people"> {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
-  const query = useQuery({
-    // `chapterId!` is safe under `enabled`: the factory refuses a null chapter
-    // by design, and the query never runs without one.
-    ...blockListQuery(client, chapterId!),
+  const between = scope === "between";
+  // `chapterId!` is safe under `enabled`: the factory refuses a null chapter
+  // by design, and the query never runs without one.
+  const query = useQuery<BlockListRead>({
+    ...(between
+      ? sharedBlocksQuery(client)
+      : blockListQuery(client, chapterId!)),
     enabled: !!chapterId,
-  });
+  } as UseQueryOptions<BlockListRead>);
 
-  const changesKey = confirmedBlockChangesKey(chapterId!);
+  const changesKey: QueryKey = between
+    ? SHARED_BLOCK_CHANGES_KEY
+    : confirmedBlockChangesKey(chapterId!);
   const changesQuery = useQuery({
     queryKey: changesKey,
     // Never a source of truth — only `applyConfirmedBlockChange` writes this
@@ -278,6 +326,7 @@ export function useBlockedUserIds(): BlockedUserIds {
     isRetrying: isFetching,
     isPaused: fetchStatus === "paused",
     readAt: data === undefined ? 0 : dataUpdatedAt,
+    people: data?.people ?? NO_PEOPLE,
   };
 }
 
@@ -296,6 +345,9 @@ export function useBlockedUserIds(): BlockedUserIds {
  * dedupes onto it when there is no data yet), so it is cancelled explicitly
  * before the re-read; the `seq` ordering keeps the change applied even if that
  * stale answer lands anyway.
+ *
+ * A block made here masks the person between chapters too. An unblock may
+ * not: another block on them can remain, so only that list's next read says.
  */
 export async function applyConfirmedBlockChange(
   queryClient: QueryClient,
@@ -303,16 +355,98 @@ export async function applyConfirmedBlockChange(
   userId: string,
   blocked: boolean,
 ): Promise<void> {
+  confirmBlockChange(
+    queryClient,
+    blocked
+      ? [confirmedBlockChangesKey(chapterId), SHARED_BLOCK_CHANGES_KEY]
+      : [confirmedBlockChangesKey(chapterId)],
+    userId,
+    blocked,
+  );
+  await rereadBlockLists(queryClient, [
+    chatBlockKeys.lists(chapterId),
+    SHARED_BLOCK_LIST_KEY,
+  ]);
+  rereadSharedAfterBlock(queryClient, chapterId);
+  rereadChapterAfterBlock(queryClient, chapterId);
+}
+
+/**
+ * The same for `/v1/blocks`. An unblock there ends every block on them, the
+ * chapter's own among them; a block leaves the chapter's list as it is.
+ */
+async function applyConfirmedSharedBlockChange(
+  queryClient: QueryClient,
+  chapterId: string | null,
+  userId: string,
+  blocked: boolean,
+): Promise<void> {
+  const here = blocked ? null : chapterId;
+  confirmBlockChange(
+    queryClient,
+    [
+      SHARED_BLOCK_CHANGES_KEY,
+      ...(here ? [confirmedBlockChangesKey(here)] : []),
+    ],
+    userId,
+    blocked,
+  );
+  await rereadBlockLists(queryClient, [
+    SHARED_BLOCK_LIST_KEY,
+    ...(here ? [chatBlockKeys.lists(here)] : []),
+  ]);
+  rereadSharedAfterBlock(queryClient, chapterId);
+  if (here) rereadChapterAfterBlock(queryClient, here);
+}
+
+function confirmBlockChange(
+  queryClient: QueryClient,
+  overlays: readonly QueryKey[],
+  userId: string,
+  blocked: boolean,
+): void {
   blockChangeSeq += 1;
   const seq = blockChangeSeq;
-  queryClient.setQueryData<ConfirmedBlockChanges>(
-    confirmedBlockChangesKey(chapterId),
-    (prev) => ({ ...(prev ?? NO_CHANGES), [userId]: { blocked, seq } }),
-  );
+  for (const overlay of overlays) {
+    queryClient.setQueryData<ConfirmedBlockChanges>(overlay, (prev) => ({
+      ...(prev ?? NO_CHANGES),
+      [userId]: { blocked, seq },
+    }));
+  }
+}
 
-  const lists = chatBlockKeys.lists(chapterId);
-  await queryClient.cancelQueries({ queryKey: lists });
-  void queryClient.invalidateQueries({ queryKey: lists });
+async function rereadBlockLists(
+  queryClient: QueryClient,
+  lists: readonly QueryKey[],
+): Promise<void> {
+  await Promise.all(
+    lists.map((queryKey) => queryClient.cancelQueries({ queryKey })),
+  );
+  for (const queryKey of lists) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}
+
+/** What any block changes outside the lists: previews and counts between chapters, and the bell. */
+function rereadSharedAfterBlock(
+  queryClient: QueryClient,
+  chapterId: string | null,
+): void {
+  void invalidateSharedConversations(queryClient);
+  // The in-app notification list withholds a blocked member's chat rows, the
+  // ones written before the block included (#2715). Without this the web
+  // drawer, whose query stays mounted in the dashboard shell, keeps showing
+  // their message previews after a block until something else refetches.
+  if (!chapterId) return;
+  void queryClient.invalidateQueries({
+    queryKey: notificationKeys.lists(chapterId),
+  });
+}
+
+function rereadChapterAfterBlock(
+  queryClient: QueryClient,
+  chapterId: string,
+): void {
   // The unread and mention counts follow the list too:
   // `get_channel_unread_counts` skips a sender the caller blocked (#2521).
   // Without this a block leaves the blocked member's messages on the badges,
@@ -334,13 +468,6 @@ export async function applyConfirmedBlockChange(
   void queryClient.invalidateQueries({
     queryKey: CHANNEL_LIST_KEY,
     exact: true,
-  });
-  // And the in-app notification list, which withholds a blocked member's chat
-  // rows, the ones written before the block included (#2715). Without this the
-  // web drawer, whose query stays mounted in the dashboard shell, keeps showing
-  // their message previews after a block until something else refetches.
-  void queryClient.invalidateQueries({
-    queryKey: notificationKeys.lists(chapterId),
   });
   // And Needs you over the channel list, which leaves out a blocked member's
   // cards and masks a reminder on their message.
@@ -397,6 +524,46 @@ export function useUnblockMember() {
       if (!chapterId) return;
       await applyConfirmedBlockChange(queryClient, chapterId, userId, false);
     },
+  });
+}
+
+/**
+ * Block someone met in a conversation between chapters. Takes their
+ * `users.id`, as {@link useBlockMember} does. A 404 means they aren't in
+ * `channelId` and wrote nothing the viewer can read there.
+ */
+export function useBlockSharedPerson(channelId: string) {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["shared-blocks", "block-person"],
+    mutationFn: async (userId: string) => {
+      const result = await client.POST("/v1/blocks", {
+        body: { user_id: userId, channel_id: channelId },
+      });
+      throwUnlessOk(result);
+    },
+    onSuccess: (_data, userId) =>
+      applyConfirmedSharedBlockChange(queryClient, chapterId, userId, true),
+  });
+}
+
+/** End every block on someone, wherever it was made. */
+export function useUnblockEverywhere() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["shared-blocks", "unblock-everywhere"],
+    mutationFn: async (userId: string) => {
+      const result = await client.DELETE("/v1/blocks/{userId}", {
+        params: { path: { userId } },
+      });
+      throwUnlessOk(result);
+    },
+    onSuccess: (_data, userId) =>
+      applyConfirmedSharedBlockChange(queryClient, chapterId, userId, false),
   });
 }
 

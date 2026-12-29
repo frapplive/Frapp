@@ -29,7 +29,13 @@ import {
   RAIL_CATCH_UP_INTERVAL_MS,
   resetRailCatchUp,
 } from "./use-chat";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import { isChannelGone, markChannelBack, markChannelGone } from "./gone-record";
+import {
+  sharedConversationFixture,
+  sharedListFixture,
+} from "./shared-conversation-fixtures";
+import type { SharedConversations } from "./shared-conversations-cache";
 import { useImportantMessages } from "./use-important-messages";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -251,6 +257,51 @@ describe("useMarkChannelRead", () => {
         first_unread_at: "2026-12-03T00:00:00.000Z",
       },
     ]);
+  });
+
+  it("writes the read of a conversation between chapters into its own list, and leaves the chapter's counts", async () => {
+    const mockPost = vi.fn().mockResolvedValue({
+      data: { last_read_at: "2026-12-09T10:00:00.000Z" },
+      error: undefined,
+      response: { ok: true, status: 200 },
+    });
+    const waiting = (id: string) => ({
+      channel_id: id,
+      unread_count: 4,
+      mention_count: 1,
+      last_read_at: null,
+      first_unread_at: "2026-12-02T00:00:00.000Z",
+    });
+    const counts = [waiting("chan-1")];
+    queryClient.setQueryData(CHANNEL_UNREAD_COUNTS_KEY, counts);
+    queryClient.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([
+        sharedConversationFixture("s-1", { unread: waiting("s-1") }),
+        sharedConversationFixture("s-2", { unread: waiting("s-2") }),
+      ]),
+    );
+    const { result } = renderHook(() => useMarkChannelRead(), {
+      wrapper: createWrapper(queryClient, { POST: mockPost }),
+    });
+
+    result.current.mutate("s-1");
+    await waitFor(() => expect(lastWrite(queryClient)?.status).toBe("success"));
+
+    const list = queryClient.getQueryData<SharedConversations>(
+      SHARED_CONVERSATIONS_KEY,
+    );
+    expect(list?.councils[0]?.channels.map(({ unread }) => unread)).toEqual([
+      {
+        channel_id: "s-1",
+        unread_count: 0,
+        mention_count: 0,
+        last_read_at: "2026-12-09T10:00:00.000Z",
+        first_unread_at: null,
+      },
+      waiting("s-2"),
+    ]);
+    expect(queryClient.getQueryData(CHANNEL_UNREAD_COUNTS_KEY)).toBe(counts);
   });
 
   it("re-reads the counts instead of writing them when a read of them is already on its way (#7465)", async () => {
@@ -1108,6 +1159,27 @@ describe("useSetChannelNotificationLevel", () => {
     expect(invalidateSpy).not.toHaveBeenCalledWith({
       queryKey: ["channels"],
     });
+  });
+
+  it("reads the shared list again for a conversation between chapters, which carries its level", async () => {
+    queryClient.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([sharedConversationFixture("s-1")]),
+    );
+    queryClient.setQueryData(CHANNEL_NOTIFICATION_PREFERENCES_KEY, []);
+    const { result } = renderHook(() => useSetChannelNotificationLevel(), {
+      wrapper: createWrapper(queryClient, {
+        PUT: vi.fn().mockResolvedValue({ data: {}, error: null }),
+      }),
+    });
+
+    result.current.mutate({ channelId: "s-1", level: "off" });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    const isStale = (key: readonly unknown[]) =>
+      queryClient.getQueryState(key)?.isInvalidated;
+    expect(isStale(SHARED_CONVERSATIONS_KEY)).toBe(true);
+    expect(isStale(CHANNEL_NOTIFICATION_PREFERENCES_KEY)).toBe(false);
   });
 
   it("invalidates the preferences query on error so the control does not keep a level the server never stored", async () => {

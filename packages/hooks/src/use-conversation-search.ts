@@ -17,9 +17,9 @@ import {
   resolveAuthorLabel,
 } from "./display-names";
 import { matchWords } from "./lit-words";
-import { useChannels } from "./use-chat";
+import { useAllChannels } from "./shared-conversations";
 import { useDebouncedValue } from "./use-debounced-value";
-import { useMemberDisplayNames } from "./use-members";
+import { useChapterDisplayNames, useMemberDisplayNames } from "./use-members";
 import {
   isSearchRunnable,
   SEARCH_MIN_QUERY_LENGTH,
@@ -83,8 +83,12 @@ export function useConversationSearch({
   channelId: string;
   viewerId: string | null;
 }) {
-  const { byId, nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
-  const channels = useChannels();
+  // Who is in this conversation, which between chapters is not who is in the
+  // chapter: a hit from another conversation is named by the chapter's roster.
+  const inside = useMemberDisplayNames();
+  const outside = useChapterDisplayNames();
+  const { byId } = inside;
+  const channels = useAllChannels();
 
   const [query, setQuery] = useState("");
   const [here, setHere] = useState(true);
@@ -140,7 +144,7 @@ export function useConversationSearch({
   /** A conversation's name: the channel's, or who a direct one is with. */
   const titleOf = (channel: SearchedChannel): string =>
     isDirectChannel(channel)
-      ? conversationTitle(channel, viewerId, byId)
+      ? conversationTitle(channel, viewerId, outside.byId)
       : channel.name;
   const placeOf = (hitChannelId: string): string | null => {
     if (hitChannelId === channelId) return null;
@@ -220,6 +224,8 @@ export function useConversationSearch({
     retry: () => void search.refetch(),
     hits: messages.map((message): ConversationSearchHit => {
       const hitChannelId = message.channel_id as string;
+      const { nameFor, avatarFor, avatarTintFor } =
+        hitChannelId === channelId ? inside : outside;
       return {
         id: message.id,
         channelId: hitChannelId,

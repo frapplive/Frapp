@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { MentionCandidate } from "@repo/validation";
 import type { MemberAvatarTint } from "./member-avatar-color";
+import { useConversationPeople } from "./conversation-people";
 import { useChannelMembers } from "./use-chat";
 import { useMemberDisplayNames } from "./use-members";
 import { useMentionPickerSources } from "./use-mention-picker-sources";
@@ -43,18 +44,20 @@ export interface ComposerMentions {
  * The reads are cached queries a thread's reply shares with its conversation,
  * so a reply asks for nothing more. A direct conversation, whose header counts
  * no readers, reads its member list here: a group's `@` offers only its own
- * people.
+ * people. Between chapters the titles come with the people of the conversation.
  */
 export function useComposerMentions(channelId: string): ComposerMentions {
   const picker = useMentionPickerSources(channelId);
-  const readers = useChannelMembers(channelId).data;
+  const between = useConversationPeople();
+  const readers = useChannelMembers(channelId, { enabled: !between }).data;
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const people = between ? between.people : readers;
   const titles = useMemo(
     () =>
       new Map(
-        (readers ?? []).map((reader) => [reader.user_id, reader.title ?? null]),
+        (people ?? []).map((person) => [person.user_id, person.title ?? null]),
       ),
-    [readers],
+    [people],
   );
   return useMemo(
     () => ({

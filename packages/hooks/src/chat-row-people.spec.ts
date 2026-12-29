@@ -30,7 +30,30 @@ describe("chatRowPeople", () => {
       tint: TINT,
       roleColor: "#F2994A",
       profileId: "u1",
+      tag: null,
     });
+  });
+
+  it("opens no profile for someone it can name who has none here", () => {
+    const { authorOf, mentionedIn } = chatRowPeople({
+      nameFor: (id) => ({ u1: "Maya Kim", u9: "Kai Brooks" })[id] ?? null,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
+      roleColorFor: () => null,
+      imported: undefined,
+      channels: [],
+      viewerId: "me",
+      systemAvatar: () => "crest",
+      opens: (id) => id === "u1",
+    });
+    expect(authorOf(row({ sender_id: "u9" }))).toMatchObject({
+      name: "Kai Brooks",
+      profileId: null,
+    });
+    const both = row({ sender_id: "u1", mentions: ["u1", "u9"] });
+    expect(authorOf(both).profileId).toBe("u1");
+    expect(mentionedIn(both, "@Maya")).toBe("u1");
+    expect(mentionedIn(both, "@Kai")).toBeNull();
   });
 
   it("draws Frapp's crest on its own posts, which open no one", () => {

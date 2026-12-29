@@ -6,7 +6,9 @@ import {
   confirmedBlockChangesKey,
   useBlockedUserIds,
   useBlockMember,
+  useBlockSharedPerson,
   useReportMessage,
+  useUnblockEverywhere,
   useUnblockMember,
 } from "./use-chat-safety";
 import {
@@ -481,6 +483,120 @@ describe("useBlockMember / useUnblockMember", () => {
       ).toEqual({});
     },
   );
+});
+
+describe("blocks between chapters", () => {
+  /**
+   * The two lists as the server keeps them: a block made in a chapter is on
+   * both, one made between chapters on the second alone.
+   */
+  function setup(first: { chapter?: string[]; between?: string[] } = {}) {
+    const server = {
+      chapter: new Set(first.chapter),
+      between: new Set([...(first.between ?? []), ...(first.chapter ?? [])]),
+    };
+    const client = {
+      GET: vi.fn(async (path: string) =>
+        path === "/v1/blocks"
+          ? ok({
+              people: [...server.between].map((user_id) => ({
+                user_id,
+                name: "Kai Brooks",
+              })),
+            })
+          : blockList([...server.chapter]),
+      ),
+      POST: vi.fn(
+        async (path: string, { body }: { body: { user_id: string } }) => {
+          server.between.add(body.user_id);
+          if (path === "/v1/chat/blocks") server.chapter.add(body.user_id);
+          return ok(undefined);
+        },
+      ),
+      DELETE: vi.fn(
+        async (
+          path: string,
+          { params }: { params: { path: { userId: string } } },
+        ) => {
+          server.chapter.delete(params.path.userId);
+          // Another chapter's block on them stays when this one's ends.
+          if (path === "/v1/blocks/{userId}") {
+            server.between.delete(params.path.userId);
+          }
+          return ok(undefined);
+        },
+      ),
+    };
+    const { result } = renderHook(
+      () => ({
+        chapter: useBlockedUserIds(),
+        between: useBlockedUserIds("between"),
+        block: useBlockMember(),
+        unblock: useUnblockMember(),
+        blockShared: useBlockSharedPerson("s-1"),
+        unblockEverywhere: useUnblockEverywhere(),
+      }),
+      { wrapper: createWrapper(createTestQueryClient(), client) },
+    );
+    const blocked = () => [
+      result.current.chapter.ids.has(ALICE),
+      result.current.between.ids.has(ALICE),
+    ];
+    const settled = () =>
+      waitFor(() => {
+        expect(result.current.chapter.isRetrying).toBe(false);
+        expect(result.current.between.isRetrying).toBe(false);
+        expect(result.current.between.status).toBe("ready");
+      });
+    return { client, result, blocked, settled };
+  }
+
+  it("masks someone blocked in the chapter in both places", async () => {
+    const { result, blocked, settled } = setup();
+    await settled();
+    await act(() => result.current.block.mutateAsync(ALICE));
+    await waitFor(() => expect(blocked()).toEqual([true, true]));
+    await settled();
+    expect(blocked()).toEqual([true, true]);
+  });
+
+  it("names the conversation, and leaves the chapter's own list alone", async () => {
+    const { client, result, blocked, settled } = setup();
+    await settled();
+    await act(() => result.current.blockShared.mutateAsync(ALICE));
+    expect(client.POST).toHaveBeenCalledWith("/v1/blocks", {
+      body: { user_id: ALICE, channel_id: "s-1" },
+    });
+    await waitFor(() => expect(blocked()).toEqual([false, true]));
+    await settled();
+    expect(blocked()).toEqual([false, true]);
+  });
+
+  it("keeps someone masked between chapters while another block on them remains", async () => {
+    const { result, blocked, settled } = setup({ chapter: [ALICE] });
+    await settled();
+    await act(() => result.current.unblock.mutateAsync(ALICE));
+    await settled();
+    expect(blocked()).toEqual([false, true]);
+  });
+
+  it("ends it in both places when unblocked everywhere", async () => {
+    const { result, blocked, settled } = setup({ chapter: [ALICE] });
+    await settled();
+    expect(blocked()).toEqual([true, true]);
+    await act(() => result.current.unblockEverywhere.mutateAsync(ALICE));
+    await waitFor(() => expect(blocked()).toEqual([false, false]));
+    expect(result.current.between.unblocked.has(ALICE)).toBe(true);
+  });
+
+  it("is unavailable, never empty, for an answer it can't read", async () => {
+    const { result } = renderHook(() => useBlockedUserIds("between"), {
+      wrapper: createWrapper(createTestQueryClient(), {
+        GET: vi.fn().mockResolvedValue(ok({})),
+      }),
+    });
+    await waitFor(() => expect(result.current.status).toBe("unavailable"));
+  });
 });
 
 describe("useReportMessage", () => {
