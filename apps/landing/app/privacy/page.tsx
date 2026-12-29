@@ -33,7 +33,11 @@ const sections = [
       },
       {
         lead: "Reported messages.",
-        text: "The officers who handle reports can read a copy of a reported message, even if it was a direct message or has been deleted. They aren't shown who reported it.",
+        text: "The officers who handle reports can read a copy of a reported message, even if it was a direct message or has been deleted. They aren't shown who reported it. In a conversation with another chapter, reports come to us instead.",
+      },
+      {
+        lead: "Other chapters at your school.",
+        text: "If you're an officer, officers of other chapters and councils at your school can see your name, photo, class, bio, chapter and role, and message you. If you're not, people at other chapters can do that only if you let them find you. No officer can open a conversation with another chapter that they aren't in.",
       },
       {
         lead: "Suggestions for Frapp.",
@@ -45,7 +49,7 @@ const sections = [
       },
       {
         lead: "Councils.",
-        text: "If your chapter joins a council, the council can see its officers' names, roles and emails. When you check in at a council's event, the council sees your name, chapter and role.",
+        text: "If your chapter joins a council, the council can see its officers' names, roles and emails, and those officers share channels with the council and its other chapters. When you check in at a council's event, the council sees your name, chapter and role.",
       },
       {
         lead: "Permissions.",
@@ -146,7 +150,7 @@ const sections = [
     paragraphs: [
       {
         lead: "Deleting your account.",
-        text: "You can delete your account in Settings, under Account, or by emailing team@frapp.live. That removes your profile, contact details and sign-in. What you added to your chapter, such as messages, direct messages, files, photos and reasons for being excused, stays without your name on it, and so do your points and attendance. If someone typed your name or posted a photo of you, that stays too.",
+        text: "You can delete your account in Settings, under Account, or by emailing team@frapp.live. That removes your profile, contact details and sign-in. What you added to your chapter and your conversations, such as messages, direct messages, files, photos and reasons for being excused, stays without your name on it, and so do your points and attendance. If someone typed your name or posted a photo of you, that stays too.",
       },
       {
         lead: "If your chapter stops paying.",
@@ -165,7 +169,7 @@ const sections = [
   {
     heading: "6. Security",
     paragraphs: [
-      "Each chapter's data is kept apart from every other chapter's, and connections to Frapp are encrypted.",
+      "Other chapters can see only what this policy says they can, and connections to Frapp are encrypted.",
       "Messages are not end-to-end encrypted. The people who run Frapp can open the database, messages included, to fix problems and keep Frapp safe.",
       "No internet service is perfectly secure.",
     ],
