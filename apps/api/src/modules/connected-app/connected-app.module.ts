@@ -3,7 +3,9 @@ import { AiConnectionService } from '../../application/services/connected-app/ai
 import { ConnectedAppService } from '../../application/services/connected-app/connected-app.service';
 import { EventAppTool } from '../../application/services/connected-app/tools/event.tool';
 import { MinutesAppTool } from '../../application/services/connected-app/tools/minutes.tool';
-import { PastDueAppTool } from '../../application/services/connected-app/tools/past-due.tool';
+import { CalendarAppTool } from '../../application/services/connected-app/tools/calendar.tool';
+import { SearchMinutesAppTool } from '../../application/services/connected-app/tools/search-minutes.tool';
+import { TasksAppTool } from '../../application/services/connected-app/tools/tasks.tool';
 import { RoleHoldersAppTool } from '../../application/services/connected-app/tools/role-holders.tool';
 import { YourWeekAppTool } from '../../application/services/connected-app/tools/your-week.tool';
 import { APP_SIGN_IN_PROVIDER } from '#domain/adapters/app-sign-in.interface';
@@ -51,9 +53,11 @@ import { TaskModule } from '../task/task.module';
     AiConnectionService,
     ConnectedAppService,
     YourWeekAppTool,
-    PastDueAppTool,
+    TasksAppTool,
     EventAppTool,
+    CalendarAppTool,
     MinutesAppTool,
+    SearchMinutesAppTool,
     RoleHoldersAppTool,
     { provide: APP_SIGN_IN_PROVIDER, useClass: SupabaseAppSignInProvider },
     {

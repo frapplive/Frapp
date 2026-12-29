@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { EVENT_LINK_PATH, isModuleEnabled } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
-import type { Event } from '#domain/entities/event.entity';
 import type { TaskView } from '#domain/entities/task.entity';
 import { zonedTimeToUtc } from '#domain/utils/zoned-time';
 import {
@@ -16,7 +15,6 @@ import {
   isPastDue,
 } from '../../ask/agent/tools-chapter/task-lines';
 import { oneLine } from '../../ask/ask-lines';
-import { memberAttendance } from '../../event-role-targeting';
 import { EventService } from '../../event.service';
 import { TaskReadService } from '../../task-read.service';
 import {
@@ -27,7 +25,7 @@ import {
   type AppAnswerItem,
 } from '../app-answer';
 import type { AppTool, AppToolContext } from '../app-tool';
-import { daysLate, eventDay, eventLine, today } from './when';
+import { askedTo, daysLate, eventDay, eventItem, today } from './when';
 
 /** Today and the six days after it. */
 const WEEK_DAYS = 7;
@@ -73,7 +71,7 @@ export class YourWeekAppTool implements AppTool<z.infer<typeof input>> {
     ]);
 
     const mine = events
-      .filter((event) => this.asked(event, context) !== 'not_invited')
+      .filter((event) => askedTo(event, context) !== 'not_invited')
       .sort((a, b) => a.start_time.localeCompare(b.start_time));
     const inWeek = (day: string) =>
       daysBetween(today(context), day) < WEEK_DAYS;
@@ -96,7 +94,7 @@ export class YourWeekAppTool implements AppTool<z.infer<typeof input>> {
           .filter((event) => inWeek(eventDay(event, context)))
           .map((event) => ({
             at: Date.parse(event.start_time),
-            row: this.eventItem(event, context),
+            row: eventItem(event, context),
           })),
         ...due.map((task) => ({
           at: this.dueAt(task, context),
@@ -112,7 +110,7 @@ export class YourWeekAppTool implements AppTool<z.infer<typeof input>> {
     const next = mine.find((event) => !inWeek(eventDay(event, context)));
     const quiet = rows.length === 0;
     const { shown, more } = capped(
-      quiet && next ? [this.eventItem(next, context)] : rows,
+      quiet && next ? [eventItem(next, context)] : rows,
     );
     return {
       title: quiet ? 'Nothing this week' : 'This week',
@@ -132,20 +130,6 @@ export class YourWeekAppTool implements AppTool<z.infer<typeof input>> {
           .join(' ') || null,
       open: { label: 'Open in Frapp', url: EVENT_LINK_PATH },
     };
-  }
-
-  private asked(event: Event, context: AppToolContext) {
-    return memberAttendance(event, context.member.role_ids, context.userId);
-  }
-
-  private eventItem(event: Event, context: AppToolContext): AppAnswerItem {
-    // Nobody is required at an event on the calendar only (#6098).
-    const required =
-      !event.calendar_only && this.asked(event, context) === 'required';
-    return item('event', oneLine(event.name), {
-      date: eventDay(event, context),
-      detail: eventLine(event, context, required),
-    });
   }
 
   private taskItem(task: TaskView, context: AppToolContext): AppAnswerItem {

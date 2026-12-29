@@ -4,7 +4,7 @@ import {
   olderEventAudience,
 } from '#test/helpers/event-audience.fixture';
 import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
-import { EMPTY_MEETING_CONTENT } from '@repo/validation';
+import { EMPTY_MEETING_CONTENT, MEETING_LIST_LIMIT } from '@repo/validation';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import type {
   ActivityMinutesReadOptions,
@@ -320,14 +320,18 @@ describe('MeetingService', () => {
       findPostedBefore: jest.fn(
         async (
           _chapterId: string,
-          _before: string,
-          meetingType: Meeting['meeting_type'],
-          _limit: number,
+          before: string,
+          meetingType: Meeting['meeting_type'] | null,
+          limit: number,
         ) =>
-          [...rows.values()].filter(
-            (row) =>
-              row.status === 'posted' && row.meeting_type === meetingType,
-          ),
+          newestFirst(
+            [...rows.values()].filter(
+              (row) =>
+                row.status === 'posted' &&
+                row.event_start_time < before &&
+                (meetingType === null || row.meeting_type === meetingType),
+            ),
+          ).slice(0, limit),
       ),
       create: jest.fn(async (data) => {
         const row = meeting({ ...data, id: `mtg-${rows.size + 1}` });
@@ -1520,6 +1524,32 @@ describe('MeetingService', () => {
       ]);
     });
 
+    it('reads every posted set for a search, past what the list stops at', async () => {
+      // Two start together, either side of where the first read ends.
+      for (let n = 0; n <= MEETING_LIST_LIMIT + 1; n++) {
+        const day = n < MEETING_LIST_LIMIT ? n : n - 1;
+        rows.set(
+          `old-${n}`,
+          meeting({
+            id: `old-${n}`,
+            status: 'posted',
+            event_start_time: new Date(
+              Date.UTC(2026, 10, 9) - day * 86_400_000,
+            ).toISOString(),
+          }),
+        );
+      }
+      rows.set('draft', meeting({ id: 'draft' }));
+      const read = await service.listAllPosted(CHAPTER, JAKE);
+      expect(new Set(read.map((row) => row.id)).size).toBe(
+        MEETING_LIST_LIMIT + 2,
+      );
+      expect(read).toHaveLength(MEETING_LIST_LIMIT + 2);
+      expect(await service.list(CHAPTER, JAKE)).toHaveLength(
+        MEETING_LIST_LIMIT - 1,
+      );
+    });
+
     it('never opens an Exec meeting’s minutes to a member the event leaves out', async () => {
       rows.set(
         'mtg-exec',
@@ -1570,6 +1600,11 @@ describe('MeetingService', () => {
         'exec',
         5,
       );
+      // And the one that reads every posted set, for a search.
+      expect(await service.listAllPosted(CHAPTER, JAKE)).toEqual([]);
+      expect(
+        (await service.listAllPosted(CHAPTER, PRESIDENT)).map((row) => row.id),
+      ).toEqual(['mtg-exec']);
       // Nor can he learn it exists by trying to change or delete it.
       await expect(
         service.update(CHAPTER, 'mtg-exec', JAKE, {
