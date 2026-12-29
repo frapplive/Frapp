@@ -15,6 +15,7 @@ const page = vi.hoisted(() => ({
   timeOut: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   mute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   block: vi.fn(),
+  blockShared: vi.fn(),
   toast: vi.fn(),
 }));
 
@@ -27,6 +28,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMuteMember: () => ({ isPending: false, mutateAsync: page.mute }),
   useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useBlockMember: () => ({ isPending: false, mutate: page.block }),
+  useBlockSharedPerson: (channelId: string) => ({
+    isPending: false,
+    mutate: (userId: string) => page.blockShared(channelId, userId),
+  }),
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -164,6 +169,22 @@ describe("Block", () => {
       screen.getByRole("button", { name: BLOCK_CONFIRM_LABEL }),
     );
     expect(page.block).toHaveBeenCalledWith("sam", expect.anything());
+  });
+
+  it("blocks someone from another chapter by the conversation they are in", async () => {
+    render(
+      <BlockDialog
+        target={SAM}
+        onClose={vi.fn()}
+        onNotAMember={vi.fn()}
+        sharedChannelId="c-presidents"
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: BLOCK_CONFIRM_LABEL }),
+    );
+    expect(page.blockShared).toHaveBeenCalledWith("c-presidents", "sam");
+    expect(page.block).not.toHaveBeenCalled();
   });
 
   it("stops offering Block for someone the API says has left", async () => {

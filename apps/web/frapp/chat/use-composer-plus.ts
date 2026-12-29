@@ -36,11 +36,14 @@ import type { ComposerSlash } from "./use-composer-slash";
 export function useComposerPlus({
   channelId,
   viewerId,
+  between,
   dispatchSlash,
   openForm,
 }: {
   channelId: string;
   viewerId: string | null;
+  /** People from more than one chapter are in it: only a poll. */
+  between: boolean;
   dispatchSlash: ReturnType<typeof useChatChannel>["dispatchSlash"];
   /** Opens a form's pane; its draft waits while anything else holds it. */
   openForm: (kind: CreateKind) => void;
@@ -71,7 +74,7 @@ export function useComposerPlus({
     context: plusCreateContext({
       role: permissionsRead,
       modules,
-      chatOnly,
+      chatOnly: chatOnly || between,
       offline: isOffline,
       // Read only by the footer, which the new plus doesn't draw.
       roleRetryHint: "",

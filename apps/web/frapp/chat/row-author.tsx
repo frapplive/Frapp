@@ -10,10 +10,11 @@ function senderOf({
   flair,
   kit: { flair: season, openProfile },
 }: RowParts) {
-  const { name, roleColor, profileId } = author;
+  const { name, roleColor, profileId, tag } = author;
   return {
     name,
     tint: roleColor,
+    tag,
     flair: flair && season ? { candles: season.candles } : null,
     onOpen:
       profileId && openProfile

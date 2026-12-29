@@ -1,8 +1,13 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  sharedConversationFixture,
+  sharedListFixture,
+  sharedPersonFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import { SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
-import { MembersPane } from "./members-pane";
+import { MembersPane, SharedMembersPane } from "./members-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
@@ -48,6 +53,22 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
     roleColorFor: (id: string) => (id === "a" ? "#E5484D" : null),
+  }),
+  useChapterRoster: () => ({ data: shared.roster }),
+}));
+const shared = vi.hoisted(() => ({
+  data: undefined as unknown,
+  isError: false,
+  refetch: vi.fn(),
+  roster: [] as { user_id: string }[],
+}));
+vi.mock("@repo/hooks/conversation-people", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/conversation-people")>()),
+  useSharedPeople: () => ({
+    data: shared.data,
+    isError: shared.isError,
+    error: null,
+    refetch: shared.refetch,
   }),
 }));
 vi.mock("@/lib/providers/chapter-presence-provider", () => ({
@@ -189,5 +210,73 @@ describe("emoji in people's names (#6796)", () => {
     const name = screen.getByText(/^Sam/, { selector: "p" });
     expect(name).toHaveTextContent(sam);
     expect(emojiSources(name)).toEqual([notoPath("🏈")]);
+  });
+});
+
+describe("the members of a channel between chapters", () => {
+  const council = sharedListFixture([]).councils[0]!;
+  const presidents = {
+    ...sharedConversationFixture("p"),
+    council,
+    display_order: 0,
+  };
+  const pane = (props: { onOpenMember?: () => void } = {}) =>
+    render(
+      <SharedMembersPane channel={presidents} onClose={vi.fn()} {...props} />,
+    );
+  beforeEach(() => {
+    shared.isError = false;
+    shared.roster = [{ user_id: "mine" }];
+    shared.data = {
+      chapters: [
+        {
+          id: "chapter-1",
+          name: "Alpha Test",
+          mark_text: "AT",
+          color: "#1F4E79",
+        },
+        { id: council.id, name: council.name, mark_text: "IFC", color: null },
+      ],
+      people: [
+        sharedPersonFixture("theirs", { name: "Riley Example" }),
+        sharedPersonFixture("mine", { name: "Quinn Example" }),
+        sharedPersonFixture("cal", {
+          name: "Cal Example",
+          chapter_id: council.id,
+          council: true,
+          title: "VP Judicial",
+        }),
+      ],
+    };
+  });
+
+  it("puts the council first with titles, then the chapters with their letters", () => {
+    pane();
+    const [first, second] = screen.getAllByRole("region").slice(-2);
+    expect(first).toHaveAccessibleName("Council");
+    expect(within(first!).getByText("VP Judicial")).toBeInTheDocument();
+    expect(second).toHaveAccessibleName("Presidents");
+    expect(within(second!).getAllByText("Alpha Test")).toHaveLength(2);
+    expect(within(second!).getAllByText("AT")).toHaveLength(2);
+  });
+
+  it("opens a card only for someone in the member's own chapter", async () => {
+    const onOpenMember = vi.fn();
+    pane({ onOpenMember });
+    expect(screen.queryByRole("button", { name: /Riley/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Quinn/ }));
+    expect(onOpenMember).toHaveBeenCalledWith("mine", expect.anything());
+  });
+
+  it("says it is loading, or that it didn't load", () => {
+    shared.data = undefined;
+    pane();
+    expect(
+      screen.getByRole("status", { name: SIDE_PANE_WORDS.membersLoading }),
+    ).toBeInTheDocument();
+    cleanup();
+    shared.isError = true;
+    pane();
+    expect(screen.getByText(SIDE_PANE_WORDS.membersFailed)).toBeInTheDocument();
   });
 });

@@ -1,3 +1,7 @@
+import {
+  sharedConversationFixture,
+  sharedListFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import { describe, expect, it } from "vitest";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { conversationState, redirectTarget } from "./chat-pages";
@@ -31,6 +35,7 @@ function chat(overrides: Partial<Input> = {}) {
     candidates: [GENERAL, RUSH],
     all: ALL,
     last: null,
+    reading: false,
     gone: true,
     failed: false,
     ...overrides,
@@ -51,6 +56,19 @@ describe("conversationState", () => {
     expect(
       chat({ named: "Rush Week", all: [{ ...RUSH, name: "Rush Week" }] }),
     ).toMatchObject({ kind: "open", channel: { id: "rush" } });
+  });
+
+  it("never opens a channel between chapters by its name", () => {
+    const shared = {
+      ...sharedConversationFixture("shared", { name: "general" }),
+      council: sharedListFixture([]).councils[0]!,
+    } as ChatChannel;
+    const all = [shared, GENERAL];
+    expect(chat({ named: "general", all: [shared] })).toEqual({ kind: "gone" });
+    expect(chat({ named: "shared", all })).toEqual({
+      kind: "open",
+      channel: shared,
+    });
   });
 
   it("says a conversation the member's list doesn't have is gone", () => {
@@ -88,6 +106,20 @@ describe("conversationState", () => {
       kind: "land",
       channelId: "general",
     });
+  });
+
+  it("waits for a last channel that may only be late, those between chapters coming after the chapter's own", () => {
+    expect(chat({ last: "presidents", reading: true })).toEqual({
+      kind: "waiting",
+    });
+    expect(chat({ last: "presidents", reading: false })).toEqual({
+      kind: "land",
+      channelId: "general",
+    });
+    // One it holds, or none, waits for nothing.
+    for (const last of ["rush", null]) {
+      expect(chat({ last, reading: true })).toMatchObject({ kind: "land" });
+    }
   });
 
   it("lands Messages only on the last conversation, never on one never picked", () => {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   notifications: undefined as unknown,
@@ -27,12 +28,17 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   invalidateNotificationLists: state.invalidateLists,
   useMarkNotificationsRead: () => ({ mutate: state.markManyRead }),
   useNotifications: () => ({ data: state.notifications }),
-  useChannelUnreadCounts: () => ({ data: state.unread }),
-  useChannels: () => ({ data: state.channels }),
-  useChannelNotificationPreferences: () => ({ data: state.prefs }),
   useMarkNotificationRead: () => ({ mutate: state.markRead }),
   useUserSettings: () => ({ data: state.settings }),
   useUpdateUserSettings: () => ({ mutate: state.updateSettings }),
+}));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/shared-conversations")
+  >()),
+  useAllUnread: () => ({ data: state.unread }),
+  useAllChannels: () => ({ data: state.channels }),
+  useAllLevels: () => ({ data: state.prefs }),
 }));
 const sentry = vi.hoisted(() => ({ setTag: vi.fn(), captureMessage: vi.fn() }));
 vi.mock("@sentry/nextjs", () => sentry);
@@ -339,6 +345,10 @@ describe("useDesktopRuntime", () => {
       expect(state.invalidateLists).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(DESKTOP_REFRESH_MS);
       expect(state.invalidateLists).toHaveBeenCalledTimes(1);
+      // The conversations between chapters carry their own counts.
+      expect(state.invalidateQueries).toHaveBeenCalledWith(
+        expect.objectContaining({ queryKey: SHARED_CONVERSATIONS_KEY }),
+      );
       expect(state.invalidateQueries).toHaveBeenCalledWith({
         queryKey: ["channels", "unread"],
       });

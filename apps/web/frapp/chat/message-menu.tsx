@@ -45,6 +45,8 @@ export type MessageMenuInput = {
    * downloaded photo that records none of its own (#7567).
    */
   sentAt?: string;
+  /** The conversation is between chapters (`messageMenuRows`). */
+  between?: boolean;
   /** Pin or unpin: `channels:manage` (`canChangeMessagePin`). */
   canPin: boolean;
   pinned: boolean;
@@ -343,8 +345,7 @@ function flagEntry(input: MessageMenuInput): MenuEntry {
                 ? MESSAGE_MENU_WORDS.removeFlag
                 : choice.label,
             track: "message-menu: remove flag",
-            icon:
-              choice.kind === "remove" ? "close" : "tag",
+            icon: choice.kind === "remove" ? "close" : "tag",
             checked: choice.kind === "flag" ? choice.checked : undefined,
             onSelect: () => pick(flagPicked(current, choice)),
           },

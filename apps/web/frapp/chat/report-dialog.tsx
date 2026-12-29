@@ -12,8 +12,8 @@ import {
   REPORT_REASON_NEEDED,
   REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
-  REPORT_SENT_BODY,
   REPORT_SENT_TITLE,
+  reportSentBody,
 } from "@repo/chat-core/report-copy";
 import { useReportMessage } from "@repo/hooks";
 import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
@@ -33,8 +33,8 @@ const REASONS = REPORT_REASON_OPTIONS.map(({ reason, label }) => ({
 
 /**
  * Report a message (#2257), with today's words and reasons: why, and a few
- * words more if the member wants. It goes to the chapter's officers, and the
- * member reported is never told.
+ * words more if the member wants. The chapter's officers read it, or Frapp for
+ * a message between chapters, and the member reported is never told.
  */
 export function ReportDialog({
   messageId,
@@ -61,7 +61,13 @@ export function ReportDialog({
               toast({
                 line: result.alreadyReported
                   ? toastLine(REPORT_ALREADY_TITLE, REPORT_ALREADY_BODY)
-                  : toastLine(REPORT_SENT_TITLE, REPORT_SENT_BODY),
+                  : toastLine(
+                      REPORT_SENT_TITLE,
+                      reportSentBody(result.report.to),
+                    ),
+                track: result.alreadyReported
+                  ? "report-dialog: already reported"
+                  : "report-dialog: sent",
               });
               close();
             },

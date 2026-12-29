@@ -42,6 +42,7 @@ import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 import { useChannelDraft } from "./use-channel-draft";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { accessHold } from "@repo/hooks/access-hold";
+import { useConversationPeople } from "@repo/hooks/conversation-people";
 import { useToast } from "@/lib/hooks/use-toast";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import {
@@ -1112,8 +1113,16 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     "first chunk"). Driven off `dataUpdatedAt` rather than the message array so
     a realtime merge — which is a `setQueryData`, and so bumps that timestamp —
     refreshes the cache the same way the initial backfill does.
+
+    Not one between chapters: what other chapters wrote isn't kept on this
+    member's disk.
   */
-  usePersistedChannelTail(channelId, messages, query.dataUpdatedAt);
+  const between = useConversationPeople() !== null;
+  usePersistedChannelTail(
+    between ? null : channelId,
+    messages,
+    query.dataUpdatedAt,
+  );
 
   return {
     messages,

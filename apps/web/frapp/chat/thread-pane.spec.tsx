@@ -100,7 +100,7 @@ const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
 // The scheduled line and Send later read the API; `scheduled.spec.tsx`
 // covers them.
 vi.mock("./scheduled", () => ({
-  ScheduledLine: () => null,
+  ScheduledLine: () => <div data-testid="scheduled-line" />,
 }));
 const sendLaterMock = vi.hoisted(() => ({
   schedule: vi.fn(async () => undefined),
@@ -261,6 +261,7 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     canPost: true,
     held: null,
     isAuditLog: false,
+    between: false,
     react: vi.fn(async () => undefined),
     unreact: vi.fn(async () => undefined),
     edit: vi.fn(async () => undefined),
@@ -1402,6 +1403,20 @@ describe("files and photos in a thread's reply", () => {
     );
     expect(channelCount).toBe(0);
     expect(screen.getByTestId("channel-staged")).toHaveTextContent("0");
+  });
+
+  it("has no Send later between chapters, nor a line for what waits", () => {
+    const { unmount } = pane();
+    expect(screen.getByTestId("scheduled-line")).toBeInTheDocument();
+    unmount();
+    pane({ tools: tools({ between: true }) });
+    expect(screen.queryByTestId("scheduled-line")).toBeNull();
+    expect(
+      screen.getByRole("textbox", { name: SIDE_PANE_WORDS.threadPlaceholder }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: SCHEDULE_COPY.sendLater }),
+    ).toBeNull();
   });
 
   it("carries staged files when using Send later in a thread", async () => {
