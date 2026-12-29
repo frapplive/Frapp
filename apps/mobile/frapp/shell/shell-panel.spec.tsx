@@ -541,7 +541,7 @@ describe("the bar's open panel", () => {
     await type("banquet");
     expect(screenText(tree!)).toContain("Banquet seating chart");
     await press("Banquet seating chart");
-    expect(onOpen.mock.calls).toEqual([["/resource-file?id=d1"]]);
+    expect(onOpen.mock.calls).toEqual([["/resource-file?id=d1&opened=find"]]);
   });
 
   it("narrows to one kind by its chip", async () => {

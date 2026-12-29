@@ -127,6 +127,14 @@ vi.mock("expo-file-system", () => {
 
 vi.mock("expo-file-system/legacy", () => {
   const uploadAsync = vi.fn().mockResolvedValue({ status: 200, body: "" });
+  const downloadAsync = vi.fn(
+    async (...[, fileUri]: [string, string, unknown?]) => ({
+      uri: fileUri,
+      status: 200,
+      headers: {},
+      mimeType: null,
+    }),
+  );
   return {
     cacheDirectory: "file:///cache/",
     documentDirectory: "file:///document/",
@@ -151,12 +159,14 @@ vi.mock("expo-file-system/legacy", () => {
     // drops the cached copy (`lib/save-photos.ts`).
     moveAsync: vi.fn().mockResolvedValue(undefined),
     deleteAsync: vi.fn().mockResolvedValue(undefined),
-    downloadAsync: vi.fn(async (_url: string, fileUri: string) => ({
-      uri: fileUri,
-      status: 200,
-      headers: {},
-      mimeType: null,
-    })),
+    downloadAsync,
+    // The same request as a task, which a caller that may stop it asks for.
+    createDownloadResumable: vi.fn(
+      (url: string, uri: string, options: unknown) => ({
+        downloadAsync: () => downloadAsync(url, uri, options),
+        cancelAsync: vi.fn().mockResolvedValue(undefined),
+      }),
+    ),
     FileSystemUploadType: {
       BINARY_CONTENT: 0,
       MULTIPART: 1,

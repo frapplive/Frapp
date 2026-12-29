@@ -80,6 +80,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Press a channel in a Frapp Intelligence answer to jump to the message.",
       "Accept or decline who asks to join your council, at the top of its Directory.",
       "Files in Resources open faster.",
+      "Tasks suggested from minutes leave out work that was finished during the meeting.",
+      "You can mark a suggested task as already done.",
+      "PDFs in chat open right in Frapp.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",

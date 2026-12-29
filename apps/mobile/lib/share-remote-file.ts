@@ -8,8 +8,8 @@ import { Platform, Share } from "react-native";
  * and a library document from s12 (#4409, `lib/more/document-file.ts`).
  *
  * The sheet takes a local file, not a URL, so the file is downloaded first.
- * Downloading it never shows it as a page: `downloadAsync` writes the bytes to
- * disk whatever `Content-Disposition` the signed URL carries, and what opens
+ * Downloading it never shows it as a page: that writes the bytes to disk
+ * whatever `Content-Disposition` the signed URL carries, and what opens
  * the file afterwards is whatever app the member picks, which types it by the
  * extension the caller chose. So every caller names the file with an
  * extension from an upload allowlist: chat's from the declared type, a
@@ -50,6 +50,8 @@ export interface ShareRemoteFileOptions {
    * whatever the member is doing now.
    */
   shouldPresent?: () => boolean;
+  /** Stops the download once that caller has moved on. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -76,41 +78,135 @@ export function safeFileStem(name: string): string {
     .slice(0, MAX_STEM_LENGTH);
 }
 
+export interface DownloadOptions {
+  /**
+   * Stops the download itself when the caller has moved on. Without it, one
+   * nobody waits for any more goes on taking the connection from the next.
+   */
+  signal?: AbortSignal;
+  /** Only the file's bytes from `begin` up to `end`, which isn't included. */
+  range?: { begin: number; end: number };
+  /** Told when the server answered without the file: its link may be too old. */
+  refused?: () => void;
+}
+
+export interface DownloadedFile {
+  uri: string;
+  headers: Record<string, string>;
+  /** Only the range asked for: a server that takes no ranges sends it all. */
+  partial: boolean;
+}
+
+/** Numbers each download, so none writes where another is still writing. */
+let downloads = 0;
+
+/** Where `key`'s files are kept in the cache; null where there is none. */
+function cachePlace(folder: string, key: string): string | null {
+  const cache = FileSystem.cacheDirectory;
+  return cache ? `${cache}${folder}/${encodeURIComponent(key)}/` : null;
+}
+
 /**
  * Downloads `file` into `<cache>/<folder>/<key>/<name>`, or `null` when it
- * couldn't be: no cache directory, a network failure, or any status but 200.
- * `downloadAsync` resolves on any HTTP status and writes the error body to the
- * file, so without the status check an expired URL would hand on an XML error
- * page. `headers` are the response's, for a caller that names the file by the
- * type the server sent.
+ * couldn't be: no cache directory, a network failure, a download the caller
+ * stopped, or any status but 200 (or 206, for a range). A download resolves
+ * on any HTTP status and writes the error body to the file, so without the
+ * status check an expired URL would hand on an XML error page. `headers` are
+ * the response's, for a caller that names the file by the type the server
+ * sent.
+ *
+ * It arrives beside its place and takes it only once it is all here. Another
+ * app may still be reading the copy it was handed last time, and Android
+ * would otherwise empty that one to write this one into it.
  */
 export async function downloadRemoteFile(
   file: Pick<RemoteFile, "key" | "url" | "name">,
   folder: string,
-): Promise<{ uri: string; headers: Record<string, string> } | null> {
+  { signal, range, refused }: DownloadOptions = {},
+): Promise<DownloadedFile | null> {
+  let arriving: string | null = null;
   try {
-    const cache = FileSystem.cacheDirectory;
-    if (!cache) return null;
-    const directory = `${cache}${folder}/${encodeURIComponent(file.key)}/`;
+    const directory = cachePlace(folder, file.key);
+    if (!directory) return null;
     await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
-    const download = await FileSystem.downloadAsync(
+    downloads += 1;
+    arriving = `${directory}${downloads}.part`;
+    const download = await fetchToFile(
       file.url,
-      `${directory}${file.name}`,
-      // iOS's default is a background session, which with no signal never
-      // fails: it waits, so a save, a share or a copy would hang with nothing
-      // said. A member is watching this one, and can press again.
-      { sessionType: FileSystem.FileSystemSessionType.FOREGROUND },
+      arriving,
+      {
+        // iOS's default is a background session, which with no signal never
+        // fails: it waits, so a save, a share or a copy would hang with
+        // nothing said. A member is watching this one, and can press again.
+        sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
+        // A range is of the bytes as sent, so they must be sent as they are.
+        ...(range
+          ? {
+              headers: {
+                Range: `bytes=${range.begin}-${range.end - 1}`,
+                "Accept-Encoding": "identity",
+              },
+            }
+          : {}),
+      },
+      signal,
     );
-    if (download.status !== 200) {
-      void FileSystem.deleteAsync(download.uri, { idempotent: true }).catch(
-        () => undefined,
-      );
+    if (!download) return null;
+    const partial = range !== undefined && download.status === 206;
+    if (download.status !== 200 && !partial) {
+      refused?.();
       return null;
     }
-    return { uri: download.uri, headers: download.headers ?? {} };
+    const uri = `${directory}${file.name}`;
+    await FileSystem.moveAsync({ from: arriving, to: uri });
+    arriving = null;
+    return { uri, headers: download.headers ?? {}, partial };
   } catch {
     return null;
+  } finally {
+    if (arriving) {
+      void FileSystem.deleteAsync(arriving, { idempotent: true }).catch(
+        () => undefined,
+      );
+    }
   }
+}
+
+/**
+ * The download itself; null when `signal` stopped it. As a task whether or
+ * not there is a `signal`: only that kind can be stopped, and on Android the
+ * other (`downloadAsync`) never settles when the connection drops partway.
+ */
+async function fetchToFile(
+  url: string,
+  uri: string,
+  options: FileSystem.DownloadOptions,
+  signal: AbortSignal | undefined,
+): Promise<FileSystem.FileSystemDownloadResult | null> {
+  if (signal?.aborted) return null;
+  const task = FileSystem.createDownloadResumable(url, uri, options);
+  const stop = () => void task.cancelAsync().catch(() => undefined);
+  signal?.addEventListener("abort", stop);
+  try {
+    const download = await task.downloadAsync();
+    return signal?.aborted ? null : (download ?? null);
+  } finally {
+    signal?.removeEventListener("abort", stop);
+    // A finished one keeps listening for progress until it is cancelled.
+    stop();
+  }
+}
+
+/** Drops what `downloadRemoteFile` keeps in the cache for `key`. */
+export async function forgetRemoteFiles(
+  folder: string,
+  key: string,
+): Promise<void> {
+  const directory = cachePlace(folder, key);
+  if (!directory) return;
+  await FileSystem.deleteAsync(directory, { idempotent: true }).catch(
+    () => undefined,
+  );
 }
 
 /** A response header by name, whatever case the platform kept it in. */
@@ -131,13 +227,18 @@ export function headerValue(
  */
 export async function shareRemoteFile(
   file: RemoteFile,
-  { folder, dialogTitle, shouldPresent = () => true }: ShareRemoteFileOptions,
+  {
+    folder,
+    dialogTitle,
+    shouldPresent = () => true,
+    signal,
+  }: ShareRemoteFileOptions,
 ): Promise<boolean> {
   try {
     const onIos = Platform.OS === "ios";
     if (!onIos && !(await Sharing.isAvailableAsync())) return false;
 
-    const download = await downloadRemoteFile(file, folder);
+    const download = await downloadRemoteFile(file, folder, { signal });
     if (!download) return false;
     if (!shouldPresent()) return true;
 

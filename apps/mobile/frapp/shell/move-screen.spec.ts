@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isMoveScreenName } from "@repo/observability";
 import { moveScreenFor } from "./move-screen";
+import { RESOURCE_FILE_FROM_PARAM } from "./places";
 
 const route = (...names: string[]) => ["(app)", ...names];
 
@@ -16,6 +17,12 @@ describe("moveScreenFor on the phone (#7604)", () => {
       "settings-page/roles/item/view",
     ],
     [route("event"), { id: "8c1e" }, "event/id"],
+    // One name, wherever the file was opened from.
+    [
+      route("resource-file"),
+      { id: "d1", [RESOURCE_FILE_FROM_PARAM]: "chat" },
+      "resource-file/id",
+    ],
     [route("[...missing]"), { missing: ["jane-doe"] }, "[missing]"],
     [["(auth)", "sign-in"], {}, "sign-in"],
     [["(auth)", "chapters"], {}, "choose-chapter"],

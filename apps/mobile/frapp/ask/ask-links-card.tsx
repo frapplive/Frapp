@@ -88,7 +88,7 @@ function LinkItem({
     setFiling(true);
   };
   const openDocument = () =>
-    openLinkedPath(resourceFilePath(item.document!.id));
+    openLinkedPath(resourceFilePath(item.document!.id, "ask"));
 
   const entryOf = (action: AskLinkAction): MenuEntry => {
     switch (action) {
