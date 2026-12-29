@@ -69,6 +69,8 @@ export function useMessageThread(
    * the ones it already has (#4297).
    */
   supabase: ThreadActionsClient,
+  /** False while nobody has seen the page it opened on, so it isn't read. */
+  seen = true,
 ) {
   const queryClient = useQueryClient();
   const api = useFrappClient();
@@ -154,7 +156,7 @@ export function useMessageThread(
     .find((m) => m._status === "confirmed")?.id;
   const metaLoaded = !!meta.data;
   useEffect(() => {
-    if (!metaLoaded) return;
+    if (!metaLoaded || !seen) return;
     void markThreadRead(api, channelId, rootId)
       // The thread card's "2 new" re-reads once the server has the cursor.
       .then(() =>
@@ -167,7 +169,7 @@ export function useMessageThread(
         ]),
       )
       .catch(() => undefined);
-  }, [api, queryClient, channelId, rootId, metaLoaded, newestId]);
+  }, [api, queryClient, channelId, rootId, metaLoaded, newestId, seen]);
 
   // The parent with its reactions and votes folded in, as a cache row is.
   const root = useMemo<ChatMessage | null>(() => {

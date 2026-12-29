@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { readingChannelId, viewedChannelId } from "./chat-activity";
 import {
   chatFeedDown,
@@ -233,8 +234,11 @@ describe("useReadCursor", () => {
     expect(isChannelHeldUnread("general")).toBe(true);
     // A message landing while it's on screen no longer stamps it.
     expect(viewedChannelId()).toBeNull();
+    // Nor does the app loading itself again while it is open.
+    expect(hasUnsavedWork()).toBe(true);
 
     unmount();
+    expect(hasUnsavedWork()).toBe(false);
     expect(calls.stamp.mock.calls).toEqual([["general"]]);
   });
 

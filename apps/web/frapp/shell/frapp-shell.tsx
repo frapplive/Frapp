@@ -29,6 +29,7 @@ import {
   useOpenChannel,
 } from "./open-channel";
 import { NewPane } from "./new-pane";
+import { NewVersionWhileAway } from "../new-version/new-version";
 import { drawsBeforeCheck, shellPageFor } from "./pages";
 import { RememberAddress } from "./place-address";
 import { AwayHostProvider } from "./away-host";
@@ -86,6 +87,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
       {checked ? <KeepFrame accent={accent} /> : null}
       {/* Click to content (#7604): every move in the shell is timed. */}
       <MoveTiming />
+      <NewVersionWhileAway />
       <OpenChannelProvider>
         <ShellLive>
           <AskHost>

@@ -8,6 +8,7 @@ import {
   isChunkLoadError,
 } from "@/lib/chunk-load-error";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { GateFrame } from "../gate/gate-frame";
 import { Pane, PaneBody } from "../ui/pane";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -47,6 +48,9 @@ export function FrappError({
 
   useEffect(() => {
     Sentry.captureException(error, { tags: { chunk_load_error: chunk } });
+    // What this browser kept may be what broke the page, and it outlives a
+    // new version, so Try again starts without it.
+    if (!chunk) clearShellCache();
   }, [error, chunk]);
 
   const card = (

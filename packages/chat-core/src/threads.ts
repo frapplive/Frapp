@@ -22,6 +22,7 @@ import type { MentionPick, MentionRolePick } from "@repo/validation";
 import type { OutboxAttachment } from "./adapters";
 import { replyPreviewText } from "./reply-preview";
 import { TOMBSTONE_TEXT } from "./block-copy";
+import { countsAsUnsaved } from "./unsaved-work";
 import {
   chatThreadKey,
   chatThreadRepliesKey,
@@ -339,6 +340,7 @@ interface FailedReplyHold {
  * and mobile `useMessageThread`) uses one store per failed row.
  */
 const failedReplyHold = new Map<string, FailedReplyHold>();
+countsAsUnsaved(() => failedReplyHold.size > 0);
 
 export interface SendThreadReplyArgs {
   channelId: string;
@@ -375,13 +377,12 @@ export async function sendThreadReply(
   const mentionPicks = args.mentionPicks ?? held?.mentionPicks;
   const rolePicks = args.rolePicks ?? held?.rolePicks;
   const attachments = args.attachments ?? held?.attachments;
-  if (mentionPicks?.length || rolePicks?.length || attachments?.length) {
-    failedReplyHold.set(clientId, {
-      ...(mentionPicks?.length ? { mentionPicks } : {}),
-      ...(rolePicks?.length ? { rolePicks } : {}),
-      ...(attachments?.length ? { attachments } : {}),
-    });
-  }
+  // Held with no picks too: the reply itself is only in memory until it sends.
+  failedReplyHold.set(clientId, {
+    ...(mentionPicks?.length ? { mentionPicks } : {}),
+    ...(rolePicks?.length ? { rolePicks } : {}),
+    ...(attachments?.length ? { attachments } : {}),
+  });
   const key = chatThreadRepliesKey(args.channelId, args.rootId);
   const optimistic = {
     ...optimisticMessage({

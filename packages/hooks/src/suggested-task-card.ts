@@ -7,6 +7,7 @@ import {
   withEventFormStart,
   type EventFormDraft,
 } from "@repo/chat-core/event-form";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import { suggestTaskDue } from "@repo/formatting";
 import {
   AI_SUGGESTION_COPY,
@@ -812,6 +813,7 @@ export function useSuggestedTaskCard(
  * the suggestion, the side and the picks). In memory only.
  */
 const KEPT = new Map<string, Record<string, unknown>>();
+countsAsUnsaved(() => KEPT.size > 0);
 
 /** Forgets every meeting's kept card, as a spec starts. */
 export function forgetKeptSuggestionCards(): void {

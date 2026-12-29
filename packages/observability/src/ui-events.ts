@@ -238,6 +238,14 @@ export const UI_EVENTS = {
    */
   "start-stuck": ["cause", "reloads", "itself", "ms"],
   /**
+   * The web app loaded itself whole again, told by the page that came up
+   * after. `how` is `away` (it took a new version while nobody was using it)
+   * or `press` (a press did it, in front of the member); `updated` is whether
+   * a new version came with it. `ms` is how long it took, from the press or
+   * from the page going, until the app ran; `away_ms` how long they had been away.
+   */
+  "app-reloaded": ["how", "updated", "ms", "away_ms"],
+  /**
    * The phone reached a moment to ask for a store rating (#9409): a message
    * sent, then the chat list left alone. `result` is `asked` (the store was
    * asked to show its prompt, which never says whether it did), `failed`, what

@@ -630,6 +630,17 @@ describe("useMessageThread over a reply that made its cache (#7421)", () => {
 });
 
 describe("useMessageThread clears the thread card's new count (#4297)", () => {
+  it("is not marked read until somebody has seen it", async () => {
+    const { rerender, result } = renderHook(
+      ({ seen }) => useMessageThread("c1", "root", "me", SUPABASE, seen),
+      { wrapper, initialProps: { seen: false } },
+    );
+    await waitFor(() => expect(result.current.isReadingReplies).toBe(false));
+    expect(mocks.markThreadRead).not.toHaveBeenCalled();
+    rerender({ seen: true });
+    await waitFor(() => expect(mocks.markThreadRead).toHaveBeenCalledTimes(1));
+  });
+
   it("re-reads the followed threads once the thread is marked read", async () => {
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     open();

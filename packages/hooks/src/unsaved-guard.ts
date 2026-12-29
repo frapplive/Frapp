@@ -1,4 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
+
+/** How many guarded forms hold a change nobody saved. */
+let changedForms = 0;
+countsAsUnsaved(() => changedForms > 0);
 
 /**
  * The unsaved-changes guard's state, shared by web and phone: runs `leave`
@@ -17,6 +22,13 @@ export function useLeaveGuard({ changed }: { changed: boolean }): {
 } {
   const [leaving, setLeaving] = useState(false);
   const pending = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!changed) return;
+    changedForms += 1;
+    return () => {
+      changedForms -= 1;
+    };
+  }, [changed]);
 
   const attempt = useCallback(
     (leave: () => void) => {

@@ -28,16 +28,18 @@ export interface KeptShellPart {
   keep: (data: unknown, chapterId: string, viewerId: string | null) => unknown;
 }
 
+export const KEPT_CHAPTER_FIELDS = [
+  "name",
+  "logo_url",
+  "branding",
+  "theme_palette",
+  "enabled_modules",
+  "kind",
+  "recruitment_model",
+] as const;
+
 function keptChapter(data: unknown): unknown {
-  const row = pickFields(data, [
-    "name",
-    "logo_url",
-    "branding",
-    "theme_palette",
-    "enabled_modules",
-    "kind",
-    "recruitment_model",
-  ]);
+  const row = pickFields(data, KEPT_CHAPTER_FIELDS);
   return typeof row?.name === "string" ? row : undefined;
 }
 

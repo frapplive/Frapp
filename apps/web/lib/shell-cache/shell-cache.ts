@@ -29,9 +29,10 @@
  * effect after hydration; and a clear is a loop over keys that can't be
  * blocked by a second tab.
  */
-import { keptRowBuild, type KeptMe } from "@repo/hooks/kept-shell";
+import type { KeptMe } from "@repo/hooks/kept-shell";
 import {
   KEPT_ROW_MAX_CHARS,
+  keptRow,
   usableKeptRow,
   type KeptRow,
 } from "@repo/hooks/kept-rows";
@@ -45,16 +46,6 @@ import {
 
 export { SHELL_CACHE_PREFIX, clearShellCache } from "./shell-cache-clear";
 
-/**
- * The build that wrote a row. A row from another build is dropped unread, so
- * a deploy that changes an answer's shape never draws an old one (#6061 step
- * 4): the first visit after a deploy loads live, the next one paints. The
- * release is Vercel's commit SHA (`next.config` derives it); a local build
- * has none and keeps its own rows. The sections' heights are the exception
- * (`keptRowBuild`).
- */
-const SHELL_CACHE_BUILD = process.env.NEXT_PUBLIC_SENTRY_RELEASE || "local";
-
 /** The part name the identity row is stored under (never `["user","me"]`). */
 export const IDENTITY_PART = "me";
 
@@ -65,7 +56,7 @@ export interface ShellScope {
 }
 
 /**
- * One stored answer. How old, how big and from which build a row may be are
+ * One stored answer. How old, how big and of which shape a row may be are
  * the rules both kept-answer caches share (`@repo/hooks` kept-rows).
  */
 type StoredRow = KeptRow;
@@ -91,11 +82,7 @@ export function writeShellRow(
   const store = shellStorage();
   if (!store || data === undefined || shellCacheClosed()) return;
   try {
-    const value = JSON.stringify({
-      at,
-      build: SHELL_CACHE_BUILD,
-      data,
-    } satisfies StoredRow);
+    const value = JSON.stringify(keptRow(data, at));
     if (value.length > KEPT_ROW_MAX_CHARS) {
       store.removeItem(rowKey(scope, part));
       return;
@@ -129,7 +116,7 @@ export function readShellRows(
     const part = key.slice(mine.length);
     try {
       const row = JSON.parse(store.getItem(key) ?? "null") as unknown;
-      if (!usableKeptRow(row, keptRowBuild(part, SHELL_CACHE_BUILD), now)) {
+      if (!usableKeptRow(row, now)) {
         removeShellKey(store, key);
         continue;
       }

@@ -7,6 +7,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { codeOf, throwUnlessOk } from "@repo/api-sdk";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import type { AskConversationRead } from "./use-ask-history";
 import { askHistoryKeys } from "./use-ask-history";
 import {
@@ -652,6 +653,10 @@ export interface AskContext {
   chapterId: string | null;
 }
 
+/** Questions being answered: the server stops one when its page goes. */
+const answering = new Set<AbortController>();
+countsAsUnsaved(() => answering.size > 0);
+
 /**
  * Asks in one thread. Adds a turn, or with `drop` asks that one again in its
  * place, and resolves when it is over, however it ended; it never rejects.
@@ -670,6 +675,7 @@ export async function askInThread(
   if (!trimmed) return;
   const abort = thread.begin();
   if (!abort) return;
+  answering.add(abort);
   const { exchanges, conversationId } = thread.read();
   const id = `turn-${(nextExchange += 1)}`;
   // A turn asked again (Try again, Think harder) is answered where it
@@ -933,6 +939,7 @@ export async function askInThread(
       update((current) => askTurnFailed(current, ASK_COPY.failed));
     }
   } finally {
+    answering.delete(abort);
     thread.end(abort);
   }
 }

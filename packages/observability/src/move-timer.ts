@@ -70,6 +70,8 @@ export interface MoveRecord {
    * arrival ({@link MoveTimer.swiping}) and `responseMs` is 0.
    */
   swiped: boolean;
+  /** The press loaded the whole app again ({@link MoveTimer.resume}; web). */
+  reloaded: boolean;
 }
 
 /** What the timer needs from its app. */
@@ -105,6 +107,11 @@ export interface MoveTimer {
    * swipe itself is nobody waiting.
    */
   swiping: (away: boolean) => void;
+  /**
+   * The press was made `waitedMs` ago, on the page before this one: it loaded
+   * the whole app again, and is still waiting.
+   */
+  resume: (waitedMs: number, from: string | null) => void;
   /** The first frame that answered the press (only the first counts). */
   responded: () => void;
   /**
@@ -186,6 +193,8 @@ export interface OpenMove {
   kept: boolean;
   /** A swipe back brought its screen, and `pressedAt` is when that arrived. */
   swiped: boolean;
+  /** It was pressed on the page before this one. */
+  reloaded: boolean;
 }
 
 export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
@@ -220,6 +229,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       fileFailed: 0,
       kept: false,
       swiped,
+      reloaded: false,
     };
   };
 
@@ -237,6 +247,11 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
     },
     swiping(away) {
       swipedAway = away;
+    },
+    resume(waitedMs, from) {
+      start(options.now() - waitedMs);
+      // Kept from the start: the wait is real, however long the load took.
+      if (move) Object.assign(move, { from, kept: true, reloaded: true });
     },
     responded() {
       const open = live();
@@ -320,6 +335,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
         pageRequests,
         apiReads: open.apiReads,
         swiped: open.swiped,
+        reloaded: open.reloaded,
       });
     },
     readdressed(from, to) {
@@ -346,6 +362,7 @@ export function moveSpanAttributes(
     "move.page_requests": move.pageRequests,
     "move.api_reads": move.apiReads,
     "move.swiped": move.swiped,
+    "move.reloaded": move.reloaded,
   };
 }
 

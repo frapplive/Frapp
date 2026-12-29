@@ -1,8 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { KEPT_HOME_PART, useKeptShell } from "@repo/hooks/kept-shell";
-import { KEPT_ROW_MAX_AGE_MS, KEPT_ROW_MAX_CHARS } from "@repo/hooks/kept-rows";
+import { useKeptShell } from "@repo/hooks/kept-shell";
+import {
+  KEPT_ROW_MAX_AGE_MS,
+  KEPT_ROW_MAX_CHARS,
+  KEPT_ROW_SHAPE,
+} from "@repo/hooks/kept-rows";
 import {
   SHELL_CACHE_ROOT,
   closeShellCache,
@@ -69,25 +73,23 @@ describe("shell cache rows", () => {
     expect(ownKeys()).toEqual([]);
   });
 
-  it("drops a row another build wrote, unread", () => {
+  it("draws a row an earlier version of the app wrote, so the first open after an update isn't empty", () => {
     localStorage.setItem(
       `${SHELL_CACHE_PREFIX}auth-a|chapter-1|events`,
-      JSON.stringify({ at: Date.now(), build: "an-older-deploy", data: [] }),
+      JSON.stringify({ at: Date.now(), shape: KEPT_ROW_SHAPE, data: [] }),
     );
-    expect(readShellRows(A).size).toBe(0);
-    expect(ownKeys()).toEqual([]);
+    expect(readShellRows(A).get("events")?.data).toEqual([]);
   });
 
-  it("keeps the heights over the channel list across builds, so a deploy doesn't move it", () => {
-    localStorage.setItem(
-      `${SHELL_CACHE_PREFIX}auth-a|chapter-1|${KEPT_HOME_PART}`,
-      JSON.stringify({
-        at: Date.now(),
-        build: "an-older-deploy",
-        data: { now: 87 },
-      }),
-    );
-    expect(readShellRows(A).get(KEPT_HOME_PART)?.data).toEqual({ now: 87 });
+  it("drops a row of another shape, or from before rows said theirs", () => {
+    for (const written of [{ shape: KEPT_ROW_SHAPE - 1 }, { build: "a1b2" }]) {
+      localStorage.setItem(
+        `${SHELL_CACHE_PREFIX}auth-a|chapter-1|events`,
+        JSON.stringify({ at: Date.now(), ...written, data: [] }),
+      );
+      expect(readShellRows(A).size).toBe(0);
+      expect(ownKeys()).toEqual([]);
+    }
   });
 
   it("clears and prunes another version's rows too", () => {
