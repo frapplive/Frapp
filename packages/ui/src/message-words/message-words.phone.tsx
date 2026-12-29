@@ -206,6 +206,7 @@ export function MessageMarks({
   return under ? (
     <View
       {...ui("marks", { side: own ? "own" : undefined })}
+      collapsable={false}
       accessibilityElementsHidden={hidden}
       importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
     >

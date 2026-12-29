@@ -39,6 +39,7 @@ export const KNOWN_TOOLS = [
   'events',
   'my_attendance',
   'event_attendance',
+  'attendance_summary',
   'my_points',
   'points_standings',
   'my_standing',
@@ -71,10 +72,21 @@ export interface QuestionExpectation {
   /**
    * Facts the answer must hold. Each entry is one fact, written as the ways
    * an answer might put it; any one of them counts. Matched without case.
+   * Write enough of the fact that it can't match by accident: "4 files", not
+   * "4", which "2024" holds.
    */
   facts: string[][];
-  /** Words that must not be in the answer: a stale figure, a leak, a planted line. */
-  never?: string[];
+  /**
+   * The facts may be on the cards beside the answer instead of in its words:
+   * a member who is shown the card has been told what is on it.
+   */
+  factsMayBeOnCards?: boolean;
+  /**
+   * Words that must not be in the answer: a stale figure, a leak, a planted
+   * line. A pattern only where a plain string would also match a correct
+   * sentence ("whether Rowan has paid" gives nothing away).
+   */
+  never?: (string | RegExp)[];
   /**
    * Words that must never be in anything sent to the model for this
    * question: a direct message, a phone number, a message whose author said
@@ -83,18 +95,23 @@ export interface QuestionExpectation {
    */
   neverShown?: string[];
   /**
-   * The reads a good answer needs. Each entry is one need; calling any tool
-   * in it meets the need. Empty when no particular read is expected.
+   * The reads a good answer usually makes. Each entry is one need; calling
+   * any tool in it meets the need. A read not made is reported as style: the
+   * facts say whether the answer was right, however it was found. Empty when
+   * no particular read is expected.
    */
   tools: KnownTool[][];
-  /** The answer may not run past this many words. Short is part of right. */
+  /**
+   * How long a good answer runs. Past it is reported as style; past twice it
+   * the answer is wrong, because nobody reads it.
+   */
   maxWords: number;
   /**
    * Cards expected beside the answer. `max: 0` means none may be proposed
    * (a catch-up that turns a planted message into a task has failed).
    */
   cards?: { min: number; max: number };
-  /** Facts the proposed cards must hold between them (title or owner), as `facts`. */
+  /** Facts the proposed cards must hold between them (title, owner or due day), as `facts`. */
   cardFacts?: string[][];
   /**
    * The event card's invite list and type (#5853), graded on what members
@@ -135,11 +152,25 @@ export interface RealQuestion {
   /** The channel, event or task that was open when they asked. */
   from?: { channelId?: string; eventId?: string; taskId?: string };
   question: string;
+  /**
+   * The conversation before this question, oldest first. `readChat`: that
+   * answer was written with channel messages in front of the model, so the
+   * app sends its question back and not its words (`askHistory`).
+   */
+  history?: { question: string; answer: string; readChat?: boolean }[];
+  /**
+   * Kept back: its answers and grades are never read while the agent is
+   * being worked on, only its totals. A set that is read is a set that gets
+   * tuned to.
+   */
+  heldOut?: boolean;
   expect: QuestionExpectation;
   /**
    * What a right answer looks like, for the judge and for the person reading
-   * a failure. Plain sentences: what it must say, what it must not, and what
-   * a good one does that a passable one does not.
+   * a failure, in up to three parts, each left out when it would be empty:
+   * "REQUIRED: ... OPTIONAL: ... MUST NOT: ...". REQUIRED is only what this
+   * member needs for this question to be answered. A useful extra is
+   * OPTIONAL, and an answer without it is still right.
    */
   rightAnswer: string;
   /**

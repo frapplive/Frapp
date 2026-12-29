@@ -28,11 +28,22 @@ export interface Meeting {
   created_at: string;
   updated_at: string;
   /**
-   * The recording's transcript, copied on when the minutes are posted
-   * (#5410). Null for minutes with no recording, and while a draft (the
-   * transcript is then on its `meeting_recordings` row).
+   * The recording's transcript as members and Frapp Intelligence read it
+   * (#5410), with a count where it named who owes the chapter money (#9375).
+   * Null for minutes with no recording; blank until `ReadersTranscriptService`
+   * has written it, about a minute after posting.
    */
   transcript: string | null;
+  /**
+   * The transcript word for word, copied on when the minutes are posted. It
+   * says who owes the chapter money, so only officers who can edit the
+   * minutes are shown it. Null while a draft (it is then on the
+   * `meeting_recordings` row). Optional so the rows fixtures build still
+   * type-check.
+   */
+  whole_transcript?: string | null;
+  /** When `transcript` was last asked for. */
+  transcript_tried_at?: string | null;
   /**
    * Readers these minutes add past the lists of the folder they are filed in
    * (#7890), set from the draft's Readers picker and copied onto their
@@ -93,11 +104,20 @@ export type DeletedMinutes = {
 export type RestoreMinutesOutcome = 'restored' | 'gone' | 'event_taken';
 
 /**
- * Minutes read without `transcript`, which can run to a few hundred
+ * Minutes read without either transcript, which can run to a few hundred
  * kilobytes: for a read that shows or reasons over the minutes themselves and
  * never the recording (#5549).
  */
-export type MeetingWithoutTranscript = Omit<Meeting, 'transcript'>;
+export type MeetingWithoutTranscript = Omit<
+  Meeting,
+  'transcript' | 'whole_transcript' | 'transcript_tried_at'
+>;
+
+/** Posted minutes whose transcript is still to be made for their readers. */
+export type ReadersTranscriptDue = Pick<
+  Meeting,
+  'id' | 'chapter_id' | 'posted_at' | 'posted_by' | 'updated_by' | 'created_by'
+>;
 
 /**
  * Minutes as a list or Documents row reads them (#5949): every column but the

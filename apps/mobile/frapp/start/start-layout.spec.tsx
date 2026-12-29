@@ -159,6 +159,9 @@ describe("the frame of the screens before the app", () => {
     expect(covers().length).toBeGreaterThan(0);
     expect(hidden().length).toBeGreaterThan(0);
     expect(route.mounts).toBe(1);
+    // Or Android moves what is under the cover to another native parent as the
+    // screens are taken down, and closes the app (#7504).
+    for (const { props } of hidden()) expect(props.collapsable).toBe(false);
   });
 
   it("tells a start that meets sign-in as sign-in, once its cover has gone", async () => {

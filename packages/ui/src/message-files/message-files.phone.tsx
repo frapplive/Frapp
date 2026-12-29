@@ -38,6 +38,7 @@ export function MessageFiles({
   return (
     <View
       {...ui("all", allPicks(sending))}
+      collapsable={false}
       accessibilityElementsHidden={waiting}
       importantForAccessibility={waiting ? "no-hide-descendants" : "auto"}
     >

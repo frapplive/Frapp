@@ -64,3 +64,9 @@ export const WELCOME_PATH = "/welcome";
 /** The founder's path (Cutover 4.4, #6562): one spelling, the phone's too. */
 export { FOUND_PATH } from "@repo/hooks/founding";
 export const SIGN_IN_PATH = "/sign-in";
+/**
+ * Where an AI app sends a member to say yes (#8039). Supabase Auth's OAuth
+ * server is set to it (`authorization_url_path` in `supabase/config.toml`, and
+ * the project's dashboard), so it never moves.
+ */
+export const CONNECT_PATH = "/connect";

@@ -210,6 +210,17 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 ## AI question events
 - An AI event never carries a question, an answer, a source's name, or a tool's arguments or result. This holds for every new one.
 
+## Connected AI app events
+
+Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None carries a question, an answer or a tool's arguments. `client` is `claude`, `chatgpt`, or `unknown` for an app Frapp doesn't connect. Which connection asked is in the API's log line, beside the member and the chapter, because a property holds only values from a fixed list.
+
+| Event                    | Recorded when                                                                                                                                   | Properties                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `ai-app-connect-opened`  | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                                       | `client`, `status`                   |
+| `ai-app-connected`       | A member connects an app to a chapter                                                                                                           | `client`                             |
+| `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                            | `client`                             |
+| `ai-app-tool-called`     | A connected app asks something. `ok` is false when it got no answer, whichever side was wrong                                                                   | `client`, `tool`, `ok`, `latency_ms` |
+
 ## Away summary telemetry
 
 - "While you were away" never tells the member why it shows last messages instead of a summary ([`ai.md` § Catch me up](ai.md#catch-me-up)), so `away-summary-settled` is the only place the reason shows. Watch `failed` and `not_found` against `summarized`.

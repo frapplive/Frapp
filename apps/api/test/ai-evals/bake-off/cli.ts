@@ -14,8 +14,14 @@
  *
  * `ask.real` asks every real question of each model at each effort and
  * reports quality, model calls, time and cost per question. `--agent` picks
- * what is asked (`loop`, the only agent), `--only id,id` a few questions, and
- * `--json <file>` writes the whole run for a result page.
+ * what is asked (`loop`, the only agent), `--only id,id` a few questions,
+ * `--set held-out|all` the questions kept back (`tuning` leaves them out),
+ * `--more` asks with the app's "Think harder", `--max-output-tokens` lifts
+ * the ceiling of each call, `--cap <dollars>` stops asking once that much is
+ * spent, `--keep <file>` saves each answer as it comes and carries on from
+ * the ones already there, and `--json <file>` writes the whole run for a
+ * result page. Neither file says anything of a held-out question but whether
+ * it was right.
  * `judge.agreement` scores a judge against the hand-graded sample.
  * `ask.invites` asks the event requests whose card must invite the right
  * roles and tiers (#5853, `real-questions/invite-questions.ts`) of the loop.
@@ -40,15 +46,17 @@ import {
 } from '../real-questions/judge';
 import { HAND_GRADED_SAMPLE } from '../real-questions/judge-sample';
 import { INVITE_QUESTIONS } from '../real-questions/invite-questions';
+import { openKeptFile } from '../real-questions/kept-answers';
 import {
   formatRealRun,
   runRealQuestions,
   type ArmEffort,
+  type RealRunOptions,
 } from '../real-questions/run';
 import { candidateRegistry } from './candidate-registry';
 import {
   BAKE_OFF_CANDIDATES,
-  costUsd,
+  billedUsd,
   findCandidate,
   priceOn,
 } from './candidates';
@@ -71,6 +79,11 @@ async function main(): Promise<void> {
       agent: { type: 'string' },
       judge: { type: 'string' },
       only: { type: 'string' },
+      set: { type: 'string' },
+      more: { type: 'boolean' },
+      'max-output-tokens': { type: 'string' },
+      cap: { type: 'string' },
+      keep: { type: 'string' },
       json: { type: 'string' },
     },
   });
@@ -97,11 +110,22 @@ async function main(): Promise<void> {
     emit(
       formatAgreement(
         agreement,
-        costUsd(priceOn(candidate, values.date ?? today), agreement.usage),
+        billedUsd(priceOn(candidate, values.date ?? today), agreement.usage),
       ),
     );
     return;
   }
+
+  const capUsd = values.cap === undefined ? undefined : Number(values.cap);
+  if (capUsd !== undefined && !(capUsd > 0)) {
+    throw new Error('--cap takes a number of dollars, more than 0');
+  }
+  const keptFile = values.keep ? openKeptFile(values.keep) : null;
+  /** What `ask.real` and `ask.invites` both take. */
+  const spending: Pick<RealRunOptions, 'capUsd' | 'kept' | 'onAnswer'> = {
+    capUsd,
+    ...(keptFile ? { kept: keptFile.answers, onAnswer: keptFile.keep } : {}),
+  };
 
   if (values.task === 'ask.invites' && values.models) {
     // The event cards' invite lists (#5853), always on the loop: only the
@@ -113,6 +137,7 @@ async function main(): Promise<void> {
       questions: INVITE_QUESTIONS,
       only: list(values.only),
       date: values.date,
+      ...spending,
     });
     emit(formatRealRun(run));
     if (values.json)
@@ -133,14 +158,26 @@ async function main(): Promise<void> {
         );
       }
     }
+    const set = values.set ?? 'tuning';
+    if (!['tuning', 'held-out', 'all'].includes(set)) {
+      throw new Error(`--set takes tuning, held-out or all, not "${set}"`);
+    }
+    const ceiling = values['max-output-tokens'];
+    if (ceiling !== undefined && !/^[1-9]\d*$/.test(ceiling)) {
+      throw new Error('--max-output-tokens takes a whole number, 1 or more');
+    }
     const run = await runRealQuestions({
       models: list(values.models) ?? [],
       efforts: efforts as ArmEffort[],
+      set: set as RealRunOptions['set'],
+      more: values.more,
+      ...(ceiling === undefined ? {} : { maxOutputTokens: Number(ceiling) }),
       runs,
       agent: values.agent,
       judge: values.judge,
       only: list(values.only),
       date: values.date,
+      ...spending,
     });
     emit(formatRealRun(run));
     if (values.json)
@@ -152,7 +189,7 @@ async function main(): Promise<void> {
     process.stderr.write(
       [
         'Usage: npm run ai:bake-off -w apps/api -- --task <task> --models <id,id> [--out <file>] [--date YYYY-MM-DD]',
-        `Tasks: ${BAKE_OFF_TASKS.map((t) => t.name).join(', ')}, ask.real (${REAL_QUESTIONS.length} real questions; also --efforts --runs --agent --judge --only --json), ask.invites (${INVITE_QUESTIONS.length} event invite lists; also --runs --only --json), judge.agreement (--judge)`,
+        `Tasks: ${BAKE_OFF_TASKS.map((t) => t.name).join(', ')}, ask.real (${REAL_QUESTIONS.length} real questions; also --efforts --runs --agent --judge --set --only --more --max-output-tokens --cap --keep --json), ask.invites (${INVITE_QUESTIONS.length} event invite lists; also --runs --only --cap --keep --json), judge.agreement (--judge)`,
         `Models: ${BAKE_OFF_CANDIDATES.map((c) => c.id).join(', ')}`,
         '',
       ].join('\n'),

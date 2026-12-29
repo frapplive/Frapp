@@ -101,6 +101,8 @@ export function minutesSections(content: MeetingContent): CorpusSection[] {
  * The recording's transcript, kept with posted minutes (#5410), so Ask can
  * answer from what was said and not only from what the minutes kept (Paul,
  * 2026-11-17: "we should be able to query that transcript with the AI").
+ * It is the readers' copy, whoever asks: an answer never says who owes the
+ * chapter money (#9375). The minutes are indexed again once it is written.
  * Speakers are numbered as the transcript numbers them.
  */
 function transcriptSection(

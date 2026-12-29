@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { MeetingDraftService } from '../../application/services/meeting-draft.service';
 import { MeetingDraftRetentionService } from '../../application/workers/meeting-draft-retention.service';
+import { ReadersTranscriptService } from '../../application/services/readers-transcript.service';
+import { ReadersTranscriptSweepService } from '../../application/workers/readers-transcript-sweep.service';
 import { MeetingDraftController } from '../../interface/controllers/meeting-draft.controller';
 import { MeetingNotesController } from '../../interface/controllers/meeting-notes.controller';
 import { MeetingNotesService } from '../../application/services/meeting-notes.service';
@@ -28,6 +30,8 @@ import { SupabaseAttendanceRepository } from '../../infrastructure/supabase/repo
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { MEETING_DRAFT_REPOSITORY } from '#domain/repositories/meeting-draft.repository.interface';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
+import { MEETING_REPOSITORY } from '#domain/repositories/meeting.repository.interface';
+import { SupabaseMeetingRepository } from '../../infrastructure/supabase/repositories/supabase-meeting.repository';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { RbacModule } from '../rbac/rbac.module';
 import { AiModule } from '../ai/ai.module';
@@ -77,6 +81,9 @@ import { SupabaseMeetingNextAgendaItemRepository } from '../../infrastructure/su
     MeetingDraftContextService,
     AgendaSuggestionService,
     MeetingDraftRetentionService,
+    // What members see of a recording's transcript, once minutes post (#9375).
+    ReadersTranscriptService,
+    ReadersTranscriptSweepService,
     AiEnabledGuard,
     {
       provide: MEETING_DRAFT_REPOSITORY,
@@ -118,6 +125,7 @@ import { SupabaseMeetingNextAgendaItemRepository } from '../../infrastructure/su
       provide: MEETING_NEXT_AGENDA_ITEM_REPOSITORY,
       useClass: SupabaseMeetingNextAgendaItemRepository,
     },
+    { provide: MEETING_REPOSITORY, useClass: SupabaseMeetingRepository },
     { provide: ROLE_TIER_REPOSITORY, useClass: SupabaseRoleTierRepository },
     { provide: EVENT_TYPE_REPOSITORY, useClass: SupabaseEventTypeRepository },
     { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },

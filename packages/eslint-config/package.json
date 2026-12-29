@@ -8,6 +8,7 @@
     "./isomorphic": "./isomorphic.js",
     "./next-js": "./next.js",
     "./phone-inset": "./phone-inset.js",
+    "./phone-own-view": "./phone-own-view.js",
     "./phone-runtime": "./phone-runtime.js",
     "./react-internal": "./react-internal.js",
     "./ui-rules": "./ui-rules.js"

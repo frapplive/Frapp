@@ -156,7 +156,8 @@ export class ReadMinutesTool implements AgentReadTool<Args> {
       });
     }
     // The transcript goes last: it is the longest, so a cut takes it first,
-    // and search_records still finds passages from it (#5410).
+    // and search_records still finds passages from it (#5410). As readers see
+    // it, whoever asks (#9375).
     if (meeting.transcript?.trim()) {
       sources.push({
         id: `meeting:${meeting.id}:transcript`,
