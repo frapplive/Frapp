@@ -7,14 +7,13 @@ import {
   RESOURCE_MENU_LABELS,
   placeFromAddress,
   resourcePlaceOf,
-  selectDownloadUrl,
-  useDocument,
   useResourceFile,
   type ResourceDocumentRow,
   type ResourcesData,
   type ResourcesIndex,
 } from "@repo/hooks";
 import { driveLink, isDriveCopy } from "@repo/hooks/document-library";
+import { useFileLink } from "@repo/hooks/file-link";
 import { useLinkRecord, type FileFrom } from "@repo/hooks/file-opened";
 import {
   CONTROL_WORDS,
@@ -45,7 +44,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { FileFacts } from "./file-facts";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
-import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
+import { previewLabel } from "@repo/hooks/preview-kind";
 import { Symbol } from "@repo/ui/web/symbol";
 import { BACKWORK_VIEW } from "./backwork/backwork-paths";
 import type { useResourceMenu } from "./resource-menu";
@@ -80,10 +79,10 @@ function placeLabelAt(
  * (`file-view.tsx`).
  *
  * PDFs and photos are drawn in the browser from their bytes, never loaded
- * as a page (`chapter-docs.md` § Two links). A file that can't be previewed
- * (a Sheet, a Word file) says so, with Open in Google Drive as its main
- * button on a Drive copy and Download beside it. A meeting's minutes are no
- * file: their address opens the meeting.
+ * as a page (`chapter-docs.md` § Two links), and a Word, Excel or PowerPoint
+ * file as its PDF copy is. A file that can't be previewed says so, with Open
+ * in Google Drive as its main button on a Drive copy and Download beside it. A
+ * meeting's minutes are no file: their address opens the meeting.
  */
 export function ResourceFile({
   id,
@@ -302,12 +301,11 @@ function FilePreview({
   doc: ResourceDocumentRow;
   onDownload: () => void;
 }) {
-  const kind = previewKind(doc);
-  // `GET /v1/documents/{id}` refetches on focus once stale, minting a new
-  // link; a photo or a PDF already open keeps what it has, and reads the
-  // newer link only if its own failed.
-  const query = useDocument(doc.id, { enabled: kind !== "none" });
-  const url = selectDownloadUrl(query.data);
+  // The link is read again on focus once stale, minting a new one; a photo or
+  // a PDF already open keeps what it has, and reads the newer link only if its
+  // own failed.
+  const link = useFileLink(doc);
+  const { as: kind, url, refetch, freshUrl } = link;
   // Bumped once a retry's refetch has landed, so the remounted file reads
   // the fresh link rather than the one that failed.
   const [attempt, setAttempt] = useState(0);
@@ -317,22 +315,41 @@ function FilePreview({
   useEffect(() => {
     if (kind === "pdf") void loadPdfJs().catch(() => undefined);
   }, [kind]);
-  const { refetch } = query;
   const retry = () => {
     void refetch().then(restart);
   };
-  const freshUrl = async () =>
-    selectDownloadUrl((await refetch()).data) ?? null;
 
   const from = useFileFrom(doc.id);
-  const type = kind === "pdf" ? "pdf" : fileExtension(doc.storage_path ?? "");
-  useLinkRecord(
-    url || kind === "none" ? "here" : query.isError ? "failed" : "coming",
-    { from, type },
-  );
+  const type =
+    kind === "pdf" && !link.copied
+      ? "pdf"
+      : fileExtension(doc.storage_path ?? "");
+  const asked = useLinkRecord(link.stands, { from, type });
 
+  const drive = driveLink(doc);
+  const own = (
+    <div className="fr:mt-3 fr:flex fr:flex-wrap fr:items-center fr:justify-center fr:gap-2">
+      {drive ? (
+        <>
+          <ButtonLink
+            label={RESOURCE_MENU_LABELS["open-in-drive"]}
+            href={drive}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="main"
+          />
+          <Button label={RESOURCE_MENU_LABELS.download} onClick={onDownload} />
+        </>
+      ) : (
+        <Button
+          label={RESOURCE_MENU_LABELS.download}
+          variant="main"
+          onClick={onDownload}
+        />
+      )}
+    </div>
+  );
   if (kind === "none") {
-    const drive = driveLink(doc);
     return (
       <div className="fr:flex fr:flex-1 fr:flex-col fr:items-center fr:justify-center fr:gap-1.5 fr:px-pane-pad fr:pb-16 fr:text-center">
         {drive ? (
@@ -350,45 +367,25 @@ function FilePreview({
             {RESOURCES_WORDS.downloadToOpen}
           </p>
         )}
-        <div className="fr:mt-3 fr:flex fr:flex-wrap fr:items-center fr:justify-center fr:gap-2">
-          {drive ? (
-            <>
-              <ButtonLink
-                label={RESOURCE_MENU_LABELS["open-in-drive"]}
-                href={drive}
-                target="_blank"
-                rel="noopener noreferrer"
-                variant="main"
-              />
-              <Button
-                label={RESOURCE_MENU_LABELS.download}
-                onClick={onDownload}
-              />
-            </>
-          ) : (
-            <Button
-              label={RESOURCE_MENU_LABELS.download}
-              variant="main"
-              onClick={onDownload}
-            />
-          )}
-        </div>
+        {own}
       </div>
     );
   }
-  if (query.isError && !url) {
+  if (link.failed) {
     return (
       <div className="fr:px-pane-pad fr:pt-4">
         <ErrorCard
           title={RESOURCES_WORDS.cantShowFile}
-          error={query.error}
-          retrying={query.isFetching}
+          error={link.error}
+          retrying={link.isFetching}
           onRetry={retry}
         />
+        {/* Only its copy failed: the file itself is still to be had. */}
+        {link.copied ? own : null}
       </div>
     );
   }
-  if (!url) return <FileSkeleton />;
+  if (!url) return <FileSkeleton type={type} />;
   if (kind === "image") {
     // Keyed by attempt, so a Try again (or a newer link after a failure)
     // starts over rather than keeping the last link's failure.
@@ -415,6 +412,8 @@ function FilePreview({
       onRetry={retry}
       freshUrl={freshUrl}
       from={from}
+      type={type}
+      since={link.copied ? asked : undefined}
     />
   );
 }

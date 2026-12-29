@@ -7,6 +7,7 @@ import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { FindLine, FindRow, FindWords } from "@repo/ui/web/find-card";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Menu } from "@repo/ui/web/menu";
 import { dismissToast, toast } from "@repo/ui/web/toast";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -42,28 +43,29 @@ function Connecting() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const connect = useConnect(params.get(REQUEST_PARAM));
+  const here = `${pathname}?${params}`;
+  const connect = useConnect(params.get(REQUEST_PARAM), here);
   const { step, app, signedOut, failure } = connect;
   useFailureToast(failure, {
-    track: "connect-app: answer failed",
+    track: failure?.track ?? "connect-app: answer failed",
     retry: () => failure?.again(),
   });
 
   // `proxy.ts` signs a visit in before it gets here: this is a session that
   // ended since.
-  const here = `${pathname}?${params}`;
   useEffect(() => {
     if (signedOut) router.replace(signInPath(here));
   }, [signedOut, here, router]);
 
   const title = {
     opening: START_WORDS.connect,
-    answered: START_WORDS.connect,
     unread: connect.unread?.title ?? "",
     over: START_WORDS.connectOver,
     unknown: START_WORDS.connectUnknown,
     refused: START_WORDS.connectRefused(app?.name ?? ""),
     ask: START_WORDS.connectTitle(app?.name ?? ""),
+    done: START_WORDS.connected(app?.name ?? ""),
+    declined: START_WORDS.closeTabTitle,
   }[step];
   return (
     <AwayProvider value={connect.away}>
@@ -109,12 +111,11 @@ function Progress({ connect: { app, connecting } }: { connect: Connect }) {
 }
 
 function Words({ title, connect }: { title: string; connect: Connect }) {
-  const { step, app, chapter, unread, decline, wordsGone } = connect;
+  const { step, app, chapter, unread, decline, wordsGone, email } = connect;
   const { beside } = useAround();
   if (wordsGone && !beside) return null;
   switch (step) {
     case "opening":
-    case "answered":
       return null;
     case "unread":
       return unread ? <Failed {...unread} /> : null;
@@ -135,16 +136,45 @@ function Words({ title, connect }: { title: string; connect: Connect }) {
           />
         </>
       );
-    case "refused":
+    case "done":
       return (
+        <Says
+          title={title}
+          line={connect.tabStays ? START_WORDS.closeTab : null}
+          stays
+        />
+      );
+    case "declined":
+      return <Says title={title} stays />;
+    case "refused":
+      // No account can connect an app Frapp doesn't offer yet.
+      return app?.offered === false ? (
         <>
           <Says title={title} />
-          {chapter ? <Chapter connect={connect} fixed /> : null}
           <Button
-            label={START_WORDS.backTo(app?.name ?? "")}
+            label={START_WORDS.backTo(app.name)}
             track="connect-app: back to the app"
             variant="main"
             wide
+            onClick={decline}
+          />
+        </>
+      ) : (
+        <>
+          <Says
+            title={title}
+            line={email ? START_WORDS.signedInAs(email) : null}
+          />
+          {chapter ? <Chapter connect={connect} fixed /> : null}
+          <Button
+            label={START_WORDS.switchAccount}
+            variant="main"
+            wide
+            onClick={connect.switchAccount}
+          />
+          <Later
+            label={START_WORDS.backTo(app?.name ?? "")}
+            track="connect-app: back to the app"
             onClick={decline}
           />
         </>
@@ -154,6 +184,7 @@ function Words({ title, connect }: { title: string; connect: Connect }) {
         <>
           <Says title={title} />
           <Chapter connect={connect} />
+          <Account connect={connect} />
           <Reads />
           <Button
             label={START_WORDS.connect}
@@ -179,6 +210,23 @@ function Words({ title, connect }: { title: string; connect: Connect }) {
         </>
       ) : null;
   }
+}
+
+/** Whose account it is, and the way to another. */
+function Account({ connect: { email, switchAccount } }: { connect: Connect }) {
+  if (!email) return null;
+  return (
+    <p className="fr:m-0 fr:flex fr:flex-wrap fr:gap-x-2 fr:px-1 fr:text-meta fr:text-text-muted">
+      <span className="fr:wrap-anywhere">{email}</span>
+      <LinkButton
+        tone="words"
+        underlined
+        size="meta"
+        label={START_WORDS.switchAccount}
+        onClick={switchAccount}
+      />
+    </p>
+  );
 }
 
 /** The chapter it is for. In several, a press changes it, and the house. */

@@ -111,7 +111,7 @@ const FILE_KIND_WORDS: Record<FileKind, readonly string[]> = {
   other: [],
 };
 
-/** The name a type goes by in the viewer ("Excel spreadsheets can't be previewed yet"). */
+/** The name a type goes by in the viewer ("Excel spreadsheets can't be previewed"). */
 const TYPE_LABEL: Readonly<Record<string, string>> = Object.assign(
   Object.create(null),
   {
@@ -135,7 +135,7 @@ const TYPE_LABEL: Readonly<Record<string, string>> = Object.assign(
     "text/plain": "Text file",
     "text/csv": "CSV file",
     // "Photo" is for what the viewer draws; these it offers as a download, and
-    // the card names them ("HEIC photos can't be previewed yet").
+    // the card names them ("HEIC photos can't be previewed").
     "image/heic": "HEIC photo",
     "image/heif": "HEIF photo",
     "image/tiff": "TIFF image",

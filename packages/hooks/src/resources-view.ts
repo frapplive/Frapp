@@ -146,8 +146,8 @@ export const RESOURCES_WORDS = {
     "This file is too large to preview here. Save or share it to open it.",
   cantPreview: (label: string) =>
     label === "File"
-      ? "This file can't be previewed yet"
-      : `${label}s can't be previewed yet`,
+      ? "This file can't be previewed"
+      : `${label}s can't be previewed`,
   downloadToOpen: "Download it to open it on your device",
   /** The floating control over the file. */
   fileControls: "Page and zoom",

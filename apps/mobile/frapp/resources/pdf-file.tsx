@@ -60,6 +60,8 @@ export function PdfFile({
   onPage,
   onRetry,
   from,
+  type = "pdf",
+  since,
   freshUrl,
 }: {
   docId: string;
@@ -69,6 +71,10 @@ export function PdfFile({
   onRetry: () => void;
   /** Where it was opened, for the record of how that went (`file-opened`). */
   from: FileFrom;
+  /** What the member opened, by its extension, when this is an Office file's copy. */
+  type?: string;
+  /** When it was asked for, where its copy had to be waited for (`useLinkRecord`). */
+  since?: () => number | undefined;
   /** A newly signed link, for when `url` stops working. */
   freshUrl: () => Promise<string | null>;
 }) {
@@ -96,7 +102,12 @@ export function PdfFile({
   // one minted on refocus doesn't download the file again.
   useEffect(() => {
     const closing = new AbortController();
-    const record = recordOpening({ way: "viewer", from, type: "pdf" });
+    const record = recordOpening({
+      way: "viewer",
+      from,
+      type,
+      since: since?.(),
+    });
     const pieces = pdfPieces({
       key: docId,
       url,
@@ -117,7 +128,7 @@ export function PdfFile({
       record.left();
       closing.abort();
     };
-  }, [docId, url, from]);
+  }, [docId, url, from, type, since]);
 
   const failure = state.status === "failed" ? state.reason : null;
   useEffect(() => {

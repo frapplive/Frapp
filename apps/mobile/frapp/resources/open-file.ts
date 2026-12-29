@@ -7,15 +7,11 @@ import { eventPath, meetingMinutesPath, minutesPath } from "../shell/places";
 export type FileOpening = "minutes" | "viewer" | "share";
 
 /**
- * A tap on a file in Resources (3C8, #7300): minutes open their meeting; a
- * photo opens in the viewer; a PDF opens there too when this build can draw
- * one and it isn't past `MAX_VIEWER_BYTES`. Everything else, and a PDF on a
- * store build without the WebView, goes to the share sheet as before.
- */
-/**
  * Whether the viewer draws this file: a photo always, a PDF when this build
  * can and its recorded size isn't past the cap. A PDF with no recorded size
- * is drawn, and `pdfPieces` checks the size its first piece gives.
+ * is drawn, and `pdfPieces` checks the size its first piece gives, as it does
+ * for a Word, Excel or PowerPoint file, whose own size says nothing of its
+ * PDF copy's.
  */
 export function viewerDraws(
   doc: {
@@ -27,9 +23,15 @@ export function viewerDraws(
 ): boolean {
   const kind = previewKind(doc);
   if (kind === "image") return true;
+  if (kind === "office") return drawsPdf;
   return kind === "pdf" && drawsPdf && (doc.byte_size ?? 0) <= MAX_VIEWER_BYTES;
 }
 
+/**
+ * A tap on a file in Resources (3C8, #7300): minutes open their meeting, a
+ * file the viewer draws opens there, and everything else goes to the share
+ * sheet.
+ */
 export function fileOpening(
   doc: {
     meeting_id?: string | null;
