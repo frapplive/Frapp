@@ -6,18 +6,23 @@ import { HoverWord } from "../hover-word/hover-word.web";
 import { webLook } from "../look/web";
 import { usePaneHeaderFold } from "../pane-fold/pane-fold.web";
 import { pressAttributes } from "../press-name/press-name.web";
-import { useOnHouse } from "../stands-on/stands-on.web";
+import {
+  PLATE_FOCUS_CLASSES,
+  useOnHouse,
+  useOnPlate,
+} from "../stands-on/stands-on.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { IconButtonLook } from "./icon-button.look";
 import {
   iconButtonPicks,
   type IconButtonProps as Said,
   type IconButtonSize,
+  standsOn,
 } from "./icon-button.model";
 
 const uiClass = webLook<IconButtonLook>("icon-button");
 
-const PLACE_CLASS = `fr:inline-flex fr:shrink-0 fr:cursor-pointer fr:transition-colors fr:disabled:cursor-default fr:aria-disabled:cursor-default fr:[&>svg]:size-icon ${FOCUS_CLASS} ${REACH_CLASS}`;
+const PLACE_CLASS = `fr:inline-flex fr:shrink-0 fr:cursor-pointer fr:transition-colors fr:disabled:cursor-default fr:aria-disabled:cursor-default fr:[&>svg]:size-icon ${REACH_CLASS}`;
 
 type Drawn = Pick<Said, "surface" | "tone"> & {
   /** Left out, 36. */
@@ -28,9 +33,11 @@ type Drawn = Pick<Said, "surface" | "tone"> & {
 
 /** What the button and the link both wear. */
 const useDrawnClass = (
-  { surface, tone, size = "base", corner }: Drawn,
+  { surface: said, tone, size = "base", corner }: Drawn,
   off = false,
 ) => {
+  const side = useOnPlate();
+  const surface = said ?? standsOn(side);
   const tight = usePaneHeaderFold() === "tight";
   // A small one there stands inside something else (a toast's Dismiss).
   const onHouse = useOnHouse() && size === "base";
@@ -41,7 +48,7 @@ const useDrawnClass = (
   return uiClass(
     "frame",
     { ...rest, ...live, size: step === "base" ? undefined : step, corner },
-    PLACE_CLASS,
+    `${PLACE_CLASS} ${side ? PLATE_FOCUS_CLASSES[side] : FOCUS_CLASS}`,
   );
 };
 

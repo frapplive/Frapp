@@ -72,6 +72,14 @@ export interface IPnmRepository {
     term: string | null,
     actorUserId: string,
   ): Promise<MasterList | null>;
+  /**
+   * The same for the season that matters now, for its counts alone: nobody on
+   * it is shown to the reader, so nothing is logged. Null for no council.
+   */
+  readRecruitmentCounts(
+    councilId: string,
+    actorUserId: string,
+  ): Promise<MasterList | null>;
   /** The PNMs among these ids on the council's list (not withdrawn), any term. */
   findRegistrantIds(councilId: string, pnmIds: string[]): Promise<string[]>;
   /** Every PNM id on the council's list (not withdrawn), any term. */

@@ -17,7 +17,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken, readGoogleJson } from "./lib/gcp.mjs";
+import { googleAccessToken, readGoogleJson } from "./lib/gcp.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock, pollUntilTerminal } from "./lib/polling.mjs";
@@ -68,7 +68,7 @@ export const check = (tree) =>
   ].join("\n");
 
 /** Checks and replaces the procedure when `lake/` changed. Throws what failed, in Google's own words. */
-export async function main({ env = process.env, fetchImpl = fetch, logger = console, signIn = deployerAccessToken, clock = createClock() } = {}) {
+export async function main({ env = process.env, fetchImpl = fetch, logger = console, signIn = googleAccessToken, clock = createClock() } = {}) {
   const projectId = requireEnv("GCP_PROJECT_ID", { env });
   const tree = requireEnv("TREE", { env });
   const project = `https://bigquery.googleapis.com/bigquery/v2/projects/${projectId}`;

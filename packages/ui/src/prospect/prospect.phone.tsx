@@ -62,13 +62,26 @@ export function OpenedProspect({
   stands,
   ...props
 }: OpenedProspectProps) {
-  const { color, size, corner } = openedProspectPicks(props);
+  const { color, cut, size, corner } = openedProspectPicks(props);
+  const [side, main] = [ui("side", { color, size }), ui("main", { color })];
   return (
     <View {...ui("sheet")}>
-      <View {...ui("side", { color, size })}>
+      <View
+        {...side}
+        style={[side.style, cut && { backgroundColor: cut.stub }]}
+      >
         <Text {...ui("sideWords", { size })}>{initials}</Text>
       </View>
-      <View {...ui("main", { color })}>
+      <View
+        {...main}
+        style={[
+          main.style,
+          cut && {
+            backgroundColor: cut.near,
+            experimental_backgroundImage: cut.light,
+          },
+        ]}
+      >
         <View {...ui("head", { corner })}>
           <Text {...ui("title")} accessibilityRole="header">
             {name}

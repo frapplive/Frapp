@@ -12,7 +12,7 @@ import {
   CALENDAR_WORDS,
   shiftMonth,
   useCalendarMonth,
-  type CalendarData,
+  type CalendarDrawn,
   type MonthDay,
 } from "./calendar-view";
 import { useKeptView } from "./kept-view";
@@ -123,7 +123,7 @@ export type WallPage = ReturnType<typeof useWallPage>;
 
 /** The wall's month, its weeks, and which of them `page` is in. */
 export function useWallCalendar(
-  data: CalendarData,
+  data: CalendarDrawn,
   now: Date,
   { page, day }: { page: string; day: string },
 ): { title: string; weeks: { shown: boolean; days: WallCell[] }[] } {

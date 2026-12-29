@@ -45,6 +45,7 @@ import {
   CouncilCheckInDoneDto,
   CouncilCheckInMineDto,
   CouncilCheckInPassDto,
+  CouncilChapterEventDto,
   CouncilCheckInStartDto,
   CouncilEventChapterDetailDto,
   CouncilEventDetailDto,
@@ -213,6 +214,34 @@ export class CouncilEventController {
     @Param('chapterId', ParseUUIDPipe) chapterId: string,
   ): Promise<CouncilEventChapterDetailDto> {
     return this.events.chapter(councilId, id, chapterId);
+  }
+}
+
+/**
+ * One of the council's chapters on its own page (#9148): its semester, by the
+ * key that reads the names at each event.
+ */
+@ApiTags('Council events')
+@ApiBearerAuth()
+@UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
+@TenantKinds('council')
+@Controller('council/chapters')
+export class CouncilChapterSemesterController {
+  constructor(private readonly events: CouncilEventService) {}
+
+  @Get(':chapterId/semester')
+  @RequirePermissions(SystemPermissions.COUNCIL_CALENDAR_MANAGE)
+  @ApiOperation({
+    summary: 'What one chapter was asked to send, and sent, this semester',
+    description:
+      "Newest first. 404 `affiliation.not_found` for a chapter that isn't the council's.",
+  })
+  @ApiOkResponse({ type: [CouncilChapterEventDto] })
+  semester(
+    @CurrentChapterId() councilId: string,
+    @Param('chapterId', ParseUUIDPipe) chapterId: string,
+  ): Promise<CouncilChapterEventDto[]> {
+    return this.events.chapterSemester(councilId, chapterId);
   }
 }
 

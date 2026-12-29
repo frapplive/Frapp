@@ -5,7 +5,7 @@ import { weekdayColumns } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   useWallCalendar,
-  type CalendarData,
+  type CalendarDrawn,
   type WallPage,
 } from "@repo/hooks";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
@@ -49,7 +49,7 @@ export function WallCalendar({
   day,
   beside,
 }: {
-  data: CalendarData;
+  data: CalendarDrawn;
   now: Date;
   wall: WallPage;
   /** The day picked, or today. */

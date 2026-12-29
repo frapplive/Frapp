@@ -12,6 +12,15 @@ export const personStates: Record<
     props: { face: "DO", name: "Devin", line: "Vice president" },
     draws: ["frame", "words", "name", "line"],
   },
+  "an officer who can't be written to": {
+    props: {
+      face: "AR",
+      name: "Avery",
+      line: "President",
+      note: "Email not shared",
+    },
+    draws: ["frame", "words", "name", "line", "note"],
+  },
   "someone with nothing more to say": {
     props: { face: "SA", name: "Sam" },
     draws: ["frame", "words", "name"],

@@ -8,6 +8,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 
 ## The bar and its four tabs
 - Chapter, Chat, Calendar and Profile ([#9142](https://github.com/frapplive/Frapp/issues/9142); Paul, 2026-12-26, "so we only have 4 nav options"). Every place of the chapter is on the Chapter tab, by name, so none is only behind a title or a "...": the Directory, Resources with its Minutes, Photos, Recruitment and the chapter's settings. A new one is a tile there, never a fifth tab. What is the member's own is on Profile: their points and hours, their newest notifications with all of them one press behind, and every setting of theirs, listed there rather than behind a gear. Profile carries the count of what is unread.
+- A council has the same four, its first named Council. Its Calendar is its own events, on the screen a chapter's is on ([#9148](https://github.com/frapplive/Frapp/issues/9148)), because a council runs events most weeks and a fourth place shouldn't move with the space someone is in.
 - Messages is a page over Chat, not a tab: Chat's own title opens it, and the people in it stand over the channels.
 - Every route outside the tabs is pushed on the stack and reached by navigation, never registered as a hidden tab, because a tab switch has no back gesture.
 - The bar is drawn once, over the stack (`BarHost`), and the tab navigator draws none of its own, so the bar holds still while screens change under it. A tab press still goes through the tab navigator that is in front, never through the router, which would stack a second copy of the tabs.
@@ -22,7 +23,6 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 
 ## Chapter settings
 - The rank rules are web's, from one copy (`@repo/hooks/role-tiers`); the API stays the authority.
-- Reports stay web-only for good.
 
 ## Global entries outside the tabs
 - Whether a member has Ask is the server's answer, not the build's (`useAiSurfaces`), so web and the phone can't disagree. Without it there is no Ask surface anywhere, and the `ask` route goes to Chat home.

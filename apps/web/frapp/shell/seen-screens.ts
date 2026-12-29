@@ -4,7 +4,7 @@
  *
  * A notification row names where it points in `data.target.screen`
  * (`spec/behavior/notifications.md` § Deep Linking). Opening the page that
- * screen maps to reads those rows (§ How an in-app row is marked read), so
+ * screen maps to reads those rows (§ The in-app list), so
  * this is the inverse of the bell's `openEntry`: page → screens. Chat is
  * absent on purpose: a chat row is read by reading its channel, which the API
  * does on `POST /v1/channels/{id}/read`. Billing is absent too: since #3827
@@ -13,7 +13,9 @@
  * mapping `/settings` would mark a lapse alert read on a visit to Roles. A
  * billing row is read when it is opened. The report queue lives
  * inside Chapter settings too (#3837), as does School and council (#8916), so
- * each marks its own rows read while it is open (`read-notices.tsx`).
+ * each marks its own rows read while it is open (`read-notices.tsx`). So does
+ * the Directory's Invited list: an ask to join a council points at `members`
+ * too, and the API never reads one for a visit to the Directory (#9332).
  */
 import {
   COUNCIL_NOTICE_SCREENS,

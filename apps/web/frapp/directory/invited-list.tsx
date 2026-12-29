@@ -28,6 +28,7 @@ import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
 import { copyText } from "@repo/ui/web/copy";
+import { ReadJoinRequestNotices } from "../shell/read-notices";
 
 /**
  * Who has not joined yet (R15Directory; Paul, 2026-11-30, 2:38 PM: "In
@@ -91,7 +92,12 @@ export function InvitedList({
     !asks.failed &&
     asks.rows.length + invited.waiting.length + invited.recent.length === 0
   ) {
-    return <EmptyPlace place="invites" onAdd={onInvite} />;
+    return (
+      <>
+        <ReadJoinRequestNotices />
+        <EmptyPlace place="invites" onAdd={onInvite} />
+      </>
+    );
   }
 
   const entriesOf = (row: InvitedRow): MenuEntry[] =>
@@ -151,7 +157,9 @@ export function InvitedList({
           onRetry={asks.retry}
           retrying={asks.retrying}
         />
-      ) : null}
+      ) : (
+        <ReadJoinRequestNotices />
+      )}
       {asks.rows.length > 0 ? (
         <section className="fr:flex fr:flex-col fr:gap-2">
           <SectionHeader

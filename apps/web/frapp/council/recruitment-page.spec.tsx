@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { COUNCIL_RECRUITMENT_WORDS as WORDS } from "@repo/hooks/council-recruitment";
+import { plateOf } from "@repo/theme/paper";
 
 /** A council's Recruitment (#8788): who sees what, and what opens it. */
 const state = vi.hoisted(() => ({
@@ -24,8 +26,13 @@ const state = vi.hoisted(() => ({
   pushAddress: vi.fn(),
   closeAddress: vi.fn(),
   windowForm: "wide",
+  tableWidth: null as number | null,
   downloaded: vi.fn(),
   refetch: vi.fn(),
+}));
+
+vi.mock("../ui/element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: state.tableWidth }),
 }));
 
 vi.mock("@repo/hooks/use-council-recruitment", async (importOriginal) => ({
@@ -129,7 +136,8 @@ const LAST = {
 const chapter = (id: string, name: string, joined = 0) => ({
   chapter_id: id,
   name,
-  mark_text: null,
+  mark_text: null as string | null,
+  color: "#1e3a8a",
   invited: false,
   interested: 2,
   bids: joined,
@@ -171,6 +179,7 @@ beforeEach(() => {
   state.chatOnly = false;
   sessionStorage.clear();
   state.permissions = ["*"];
+  state.tableWidth = null;
   state.model = "open_bidding";
   state.list = { data: LIST, error: null, isError: false, isFetching: false };
   state.pairs = [];
@@ -194,14 +203,81 @@ const pickSeason = async (name: RegExp) => {
 };
 
 describe("a council's Recruitment", () => {
-  it("lists everyone with the form that brought them in", () => {
+  it("lists everyone with the chapters they picked, or the one they joined", () => {
     render(<CouncilRecruitmentPage />);
     const owen = screen.getByText("Owen Example").closest("tr")!;
-    expect(within(owen).getByText("Council")).toBeInTheDocument();
+    expect(within(owen).getByText("Delta Rho, Lambda Mu")).toBeInTheDocument();
+    expect(within(owen).queryByRole("img", { name: "Joined" })).toBeNull();
     const sam = screen.getByText("Sam Example").closest("tr")!;
-    expect(within(sam).getAllByText("Delta Rho").length).toBeGreaterThan(0);
-    expect(within(sam).queryByText("Council")).not.toBeInTheDocument();
-    expect(within(sam).getByText("Joined")).toBeInTheDocument();
+    expect(within(sam).getByText("Delta Rho")).toBeInTheDocument();
+    expect(within(sam).getByLabelText("Joined")).toBeInTheDocument();
+    // The form that brought them in is on their own page.
+    expect(
+      screen.queryByRole("columnheader", { name: /Form/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("puts the season and its numbers on a card, over both views", async () => {
+    render(<CouncilRecruitmentPage />);
+    const said = () => document.body.textContent;
+    expect(screen.getByText("Spring 2027")).toBeInTheDocument();
+    expect(screen.getByText(/^Opened /)).toBeInTheDocument();
+    expect(screen.getByText(/^Ends /)).toBeInTheDocument();
+    for (const word of ["signed up", "this week", "bids out", "joined"])
+      expect(screen.getByText(word)).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Chapters"));
+    expect(said()).toContain("signed up");
+  });
+
+  it("draws a chapter that left the council as a former one, in no color", () => {
+    state.list.data = {
+      ...LIST,
+      candidates: [person("owen", "Owen", { chapter_ids: ["gone"] })],
+    };
+    state.params = new URLSearchParams("candidate=owen");
+    render(<CouncilRecruitmentPage />);
+    const tile = within(
+      screen.getByRole("region", { name: "Owen Example" }),
+    ).getByText("Former chapter").parentElement!;
+    expect(tile.querySelector("[style]")).toBeNull();
+  });
+
+  it("says how many more chapters than its marks someone picked", () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      chapter(`c${i}`, `Chapter ${i}`),
+    );
+    state.list.data = {
+      ...LIST,
+      chapters: many,
+      candidates: [
+        person("owen", "Owen", { chapter_ids: many.map((c) => c.chapter_id) }),
+      ],
+    };
+    render(<CouncilRecruitmentPage />);
+    const owen = screen.getByText("Owen Example").closest("tr")!;
+    expect(within(owen).getByText("+26")).toBeInTheDocument();
+    expect(within(owen).getByText(/^Chapter 0, .*Chapter 29$/)).toBeVisible();
+  });
+
+  it("draws a council of one chapter", async () => {
+    state.list.data = {
+      ...LIST,
+      chapters: [chapter("dr", "Delta Rho", 1)],
+      candidates: [person("sam", "Sam")],
+    };
+    render(<CouncilRecruitmentPage />);
+    expect(screen.getByText("Sam Example")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Chapters"));
+    expect(screen.getByRole("row", { name: /Delta Rho/ })).toBeInTheDocument();
+  });
+
+  it("holds the card and the list's places while it loads", () => {
+    state.list.data = undefined;
+    render(<CouncilRecruitmentPage />);
+    expect(
+      screen.getByRole("status", { name: "Loading candidates" }),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/signed up/);
   });
 
   it("asks for nothing, and says why, without the permission", () => {
@@ -332,6 +408,45 @@ describe("a council's Recruitment", () => {
     });
   });
 
+  it("names the season on a record while its card gives way to it", () => {
+    state.list.data = { ...LIST, season: LAST };
+    state.params = new URLSearchParams("season=Fall 2026&candidate=owen");
+    render(<CouncilRecruitmentPage />);
+    expect(
+      within(screen.getByRole("region", { name: "Owen Example" })).getByText(
+        "Candidate, Fall 2026",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("this week")).toBeNull();
+  });
+
+  it("leaves a name the room its columns took on a narrow screen", async () => {
+    state.tableWidth = 270;
+    const { rerender } = render(<CouncilRecruitmentPage />);
+    const heads = () =>
+      screen.getAllByRole("columnheader").map((one) => one.textContent);
+    expect(heads()).toEqual([WORDS.name]);
+    state.tableWidth = null;
+    rerender(<CouncilRecruitmentPage />);
+    await userEvent.click(screen.getByText(WORDS.chapters));
+    state.tableWidth = 270;
+    rerender(<CouncilRecruitmentPage />);
+    expect(heads()).toEqual([WORDS.chapter]);
+    const row = screen.getByText("Delta Rho").closest("tr")!;
+    expect(row).toHaveTextContent("2 interested · 0 bids out · ");
+  });
+
+  it("draws a chapter's season on that chapter's color", () => {
+    state.params = new URLSearchParams("chapter=dr");
+    render(<CouncilRecruitmentPage />);
+    const name = within(
+      screen.getByRole("region", { name: "Delta Rho" }),
+    ).getByRole("heading", { name: "Delta Rho" });
+    expect(name.closest("[style]")).toHaveStyle({
+      backgroundColor: plateOf(LIST.chapters[0]!.color).stub,
+    });
+  });
+
   it("leaves whoever was open behind when the season changes", async () => {
     state.params = new URLSearchParams("candidate=owen");
     render(<CouncilRecruitmentPage />);
@@ -367,6 +482,37 @@ describe("a council's Recruitment", () => {
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(state.retryPairs).toHaveBeenCalled();
+  });
+
+  it("says who a candidate is, what they picked and joined, and how to reach them", () => {
+    state.params = new URLSearchParams("candidate=sam");
+    render(<CouncilRecruitmentPage />);
+    const pane = within(screen.getByRole("region", { name: "Sam Example" }));
+    expect(pane.getByText("Class of 2030")).toBeInTheDocument();
+    expect(pane.getByText("Signed up yesterday · Joined")).toBeInTheDocument();
+    expect(pane.getByRole("heading", { name: /^Picked/ })).toBeInTheDocument();
+    expect(pane.getByRole("heading", { name: /^Joined/ })).toBeInTheDocument();
+    expect(pane.getByText("Delta Rho's form")).toBeInTheDocument();
+    expect(pane.getByRole("link", { name: "Email" })).toHaveAttribute(
+      "href",
+      "mailto:sam@example.edu",
+    );
+    expect(
+      pane.getByRole("button", { name: "Copy email" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says so of a candidate with no picks and no form", () => {
+    state.params = new URLSearchParams("candidate=owen");
+    state.list.data = {
+      ...LIST,
+      candidates: [person("owen", "Owen", { chapter_ids: [], forms: [] })],
+    };
+    render(<CouncilRecruitmentPage />);
+    const pane = within(screen.getByRole("region", { name: "Owen Example" }));
+    expect(pane.getByText("No chapters picked")).toBeInTheDocument();
+    expect(pane.getByText("No form")).toBeInTheDocument();
+    expect(pane.queryByRole("heading", { name: /^Joined/ })).toBeNull();
   });
 
   it("shows the legal name of someone who goes by another", () => {

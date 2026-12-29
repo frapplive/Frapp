@@ -55,7 +55,7 @@ const OPEN_SCREENS: ReadonlySet<string> = new Set(
   backwork billing calendar channel channel-create channel-details
   channel-links channel-pinned channel-search chapter chapter-chat
   chapter-council-event chapter-intelligence chapter-profile chapter-settings
-  chapters chat check-in class confirm council council-calendar
+  chapters chat check-in class confirm council council-chapter
   council-chapters council-check-in council-event council-event-chapter
   council-event-new council-events council-review day desktop-sign-in devices
   directory document documents duplicate edit edit-profile event event-code

@@ -103,14 +103,21 @@ describe('what a council reads', () => {
         contact('hidden', { email: 'x1@privaterelay.appleid.com' }),
         contact('missing', { email: 'x2@users.invalid' }),
       ],
-      listings: [listing('a', 'Alpha')],
+      listings: [
+        listing('a', 'Alpha', { branding: { colors: { accent: '#3E7BD6' } } }),
+      ],
     });
 
     const answer = await service.listForCouncil('ifc');
 
     expect(answer).toEqual([
       {
-        chapter: { id: 'a', name: 'Alpha', mark_text: null },
+        chapter: {
+          id: 'a',
+          name: 'Alpha',
+          mark_text: null,
+          color: '#3E7BD6',
+        },
         jobs: [
           {
             job: 'President',

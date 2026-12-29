@@ -264,7 +264,7 @@ export class NotificationDto {
 export class MarkNotificationsReadDto {
   @ApiPropertyOptional({
     description:
-      'Mark read only the notifications that point at one of these screens (`data.target.screen`). Omit to mark every unread notification read.',
+      'Mark read only the notifications that point at one of these screens (`data.target.screen`). An ask to join a council (`members`, view `invited`) is never among them: the list that shows it names it in `ids`. Omit to mark every unread notification read.',
     type: [String],
     maxItems: MARK_READ_SCREENS_MAX,
     example: ['events'],

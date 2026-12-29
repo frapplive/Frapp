@@ -97,11 +97,15 @@ ensure_private_bucket() {
 
 # GitHub Actions signs in to a project with no stored key through a workload
 # identity pool. Every project gets the same pool and provider names.
-# scripts/ci/lib/environments.mjs keeps its own copy of the two names to build
-# the provider path a deploy signs in with; change both together
-# (scripts/ci/__tests__/gcp-bootstrap.test.mjs holds them equal).
+# scripts/ci/lib/environments.mjs keeps its own copy of the names to build the
+# provider path a job signs in with; change both together
+# (scripts/ci/__tests__/gcp-bootstrap.test.mjs and gcp-search-console.test.mjs
+# hold them equal).
 GITHUB_POOL_ID="github"
 GITHUB_PROVIDER_ID="frapplive-frapp"
+# A provider admits one GitHub environment. This one admits `automation`, for a
+# scheduled job, which never names `production` (scripts/gcp/search-console.sh).
+GITHUB_AUTOMATION_PROVIDER_ID="frapplive-frapp-automation"
 # frapplive/Frapp and its owner, by numeric id (they survive a rename):
 # GET https://api.github.com/repos/frapplive/Frapp
 GITHUB_REPOSITORY_ID="1157424895"
@@ -110,16 +114,16 @@ GITHUB_OWNER_ID="356693519"
 # Makes or updates the pool and provider in $PROJECT_ID so that only a job of
 # frapplive/Frapp running in the named GitHub environment can sign in. Needs
 # PROJECT_NUMBER. Sets GITHUB_POOL_PRINCIPAL (what to grant
-# roles/iam.workloadIdentityUser on the account a deploy acts as) and
+# roles/iam.workloadIdentityUser on the account the job acts as) and
 # GITHUB_IDENTITY_PROVIDER (what a workflow names to sign in).
 #
 # The environment claim alone is only as strong as that GitHub environment's
 # deployment-branch rule: GitHub makes a missing environment with no rules the
 # first time any branch's job names it (docs/ci-cd/agent-infra.md § No
 # repository secrets).
-# Usage: ensure_github_sign_in <github-environment>
+# Usage: ensure_github_sign_in <github-environment> [provider-id]
 ensure_github_sign_in() {
-  local environment="$1" pool_state provider_state condition mapping
+  local environment="$1" provider="${2:-$GITHUB_PROVIDER_ID}" pool_state provider_state condition mapping
   pool_state="$(gc iam workload-identity-pools describe "$GITHUB_POOL_ID" --location=global --format='value(state)' 2>/dev/null || true)"
   if [[ -z "$pool_state" ]]; then
     gc iam workload-identity-pools create "$GITHUB_POOL_ID" --location=global \
@@ -129,24 +133,24 @@ ensure_github_sign_in() {
   fi
   condition="assertion.repository_id == '$GITHUB_REPOSITORY_ID' && assertion.repository_owner_id == '$GITHUB_OWNER_ID' && assertion.environment == '$environment'"
   mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment"
-  provider_state="$(gc iam workload-identity-pools providers describe "$GITHUB_PROVIDER_ID" --location=global \
+  provider_state="$(gc iam workload-identity-pools providers describe "$provider" --location=global \
     --workload-identity-pool="$GITHUB_POOL_ID" --format='value(state)' 2>/dev/null || true)"
   if [[ -z "$provider_state" ]]; then
-    retry gc iam workload-identity-pools providers create-oidc "$GITHUB_PROVIDER_ID" --location=global \
+    retry gc iam workload-identity-pools providers create-oidc "$provider" --location=global \
       --workload-identity-pool="$GITHUB_POOL_ID" --display-name="frapplive/Frapp" \
       --issuer-uri="https://token.actions.githubusercontent.com" \
       --attribute-mapping="$mapping" --attribute-condition="$condition"
   else
     if [[ "$provider_state" == "DELETED" ]]; then
-      gc iam workload-identity-pools providers undelete "$GITHUB_PROVIDER_ID" --location=global \
+      gc iam workload-identity-pools providers undelete "$provider" --location=global \
         --workload-identity-pool="$GITHUB_POOL_ID"
     fi
-    gc iam workload-identity-pools providers update-oidc "$GITHUB_PROVIDER_ID" --location=global \
+    gc iam workload-identity-pools providers update-oidc "$provider" --location=global \
       --workload-identity-pool="$GITHUB_POOL_ID" \
       --attribute-mapping="$mapping" --attribute-condition="$condition"
   fi
   GITHUB_POOL_PRINCIPAL="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$GITHUB_POOL_ID/attribute.environment/$environment"
-  GITHUB_IDENTITY_PROVIDER="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$GITHUB_POOL_ID/providers/$GITHUB_PROVIDER_ID"
+  GITHUB_IDENTITY_PROVIDER="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$GITHUB_POOL_ID/providers/$provider"
 }
 
 # Infisical Cloud (US, app.infisical.com) signs in as this account and acts as

@@ -2,39 +2,43 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   COUNCIL_RECRUITMENT_WORDS as WORDS,
+  councilCandidateHead,
   councilCandidateName,
-  councilChapterStats,
+  councilChapterFacts,
   councilFormName,
   councilFormWhen,
   councilLegalName,
+  councilMarkedChapters,
   councilPicked,
-  councilSignedUpLine,
   type CouncilCandidate,
+  type CouncilChapterCounts,
 } from "@repo/hooks/council-recruitment";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
+import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
 import { useCouncilCandidatePhone } from "@repo/hooks/use-council-recruitment";
 import { useCouncilRecruitmentSeason } from "@repo/hooks/use-council-recruitment-page";
 import { councilCandidatePath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, radius, space, text, useNarrowPhone } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Face } from "@repo/ui/phone/face";
-import { Header } from "../ui/header";
-import { Screen } from "../ui/screen";
+import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
+import { CopyButton } from "@repo/ui/phone/copy-button";
+import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
+import { Fact } from "@repo/ui/phone/fact";
+import { Group } from "@repo/ui/phone/group";
+import { Plate, PlateRow } from "@repo/ui/phone/plate";
+import { OpenedProspect } from "@repo/ui/phone/prospect";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { SkeletonRecord } from "@repo/ui/phone/skeleton";
 import { errorToast } from "@repo/ui/phone/toast";
+import { TASK_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
+import { reachPerson } from "../ui/reach-person";
+import { Screen } from "../ui/screen";
 import { useDrawnRows } from "./drawn-rows";
-import {
-  CandidateRows,
-  FormMark,
-  MemberMark,
-  Stats,
-  type ChaptersById,
-} from "./recruitment-rows";
-import { CopyButton } from "@repo/ui/phone/copy-button";
+import { CandidateRows, type ChaptersById } from "./recruitment-rows";
 
 /** What a record's screen says while it has no record to show. */
 function Waiting({
@@ -60,20 +64,14 @@ function Waiting({
   } else if (gone) {
     body = <EmptyLine line={gone} />;
   } else {
-    body = (
-      <Skeleton label={WORDS.loading}>
-        <SkeletonRow lead="person" />
-        <SkeletonRow lead="none" size="compact" />
-      </Skeleton>
-    );
+    body = <SkeletonRecord label={WORDS.loading} />;
   }
   return <Screen bar={{ backTo: WORDS.title }}>{body}</Screen>;
 }
 
 /**
- * One candidate on the phone (board rp-3), web's `CandidatePane` as a pushed
- * screen: every form they filled out and where from, the chapters they
- * picked, how to reach them, and the chapter they joined.
+ * One candidate on the phone, web's `CandidatePane` as a pushed screen: their
+ * card, the chapters they picked and joined, and how to reach them.
  */
 export function CouncilCandidateScreen({
   candidateId,
@@ -90,20 +88,32 @@ export function CouncilCandidateScreen({
   const candidate = page.data?.candidates.find((c) => c.id === candidateId);
   if (!candidate)
     return <Waiting page={page} gone={gone ? WORDS.gone : null} />;
-  const name = councilCandidateName(candidate);
   return (
     // Pushed from the list or from a chapter, so the arrow just says Back.
     <Screen
-      header={
-        <Header
-          title={name}
-          lead={<Face size="large" name={name} />}
-          line={councilSignedUpLine(candidate) ?? undefined}
-        />
-      }
+      bar={{
+        main: {
+          label: WORDS.email,
+          track: "Email candidate",
+          symbol: "email",
+          onPress: () => reachPerson(`mailto:${candidate.school_email}`),
+        },
+      }}
     >
       <View style={styles.body}>
-        <Facts
+        <CandidateOnTop candidate={candidate} />
+        <Marked
+          title={WORDS.picks}
+          ids={candidate.chapter_ids}
+          chapters={page.chapters}
+          none={WORDS.nonePicked}
+        />
+        <Marked
+          title={WORDS.joined}
+          ids={candidate.joined_chapter_ids}
+          chapters={page.chapters}
+        />
+        <Contact
           candidate={candidate}
           chapters={page.chapters}
           canReveal={page.canReveal}
@@ -113,7 +123,63 @@ export function CouncilCandidateScreen({
   );
 }
 
-function Facts({
+function CandidateOnTop({ candidate }: { candidate: CouncilCandidate }) {
+  const head = councilCandidateHead(candidate);
+  const paint = useMemberAvatarPaint();
+  const narrow = useNarrowPhone();
+  useTopName(head.name, TASK_NAME_AWAY);
+  return (
+    <AtInset>
+      <OpenedProspect
+        {...head}
+        tint={paint(candidate.id, null).text}
+        narrow={narrow}
+      />
+    </AtInset>
+  );
+}
+
+/** Chapters by name, two to a line. */
+function Marked({
+  title,
+  ids,
+  chapters,
+  none,
+}: {
+  title: string;
+  ids: readonly string[];
+  chapters: ChaptersById;
+  /** What it says with none. Without it, it isn't there. */
+  none?: string;
+}) {
+  if (ids.length === 0 && !none) return null;
+  const marked = councilMarkedChapters(ids, chapters);
+  const lines = Array.from({ length: Math.ceil(marked.length / 2) }, (_, at) =>
+    marked.slice(at * 2, at * 2 + 2),
+  );
+  return (
+    <View>
+      <SectionHeader title={title} count={ids.length || undefined} />
+      {ids.length === 0 ? <EmptyLine line={none!} /> : null}
+      <AtInset style={styles.lines}>
+        {lines.map((line, at) => (
+          <View key={at} style={styles.line}>
+            {line.map((chapter) => (
+              <View key={chapter.chapter_id} style={styles.tile}>
+                <ChapterMark {...markOf(chapter)} size="wide" />
+                <Text style={styles.name}>{chapter.name}</Text>
+              </View>
+            ))}
+            {line.length === 1 ? <View style={styles.half} /> : null}
+          </View>
+        ))}
+      </AtInset>
+    </View>
+  );
+}
+
+/** The forms they filled out, and how to reach them. */
+function Contact({
   candidate,
   chapters,
   canReveal,
@@ -124,80 +190,43 @@ function Facts({
   canReveal: boolean;
 }) {
   const legal = councilLegalName(candidate);
-  const chapterList = (ids: readonly string[]) =>
-    ids.map((id) => (
-      <View key={id} style={styles.marked}>
-        <MemberMark chapter={chapters.get(id)} />
-        <Text style={[styles.value, styles.fill]}>
-          {chapters.get(id)?.name ?? WORDS.formerChapter}
-        </Text>
-      </View>
-    ));
   return (
-    <View style={styles.facts}>
-      <Fact label={WORDS.forms} first>
-        {candidate.forms.length > 0 ? (
+    <View>
+      <SectionHeader title={WORDS.contact} />
+      <Group>
+        {candidate.forms.length === 0 ? (
+          <Fact label={WORDS.form} value={WORDS.noForm} />
+        ) : (
           candidate.forms.map((form) => (
-            <View key={form.chapter_id ?? "council"} style={styles.marked}>
-              <FormMark form={form} chapters={chapters} />
-              <View style={styles.fill}>
-                <Text style={styles.value}>
-                  {councilFormName(form, chapters)}
-                </Text>
-                <Text style={styles.quiet}>{councilFormWhen(form)}</Text>
-              </View>
-            </View>
+            <Fact
+              key={form.chapter_id ?? "council"}
+              label={WORDS.form}
+              control={
+                <View style={styles.half}>
+                  <Text style={styles.value}>
+                    {councilFormName(form, chapters)}
+                  </Text>
+                  <Text style={styles.quiet}>{councilFormWhen(form)}</Text>
+                </View>
+              }
+            />
           ))
-        ) : (
-          <Text style={styles.none}>{WORDS.noForm}</Text>
         )}
-      </Fact>
-      <Fact label={WORDS.chapters}>
-        {candidate.chapter_ids.length > 0 ? (
-          chapterList(candidate.chapter_ids)
-        ) : (
-          <Text style={styles.none}>{WORDS.nonePicked}</Text>
-        )}
-      </Fact>
-      <Fact label={WORDS.email}>
-        <View style={styles.marked}>
-          <Text style={[styles.value, styles.shrink]}>
-            {/* May wrap after the @, so a long address never splits a word. */}
-            {candidate.school_email.replace("@", "@\u200b")}
-          </Text>
-          <CopyButton
-            value={candidate.school_email}
-            label={WORDS.copyEmail}
-            failed={WORDS.copyFailed}
-          />
-        </View>
-      </Fact>
-      {canReveal ? (
-        <Fact label={WORDS.phone}>
-          {candidate.has_phone ? (
-            <Phone candidate={candidate} />
-          ) : (
-            <Text style={styles.none}>{WORDS.noPhone}</Text>
-          )}
-        </Fact>
-      ) : null}
-      {legal ? (
-        <Fact label={WORDS.legalName}>
-          <Text style={styles.value}>{legal}</Text>
-        </Fact>
-      ) : null}
-      <Fact label={WORDS.classYear}>
-        <Text style={candidate.class_year ? styles.value : styles.none}>
-          {candidate.class_year ?? WORDS.noneGiven}
-        </Text>
-      </Fact>
-      <Fact label={WORDS.joined}>
-        {candidate.joined_chapter_ids.length > 0 ? (
-          chapterList(candidate.joined_chapter_ids)
-        ) : (
-          <Text style={styles.none}>{WORDS.notYet}</Text>
-        )}
-      </Fact>
+        <Fact
+          label={WORDS.email}
+          value={candidate.school_email}
+          selectable
+          end={
+            <CopyButton
+              value={candidate.school_email}
+              label={WORDS.copyEmail}
+              failed={WORDS.copyFailed}
+            />
+          }
+        />
+        {canReveal ? <Phone candidate={candidate} /> : null}
+        {legal ? <Fact label={WORDS.legalName} value={legal} /> : null}
+      </Group>
     </View>
   );
 }
@@ -207,27 +236,35 @@ function Phone({ candidate }: { candidate: CouncilCandidate }) {
   const reveal = useCouncilCandidatePhone(candidate.id, (line) =>
     errorToast({ line, track: "council-recruitment: phone failed" }),
   );
-  return reveal.phone ? (
-    <Text style={styles.value} selectable>
-      {reveal.phone}
-    </Text>
-  ) : (
-    <View style={styles.marked}>
-      <Button
-        size="small"
-        track="Show phone"
-        label={WORDS.show}
-        says={WORDS.showPhone(councilCandidateName(candidate))}
-        pending={reveal.pending}
-        onPress={reveal.show}
+  if (reveal.phone || !candidate.has_phone) {
+    return (
+      <Fact
+        label={WORDS.phone}
+        value={reveal.phone ?? WORDS.noPhone}
+        selectable={reveal.phone !== null}
       />
-    </View>
+    );
+  }
+  return (
+    <Fact
+      label={WORDS.phone}
+      control={
+        <Button
+          size="small"
+          track="Show phone"
+          label={WORDS.show}
+          says={WORDS.showPhone(councilCandidateName(candidate))}
+          pending={reveal.pending}
+          onPress={reveal.show}
+        />
+      }
+    />
   );
 }
 
 /**
- * One chapter on the phone (board rp-5), web's `ChapterPane` as a pushed
- * screen: how many picked it, got a bid and joined, then who they are.
+ * One chapter on the phone, web's `ChapterPane` as a pushed screen: how many
+ * picked it, got a bid and joined, on its own color, then who they are.
  */
 export function CouncilRecruitmentChapterScreen({
   chapterId,
@@ -251,15 +288,11 @@ export function CouncilRecruitmentChapterScreen({
   return (
     <Screen
       bar={{ backTo: WORDS.title }}
-
       refreshable
       onScroll={(at) => rows.grow(at, picked.length)}
-      header={
-        <Header title={chapter.name} lead={<MemberMark chapter={chapter} />} />
-      }
     >
       <View style={styles.body}>
-        <Stats stats={councilChapterStats(chapter, page.ended)} />
+        <ChapterOnTop chapter={chapter} ended={page.ended} />
         {picked.length === 0 ? (
           <EmptyLine line={WORDS.nobodyPicked} />
         ) : (
@@ -275,55 +308,46 @@ export function CouncilRecruitmentChapterScreen({
   );
 }
 
-function Fact({
-  label,
-  first = false,
-  children,
+function ChapterOnTop({
+  chapter,
+  ended,
 }: {
-  label: string;
-  first?: boolean;
-  children: ReactNode;
+  chapter: CouncilChapterCounts;
+  ended: boolean;
 }) {
+  useTopName(chapter.name, TASK_NAME_AWAY);
   return (
-    <View style={[styles.fact, !first && styles.ruled]}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.values}>{children}</View>
-    </View>
+    <AtInset>
+      <Plate
+        color={chapter.color}
+        name={chapter.name}
+        lead={
+          <ChapterMark {...markOf(chapter)} size="bare" on={chapter.color} />
+        }
+      >
+        {councilChapterFacts(chapter, ended).map((fact) => (
+          <PlateRow key={fact.label} {...fact} />
+        ))}
+      </Plate>
+    </AtInset>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[4] },
-  who: {
+  body: { gap: space[5] },
+  lines: { gap: space[2.5] },
+  line: { flexDirection: "row", gap: space[2.5] },
+  tile: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-  },
-  name: { ...text("title"), color: color.text },
-  quiet: { ...text("meta"), color: color.textMuted },
-  fill: { flex: 1, minWidth: 0 },
-  shrink: { flexShrink: 1 },
-  facts: {
-    marginHorizontal: size.screenInset,
+    gap: space[2.5],
+    padding: space[2.5],
     borderRadius: radius.group,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
     backgroundColor: color.raised,
   },
-  fact: {
-    flexDirection: "row",
-    gap: space[3],
-    paddingHorizontal: space[3],
-    paddingVertical: space[3],
-  },
-  ruled: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
-  },
-  label: { ...text("label"), width: size.timeColumn, color: color.textMuted },
-  values: { flex: 1, minWidth: 0, gap: space[2] },
-  marked: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  value: { ...text("label"), color: color.text },
-  none: { ...text("label"), color: color.textMuted },
+  half: { flex: 1, minWidth: 0 },
+  name: { ...text("label"), flex: 1, color: color.text },
+  value: { ...text("body"), color: color.text },
+  quiet: { ...text("meta"), color: color.textMuted },
 });

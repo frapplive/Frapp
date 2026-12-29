@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { cardFacts } from "@repo/chat-core/card-lines";
 import { formatTimeOfDay } from "@repo/formatting";
 import {
   COUNCIL_CHECK_IN_WORDS as WORDS,
@@ -8,7 +9,11 @@ import {
   type CouncilCheckInHere,
   type CouncilCheckInStart,
 } from "@repo/hooks/council-check-in";
-import { councilCount, councilPersonLine } from "@repo/hooks/council-events";
+import {
+  councilCount,
+  councilEventEnd,
+  councilPersonLine,
+} from "@repo/hooks/council-events";
 import { COUNCIL_VISIT_WORDS } from "@repo/hooks/council-visits";
 import {
   useCouncilCheckInForm,
@@ -21,7 +26,11 @@ import { useAuthSession } from "@/lib/auth-session";
 import { SIGN_IN_FLOW_PATH } from "../start/paths";
 import { councilCheckInPath, HOME_PATH } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
+import { paper } from "@repo/theme/paper";
 import { Button } from "@repo/ui/phone/button";
+import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
+import { AtInset } from "@repo/ui/phone/edge";
+import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
@@ -33,13 +42,16 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { keepScan, keptScan, returnToScan } from "./kept-scan";
-import { MemberMark } from "./recruitment-rows";
-import { SkeletonRecord } from "@repo/ui/phone/skeleton";
+import {
+  Skeleton,
+  SkeletonControl,
+  SkeletonTicket,
+} from "@repo/ui/phone/skeleton";
 
 /**
- * What a council event's code opens in the app (#8909; boards sc-2 to sc-5):
- * a member of one of its chapters is checked in at once, and anyone else,
- * signed in or not, gives a name and a chapter. Web's `CheckInPage`.
+ * What a council event's code opens in the app (#8909, #9148): the event's
+ * ticket, stamped at once for a member of one of its chapters, and over a
+ * short form for anyone else, signed in or not. Web's `CheckInPage`.
  */
 export function CouncilCheckInScreen({
   eventId,
@@ -61,7 +73,15 @@ export function CouncilCheckInScreen({
   let body: ReactNode;
   switch (scan.at) {
     case "loading":
-      body = <SkeletonRecord label={WORDS.loading} />;
+      body = (
+        <Skeleton label={WORDS.loading}>
+          <AtInset style={styles.form}>
+            <SkeletonTicket next />
+            <SkeletonControl />
+            <SkeletonControl />
+          </AtInset>
+        </Skeleton>
+      );
       break;
     case "refused":
       body = <Refused why={scan.why} again={scan.again} />;
@@ -109,36 +129,6 @@ export function CouncilCheckInScreen({
   );
 }
 
-/** The screen's one answer, under a large mark. */
-function Answer({
-  mark,
-  title,
-  strong,
-  line,
-  children,
-}: {
-  mark: ReactNode;
-  title: string;
-  strong?: string;
-  line?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={[styles.answer, styles.inset]}
-    >
-      {mark}
-      <Text accessibilityRole="header" style={styles.answerTitle}>
-        {title}
-      </Text>
-      {strong ? <Text style={styles.strong}>{strong}</Text> : null}
-      {line ? <Text style={styles.line}>{line}</Text> : null}
-      {children}
-    </View>
-  );
-}
-
 function Refused({
   why,
   again,
@@ -147,11 +137,14 @@ function Refused({
   again: ScanAgain | null;
 }) {
   return (
-    <Answer
-      mark={<Symbol name="time" size="answer" tint={color.warn} />}
-      title={WORDS[why]}
-      line={why === "changed" && !again ? WORDS.changedLine : undefined}
+    <View
+      accessibilityLiveRegion="polite"
+      style={[styles.refused, styles.inset]}
     >
+      <Symbol name="time" size="answer" tint={color.warn} />
+      <Text accessibilityRole="header" style={styles.refusedTitle}>
+        {WORDS[why]}
+      </Text>
       {again ? (
         <View style={styles.again}>
           <Button
@@ -161,20 +154,60 @@ function Refused({
             onPress={again.run}
           />
         </View>
+      ) : why === "changed" ? (
+        <Text style={styles.line}>{WORDS.changedLine}</Text>
       ) : null}
-    </Answer>
+    </View>
+  );
+}
+
+/** The event's own ticket over what there is to do, stamped once it's done. */
+function CheckInTicket({
+  event,
+  line,
+  done = false,
+}: {
+  event: CouncilCheckInStart["event"];
+  /** Whose event it is, or when they checked in. */
+  line: string;
+  done?: boolean;
+}) {
+  return (
+    <View accessibilityLiveRegion="polite">
+      <EventTicket
+        {...councilEventEnd(event.name)}
+        name={event.name}
+        day={done ? WORDS.youreHere : WORDS.title}
+        time={line}
+        around={{
+          when: (drawn) =>
+            done ? (
+              <View style={styles.stamped}>
+                <Symbol name="done" size="answer" tint={paper.inkLight} />
+                <View style={styles.stampedWords}>{drawn}</View>
+              </View>
+            ) : (
+              drawn
+            ),
+        }}
+      />
+    </View>
   );
 }
 
 function Here({ here }: { here: CouncilCheckInHere }) {
   return (
     <View style={styles.body}>
-      <Answer
-        mark={<Symbol name="done" size="answer" tint={color.ok} />}
-        title={WORDS.youreHere}
-        strong={here.event.name}
-        line={`${formatTimeOfDay(here.checked_in_at)} · ${WORDS.shared(here.council.name)}`}
-      />
+      <AtInset>
+        <CheckInTicket
+          done
+          event={here.event}
+          line={cardFacts(
+            formatTimeOfDay(here.checked_in_at),
+            WORDS.shared(here.council.name),
+          )}
+        />
+      </AtInset>
       <View>
         <SectionHeader title={here.chapter.name} count={councilCount(here)} />
         <Group>
@@ -187,10 +220,10 @@ function Here({ here }: { here: CouncilCheckInHere }) {
               meta={councilPersonLine(person) ?? undefined}
               trailing={
                 <Text style={styles.aside}>
-                  {[
-                    ...(person.typed ? [COUNCIL_VISIT_WORDS.typed] : []),
+                  {cardFacts(
+                    person.typed && COUNCIL_VISIT_WORDS.typed,
                     formatTimeOfDay(person.checked_in_at),
-                  ].join(" · ")}
+                  )}
                 </Text>
               }
             />
@@ -226,14 +259,14 @@ function ShortForm({
   if (form.done) {
     const { name, done } = form.done;
     return (
-      <Answer
-        mark={<Symbol name="done" size="answer" tint={color.ok} />}
-        title={WORDS.youreHere}
-        strong={done.event.name}
-        line={`${name} · ${formatTimeOfDay(done.checked_in_at)}`}
-      >
+      <AtInset style={styles.done}>
+        <CheckInTicket
+          done
+          event={done.event}
+          line={cardFacts(name, formatTimeOfDay(done.checked_in_at))}
+        />
         <View style={styles.chapter}>
-          <MemberMark chapter={done.chapter} />
+          <ChapterMark {...markOf(done.chapter)} size="wide" />
           <Text style={styles.chapterName}>{done.chapter.name}</Text>
         </View>
         <Button
@@ -241,19 +274,12 @@ function ShortForm({
           track="council check-in: someone else"
           onPress={form.someoneElse}
         />
-      </Answer>
+      </AtInset>
     );
   }
   return (
     <View style={[styles.form, styles.inset]}>
-      <View style={styles.head}>
-        <MemberMark chapter={start.council} />
-        <Text accessibilityRole="header" style={styles.title}>
-          {WORDS.title}
-        </Text>
-        <Text style={styles.strong}>{start.event.name}</Text>
-        <Text style={styles.line}>{start.council.name}</Text>
-      </View>
+      <CheckInTicket event={start.event} line={start.council.name} />
       <Field label={WORDS.name}>
         <TextField
           autoComplete="name"
@@ -273,7 +299,7 @@ function ShortForm({
           options={start.chapters.map((chapter) => ({
             value: chapter.id,
             label: chapter.name,
-            lead: <MemberMark chapter={chapter} />,
+            lead: <ChapterMark {...markOf(chapter)} size="wide" />,
           }))}
         />
       </Field>
@@ -316,28 +342,26 @@ function ShortForm({
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },
-  body: { gap: space[8] },
-  answer: { alignItems: "center", gap: space[1], paddingTop: space[8] },
-  answerTitle: {
+  body: { gap: space[5] },
+  refused: { alignItems: "center", gap: space[1], paddingTop: space[8] },
+  refusedTitle: {
     ...text("display"),
     color: color.text,
     marginTop: space[3],
     textAlign: "center",
   },
-  strong: { ...text("body", "semibold"), color: color.text },
   line: { ...text("label"), color: color.textMuted },
+  stamped: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  stampedWords: { flex: 1 },
+  done: { gap: space[5] },
   aside: { ...text("meta"), color: color.textMuted },
   chapter: {
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
-    marginTop: space[4],
-    marginBottom: space[8],
   },
   chapterName: { ...text("body"), color: color.text },
   form: { gap: space[5] },
-  head: { gap: space[1], alignItems: "flex-start" },
-  title: { ...text("display"), color: color.text, marginTop: space[3] },
   again: { marginTop: space[8] },
   send: {
     flexDirection: "row",

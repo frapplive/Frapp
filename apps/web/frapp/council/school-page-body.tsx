@@ -36,7 +36,6 @@ import {
   TableNothing,
   tableRowClass,
 } from "../ui/table";
-import { StatLine } from "./recruitment-tables";
 
 /**
  * What a council shares with its school (#8827): the numbers over one list
@@ -60,7 +59,22 @@ export function SchoolPageBody({
     <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-4">
       {stats.length > 0 || views.length > 1 ? (
         <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-between fr:gap-3">
-          <StatLine stats={stats} />
+          <dl className="fr:m-0 fr:flex fr:flex-wrap fr:gap-x-8 fr:gap-y-2">
+            {stats.map((stat) => (
+              <div
+                key={stat.key}
+                data-stat={stat.key}
+                className="fr:flex fr:flex-row-reverse fr:items-baseline fr:gap-2"
+              >
+                <dt className="fr:text-label fr:text-text-muted">
+                  {stat.label}
+                </dt>
+                <dd className="fr:m-0 fr:text-title fr:text-text fr:tabular-nums">
+                  {stat.value.toLocaleString()}
+                </dd>
+              </div>
+            ))}
+          </dl>
           {view && views.length > 1 ? (
             <ViewSwitch
               label={WORDS.views}
@@ -79,7 +93,7 @@ export function SchoolPageBody({
         <Short
           rows={page.officers ?? []}
           most={most}
-          empty={RECRUITMENT.nonePicked}
+          empty={WORDS.noOfficers}
           label={WORDS.officers}
         >
           {(officer, at) => (
@@ -229,7 +243,7 @@ function Candidates({ page, most }: { page: SchoolPage; most?: number }) {
         <Short
           rows={people}
           most={most}
-          empty={RECRUITMENT.noneYet}
+          empty={WORDS.nobodyYet}
           label={RECRUITMENT.candidates}
         >
           {(person) => {
@@ -260,7 +274,7 @@ function Candidates({ page, most }: { page: SchoolPage; most?: number }) {
   if (people.length === 0) {
     return (
       <div ref={ref}>
-        <EmptyLine line={RECRUITMENT.noneYet} />
+        <EmptyLine line={WORDS.nobodyYet} />
       </div>
     );
   }
@@ -338,7 +352,7 @@ function CandidateRow({
               {joined.name}
             </Named>
           ) : (
-            <TableNothing label={RECRUITMENT.notYet} />
+            <TableNothing label={WORDS.notJoined} />
           )}
         </TableCell>
       ) : null}

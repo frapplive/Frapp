@@ -34,8 +34,8 @@ export function councilCheckInIsGone(error: unknown): boolean {
   return codeOf(error) === COUNCIL_EVENT_REFUSAL.notFound;
 }
 
-/** The slide link's page: the code now, and who is here (#8909). */
-export function useCouncilScreen(key: string) {
+/** The code now and who is here, for whatever shows it (#8909). */
+export function useCouncilScreen(key: string | null) {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const queryKey = ["council-screen", key];
@@ -45,7 +45,7 @@ export function useCouncilScreen(key: string) {
       const opening = queryClient.getQueryData(queryKey) === undefined;
       const { data, error } = await client.GET("/v1/council-screens/{key}", {
         params: {
-          path: { key },
+          path: { key: key! },
           query: opening ? { opening: "true" } : {},
         },
         signal,
@@ -54,6 +54,8 @@ export function useCouncilScreen(key: string) {
       return data as CouncilScreen;
     },
     enabled: !!key,
+    // A code from the last time it was up has stopped working.
+    gcTime: 0,
     // The next read is the retry, and it runs with no connection too, so the
     // page notices when its code has stopped working.
     retry: false,

@@ -31,7 +31,10 @@ import type {
   PnmSource,
   RecruitmentSeasonStatus,
 } from '#domain/entities/pnm.entity';
-import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
+import {
+  chapterCardColor,
+  chapterCardMarkText,
+} from '#domain/utils/chapter-card-mark';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { pushUpAcceptedChapters } from './council-push-up';
 import { InterestFormService } from './interest-form.service';
@@ -83,6 +86,8 @@ interface CouncilChapterCountsView {
   name: string;
   /** Its short name, else the Greek letters it shows, else null. */
   mark_text: string | null;
+  /** What its mark is cut from. */
+  color: string;
   /** Not on Frapp yet, so it can't have sent a bid (#9071). */
   invited: boolean;
   interested: number;
@@ -100,6 +105,14 @@ export interface MasterListView {
   chapters: CouncilChapterCountsView[];
   /** Newest sign-up first. */
   candidates: CouncilCandidateView[];
+}
+
+/** What a season adds up to, with nobody named. */
+export interface RecruitmentCountsView extends Pick<
+  MasterListView,
+  'season' | 'chapters'
+> {
+  signed_up: number;
 }
 
 export interface DuplicatePairView {
@@ -232,22 +245,27 @@ export class PnmService {
     return {
       season: list.season,
       seasons: list.seasons,
-      chapters: list.chapters
-        .map((chapter) => ({
-          chapter_id: chapter.id,
-          name: chapter.name,
-          mark_text: chapterCardMarkText({
-            name: chapter.name,
-            branding: chapter.branding ?? undefined,
-          }),
-          invited: chapter.invited,
-          interested: chapter.interested,
-          bids: chapter.bids,
-          bids_out: chapter.bids_out,
-          joined: chapter.joined,
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
+      chapters: chapterCountsViews(list),
       candidates: list.people.map(candidateView),
+    };
+  }
+
+  /**
+   * How many signed up and each chapter's counts, for the season that matters
+   * now: what a council's home and a chapter's page say. It names nobody, so
+   * nobody's record is logged as read.
+   */
+  async recruitmentCounts(
+    councilId: string,
+    actorUserId: string,
+  ): Promise<RecruitmentCountsView> {
+    await this.recruitingCouncil(councilId);
+    const list = await this.pnms.readRecruitmentCounts(councilId, actorUserId);
+    if (!list) throw seasonNotFound();
+    return {
+      season: list.season,
+      signed_up: list.people.length,
+      chapters: chapterCountsViews(list),
     };
   }
 
@@ -482,6 +500,26 @@ function seasonStatus(
   const now = Date.now();
   if (new Date(closesAt).getTime() <= now) return 'closed';
   return new Date(opensAt).getTime() <= now ? 'open' : 'planned';
+}
+
+/** Each chapter's counts, by name. */
+function chapterCountsViews(list: MasterList): CouncilChapterCountsView[] {
+  return list.chapters
+    .map((chapter) => ({
+      chapter_id: chapter.id,
+      name: chapter.name,
+      mark_text: chapterCardMarkText({
+        name: chapter.name,
+        branding: chapter.branding ?? undefined,
+      }),
+      color: chapterCardColor(chapter),
+      invited: chapter.invited,
+      interested: chapter.interested,
+      bids: chapter.bids,
+      bids_out: chapter.bids_out,
+      joined: chapter.joined,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function candidateView(

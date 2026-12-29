@@ -295,7 +295,7 @@ describe("the new Frapp's gate on the phone", () => {
 
   it("sends a council that lands on a chapter-only page to the first tab", () => {
     state.current = read({ kind: "council" });
-    vi.mocked(usePathname).mockReturnValue("/calendar");
+    vi.mocked(usePathname).mockReturnValue("/tasks");
     draw();
     expect(showsApp()).toBe(false);
     expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/chat"]]);

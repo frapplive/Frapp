@@ -17,7 +17,6 @@ import { garden } from "./garden";
 import { gavel } from "./gavel";
 import { hammock } from "./hammock";
 import { hooks } from "./hooks";
-import { lights } from "./lights";
 import { megaphone } from "./megaphone";
 import { nametags } from "./nametags";
 import { notes } from "./notes";
@@ -54,7 +53,6 @@ export const EMPTY_ART = {
   gavel,
   hammock,
   hooks,
-  lights,
   megaphone,
   nametags,
   notes,

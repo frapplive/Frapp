@@ -1,0 +1,69 @@
+name: Search Console
+
+# What Google makes of the public site, weekly and after each Promote, which is
+# what changes the site (#9329). Each run hands Google the sitemaps, opens every
+# page in them, and asks Google about each one. What is wrong goes in one
+# `incident` alert, which a clean run closes.
+#
+# What raises the alert, and what the check can't do: the header of
+# scripts/ci/search-console.mjs. Setting up its Google account:
+# scripts/gcp/search-console.sh.
+#
+# Unit tests: scripts/ci/__tests__/search-console.test.mjs
+# (`npm run test:ci-scripts`).
+#
+# Not a required PR check.
+
+on:
+  schedule:
+    # Mondays 08:45 UTC, after the daily checks. Full schedule:
+    # docs/ci-cd/agent-infra.md § Scheduled conformance.
+    - cron: "45 8 * * 1"
+  workflow_run:
+    workflows: ["Promote"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run at a time: two would race on the single alert issue.
+  group: search-console
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    # One page at a time, and Google can take seconds over each. The script stops
+    # at half of this (PAGES_LIMIT_MS), so a stall still raises the alert.
+    timeout-minutes: 30
+    # No secret is read from it. Google trusts the job by this name.
+    environment:
+      name: automation
+      deployment: false
+    permissions:
+      contents: read
+      # Signs in to Google with no key.
+      id-token: write
+      # The alert issue.
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # When each page was added is read from the history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Check the site with Google
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci/search-console.mjs

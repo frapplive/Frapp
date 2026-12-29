@@ -100,10 +100,10 @@ const checker = (source, prefix) => (value, pattern, what) => {
   return value;
 };
 
-/** The GitHub sign-in provider `scripts/gcp/` makes in every project a workflow deploys to. */
-const workloadIdentityProvider = (projectNumber) =>
+/** The path of a GitHub sign-in provider `scripts/gcp/` makes in the project. */
+const workloadIdentityProvider = (projectNumber, provider) =>
   `projects/${projectNumber}/locations/global/workloadIdentityPools/${WORKLOAD_IDENTITY_POOL}` +
-  `/providers/${WORKLOAD_IDENTITY_PROVIDER}`;
+  `/providers/${provider}`;
 
 /**
  * Every environment, keyed by name. Cached — the file cannot change mid-run.
@@ -141,9 +141,10 @@ const GCP_REGION_PATTERN = /^[a-z]+-[a-z]+[0-9]$/;
 /**
  * What `scripts/gcp/bootstrap.sh` names in every project. The deploy derives
  * each one from the project here rather than carrying a second copy of it.
- * The pool and provider names are also `GITHUB_POOL_ID` and
- * `GITHUB_PROVIDER_ID` in `scripts/gcp/lib.sh`, which every project's setup
- * script uses; `gcp-bootstrap.test.mjs` holds the two copies equal.
+ * The pool and provider names are also `GITHUB_POOL_ID`, `GITHUB_PROVIDER_ID`
+ * and `GITHUB_AUTOMATION_PROVIDER_ID` in `scripts/gcp/lib.sh`, which every
+ * setup script uses; `gcp-bootstrap.test.mjs` and `gcp-search-console.test.mjs`
+ * hold the copies equal.
  */
 const CLOUD_RUN_SERVICE = "frapp-api";
 /** The longest API watch the workflows' time limits hold (#7641). */
@@ -151,6 +152,7 @@ export const MAX_WATCH_MINUTES = 12;
 const ARTIFACT_REPOSITORY = "frapp";
 const WORKLOAD_IDENTITY_POOL = "github";
 const WORKLOAD_IDENTITY_PROVIDER = "frapplive-frapp";
+const AUTOMATION_IDENTITY_PROVIDER = "frapplive-frapp-automation";
 
 /**
  * One environment's `cloudRun` block, checked, with the names the setup script
@@ -188,10 +190,14 @@ function cloudRunIds(block, name, source) {
     cloudRunImage: `${region}-docker.pkg.dev/${projectId}/${ARTIFACT_REPOSITORY}/api`,
     cloudRunDeployer: `frapp-deployer@${projectId}.iam.gserviceaccount.com`,
     cloudRunRuntime: `frapp-api-runtime@${projectId}.iam.gserviceaccount.com`,
-    cloudRunProvider: workloadIdentityProvider(projectNumber),
+    cloudRunProvider: workloadIdentityProvider(projectNumber, WORKLOAD_IDENTITY_PROVIDER),
     cloudRunMinInstances: String(minInstances),
     cloudRunMaxInstances: String(maxInstances),
     apiWatchMinutes: String(watchMinutes),
+    // What scripts/gcp/search-console.sh makes: the account the Google check
+    // asks as, and the provider a job in `automation` signs in through.
+    searchAccount: `frapp-search@${projectId}.iam.gserviceaccount.com`,
+    automationProvider: workloadIdentityProvider(projectNumber, AUTOMATION_IDENTITY_PROVIDER),
   };
 }
 

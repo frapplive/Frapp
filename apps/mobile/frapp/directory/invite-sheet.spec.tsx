@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   invite: vi.fn(),
   dismiss: vi.fn(),
   retryAsks: vi.fn(),
+  readAsks: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -33,6 +34,7 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
+  useMarkJoinRequestNoticesSeen: state.readAsks,
 }));
 vi.mock("@repo/hooks/invite-role-choices", async (importOriginal) => {
   const NM = { id: "nm", name: "New Member", label: "New Member" };
@@ -74,11 +76,6 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
     mutateAsync: state.makeOwnLink,
     isPending: false,
   }),
-}));
-// Who asked to join a council (#8757); its rules are its own spec's.
-vi.mock("@repo/hooks/use-join-requests", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-join-requests")>()),
-  useJoinRequests: () => state.asks,
 }));
 // Who asked to join a council (#8757); its rules are its own spec's.
 vi.mock("@repo/hooks/use-join-requests", async (importOriginal) => ({
@@ -560,5 +557,30 @@ describe("who hasn't joined yet, on the phone", () => {
     expect(text()).not.toContain(EMPTY_PLACES.invites.line);
     await press("Try again");
     expect(state.retryAsks).toHaveBeenCalled();
+  });
+
+  it("reads the notices of who asked once it shows them, and not before (#9332)", async () => {
+    const nobodyAsked = state.asks;
+    const open = async (asks: Record<string, unknown>) => {
+      act(() => tree?.unmount());
+      state.readAsks.mockClear();
+      state.asks = { ...nobodyAsked, ...asks };
+      await draw(<InvitedList dir={dir([])} />);
+    };
+    await open({ loading: true });
+    expect(state.readAsks).not.toHaveBeenCalled();
+    await open({ failed: true, error: { statusCode: 503, message: "down" } });
+    expect(state.readAsks).not.toHaveBeenCalled();
+    const sam = {
+      id: "ask-1",
+      name: "Sam Reyes",
+      school_email: "sam@northfield.edu",
+      asked_at: now.toISOString(),
+    };
+    await open({ rows: [sam] });
+    expect(state.readAsks).toHaveBeenCalledWith({ enabled: true });
+    // Someone else answered it: there is nothing left to see.
+    await open({});
+    expect(state.readAsks).toHaveBeenCalledWith({ enabled: true });
   });
 });

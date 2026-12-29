@@ -105,6 +105,7 @@ describe("Now and Up next (#8304)", () => {
             id: "c-1",
             name: "Interfraternity Council",
             mark_text: "IFC",
+            color: "#3e7bd6",
           },
         }),
         ticket({}),

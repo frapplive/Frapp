@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -14,12 +14,20 @@ import { weekdayColumns } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   useWallCalendar,
-  type CalendarData,
+  type CalendarDrawn,
   type WallCell,
   type WallPage,
 } from "@repo/hooks";
 import { paper } from "@repo/theme/paper";
-import { curve, motion, opacity, radius, size, space } from "@repo/theme/phone";
+import {
+  curve,
+  motion,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import {
@@ -30,9 +38,10 @@ import {
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useUi } from "@repo/ui/phone/around";
 
-const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);
 import { useScrollLock } from "@repo/ui/phone/scroll-lock";
 import { Symbol } from "@repo/ui/phone/symbol";
+
+const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);
 
 /** A day's height until one has been measured. */
 const DAY = space[12];
@@ -61,12 +70,13 @@ export function WallCalendar({
   day,
   aside,
 }: {
-  data: CalendarData;
+  data: CalendarDrawn;
   now: Date;
   wall: WallPage;
   /** The day picked, or today. */
   day: string;
-  aside: ReactNode;
+  /** Beside Today on its band: what it shows, and what is on it. */
+  aside?: ReactNode;
 }) {
   const { title, weeks } = useWallCalendar(data, now, { page: wall.page, day });
   const { reduceMotion } = useUi();
@@ -146,7 +156,24 @@ export function WallCalendar({
     <View style={styles.wall}>
       <Wall
         month={title}
-        aside={aside}
+        aside={
+          <>
+            {wall.toToday ? (
+              <Pressable
+                {...pressTag("Calendar today")}
+                accessibilityRole="button"
+                onPress={wall.toToday}
+                style={({ pressed }) => [
+                  styles.toToday,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.todayWords}>{CALENDAR_WORDS.today}</Text>
+              </Pressable>
+            ) : null}
+            {aside}
+          </>
+        }
         letters={WEEKDAY_LETTERS}
         foot={
           <View style={styles.foot}>
@@ -290,6 +317,12 @@ const styles = StyleSheet.create({
   days: { overflow: "hidden" },
   day: { flex: 1 },
   pressed: { opacity: opacity.pressed },
+  toToday: {
+    minHeight: size.touch,
+    justifyContent: "center",
+    paddingHorizontal: space[2],
+  },
+  todayWords: { ...text("body", "semibold"), color: paper.inkLight },
   // Its presses come down over the sheet's own edge.
   foot: { flexDirection: "row", marginBottom: -space[2] },
   arrow: {

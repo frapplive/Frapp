@@ -105,7 +105,7 @@ Every rule below is checked against this week, not against one PNM and one chapt
 | Event night | 2 brothers at the door | Mark 20 to 40 PNMs present as they arrive | Phone | Search the PNM roster by first name and tap; works with one hand; repeat taps are harmless |
 | Chapter meeting | Whole chapter | Talks through the `bid_ready` list and votes | Phones in the room | One name at a time, answered on a phone; how it's going stays hidden until the name closes ([`rush.md` § Voting on bids](rush.md#voting-on-bids)) |
 | Bid night | President or recruitment chair | Gives 10 to 20 bids outside Frapp and marks each one given | Phone or laptop | One tap on each prospect, with an undo |
-| The whole season | Council VP of Recruitment | Watches registration, verdicts and bid counts | Laptop, web | Every candidate with the form they filled out, and bids as counts per chapter ([below](#council-officers-are-also-chapter-members)) |
+| The whole season | Council VP of Recruitment | Watches registration, verdicts and bid counts | Laptop, web | Every candidate, the forms each filled out, and bids as counts per chapter ([below](#council-officers-are-also-chapter-members)) |
 
 **Phone first.** Logging a contact, marking attendance, voting, moving a stage and reading a candidate's page must all work on mobile in the MVP. Setting up the form, managing stages and tags, merges, imports and reports may be web-only at first. The UI design owns the screens, but it may not move a phone action above to web-only.
 
@@ -184,7 +184,7 @@ The council never reads a chapter's pipeline. It holds only what was sent up.
 
 An IFC officer is usually a brother in one of the chapters the council covers, so whoever opens the master list learns who is talking to a rival. Paul decided on 2026-12-22 that the council sees it all the same: "The whole point is for IfC in this case to be able to see a list of all candidates and what form they filled out to get into the master list." That replaced counts only until the season closes (Winston, 2026-11-11 and 2026-11-24). So, from the first day of a season:
 
-- **Every candidate shows the form or forms they filled out,** a chapter's or the council's, with the code it came from, and every chapter they picked.
+- **Every candidate shows the form or forms they filled out,** a chapter's or the council's, with the code it came from, and every chapter they picked. The forms are on the candidate's own page, and a filter and the download have them for the whole list, whose rows keep to the name, the class and the chapters picked _(Changed in #9148 by Paul, 2026-12-28: until then each row said its form too.)_.
 - **Someone who filled out two forms is one row.**
 - **Bids show as counts per chapter,** made and still out, never by name. By name the council sees only who joined.
 - **Only the President and the VP Recruitment open the list** until the council gives `council:recruitment_view` to someone else.
@@ -193,7 +193,7 @@ An IFC officer is usually a brother in one of the chapters the council covers, s
 
 ### The council's Recruitment page
 
-Built for the web and the phone in #8788 (2026-12-22). It has two views, on one season at a time.
+Built for the web and the phone in #8788 (2026-12-22). The season stands on a card at the top with its numbers and where it is up to (#9148), over two views of it.
 
 - **Candidates:** everyone on the list, with search, and one Filter for form, chapter, class and who joined. A candidate opens their own page: school email, class, forms, chapters picked and where they joined.
 - **Chapters:** each accepted chapter with how many picked it, its bids and how many joined. A chapter opens its candidates.

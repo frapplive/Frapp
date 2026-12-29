@@ -17,6 +17,7 @@ import {
   EMPTY_SEASON_DRAFT,
   type CouncilDuplicatePair,
   type CouncilMasterList,
+  type CouncilRecruitmentCounts,
   type CouncilSeason,
   type CouncilSeasonDraft,
 } from "./council-recruitment";
@@ -35,6 +36,8 @@ const councilRecruitmentKeys = {
     ["council-recruitment", councilId] as const,
   list: (councilId: string | null, term: string | null) =>
     ["council-recruitment", councilId, "list", term] as const,
+  counts: (councilId: string | null) =>
+    ["council-recruitment", councilId, "counts"] as const,
   duplicates: (councilId: string | null) =>
     ["council-recruitment", councilId, "duplicates"] as const,
 };
@@ -61,6 +64,27 @@ export function useCouncilMasterList(
     enabled: (options?.enabled ?? true) && !!councilId,
     staleTime: FRESH_MS,
     refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * What the season that matters now adds up to, for a page that names nobody:
+ * unlike the list, it logs nobody as read.
+ */
+export function useCouncilRecruitmentCounts(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    queryKey: councilRecruitmentKeys.counts(councilId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/council/recruitment/counts",
+        { signal },
+      );
+      if (error) throw error;
+      return data as CouncilRecruitmentCounts;
+    },
+    enabled: (options?.enabled ?? true) && !!councilId,
   });
 }
 

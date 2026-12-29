@@ -1,5 +1,9 @@
+import { HOUSE_SEED } from '@repo/chapter-theme';
 import { chapterTextMark } from '@repo/validation';
-import { orgHidingGreekLettersIn } from '@repo/org-archetypes';
+import {
+  orgDefaultAccent,
+  orgHidingGreekLettersIn,
+} from '@repo/org-archetypes';
 
 /**
  * The text mark a card a visitor sees before joining shows for a chapter:
@@ -32,4 +36,20 @@ export function directoryCardMarkText(row: {
       greek_letters: row.org_letters,
     },
   });
+}
+
+/**
+ * The color a chapter's mark is cut from where another tenant sees it: the one
+ * it picked, else its organization's own, else the gold every chapter starts
+ * on. Always `#RRGGBB`.
+ */
+export function chapterCardColor(chapter: {
+  name: string;
+  branding?: Record<string, unknown> | null;
+}): string {
+  const colors = chapter.branding?.colors as { accent?: unknown } | undefined;
+  const picked = colors?.accent;
+  return typeof picked === 'string' && /^#[0-9a-f]{6}$/i.test(picked)
+    ? picked
+    : (orgDefaultAccent(chapter.name) ?? HOUSE_SEED);
 }

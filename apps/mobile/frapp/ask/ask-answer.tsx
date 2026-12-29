@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   askChipsShown,
   useAskSignal,
@@ -56,6 +56,7 @@ import {
 import { AskAttachedChips, AskQuestionPhotos } from "./ask-attach";
 import { AskSteps } from "@repo/ui/phone/ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
+import { reachPerson, type PersonAddress } from "../ui/reach-person";
 import { CopyButton } from "@repo/ui/phone/copy-button";
 
 /**
@@ -508,7 +509,7 @@ function ContactLine({
 }: {
   label: string;
   value: string;
-  href: string;
+  href: PersonAddress;
   first: boolean;
 }) {
   return (
@@ -516,7 +517,7 @@ function ContactLine({
       <Text style={styles.contactLabel}>{label}</Text>
       <Text
         accessibilityRole="link"
-        onPress={() => void Linking.openURL(href).catch(() => undefined)}
+        onPress={() => reachPerson(href)}
         style={styles.contactValue}
         numberOfLines={1}
       >

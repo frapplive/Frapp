@@ -1749,6 +1749,16 @@ export class NeedsYouCouncilRequestDto implements CouncilRequest {
   @ApiProperty()
   chapter_name: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'What its mark shows; null for its initials.',
+  })
+  mark_text: string | null;
+
+  @ApiProperty({ description: "The chapter's own color, `#RRGGBB`." })
+  color: string;
+
   @ApiProperty({ type: CouncilAskerDto, nullable: true })
   asked_by: CouncilAskerDto | null;
 

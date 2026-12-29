@@ -153,6 +153,12 @@ export function councilScreenUrl(origin: string, screenKey: string): string {
   return `${origin.trim().replace(/\/+$/, "")}${COUNCIL_SCREEN_PATH}/${encodeURIComponent(screenKey)}`;
 }
 
+/** The key in that link, which reads the code on the screen now. */
+export function councilScreenKey(url: string): string | null {
+  const [, key] = url.split(`${COUNCIL_SCREEN_PATH}/`);
+  return key ? decodeURIComponent(key) : null;
+}
+
 /** Names a council's event on the shared check-in path. */
 export const COUNCIL_CHECK_IN_PARAM = "council";
 

@@ -12,18 +12,22 @@ import {
   type ChapterMarkProps,
 } from "./chapter-mark.model";
 
+export { markOf } from "./chapter-mark.model";
+
 const useLook = chapterLook(chapterMarkLook);
 
 /** The chapter's mark. The name beside it is what a screen reader says. */
 export function ChapterMark(props: ChapterMarkProps) {
   const ui = useLook();
-  const { picture, letters, ink, picks } = chapterMarkDrawn(props);
+  const { picture, letters, ink, cut, picks } = chapterMarkDrawn(props);
   const place = markLetterPlace(letters, ACROSS);
   const drawn = ui("picture");
   const written = ui("letters", picks);
+  const frame = ui("frame", picks);
   return (
     <View
-      {...ui("frame", picks)}
+      {...frame}
+      style={[frame.style, cut ? { backgroundColor: cut } : null]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >

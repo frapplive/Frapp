@@ -636,14 +636,6 @@ export const size = {
   factLabelSmall: 84,
   /** The chapter's mark in the sidebar. */
   mark: 30,
-  /**
-   * How wide another chapter's mark is in a list (a council's Chapters,
-   * #8570), at `mark`'s height: three Greek letters or a short name of four
-   * read in full, which the square cuts, and the names beside them start on
-   * one edge. The least it is: a longer short name (six letters at most)
-   * widens its own tile rather than being cut.
-   */
-  markWide: 44,
 
   /** A menu, a popover, and a hover word at its widest. */
   menu: 236,
@@ -958,6 +950,13 @@ export const container = {
    * and the phone's two and three in a narrower pane.
    */
   photosWide: 560,
+  /**
+   * Chapters as tiles go four to a line from here, and six from `twoUp`; a
+   * narrower pane keeps the phone's three.
+   */
+  tilesWide: 560,
+  /** A season's card has its name at its left from here, and on top below it. */
+  seasonWide: 640,
 } as const;
 
 /**

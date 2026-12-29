@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  AFFILIATION_NOT_FOUND_CODE,
   COUNCIL_EVENT_REFUSAL,
   councilCheckInUntil,
   councilCheckInUrl,
@@ -16,7 +17,7 @@ import type {
   CouncilEventCount,
   CouncilEventPerson,
 } from '#domain/entities/council-event.entity';
-import { InvalidInputError } from '#domain/errors/domain-error';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 import {
   AFFILIATION_REPOSITORY,
   type IAffiliationRepository,
@@ -219,44 +220,26 @@ export class CouncilEventService {
     semester: CouncilChapterEventView[];
   }> {
     const event = await this.event(councilId, id);
-    const now = new Date();
-    const semesterOf = (one: CouncilEvent) =>
-      councilSemesterStart(new Date(one.starts_at));
-    // Only events that are over, that people could check in to, and that
-    // asked for someone.
-    const semester = (await this.events.findByCouncil(councilId)).filter(
-      (other) =>
-        semesterOf(other) === semesterOf(event) &&
-        other.need_kind !== 'anyone' &&
-        other.check_in_opened_at !== null &&
-        Date.parse(other.ends_at) <= now.getTime() &&
-        !isCouncilCheckInOpen(other, now),
-    );
-    const [people, counts] = await Promise.all([
+    const [people, semester] = await Promise.all([
       this.people(councilId, event.id, chapterId),
-      this.events.counts(
-        semester.map((other) => other.id),
-        chapterId,
-      ),
+      this.semester(councilId, chapterId, new Date(event.starts_at)),
     ]);
-    const countOf = new Map(counts.map((count) => [count.event_id, count]));
-    return {
-      people,
-      semester: semester.flatMap((other) => {
-        const count = countOf.get(other.id);
-        return count
-          ? [
-              {
-                id: other.id,
-                name: other.name,
-                starts_at: other.starts_at,
-                needed: count.needed,
-                here: count.here,
-              },
-            ]
-          : [];
-      }),
-    };
+    return { people, semester };
+  }
+
+  /** How one of the council's chapters is doing this semester. */
+  async chapterSemester(
+    councilId: string,
+    chapterId: string,
+  ): Promise<CouncilChapterEventView[]> {
+    const links = await this.affiliations.findLiveLinksForCouncil(councilId);
+    if (!links.some((link) => link.chapter_id === chapterId)) {
+      throw new NotFoundError({
+        code: AFFILIATION_NOT_FOUND_CODE,
+        message: "That chapter isn't in your council.",
+      });
+    }
+    return this.semester(councilId, chapterId, new Date());
   }
 
   /** The whole sign-in sheet, for Download. */
@@ -294,6 +277,38 @@ export class CouncilEventService {
     const event = await this.events.findForCouncil(councilId, id);
     if (!event) throw councilEventNotFound();
     return event;
+  }
+
+  /**
+   * A chapter at each event of the semester `day` is in: only events that are
+   * over, that people could check in to, and that asked for someone.
+   */
+  private async semester(
+    councilId: string,
+    chapterId: string,
+    day: Date,
+  ): Promise<CouncilChapterEventView[]> {
+    const now = new Date();
+    const start = councilSemesterStart(day);
+    const events = (await this.events.findByCouncil(councilId)).filter(
+      (event) =>
+        councilSemesterStart(new Date(event.starts_at)) === start &&
+        event.need_kind !== 'anyone' &&
+        event.check_in_opened_at !== null &&
+        Date.parse(event.ends_at) <= now.getTime() &&
+        !isCouncilCheckInOpen(event, now),
+    );
+    const counts = await this.events.counts(
+      events.map((event) => event.id),
+      chapterId,
+    );
+    const countOf = new Map(counts.map((count) => [count.event_id, count]));
+    return events.flatMap(({ id, name, starts_at }) => {
+      const count = countOf.get(id);
+      return count
+        ? [{ id, name, starts_at, needed: count.needed, here: count.here }]
+        : [];
+    });
   }
 
   private async fields(

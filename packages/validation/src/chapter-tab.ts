@@ -23,6 +23,13 @@ export const CHAPTER_TAB_WORDS = {
       several(prospects, "prospect", "prospects"),
       ...(toFollowUp > 0 ? [`${toFollowUp} to follow up`] : []),
     ].join(", "),
+  /** A council's Chapters: "15 at Westminster College". */
+  chapters: (count: number, school: string | null) =>
+    school
+      ? `${count.toLocaleString()} at ${school}`
+      : several(count, "chapter", "chapters"),
+  /** A council's Recruitment, once someone has. */
+  signedUp: (count: number) => `${count.toLocaleString()} signed up`,
   /** Under two notes, where more wait. */
   seeAll: (count: number) => `See all ${count}`,
 } as const;

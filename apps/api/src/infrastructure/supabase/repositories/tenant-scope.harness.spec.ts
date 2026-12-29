@@ -623,6 +623,25 @@ describe('tenant-scope harness', () => {
       expect(byNot).toHaveLength(2);
     });
 
+    it('reads a JSON path that ends in an object, not only one that ends in text', async () => {
+      const meta = { target: { screen: 'a', view: 'b' } };
+      const harness = createTenantHarness({
+        tables: {
+          widgets: [inA({ id: ROW_A, meta }), inB({ id: ROW_B, meta })],
+        },
+      });
+      const without = async (target: string) => {
+        const { data } = await (harness.client as any)
+          .from('widgets')
+          .select('*')
+          .not('meta->target', 'cs', target);
+        return data;
+      };
+
+      expect(await without('{"screen":"a","view":"b"}')).toHaveLength(0);
+      expect(await without('{"screen":"a","view":"c"}')).toHaveLength(2);
+    });
+
     it('negates with Postgres three-valued logic, not JS truthiness', async () => {
       const harness = createTenantHarness({
         tables: {

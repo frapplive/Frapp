@@ -1,5 +1,11 @@
 import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { chapterMarkStates } from "@repo/ui/states/chapter-mark";
+import { MarkRow } from "@repo/ui/phone/mark-row";
+import { markRowStates } from "@repo/ui/states/mark-row";
+import { ChapterTile, ChapterTiles } from "@repo/ui/phone/chapter-tile";
+import { chapterTileStates } from "@repo/ui/states/chapter-tile";
+import { SeasonCard } from "@repo/ui/phone/season-card";
+import { seasonCardStates } from "@repo/ui/states/season-card";
 import { WarnStrip } from "@repo/ui/phone/warn-strip";
 import { warnStripStates } from "@repo/ui/states/warn-strip";
 import { Button } from "@repo/ui/phone/button";
@@ -39,6 +45,20 @@ export function Marks() {
             <View key={state} style={styles.mark}>
               <ChapterMark {...mark} />
               <Note>{`a chapter’s mark: ${state}`}</Note>
+            </View>
+          ))}
+
+          {Object.entries(markRowStates).map(([state, row]) => (
+            <View key={state} style={styles.mark}>
+              <MarkRow {...row} />
+              <Note>{`chapters’ marks in a row: ${state}`}</Note>
+            </View>
+          ))}
+
+          {Object.entries(seasonCardStates).map(([state, season]) => (
+            <View key={state}>
+              <SeasonCard {...season} />
+              <Note>{`a season: ${state}`}</Note>
             </View>
           ))}
 
@@ -137,6 +157,16 @@ export function Marks() {
           ))}
         </Stack>
       </AtInset>
+      <ChapterTiles>
+        {Object.entries(chapterTileStates).map(([state, tile]) => (
+          <ChapterTile
+            key={state}
+            {...tile}
+            onOpen={tile.track ? () => {} : undefined}
+          />
+        ))}
+      </ChapterTiles>
+      <Note>chapters as tiles, by how much each has sent</Note>
     </Section>
   );
 }

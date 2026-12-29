@@ -16,11 +16,18 @@
     height: var(--fr-spacing-mark);
     border-radius: var(--fr-radius-tile);
   }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--size-small) {
+    min-width: var(--fr-spacing-face-small);
+    min-height: var(--fr-spacing-face-small);
+    padding-left: var(--fr-spacing-0_5);
+    padding-right: var(--fr-spacing-0_5);
+    border-radius: var(--fr-radius-mark);
+  }
   .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--size-wide) {
-    min-width: var(--fr-spacing-mark-wide);
-    min-height: var(--fr-spacing-mark);
-    padding-left: var(--fr-spacing-1);
-    padding-right: var(--fr-spacing-1);
+    min-width: var(--fr-spacing-control);
+    min-height: var(--fr-spacing-control);
+    padding-left: var(--fr-spacing-0_5);
+    padding-right: var(--fr-spacing-0_5);
     border-radius: var(--fr-radius-tile);
   }
   .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--size-large) {
@@ -72,11 +79,18 @@
     font-weight: var(--fr-font-weight-bold);
     color: var(--fr-color-text);
   }
-  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--size-wide) {
+  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--size-small) {
     font-size: var(--fr-text-meta);
     line-height: var(--fr-text-meta--line-height);
     letter-spacing: var(--fr-text-meta--letter-spacing);
     font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--size-wide) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
     font-weight: var(--fr-font-weight-bold);
   }
   .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--size-large) {
@@ -93,8 +107,21 @@
     font-weight: var(--fr-text-heading--font-weight);
     font-weight: var(--fr-font-weight-bold);
   }
+  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--size-bare) {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
   .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--tone-accent) {
     color: var(--accent-on-primary, #292109);
+  }
+  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--ink-dark) {
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--ink-light) {
+    color: var(--fr-color-paper-ink-light);
   }
   .ui-chapter-mark-shape {
     fill: var(--fr-color-text);

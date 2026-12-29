@@ -1,4 +1,4 @@
-import { plateOf } from "@repo/theme/paper";
+import { paper, plateOf } from "@repo/theme/paper";
 import { accent, size } from "@repo/theme/phone";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -22,20 +22,38 @@ vi.mock("../around/around.phone", async () => ({
 const beta = { name: "Beta Theta Pi" };
 
 describe.each(Object.entries(chapterMarkStates))("%s", (_, state) => {
-  it("looks and reads alike on both, but for the plate's own ink", () => {
+  it("looks and reads alike on both, but for a chapter's own colors", () => {
     const web = draw(WebMark, state);
     const phone = draw(PhoneMark, state);
     const { onWeb, onPhone } = drawnAlike(chapterMarkLook, web, phone);
-    // The plate's ink is a style of its own on web, over the look's color.
-    const own = web.findAll(({ props }) => !!props.style?.color)[0]?.props;
-    const ink = own ? { color: own.style.color } : {};
-    expect(ink).toEqual(state.on ? { color: plateOf(state.on).stub } : {});
+    // Those are a style of their own on web, over the look's.
+    const own = (key: "color" | "backgroundColor") => {
+      const at = web.findAll(({ props }) => !!props.style?.[key])[0]?.props;
+      return at ? { [key]: at.style[key] } : {};
+    };
+    const inked = state.on && state.size !== "bare";
+    expect(own("color")).toEqual(
+      inked ? { color: plateOf(state.on!).stub } : {},
+    );
+    expect(own("backgroundColor")).toEqual(
+      state.color ? { backgroundColor: plateOf(state.color).stub } : {},
+    );
+    const over: Record<string, object> = {
+      frame: own("backgroundColor"),
+      letters: own("color"),
+    };
     expect(
       onWeb.map(([part, style]) => [
         part,
-        part === "letters" ? { ...(style as object), ...ink } : style,
+        { ...(style as object), ...over[part as string] },
       ]),
-    ).toEqual(onPhone);
+    ).toEqual(
+      // What only a chapter's color says is no style of the look's to keep.
+      onPhone.map(([part, style]) => [
+        part,
+        part === "frame" ? { ...(style as object), ...over.frame } : style,
+      ]),
+    );
     expect(words(phone)).toEqual(words(web));
     expect(web.findAllByProps({ "aria-hidden": "true" })).toHaveLength(1);
     expect(
@@ -67,6 +85,17 @@ it("keeps the letters of an organization that hides them out of it", () => {
   };
   for (const Mark of [WebMark, PhoneMark])
     expect(words(draw(Mark, fiji)).join("")).not.toContain("ΦΓΔ");
+});
+
+it("reads its letters on any color it is cut from", () => {
+  const letters = (color: string) =>
+    styleOnPhone(
+      chapterMarkLook,
+      draw(PhoneMark, { ...beta, size: "wide", color }),
+      "letters",
+    ).color;
+  expect(letters("#f2c230")).toBe(paper.ink);
+  expect(letters("#5a1024")).toBe(paper.inkLight);
 });
 
 it("grows its letters with whatever holds it, set in the same place", () => {

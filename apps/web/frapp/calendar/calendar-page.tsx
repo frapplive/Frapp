@@ -12,7 +12,6 @@ import {
 } from "@repo/hooks";
 import { useWaitingOnYou } from "@repo/hooks/calendar-task-view";
 import { useShellLook } from "@repo/hooks/shell-look";
-import { size, space } from "@repo/theme/tokens";
 import {
   EVENT_CREATE_PERMISSIONS,
   WEB_ADDRESS_PARAMS,
@@ -29,12 +28,11 @@ import { useCameBack, useSettleHere } from "../shell/place-address";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { TaskMenuHost } from "../tasks/task-menu";
 import { CALENDAR_TASKS_PATH, newEventOnPath } from "../tasks/task-paths";
-import { cn } from "../ui/cn";
-import { useElementWidth } from "../ui/element-width";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { DayBars } from "./calendar-bars";
+import { CalendarColumns, useWallBeside } from "./calendar-columns";
 import { CalendarDays, WaitingOnYou } from "./calendar-days";
 import { useCalendarMoves } from "./calendar-moves";
 import {
@@ -45,9 +43,6 @@ import {
 } from "./calendar-panel";
 import { ShownMenu } from "./shown-menu";
 import { WallCalendar } from "./wall-calendar";
-
-/** The wall and the days stand side by side from here: two walls and the gap. */
-const BESIDE_WIDTH = size.wall * 2 + space[6];
 
 /**
  * Calendar on web (#9143), at `/events`, the phone's
@@ -96,8 +91,8 @@ export function CalendarPage({
   const { permissions } = useShellLook().access;
   const settle = useSettleHere();
   const hold = usePaidWriteHold();
-  const { ref, width } = useElementWidth<HTMLDivElement>();
-  const beside = width === null || width >= BESIDE_WIDTH;
+  const room = useWallBeside();
+  const { beside } = room;
   const showsWaiting = beside || day === today;
 
   const newEvent =
@@ -169,33 +164,24 @@ export function CalendarPage({
       <PaneBody keep={`calendar:${day}`}>
         <ReadOnlyRow />
         <TaskMenuHost>
-          <div
-            ref={ref}
-            className={cn(
-              "fr:flex fr:flex-1 fr:gap-6",
-              beside ? "fr:items-start" : "fr:flex-col",
-            )}
+          <CalendarColumns
+            room={room}
+            wall={
+              <>
+                <WallCalendar
+                  data={data}
+                  now={now}
+                  wall={wall}
+                  day={day}
+                  beside={beside}
+                />
+                {beside ? notes : null}
+              </>
+            }
           >
-            <div
-              className={cn(
-                "fr:flex fr:flex-col fr:gap-8",
-                beside && "fr:sticky fr:top-0 fr:w-wall fr:shrink-0",
-              )}
-            >
-              <WallCalendar
-                data={data}
-                now={now}
-                wall={wall}
-                day={day}
-                beside={beside}
-              />
-              {beside ? notes : null}
-            </div>
-            <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-6 fr:self-stretch">
-              {beside ? null : notes}
-              {days}
-            </div>
-          </div>
+            {beside ? null : notes}
+            {days}
+          </CalendarColumns>
         </TaskMenuHost>
       </PaneBody>
     </Pane>

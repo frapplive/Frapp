@@ -75,6 +75,7 @@ import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/en
 import { requireEnv } from "./lib/env.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { oneLine } from "./lib/one-line.mjs";
 
 export const SUPABASE_API_BASE = "https://api.supabase.com";
 
@@ -120,15 +121,6 @@ export function parseThresholdPercent(raw) {
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────
-
-/**
- * Text from outside, made one line. A reason lands in a markdown table cell and
- * in a `::error::` workflow command, and a newline ends both: a multi-line
- * Postgres error would split the row and push its status onto a stray line.
- */
-export function oneLine(text) {
-  return String(text).replace(/\s+/g, " ").trim();
-}
 
 /** A short reason from a Management API error body, which is JSON with a `message` when there is one. */
 function describeFailure(status, text) {

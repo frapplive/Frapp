@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper, ticket } from "@repo/theme/paper";
 import { size } from "@repo/theme/phone";
+import { eventTypeColor, type EventTypeColor } from "@repo/theme/tokens";
 import { Dimensions } from "react-native";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -116,9 +117,9 @@ describe("what an opened ticket looks like", () => {
   });
 
   it("gives a name still to write ink that reads on every type's color", () => {
-    for (const { stub } of Object.values(ticket))
+    for (const type of Object.keys(eventTypeColor) as EventTypeColor[])
       expect(
-        contrastRatio(parseHex(paper.inkMuted)!, parseHex(stub)!),
+        contrastRatio(parseHex(paper.inkMuted)!, parseHex(ticket[type].stub)!),
       ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 

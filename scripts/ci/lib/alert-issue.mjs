@@ -434,12 +434,11 @@ export async function raiseAlert({
  *   open is unknown. A lookup that fails on a later page closes nothing either,
  *   not even the open matches an earlier page returned; the next run with a
  *   clean read closes them. "unread" is kept apart from "failed" because the
- *   callers' policies differ. Every daily watchdog goes red on it (the
- *   conformance pair, check-migration-drift, production-guardrails,
- *   production-backup-env, both backup-freshness watchdogs,
- *   production-release-pin, routine-heartbeat, supabase-quota and
- *   npm-audit-watch): one failed
- *   read is usually transient, but a
+ *   callers' policies differ. Every daily watchdog, and the weekly
+ *   search-console, goes red on it (the conformance pair, check-migration-drift,
+ *   production-guardrails, production-backup-env, both backup-freshness
+ *   watchdogs, production-release-pin, routine-heartbeat, supabase-quota and
+ *   npm-audit-watch): one failed read is usually transient, but a
  *   lasting one means the job's token lost issues access, and then the next
  *   real failure could not raise its alert either. production-uptime passes
  *   with a warning, because at a 15-minute cadence a blip would be constant
