@@ -35,6 +35,7 @@ import { ReadsEarly } from '../decorators/reads-early.decorator';
 import {
   readDocumentFoldersEarly,
   readDocumentsEarly,
+  readDocumentsSummaryEarly,
 } from '../../infrastructure/supabase/resources-early-read';
 import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
@@ -61,6 +62,7 @@ import {
   ChapterDocumentDto,
   OpenedDocumentDto,
   DocumentFolderDto,
+  DocumentsSummaryDto,
   CreateDocumentTypeDto,
   RequestDocumentUploadUrlsDto,
   DocumentUploadUrlsResponseDto,
@@ -304,6 +306,23 @@ export class ChapterDocumentController {
       this.chapterDocumentService.findByChapter(chapterId, userId, filter, {
         minutes,
       }),
+    );
+  }
+
+  // Before `:id`, so `summary` isn't read as a document id.
+  @Get('summary')
+  @ReadsEarly(readDocumentsSummaryEarly)
+  @ApiOperation({
+    summary:
+      'What Resources opens with: the folders with what each holds, and the files its first page names',
+  })
+  @ApiOkResponse({ type: DocumentsSummaryDto })
+  async summary(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<DocumentsSummaryDto> {
+    return runWithEarlyReads(() =>
+      this.chapterDocumentService.summary(chapterId, userId),
     );
   }
 
