@@ -62,6 +62,13 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-29",
+    title: "New in this update",
+    changes: [
+      "Large documents show their first page sooner on the web and desktop too.",
+    ],
+  },
+  {
     date: "2026-12-28",
     title: "New in this update",
     changes: [
