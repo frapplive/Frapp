@@ -32,6 +32,9 @@ import { isOnOneOfOrigins } from "./native-app";
  * already mints in copied message links.
  */
 
+/** `/messages?new=1&others=all`: every other chapter, and not one of them. */
+export const OTHER_CHAPTERS_ALL = "all";
+
 /** The query parameters each page owns, by page. */
 export const WEB_ADDRESS_PARAMS = {
   chat: {
@@ -43,6 +46,11 @@ export const WEB_ADDRESS_PARAMS = {
     channel: CHAT_LINK_CHANNEL_PARAM,
     thread: "thread",
     message: CHAT_LINK_MESSAGE_PARAM,
+    /**
+     * Over New message, the other chapters someone can write to
+     * ({@link OTHER_CHAPTERS_ALL}) or one of them, by its id.
+     */
+    others: "others",
   },
   documents: {
     folder: "folder",
@@ -459,8 +467,17 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/messages",
     params: Object.values(P.messages),
-    ids: [P.messages.channel, P.messages.thread, P.messages.message],
+    ids: [
+      P.messages.channel,
+      P.messages.thread,
+      P.messages.message,
+      P.messages.others,
+    ],
     frapp: conversationScreens(P.messages),
+    frappMissing: {
+      [P.messages.others]:
+        "It stands over New message, which no link opens on the phone: a link here opens Messages.",
+    },
     phone: [
       {
         when: [P.messages.channel],

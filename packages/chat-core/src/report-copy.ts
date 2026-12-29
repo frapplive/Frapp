@@ -3,6 +3,7 @@ import type { components } from "@repo/api-sdk/types";
 import {
   AI_REPORT_COPY,
   BETWEEN_WORDS,
+  SHARED_NOTHING_SAID_REFUSAL,
   type ReportReader,
 } from "@repo/validation";
 
@@ -90,5 +91,20 @@ export function reportFailureBody(error: unknown): string | null {
   const status = statusOf(error);
   return status === 403 || status === 404 || status === 409
     ? REPORT_UNAVAILABLE_BODY
+    : null;
+}
+
+/** A conversation reported whole, to Frapp: the words that differ. */
+export const REPORT_CONVERSATION_ALREADY_BODY =
+  "You already reported this conversation.";
+const CONVERSATION_UNAVAILABLE_BODY =
+  "This conversation can't be reported anymore.";
+
+/** {@link reportFailureBody} for one: its only 409 is that they never wrote. */
+export function conversationReportFailureBody(error: unknown): string | null {
+  const status = statusOf(error);
+  if (status === 409) return SHARED_NOTHING_SAID_REFUSAL;
+  return status === 403 || status === 404
+    ? CONVERSATION_UNAVAILABLE_BODY
     : null;
 }

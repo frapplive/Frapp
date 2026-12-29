@@ -8,6 +8,7 @@ import {
   stageFirstMessage,
   subscribeNewMessageDrafts,
   takeFirstMessage,
+  writeDraftToOutside,
 } from "./first-message";
 
 describe("a new message's first words", () => {
@@ -138,6 +139,33 @@ describe("a new message left unsent", () => {
     // Only spaces, and nobody picked: nothing worth keeping.
     keepNewMessageDraft("me", "ch", { to: [], text: "  " });
     expect(hasNewMessageDraft("me", "ch")).toBe(false);
+  });
+
+  it("takes someone at another chapter alone, and keeps the words", () => {
+    const kai = {
+      user_id: "kai",
+      name: "Kai Reyes",
+      avatar_url: null,
+      title: "President",
+      chapter: {
+        id: "dnr",
+        name: "Delta Nu Rho",
+        mark_text: "ΔΝΡ",
+        color: "#7a4a2b",
+        kind: "chapter" as const,
+      },
+    };
+    keepNewMessageDraft("me", "ch3", { to: ["u1"], text: "Hi" });
+    writeDraftToOutside("me", "ch3", kai);
+    expect(readNewMessageDraft("me", "ch3")).toEqual({
+      to: [],
+      text: "Hi",
+      outside: kai,
+    });
+    keepNewMessageDraft("me", "ch3", { to: [], text: "", outside: kai });
+    expect(hasNewMessageDraft("me", "ch3")).toBe(true);
+    keepNewMessageDraft("me", "ch3", { to: [], text: "" });
+    expect(hasNewMessageDraft("me", "ch3")).toBe(false);
   });
 
   it("tells whoever listens when a draft is kept or let go", () => {

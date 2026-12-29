@@ -13,6 +13,7 @@
  * opens (its list couldn't be read again), or an outbox that refuses them,
  * leaves them under the pencil (#7064).
  */
+import type { components } from "@repo/api-sdk/types";
 import { FIRST_MESSAGE_WORDS } from "@repo/validation";
 import { countsAsUnsaved } from "./unsaved-work";
 
@@ -107,6 +108,9 @@ export async function sendFirstMessage(
   }
 }
 
+/** Someone at another chapter, for the job they do there. */
+export type OutsidePerson = components["schemas"]["OutsidePersonDto"];
+
 /**
  * A new message being written: who it is to and what it says. Closing New
  * message keeps it, so the pencil brings it back as it was left;
@@ -117,6 +121,8 @@ export type NewMessageDraft = {
   /** The people picked, in the order they were picked. */
   to: readonly string[];
   text: string;
+  /** Someone at another chapter, who is written to alone: `to` is empty. */
+  outside?: OutsidePerson;
 };
 
 const NO_DRAFT: NewMessageDraft = { to: [], text: "" };
@@ -140,9 +146,20 @@ export function keepNewMessageDraft(
   draft: NewMessageDraft,
 ): void {
   const key = draftKey(viewerId, chapterId);
-  if (draft.to.length === 0 && draft.text.trim() === "") drafts.delete(key);
-  else drafts.set(key, draft);
+  if (!draft.outside && draft.to.length === 0 && draft.text.trim() === "") {
+    drafts.delete(key);
+  } else drafts.set(key, draft);
   for (const listener of listeners) listener();
+}
+
+/** Puts someone at another chapter in To, alone, over the words already there. */
+export function writeDraftToOutside(
+  viewerId: string | null,
+  chapterId: string | null,
+  outside: OutsidePerson,
+): void {
+  const { text } = readNewMessageDraft(viewerId, chapterId);
+  keepNewMessageDraft(viewerId, chapterId, { to: [], text, outside });
 }
 
 /** For `useSyncExternalStore`: told when any draft is kept or let go. */

@@ -266,12 +266,17 @@ function idsIn(rows: unknown): string[] {
 
 /** The ids in the cached conversations between chapters (`SHARED_CONVERSATIONS_KEY`). */
 function sharedIdsIn(data: unknown): string[] {
-  const councils = (data as { councils?: unknown } | null | undefined)
-    ?.councils;
-  if (!Array.isArray(councils)) return [];
-  return (councils as ({ channels?: unknown } | null)[]).flatMap((council) =>
-    idsIn(council?.channels),
-  );
+  const { councils, direct } = (data ?? {}) as {
+    councils?: unknown;
+    direct?: unknown;
+  };
+  const theirs = Array.isArray(councils)
+    ? (councils as ({ channels?: unknown } | null)[])
+    : [];
+  return [
+    ...idsIn(direct),
+    ...theirs.flatMap((council) => idsIn(council?.channels)),
+  ];
 }
 
 /**

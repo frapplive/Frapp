@@ -97,4 +97,14 @@ describe("the words for a job", () => {
     );
     expect(BETWEEN_WORDS.headerLine(null, 34, 0)).toBe("34 officers");
   });
+
+  it("says who someone at another chapter is", () => {
+    expect(BETWEEN_WORDS.personLine("President", "Delta Nu Rho")).toBe(
+      "President, Delta Nu Rho",
+    );
+    expect(BETWEEN_WORDS.personLine(null, "Delta Nu Rho")).toBe("Delta Nu Rho");
+    expect(BETWEEN_WORDS.personLine(null, null)).toBe("");
+    expect(BETWEEN_WORDS.chapterCount(17)).toBe("17 chapters");
+    expect(BETWEEN_WORDS.chapterCount(1)).toBe("1 chapter");
+  });
 });

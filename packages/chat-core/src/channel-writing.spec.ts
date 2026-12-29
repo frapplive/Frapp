@@ -14,13 +14,20 @@ const HOLD: ComposerHold = {
   label: BETWEEN_WORDS.stopped,
   endsAt: null,
 };
-const OPEN = { canPost: true, canReact: true, held: null, closedLine: null };
-const HELD = { canPost: false, canReact: false, held: HOLD, closedLine: null };
+const OPEN = {
+  canPost: true,
+  canReact: true,
+  held: null,
+  closedLine: null,
+  textOnly: false,
+};
+const HELD = { ...OPEN, canPost: false, canReact: false, held: HOLD };
 const closed = (closedLine: string, canReact = false) => ({
   canPost: false,
   canReact,
   held: null,
   closedLine,
+  textOnly: false,
 });
 
 const writing = (
@@ -118,5 +125,35 @@ describe("writing between chapters", () => {
     expect(writing({ ...announcements, ...row }, { hold: HOLD }).here).toEqual(
       closed(BETWEEN_WORDS.onlyCouncil),
     );
+  });
+});
+
+describe("two people at two chapters writing to each other", () => {
+  const direct = { type: "SHARED_DM", closed: null, texts_left: null };
+  const waiting: ComposerHold = { ...HOLD, kind: "texts" };
+  const both = (here: ReturnType<typeof writing>["here"]) => ({
+    here,
+    thread: here,
+  });
+
+  it("is open, whatever can_post says of a stop that ended", () => {
+    for (const can_post of [true, false]) {
+      expect(writing({ ...direct, can_post })).toEqual(both(OPEN));
+    }
+  });
+
+  it("takes text alone until a reply, and holds once it is used up", () => {
+    expect(writing({ ...direct, texts_left: 2 })).toEqual(
+      both({ ...OPEN, textOnly: true }),
+    );
+    expect(writing({ ...direct, texts_left: 0 }, { hold: waiting })).toEqual(
+      both({ ...HELD, held: waiting, textOnly: true }),
+    );
+  });
+
+  it("closes once either of them can't read it, a stop said first", () => {
+    const gone = { ...direct, closed: "gone" as const, can_post: false };
+    expect(writing(gone)).toEqual(both(closed(BETWEEN_WORDS.closed)));
+    expect(writing(gone, { hold: HOLD })).toEqual(both(HELD));
   });
 });

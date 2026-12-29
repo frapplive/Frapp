@@ -147,4 +147,36 @@ export const BETWEEN_WORDS = {
   stopped: "You can't write to other chapters",
   reportSent: "Frapp will look at it. They won't be told.",
   notHere: "They aren't in this conversation.",
+
+  // Two officers writing to each other.
+  /** New message's row, the page behind it and the section people are found in. */
+  otherChapters: "Other chapters",
+  /** The same for a council, which has no chapter of its own beside them. */
+  chapters: "Chapters",
+  chapterCount: (n: number) => `${n} ${n === 1 ? "chapter" : "chapters"}`,
+  unchecked: SHARED_UNCHECKED_REFUSAL,
+  search: "Search people and chapters",
+  people: "People",
+  noChapters: "No other chapters yet",
+  noPeople: "Nobody to message here",
+  chaptersLoading: "Loading chapters",
+  chaptersFailed: "Couldn't load the chapters",
+  /** The title over a chapter's page. */
+  chapter: "Chapter",
+  chapterLoading: "Loading chapter",
+  chapterFailed: "Couldn't load the chapter",
+  personLoading: "Loading profile",
+  personFailed: "Couldn't load the profile",
+  peopleFailed: "Couldn't search other chapters",
+  execBoard: COUNCIL_EXEC_BOARD,
+  /** "President, Delta Nu Rho". Someone out of office is their chapter alone. */
+  personLine: (title: string | null, chapterName: string | null) =>
+    [title, chapterName].filter(Boolean).join(", "),
+  closed: SHARED_CLOSED_REFUSAL,
+  textsUsed: SHARED_WAIT_REFUSAL,
+  startFailed: "Couldn't start the conversation",
+  report: "Report",
+  /** The title of the form that sends one. */
+  reportConversation: "Report conversation",
+  reportLine: "Frapp gets their last 10 messages here.",
 } as const;
