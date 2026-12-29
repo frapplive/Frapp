@@ -74,6 +74,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Search no longer stops when you type fast.",
       "Signing out of Frapp now signs out only the device you're on.",
       "Connected to Frapp, Claude can go through tasks by person, the calendar and all your minutes.",
+      "Officers can now chat with the same officers at other chapters in their council.",
     ],
     web: [
       "You can switch accounts while connecting Claude to Frapp.",
