@@ -2,7 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import type { IChatMemberBlockRepository } from '#domain/repositories/chat-moderation.repository.interface';
-import type { ChatMemberBlockRef } from '#domain/entities/chat-moderation.entity';
+import type {
+  BlockedPerson,
+  ChatMemberBlockRef,
+} from '#domain/entities/chat-moderation.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
@@ -142,6 +145,42 @@ export class SupabaseChatMemberBlockRepository implements IChatMemberBlockReposi
     });
     if (error) throw new SupabaseQueryError(error);
     return new Set(data ?? []);
+  }
+
+  async listPeopleBlocked(blockerUserId: string): Promise<BlockedPerson[]> {
+    const { data, error } = await this.supabase.rpc('my_blocks', {
+      p_user: blockerUserId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  /** A repeat leaves the row as it was, so it keeps its date. */
+  async blockPerson(
+    blockerUserId: string,
+    blockedUserId: string,
+    blockedChapterId: string | null,
+  ): Promise<void> {
+    const { error } = await this.supabase.from('user_blocks').upsert(
+      {
+        blocker_user_id: blockerUserId,
+        blocked_user_id: blockedUserId,
+        chapter_id: blockedChapterId,
+      },
+      { onConflict: 'blocker_user_id,blocked_user_id', ignoreDuplicates: true },
+    );
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async unblockPerson(
+    blockerUserId: string,
+    blockedUserId: string,
+  ): Promise<void> {
+    const { error } = await this.supabase.rpc('unblock_person', {
+      p_blocker: blockerUserId,
+      p_blocked: blockedUserId,
+    });
+    if (error) throw new SupabaseQueryError(error);
   }
 
   /**

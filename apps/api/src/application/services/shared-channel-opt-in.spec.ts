@@ -16,8 +16,10 @@ const OPTED_IN = [
   'application/services/chat-notification-preference.service.ts',
   'application/services/chat-reaction.service.ts',
   'application/services/chat-read-state.service.ts',
+  'application/services/chat-report.service.ts',
   'application/services/chat-thread.service.ts',
   'application/services/gif.service.ts',
+  'application/services/person-block.service.ts',
   'application/services/poll.service.ts',
   'application/services/shared-conversation.service.ts',
   // The send itself (`ChatSendService`), which every other caller makes

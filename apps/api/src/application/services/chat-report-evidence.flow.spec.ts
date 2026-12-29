@@ -188,7 +188,12 @@ describe('Reported attachment evidence, end to end (#2481)', () => {
       { findPathsInUse: async () => [] } as never,
     );
     chat = new ChatEditService(
-      { findById: jest.fn(async () => ({ id: CHANNEL })) } as never,
+      {
+        findById: jest.fn(async () => ({
+          id: CHANNEL,
+          chapter_id: CHAPTER_A,
+        })),
+      } as never,
       messageRepo,
       unused,
       attachments,
@@ -198,7 +203,10 @@ describe('Reported attachment evidence, end to end (#2481)', () => {
       unused,
     );
     const channelAccess = {
-      assertMessageAccess: jest.fn(async (id: string) => messages.get(id)),
+      messageAndChannel: jest.fn(async (id: string) => ({
+        message: messages.get(id),
+        channel: { id: CHANNEL, chapter_id: CHAPTER_A },
+      })),
     } as unknown as ChannelAccessService;
     const rbac = {
       findUserIdsWithPermissions: jest.fn(async () => [OFFICER]),
@@ -213,6 +221,7 @@ describe('Reported attachment evidence, end to end (#2481)', () => {
       attachments,
       rbac,
       notifications,
+      unused,
     );
   });
 

@@ -23261,6 +23261,11 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "reviewed" | "actioned";
+            /**
+             * Format: date-time
+             * @description Null while it is open.
+             */
+            closed_at: string | null;
             /** @enum {string} */
             reason: "spam" | "harassment" | "hate" | "violence" | "sexual" | "self_harm" | "other";
             /** @description What the person who reported it added. */

@@ -1488,6 +1488,7 @@ as $$
              r.reported_content as words,
              r.reported_attachments as attachments,
              r.evidence_released_at,
+             r.resolved_at as closed_at,
              r.message_id,
              r.channel_id,
              coalesce(m.is_deleted, true) as message_gone,

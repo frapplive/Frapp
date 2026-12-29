@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsUUID } from 'class-validator';
-import type { BlockedPersonView } from '../../application/services/person-block.service';
+import type { BlockedPerson } from '#domain/entities/chat-moderation.entity';
 
 export class CreateBlockDto {
   @ApiProperty({ format: 'uuid', description: 'Whom to block.' })
@@ -16,7 +16,7 @@ export class CreateBlockDto {
   channel_id: string;
 }
 
-export class BlockedPersonDto implements BlockedPersonView {
+export class BlockedPersonDto implements BlockedPerson {
   @ApiProperty({ format: 'uuid' })
   user_id: string;
 

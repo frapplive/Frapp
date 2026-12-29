@@ -428,6 +428,7 @@ export * from "./study-hours";
 export * from "./subscription";
 // The suggestions board (#8869).
 export * from "./suggestions";
+export * from "./team-reports";
 // Tasks for everyone: one group task, a copy each (#4295 step 3).
 export * from "./task-audience";
 export * from "./task-due";

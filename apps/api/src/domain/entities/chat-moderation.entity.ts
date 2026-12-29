@@ -75,7 +75,7 @@ export type ChatReportResolutionStatus =
  */
 export interface ChatMessageReport {
   id: string;
-  /** The chapter whose officers read it. */
+  /** The queue it is in: the chapter whose officers read it, or `FRAPP_QUEUE`. */
   chapter_id: string;
   /** Null once the reported message was hard-deleted; the snapshot survives. */
   message_id: string | null;
@@ -252,6 +252,16 @@ export interface UserBlock {
   blocked_user_id: string;
   /** Who the blocked person spoke for then. Null once that chapter is deleted. */
   chapter_id: string | null;
+  created_at: string;
+}
+
+/** Someone a person blocked, by their newest block (`my_blocks`). */
+export interface BlockedPerson {
+  user_id: string;
+  name: string;
+  avatar_url: string | null;
+  /** The chapter that block names. Null once it is deleted. */
+  chapter_name: string | null;
   created_at: string;
 }
 

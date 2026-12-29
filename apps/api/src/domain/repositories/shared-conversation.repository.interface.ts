@@ -54,4 +54,8 @@ export interface ISharedConversationRepository {
   findReaders(channelId: string): Promise<ChatChannelReader[]>;
   /** The stop on this person now, or null. */
   findStop(userId: string): Promise<Pick<ChatSharedStop, 'until'> | null>;
+  /** Stops them, in place of any stop they already have. */
+  stop(stop: Omit<ChatSharedStop, 'created_at'>): Promise<void>;
+  /** Nothing happens when there is no stop to lift. */
+  liftStop(userId: string): Promise<void>;
 }

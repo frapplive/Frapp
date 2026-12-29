@@ -94,7 +94,7 @@ Counted by person, not by chapter, in the same step as the write.
 ## Blocking and reporting
 
 - A block made here is on the person and covers every conversation between chapters. It is silent and works by not delivering, [as in a chapter](README.md#block).
-- A block made inside any chapter or council counts here too. It would otherwise be undone by writing from somewhere else.
+- A block made inside any chapter or council counts here too. It would otherwise be undone by writing from somewhere else. So unblocking someone here ends every block on them, wherever it was made.
 - A block made here doesn't hide posts on the [suggestions board](../suggestions.md#who-sees-a-name), because that would show whose post is whose.
 - Every report goes to Frapp and never to an officer of either chapter, because each would be judging their own. The team gets an email with a link and none of the words.
 - The team sees what was reported and nothing else of the conversation. A report on a conversation carries that person's last 10 messages in it, and the form says so. Nobody handles a report about themselves or one they made.

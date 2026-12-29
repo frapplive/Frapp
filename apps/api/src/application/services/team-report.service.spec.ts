@@ -1,0 +1,230 @@
+import type { FrappReport } from '#domain/entities/shared-conversation.entity';
+import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
+import {
+  FRAPP_QUEUE,
+  type IChatMessageReportRepository,
+} from '#domain/repositories/chat-moderation.repository.interface';
+import type { ISharedConversationRepository } from '#domain/repositories/shared-conversation.repository.interface';
+import type { AnalyticsService } from './analytics.service';
+import type { ChatReportService } from './chat-report.service';
+import { TeamReportService } from './team-report.service';
+
+const REVIEWER = 'user-frapp';
+const AT = '2026-12-20T00:00:00.000Z';
+
+const report = (over: Partial<FrappReport> = {}): FrappReport => ({
+  id: 'report-1',
+  created_at: AT,
+  status: 'open',
+  reason: 'harassment',
+  note: 'Again',
+  words: 'go away',
+  attachments: [],
+  evidence_released_at: null,
+  closed_at: null,
+  message_id: 'message-1',
+  channel_id: 'channel-1',
+  message_gone: false,
+  council_id: 'council-1',
+  council_name: 'State IFC',
+  job: 'president',
+  person_id: 'user-reported',
+  person_name: 'Jordan Ellis',
+  person_chapter_name: 'Alpha Beta',
+  reported_by_name: 'Sam Reyes',
+  reporter_chapter_id: 'chapter-1',
+  reported_by_chapter_name: 'Gamma Delta',
+  stop: null,
+  can_stop: true,
+  ...over,
+});
+
+function setup(found: FrappReport | null) {
+  const repo = {
+    findFrappReport: jest.fn().mockResolvedValue(found),
+    findFrappReports: jest.fn().mockResolvedValue(found ? [found] : []),
+  };
+  const shared = {
+    stop: jest.fn().mockResolvedValue(undefined),
+    liftStop: jest.fn().mockResolvedValue(undefined),
+  };
+  const handling = {
+    listReportEvidence: jest.fn().mockResolvedValue([]),
+    resolveReport: jest.fn().mockResolvedValue(undefined),
+    removeReportedMessage: jest
+      .fn()
+      .mockResolvedValue({ message_already_deleted: false }),
+  };
+  const analytics = { trackForChapter: jest.fn().mockResolvedValue(undefined) };
+  const service = new TeamReportService(
+    repo as unknown as IChatMessageReportRepository,
+    shared as unknown as ISharedConversationRepository,
+    handling as unknown as ChatReportService,
+    analytics as unknown as AnalyticsService,
+  );
+  return { service, repo, shared, handling, analytics };
+}
+
+describe('TeamReportService', () => {
+  it("answers 404 and does nothing for a report the reviewer isn't shown", async () => {
+    const { service, shared, handling, analytics } = setup(null);
+    for (const act of [
+      () => service.attachments(REVIEWER, 'report-1'),
+      () => service.close(REVIEWER, 'report-1'),
+      () => service.removeMessage(REVIEWER, 'report-1'),
+      () => service.stop(REVIEWER, 'report-1', 'week'),
+      () => service.liftStop(REVIEWER, 'report-1'),
+    ]) {
+      await expect(act()).rejects.toThrow(NotFoundError);
+    }
+    for (const done of [
+      ...Object.values(handling),
+      ...Object.values(shared),
+      analytics.trackForChapter,
+    ]) {
+      expect(done).not.toHaveBeenCalled();
+    }
+  });
+
+  it('gives the page no user id, and nothing about where a file is kept', async () => {
+    const file = {
+      bucket: 'chat',
+      storage_path: 'chapters/council-1/chat/channel-1/a.png',
+      filename: 'a.png',
+      content_type: 'image/png',
+      byte_size: 1,
+    };
+    const { service } = setup(
+      report({
+        attachments: [file, file, { ...file, content_type: null }],
+      }),
+    );
+    const { reports } = await service.list(REVIEWER, {
+      view: 'open',
+      before: null,
+    });
+    expect(reports[0]).toMatchObject({
+      attachments: { count: 3, kinds: ['image/png'] },
+      where: { council_name: 'State IFC', job: 'President' },
+      person: { name: 'Jordan Ellis', chapter_name: 'Alpha Beta' },
+      reported_by: { name: 'Sam Reyes', chapter_name: 'Gamma Delta' },
+    });
+    expect(JSON.stringify(reports[0])).not.toMatch(
+      /user-|channel-|message-1|council-1|storage/,
+    );
+  });
+
+  it('names nobody once the account is deleted, and can stop nobody', async () => {
+    const { service, shared } = setup(
+      report({ can_stop: false, person_name: 'Deleted User' }),
+    );
+    const { reports } = await service.list(REVIEWER, {
+      view: 'open',
+      before: null,
+    });
+    expect(reports[0]).toMatchObject({ person: null, can_stop: false });
+    await expect(service.stop(REVIEWER, 'report-1', 'week')).rejects.toThrow(
+      ConflictError,
+    );
+    expect(shared.stop).not.toHaveBeenCalled();
+  });
+
+  it('says where the next page starts only when there is one', async () => {
+    const { service, repo } = setup(null);
+    const rows = Array.from({ length: 51 }, (_, n) =>
+      report({ id: `report-${n}`, created_at: `at-${n}` }),
+    );
+    repo.findFrappReports.mockResolvedValue(rows);
+    const first = await service.list(REVIEWER, { view: 'open', before: null });
+    expect(first.reports).toHaveLength(50);
+    expect(first.next).toBe('at-49');
+
+    repo.findFrappReports.mockResolvedValue(rows.slice(0, 50));
+    const last = await service.list(REVIEWER, {
+      view: 'closed',
+      before: 'at-49',
+    });
+    expect(last.reports).toHaveLength(50);
+    expect(last.next).toBeNull();
+    expect(repo.findFrappReports).toHaveBeenLastCalledWith(REVIEWER, {
+      open: false,
+      before: 'at-49',
+      limit: 51,
+    });
+  });
+
+  it("closes one in Frapp's queue and answers it as it stands then", async () => {
+    const { service, repo, handling, analytics } = setup(report());
+    repo.findFrappReport
+      .mockResolvedValueOnce(report())
+      .mockResolvedValueOnce(report({ status: 'reviewed', closed_at: AT }));
+
+    await expect(service.close(REVIEWER, 'report-1')).resolves.toMatchObject({
+      status: 'reviewed',
+      closed_at: AT,
+    });
+    expect(handling.resolveReport).toHaveBeenCalledWith(
+      'report-1',
+      FRAPP_QUEUE,
+      'reviewed',
+      REVIEWER,
+    );
+    expect(analytics.trackForChapter).toHaveBeenCalledWith(
+      'reported-message-closed',
+      'chapter-1',
+      undefined,
+    );
+  });
+
+  it("removes the message from the council's channel, or says it went with the council", async () => {
+    const { service, repo, handling } = setup(report());
+    await service.removeMessage(REVIEWER, 'report-1');
+    expect(handling.removeReportedMessage).toHaveBeenCalledWith(
+      'report-1',
+      FRAPP_QUEUE,
+      REVIEWER,
+      'council-1',
+    );
+
+    repo.findFrappReport.mockResolvedValue(report({ council_id: null }));
+    await expect(service.removeMessage(REVIEWER, 'report-1')).rejects.toThrow(
+      ConflictError,
+    );
+    expect(handling.removeReportedMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops who wrote it for seven days or with no end, and never closes it', async () => {
+    jest.useFakeTimers({ now: Date.parse(AT) });
+    try {
+      const { service, shared, handling, analytics } = setup(report());
+      await service.stop(REVIEWER, 'report-1', 'week');
+      await service.stop(REVIEWER, 'report-1', 'until_lifted');
+      const stopped = {
+        user_id: 'user-reported',
+        stopped_by: REVIEWER,
+        report_id: 'report-1',
+      };
+      expect(shared.stop.mock.calls).toEqual([
+        [{ ...stopped, until: '2026-12-27T00:00:00.000Z' }],
+        [{ ...stopped, until: null }],
+      ]);
+      expect(handling.resolveReport).not.toHaveBeenCalled();
+      expect(analytics.trackForChapter).toHaveBeenLastCalledWith(
+        'reported-person-stopped',
+        'chapter-1',
+        { for: 'until_lifted' },
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("lifts the stop on who wrote it, with the reporter's chapter gone too", async () => {
+    const { service, shared, analytics } = setup(
+      report({ reporter_chapter_id: null }),
+    );
+    await service.liftStop(REVIEWER, 'report-1');
+    expect(shared.liftStop).toHaveBeenCalledWith('user-reported');
+    expect(analytics.trackForChapter).not.toHaveBeenCalled();
+  });
+});

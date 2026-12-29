@@ -12,12 +12,15 @@ import {
   fetchCountedPages,
   omitColumns,
 } from '../supabase.utils';
-import type {
-  CreateChatReportInput,
-  CreateChatReportResult,
-  HeldObject,
-  IChatMessageReportRepository,
-  ReportEvidence,
+import {
+  FRAPP_QUEUE,
+  type ClaimedReportMail,
+  type CreateChatReportInput,
+  type CreateChatReportResult,
+  type FrappReportsPage,
+  type HeldObject,
+  type IChatMessageReportRepository,
+  type ReportEvidence,
 } from '#domain/repositories/chat-moderation.repository.interface';
 import type {
   ChatMessageReportRow,
@@ -26,6 +29,7 @@ import type {
   ChatReportStatus,
   ReportedAttachment,
 } from '#domain/entities/chat-moderation.entity';
+import type { FrappReport } from '#domain/entities/shared-conversation.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 
 /**
@@ -43,16 +47,36 @@ export const HELD_OBJECTS_PAGE_SIZE = 500;
  */
 const HOLDS_NOTHING = '[]';
 
-/** The columns a release or the officer route reads; never the reporter. */
-const EVIDENCE_COLUMNS = 'id, chapter_id, status, reported_attachments';
+/**
+ * The columns a release or the officer route reads; never the reporter. The
+ * channel's owner is who its files are stored under, which a report to Frapp
+ * says nowhere else.
+ */
+const EVIDENCE_COLUMNS =
+  'id, chapter_id, status, reported_attachments, chat_channels(chapter_id)';
+
+/**
+ * Narrows a query to one queue. A query that forgot it and passed
+ * {@link FRAPP_QUEUE} as a chapter would be an error, not a wider read.
+ */
+function inQueue<
+  Query extends {
+    eq(column: 'chapter_id', value: string): Query;
+    is(column: 'chapter_id', value: null): Query;
+  },
+>(query: Query, queue: string): Query {
+  return queue === FRAPP_QUEUE
+    ? query.is('chapter_id', null)
+    : query.eq('chapter_id', queue);
+}
 
 /**
  * Member-filed reports against chat messages (#2257).
  *
- * Every query filters on `chapter_id`. That is not defensive: the officer queue
- * is read by any `channels:manage` holder, and a report id is a bare UUID, so
- * an unscoped `.eq('id', …)` on the resolve path would let an officer in one
- * chapter close another chapter's report. `spec/behavior/multi-tenancy.md`
+ * Every query filters on `chapter_id` ({@link inQueue}). That is not defensive:
+ * the officer queue is read by any `channels:manage` holder, and a report id is
+ * a bare UUID, so an unscoped `.eq('id', …)` on the resolve path would let an
+ * officer in one chapter close another chapter's report, or Frapp's. `spec/behavior/multi-tenancy.md`
  * owns the rule; `supabase-chat-message-report.repository.spec.ts` proves it.
  *
  * Every officer read and write also leaves out the reports **about the
@@ -107,6 +131,11 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
       reported_attachments: input.reported_attachments,
       reason: input.reason,
       details: input.details,
+      ...(input.chapter_id === null && {
+        reporter_chapter_id: input.reporter_chapter_id,
+        reported_chapter_id: input.reported_chapter_id,
+        mail_due_at: new Date().toISOString(),
+      }),
     };
 
     const { data, error } = await this.supabase
@@ -118,7 +147,7 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
     if (error) {
       if (error.code === PG_UNIQUE_VIOLATION) {
         const existing = await this.findOwnOpenReport(
-          input.chapter_id,
+          input.chapter_id ?? FRAPP_QUEUE,
           input.reporter_user_id,
           input.message_id,
         );
@@ -142,14 +171,13 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
    */
   async findById(
     id: string,
-    chapterId: string,
+    queue: string,
     reviewerUserId: string,
   ): Promise<ChatMessageReportView | null> {
-    const { data, error } = await this.supabase
-      .from('chat_message_reports')
-      .select()
-      .eq('id', id)
-      .eq('chapter_id', chapterId)
+    const { data, error } = await inQueue(
+      this.supabase.from('chat_message_reports').select().eq('id', id),
+      queue,
+    )
       .or(notAbout(reviewerUserId))
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
@@ -171,17 +199,19 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
    * next load; the queue is a list an officer reloads.
    */
   async findByChapterAndStatus(
-    chapterId: string,
+    queue: string,
     status: ChatReportStatus,
     reviewerUserId: string,
     channelId?: string,
   ): Promise<ChatMessageReportView[]> {
     const { rows } = await fetchCountedPages(
       (from, to, withCount) => {
-        let query = this.supabase
-          .from('chat_message_reports')
-          .select('*', withCount ? { count: 'exact' } : undefined)
-          .eq('chapter_id', chapterId)
+        let query = inQueue(
+          this.supabase
+            .from('chat_message_reports')
+            .select('*', withCount ? { count: 'exact' } : undefined),
+          queue,
+        )
           .eq('status', status)
           .or(notAbout(reviewerUserId));
         if (channelId) query = query.eq('channel_id', channelId);
@@ -212,16 +242,18 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
    */
   async resolve(
     id: string,
-    chapterId: string,
+    queue: string,
     status: ChatReportResolutionStatus,
     resolvedBy: string,
     resolvedAt: string,
   ): Promise<ChatMessageReportView | null> {
-    const { data, error } = await this.supabase
-      .from('chat_message_reports')
-      .update(resolutionPatch(status, resolvedBy, resolvedAt))
-      .eq('id', id)
-      .eq('chapter_id', chapterId)
+    const { data, error } = await inQueue(
+      this.supabase
+        .from('chat_message_reports')
+        .update(resolutionPatch(status, resolvedBy, resolvedAt))
+        .eq('id', id),
+      queue,
+    )
       .eq('status', 'open')
       .or(notAbout(resolvedBy))
       .select()
@@ -237,16 +269,18 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
    * id is a bare UUID too.
    */
   async resolveOpenForMessage(
-    chapterId: string,
+    queue: string,
     messageId: string,
     status: ChatReportResolutionStatus,
     resolvedBy: string,
     resolvedAt: string,
   ): Promise<ChatMessageReportView[]> {
-    const { data, error } = await this.supabase
-      .from('chat_message_reports')
-      .update(resolutionPatch(status, resolvedBy, resolvedAt))
-      .eq('chapter_id', chapterId)
+    const { data, error } = await inQueue(
+      this.supabase
+        .from('chat_message_reports')
+        .update(resolutionPatch(status, resolvedBy, resolvedAt)),
+      queue,
+    )
       .eq('message_id', messageId)
       .eq('status', 'open')
       .or(notAbout(resolvedBy))
@@ -263,20 +297,22 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
    */
   async releaseClaim(
     id: string,
-    chapterId: string,
+    queue: string,
     resolvedBy: string,
     resolvedAt: string,
   ): Promise<boolean> {
-    const { data, error } = await this.supabase
-      .from('chat_message_reports')
-      .update({
-        status: 'open',
-        resolved_at: null,
-        resolved_by: null,
-        evidence_released_at: null,
-      })
-      .eq('id', id)
-      .eq('chapter_id', chapterId)
+    const { data, error } = await inQueue(
+      this.supabase
+        .from('chat_message_reports')
+        .update({
+          status: 'open',
+          resolved_at: null,
+          resolved_by: null,
+          evidence_released_at: null,
+        })
+        .eq('id', id),
+      queue,
+    )
       .eq('status', 'actioned')
       .eq('resolved_by', resolvedBy)
       .eq('resolved_at', resolvedAt)
@@ -293,18 +329,20 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
    */
   async closeForDeletedMessage(
     id: string,
-    chapterId: string,
+    queue: string,
     resolvedAt: string,
   ): Promise<boolean> {
-    const { data, error } = await this.supabase
-      .from('chat_message_reports')
-      .update({
-        status: 'actioned',
-        resolved_at: resolvedAt,
-        resolved_by: null,
-      })
-      .eq('id', id)
-      .eq('chapter_id', chapterId)
+    const { data, error } = await inQueue(
+      this.supabase
+        .from('chat_message_reports')
+        .update({
+          status: 'actioned',
+          resolved_at: resolvedAt,
+          resolved_by: null,
+        })
+        .eq('id', id),
+      queue,
+    )
       .eq('status', 'open')
       .select('id')
       .maybeSingle();
@@ -324,14 +362,14 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
    * method private, is the boundary.
    */
   async findOwnOpenReport(
-    chapterId: string,
+    queue: string,
     reporterUserId: string,
     messageId: string,
   ): Promise<ChatMessageReportView | null> {
-    const { data, error } = await this.supabase
-      .from('chat_message_reports')
-      .select()
-      .eq('chapter_id', chapterId)
+    const { data, error } = await inQueue(
+      this.supabase.from('chat_message_reports').select(),
+      queue,
+    )
       .eq('reporter_user_id', reporterUserId)
       .eq('message_id', messageId)
       .eq('status', 'open')
@@ -341,68 +379,89 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
   }
 
   /**
+   * Both queues are read, because a report to Frapp is on a council's file and
+   * names no chapter: the council's own queue alone would answer that nothing
+   * holds it, and its sender's delete would take the evidence.
+   */
+  async findHeldObjects(
+    tenant: string | null,
+    excludingReportIds: readonly string[] = [],
+  ): Promise<HeldObject[]> {
+    const holders = await Promise.all(
+      [tenant, FRAPP_QUEUE]
+        .filter((queue) => queue !== null)
+        .map((queue) => this.findHolders(queue)),
+    );
+    const excluded = new Set(excludingReportIds);
+    const held = new Map<string, HeldObject>();
+    for (const row of holders.flat()) {
+      if (excluded.has(row.id)) continue;
+      const open = row.status === 'open';
+      const pendingSince = open ? null : row.resolved_at;
+      for (const { bucket, storage_path } of readAttachments(
+        row.reported_attachments,
+      )) {
+        const key = `${bucket} ${storage_path}`;
+        const known = held.get(key);
+        if (!known) {
+          held.set(key, { bucket, storage_path, heldOpen: open, pendingSince });
+          continue;
+        }
+        known.heldOpen ||= open;
+        known.pendingSince = latest(known.pendingSince, pendingSince);
+      }
+    }
+    return [...held.values()];
+  }
+
+  /**
    * Paged by `id` (`id > last`), read until a page comes back empty; the
    * interface says why neither offsets nor a short page will do. Only reports
    * holding something and not yet released are read, through
-   * `idx_chat_message_reports_evidence_held`.
+   * `idx_chat_message_reports_evidence_held`, or
+   * `idx_chat_message_reports_frapp_evidence` for Frapp's.
    */
-  async findHeldObjects(
-    chapterId: string,
-    excludingReportIds: readonly string[] = [],
-  ): Promise<HeldObject[]> {
-    const excluded = new Set(excludingReportIds);
-    const held = new Map<string, HeldObject>();
-    let after: string | null = null;
+  private async findHolders(
+    queue: string,
+  ): Promise<
+    Pick<
+      ChatMessageReportRow,
+      'id' | 'status' | 'resolved_at' | 'reported_attachments'
+    >[]
+  > {
+    const holders: Awaited<ReturnType<typeof this.findHolders>> = [];
     for (;;) {
-      let page = this.supabase
-        .from('chat_message_reports')
-        .select('id, status, resolved_at, reported_attachments')
-        .eq('chapter_id', chapterId)
+      let page = inQueue(
+        this.supabase
+          .from('chat_message_reports')
+          .select('id, status, resolved_at, reported_attachments'),
+        queue,
+      )
         .is('evidence_released_at', null)
         .filter('reported_attachments', 'neq', HOLDS_NOTHING);
-      if (after !== null) page = page.gt('id', after);
+      const last = holders.at(-1);
+      if (last) page = page.gt('id', last.id);
       const { data, error } = await page
         .order('id', { ascending: true })
         .limit(HELD_OBJECTS_PAGE_SIZE);
       if (error) throw new SupabaseQueryError(error);
-      const rows = data ?? [];
-      if (rows.length === 0) return [...held.values()];
-      for (const row of rows) {
-        if (excluded.has(row.id)) continue;
-        const open = row.status === 'open';
-        const pendingSince = open ? null : row.resolved_at;
-        for (const { bucket, storage_path } of readAttachments(
-          row.reported_attachments,
-        )) {
-          const key = `${bucket} ${storage_path}`;
-          const known = held.get(key);
-          if (!known) {
-            held.set(key, {
-              bucket,
-              storage_path,
-              heldOpen: open,
-              pendingSince,
-            });
-            continue;
-          }
-          known.heldOpen ||= open;
-          known.pendingSince = latest(known.pendingSince, pendingSince);
-        }
-      }
-      after = rows[rows.length - 1].id;
+      if (!data?.length) return holders;
+      holders.push(...data);
     }
   }
 
   async findEvidence(
     id: string,
-    chapterId: string,
+    queue: string,
     reviewerUserId: string,
   ): Promise<ReportEvidence | null> {
-    const { data, error } = await this.supabase
-      .from('chat_message_reports')
-      .select(EVIDENCE_COLUMNS)
-      .eq('id', id)
-      .eq('chapter_id', chapterId)
+    const { data, error } = await inQueue(
+      this.supabase
+        .from('chat_message_reports')
+        .select(EVIDENCE_COLUMNS)
+        .eq('id', id),
+      queue,
+    )
       .or(notAbout(reviewerUserId))
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
@@ -410,14 +469,14 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
   }
 
   async findPendingRelease(
-    chapterId: string,
+    queue: string,
     ids: readonly string[],
   ): Promise<ReportEvidence[]> {
     if (ids.length === 0) return [];
-    const { data, error } = await this.supabase
-      .from('chat_message_reports')
-      .select(EVIDENCE_COLUMNS)
-      .eq('chapter_id', chapterId)
+    const { data, error } = await inQueue(
+      this.supabase.from('chat_message_reports').select(EVIDENCE_COLUMNS),
+      queue,
+    )
       .in('id', [...ids])
       .neq('status', 'open')
       .is('evidence_released_at', null)
@@ -453,15 +512,62 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
 
   async markEvidenceReleased(
     id: string,
-    chapterId: string,
+    queue: string,
     releasedAt: string,
   ): Promise<void> {
-    const { error } = await this.supabase
-      .from('chat_message_reports')
-      .update({ evidence_released_at: releasedAt })
-      .eq('id', id)
-      .eq('chapter_id', chapterId)
-      .neq('status', 'open');
+    const { error } = await inQueue(
+      this.supabase
+        .from('chat_message_reports')
+        .update({ evidence_released_at: releasedAt })
+        .eq('id', id),
+      queue,
+    ).neq('status', 'open');
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async findFrappReports(
+    reviewerUserId: string,
+    { open, before, limit }: FrappReportsPage,
+  ): Promise<FrappReport[]> {
+    const { data, error } = await this.supabase.rpc('frapp_reports', {
+      p_reviewer: reviewerUserId,
+      p_open: open,
+      p_limit: limit,
+      ...(before && { p_before: before }),
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async findFrappReport(
+    reviewerUserId: string,
+    id: string,
+  ): Promise<FrappReport | null> {
+    const { data, error } = await this.supabase.rpc('frapp_reports', {
+      p_reviewer: reviewerUserId,
+      p_id: id,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data?.[0] ?? null;
+  }
+
+  async claimMail(limit: number, id?: string): Promise<ClaimedReportMail[]> {
+    const { data, error } = await this.supabase.rpc(
+      'claim_shared_report_mail',
+      { p_limit: limit, ...(id && { p_id: id }) },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async markMailed(id: string): Promise<void> {
+    const { error } = await inQueue(
+      this.supabase
+        .from('chat_message_reports')
+        .update({ mail_due_at: null })
+        .eq('id', id),
+      FRAPP_QUEUE,
+    );
     if (error) throw new SupabaseQueryError(error);
   }
 }
@@ -505,12 +611,14 @@ function toEvidence(
   row: Pick<
     ChatMessageReportRow,
     'id' | 'chapter_id' | 'status' | 'reported_attachments'
-  >,
+  > & { chat_channels?: unknown },
 ): ReportEvidence {
+  // The client's types know no relation between the two tables.
+  const channel = row.chat_channels as { chapter_id: string } | null;
   return {
     id: row.id,
-    // Null is a report to Frapp, which no chapter's queue reads.
-    chapter_id: row.chapter_id as string,
+    queue: row.chapter_id ?? FRAPP_QUEUE,
+    tenant: row.chapter_id ?? channel?.chapter_id ?? null,
     status: row.status,
     reported_attachments: readAttachments(row.reported_attachments),
   };
@@ -566,10 +674,10 @@ function stripReportRow(row: Record<string, unknown>): ChatMessageReportView {
     'mail_due_at',
     'mail_attempts',
   ]);
-  // A report about a conversation between chapters belongs to no chapter.
   rest.to = (
     row.chapter_id === null ? 'frapp' : 'officers'
   ) satisfies ReportReader;
+  rest.chapter_id = row.chapter_id ?? FRAPP_QUEUE;
   rest.reported_attachments = readAttachments(row.reported_attachments).map(
     ({ filename, content_type, byte_size }) => ({
       filename,

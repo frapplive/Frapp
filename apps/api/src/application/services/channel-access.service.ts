@@ -35,6 +35,7 @@ import type {
   ChatMessage,
   OpenedChannel,
   SharedChannel,
+  SharedChannelRow,
 } from '#domain/entities/chat.entity';
 import type { ChatMessageReportView } from '#domain/entities/chat-moderation.entity';
 import type { Member } from '#domain/entities/member.entity';
@@ -273,6 +274,8 @@ export class ReportedMessageGrant {
     readonly reportId: string,
     readonly chapterId: string,
     readonly messageId: string,
+    /** For Frapp's team, who are in none of the chapters. */
+    readonly fromFrapp: boolean,
   ) {}
 
   /**
@@ -286,18 +289,27 @@ export class ReportedMessageGrant {
    * message was hard-deleted (`message_id` SET NULL, e.g. a channel delete) has
    * nothing left to remove. (A message that is only soft-deleted still mints a
    * grant: the removal is idempotent on it — `ChatReportService.removeReportedMessage`.)
+   *
+   * `tenant` is the chapter whose channel the message is in. That is the
+   * report's own chapter, except on a report to Frapp, which has none: there it
+   * is the council, and the grant is Frapp's.
    */
-  static fromOpenReport(report: ChatMessageReportView): ReportedMessageGrant {
+  static fromOpenReport(
+    report: ChatMessageReportView,
+    tenant: string,
+  ): ReportedMessageGrant {
     if (report.status !== 'open') {
       throw new ConflictError('This report is no longer open');
     }
     if (!report.message_id) {
       throw new ConflictError('The reported message no longer exists');
     }
+    const fromFrapp = report.to === 'frapp';
     return new ReportedMessageGrant(
       report.id,
-      report.chapter_id,
+      fromFrapp ? tenant : report.chapter_id,
       report.message_id,
+      fromFrapp,
     );
   }
 }
@@ -712,7 +724,9 @@ export class ChannelAccessService {
    * `grant` is the one way past the channel predicate, and it is narrow by
    * construction — see {@link ReportedMessageGrant}. With a grant the
    * message → channel → chapter resolution and the chapter-membership check
-   * still run; what is replaced is only the per-channel visibility rule, and
+   * still run (Frapp's team has no membership to check:
+   * {@link assertGrantedMessageBetween}); what is replaced is only the
+   * per-channel visibility rule, and
    * only for the single message the grant's report names.
    */
   async assertMessageAccess(
@@ -728,11 +742,9 @@ export class ChannelAccessService {
       assertGrantNames(grant, messageId, chapterId, operation);
       const message = await this.messageRepo.findById(messageId);
       if (!message) throw new NotFoundError('Message not found');
-      const channel = await this.assertGrantedMessageInChapter(
-        message,
-        chapterId,
-        userId,
-      );
+      const channel = grant.fromFrapp
+        ? await this.assertGrantedMessageBetween(message, chapterId)
+        : await this.assertGrantedMessageInChapter(message, chapterId, userId);
       assertAuditLogTakes(channel, message, operation);
       return message;
     }
@@ -827,6 +839,22 @@ export class ChannelAccessService {
     );
     if (!member) {
       throw new NotAllowedError('You do not have access to this channel');
+    }
+    return channel;
+  }
+
+  /**
+   * {@link assertGrantedMessageInChapter} for Frapp's team, who are members of
+   * none of these chapters: `FrappTeamGuard` and the report are their whole
+   * authority, so it reaches no channel but one between chapters.
+   */
+  private async assertGrantedMessageBetween(
+    message: ChatMessage,
+    councilId: string,
+  ): Promise<SharedChannelRow> {
+    const channel = await this.channelRepo.findSharedById(message.channel_id);
+    if (channel?.chapter_id !== councilId) {
+      throw new NotFoundError('Message not found');
     }
     return channel;
   }

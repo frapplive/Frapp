@@ -523,7 +523,8 @@ export class ChatEditService {
    * message after a removal of it failed on a 5xx or a lost response
    * (`messageStateAfterFailedRemoval`), from a report that call had just
    * claimed. The channel must still resolve inside `chapterId`, as every
-   * message path here requires.
+   * message path here requires. For a report to Frapp that is the council, whose
+   * channels between chapters `findById` leaves out.
    */
   async reportedMessageState(
     messageId: string,
@@ -531,11 +532,10 @@ export class ChatEditService {
   ): Promise<ReportedMessageState | null> {
     const message = await this.messageRepo.findById(messageId);
     if (!message) return null;
-    const channel = await this.channelRepo.findById(
-      message.channel_id,
-      chapterId,
-    );
-    if (!channel) return null;
+    const channel =
+      (await this.channelRepo.findById(message.channel_id, chapterId)) ??
+      (await this.channelRepo.findSharedById(message.channel_id));
+    if (channel?.chapter_id !== chapterId) return null;
     return { channelId: message.channel_id, isDeleted: message.is_deleted };
   }
 

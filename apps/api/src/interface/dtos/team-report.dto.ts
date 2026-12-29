@@ -2,22 +2,23 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   COUNCIL_JOBS,
   SHARED_STOP_LENGTHS,
+  TEAM_REPORT_STATUSES,
+  TEAM_REPORT_VIEWS,
   type CouncilJob,
   type SharedStopLength,
+  type TeamReportStatus,
+  type TeamReportViewName,
 } from '@repo/validation';
 import { IsIn, IsISO8601, IsOptional } from 'class-validator';
 import {
   CHAT_REPORT_REASONS,
   type ChatReportReason,
+  type ReportedAttachmentWithUrl,
 } from '#domain/entities/chat-moderation.entity';
-import {
-  TEAM_REPORT_STATUSES,
-  TEAM_REPORT_VIEWS,
-  type TeamReportFileView,
-  type TeamReportPageView,
-  type TeamReportPersonView,
-  type TeamReportView,
-  type TeamReportViewName,
+import type {
+  TeamReportPageView,
+  TeamReportPersonView,
+  TeamReportView,
 } from '../../application/services/team-report.service';
 
 export class ListTeamReportsQueryDto {
@@ -99,7 +100,15 @@ export class TeamReportDto implements TeamReportView {
     description:
       '`reviewed` was closed with nothing done; `actioned` had its message removed.',
   })
-  status: TeamReportView['status'];
+  status: TeamReportStatus;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Null while it is open.',
+  })
+  closed_at: string | null;
 
   @ApiProperty({ enum: CHAT_REPORT_REASONS })
   reason: ChatReportReason;
@@ -148,7 +157,7 @@ export class TeamReportDto implements TeamReportView {
   can_stop: boolean;
 }
 
-export class TeamReportFileDto implements TeamReportFileView {
+export class TeamReportFileDto implements ReportedAttachmentWithUrl {
   @ApiProperty()
   filename: string;
 

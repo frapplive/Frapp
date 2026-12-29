@@ -103,4 +103,22 @@ export class SupabaseSharedConversationRepository implements ISharedConversation
     if (!data) return null;
     return data.until && Date.parse(data.until) <= Date.now() ? null : data;
   }
+
+  async stop(stop: Omit<ChatSharedStop, 'created_at'>): Promise<void> {
+    const { error } = await this.supabase
+      .from('chat_shared_stops')
+      .upsert(
+        { ...stop, created_at: new Date().toISOString() },
+        { onConflict: 'user_id' },
+      );
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async liftStop(userId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('chat_shared_stops')
+      .delete()
+      .eq('user_id', userId);
+    if (error) throw new SupabaseQueryError(error);
+  }
 }

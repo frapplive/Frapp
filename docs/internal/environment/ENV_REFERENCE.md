@@ -100,7 +100,7 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 | --- | --- | --- | --- |
 | `KLIPY_API_KEY` | set | set | GIF search. Unset hides the picker. Both environments share one test key and its 100 calls an hour. It also signs each GIF result, so changing it spoils results already on someone's screen |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | set | set | A member linking their own Discord account (Settings, Linked apps). It is offered only when both, `API_URL` and `APP_URL` are set. `dev` and production share one Discord application, so resetting the secret for one breaks the other until both are updated (`frapp-internal/services/discord-sign-in.mdx`) |
-| `FRAPP_TEAM_EMAILS` | empty | set by Paul | Who gets the team's view of the suggestions board: the sign-in emails, separated by commas ([`suggestions.md` § Frapp's team](../../../spec/behavior/suggestions.md#frapps-team)). Empty means nobody, and members use the board all the same. An address that isn't one fails boot |
+| `FRAPP_TEAM_EMAILS` | empty | set by Paul | Who gets the team's view of the suggestions board, and the messages reported between chapters: the sign-in emails, separated by commas ([`suggestions.md` § Frapp's team](../../../spec/behavior/suggestions.md#frapps-team)). Empty means nobody: members use the board all the same, but nobody can open a report between chapters. An address that isn't one fails boot |
 
 #### Key format
 

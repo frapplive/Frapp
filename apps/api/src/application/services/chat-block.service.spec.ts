@@ -48,6 +48,9 @@ describe('ChatBlockService', () => {
       findBlockersAmong: jest.fn(),
       findPersonBlocked: jest.fn(),
       findPersonBlockersAmong: jest.fn(),
+      listPeopleBlocked: jest.fn(),
+      blockPerson: jest.fn(),
+      unblockPerson: jest.fn(),
     };
     memberRepo = {
       findByUserAndChapter: jest

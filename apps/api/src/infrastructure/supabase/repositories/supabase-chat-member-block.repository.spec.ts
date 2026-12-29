@@ -251,6 +251,23 @@ describe('SupabaseChatMemberBlockRepository — tenant scope', () => {
     ]);
   });
 
+  it('keeps the first date when the same person is blocked again', async () => {
+    const upsert = jest.fn().mockResolvedValue({ error: null });
+    const repo = new SupabaseChatMemberBlockRepository({
+      from: () => ({ upsert }),
+    } as never);
+
+    await repo.blockPerson(USER_SHARED, USER_A, CHAPTER_B);
+    expect(upsert).toHaveBeenCalledWith(
+      {
+        blocker_user_id: USER_SHARED,
+        blocked_user_id: USER_A,
+        chapter_id: CHAPTER_B,
+      },
+      { onConflict: 'blocker_user_id,blocked_user_id', ignoreDuplicates: true },
+    );
+  });
+
   it('throws rather than answering that nobody is blocked', async () => {
     const error = { message: 'down', code: '57014' };
     const harness = createTenantHarness({
