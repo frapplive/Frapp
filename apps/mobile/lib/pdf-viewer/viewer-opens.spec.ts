@@ -96,6 +96,10 @@ describe("the PDF viewer page opening a file", () => {
       return new window.DOMRect(12, above - scrolled, WIDE, height(this));
     };
     window.innerHeight = 700;
+    Object.defineProperty(window, "scrollY", { get: () => scrolled });
+    Object.defineProperty(window.document.documentElement, "scrollHeight", {
+      get: () => boxes().reduce((all, box) => all + height(box) + 12, 12 + 96),
+    });
     window.scrollBy = ((_x: number, y: number) => {
       scrolled += y;
     }) as typeof window.scrollBy;
@@ -104,6 +108,10 @@ describe("the PDF viewer page opening a file", () => {
       /** The reader scrolls so this page's top is `top` down the screen. */
       show: (page: number, top: number) => {
         scrolled += boxes()[page - 1]!.getBoundingClientRect().top - top;
+        window.dispatchEvent(new window.Event("scroll"));
+      },
+      toEnd: () => {
+        scrolled = window.document.documentElement.scrollHeight - 700;
         window.dispatchEvent(new window.Event("scroll"));
       },
       top: (page: number) => boxes()[page - 1]!.getBoundingClientRect().top,
@@ -134,7 +142,12 @@ describe("the PDF viewer page opening a file", () => {
     windows.push(window);
     const screen = onScreen(window);
     const asked: number[][] = [];
-    const said: { type: string; pages?: number; reason?: string }[] = [];
+    const said: {
+      type: string;
+      page?: number;
+      pages?: number;
+      reason?: string;
+    }[] = [];
     const page = window as unknown as {
       frappPdf: {
         chunk: (begin: number, part: string) => void;
@@ -201,7 +214,9 @@ describe("the PDF viewer page opening a file", () => {
       [...window.document.querySelectorAll<HTMLElement>(".page")].map(
         (box) => box.style.aspectRatio,
       );
-    return { ended: await over, asked, shapes, screen };
+    const reading = () =>
+      said.findLast((message) => message.type === "page")?.page;
+    return { ended: await over, asked, shapes, screen, reading };
   }
 
   it("opens a small file from the first piece, asking for nothing more", async () => {
@@ -209,6 +224,19 @@ describe("the PDF viewer page opening a file", () => {
     expect(ended).toEqual({ type: "pages", pages: 3 });
     expect(asked).toEqual([]);
     expect(shapes()).toEqual(["612 / 792", "612 / 792", "612 / 792"]);
+  });
+
+  it("counts slides from the first to the last, though several fit at once", async () => {
+    const { screen, reading } = await open(
+      pdf({ pages: 10, bytes: 0, size: () => SLIDE }),
+    );
+    await expect.poll(reading).toBe(1);
+    screen.show(4, 230);
+    await expect.poll(reading).toBe(4);
+    screen.show(5, 240);
+    await expect.poll(reading).toBe(4);
+    screen.toEnd();
+    await expect.poll(reading).toBe(10);
   });
 
   it.each([

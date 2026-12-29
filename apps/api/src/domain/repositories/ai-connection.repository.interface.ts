@@ -24,6 +24,11 @@ export interface IAiConnectionRepository {
     client_id: string;
     app: AiConnection['app'];
   }): Promise<AiConnection>;
+  /**
+   * Unties an unanswered sign-in request from this member's account, so another
+   * account can open it. False when it is over, or is another account's.
+   */
+  releaseRequest(userId: string, requestId: string): Promise<boolean>;
   /** Undoes the `connect` that put `replacement` in this one's place. */
   putBack(connection: AiConnection, replacement: AiConnection): Promise<void>;
   markUsed(connection: AiConnection, at: string): Promise<void>;
