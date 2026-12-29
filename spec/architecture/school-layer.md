@@ -548,7 +548,6 @@ From [`campus-spaces.md`](https://github.com/pdcarlson/Frapp/pull/4276) (PR #427
 | `chat_channels.school_id` | A school-scoped channel (campus chat, interest channels), with `chapter_id` null |
 | `chat_message_reports.school_id`, `notifications.school_id` | Reports and notifications from campus surfaces |
 | `school_member_chapters(school_member_id, chapter_id, shown_on_campus, created_at)` | **A person → chapter push-up.** Written by the chapter's own events (joining, verifying a school email, the chapter's school link becoming active) and deleted when the membership or link ends. Campus rules that need someone's chapter read this, never `members`, which keeps decision 11 |
-| `campus_role_holders` | Holders of a role a chapter chose to publish on campus, pushed up when the role is assigned or removed. Never a `MEMBER`, `NEW_MEMBER` or `ALUMNI` role |
 
 Campus posts, events and RSVPs are campus-owned tables in that doc. The keys it needs (`council:campus_post`, `council:campus_moderate`) are in [§ 5.1](#51-council-scope).
 
@@ -801,7 +800,7 @@ Each rule here builds on `ChapterGuard`'s order: it resolves the tenant from `x-
 
      It never reads `rush_candidates`. An unverified council, or one with no accepted chapter, gets an empty list.
    - **A council reaching a chapter's officers** (phase 2). This is a council write that delivers into each accepted chapter's notifications, for the roles the chapter has marked as council contacts. It isn't a read of the chapter.
-   - **School pages.** They resolve a school through `x-school-id` and `SchoolGuard`, which checks for a live `school_members` row. They read `schools`, the school's active `school_chapters`, the public fields of those tenants, and what campus spaces owns or chapters push up: `campus_posts`, `campus_events` and their RSVPs, opted-in `school_members` rows, `school_member_chapters` and `campus_role_holders` ([§ 2.7](#27-what-campus-spaces-add)). Never `members`.
+   - **School pages.** They resolve a school through `x-school-id` and `SchoolGuard`, which checks for a live `school_members` row. They read `schools`, the school's active `school_chapters`, the public fields of those tenants, and what campus spaces owns or chapters push up: `campus_posts`, `campus_events` and their RSVPs, opted-in `school_members` rows, and `school_member_chapters` ([§ 2.7](#27-what-campus-spaces-add)). Never `members`.
 
    _(Built 2026-11-23, #5929: `SchoolGuard` requires the header (`400 school.context.required` without it, since nothing chooses a school for a person), serves a live member of a school that isn't suspended, and answers anything else, including an unknown id or a chapter id, with the same `403 school.context.invalid`. It never runs beside `ChapterGuard`, which `route-access-ledger.spec.ts` checks. Frapp staff have no platform identity yet, so it admits no one else.)_
 

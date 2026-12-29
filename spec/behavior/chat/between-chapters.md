@@ -30,10 +30,10 @@ It has three parts: one person writing to another, groups, and a channel for eac
   - A chapter is checked at a school when an approved council there has it as a member now, or when Frapp has checked it by hand. The check is for that one school, because a chapter can add itself to others.
   - Changing the chapter's name, letters or short name undoes a check by hand, because the tag would then show another chapter's identity.
   - A chapter that isn't checked is told so. It can't find anyone and nobody finds it.
-- **Officer** means doing one of the council's jobs, by the matching in [`council-officers.md`](../council-officers.md#which-role-does-a-job). That matching works without a council too, so a chapter with none can answer it.
+- **Officer** means doing one of the council's jobs, by the matching in [`council-officers.md`](../council-officers.md#which-role-does-a-job). That matching has to be open to a chapter with no council too.
   - A chapter fills in that matching itself, so a role that more than 10 people hold, or that is matched to more than 3 jobs, doesn't make anyone an officer here. Otherwise one careless match would make a whole chapter findable.
 - **Council officer** means holding `council:chapters_manage` in an approved council.
-- **A member can be found** only after turning it on, and it is off by default. An officer is found by their job whatever their own switch says, and only by other officers.
+- **A member can be found** only after turning it on, and it is off by default. An officer is found by their job whatever their own switch says, and only by other officers. The switch is kept for each chapter you are in and isn't the school directory's `directory_visibility`, which exists only for someone who has verified a school email.
 - New members and alumni are left out by a positive test: you hold `MEMBER` or do a job, and hold neither `NEW_MEMBER` nor `ALUMNI`. A custom "Pledge" role with no base role would pass a test for only the last two.
 - One rule decides all of this for the finder, a first message, a request and a group.
 - Reach is asked only to start. Once two people have a conversation, a lost job or a switch turned off ends nothing.
@@ -82,7 +82,7 @@ Counted by person, not by chapter, in the same step as the write.
 
 ## A council's job channels
 
-- One channel for each job, holding everyone who does it in a chapter the council has now, plus the council's officers. Who is in it is worked out on every read and never stored, so an election changes it with nothing to update.
+- One channel for each job, holding every officer who does it in a chapter the council has now, plus the council's officers. Who is in it is worked out on every read and never stored, so an election changes it with nothing to update.
 - Someone in two of those chapters is in it once: for the council if they are one of its officers, otherwise for the chapter they joined first.
 - A new officer sees what was said before. A chapter that joins or comes back sees nothing from before that day, because the others may have been talking about it.
 - It shows once two chapters have someone for the job, because a council would otherwise start with a list of empty channels.
