@@ -13,6 +13,7 @@ const OPTED_IN = [
   // Opens nothing: the mark its notifications carry in their `data`.
   'application/services/between-chapters-notice.ts',
   'application/services/chat-attachment.service.ts',
+  'application/services/chat-conversation.service.ts',
   'application/services/chat-edit.service.ts',
   'application/services/chat-message-read.service.ts',
   'application/services/chat-notification-preference.service.ts',

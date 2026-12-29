@@ -183,19 +183,23 @@ export interface ChatChannel {
  * channel, so a read answers one only after leaving out the two types between
  * chapters, and the compiler holds a new read to that.
  */
-export type ChatChannelRow = Omit<ChatChannel, 'type'> & {
+export type ChatChannelRow = Omit<ChatChannel, 'type' | 'chapter_id'> & {
   type: ChannelType | BetweenChaptersType;
+  /** Null on a `SHARED_DM`, which no chapter owns. */
+  chapter_id: string | null;
   /** The job a `COUNCIL_JOB` channel is for (`councilJobOf`); null on any other. */
   council_job?: string | null;
 };
 
 /**
- * One of a council's channels for its chapters' officers
- * (`spec/behavior/chat/between-chapters.md`). `chapter_id` is the council,
- * which owns it, never the chapter a reader speaks for ({@link ChannelSeat}).
+ * A conversation between chapters (`spec/behavior/chat/between-chapters.md`): a
+ * council's channel for its chapters' officers, or two people's own.
+ * `chapter_id` is the council, or null on a `SHARED_DM`, which nobody owns. It
+ * is never the chapter a reader speaks for ({@link ChannelSeat}).
  */
-export type SharedChannelRow = Omit<ChatChannel, 'type'> & {
+export type SharedChannelRow = Omit<ChatChannel, 'type' | 'chapter_id'> & {
   type: BetweenChaptersType;
+  chapter_id: string | null;
   council_job: string | null;
 };
 
@@ -207,8 +211,12 @@ export interface ChannelSeat {
    * They read nothing from before this (`channelShows`). Null reads all of it.
    */
   since: string | null;
-  /** They speak for the council that owns the channel. */
+  /** They speak for the council that owns the channel. Never in a `SHARED_DM`. */
   council: boolean;
+  /** Nobody is there to read it any more, so nobody can write. */
+  closed: boolean;
+  /** How many more texts they may send before a reply. Null is no limit. */
+  texts_left: number | null;
 }
 
 export type SharedChannel = SharedChannelRow & { seat: ChannelSeat };
@@ -216,9 +224,9 @@ export type SharedChannel = SharedChannelRow & { seat: ChannelSeat };
 /**
  * A channel its caller may use, from a check that also takes conversations
  * between chapters. `seat` says which it is. With one, `chapter_id` is the
- * owning council: what is the channel's own (its files, its reports) goes by
- * that, and what is the person's own (their levels, their notifications) by
- * `seat.chapter_id`.
+ * owning council or null: what is the channel's own (its files, its reports)
+ * goes by that, and what is the person's own (their levels, their
+ * notifications) by `seat.chapter_id`.
  */
 export type OpenedChannel =
   (ChatChannel & { seat?: undefined }) | SharedChannel;

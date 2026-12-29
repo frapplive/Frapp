@@ -50,6 +50,7 @@ import { ChatReactionService } from '../../src/application/services/chat-reactio
 import { ChatReactionNotifyService } from '../../src/application/services/chat-reaction-notify.service';
 import { NotificationService } from '../../src/application/services/notification.service';
 import { ActivationService } from '../../src/application/services/activation.service';
+import { AnalyticsService } from '../../src/application/services/analytics.service';
 import { RbacService } from '../../src/application/services/rbac.service';
 import { ChannelAccessService } from '../../src/application/services/channel-access.service';
 import { ChannelAccessListService } from '../../src/application/services/channel-access-list.service';
@@ -308,6 +309,14 @@ export async function createChatServiceFixture() {
     findForPerson: jest.fn().mockResolvedValue([]),
     findPeople: jest.fn().mockResolvedValue(null),
     findReaders: jest.fn().mockResolvedValue([]),
+    findDirects: jest.fn().mockResolvedValue([]),
+    finderState: jest.fn().mockResolvedValue('none'),
+    findChaptersInReach: jest.fn().mockResolvedValue([]),
+    findChapterInReach: jest.fn().mockResolvedValue(null),
+    findPeopleInReach: jest.fn().mockResolvedValue([]),
+    findPersonCard: jest.fn().mockResolvedValue(null),
+    startDirect: jest.fn().mockResolvedValue({ refused: 'not_found' }),
+    reportPerson: jest.fn().mockResolvedValue(null),
     findStop: jest.fn().mockResolvedValue(null),
     stop: jest.fn().mockResolvedValue(undefined),
     liftStop: jest.fn().mockResolvedValue(undefined),
@@ -353,6 +362,11 @@ export async function createChatServiceFixture() {
   // A forward's copy names the original's author (#4864). Nobody by default.
   const mockUserRepo = {
     findDisplayIdentitiesByIds: jest.fn().mockResolvedValue([]),
+  };
+
+  // What was refused before a reply between chapters.
+  const mockAnalytics = {
+    trackForChapter: jest.fn().mockResolvedValue(undefined),
   };
 
   // A sent or edited link wakes the preview sweep (#6061 step 5).
@@ -413,6 +427,7 @@ export async function createChatServiceFixture() {
       { provide: NotificationService, useValue: mockNotificationService },
       { provide: RbacService, useValue: mockRbac },
       { provide: ActivationService, useValue: mockActivation },
+      { provide: AnalyticsService, useValue: mockAnalytics },
       // They all authorize through the shared ChannelAccessService;
       // wire a real one over the same mocked channel/member/rbac so the
       // existing PRIVATE / ROLE_GATED rejection tests still exercise the
@@ -474,6 +489,7 @@ export async function createChatServiceFixture() {
     mockNotificationService,
     mockMemberRepo,
     mockActivation,
+    mockAnalytics,
     mockChatNotificationPrefs,
     mockChannelCache,
     mockRbac,

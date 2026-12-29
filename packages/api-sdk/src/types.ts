@@ -1757,6 +1757,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chat/reports/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report the other person in a conversation between two chapters
+         * @description Goes to Frapp with a copy of the last 10 messages they wrote there. 409 when they haven’t written any.
+         */
+        post: operations["ChatReportController_reportConversation_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chat/reports/{id}": {
         parameters: {
             query?: never;
@@ -10956,12 +10976,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The caller’s conversations with other chapters, by council
-         * @description A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. Empty for anyone who isn’t an officer in one.
+         * The caller’s conversations with other chapters
+         * @description With one person each in `direct`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.
          */
         get: operations["SharedConversationController_list_v1"];
         put?: never;
-        post?: never;
+        /**
+         * Start a conversation with one person at another chapter
+         * @description Answers the one the two already have when there is one, so sending it again is safe. The first message is then an ordinary `POST /v1/channels/{id}/messages`.
+         */
+        post: operations["SharedConversationController_start_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10977,6 +11001,77 @@ export interface paths {
         };
         /** Who is in a conversation between chapters */
         get: operations["SharedConversationController_people_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/other-chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chapters and councils that have someone to write to */
+        get: operations["OtherChaptersController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/other-chapters/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find someone at another chapter to write to */
+        get: operations["OtherChaptersController_search_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/other-chapters/{chapterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The officers of one other chapter or council */
+        get: operations["OtherChaptersController_chapter_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/other-chapters/{chapterId}/people/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One person at another chapter
+         * @description Answers for someone the caller can write to, and for the other person in a conversation they have.
+         */
+        get: operations["OtherChaptersController_person_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12834,17 +12929,17 @@ export interface components {
         };
         CreateChatReportDto: {
             /**
-             * Format: uuid
-             * @description The message being reported. Must be one the caller can already read — reporting authorizes as a read of the message’s channel.
-             */
-            message_id: string;
-            /**
              * @description Mirrors the chat_message_reports_reason_check constraint.
              * @enum {string}
              */
             reason: "spam" | "harassment" | "hate" | "violence" | "sexual" | "self_harm" | "other";
             /** @description Optional free text from the reporter. */
             details?: string;
+            /**
+             * Format: uuid
+             * @description The message being reported. Must be one the caller can already read — reporting authorizes as a read of the message’s channel.
+             */
+            message_id: string;
         };
         ChatReportAttachmentSummaryDto: {
             filename: string;
@@ -12890,6 +12985,24 @@ export interface components {
             resolved_by: string | null;
             /** @description The message's attachments when the report was filed. Until the report is resolved and its files released, no purge deletes them, so they stay reviewable after the sender deletes the message; once it resolves they are deleted unless another message or report still holds them. Empty for a message with none, and for reports filed before attachments were kept. */
             reported_attachments: components["schemas"]["ChatReportAttachmentSummaryDto"][];
+        };
+        CreateConversationReportDto: {
+            /**
+             * @description Mirrors the chat_message_reports_reason_check constraint.
+             * @enum {string}
+             */
+            reason: "spam" | "harassment" | "hate" | "violence" | "sexual" | "self_harm" | "other";
+            /** @description Optional free text from the reporter. */
+            details?: string;
+            /**
+             * Format: uuid
+             * @description A conversation with one person at another chapter, which is who the report is about.
+             */
+            channel_id: string;
+        };
+        ConversationReportDto: {
+            /** @description The caller’s earlier report on them here is still open. */
+            already_reported: boolean;
         };
         ResolveChatReportDto: {
             /**
@@ -13226,6 +13339,8 @@ export interface components {
             draws_chat_pushes?: boolean;
             /** @description Whether this build can open a conversation between chapters. Only a token that says so is pushed about one. Omitted means no, and is stored as false. */
             opens_shared_chats?: boolean;
+            /** @description Whether this build can open a conversation with one person at another chapter. Only a token that says so is pushed about one, and someone whose phones all say no can not be found by other chapters. Omitted means no, and is stored as false. */
+            opens_shared_direct?: boolean;
         };
         NotificationActionDto: {
             /**
@@ -23322,6 +23437,9 @@ export interface components {
             id: string;
             name: string;
         };
+        ChapterSchoolDto: {
+            name: string;
+        };
         ChapterCouncilJobDto: {
             /** @enum {string} */
             job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
@@ -23342,6 +23460,8 @@ export interface components {
         ChapterCouncilMatchesDto: {
             /** @description The approved councils the chapter is in. */
             councils: components["schemas"]["JoinedCouncilDto"][];
+            /** @description The school whose other chapters go by these answers too. Null when the chapter is linked to none. */
+            school: components["schemas"]["ChapterSchoolDto"] | null;
             jobs: components["schemas"]["ChapterCouncilJobDto"][];
             /** @description The roles a job can be matched to. */
             roles: components["schemas"]["ChapterCouncilJobRoleDto"][];
@@ -23408,8 +23528,39 @@ export interface components {
              */
             until: string | null;
         };
-        /** @enum {string} */
-        BetweenChapters: "COUNCIL_JOB" | "COUNCIL_ANNOUNCEMENTS" | "SHARED_DM";
+        /**
+         * @description Whether the caller can start a conversation with someone at another chapter. `unchecked` can once Frapp has checked their chapter.
+         * @enum {string}
+         */
+        SharedFinderState: "none" | "unchecked" | "open";
+        SharedDirectPersonDto: {
+            /**
+             * Format: uuid
+             * @description Null once their account is deleted.
+             */
+            user_id: string | null;
+            /** @description Their own name, never the nickname their chapter gave them. “Deleted User” once their account is deleted. */
+            name: string;
+            avatar_url: string | null;
+            /** @description Their role, in their chapter’s own words. Null once they do no job there. */
+            title: string | null;
+        };
+        SharedDirectChapterDto: {
+            /**
+             * Format: uuid
+             * @description Null once it, or their account, is deleted.
+             */
+            id: string | null;
+            /** @description Its last name once it is deleted. Null once their account is. */
+            name: string | null;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+            /**
+             * @description What its mark is cut from; null when `id` is.
+             * @example #6C2D7E
+             */
+            color: string | null;
+        };
         SharedLatestMessageDto: {
             /** Format: uuid */
             channel_id: string;
@@ -23449,6 +23600,36 @@ export interface components {
              */
             from_chapter_id: string | null;
         };
+        SharedDirectDto: {
+            /**
+             * Format: uuid
+             * @description The channel id every `/v1/channels/{id}` chat route takes.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "SHARED_DM";
+            /** Format: date-time */
+            created_at: string;
+            person: components["schemas"]["SharedDirectPersonDto"];
+            chapter: components["schemas"]["SharedDirectChapterDto"];
+            /**
+             * @description `gone` when nobody is there to read it any more. Posting then answers 403 `chat.shared_closed`.
+             * @enum {string|null}
+             */
+            closed: "gone" | null;
+            /** @description False while it is `closed`, while `stopped` is set, and at 0 `texts_left`. */
+            can_post: boolean;
+            /** @description How many messages the caller can send before the other person writes, text only. Null is no limit, and when it is `closed`. */
+            texts_left: number | null;
+            /** @description The caller hid it with `POST /v1/channels/{id}/leave`, and nothing new was said since. */
+            hidden: boolean;
+            unread: components["schemas"]["ChannelUnreadCountDto"];
+            latest: components["schemas"]["SharedLatestMessageDto"] | null;
+            /** @description The caller’s own, for the chapter or council they are using. */
+            notification: components["schemas"]["ChannelNotificationPreferenceDto"];
+        };
+        /** @enum {string} */
+        BetweenChapters: "COUNCIL_JOB" | "COUNCIL_ANNOUNCEMENTS" | "SHARED_DM";
         SharedConversationDto: {
             /**
              * Format: uuid
@@ -23495,7 +23676,23 @@ export interface components {
         SharedConversationListDto: {
             /** @description Set while Frapp has stopped the caller from writing to other chapters. Posting, replying and reacting answer 403 `chat.shared_stopped`. */
             stopped: components["schemas"]["SharedConversationStopDto"] | null;
+            /** @description Whether the caller can start a conversation with someone at another chapter. `unchecked` can once Frapp has checked their chapter. */
+            finder: components["schemas"]["SharedFinderState"];
+            /** @description Conversations with one person each, newest first. */
+            direct: components["schemas"]["SharedDirectDto"][];
             councils: components["schemas"]["SharedConversationCouncilDto"][];
+        };
+        StartSharedDirectDto: {
+            /**
+             * Format: uuid
+             * @description Who to write to.
+             */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description The chapter or council they were found in.
+             */
+            chapter_id: string;
         };
         SharedConversationPersonDto: {
             /** Format: uuid */
@@ -23527,19 +23724,107 @@ export interface components {
             /** @description The council too, when its officers are in `people`. */
             chapters: components["schemas"]["CouncilEventTenantDto"][];
         };
+        OutsideSchoolDto: {
+            name: string;
+        };
+        OutsideChapterDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
+            /** @enum {string} */
+            kind: "chapter" | "council";
+            /** @description The school it shares with the caller’s chapter or council. */
+            school: components["schemas"]["OutsideSchoolDto"];
+        };
+        OtherChaptersDto: {
+            /** @description As on `GET /v1/shared-conversations`. */
+            state: components["schemas"]["SharedFinderState"];
+            /** @description Only those with someone the caller can write to. Empty unless `state` is `open`. */
+            chapters: components["schemas"]["OutsideChapterDto"][];
+        };
+        OutsideTenantDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
+            /** @enum {string} */
+            kind: "chapter" | "council";
+        };
+        OutsidePersonDto: {
+            /** Format: uuid */
+            user_id: string;
+            /** @description Their own name, never the nickname their chapter gave them. */
+            name: string;
+            avatar_url: string | null;
+            /** @description Their role there, in that chapter’s own words. */
+            title: string | null;
+            chapter: components["schemas"]["OutsideTenantDto"];
+        };
+        OutsidePeopleDto: {
+            /** @description At most 20. */
+            people: components["schemas"]["OutsidePersonDto"][];
+        };
+        OtherChapterDto: {
+            chapter: components["schemas"]["OutsideTenantDto"];
+            /** @description The school it shares with the caller’s chapter or council. */
+            school: components["schemas"]["OutsideSchoolDto"];
+            /** @description Empty for a council, whose people are all in `officers`. */
+            exec: components["schemas"]["OutsidePersonDto"][];
+            /** @description Everyone who isn’t in `exec`. */
+            officers: components["schemas"]["OutsidePersonDto"][];
+        };
+        OutsidePersonCardDto: {
+            /** Format: uuid */
+            user_id: string;
+            /** @description Their own name, never the nickname their chapter gave them. */
+            name: string;
+            avatar_url: string | null;
+            /** @description Their role there, in that chapter’s own words. */
+            title: string | null;
+            chapter: components["schemas"]["OutsideTenantDto"];
+            class_year: number | null;
+            bio: string | null;
+            /**
+             * Format: uuid
+             * @description The conversation the caller already has with them.
+             */
+            channel_id: string | null;
+            /** @description The caller blocked them. */
+            blocked: boolean;
+        };
+        TeamReportMessageDto: {
+            words: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         TeamReportAttachmentsDto: {
             count: number;
             /** @description Their content types, each once. */
             kinds: string[];
         };
         TeamReportWhereDto: {
-            /** @description Null once the council is deleted. */
+            /** @description Null once the council is deleted, and with `direct`. */
             council_name: string | null;
             /**
              * @description Null for the council’s announcements.
              * @enum {string|null}
              */
             job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator" | null;
+            /** @description A conversation between two people, which has no council and no job. */
+            direct: boolean;
         };
         TeamReportPersonDto: {
             name: string;
@@ -23571,8 +23856,15 @@ export interface components {
             reason: "spam" | "harassment" | "hate" | "violence" | "sexual" | "self_harm" | "other";
             /** @description What the person who reported it added. */
             note: string | null;
-            /** @description The message as it read when it was reported. */
+            /**
+             * @description `conversation` is about the other person in a conversation of two, and has no message to remove.
+             * @enum {string}
+             */
+            kind: "message" | "conversation";
+            /** @description The message as it read when it was reported. Null for a conversation. */
             words: string | null;
+            /** @description For a conversation, the last that person wrote in it, oldest first, as it read when it was reported. */
+            messages: components["schemas"]["TeamReportMessageDto"][];
             attachments: components["schemas"]["TeamReportAttachmentsDto"];
             /** @description The message is deleted. */
             message_gone: boolean;
@@ -27375,6 +27667,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatReportDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatReportController_reportConversation_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateConversationReportDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationReportDto"];
                 };
             };
             /** @description Error */
@@ -46990,6 +47314,59 @@ export interface operations {
             };
         };
     };
+    SharedConversationController_start_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSharedDirectDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDirectDto"];
+                };
+            };
+            /** @description `chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller can’t write to them. The same answer whatever the reason. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chat.shared_daily_limit`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     SharedConversationController_people_v1: {
         parameters: {
             query?: never;
@@ -47008,6 +47385,140 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SharedConversationPeopleDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    OtherChaptersController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtherChaptersDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    OtherChaptersController_search_v1: {
+        parameters: {
+            query: {
+                /** @description The start of words in a name, a role or a job. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsidePeopleDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    OtherChaptersController_chapter_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chapterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtherChapterDto"];
+                };
+            };
+            /** @description There is nobody there the caller can write to. The same answer whatever the reason. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    OtherChaptersController_person_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chapterId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsidePersonCardDto"];
+                };
+            };
+            /** @description There is nobody there the caller can write to. The same answer whatever the reason. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

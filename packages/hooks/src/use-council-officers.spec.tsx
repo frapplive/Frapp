@@ -13,6 +13,7 @@ import {
 const COUNCIL = { id: "c", name: "Interfraternity Council" };
 const MATCHES: ChapterCouncilMatches = {
   councils: [COUNCIL],
+  school: { name: "RPI" },
   jobs: [{ job: "Recruitment chair", state: "open", role_ids: [] }],
   roles: [
     { id: "r1", name: "Rush Chair", people: ["Jordan Ellis"] },

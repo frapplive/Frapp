@@ -43,6 +43,8 @@ export function sharedListFixture(
 ): SharedConversations {
   return {
     stopped: null,
+    finder: "none",
+    direct: [],
     councils: [
       {
         id: COUNCIL,

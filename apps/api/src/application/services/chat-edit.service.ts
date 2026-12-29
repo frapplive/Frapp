@@ -450,7 +450,7 @@ export class ChatEditService {
       );
     }
 
-    // The files are the channel's, so they go by the chapter that owns it.
+    // The files are the channel's, so they go by whoever owns it.
     return this.softDeleteMessage(message, channel.chapter_id);
   }
 
@@ -479,7 +479,8 @@ export class ChatEditService {
    *   removal would never succeed. The caller learns which happened, so it can
    *   say so honestly rather than claim a removal it did not make.
    *
-   * `chapterId` is the caller's active chapter, taken separately from the
+   * `chapterId` is the caller's active chapter, or for Frapp's team whoever
+   * owns the channel (null for a `SHARED_DM`), taken separately from the
    * grant's own so the predicate compares two independently sourced values
    * rather than one against itself.
    *
@@ -492,7 +493,7 @@ export class ChatEditService {
    */
   async deleteReportedMessage(
     grant: ReportedMessageGrant,
-    chapterId: string,
+    chapterId: string | null,
     officerUserId: string,
   ): Promise<ReportedMessageRemoval> {
     // A `delete` through the grant: the report stands in for channel access,
@@ -527,18 +528,21 @@ export class ChatEditService {
    * message after a removal of it failed on a 5xx or a lost response
    * (`messageStateAfterFailedRemoval`), from a report that call had just
    * claimed. The channel must still resolve inside `chapterId`, as every
-   * message path here requires. For a report to Frapp that is the council, whose
-   * channels between chapters `findById` leaves out.
+   * message path here requires. For a report to Frapp that is the council, or
+   * null for two people at different chapters, and `findById` leaves out both.
    */
   async reportedMessageState(
     messageId: string,
-    chapterId: string,
+    chapterId: string | null,
   ): Promise<ReportedMessageState | null> {
     const message = await this.messageRepo.findById(messageId);
     if (!message) return null;
+    const own =
+      chapterId === null
+        ? null
+        : await this.channelRepo.findById(message.channel_id, chapterId);
     const channel =
-      (await this.channelRepo.findById(message.channel_id, chapterId)) ??
-      (await this.channelRepo.findSharedById(message.channel_id));
+      own ?? (await this.channelRepo.findSharedById(message.channel_id));
     if (channel?.chapter_id !== chapterId) return null;
     return { channelId: message.channel_id, isDeleted: message.is_deleted };
   }
@@ -550,7 +554,7 @@ export class ChatEditService {
    */
   private async softDeleteMessage(
     message: Pick<ChatMessage, 'id' | 'kind' | 'metadata' | 'payload'>,
-    chapterId: string,
+    owner: string | null,
   ): Promise<ChatMessage> {
     const messageId = message.id;
     const deleted = await this.messageRepo.update(messageId, {
@@ -589,7 +593,7 @@ export class ChatEditService {
     // Everything after this point is best-effort — the row is the source of
     // truth, and a Storage or PostgREST fault must not roll back a delete the
     // member asked for, or turn it into a 500.
-    await this.attachments.purgeRemovedMessageAttachments(messageId, chapterId);
+    await this.attachments.purgeRemovedMessageAttachments(messageId, owner);
 
     return redactDeletedMessage(deleted);
   }

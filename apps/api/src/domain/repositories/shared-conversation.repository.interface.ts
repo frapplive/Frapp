@@ -1,9 +1,19 @@
-import type { ChatSharedStop } from '../entities/chat-moderation.entity';
+import type {
+  ChatReportReason,
+  ChatSharedStop,
+} from '../entities/chat-moderation.entity';
 import type { SharedChannel } from '../entities/chat.entity';
 import type {
   ChatChannelReader,
+  OutsideChapterRow,
+  OutsidePersonCardRow,
+  OutsidePersonRow,
+  ReportSharedPersonRead,
   SharedConversationPeopleRead,
   SharedConversationRow,
+  SharedDmRow,
+  SharedFinderState,
+  StartSharedDmRead,
 } from '../entities/shared-conversation.entity';
 
 export const SHARED_CONVERSATION_REPOSITORY = 'SHARED_CONVERSATION_REPOSITORY';
@@ -13,6 +23,12 @@ export interface SharedSeat {
   channel: SharedChannel;
   /** Frapp's team stopped them: `sharedChannelRefusal`. */
   stopped: boolean;
+}
+
+/** Someone at another chapter, by the chapter they speak for there. */
+export interface OutsidePersonRef {
+  user_id: string;
+  chapter_id: string;
 }
 
 /**
@@ -32,7 +48,7 @@ export interface ISharedConversationRepository {
     chapterId: string,
     channelIds?: readonly string[],
   ): Promise<SharedSeat[]>;
-  /** The caller's list under `chapterId`, in no order. */
+  /** The caller's council channels under `chapterId`, in no order. */
   findForPerson(
     chapterId: string,
     userId: string,
@@ -52,6 +68,67 @@ export interface ISharedConversationRepository {
    * No route serves it as it is.
    */
   findReaders(channelId: string): Promise<ChatChannelReader[]>;
+  /**
+   * Their conversations with one person at another chapter, newest first. One
+   * the other person opened and never wrote in is left out, and so is one whose
+   * only words are from someone they blocked.
+   */
+  findDirects(chapterId: string, userId: string): Promise<SharedDmRow[]>;
+  /** What New message offers them, from their own standing alone. */
+  finderState(chapterId: string, userId: string): Promise<SharedFinderState>;
+  /** The chapters and councils that have someone they may write to. */
+  findChaptersInReach(
+    chapterId: string,
+    userId: string,
+  ): Promise<OutsideChapterRow[]>;
+  /** One of them, or null, which never says why. */
+  findChapterInReach(
+    chapterId: string,
+    userId: string,
+    targetChapterId: string,
+  ): Promise<OutsideChapterRow | null>;
+  /**
+   * The people they may write to, one row for each chapter someone is in,
+   * matching `query` or in `targetChapterId`.
+   */
+  findPeopleInReach(
+    chapterId: string,
+    userId: string,
+    find:
+      | { query: string; limit: number }
+      | { targetChapterId: string; limit: number },
+  ): Promise<OutsidePersonRow[]>;
+  /**
+   * One person's card: someone they may write to, or have a conversation with.
+   * Null for anyone else, which never says why.
+   */
+  findPersonCard(
+    chapterId: string,
+    userId: string,
+    person: OutsidePersonRef,
+  ): Promise<OutsidePersonCardRow | null>;
+  /**
+   * The conversation these two have, or a new one. An existing one is found
+   * before any limit is asked, so sending the same start twice is safe.
+   */
+  startDirect(
+    chapterId: string,
+    userId: string,
+    person: OutsidePersonRef,
+    limits: { perDay: number; afterHours: number },
+  ): Promise<StartSharedDmRead>;
+  /**
+   * Report the other person in a `SHARED_DM` to Frapp, with a copy of the last
+   * they wrote. Null for a reporter with no place in it.
+   */
+  reportPerson(report: {
+    reporterId: string;
+    chapterId: string;
+    channelId: string;
+    personId: string;
+    reason: ChatReportReason;
+    details: string | null;
+  }): Promise<ReportSharedPersonRead | null>;
   /** The stop on this person now, or null. */
   findStop(userId: string): Promise<Pick<ChatSharedStop, 'until'> | null>;
   /** Stops them, in place of any stop they already have. */

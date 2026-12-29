@@ -505,8 +505,7 @@ describe('ChatScheduledMessageService', () => {
       );
       expect(attachmentService.validateAttachmentInputs).toHaveBeenCalledWith(
         [photo],
-        'ch-1',
-        'chan-1',
+        expect.objectContaining({ id: 'chan-1', chapter_id: 'ch-1' }),
       );
       expect(repo.create).toHaveBeenCalledWith(
         expect.objectContaining({ attachments: [photo], content: '  ' }),

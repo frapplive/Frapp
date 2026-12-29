@@ -2,11 +2,19 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ChatSharedStop } from '#domain/entities/chat-moderation.entity';
 import type {
   ChatChannelReader,
+  OutsideChapterRow,
+  OutsidePersonCardRow,
+  OutsidePersonRow,
+  ReportSharedPersonRead,
   SharedConversationPeopleRead,
   SharedConversationRow,
+  SharedDmRow,
+  SharedFinderState,
+  StartSharedDmRead,
 } from '#domain/entities/shared-conversation.entity';
 import type {
   ISharedConversationRepository,
+  OutsidePersonRef,
   SharedSeat,
 } from '#domain/repositories/shared-conversation.repository.interface';
 import { SUPABASE_CLIENT } from '../supabase.provider';
@@ -38,11 +46,8 @@ export class SupabaseSharedConversationRepository implements ISharedConversation
       p_channel_ids: channelIds ? [...channelIds] : null,
     });
     if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).map(({ channel, since, council, stopped }) => ({
-      channel: {
-        ...channel,
-        seat: { chapter_id: chapterId, since, council },
-      },
+    return (data ?? []).map(({ channel, stopped, ...seat }) => ({
+      channel: { ...channel, seat: { chapter_id: chapterId, ...seat } },
       stopped,
     }));
   }
@@ -89,6 +94,123 @@ export class SupabaseSharedConversationRepository implements ISharedConversation
       { pageSize: 1000 },
     );
     return rows;
+  }
+
+  async findDirects(chapterId: string, userId: string): Promise<SharedDmRow[]> {
+    const { data, error } = await this.supabase.rpc('shared_dms', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async finderState(
+    chapterId: string,
+    userId: string,
+  ): Promise<SharedFinderState> {
+    const { data, error } = await this.supabase.rpc('shared_finder_state', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? 'none';
+  }
+
+  async findChaptersInReach(
+    chapterId: string,
+    userId: string,
+  ): Promise<OutsideChapterRow[]> {
+    const { data, error } = await this.supabase.rpc('find_chapters_between', {
+      p_viewer: userId,
+      p_viewer_chapter: chapterId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async findChapterInReach(
+    chapterId: string,
+    userId: string,
+    targetChapterId: string,
+  ): Promise<OutsideChapterRow | null> {
+    const { data, error } = await this.supabase.rpc('find_chapters_between', {
+      p_viewer: userId,
+      p_viewer_chapter: chapterId,
+      p_chapter: targetChapterId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data?.[0] ?? null;
+  }
+
+  async findPeopleInReach(
+    chapterId: string,
+    userId: string,
+    find:
+      | { query: string; limit: number }
+      | { targetChapterId: string; limit: number },
+  ): Promise<OutsidePersonRow[]> {
+    const { data, error } = await this.supabase.rpc(
+      'find_people_between_chapters',
+      {
+        p_viewer: userId,
+        p_viewer_chapter: chapterId,
+        p_limit: find.limit,
+        ...('query' in find
+          ? { p_query: find.query }
+          : { p_chapter: find.targetChapterId }),
+      },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async findPersonCard(
+    chapterId: string,
+    userId: string,
+    person: OutsidePersonRef,
+  ): Promise<OutsidePersonCardRow | null> {
+    const { data, error } = await this.supabase.rpc('person_between_chapters', {
+      p_viewer: userId,
+      p_viewer_chapter: chapterId,
+      p_person: person.user_id,
+      p_chapter: person.chapter_id,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data?.[0] ?? null;
+  }
+
+  async startDirect(
+    chapterId: string,
+    userId: string,
+    person: OutsidePersonRef,
+    limits: { perDay: number; afterHours: number },
+  ): Promise<StartSharedDmRead> {
+    const { data, error } = await this.supabase.rpc('start_shared_dm', {
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+      p_target: person.user_id,
+      p_target_chapter: person.chapter_id,
+      p_daily_limit: limits.perDay,
+      p_min_hours: limits.afterHours,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async reportPerson(
+    report: Parameters<ISharedConversationRepository['reportPerson']>[0],
+  ): Promise<ReportSharedPersonRead | null> {
+    const { data, error } = await this.supabase.rpc('report_shared_person', {
+      p_reporter: report.reporterId,
+      p_chapter_id: report.chapterId,
+      p_channel_id: report.channelId,
+      p_person: report.personId,
+      p_reason: report.reason,
+      p_details: report.details,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 
   async findStop(

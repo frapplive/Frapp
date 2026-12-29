@@ -91,12 +91,25 @@ export class ChapterCouncilJobRoleDto {
   people: string[];
 }
 
+export class ChapterSchoolDto {
+  @ApiProperty()
+  name: string;
+}
+
 export class ChapterCouncilMatchesDto implements ChapterCouncilMatchesView {
   @ApiProperty({
     type: [JoinedCouncilDto],
     description: 'The approved councils the chapter is in.',
   })
   councils: JoinedCouncilDto[];
+
+  @ApiProperty({
+    type: ChapterSchoolDto,
+    nullable: true,
+    description:
+      'The school whose other chapters go by these answers too. Null when the chapter is linked to none.',
+  })
+  school: ChapterSchoolDto | null;
 
   @ApiProperty({ type: [ChapterCouncilJobDto] })
   jobs: ChapterCouncilJobDto[];

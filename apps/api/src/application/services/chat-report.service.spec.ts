@@ -22,6 +22,7 @@ import {
   FRAPP_QUEUE,
 } from '#domain/repositories/chat-moderation.repository.interface';
 import type { IChatMessageReportRepository } from '#domain/repositories/chat-moderation.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import type { ChatMessageReportView } from '#domain/entities/chat-moderation.entity';
 import {
@@ -88,7 +89,11 @@ describe('ChatReportService', () => {
 
   let service: ChatReportService;
   let reportRepo: jest.Mocked<IChatMessageReportRepository>;
-  let channelAccess: { messageAndChannel: jest.Mock };
+  let channelAccess: {
+    messageAndChannel: jest.Mock;
+    assertChannelAccess: jest.Mock;
+  };
+  let shared: { findPeople: jest.Mock; reportPerson: jest.Mock };
   /** What the check answers for a message in the chapter's own channel. */
   const inChapter = (message: unknown) => ({
     message,
@@ -138,7 +143,9 @@ describe('ChatReportService', () => {
     mail = { sendNew: jest.fn().mockResolvedValue(undefined) };
     channelAccess = {
       messageAndChannel: jest.fn().mockResolvedValue(inChapter(baseMessage)),
+      assertChannelAccess: jest.fn(),
     };
+    shared = { findPeople: jest.fn(), reportPerson: jest.fn() };
     chatService = {
       deleteReportedMessage: jest
         .fn()
@@ -176,6 +183,7 @@ describe('ChatReportService', () => {
         { provide: RbacService, useValue: rbac },
         { provide: NotificationService, useValue: notificationService },
         { provide: SharedReportMailService, useValue: mail },
+        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: shared },
       ],
     }).compile();
 
@@ -1472,6 +1480,77 @@ describe('ChatReportService', () => {
     });
   });
 
+  describe('the other person in a conversation of two', () => {
+    const input = {
+      channel_id: 'direct-1',
+      reason: 'harassment' as const,
+      details: 'Every night',
+    };
+    const report = () => service.reportConversation(CHAPTER, REPORTER, input);
+
+    beforeEach(() => {
+      channelAccess.assertChannelAccess.mockResolvedValue({
+        id: 'direct-1',
+        type: 'SHARED_DM',
+        chapter_id: null,
+      });
+      shared.findPeople.mockResolvedValue({
+        people: [
+          { user_id: REPORTER, here: true },
+          // Out of their chapter since, and still who it is about.
+          { user_id: 'user-abuser', here: false },
+        ],
+        chapters: [],
+      });
+      shared.reportPerson.mockResolvedValue({ id: 'report-9', created: true });
+    });
+
+    it('goes to Frapp, once', async () => {
+      await expect(report()).resolves.toEqual({ already_reported: false });
+      expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
+        'direct-1',
+        CHAPTER,
+        REPORTER,
+        'read',
+        { between: true },
+      );
+      expect(shared.reportPerson).toHaveBeenCalledWith({
+        reporterId: REPORTER,
+        chapterId: CHAPTER,
+        channelId: 'direct-1',
+        personId: 'user-abuser',
+        reason: 'harassment',
+        details: 'Every night',
+      });
+      expect(mail.sendNew).toHaveBeenCalledWith('report-9', CHAPTER);
+      expect(notificationService.notifyUser).not.toHaveBeenCalled();
+
+      shared.reportPerson.mockResolvedValue({ id: 'report-9', created: false });
+      await expect(report()).resolves.toEqual({ already_reported: true });
+      expect(mail.sendNew).toHaveBeenCalledTimes(1);
+    });
+
+    it('needs something they said', async () => {
+      shared.reportPerson.mockResolvedValue({ refused: 'nothing_said' });
+      await expect(report()).rejects.toThrow(
+        new ConflictError("They haven't written anything here."),
+      );
+      expect(mail.sendNew).not.toHaveBeenCalled();
+    });
+
+    it('is not found in any other conversation, or for a reporter with no place left', async () => {
+      shared.reportPerson.mockResolvedValue(null);
+      await expect(report()).rejects.toThrow(NotFoundError);
+
+      shared.reportPerson.mockClear();
+      for (const type of ['PUBLIC', 'DM', 'COUNCIL_JOB']) {
+        channelAccess.assertChannelAccess.mockResolvedValue({ type });
+        await expect(report()).rejects.toThrow(NotFoundError);
+      }
+      expect(shared.reportPerson).not.toHaveBeenCalled();
+    });
+  });
+
   describe('a message between chapters', () => {
     const COUNCIL = 'council-1';
     const REPORT = {
@@ -1487,7 +1566,13 @@ describe('ChatReportService', () => {
         channel: {
           id: 'chan-1',
           chapter_id: COUNCIL,
-          seat: { chapter_id: CHAPTER, since: null, council: false },
+          seat: {
+            chapter_id: CHAPTER,
+            since: null,
+            council: false,
+            closed: false,
+            texts_left: null,
+          },
         },
       });
       reportRepo.create.mockResolvedValue({ report: REPORT, created: true });

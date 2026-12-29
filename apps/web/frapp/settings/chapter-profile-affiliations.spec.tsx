@@ -133,6 +133,7 @@ const OFFICER = [...READER, "chapter-config:manage"];
 
 const MATCHES: ChapterCouncilMatches = {
   councils: [{ id: "c-2", name: "Panhellenic" }],
+  school: { name: "RPI" },
   jobs: [
     { job: "President", state: "own", role_ids: ["r1"] },
     { job: "Recruitment chair", state: "open", role_ids: [] },

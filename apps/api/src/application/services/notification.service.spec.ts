@@ -2032,6 +2032,7 @@ describe('NotificationService', () => {
         notifications_enabled: null,
         draws_chat_pushes: false,
         opens_shared_chats: false,
+        opens_shared_direct: false,
       });
       expect(result).toEqual(basePushToken);
     });
@@ -2070,7 +2071,7 @@ describe('NotificationService', () => {
     });
 
     it('stores whether the build can open a conversation between chapters, and silence as no', async () => {
-      const register = (opens?: boolean) =>
+      const register = (opens?: boolean, opensDirect?: boolean) =>
         service.registerPushToken(
           'u-1',
           'ExponentPushToken[xxx]',
@@ -2078,23 +2079,34 @@ describe('NotificationService', () => {
           undefined,
           undefined,
           opens,
+          opensDirect,
         );
       mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
       mockPushTokenRepo.create.mockResolvedValue(basePushToken);
       mockPushTokenRepo.markRegistered.mockResolvedValue(basePushToken);
 
       mockPushTokenRepo.findByToken.mockResolvedValueOnce(null);
-      await register(true);
+      await register(true, true);
       expect(mockPushTokenRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ opens_shared_chats: true }),
+        expect.objectContaining({
+          opens_shared_chats: true,
+          opens_shared_direct: true,
+        }),
       );
 
       mockPushTokenRepo.findByToken.mockResolvedValue(basePushToken);
+      await register(true, true);
       await register(true);
       await register();
       expect(
-        mockPushTokenRepo.markRegistered.mock.calls.map((call) => call[6]),
-      ).toEqual([true, false]);
+        mockPushTokenRepo.markRegistered.mock.calls.map((call) =>
+          call.slice(6),
+        ),
+      ).toEqual([
+        [true, true],
+        [true, false],
+        [false, false],
+      ]);
     });
 
     it('stores whether the build draws chat pushes, and a register that says nothing as no (#6035)', async () => {
@@ -2250,6 +2262,7 @@ describe('NotificationService', () => {
         undefined,
         false,
         false,
+        false,
       );
       const now = mockPushTokenRepo.markRegistered.mock.calls[0][2];
       expect(Number.isNaN(Date.parse(now))).toBe(false);
@@ -2276,6 +2289,7 @@ describe('NotificationService', () => {
         undefined,
         false,
         false,
+        false,
       );
       expect(mockPushTokenRepo.create).not.toHaveBeenCalled();
       expect(result).toEqual(labelled);
@@ -2299,6 +2313,7 @@ describe('NotificationService', () => {
         expect.any(String),
         'ios 26.2 · iPhone',
         undefined,
+        false,
         false,
         false,
       );
@@ -2335,6 +2350,7 @@ describe('NotificationService', () => {
         expect.any(String),
         undefined,
         undefined,
+        false,
         false,
         false,
       );
@@ -3484,18 +3500,29 @@ describe('NotificationService', () => {
       expect(mockNotificationRepo.markRead).toHaveBeenCalled();
     });
 
-    it.each(['one person', 'several'])(
-      'pushes %s only on a phone that can open it, and still writes the row',
-      async (audience) => {
+    it.each([
+      ['one person', false, ['councils', 'both']],
+      ['several', false, ['councils', 'both']],
+      ['one person', true, ['both']],
+      ['several', true, ['both']],
+    ])(
+      'pushes %s (between two people: %s) only on a phone that can open it, and still writes the row',
+      async (audience, direct, opens) => {
         const tokens: PushToken[] = [
-          { ...basePushToken, token: 'old build', opens_shared_chats: false },
-          { ...basePushToken, token: 'new build', opens_shared_chats: true },
+          { ...basePushToken, token: 'neither' },
+          { ...basePushToken, token: 'councils', opens_shared_chats: true },
+          {
+            ...basePushToken,
+            token: 'both',
+            opens_shared_chats: true,
+            opens_shared_direct: true,
+          },
         ];
         const row = notice('n-1', 'presidents');
         const payload = {
           title: row.title,
           body: row.body,
-          data: row.data,
+          data: { ...row.data, ...(direct ? { direct } : {}) },
         };
         mockPushTokenRepo.findByUser.mockResolvedValue(tokens);
         mockPushTokenRepo.findByUserIds.mockResolvedValue(tokens);
@@ -3518,7 +3545,7 @@ describe('NotificationService', () => {
           audience === 'one person'
             ? mockPushProvider.sendToUser.mock.calls[0]?.[0]
             : mockPushProvider.sendBatch.mock.calls[0]?.[0][0]?.targets;
-        expect(pushed?.map(({ token }) => token)).toEqual(['new build']);
+        expect(pushed?.map(({ token }) => token)).toEqual(opens);
       },
     );
   });

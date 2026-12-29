@@ -573,6 +573,37 @@ describe('ChatReactionNotifyService', () => {
       expect(t.prefRepo.findForUsers).toHaveBeenCalledWith([AUTHOR], 'alpha');
     });
 
+    it('marks one about two people’s conversation, new or folded', async () => {
+      const mark = async (claim?: ChatReactionPushClaim) => {
+        const t = between({}, claim);
+        t.channelRepo.findPushRouting.mockResolvedValue({
+          ...channel,
+          chapter_id: null,
+          type: 'SHARED_DM',
+        });
+        t.actionRepo.findEveryActionOnMessages.mockResolvedValue([
+          reaction(REACTOR, '👍', '2026-12-10T12:02:00.000Z'),
+        ]);
+        await react(t);
+        return t;
+      };
+
+      const pushed = await mark();
+      expect(pushed.notifications.notifyUser.mock.calls[0][2]).toMatchObject({
+        title: 'Sam, Kappa Tau, reacted 👍 to your message',
+        data: { between: true, direct: true },
+      });
+
+      const folded = await mark({
+        outcome: 'fold',
+        notificationId: 'notif-1',
+        since: '2026-12-10T12:00:00.000Z',
+      });
+      expect(folded.notifications.foldIntoRow.mock.calls[0][3]).toMatchObject({
+        data: { between: true, direct: true },
+      });
+    });
+
     it('folds later reactions into the row in that chapter', async () => {
       const t = between(
         {},

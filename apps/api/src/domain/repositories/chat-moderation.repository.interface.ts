@@ -73,8 +73,9 @@ export interface ReportEvidence {
   /** Whose report it is: a chapter's id, or {@link FRAPP_QUEUE}. */
   queue: string;
   /**
-   * The chapter or council its files are stored under. Null when that council
-   * was deleted, which leaves the report but not its channel.
+   * The chapter or council its files are stored under. Null for two people at
+   * different chapters, whose conversation nobody owns, and when the council was
+   * deleted, which leaves the report but not its channel.
    */
   tenant: string | null;
   status: ChatReportStatus;

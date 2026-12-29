@@ -94,7 +94,7 @@ function chapterBlocks(
       channel: CachedChannelRow,
       senderId: string | null,
       recipientIds: string[],
-    ) => filterOutBlockers(channel.chapter_id, senderId, recipientIds),
+    ) => filterOutBlockers(channel.chapter_id ?? '', senderId, recipientIds),
   };
 }
 

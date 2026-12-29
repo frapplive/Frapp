@@ -42,6 +42,19 @@ export class ChatMessageDuplicateError extends Error {
 }
 
 /**
+ * Thrown by `IChatMessageRepository.create` when the database refuses a message
+ * between two chapters: nobody is there to read it, or the other person hasn't
+ * written yet and this isn't plain text, or is one text too many. The database
+ * counts them, because two sent at once would both pass a count made here.
+ */
+export class ChatFirstTextError extends Error {
+  constructor(public readonly reason: 'closed' | 'text_only' | 'wait') {
+    super(`Refused chat_messages insert between chapters (${reason})`);
+    this.name = 'ChatFirstTextError';
+  }
+}
+
+/**
  * Thrown by `IChatMessageRepository.findByChannel` when its `since` cursor
  * names no message in that channel: one hard-deleted since (the Discord
  * import purge), or another channel's message (#2807). Answering with the
@@ -578,7 +591,8 @@ export interface IChannelReadReceiptRepository {
   /**
    * Hide a 1:1 DM from one member's own list (#2303) and mark it read, through
    * the `hide_direct_message` RPC. Returns `null` when nothing matched: the
-   * channel is gone, in another chapter, or not a `DM`.
+   * channel is gone, in another chapter, or neither a `DM` nor a `SHARED_DM`
+   * that this person speaks for this chapter in.
    */
   hideDirectMessage(
     channelId: string,
@@ -639,14 +653,16 @@ export interface IChatMessageAttachmentRepository {
   /**
    * Attachments for one message, oldest first (the order they were attached).
    *
-   * `chapterId` is not redundant with `messageId`: the tenant predicate belongs
-   * in the same statement as the lookup, so a message id from another chapter
-   * returns nothing rather than relying on the caller having checked first
+   * `owner` is the chapter that owns the channel, or null for two people at
+   * different chapters. It is not redundant with `messageId`: the tenant
+   * predicate belongs in the same statement as the lookup, so a message id from
+   * another chapter returns nothing rather than relying on the caller having
+   * checked first
    * (spec/behavior/multi-tenancy.md — scope the query, don't read-then-check).
    */
   findByMessage(
     messageId: string,
-    chapterId: string,
+    owner: string | null,
   ): Promise<ChatMessageAttachment[]>;
 
   /**
@@ -663,7 +679,7 @@ export interface IChatMessageAttachmentRepository {
   findByMessages(
     channelId: string,
     messageIds: readonly string[],
-    chapterId: string,
+    owner: string | null,
   ): Promise<(ChatMessageAttachment & { sender_id: string | null })[]>;
 
   /**

@@ -99,11 +99,11 @@ export class ChatBlockService {
 
   /** {@link filterOutBlockers} for this channel, by {@link blockedIn}'s rule. */
   async filterOutBlockersIn(
-    channel: { type: string; chapter_id: string },
+    channel: { type: string; chapter_id: string | null },
     senderUserId: string | null,
     recipientUserIds: string[],
   ): Promise<string[]> {
-    if (!isBetweenChapters(channel)) {
+    if (channel.chapter_id !== null && !isBetweenChapters(channel)) {
       return this.filterOutBlockers(
         channel.chapter_id,
         senderUserId,

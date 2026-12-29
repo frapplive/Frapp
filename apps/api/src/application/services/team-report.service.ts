@@ -40,11 +40,20 @@ export interface TeamReportView {
   closed_at: string | null;
   reason: ChatReportReason;
   note: string | null;
+  /** One message, or the person in a conversation of two. */
+  kind: 'message' | 'conversation';
   /** The message as it read when it was reported. */
   words: string | null;
+  /** The last that person wrote, oldest first. Empty for one message. */
+  messages: { words: string; created_at: string }[];
   attachments: { count: number; kinds: string[] };
   message_gone: boolean;
-  where: { council_name: string | null; job: CouncilJob | null };
+  where: {
+    council_name: string | null;
+    job: CouncilJob | null;
+    /** A conversation between two people. */
+    direct: boolean;
+  };
   person: TeamReportPersonView | null;
   reported_by: TeamReportPersonView | null;
   stop: { until: string | null } | null;
@@ -116,14 +125,14 @@ export class TeamReportService {
     reportId: string,
   ): Promise<TeamReportView> {
     const report = await this.load(reviewerId, reportId);
-    // The message went with its council, so there is only the report to close.
-    if (!report.council_id) {
-      throw new ConflictError('The reported message no longer exists');
+    if (report.messages) {
+      throw new ConflictError('This report is about more than one message');
     }
     const removal = await this.handling.removeReportedMessage(
       reportId,
       FRAPP_QUEUE,
       reviewerId,
+      // Null between two people, whose conversation no council owns.
       report.council_id,
     );
     await this.record('reported-message-removed', report, {
@@ -200,7 +209,12 @@ function reportView(report: FrappReport): TeamReportView {
     closed_at: report.closed_at,
     reason: report.reason,
     note: report.note,
+    kind: report.messages ? 'conversation' : 'message',
     words: report.words,
+    messages: (report.messages ?? []).map(({ content, created_at }) => ({
+      words: content,
+      created_at,
+    })),
     attachments: {
       count: report.attachments.length,
       kinds: [
@@ -209,10 +223,12 @@ function reportView(report: FrappReport): TeamReportView {
         ),
       ],
     },
-    message_gone: report.message_gone,
+    // A report on a conversation holds copies, so it has no message to lose.
+    message_gone: report.messages === null && report.message_gone,
     where: {
       council_name: report.council_name,
       job: councilJobOf(report.job),
+      direct: report.channel_type === 'SHARED_DM',
     },
     person:
       report.can_stop && report.person_name
