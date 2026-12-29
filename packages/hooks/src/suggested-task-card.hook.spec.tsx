@@ -124,6 +124,33 @@ describe("useSuggestedTaskCard", () => {
     ).toBeNull();
   });
 
+  it("says why only when the member did: Already done, or a plain Dismiss", async () => {
+    state.items = [suggestion("s1", { assignee_id: JAKE })];
+    const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+    await act(async () => {
+      expect(await result.current!.alreadyDone()).toBeNull();
+    });
+    expect(state.dismiss).toHaveBeenLastCalledWith({
+      id: "s1",
+      reason: "already_done",
+    });
+    await act(async () => {
+      expect(await result.current!.dismiss()).toBeNull();
+    });
+    expect(state.dismiss).toHaveBeenLastCalledWith({
+      id: "s1",
+      reason: undefined,
+    });
+
+    state.dismiss.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => {
+      expect(await result.current!.alreadyDone()).toMatchObject({
+        ok: false,
+        line: "Couldn't dismiss the suggestion",
+      });
+    });
+  });
+
   it("shows one at a time, and stays in place when the last one is decided", () => {
     state.items = [
       suggestion("s1", { assignee_id: JAKE }),

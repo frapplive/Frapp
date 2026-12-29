@@ -37,6 +37,7 @@ import {
   useDismissAiSuggestion,
   useSendAiSuggestionToNextAgenda,
   useUndoAiSuggestionNextAgenda,
+  type AiSuggestionDismissReason,
   type AiSuggestionGuess,
   type TaskSuggestionEdits,
   type WaitingTaskSuggestion,
@@ -461,6 +462,11 @@ export interface SuggestedTaskCard {
   /** Change before creating's own accept, with exactly what the form holds. */
   createWith: (task: TaskSuggestionEdits) => Promise<void>;
   dismiss: () => Promise<SuggestedTaskOutcome | null>;
+  /**
+   * Dismissed because the job is finished, which later drafts learn from
+   * (`spec/behavior/meetings.md` § Suggested tasks).
+   */
+  alreadyDone: () => Promise<SuggestedTaskOutcome | null>;
   toAgenda: () => Promise<SuggestedTaskAgendaOutcome>;
   /** Same task or Same event: the suggestion is that, and its item follows it. */
   sameAsMatch: () => Promise<SuggestedTaskOutcome>;
@@ -592,6 +598,21 @@ export function useSuggestedTaskCard(
     }
   }
 
+  /** Off the list without making anything, and why when the member said. */
+  const takeDown = (reason?: AiSuggestionDismissReason) =>
+    run(async (): Promise<SuggestedTaskOutcome | null> => {
+      try {
+        await dismiss.mutateAsync({ id: item.id, reason });
+        return null;
+      } catch (error) {
+        return {
+          ok: false,
+          line: AI_SUGGESTION_COPY.dismissFailed,
+          detail: suggestedTaskRefusal(error),
+        };
+      }
+    });
+
   return {
     at,
     count: items.length,
@@ -686,19 +707,8 @@ export function useSuggestedTaskCard(
         guessed: suggestedTaskGuessed(guess),
       });
     },
-    dismiss: () =>
-      run(async (): Promise<SuggestedTaskOutcome | null> => {
-        try {
-          await dismiss.mutateAsync({ id: item.id });
-          return null;
-        } catch (error) {
-          return {
-            ok: false,
-            line: AI_SUGGESTION_COPY.dismissFailed,
-            detail: suggestedTaskRefusal(error),
-          };
-        }
-      }),
+    dismiss: () => takeDown(),
+    alreadyDone: () => takeDown("already_done"),
     toAgenda: () =>
       run(async (): Promise<SuggestedTaskAgendaOutcome> => {
         const id = item.id;

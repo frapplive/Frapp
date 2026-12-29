@@ -136,7 +136,7 @@ export function SuggestionFormPane({
  *
  * - **Task:** who and when, each a pill that opens its own picker, Create
  *   task, and ⋯ with Change before creating, Add to next meeting's agenda,
- *   Dismiss and Report this. It names everyone the minutes named, and
+ *   Already done, Dismiss and Report this. It names everyone the minutes named, and
  *   "Everyone invited" for an item for the whole meeting (#6631). A pill
  *   Frapp filled in is dashed.
  * - **Event:** Day, Time and Who's coming, and Create event, which opens New
@@ -425,7 +425,7 @@ function EventPills({ card }: { card: Card }) {
 
 /**
  * ⋯: Change before creating (Task side only), Add to next meeting's agenda,
- * Dismiss, and under a line, Report this.
+ * Already done, Dismiss, and under a line, Report this.
  */
 function CardMenu({
   card,
@@ -482,6 +482,11 @@ function CardMenu({
           } satisfies MenuEntry,
         ]
       : []),
+    {
+      label: COPY.alreadyDone,
+      icon: "done",
+      onSelect: async () => say(await card.alreadyDone()),
+    },
     {
       label: COPY.dismiss,
       icon: "close",

@@ -1529,6 +1529,7 @@ function card(patch: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
     create: vi.fn(async () => ({ ok: true as const, line: "Task created" })),
     createWith: vi.fn(),
     dismiss: vi.fn(async () => null),
+    alreadyDone: vi.fn(async () => null),
     toAgenda: vi.fn(),
     sameAsMatch: vi.fn(async () => ({ ok: true as const, line: "Noted" })),
     madeEvent: vi.fn(async () => ({ ok: true as const, line: "Created" })),
@@ -1645,6 +1646,33 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
       (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
         .value,
     ).toBe("Bring two folding tables");
+  });
+
+  it("takes a finished job off from the ⋯, and says so when it couldn't", async () => {
+    const line = "Couldn't dismiss the suggestion";
+    const shown = card({
+      alreadyDone: vi.fn(async () => ({
+        ok: false as const,
+        line,
+        detail: "Try again.",
+      })),
+    });
+    state.card = shown;
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bring two folding tables" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Already done" }),
+    );
+    expect(shown.alreadyDone).toHaveBeenCalled();
+    expect(shown.dismiss).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: `${line}. Try again.` }),
+      ),
+    );
   });
 
   it("keeps Everyone invited when Change before creating opens the form (#7533)", async () => {
