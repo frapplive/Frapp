@@ -11,6 +11,8 @@ import {
   useRequestDocumentVersionUploadUrl,
   useReplaceDocumentFile,
   useDocuments,
+  useHeldDocument,
+  useRereadFolders,
   useDocumentChannelReach,
   useUpdateDocument,
   useUpdateDocumentFolder,
@@ -826,6 +828,114 @@ describe("document stars and pins (#3934)", () => {
     expect(mockDelete).toHaveBeenCalledWith("/v1/documents/folders/{id}/pin", {
       params: { path: { id: "f1" } },
     });
+  });
+});
+
+describe("a file the lists don't carry (#7680)", () => {
+  const summaryKey = ["documents", "chapter-1", "summary"];
+  const listKey = [
+    "documents",
+    "chapter-1",
+    "list",
+    "House",
+    undefined,
+    "true",
+  ];
+  const row = { ...documentRow("Chore chart", { folder: "House" }), id: "d1" };
+  let queryClient: QueryClient;
+  beforeEach(() => {
+    queryClient = createTestQueryClient();
+    queryClient.setQueryData(summaryKey, { folders: [], documents: [] });
+    queryClient.setQueryData(listKey, [row]);
+    queryClient.setQueryData(["documents", "d1"], {
+      ...row,
+      pinned_at: "2026-12-01T00:00:00Z",
+      downloadUrl: "signed",
+    });
+  });
+  const wrap = (client: unknown) =>
+    createHookWrapper({ queryClient, client, chapterId: "chapter-1" });
+  const answers = (data: unknown) => ({
+    PUT: vi.fn().mockResolvedValue({ data }),
+    PATCH: vi.fn().mockResolvedValue({ data }),
+    DELETE: vi.fn().mockResolvedValue({ data }),
+    GET: vi.fn(() => new Promise(() => undefined)),
+  });
+
+  it("joins Starred the moment it is starred, then reads the summary again", async () => {
+    const { result } = renderHook(() => useSetDocumentStar(), {
+      wrapper: wrap({
+        ...answers(undefined),
+        PUT: vi.fn(() => new Promise(() => undefined)),
+      }),
+    });
+    result.current.mutate({
+      target: { kind: "document", id: "d1" },
+      starred: true,
+    });
+    await waitFor(() =>
+      expect(queryClient.getQueryData(summaryKey)).toMatchObject({
+        documents: [{ id: "d1" }],
+      }),
+    );
+  });
+
+  it("re-reads the summary once a file's star is saved", async () => {
+    const { result } = renderHook(() => useSetDocumentStar(), {
+      wrapper: wrap(answers(undefined)),
+    });
+    await result.current.mutateAsync({
+      target: { kind: "document", id: "d1" },
+      starred: true,
+    });
+    await waitFor(() =>
+      expect(queryClient.getQueryState(summaryKey)!.isInvalidated).toBe(true),
+    );
+  });
+
+  it("says a file is unpinned on its own page, keeping its open link", async () => {
+    const { result } = renderHook(() => useSetDocumentPin(), {
+      wrapper: wrap(answers({ ...row, pinned_at: null })),
+    });
+    await result.current.mutateAsync({
+      target: { kind: "document", id: "d1" },
+      pinned: false,
+    });
+    expect(queryClient.getQueryData(["documents", "d1"])).toMatchObject({
+      pinned_at: null,
+      downloadUrl: "signed",
+    });
+  });
+
+  it("says a file's new name on its own page", async () => {
+    const { result } = renderHook(() => useUpdateDocument(), {
+      wrapper: wrap(answers({ ...row, title: "Chores" })),
+    });
+    await result.current.mutateAsync({ id: "d1", title: "Chores" });
+    expect(queryClient.getQueryData(["documents", "d1"])).toMatchObject({
+      title: "Chores",
+      downloadUrl: "signed",
+    });
+  });
+
+  it("finds it in a list that was read, and nowhere without one", () => {
+    const wrapper = wrap(answers(undefined));
+    const find = (id: string) =>
+      renderHook(() => useHeldDocument(id), { wrapper }).result.current;
+    expect(find("d1")).toMatchObject({ title: "Chore chart" });
+    expect(find("gone")).toBeUndefined();
+    expect(find("")).toBeUndefined();
+  });
+
+  it("answers a form's re-read with the summary's folders", async () => {
+    const GET = vi.fn().mockResolvedValue({
+      data: { folders: [{ id: "f1" }], documents: [] },
+    });
+    const { result } = renderHook(() => useRereadFolders(), {
+      wrapper: wrap({ GET }),
+    });
+    expect(await result.current()).toEqual({ data: [{ id: "f1" }] });
+    expect(GET.mock.calls[0]![0]).toBe("/v1/documents/summary");
   });
 });
 

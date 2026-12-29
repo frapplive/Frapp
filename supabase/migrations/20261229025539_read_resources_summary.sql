@@ -95,7 +95,7 @@ begin
       select
         d.id, d.folder, d.created_at, d.pinned_at,
         coalesce(d.drive_modified_at, d.created_at) as changed_at,
-        g.shown_in,
+        g.shown_in, g.list,
         -- No rule of its own: whoever sees the folder sees it.
         d.who_can_see is null
           and d.also_seen_by is null
@@ -116,7 +116,9 @@ begin
       select
         l.id,
         row_number() over (
-          partition by l.shown_in
+          -- Its folder's list too: a folder fewer people see, inside one more
+          -- do, must not take the places of the files the rest can see.
+          partition by l.shown_in, l.list
           order by l.changed_at desc, l.created_at desc, l.id
         ) as place
       from library l
@@ -132,7 +134,8 @@ begin
           or l.is_own
           or l.pinned_at is not null
         union
-        -- As many as the page shows under a folder (`GROUP_FILES_SHOWN`).
+        -- As many as the page shows under a folder (`GROUP_FILES_SHOWN`),
+        -- for each list that folder and the ones inside it have.
         select n.id from newest n where n.place <= 3
         union
         select s.document_id from chapter_document_stars s

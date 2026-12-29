@@ -510,8 +510,9 @@ export function usePlaceFiles(
 /**
  * One file by its id, wherever it is: among the ones Resources opened with,
  * in a list that was read since, or by its own read. `opening` is for its own
- * page, which reads it whatever a list says; anything else asks only when no
- * list has it.
+ * page, which reads it whatever a list says and draws what it read; anything
+ * else asks only when no list has it, and a list is what it draws first, since
+ * a read made earlier for the page may be older.
  *
  * A meeting's minutes are never drawn from their own read, since the way on
  * to them needs the library. A refusal (deleted, or not theirs any more)
@@ -532,7 +533,11 @@ export function useResourceFile(
     enabled: !!id && !listed && (opening || (!!index && !held)),
   });
   const refused = own.isError && isSettledRefusal(own.error);
-  const found = refused ? undefined : (own.data ?? held);
+  const found = refused
+    ? undefined
+    : opening
+      ? (own.data ?? held)
+      : (held ?? own.data);
   const doc = listed ?? (found && found.meeting_id === null ? found : null);
   return {
     doc,
@@ -544,14 +549,13 @@ export function useResourceFile(
 /** The whole library, `null` until it is read. */
 export type ResourceSearchLibrary = {
   library: LibraryDocument<ResourceDocumentRow>[] | null;
-  documents: readonly ResourceDocumentRow[] | null;
   failed: ResourcesFailure | null;
 };
 
 /**
  * Every file, for a search, which matches names, folders and near misses at
  * once: read once `enabled`, its words normalised once per library, so a
- * keystroke only matches. `documents` is the same files as they came.
+ * keystroke only matches.
  */
 export function useResourceSearchLibrary({
   enabled,
@@ -565,7 +569,6 @@ export function useResourceSearchLibrary({
       () => (documents ? prepareResourceSearch(documents) : null),
       [documents],
     ),
-    documents,
     failed: enabled && !documents && every.isError ? failureOf(every) : null,
   };
 }
@@ -595,14 +598,15 @@ export function menuFolderOf(
 
 /**
  * The files in a place this member may Move (3C6, #7298): what a folder's
- * Select offers, on web and the phone alike.
+ * Select offers, on web and the phone alike. None until all of its files are
+ * here: a tick list of some of them would read as the whole folder.
  */
 export function movableFiles(
   place: ResourcesPlace,
   data: Pick<ResourcesData, "index" | "folderRows" | "viewer">,
 ): ResourceDocumentRow[] {
   const index = data.index;
-  if (!index) return [];
+  if (!index || !place.whole) return [];
   return place.files.filter((doc) =>
     fileMenu(doc, {
       folder: menuFolderOf(index, doc),

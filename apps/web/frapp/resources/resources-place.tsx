@@ -181,7 +181,7 @@ export function ResourcesPlaceList({
   const { waiting, failed } = files;
   // A folder's content is not there while bars stand in for its files.
   useHoldContent(waiting > 0);
-  if (selecting) {
+  if (selecting && place.whole) {
     return (
       <SelectedFiles
         files={movableFiles(place, data)}

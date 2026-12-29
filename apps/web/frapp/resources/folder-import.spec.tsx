@@ -11,12 +11,17 @@ import {
   folderRow,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
 
 const { mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(() => ({
   mockMint: vi.fn(),
   mockConfirm: vi.fn(),
   mockInvalidate: vi.fn(),
-  state: { hold: null as string | null, typesFailed: false },
+  state: {
+    hold: null as string | null,
+    typesFailed: false,
+    every: {} as object,
+  },
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
@@ -26,6 +31,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useRequestDocumentUploadUrls: () => ({ mutateAsync: mockMint }),
     useConfirmDocumentUploads: () => ({ mutateAsync: mockConfirm }),
     useInvalidateDocuments: () => mockInvalidate,
+    useDocuments: () => state.every,
     useDocumentTypes: () =>
       state.typesFailed
         ? { data: undefined, isSuccess: false, isError: true }
@@ -75,8 +81,12 @@ const DATA = resourcesDataFixture({
   viewer: { manages: true, uploads: true },
 });
 
+beforeEach(() => {
+  state.every = { data: [] };
+});
+
 function draw(onBack = vi.fn()) {
-  render(<FolderImportPane data={DATA} library={[]} onBack={onBack} />);
+  render(<FolderImportPane data={DATA} onBack={onBack} />);
   return onBack;
 }
 
@@ -245,5 +255,30 @@ describe("Import a folder", () => {
     // Drawn again, as Resources draws it when the address comes back.
     draw();
     expect(screen.getAllByText(/1 file to import/).length).toBeGreaterThan(0);
+  });
+});
+
+describe("before every file is here to look for copies in (#7680)", () => {
+  it("keeps the pane and its way back, with bars", async () => {
+    state.every = { isError: false };
+    const onBack = draw();
+    expect(
+      screen.getByRole("heading", { name: "Import a folder" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: RESOURCES_WORDS.loading }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Drop a folder here")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Resources/ }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it("says they didn't load, with Try again", async () => {
+    const refetch = vi.fn();
+    state.every = { isError: true, error: { statusCode: 503 }, refetch };
+    draw();
+    expect(screen.getByText(RESOURCES_WORDS.cantLoadFiles)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 });

@@ -345,6 +345,24 @@ describeIntegration('Resources lists in one call (#7606)', () => {
         await file(`Shut ${year} ${n}`, `Shut / In / ${year}`, secretary);
       }
     }
+    // The other way round: the newest files are the ones fewer people see.
+    await folder('Wide');
+    await folder('Wide / Set');
+    await folder('Wide / Set / Closed', { who_can_see: [tier(id.execTier)] });
+    for (const at of ['Wide / Set', 'Wide / Set / Closed']) {
+      for (let n = 1; n <= 4; n += 1) {
+        await file(`${at} ${n}`, at, secretary);
+      }
+    }
+    // The same in a connected Drive, whose long paths are shortened to "…".
+    await folder('Team files', { drive_folder_id: `team-${chapterId}` });
+    for (const [at, lists] of [
+      ['Team files / … / Fall', {}],
+      ['Team files / … / Closed', { who_can_see: [tier(id.execTier)] }],
+    ] as const) {
+      await folder(at, lists);
+      for (let n = 1; n <= 4; n += 1) await file(`${at} ${n}`, at, secretary);
+    }
     // Can manage given to a role, Can edit given to a tier.
     await folder('Role managed', { can_manage: [role(id.memberRole)] });
     await folder('Tier edits', { can_edit: [tier(id.memberTier)] });
@@ -628,7 +646,8 @@ describeIntegration('Resources lists in one call (#7606)', () => {
           }
         }
         // The last three to change under each folder, however deep they are.
-        for (const { name } of folders) {
+        const names = [...folders.map(({ name }) => name), 'Team files / …'];
+        for (const name of names) {
           const under = every
             .filter(
               (doc) =>
@@ -637,8 +656,9 @@ describeIntegration('Resources lists in one call (#7606)', () => {
             )
             .sort((a, b) => changed(b) - changed(a))
             .slice(0, 3);
-          const isTop = !folders.some((other) =>
-            name.startsWith(`${other.name} / `),
+          // The page skips the Drive's own folder, so what is in it is first.
+          const isTop = !names.some(
+            (other) => other !== 'Team files' && name.startsWith(`${other} / `),
           );
           if (isTop) {
             for (const doc of under) expect(sent).toContain(doc.id);

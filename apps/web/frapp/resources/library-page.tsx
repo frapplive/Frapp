@@ -9,7 +9,6 @@ import {
   mayUploadDocuments,
   placeFromAddress,
   useBackworkLibrary,
-  useDocuments,
   useMinutesList,
   useNowDate,
   usePlaceFiles,
@@ -54,6 +53,7 @@ import { DriveStatusButton } from "./drive-status";
 import { FolderImportPane } from "./folder-import";
 import { NewMinutesPane } from "./new-minutes";
 import {
+  AccessFailedPane,
   AccessWaitingPane,
   FileAccessPane,
   FolderAccessPane,
@@ -173,10 +173,11 @@ export function LibraryPage({
   const query = useDeferredValue(typed);
   // A search matches the whole library, which is read from the moment the
   // field is stood in. The meetings' search has all it needs already.
-  const [searching, setSearching] = useState(false);
+  const [searchingAt, setSearchingAt] = useState<string | null>(null);
   const library = useResourceSearchLibrary({
     enabled:
-      (searching || typed.trim() !== "") && !(place && isMinutesPlace(place)),
+      (searchingAt === placeAddress || typed.trim() !== "") &&
+      !(place && isMinutesPlace(place) && selectingAt !== place.key),
   });
   const now = useNowDate();
   // The Minutes folder's meetings, null anywhere else.
@@ -197,10 +198,6 @@ export function LibraryPage({
   );
 
   const mayUpload = mayUploadDocuments(data.viewer);
-  // Import a folder looks for copies among every file, so it opens once they
-  // are all here.
-  const importing = panelParam === "import" && mayUpload;
-  const everyFile = useDocuments({ minutes: true, enabled: importing });
   // New's Upload (`?new=1`): once the library has read, so the place it
   // stands in is the one Upload opens over.
   const newIntent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
@@ -245,14 +242,8 @@ export function LibraryPage({
   }
   // Import a folder (#7900 row 6), for whoever may upload documents: from
   // Upload's Import a folder, or today's `?panel=import`.
-  if (importing && data.index && everyFile.data) {
-    return (
-      <FolderImportPane
-        data={data}
-        library={everyFile.data}
-        onBack={backToPlace}
-      />
-    );
+  if (panelParam === "import" && mayUpload && data.index) {
+    return <FolderImportPane data={data} onBack={backToPlace} />;
   }
   // Drive's settings, for whoever manages the documents (3C13, #7505): the
   // Drive symbol's Drive settings for one without Settings' Resources page.
@@ -271,6 +262,11 @@ export function LibraryPage({
     }
     if (accessFile.doc) {
       return <FileAccessPane doc={accessFile.doc} onBack={backToPlace} />;
+    }
+    if (accessFile.failed) {
+      return (
+        <AccessFailedPane failed={accessFile.failed} onBack={backToPlace} />
+      );
     }
     // A folder just made (New folder opens its access straight away) isn't
     // in the list until the folders' re-read lands: wait for it, as the
@@ -293,16 +289,7 @@ export function LibraryPage({
         {viewer && atTop ? <TopBackwork backwork={backwork} /> : null}
       </>
     );
-  } else if (importing && everyFile.isError) {
-    body = (
-      <ErrorCard
-        title={RESOURCES_WORDS.cantLoadFiles}
-        error={everyFile.error}
-        retrying={everyFile.isFetching}
-        onRetry={() => void everyFile.refetch()}
-      />
-    );
-  } else if (!data.index || importing) {
+  } else if (!data.index) {
     body = <ResourcesBars folder={!atTop} />;
   } else if (place === null) {
     body = (
@@ -388,7 +375,10 @@ export function LibraryPage({
             onSelect={() => setSelectingAt(place.key)}
           />
         ) : null}
-        <div className="fr:shrink-0" onFocus={() => setSearching(true)}>
+        <div
+          className="fr:shrink-0"
+          onFocus={() => setSearchingAt(placeAddress)}
+        >
           <SearchField
             // The pane's body is a column that scrolls: it keeps its height.
             value={typed}

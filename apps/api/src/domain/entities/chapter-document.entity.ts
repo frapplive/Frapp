@@ -257,7 +257,7 @@ export interface DocumentFolderCount {
 /**
  * What Resources opens with (#7680): a count for each folder in place of its
  * files, and as rows every file with a rule of its own and every one the page
- * names (pinned, starred, in no folder, the last few in each folder).
+ * names (pinned, starred, in no folder, the last few under each folder of the first level).
  */
 export interface DocumentsSummary {
   files: ChapterDocument[];

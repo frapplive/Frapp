@@ -805,7 +805,7 @@ export class DocumentsSummaryDto {
     type: () => ChapterDocumentDto,
     isArray: true,
     description:
-      "Not every file: those in no folder, pinned, starred by the caller, that file a meeting's minutes, or that have a who-can-see list of their own, and the last few to change in each folder. `GET /v1/documents?folder=` has all of a folder's.",
+      "Not every file: those in no folder, pinned, starred by the caller, that file a meeting's minutes, or that have a who-can-see list of their own, and the last few to change under each folder of the first level. `GET /v1/documents?folder=` has all of a folder's.",
   })
   documents: ChapterDocumentDto[];
 }

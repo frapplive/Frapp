@@ -655,18 +655,38 @@ describe("a folder the page holds only some files of (#7680)", () => {
     render(<ResourcesPage />);
     await userEvent.type(screen.getByPlaceholderText("Search"), "chore");
     expect(
-      await screen.findByText(RESOURCES_WORDS.cantLoad),
+      await screen.findByText(RESOURCES_WORDS.cantLoadFiles),
     ).toBeInTheDocument();
   });
 
-  it("opens the import once every file is here to look for copies in", () => {
-    state.params = new URLSearchParams("panel=import");
+  it("offers Select only once every file is here, and never ticks some of them", async () => {
+    state.data = {
+      ...(state.data as ResourcesData),
+      viewer: { ...(state.data as ResourcesData).viewer, manages: true },
+    };
+    state.params = new URLSearchParams("folder=House");
+    const more = async () => {
+      await userEvent.click(
+        screen.getAllByRole("button", { name: "More for House" })[0]!,
+      );
+      return screen.queryByRole("menuitem", { name: RESOURCES_WORDS.select });
+    };
     state.fileReads = "waiting";
-    const { rerender } = render(<ResourcesPage />);
-    expect(screen.queryByText("Import pane")).toBeNull();
+    render(<ResourcesPage />);
+    expect(await more()).toBeNull();
+    cleanup();
     state.fileReads = undefined;
-    rerender(<ResourcesPage />);
-    expect(screen.getByText("Import pane")).toBeInTheDocument();
+    render(<ResourcesPage />);
+    expect(await more()).not.toBeNull();
+  });
+
+  it("says who can see a file didn't load, where its read failed", async () => {
+    state.fileReads = "failed";
+    state.params = new URLSearchParams("access=d-elsewhere");
+    render(<ResourcesPage />);
+    expect(screen.getByText(ACCESS_WORDS.cantLoad)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.rereadFiles).toHaveBeenCalledOnce();
   });
 });
 

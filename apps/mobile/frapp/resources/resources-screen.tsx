@@ -131,10 +131,11 @@ function LibraryScreen({
   const query = useDeferredValue(typed);
   // A search matches the whole library, which is read from the moment the
   // field is stood in. The meetings' search has all it needs already.
-  const [searching, setSearching] = useState(false);
+  const [searchingAt, setSearchingAt] = useState<string | null>(null);
   const library = useResourceSearchLibrary({
     enabled:
-      (searching || typed.trim() !== "") && !(place && isMinutesPlace(place)),
+      (searchingAt === placeAddress || typed.trim() !== "") &&
+      !(place && isMinutesPlace(place)),
   });
   const menu = useResourceMenu(data, place?.key ?? null);
   // Select mode in this place, for a Move of several files.
@@ -188,7 +189,7 @@ function LibraryScreen({
     search = {
       value: typed,
       onChange: setTyped,
-      onFocus: () => setSearching(true),
+      onFocus: () => setSearchingAt(placeAddress),
       placeholder: !place
         ? RESOURCES_WORDS.search
         : meetings

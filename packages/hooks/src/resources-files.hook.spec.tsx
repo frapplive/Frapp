@@ -117,6 +117,13 @@ describe("useResourceFile", () => {
     expect(state.asked).toEqual(["file"]);
   });
 
+  it("draws a list's row before an older read, where it isn't the file's own page", () => {
+    state.held = { ...keys, who_can_see: null };
+    state.file = { data: { ...keys, who_can_see: ["tier:exec"] } };
+    const { result } = renderHook(() => useResourceFile("d-keys", index));
+    expect(result.current.doc!.who_can_see).toBeNull();
+  });
+
   it("reads one named elsewhere only once the page has no row for it", () => {
     state.file = { data: keys };
     const { result, rerender } = renderHook(

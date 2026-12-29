@@ -21,6 +21,7 @@ import {
   type ResourceDocumentRow,
   type ResourceFolderRow,
   type ResourcesData,
+  type ResourcesFailure,
 } from "@repo/hooks";
 import {
   accessLevelOptions,
@@ -77,6 +78,26 @@ function AccessFrame({
  */
 export function AccessWaitingPane({ onBack }: { onBack: () => void }) {
   return <AccessLoading title={ACCESS_WORDS.title} onBack={onBack} />;
+}
+
+/** Who can see it, when the file it is about didn't load. */
+export function AccessFailedPane({
+  failed,
+  onBack,
+}: {
+  failed: ResourcesFailure;
+  onBack: () => void;
+}) {
+  return (
+    <AccessFrame title={ACCESS_WORDS.title} onBack={onBack}>
+      <ErrorCard
+        title={ACCESS_WORDS.cantLoad}
+        error={failed.error}
+        retrying={failed.retrying}
+        onRetry={failed.retry}
+      />
+    </AccessFrame>
+  );
 }
 
 function AccessLoading({

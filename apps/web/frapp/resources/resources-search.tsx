@@ -71,7 +71,7 @@ export function ResourcesSearch({
     <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-6">
       {found.failed ? (
         <ErrorCard
-          title={WORDS.cantLoad}
+          title={WORDS.cantLoadFiles}
           error={found.failed.error}
           retrying={found.failed.retrying}
           onRetry={found.failed.retry}

@@ -71,7 +71,7 @@ export function ResourcesSearch({
     <View style={styles.page}>
       {found.failed ? (
         <ErrorCard
-          title={WORDS.cantLoad}
+          title={WORDS.cantLoadFiles}
           error={found.failed.error}
           retrying={found.failed.retrying}
           onRetry={found.failed.retry}

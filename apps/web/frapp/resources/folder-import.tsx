@@ -18,6 +18,7 @@ import {
   putSignedUpload,
   useConfirmDocumentUploads,
   useDocumentTypes,
+  useDocuments,
   useInvalidateDocuments,
   useRequestDocumentUploadUrls,
   type ResourceDocumentRow,
@@ -56,11 +57,13 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "@repo/ui/web/picker";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { ResourcesFileBars } from "./resources-bars";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
 const FOLDER_IMPORT_WORDS = {
@@ -141,6 +144,43 @@ const keepAll = () => true;
  * upload, and Box's and M-Files' review of suggested metadata in sets.
  */
 export function FolderImportPane({
+  data,
+  onBack,
+}: {
+  data: ResourcesData;
+  onBack: () => void;
+}) {
+  // It looks for copies among every file, so it opens once they are all here.
+  const every = useDocuments({ minutes: true });
+  if (every.data) {
+    return (
+      <FolderImportForm data={data} library={every.data} onBack={onBack} />
+    );
+  }
+  return (
+    <Pane aria-label={W.title}>
+      <PaneHeader
+        title={W.title}
+        back={{ to: RESOURCES_WORDS.resources, onBack }}
+        compact
+      />
+      <PaneBody>
+        {every.isError ? (
+          <ErrorCard
+            title={RESOURCES_WORDS.cantLoadFiles}
+            error={every.error}
+            retrying={every.isFetching}
+            onRetry={() => void every.refetch()}
+          />
+        ) : (
+          <ResourcesFileBars count={5} />
+        )}
+      </PaneBody>
+    </Pane>
+  );
+}
+
+function FolderImportForm({
   data,
   library,
   onBack,
