@@ -7,6 +7,7 @@ import * as Sentry from "@sentry/react-native";
 import { usePathname } from "expo-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signetDarkTokens } from "@repo/theme/signet";
+import { readRatingRecord } from "@/lib/rating/rating-record";
 import { tint } from "@/lib/theme";
 
 import {
@@ -93,7 +94,7 @@ describe("the root layout's boundary", () => {
     );
   });
 
-  it("reports once with the boundary and the path, and Retry calls expo-router's retry", () => {
+  it("reports once with the boundary and the path, and Retry calls expo-router's retry", async () => {
     vi.mocked(usePathname).mockReturnValue("/sign-in");
     const error = new Error("navigator");
     const retry = vi.fn().mockResolvedValue(undefined);
@@ -109,6 +110,9 @@ describe("the root layout's boundary", () => {
     expect(captureException).toHaveBeenCalledWith(error, {
       tags: { error_boundary: "root", route_path: "/sign-in" },
     });
+
+    // The rating prompt sits out the week after (#9409).
+    expect((await readRatingRecord("me"))?.crashedAt).toBeTypeOf("number");
 
     press(tree, APP_ERROR_COPY.retry);
     expect(retry).toHaveBeenCalledTimes(1);

@@ -14,6 +14,7 @@ import { FRAPP_ERROR_WORDS, NOT_FOUND_WORDS } from "@repo/validation";
 import { HOME_PATH } from "@/frapp/shell/places";
 import { NotFoundScreen } from "@/frapp/shell/not-found-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { readRatingRecord } from "@/lib/rating/rating-record";
 import { screenText } from "@/test/screen-text";
 import {
   FrappLayoutError,
@@ -60,7 +61,11 @@ describe("the new Frapp's error boundary on the phone", () => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          {layout({ route: { name: "event", params }, navigation, children: <Fails /> })}
+          {layout({
+            route: { name: "event", params },
+            navigation,
+            children: <Fails />,
+          })}
         </FrappUi>,
       );
     });
@@ -82,6 +87,8 @@ describe("the new Frapp's error boundary on the phone", () => {
     expect(vi.mocked(Sentry.captureException).mock.calls[0]![1]).toEqual({
       tags: { error_boundary: "frapp-screen", route_path: "/event" },
     });
+    // The rating prompt sits out the week after (#9409).
+    expect((await readRatingRecord("me"))?.crashedAt).toBeTypeOf("number");
   });
 
   it("keeps a way back on a pushed screen, and none on a tab", async () => {
@@ -137,7 +144,9 @@ describe("the new Frapp's layout failing on the phone", () => {
     let tree: ReactTestRenderer | undefined;
     const retry = vi.fn();
     await act(async () => {
-      tree = create(<FrappLayoutError error={new Error("boom")} retry={retry} />);
+      tree = create(
+        <FrappLayoutError error={new Error("boom")} retry={retry} />,
+      );
     });
     const drawn = screenText(tree!);
     expect(drawn).toContain(FRAPP_ERROR_WORDS.broke);

@@ -164,6 +164,10 @@ import {
   SHELL_PATHS,
 } from "@/frapp/shell/places";
 import { appAlert } from "@/lib/ask";
+import {
+  noteLeftApp,
+  noteOpenedByNotification,
+} from "@/lib/rating/rating-record";
 
 let handlerConfigured = false;
 
@@ -410,6 +414,7 @@ export function usePushRuntime(): void {
       const broughtBack =
         since === null || performance.now() - since < BROUGHT_BACK_WITHIN_MS;
       const was = launchedApp ? "closed" : broughtBack ? "behind" : "open";
+      if (was !== "open") noteOpenedByNotification();
       const tell = () => pressedPush(response, target, was);
       const press =
         // A thread that is open already is what they get, drawn or not.
@@ -764,7 +769,10 @@ export function usePushRuntime(): void {
     // answer differs from the one last sent, so an ordinary app switch posts
     // nothing.
     const appState = AppState.addEventListener("change", (next) => {
-      if (next === "background") inFrontSince.current = null;
+      if (next === "background") {
+        inFrontSince.current = null;
+        noteLeftApp();
+      }
       if (next !== "active") return;
       inFrontSince.current ??= performance.now();
       void readNotificationsEnabled().then((enabled) => {

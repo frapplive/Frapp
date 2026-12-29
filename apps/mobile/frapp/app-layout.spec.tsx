@@ -54,6 +54,7 @@ vi.mock("@/frapp/root/frapp-error", () => ({
 vi.mock("@/frapp/shell/whats-new-host", () => ({
   WhatsNewHost: "WhatsNewHost",
 }));
+vi.mock("@/frapp/shell/rating-host", () => ({ RatingHost: "RatingHost" }));
 
 import { Stack, Tabs } from "expo-router";
 import {
@@ -122,6 +123,9 @@ describe("the phone's app layout", () => {
     // nothing while the gate is still deciding (#6697).
     expect(appGate.findAllByType("WhatsNewHost" as never)).toHaveLength(1);
     expect(drawn.root.findAllByType("WhatsNewHost" as never)).toHaveLength(1);
+    // The store's rating prompt waits inside it too (#9409).
+    expect(appGate.findAllByType("RatingHost" as never)).toHaveLength(1);
+    expect(drawn.root.findAllByType("RatingHost" as never)).toHaveLength(1);
   });
 
   it("draws the new look's error in place of the layout when it throws (3H, #7693)", () => {

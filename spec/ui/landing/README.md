@@ -214,7 +214,7 @@ What a drawn screen may show is bounded by `spec/behavior/`, not by what would s
 - An @Frapp question and its answer are seen by the asker alone until they post it, so the viewer is the one who asks.
 - Made-up demo people and chapters only. The repo is public: no real member's name, ever.
 - Scrolling is the browser's own, and a link to a part of a page arrives there at once. On a laptop a room's lamp comes on once when you reach it. On a phone it's already on, and under reduced motion everything is.
-- Nothing big is blurred or moves without end, the colour behind a hero included, and on a phone nothing big fades in as you reach it. An iPhone's browser draws that again for every frame, and while the page scrolls it shows black instead (Paul, 2026-12-26). The houses on Chapters are the exception, and they stand still while the page flies past.
+- Nothing big is blurred or moves without end, the colour behind a hero included, and on a phone nothing big fades in as you reach it. An iPhone's browser draws that again for every frame, and while the page scrolls it shows black instead (Paul, 2026-12-26). The houses on Chapters are the one big thing that moves without end. They stand still while the page flies past, and on a phone they are there at once.
 
 ## Marketing copy rules
 

@@ -237,6 +237,18 @@ export const UI_EVENTS = {
    * `ms` how long that took, or until the member opened Frapp again.
    */
   "start-stuck": ["cause", "reloads", "itself", "ms"],
+  /**
+   * The phone reached a moment to ask for a store rating (#9409): a message
+   * sent, then the chat list left alone. `result` is `asked` (the store was
+   * asked to show its prompt, which never says whether it did), `failed`, what
+   * the build can't do (`no-prompt`, `test-build`), `unread` (the phone
+   * couldn't read what it remembers), `touched` (they went on before the store
+   * answered), or the rule that held it back (`RatingHold` in the phone's
+   * `rating-rule.ts`). `covered` says something was over the list, once a
+   * moment, which goes on when that is closed. `days` and `messages` are how
+   * far toward being asked they are, and stop at what the rule needs.
+   */
+  "rating-moment": ["result", "days", "messages"],
 } as const;
 
 export type UiEventName = keyof typeof UI_EVENTS;

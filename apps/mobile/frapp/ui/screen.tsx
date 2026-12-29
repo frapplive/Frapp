@@ -41,6 +41,7 @@ import { useClearOfBar } from "./clear-of-bar";
 import { HeaderAway } from "@repo/ui/phone/header-marks";
 import { PullToRefresh } from "./pull-to-refresh";
 import { TopShade } from "./top-shade";
+import { stir } from "./touch-timing";
 import { usePosterSize } from "./poster";
 import { BACK_LINE, BackRow, WayBackPlace } from "@repo/ui/phone/way-back";
 import { Wash } from "@repo/ui/phone/wash";
@@ -280,6 +281,7 @@ export function Screen({
   };
   const report = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+    stir();
     tell({
       y: contentOffset.y,
       viewport: layoutMeasurement.height,

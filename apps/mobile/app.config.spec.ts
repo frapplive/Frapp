@@ -1693,6 +1693,24 @@ describe("media picker dependencies (#2296, #2464)", () => {
   });
 });
 
+describe("the store's rating prompt (#9409)", () => {
+  // The app asks for the native module by name and does nothing without it
+  // (`lib/rating/store-rating.native.ts`), so nothing else would say that a
+  // new store build went out without the prompt.
+  it("is in the first store build after 0.20.0", () => {
+    const { expo } = JSON.parse(
+      readFileSync(new URL("./app.json", import.meta.url), "utf8"),
+    ) as { expo: { version: string } };
+    const { dependencies } = JSON.parse(
+      readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+    ) as { dependencies: Record<string, string> };
+    expect(
+      expo.version === "0.20.0" || "expo-store-review" in dependencies,
+      "This version is a new store build, so it can carry the rating prompt. Run `npx expo install expo-store-review` in apps/mobile, give it an exception in knip.jsonc (nothing imports it), and take the version out of this test (#9409).",
+    ).toBe(true);
+  });
+});
+
 describe("invite links open the app (#4002)", () => {
   // The binary's half of universal links and App Links. The web's half is
   // `/.well-known/apple-app-site-association` and `assetlinks.json` on
