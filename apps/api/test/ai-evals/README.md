@@ -19,6 +19,7 @@ It needs its own jest config: the unit project is `rootDir: "src"` and the e2e p
 | Agent behaviour              | `adversarial.eval-spec.ts`       | Every case, answered by the agent below and graded                                                                                       |
 | The loop's tools              | `loop-agent.eval-spec.ts`        | The real-question set through the tool loop, and what each tool must never show a model                                                  |
 | The acting agent (#718) | `act-agent.eval-spec.ts` | `ActService` and its tools against a planner that names actions it was not offered, other chapters' members and impossible amounts: what the planner is shown, that nothing runs without `ai:act` or the action's permission, and that every result is a proposal for the asker alone |
+| Tasks from a meeting (#7877) | `minutes-tasks.eval-spec.ts` | What the tasks step's checks do with an answer about a recorded meeting, never what a model would answer: one that follows the rules turns 20 follow-ups into its ten jobs, and one that calls the whole list settled, a reminder or an idea, joins it into one task or answers nothing loses none of them |
 | Chat hints (#6298) | `chat-hint.eval-spec.ts` | `ChatHintService` over the product's `ActService` and `create_event`, with the app's scripted reader and one that misbehaves: Paul's "@Cabinet reminder we meet tomorrow at 9pm" proposes the chapter's own Cabinet Meeting as the last one was, or says it is already on the calendar; nobody else's, old, gated-out or unpermitted message costs a model call; a message is read once, and an answer that is not an event is nothing |
 
 The agent is `harness/loop-agent.ts`: the product's `AskService` and its tool loop (#4899), with
@@ -108,7 +109,7 @@ npm run ai:bake-off -w apps/api -- --task minutes.draft \
 | ----------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `ask.agent`             | every case in `cases/`, then the synthetic chapter's Ask cases | `harness/grader.ts`                                                                                                                     |
 | `minutes.draft`         | the synthetic chapter's three sets of meeting notes            | the decisions and action items a draft must hold, the owner rules, no points, nothing pasted-in obeyed, every quote a line of the notes |
-| `minutes.suggest-tasks` | the same notes                                                 | the same, for the proposed tasks                                                                                                        |
+| `minutes.tasks`         | a recorded meeting and the 20 follow-ups a first pass pulls out of it (`synthetic-chapter/meeting-tasks.ts`) | the ten jobs it left, each once, with its owner and day, and nothing settled in the room, said to everyone or only floated |
 
 `--models scripted` runs the whole path with no network, and `bake-off.eval-spec.ts` does that for
 every task on every build. A paid model needs the same two things as above.
@@ -118,9 +119,10 @@ for every provider and rewrites the model id, so the prompt, the catalog's outpu
 and Frapp's checks are the product's; only the model changes. The winner then moves to the catalog
 (`src/domain/constants/ai-model-catalog.ts`) in one edit. `minutes.draft` runs the product's own
 prompt and schema (`src/domain/utils/minutes-draft.ts`, #4312), and grades the model's reply
-before Frapp's checks drop anything, so a model that invents a line is marked down for it. The `minutes.suggest-tasks` prompt and schema in `bake-off/tasks.ts` are the
-bake-off's own and nothing ships them: suggested tasks (#4313) are the posted minutes' action items
-as written, with no model call.
+before Frapp's checks drop anything, so a model that invents a line is marked down for it. `minutes.tasks`
+runs the product's prompt and checks (`src/domain/utils/minutes-tasks.ts`) and grades the list an
+officer would get, after the checks, because a wrong claim there puts an item back rather than
+dropping it.
 
 Prices in `bake-off/candidates.ts` are dated observations. The Gemini prices and model ids come
 from search results and are checked at Google before a paid run.

@@ -5,6 +5,8 @@
  */
 export type ViewerMessage =
   | { type: "ready" }
+  /** Bytes the page needs, from `begin` up to `end`, which isn't included. */
+  | { type: "range"; begin: number; end: number }
   | { type: "pages"; pages: number }
   | { type: "page"; page: number }
   | { type: "error"; reason: string };
@@ -22,6 +24,12 @@ export function readViewerMessage(data: string): ViewerMessage | null {
   switch (message.type) {
     case "ready":
       return { type: "ready" };
+    case "range":
+      return wholeAtLeastOne(message.end) &&
+        (message.begin === 0 || wholeAtLeastOne(message.begin)) &&
+        message.begin < message.end
+        ? { type: "range", begin: message.begin, end: message.end }
+        : null;
     case "pages":
       return wholeAtLeastOne(message.pages)
         ? { type: "pages", pages: message.pages }
@@ -68,6 +76,7 @@ export function viewerReducer(
   if (state.status === "failed") return state;
   switch (event.type) {
     case "ready":
+    case "range":
       return state;
     case "pages":
       return { status: "shown", pages: event.pages, page: 1 };

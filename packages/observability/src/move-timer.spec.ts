@@ -576,6 +576,9 @@ describe("the stall watch (#8053)", () => {
         apiReads: 1,
         apiPending: 1,
         apiFailed: 0,
+        fileReads: 0,
+        filePending: 0,
+        fileFailed: 0,
         cause: "network",
       },
     ]);
@@ -654,6 +657,9 @@ describe("the stall watch (#8053)", () => {
         apiReads: 2, // the reads of the open they left, not of the way back
         apiPending: 2,
         apiFailed: 0,
+        fileReads: 0,
+        filePending: 0,
+        fileFailed: 0,
         cause: "app",
       },
     ]);
@@ -1002,6 +1008,43 @@ describe("what held a stalled screen (#8162)", () => {
     ]);
   });
 
+  // FRAPP-MOBILE-2Q: a PDF still downloading, with every API read answered,
+  // was reported as "(screen)", as if the screen itself were stuck.
+  it("says network for a screen waiting on a file from storage (#9236)", () => {
+    const { t, stalls, open, tick } = app();
+    open("resource-file/id", "/resource-file?id=a");
+    t.apiRead()(true);
+    const file = t.fileRead();
+    tick(MOVE_STALL_MS);
+    expect(stalls).toEqual([
+      expect.objectContaining({
+        apiReads: 1,
+        apiPending: 0,
+        fileReads: 1,
+        filePending: 1,
+        fileFailed: 0,
+        cause: "network",
+      }),
+    ]);
+    file(true);
+    file(true); // answered twice counts once
+    expect(t.filesInFlight()).toBe(0);
+  });
+
+  it("says network while a failed file waits for its retry", () => {
+    const { t, stalls, open, tick } = app();
+    open("resource-file/id", "/resource-file?id=a");
+    t.fileRead()(false);
+    tick(MOVE_STALL_MS);
+    expect(stalls).toEqual([
+      expect.objectContaining({
+        filePending: 0,
+        fileFailed: 1,
+        cause: "network",
+      }),
+    ]);
+  });
+
   it("says network for content that came late after reads, on a check that ran a moment late", () => {
     const { t, stalls, open, starve, frame } = app();
     const release = open("channel", "/x/channel/a");
@@ -1167,6 +1210,9 @@ describe("stallReport", () => {
     apiReads: 2,
     apiPending: 0,
     apiFailed: 0,
+    fileReads: 3,
+    filePending: 1,
+    fileFailed: 0,
     cause: "app",
   };
 
@@ -1182,6 +1228,9 @@ describe("stallReport", () => {
     "stall.api_reads": "2",
     "stall.api_pending": "0",
     "stall.api_failed": "0",
+    "stall.file_reads": "3",
+    "stall.file_pending": "1",
+    "stall.file_failed": "0",
   };
 
   it("is one issue per screen, tagged for the alert rule, with nothing about a member", () => {
