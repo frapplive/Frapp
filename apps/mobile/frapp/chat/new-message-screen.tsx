@@ -9,14 +9,15 @@ import {
 import { useRouter } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import {
-  dmSearchNoMatches,
   memberTitle,
   NEW_MESSAGE_TITLE,
-  otherMemberId,
+  useIsCouncil,
   useViewerUserId,
 } from "@repo/hooks";
+import type { OutsidePerson } from "@repo/chat-core/first-message";
 import { useNewMessage } from "@repo/hooks/use-new-message";
 import {
+  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   NEW_MESSAGE_WORDS,
@@ -37,10 +38,8 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "@repo/ui/phone/toast";
 import { Composer } from "./composer";
-import {
-  type ListedConversation,
-  useListedConversations,
-} from "./messages-list";
+import { useListedConversations } from "./messages-list";
+import { OtherChaptersRow, OutsidePeople } from "./other-chapters";
 import { ConversationFrame, InRoom } from "./screen-channel";
 
 /** Dictation in a new message: words for a direct conversation, never tidied. */
@@ -55,6 +54,10 @@ const NEW_MESSAGE_DICTATION = { key: "new-message", tidy: false } as const;
  * conversation you already have first, and a message to exactly the people
  * of one goes into it, never into a second conversation with the same
  * people.
+ *
+ * Someone at another chapter is found by name under the chapter's own people,
+ * or from the row over them, which opens the other chapters. They are written
+ * to alone.
  *
  * Who is offered, what a name finds, starting the conversation and the draft
  * a close keeps are `useNewMessage`'s, shared with web. The conversation
@@ -82,41 +85,41 @@ export function NewMessageScreen() {
     failed: (line) =>
       errorToast({ line, track: "new-message-screen: error copy" }),
   });
-  const { viewerId, picked, query, searching, note, nameOf } = form;
+  const isCouncil = useIsCouncil();
+  const { query, searching, note, nameOf, outsidePeople } = form;
   const { conversations: found, people, avatarFor, avatarTintFor } = form;
-  const count = found.length + people.length;
+  const count = found.length + people.length + outsidePeople.length;
   const input = useRef<TextInput>(null);
 
   // Says what the name found to a screen reader, by hand: iOS has no live
   // region (as the search inside a conversation does).
   const counted =
-    searching && form.ready
-      ? count === 0
-        ? dmSearchNoMatches(query)
-        : NEW_MESSAGE_WORDS.resultCount(count)
-      : "";
+    form.noMatch ??
+    (searching && form.ready && count > 0
+      ? NEW_MESSAGE_WORDS.resultCount(count)
+      : "");
   useEffect(() => {
     if (counted) AccessibilityInfo.announceForAccessibility(counted);
   }, [counted]);
 
-  const pick = (userId: string) => {
-    form.pick(userId);
+  // The box keeps the keyboard through whatever a press put in it or took out.
+  const andType = (change: () => void) => {
+    change();
     input.current?.focus();
   };
-  const remove = (userId: string) => {
-    form.remove(userId);
-    input.current?.focus();
-  };
+  const pick = (userId: string) => andType(() => form.pick(userId));
+  const pickOutside = (person: OutsidePerson) =>
+    andType(() => form.pickOutside(person));
   // The keyboard's return takes the first thing the name found.
   const takeFirst = () => {
     if (!searching) return;
     const conversation = found[0];
     const member = people[0];
+    const outside = outsidePeople[0];
     if (conversation) openConversation(conversation.id);
     else if (member) pick(member.user_id);
+    else if (outside) pickOutside(outside.person);
   };
-  const faceOf = (channel: ListedConversation) =>
-    channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
 
   return (
     <ConversationFrame header={<Header title={NEW_MESSAGE_TITLE} />}>
@@ -129,28 +132,19 @@ export function NewMessageScreen() {
               label={NEW_MESSAGE_WORDS.to}
               inputLabel={NEW_MESSAGE_WORDS.to}
               inputRef={input}
-              chips={picked.map((userId) => (
+              chips={form.chips.map(({ key, name, face, remove }) => (
                 <Chip
-                  key={userId}
-                  label={nameOf(userId)}
-                  lead={
-                    <Face
-                      name={nameOf(userId)}
-                      src={avatarFor(userId)}
-                      tint={avatarTintFor(userId)}
-                      size="small"
-                    />
-                  }
-                  onRemove={() => remove(userId)}
-                  removeLabel={NEW_MESSAGE_WORDS.remove(nameOf(userId))}
+                  key={key}
+                  label={name}
+                  lead={<Face name={name} {...face} size="small" />}
+                  onRemove={() => andType(remove)}
+                  removeLabel={NEW_MESSAGE_WORDS.remove(name)}
                 />
               ))}
               value={query}
               onChangeText={form.setQuery}
               // Backspace in an empty box takes the last person back.
-              onBackspaceEmpty={() => {
-                if (picked.length > 0) form.removeLast();
-              }}
+              onBackspaceEmpty={form.removeLast}
               onSubmitEditing={takeFirst}
               submitBehavior="submit"
               autoFocus
@@ -158,9 +152,7 @@ export function NewMessageScreen() {
               autoCapitalize="words"
               spellCheck={false}
               placeholder={
-                picked.length === 0
-                  ? NEW_MESSAGE_WORDS.toPlaceholder
-                  : undefined
+                form.toSomeone ? undefined : NEW_MESSAGE_WORDS.toPlaceholder
               }
             />
           </View>
@@ -177,19 +169,16 @@ export function NewMessageScreen() {
                 <Group>
                   {found.map((channel) => {
                     const title = form.titleOf(channel);
-                    const other = faceOf(channel);
+                    const face = form.faceOf(channel);
                     return (
                       <Row
                         key={channel.id}
-                        lead={
-                          <Face
-                            name={title}
-                            src={other ? avatarFor(other) : null}
-                            tint={other ? avatarTintFor(other) : null}
-                            size="medium"
-                          />
-                        }
+                        lead={<Face name={title} {...face} size="medium" />}
                         title={title}
+                        // The letters on their face are only drawn.
+                        label={
+                          face?.chapter && `${title}, ${face.chapter.name}`
+                        }
                         meta={previewOf(channel)}
                         onOpen={() => openConversation(channel.id)}
                       />
@@ -197,6 +186,9 @@ export function NewMessageScreen() {
                   })}
                 </Group>
               </View>
+            ) : null}
+            {form.chaptersRow ? (
+              <OtherChaptersRow {...form.chaptersRow} />
             ) : null}
             {people.length > 0 ? (
               <View style={styles.section}>
@@ -228,7 +220,21 @@ export function NewMessageScreen() {
                 </Group>
               </View>
             ) : null}
-            {form.loading ? (
+            {outsidePeople.length > 0 ? (
+              <View style={styles.section}>
+                <OutsidePeople
+                  title={
+                    isCouncil
+                      ? BETWEEN_WORDS.chapters
+                      : BETWEEN_WORDS.otherChapters
+                  }
+                  people={outsidePeople}
+                  onPick={pickOutside}
+                />
+              </View>
+            ) : null}
+            {/* To someone at another chapter, nobody else is offered. */}
+            {form.textOnly ? null : form.loading ? (
               <Skeleton label={NEW_MESSAGE_WORDS.loading}>
                 <SkeletonRow lead="person" />
                 <SkeletonRow lead="person" width="long" />
@@ -248,15 +254,15 @@ export function NewMessageScreen() {
               />
             ) : form.full ? (
               <EmptyLine line={NEW_MESSAGE_WORDS.full} />
-            ) : searching && count === 0 ? (
-              <EmptyLine line={dmSearchNoMatches(query)} />
+            ) : form.noMatch ? (
+              <EmptyLine line={form.noMatch} />
             ) : null}
           </ScrollView>
           <Composer
             // No conversation yet to answer in (#7370): `@Frapp` is held.
             ask={askHere}
             placeholder={
-              picked.length > 0
+              form.toSomeone
                 ? COMPOSER_WORDS.personPlaceholder(form.toNames)
                 : NEW_MESSAGE_WORDS.placeholder
             }
@@ -267,7 +273,7 @@ export function NewMessageScreen() {
             error={null}
             mentions={null}
             hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
-            needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
+            needs={form.toSomeone ? null : NEW_MESSAGE_WORDS.needsSomeone}
             busy={form.starting}
             // A new message starts a direct conversation, whose words Frapp
             // Intelligence never reads: dictated, never tidied (#5826).
