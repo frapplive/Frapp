@@ -16,6 +16,7 @@ import {
   driveLink,
   isDriveCopy,
 } from "@repo/hooks/document-library";
+import { useHeldLink } from "@repo/hooks/held-link";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
 import { documentExtension } from "@/lib/more/document-file";
@@ -184,34 +185,22 @@ function FilePreview({
   const draws = viewerDraws(doc, { drawsPdf: canDrawPdf() });
   const query = useDocument(doc.id, { enabled: draws });
   const fresh = selectDownloadUrl(query.data);
-  // Bumped once a retry's refetch has landed, so the remounted file reads
-  // the fresh link rather than the one that failed.
-  const [attempt, setAttempt] = useState(0);
-  // The link each attempt opened with, held until Try again: `useDocument`
-  // mints a new one on refocus, which would otherwise download the whole
-  // file again while it is being read.
-  const [held, setHeld] = useState<{ attempt: number; url: string } | null>(
-    null,
-  );
-  if (fresh && held?.attempt !== attempt) setHeld({ attempt, url: fresh });
-  const url = held?.attempt === attempt ? held.url : fresh;
+  const { url, attempt, retry } = useHeldLink(query, fresh);
+  const failed = query.isError && !fresh;
   const { refetch } = query;
   const freshUrl = useCallback(
     async () => selectDownloadUrl((await refetch()).data) ?? null,
     [refetch],
   );
-  const retry = useCallback(() => {
-    void refetch().then(() => setAttempt((n) => n + 1));
-  }, [refetch]);
 
   const type = documentExtension(doc);
-  useLinkRecord(url || !draws ? "here" : query.isError ? "failed" : "coming", {
+  useLinkRecord(url || !draws ? "here" : failed ? "failed" : "coming", {
     from,
     type,
   });
 
   if (!draws) return <NoPreview doc={doc} />;
-  if (query.isError && !url) {
+  if (failed && !url) {
     return (
       <View style={styles.failed}>
         <ErrorCard

@@ -41,7 +41,7 @@ export function canDrawPdf(): boolean {
 }
 
 /**
- * A PDF opened from Resources on the phone (3C8, #7300; R4Phones2): every
+ * A PDF opened on the phone (3C8, #7300; R4Phones2): every
  * page in a column that scrolls, pinch to zoom, and the page being read,
  * which the bar says (`onPage`). pdf.js draws it in our own page inside the WebView
  * (`scripts/pdf-viewer/page.js`), from the bytes this downloads and hands
@@ -59,7 +59,7 @@ export function PdfFile({
   url,
   onPage,
   onRetry,
-  from = "documents",
+  from,
   freshUrl,
 }: {
   docId: string;
@@ -68,9 +68,9 @@ export function PdfFile({
   onPage: (at: { page: number; pages: number } | null) => void;
   onRetry: () => void;
   /** Where it was opened, for the record of how that went (`file-opened`). */
-  from?: FileFrom;
+  from: FileFrom;
   /** A newly signed link, for when `url` stops working. */
-  freshUrl?: () => Promise<string | null>;
+  freshUrl: () => Promise<string | null>;
 }) {
   // Under the last page, so the bar never covers it.
   const room = useFloatingBarRoom();
@@ -92,7 +92,7 @@ export function PdfFile({
   }, [state.status, freshUrl]);
 
   // The download starts with the viewer, alongside the page loading. The
-  // link is the one the viewer opened with (`FilePreview` holds it): a newer
+  // link is the one the viewer opened with (`useHeldLink`): a newer
   // one minted on refocus doesn't download the file again.
   useEffect(() => {
     const closing = new AbortController();
@@ -102,7 +102,7 @@ export function PdfFile({
       url,
       signal: closing.signal,
       showing: () => latest.current.showing,
-      freshUrl: async () => (await latest.current.freshUrl?.()) ?? null,
+      freshUrl: () => latest.current.freshUrl(),
       stuck: () => record.failed("piece"),
       reading: () => phoneMoveTimer.fileRead(),
     });

@@ -21,6 +21,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { errorToast } from "@repo/ui/phone/toast";
 import { shareNamedFile } from "@/lib/more/document-file";
 import { FILE_NAME_LINES, FileFrame } from "../resources/file-frame";
+import { useLinkRecord } from "../resources/opening-record";
 import { FileSkeleton, PdfFile } from "../resources/pdf-file";
 import { Header } from "../ui/header";
 
@@ -45,6 +46,12 @@ export function ChatFileScreen({
     query,
     file?.download_url ?? null,
   );
+  const failed = query.isError && !query.data;
+  const gone = query.data !== undefined && !file;
+  useLinkRecord(url ? "here" : failed || gone ? "failed" : "coming", {
+    from: "chat",
+    type: "pdf",
+  });
   const back = useWayBack({});
   const [reading, setReading] = useState<{
     page: number;
@@ -63,6 +70,11 @@ export function ChatFileScreen({
   const { mutateAsync: readAgain } = useFreshMessageAttachments(
     channelId,
     messageId,
+  );
+  const freshUrl = useCallback(
+    async () =>
+      (await readAgain()).find(({ id }) => id === fileId)?.download_url ?? null,
+    [readAgain, fileId],
   );
   const share = useCallback(async () => {
     setSharing(true);
@@ -98,12 +110,14 @@ export function ChatFileScreen({
       <PdfFile
         key={attempt}
         docId={fileId}
+        from="chat"
         url={url}
+        freshUrl={freshUrl}
         onPage={setReading}
         onRetry={retry}
       />
     );
-  } else if (query.isError && !query.data) {
+  } else if (failed) {
     body = (
       <View style={styles.failed}>
         <ErrorCard
@@ -114,7 +128,7 @@ export function ChatFileScreen({
         />
       </View>
     );
-  } else if (query.data && !file) {
+  } else if (gone) {
     body = <EmptyLine line={RESOURCES_WORDS.noSuchFile} />;
   } else {
     body = <FileSkeleton />;

@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   readAgain: vi.fn(async (): Promise<unknown> => []),
   drawn: [] as { docId: string; url: string }[],
   pdf: null as {
+    from: string;
+    freshUrl: () => Promise<string | null>;
     onPage: (at: { page: number; pages: number } | null) => void;
     onRetry: () => void;
   } | null,
@@ -44,7 +46,9 @@ vi.mock("../resources/pdf-file", async () => {
     FileSkeleton: () => null,
     PdfFile: (props: {
       docId: string;
+      from: string;
       url: string;
+      freshUrl: () => Promise<string | null>;
       onPage: () => void;
       onRetry: () => void;
     }) => {
@@ -57,6 +61,10 @@ vi.mock("../resources/pdf-file", async () => {
     },
   };
 });
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  captureUiEvent: vi.fn(),
+}));
 vi.mock("@/lib/more/document-file", () => ({
   shareNamedFile: vi.fn(async () => true),
 }));
@@ -67,6 +75,7 @@ vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ),
 }));
 
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { shareNamedFile } from "@/lib/more/document-file";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -119,6 +128,7 @@ describe("a message's PDF, opened on the phone", () => {
 
   beforeEach(() => {
     vi.mocked(shareNamedFile).mockClear();
+    vi.mocked(captureUiEvent).mockClear();
     state.next = undefined;
     state.refetches = 0;
     state.drawn = [];
@@ -167,6 +177,43 @@ describe("a message's PDF, opened on the phone", () => {
     expect(state.drawn.map(({ url }) => url)).toEqual([
       "https://files.test/first",
       "https://files.test/fresh",
+    ]);
+  });
+
+  it("hands the viewer a fresh link when it asks, or none for a file that's gone", async () => {
+    await draw();
+    expect(state.pdf!.from).toBe("chat");
+    state.readAgain.mockResolvedValueOnce([linked("https://files.test/new")]);
+    expect(await state.pdf!.freshUrl()).toBe("https://files.test/new");
+    state.readAgain.mockResolvedValueOnce([]);
+    expect(await state.pdf!.freshUrl()).toBeNull();
+    // The file being read stays as it is.
+    expect(state.drawn).toHaveLength(1);
+  });
+
+  it.each([
+    ["left before its link came", {}, { outcome: "left" }],
+    ["that is gone", { data: [] }, { outcome: "failed", code: "link" }],
+    [
+      "whose link couldn't be had",
+      { isError: true, error: new Error("offline") },
+      { outcome: "failed", code: "link" },
+    ],
+  ])("records a file %s", async (_, over, ended) => {
+    read(over);
+    await draw();
+    act(() => tree!.unmount());
+    tree = undefined;
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([
+      [
+        "file-opened",
+        expect.objectContaining({
+          way: "viewer",
+          from: "chat",
+          type: "pdf",
+          ...ended,
+        }),
+      ],
     ]);
   });
 
