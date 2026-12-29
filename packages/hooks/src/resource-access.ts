@@ -11,6 +11,7 @@ import {
 } from "./channel-access";
 import type { useSetFolderLevels } from "./use-documents";
 import type { FolderLevel } from "./resource-menu";
+import { useCountsAsUnsaved } from "./unsaved-guard";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 
 /**
@@ -374,6 +375,9 @@ export function useFolderAccessForm({
   const [state, setState] = useState(start);
   const [covers, setCovers] = useState(inside > 0);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
+  useCountsAsUnsaved(
+    folderAccessChanged(state, folder) || covers !== inside > 0,
+  );
   const [read, setRead] = useState(() => folderListsKey(folder));
   // Set when the lists moved under the form: the next read replaces it.
   const [stale, setStale] = useState(false);

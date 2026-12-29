@@ -1,6 +1,10 @@
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { REPORT_DETAILS_MAX_LENGTH } from '@repo/validation';
+import {
+  REPORT_DETAILS_MAX_LENGTH,
+  REPORT_READERS,
+  type ReportReader,
+} from '@repo/validation';
 import {
   CHAT_REPORT_REASONS,
   CHAT_REPORT_RESOLUTION_STATUSES,
@@ -162,6 +166,13 @@ export class ChatReportDto {
 
   @ApiProperty({ enum: CHAT_REPORT_STATUSES })
   status: ChatReportStatus;
+
+  @ApiProperty({
+    enum: REPORT_READERS,
+    description:
+      'Who reads it: the chapter’s own officers, or Frapp’s team for a message in a conversation between chapters.',
+  })
+  to: ReportReader;
 
   @ApiProperty()
   created_at: string;

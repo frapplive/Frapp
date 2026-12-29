@@ -3,7 +3,9 @@ import { AiConnectionService } from '../../application/services/connected-app/ai
 import { ConnectedAppService } from '../../application/services/connected-app/connected-app.service';
 import { EventAppTool } from '../../application/services/connected-app/tools/event.tool';
 import { MinutesAppTool } from '../../application/services/connected-app/tools/minutes.tool';
-import { PastDueAppTool } from '../../application/services/connected-app/tools/past-due.tool';
+import { CalendarAppTool } from '../../application/services/connected-app/tools/calendar.tool';
+import { SearchMinutesAppTool } from '../../application/services/connected-app/tools/search-minutes.tool';
+import { TasksAppTool } from '../../application/services/connected-app/tools/tasks.tool';
 import { RoleHoldersAppTool } from '../../application/services/connected-app/tools/role-holders.tool';
 import { YourWeekAppTool } from '../../application/services/connected-app/tools/your-week.tool';
 import { APP_SIGN_IN_PROVIDER } from '#domain/adapters/app-sign-in.interface';
@@ -18,6 +20,7 @@ import {
 } from '../../interface/controllers/ai-connection.controller';
 import { McpController } from '../../interface/controllers/mcp.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
+import { AiSuggestionModule } from '../ai-suggestion/ai-suggestion.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { AuthModule } from '../auth/auth.module';
 import { ChapterModule } from '../chapter/chapter.module';
@@ -30,6 +33,7 @@ import { TaskModule } from '../task/task.module';
 /** Members' own AI apps connected to Frapp, and the `/mcp` they ask (#8039). */
 @Module({
   imports: [
+    AiSuggestionModule,
     AnalyticsModule,
     AuthModule,
     ChapterModule,
@@ -49,9 +53,11 @@ import { TaskModule } from '../task/task.module';
     AiConnectionService,
     ConnectedAppService,
     YourWeekAppTool,
-    PastDueAppTool,
+    TasksAppTool,
     EventAppTool,
+    CalendarAppTool,
     MinutesAppTool,
+    SearchMinutesAppTool,
     RoleHoldersAppTool,
     { provide: APP_SIGN_IN_PROVIDER, useClass: SupabaseAppSignInProvider },
     {

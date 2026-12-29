@@ -22,6 +22,7 @@ import {
   reportFailureBody,
 } from "@repo/chat-core/report-copy";
 import {
+  BETWEEN_WORDS,
   CHAT_TIMEOUT_DURATIONS,
   toastLine,
   type ChatTimeoutDurationKey,
@@ -337,6 +338,7 @@ export function useBlockForm({
   onClose,
   onNotAMember,
   block,
+  between = false,
   toasts,
 }: {
   target: ModerationTarget | null;
@@ -346,8 +348,10 @@ export function useBlockForm({
    * they left: the caller stops offering Block for them.
    */
   onNotAMember?: (userId: string) => void;
-  /** `useBlockMember()`. */
+  /** `useBlockMember`, told the conversation between chapters they are in. */
   block: BlockMutation;
+  /** The conversation is between chapters. */
+  between?: boolean;
   toasts: ModerationToasts;
 }) {
   const name = target?.name ?? "";
@@ -371,7 +375,9 @@ export function useBlockForm({
           toasts.sayFailed(
             blockFailedTitle(name),
             gone
-              ? BLOCK_NOT_A_MEMBER_BODY
+              ? between
+                ? BETWEEN_WORDS.notHere
+                : BLOCK_NOT_A_MEMBER_BODY
               : errorCopy(error, BLOCK_FAILURE_BODY),
           );
         },

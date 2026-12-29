@@ -19,6 +19,7 @@ The old text is in Git history at `d12b766`.
 - The inbox often hears of a message before its row arrives. A thread gives the row `HEAL_GRACE_MS` before it reads the message itself, and a reaction that comes first is held `EARLY_ACTION_MS` for its message.
 - A thread counts as joined only once rows are streaming. A row written between an early join and the stream would reach no one.
 - After any gap, join first and then read what was missed. Polling uses that same read, so a message that arrives both ways lands once.
+- While that read is put off or has failed, a live message must not move the cursor, or what was missed in between is never asked for again.
 - A full page of missed messages may not reach back to the last one held. The older rows are then dropped and read again on scrolling back, because keeping them would hide the hole.
 - That read brings only new messages. On coming back, on a rejoin, and on opening a thread that is still held, the newest page is read too, or a message deleted meanwhile stays on screen.
 - That second read changes only rows that were edited or deleted since. It adds none and moves no cursor, so an answer that arrives late can't undo a live update.

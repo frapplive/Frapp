@@ -2,6 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFrappClient } from "@repo/api-sdk";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { createHookWrapper } from "./test-utils";
 import {
   dropAllKeptDrafts,
@@ -36,6 +37,9 @@ describe("kept drafts (#4593)", () => {
     expect(hasKeptDraft(b.draft("event-create"))).toBe(false);
     // Nor out of the same chapter for another account on the same tab.
     expect(hasKeptDraft(otherUser.draft("event-create"))).toBe(false);
+    expect(hasUnsavedWork()).toBe(true);
+    dropAllKeptDrafts();
+    expect(hasUnsavedWork()).toBe(false);
   });
 
   it("holds a draft out of the store while a save runs, and puts it back if it fails", () => {

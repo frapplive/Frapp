@@ -32,9 +32,10 @@ export type RowSaid = {
    * is a sentence beside a number box (#7573), a row of the sign-ups card in
    * chat, whose referrer has to read whole (#5985), or a name whose end is
    * what tells it from the next row (Find your chapter's results, #8311).
+   * `whole` lets the line run on: what a setting does is never cut (#9424).
    * Every other row keeps one line.
    */
-  wrap?: boolean;
+  wrap?: boolean | "whole";
   /** What a screen reader hears in the title's place. */
   label?: string;
   /**

@@ -27,6 +27,11 @@ const state = vi.hoisted(() => ({
   record: vi.fn(),
   accountSeen: undefined as string | null | undefined,
   house: false,
+  pageSeen: true,
+}));
+
+vi.mock("../new-version/use-page-seen", () => ({
+  usePageSeen: () => state.pageSeen,
 }));
 
 vi.mock("../house/house", () => ({ useHouseOverApp: () => state.house }));
@@ -81,6 +86,7 @@ describe("WhatsNewHost", () => {
     state.pathname = "/messages";
     state.accountSeen = undefined;
     state.house = false;
+    state.pageSeen = true;
     state.record.mockReset();
   });
   afterEach(() => {
@@ -105,6 +111,17 @@ describe("WhatsNewHost", () => {
     const newest = releaseNoteVersion(RELEASE_NOTES[0]!);
     expect(readWhatsNewSeen()).toBe(newest);
     expect(state.record).toHaveBeenCalledWith(newest);
+  });
+
+  it("waits for a page that loaded while hidden to be looked at", async () => {
+    state.pageSeen = false;
+    const { rerender } = render(<WhatsNewHost />);
+    await wait();
+    expect(state.record).not.toHaveBeenCalled();
+    state.pageSeen = true;
+    rerender(<WhatsNewHost />);
+    await wait();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("waits for the house to be off the app before its beat begins", async () => {

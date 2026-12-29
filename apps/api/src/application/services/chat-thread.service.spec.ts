@@ -362,7 +362,8 @@ describe('ChatThreadService', () => {
     assertChannelAccess: jest.fn(),
     filterAccessibleChannelIds: jest.fn(),
   };
-  const chatBlocks = { listBlockedUserIds: jest.fn() };
+  const chatBlocks = { listBlockedUserIds: jest.fn(), blockedIn: jest.fn() };
+  const shared = { findSeats: jest.fn() };
   const notifications = { markChatChannelNotificationsRead: jest.fn() };
   let service: ChatThreadService;
 
@@ -370,6 +371,8 @@ describe('ChatThreadService', () => {
     jest.resetAllMocks();
     channelAccess.assertChannelAccess.mockResolvedValue(baseChannel);
     chatBlocks.listBlockedUserIds.mockResolvedValue([]);
+    chatBlocks.blockedIn.mockResolvedValue([]);
+    shared.findSeats.mockResolvedValue([]);
     messageRepo.findById.mockResolvedValue(root);
     threads.findReplies.mockResolvedValue([reply]);
     threads.findFollow.mockResolvedValue(null);
@@ -380,6 +383,7 @@ describe('ChatThreadService', () => {
       channelAccess as never,
       chatBlocks as never,
       notifications as never,
+      shared as never,
     );
   });
 
@@ -412,7 +416,7 @@ describe('ChatThreadService', () => {
   });
 
   it('masks replies from a member the caller blocked', async () => {
-    chatBlocks.listBlockedUserIds.mockResolvedValue(['user-1']);
+    chatBlocks.blockedIn.mockResolvedValue(['user-1']);
 
     const [masked] = await service.getReplies(
       'ch-chan-1',
@@ -595,6 +599,77 @@ describe('ChatThreadService', () => {
 
       expect(view.root.content).not.toBe(root.content);
       expect(view.root.thread_last_reply?.content).not.toBe(lastReply.content);
+    });
+  });
+
+  describe('in a conversation between chapters', () => {
+    const SINCE = '2026-01-01T00:00:00.000Z';
+    const job = (since: string | null) => ({
+      ...baseChannel,
+      id: 'job',
+      chapter_id: 'council-1',
+      type: 'COUNCIL_JOB',
+      seat: { chapter_id: 'ch-1', since, council: false },
+    });
+    const inJob = {
+      ...root,
+      id: 'job-root',
+      channel_id: 'job',
+      thread_last_reply: null,
+    };
+
+    it('a thread from before the caller’s place is not found, new replies and all', async () => {
+      channelAccess.assertChannelAccess.mockResolvedValue(job(SINCE));
+      const asked = [
+        () => service.getThread('job', 'job-root', 'ch-1', 'user-1'),
+        () => service.getReplies('job', 'job-root', 'ch-1', 'user-1'),
+        () => service.markRead('job', 'job-root', 'ch-1', 'user-1'),
+      ];
+      messageRepo.findById.mockResolvedValue({
+        ...inJob,
+        created_at: '2025-12-31T23:59:59.000Z',
+      });
+      for (const ask of asked) {
+        await expect(ask()).rejects.toThrow(NotFoundError);
+      }
+      messageRepo.findById.mockResolvedValue({ ...inJob, created_at: SINCE });
+      for (const ask of asked) await expect(ask()).resolves.not.toThrow();
+    });
+
+    it('lists its threads beside the chapter’s own, each hidden by its own block list', async () => {
+      const thread = {
+        state: 'following',
+        last_read_at: null,
+        last_reply_at: reply.created_at,
+        reply_count: 1,
+        unread_count: 1,
+      };
+      threads.findFollowedChannelIds.mockResolvedValue(['ch-chan-1']);
+      channelAccess.filterAccessibleChannelIds.mockResolvedValue(
+        new Set(['ch-chan-1']),
+      );
+      shared.findSeats.mockResolvedValue([
+        { channel: job(null), stopped: false },
+      ]);
+      threads.findMemberThreads.mockResolvedValue([
+        { ...thread, thread_root_id: 'root-1', channel_id: 'ch-chan-1' },
+        { ...thread, thread_root_id: 'job-root', channel_id: 'job' },
+      ]);
+      threads.findMessagesByIds.mockResolvedValue([
+        { ...root, thread_last_reply: null },
+        inJob,
+      ]);
+      // Blocked in another chapter: hidden between chapters, not in this one.
+      chatBlocks.blockedIn.mockResolvedValue([root.sender_id]);
+
+      const views = await service.getMemberThreads('ch-1', 'user-1');
+
+      expect(
+        views.map((view) => [view.channel_id, view.root.sender_blocked]),
+      ).toEqual([
+        ['ch-chan-1', false],
+        ['job', true],
+      ]);
     });
   });
 });

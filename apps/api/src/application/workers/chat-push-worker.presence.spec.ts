@@ -31,6 +31,7 @@ import {
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import { ChannelAccessService } from '../services/channel-access.service';
 import { ChannelCacheService } from '../services/channel-cache.service';
 import { fakeChannel, fakeRealtime } from '#test/helpers/fake-realtime';
@@ -150,6 +151,7 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
         },
         { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
         { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: {} },
         ChannelAccessService,
         { provide: CHAT_PUSH_DISPATCH_REPOSITORY, useValue: { claim } },
         {
@@ -172,8 +174,8 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
         {
           provide: ChatBlockService,
           useValue: {
-            filterOutBlockers: jest.fn(
-              async (_chapter: string, _sender: string, ids: string[]) => ids,
+            filterOutBlockersIn: jest.fn(
+              async (_channel: unknown, _sender: string, ids: string[]) => ids,
             ),
           },
         },

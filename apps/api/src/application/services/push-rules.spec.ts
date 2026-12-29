@@ -294,17 +294,34 @@ describe('decidePush', () => {
     ).toBe('send');
   });
 
-  it('lets presence quiet a thread reply under an announcement', () => {
+  it("pushes a council's announcement to an officer shown as present", () => {
     expect(
       decidePush({
-        channel: ch('announcements', { is_read_only: true }),
+        channel: ch('announcements', { type: 'COUNCIL_ANNOUNCEMENTS' }),
         messageKind: 'text',
         recipientIsPresent: true,
         hasMention: false,
         preferences: [],
-        thread: { followState: 'following' },
       }),
-    ).toBe('skip-presence');
+    ).toBe('send');
+  });
+
+  it('lets presence quiet a thread reply under an announcement', () => {
+    for (const channel of [
+      ch('announcements', { is_read_only: true }),
+      ch('announcements', { type: 'COUNCIL_ANNOUNCEMENTS' }),
+    ]) {
+      expect(
+        decidePush({
+          channel,
+          messageKind: 'text',
+          recipientIsPresent: true,
+          hasMention: false,
+          preferences: [],
+          thread: { followState: 'following' },
+        }),
+      ).toBe('skip-presence');
+    }
   });
 
   it('lets presence quiet an @mention, a DM and a stray announcement kind', () => {
@@ -316,6 +333,11 @@ describe('decidePush', () => {
         hasMention: true,
       },
       { channel: ch('random'), messageKind: 'announcement', hasMention: false },
+      {
+        channel: ch('presidents', { type: 'COUNCIL_JOB' }),
+        messageKind: 'text',
+        hasMention: false,
+      },
     ]) {
       expect(
         decidePush({ ...input, recipientIsPresent: true, preferences: [] }),

@@ -19,11 +19,12 @@ console.log(
   const LAPTOP = "a6564000-0000-4000-8000-0000000000c3";
   const EXPIRED = "a6564000-0000-4000-8000-0000000000c4";
   const THEIRS = "a6564000-0000-4000-8000-0000000000c9";
+  // A connected AI app's sign-in: a session of the member's, but no device.
+  const APP = "a6564000-0000-4000-8000-0000000000c5";
 
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
-  const one = async (sql, params = []) =>
-    (await db.query(sql, params)).rows[0];
+  const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
   const sessions = async () =>
     (await db.query(`select id from auth.sessions order by id`)).rows.map(
       (r) => r.id,
@@ -41,6 +42,8 @@ console.log(
         ('${LAPTOP}', '${ME_AUTH}', now() - interval '3 days', now() - interval '2 days', null, 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0'),
         ('${EXPIRED}', '${ME_AUTH}', now() - interval '90 days', now() - interval '60 days', now() - interval '1 day', null),
         ('${THEIRS}', '${THEM_AUTH}', now(), now(), null, null);
+      insert into auth.sessions (id, user_id, created_at, updated_at, oauth_client_id)
+        values ('${APP}', '${ME_AUTH}', now(), now(), gen_random_uuid());
     `);
 
     const wrote = (
@@ -80,15 +83,16 @@ console.log(
     ).rows;
     const ids = listed.map((r) => r.session_id);
     check(
-      "the list is the member's live sessions only, newest first, with no address",
+      "the list is the member's live devices only, newest first, with no app and no address",
       ids.length === 3 &&
         ids[0] === HERE &&
         !ids.includes(EXPIRED) &&
         !ids.includes(THEIRS) &&
+        !ids.includes(APP) &&
         listed.find((r) => r.session_id === HERE)?.label === "iPhone 17" &&
-        listed.find((r) => r.session_id === LAPTOP)?.user_agent?.includes(
-          "Chrome",
-        ) &&
+        listed
+          .find((r) => r.session_id === LAPTOP)
+          ?.user_agent?.includes("Chrome") &&
         !Object.keys(listed[0]).includes("ip"),
       { ids, columns: Object.keys(listed[0] ?? {}) },
     );
@@ -113,12 +117,10 @@ console.log(
       { theirs, mine, again, left },
     );
 
-    const alive = (
-      await one(
-        `select member_session_alive($1) as here, member_session_alive($2) as gone,
+    const alive = await one(
+      `select member_session_alive($1) as here, member_session_alive($2) as gone,
                 member_session_alive($3) as expired`,
-        [HERE, OLD_PHONE, EXPIRED],
-      )
+      [HERE, OLD_PHONE, EXPIRED],
     );
     check(
       "a session is live until it is signed out or passes its not_after",
@@ -127,19 +129,20 @@ console.log(
     );
 
     const count = (
-      await one(`select sign_out_other_member_devices($1, $2) as n`, [
-        ME,
-        HERE,
-      ])
+      await one(`select sign_out_other_member_devices($1, $2) as n`, [ME, HERE])
     ).n;
     const finally_ = await sessions();
     const rows = (
-      await one(`select count(*)::int as n from member_devices where user_id = $1`, [ME])
+      await one(
+        `select count(*)::int as n from member_devices where user_id = $1`,
+        [ME],
+      )
     ).n;
     check(
-      "signing out everywhere else keeps this one and the other member's, and the row of a signed-out session goes with it",
+      "signing out everywhere else keeps this one, a connected app and the other member's, and the row of a signed-out session goes with it",
       count === 2 &&
-        finally_.length === 2 &&
+        finally_.length === 3 &&
+        finally_.includes(APP) &&
         finally_.includes(HERE) &&
         finally_.includes(THEIRS) &&
         rows === 1,

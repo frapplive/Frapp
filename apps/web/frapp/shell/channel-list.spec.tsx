@@ -9,6 +9,11 @@ import type { ReactElement, ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadsState } from "@repo/hooks/first-try";
+import {
+  sharedConversationFixture,
+  sharedListFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
+import type { SharedConversations } from "@repo/hooks/shared-conversations-cache";
 
 type Channel = {
   id: string;
@@ -45,6 +50,8 @@ const state = vi.hoisted(() => ({
   reorder: vi.fn(),
   setAlbum: vi.fn(),
   threads: [] as unknown[],
+  /** What the council shares with the member. */
+  shared: undefined as SharedConversations | undefined,
   push: vi.fn(),
   /** The thread open beside the conversation, from the address. */
   threadId: null as string | null,
@@ -143,6 +150,14 @@ vi.mock("@repo/hooks/channel-notification-level", async (importOriginal) => ({
   }),
 }));
 
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/shared-conversations")
+  >()),
+  useSharedConversations: () => ({ data: state.shared }),
+  useAllUnread: () => ({ data: state.unread, isError: false }),
+  useAllLevels: () => ({ data: state.levels, isError: state.levelsFailed }),
+}));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -180,11 +195,6 @@ vi.mock("@repo/hooks", async () => {
     }),
     // The threads under each channel (#5277), read as of now.
     useSidebarThreads: () => sidebarThreads(state.threads),
-    useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
-    useChannelNotificationPreferences: () => ({
-      data: state.levels,
-      isError: state.levelsFailed,
-    }),
     // The other sections over the list, which have their own spec.
     useNowOrNextState: () => "in",
     useNeedsYouState: () => "in",
@@ -243,6 +253,7 @@ import {
   CONVERSATION_MENU_WORDS,
   categorySectionKey,
   UNREAD_JUMP_WORDS,
+  showAllLabel,
 } from "@repo/validation";
 import {
   KeptShellContextProvider,
@@ -312,6 +323,7 @@ describe("the channel list", () => {
     state.setAlbum.mockReset();
     toast.mockReset();
     state.threads = [];
+    state.shared = undefined;
     state.push.mockReset();
     state.threadId = null;
   });
@@ -801,6 +813,58 @@ describe("the channel list", () => {
     expect(
       await screen.findByRole("dialog", { name: CATEGORY_MENU_WORDS.rename }),
     ).toBeInTheDocument();
+  });
+
+  describe("the council's channels", () => {
+    const presidents = sharedConversationFixture("p");
+    beforeEach(() => {
+      state.channels = [channel("a", "announcements")];
+      state.shared = sharedListFixture([presidents]);
+      state.levels = [{ channel_id: "p", level: "all" }];
+    });
+
+    it("come last, under the council's name, as any channel is", async () => {
+      const onOpen = vi.fn();
+      render(<ChannelList openChannelId={null} onOpen={onOpen} />);
+      const list = screen.getByRole("group", { name: CHANNEL_LIST_WORDS.list });
+      const text = list.textContent ?? "";
+      expect(text.indexOf("State IFC")).toBeGreaterThan(
+        text.indexOf("announcements"),
+      );
+      const row = screen.getByRole("button", { name: /Presidents/ });
+      expect(row).toHaveTextContent(/^Presidents$/);
+      await userEvent.click(row);
+      expect(onOpen).toHaveBeenCalledWith("p");
+    });
+
+    it("offer nothing that changes the channel, to an officer too", async () => {
+      state.permissions = ["channels:create", "channels:manage"];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      expect(document.querySelector('[data-rail-grip="a"]')).not.toBeNull();
+      expect(document.querySelector('[data-rail-grip="p"]')).toBeNull();
+      fireEvent.contextMenu(screen.getByText("Presidents"));
+      const menu = await screen.findByRole("menu");
+      const words = [...menu.querySelectorAll('[role^="menuitem"]')].map(
+        (row) => row.textContent ?? "",
+      );
+      expect(words).toEqual([
+        CONVERSATION_MENU_WORDS.people,
+        expect.stringContaining(CHANNEL_NOTIFICATIONS_LABEL),
+        COPY_CHANNEL_LINK_LABEL,
+      ]);
+    });
+
+    it("stay in Unread only while something is new there", () => {
+      state.filters = { unreadOnly: true, hideMuted: false };
+      state.unread = [{ channel_id: "p", unread_count: 1, mention_count: 0 }];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      expect(screen.getByText("Presidents")).toBeInTheDocument();
+      expect(screen.queryByText("announcements")).toBeNull();
+      // Both are what turning the filter off shows.
+      expect(
+        screen.getByRole("button", { name: showAllLabel(2) }),
+      ).toBeInTheDocument();
+    });
   });
 
   it("shows the + for a new channel only to who can make one (#7833)", () => {

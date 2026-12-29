@@ -33,6 +33,7 @@ import {
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AskFirst } from "../chat/moderation-dialogs";
+import { TwoColumns } from "../ui/two-columns";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "@repo/ui/web/picker";
@@ -67,40 +68,46 @@ export function ChatPage({ view: opened }: { view?: SettingsPageView }) {
   return view === "blocked" ? (
     <BlockedMembers onBack={() => setView("page")} />
   ) : (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      <section
-        id="chat-density"
-        {...settingMark("chat-density")}
-        className="fr:flex fr:flex-col fr:gap-1"
-      >
-        <Group>
-          <DensityRow />
-        </Group>
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {CHAT_PAGE_WORDS.densityLine.web}
-        </p>
-      </section>
-      <Group>
-        <SwitchRow
-          settingId="autoplay-gifs"
-          copy={AUTOPLAY_GIFS_COPY}
-          setting={gifs}
-        />
-        <SwitchRow
-          settingId="read-receipts"
-          copy={READ_RECEIPTS_COPY}
-          setting={receipts}
-        />
-        <BlockedRow onOpen={() => setView("blocked")} />
-      </Group>
-      {!settings.data && settings.isError ? (
-        <ErrorCard
-          title={CHAT_PAGE_WORDS.settingsLoadFailed}
-          error={settings.error}
-          onRetry={() => void settings.refetch()}
-        />
-      ) : null}
-    </div>
+    <TwoColumns
+      first={
+        <section
+          id="chat-density"
+          {...settingMark("chat-density")}
+          className="fr:flex fr:flex-col fr:gap-1"
+        >
+          <Group>
+            <DensityRow />
+          </Group>
+          <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+            {CHAT_PAGE_WORDS.densityLine.web}
+          </p>
+        </section>
+      }
+      side={
+        <>
+          <Group>
+            <SwitchRow
+              settingId="autoplay-gifs"
+              copy={AUTOPLAY_GIFS_COPY}
+              setting={gifs}
+            />
+            <SwitchRow
+              settingId="read-receipts"
+              copy={READ_RECEIPTS_COPY}
+              setting={receipts}
+            />
+            <BlockedRow onOpen={() => setView("blocked")} />
+          </Group>
+          {!settings.data && settings.isError ? (
+            <ErrorCard
+              title={CHAT_PAGE_WORDS.settingsLoadFailed}
+              error={settings.error}
+              onRetry={() => void settings.refetch()}
+            />
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -162,6 +169,7 @@ function SwitchRow({
       setting={settingId}
       title={copy.label}
       meta={copy.description}
+      wrap="whole"
       trailing={
         <Switch
           track="chat-page: copy label"
@@ -200,7 +208,7 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
 function BlockedMembers({ onBack }: { onBack: () => void }) {
   const blocked = useBlockedPeople();
   const { people } = blocked;
-  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const { avatarTintFor } = useMemberDisplayNames();
   const [asking, setAsking] = useState<BlockedPerson | null>(null);
   const unblock = useUnblockPersonAsk(asking);
   const note =
@@ -249,7 +257,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
                   <Face
                     size="small"
                     name={person.name}
-                    src={avatarFor(person.userId)}
+                    src={person.avatar}
                     tint={avatarTintFor(person.userId)}
                   />
                 ) : (
@@ -257,7 +265,10 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
                 )
               }
               title={person.name}
-              meta={person.from === "suggestions" ? person.when : undefined}
+              meta={
+                (person.from === "chapter" ? person.where : person.when) ??
+                undefined
+              }
               trailing={
                 <Button
                   label={CHAT_PAGE_WORDS.unblock}

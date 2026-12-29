@@ -94,7 +94,7 @@ function Frame({
           className={
             narrow
               ? "fr:my-auto fr:flex fr:w-dialog fr:max-w-full fr:shrink-0 fr:flex-col fr:gap-5"
-              : "fr:flex fr:w-settings-page fr:max-w-full fr:shrink-0 fr:flex-col fr:gap-6"
+              : "fr:flex fr:w-school-page fr:max-w-full fr:shrink-0 fr:flex-col fr:gap-6"
           }
         >
           {children}
@@ -128,7 +128,8 @@ function Pages({
   const pages = useMySchoolPages(userId);
   const [picked, setPicked] = useState<string | null>(null);
   const out = useSignOut(onSignedOut);
-  if (pages.isPending) {
+  // Signing out drops the read a moment before the page asks to sign in.
+  if (pages.isPending || (out.pending && !pages.data)) {
     return (
       <Frame>
         <Reading />

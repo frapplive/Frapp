@@ -89,6 +89,23 @@ export function clearShellCache(): void {
   for (const key of shellKeys(store)) removeShellKey(store, key);
 }
 
+const onDrop = new Set<() => void>();
+
+/** Runs `forget` when {@link dropShellCache} is called. */
+export function onShellCacheDrop(forget: () => void): () => void {
+  onDrop.add(forget);
+  return () => void onDrop.delete(forget);
+}
+
+/**
+ * {@link clearShellCache}, and what this page read from it as it started: a
+ * kept row may be what broke the page, so nothing may draw from one again.
+ */
+export function dropShellCache(): void {
+  clearShellCache();
+  for (const forget of onDrop) forget();
+}
+
 /**
  * Delete every row that isn't `authUserId`'s in this build's version, once
  * the signed-in member is known and before any chapter is: a member with no

@@ -68,6 +68,8 @@ import type {
   ChapterWorkflow,
   ChatChannel,
   ChatChannelCategory,
+  ChatChannelReader,
+  ChatChannelRow,
   ChatFormResponse,
   ChatForwardedMessage,
   ChatLinkMemberState,
@@ -80,12 +82,15 @@ import type {
   ChatMessageImportantSeen,
   ChatMessageLink,
   ChatMessageReminder,
-  ChatMessageReport,
+  ChatMessageReportRow,
   ChatMute,
   ChatNotificationPreference,
   ChatPushDispatch,
   ChatReactionPush,
+  ChatReportReason,
   ChatScheduledMessage,
+  ChatSharedSeatRow,
+  ChatSharedStop,
   ChatSidebarPin,
   ChatSidebarPreferences,
   ChatThreadFollow,
@@ -130,6 +135,7 @@ import type {
   FinancialInvoice,
   FinancialTransaction,
   FollowedThreadUnread,
+  FrappReport,
   GifFavorite,
   GoogleCalendarConnection,
   GoogleCalendarOAuthState,
@@ -203,6 +209,8 @@ import type {
   SemesterArchive,
   ServiceEntry,
   ServiceLeaderboardRow,
+  SharedConversationPeopleRead,
+  SharedConversationRow,
   StripeWebhookEvent,
   StudyHourRequirement,
   StudyHoursEntry,
@@ -228,6 +236,7 @@ import type {
   TenantSlug,
   User,
   UserAiConsent,
+  UserBlock,
   UserDisplayIdentity,
   UserReleaseRing,
   UserSettings,
@@ -378,7 +387,7 @@ export interface Database {
       chapter_workflows: TableDefinition<ChapterWorkflow>;
       chapters: TableDefinition<Chapter>;
       chat_channel_categories: TableDefinition<ChatChannelCategory>;
-      chat_channels: TableDefinition<ChatChannel>;
+      chat_channels: TableDefinition<ChatChannelRow>;
       chat_form_responses: TableDefinition<ChatFormResponse>;
       chat_link_member_states: TableDefinition<ChatLinkMemberState>;
       chat_link_previews: TableDefinition<ChatLinkPreviewRow>;
@@ -388,13 +397,14 @@ export interface Database {
       chat_message_important_seen: TableDefinition<ChatMessageImportantSeen>;
       chat_message_links: TableDefinition<ChatMessageLink>;
       chat_message_reminders: TableDefinition<ChatMessageReminder>;
-      chat_message_reports: TableDefinition<ChatMessageReport>;
+      chat_message_reports: TableDefinition<ChatMessageReportRow>;
       chat_messages: TableDefinition<ChatMessage>;
       chat_mutes: TableDefinition<ChatMute>;
       chat_notification_preferences: TableDefinition<ChatNotificationPreference>;
       chat_push_dispatches: TableDefinition<ChatPushDispatch>;
       chat_reaction_pushes: TableDefinition<ChatReactionPush>;
       chat_scheduled_messages: TableDefinition<ChatScheduledMessage>;
+      chat_shared_stops: TableDefinition<ChatSharedStop>;
       chat_sidebar_pins: TableDefinition<ChatSidebarPin>;
       chat_sidebar_preferences: TableDefinition<ChatSidebarPreferences>;
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
@@ -514,6 +524,7 @@ export interface Database {
       tasks: TableDefinition<Task>;
       tenant_slugs: TableDefinition<TenantSlug>;
       user_ai_consents: TableDefinition<UserAiConsent>;
+      user_blocks: TableDefinition<UserBlock>;
       user_release_rings: TableDefinition<UserReleaseRing>;
       user_settings: TableDefinition<UserSettings>;
       users: TableDefinition<User>;
@@ -904,6 +915,16 @@ export interface Database {
         };
         Returns: string[];
       };
+      /**
+       * `20261229211933` (#9340). Everyone who may read a channel of any type, the
+       * chapter each speaks for in it, and from when (null is all of it).
+       * `p_user_id` asks about one person. Left out or null it is everyone,
+       * so never pass an id that may be missing.
+       */
+      chat_channel_people: {
+        Args: { p_channel_id: string; p_user_id?: string };
+        Returns: ChatChannelReader[];
+      };
       /** `20261112170000` (#4314) — who the chapter's chat index holds or left out. */
       chat_corpus_authors: {
         Args: { p_chapter_id: string };
@@ -954,6 +975,19 @@ export interface Database {
       chat_push_unclaimed_messages: {
         Args: { p_since: string; p_limit: number };
         Returns: ChatMessage[];
+      };
+      /**
+       * `20261229211933` (#9340). One person's seats between chapters that speak for
+       * `p_chapter_id`, among these channels or in all of them. No row is a
+       * 404. `since` null is all of it, which only the council's side has.
+       */
+      chat_shared_seats: {
+        Args: {
+          p_user_id: string;
+          p_chapter_id: string;
+          p_channel_ids?: string[] | null;
+        };
+        Returns: ChatSharedSeatRow[];
       };
       /** `20260603140000` — `returns setof event_attendance`. */
       check_in_event: {
@@ -1069,6 +1103,19 @@ export interface Database {
       claim_push_up_emails: {
         Args: { p_limit: number };
         Returns: Json;
+      };
+      /**
+       * `20261229211933` (#9340). The reports to Frapp whose email is due, once a try.
+       * With `p_id`, the first try of the one just filed.
+       */
+      claim_shared_report_mail: {
+        Args: { p_limit: number; p_id?: string };
+        Returns: {
+          id: string;
+          attempts: number;
+          reason: ChatReportReason;
+          reporter_chapter_id: string | null;
+        }[];
       };
       claim_signup_slots: {
         Args: {
@@ -1523,6 +1570,21 @@ export interface Database {
         Returns: boolean;
       };
       /**
+       * `20261229211933` (#9340). Reports to Frapp, newest first, or the one named by
+       * `p_id` in any state. Leaves out what is about the reviewer and what is
+       * on a message they reported.
+       */
+      frapp_reports: {
+        Args: {
+          p_reviewer: string;
+          p_open?: boolean;
+          p_id?: string;
+          p_before?: string;
+          p_limit?: number;
+        };
+        Returns: FrappReport[];
+      };
+      /**
        * `20261106210000`. Each channel's latest message that is not deleted
        * and not from a member the caller blocked, for Chat home's previews.
        * Rows for every channel in the chapter: the service filters by access.
@@ -1785,6 +1847,11 @@ export interface Database {
           last_seen_at: string | null;
         }[];
       };
+      /** `20261229201531` (#9419); service role only. */
+      live_ai_connections: {
+        Args: { p_user_id: string };
+        Returns: Database['public']['Tables']['ai_connections']['Row'][];
+      };
       /**
        * `20261222155801`. Stamps the member's read receipt and clears the chat
        * notifications the read covers, with the counts it replaced when asked.
@@ -1859,7 +1926,7 @@ export interface Database {
           p_limit: number;
           /** `20261113204057` (#4900): each narrows, null narrows nothing. */
           p_source_types?: string[];
-          p_channel_ids?: string[];
+          p_channel_ids?: string[] | null;
           p_author_id?: string;
           p_since?: string;
           p_until?: string;
@@ -1914,6 +1981,20 @@ export interface Database {
           p_actor: string;
         };
         Returns: Json;
+      };
+      /**
+       * `20261229211933` (#9340). Everyone this person blocked, in any chapter or
+       * between them, one row a person, newest first.
+       */
+      my_blocks: {
+        Args: { p_user: string };
+        Returns: {
+          user_id: string;
+          name: string;
+          avatar_url: string | null;
+          chapter_name: string | null;
+          created_at: string;
+        }[];
       };
       /**
        * `20261222210842` (#8756) — `returns jsonb`. What a council review
@@ -2280,6 +2361,11 @@ export interface Database {
           p_message_id: string;
           p_window_seconds: number;
         };
+        Returns: boolean;
+      };
+      /** `20261229191819` (#9416); service role only. */
+      release_app_sign_in_request: {
+        Args: { p_user_id: string; p_request_id: string };
         Returns: boolean;
       };
       /**
@@ -2907,6 +2993,37 @@ export interface Database {
         Args: { p_chapter_id: string | null };
         Returns: Json;
       };
+      /**
+       * `20261229211933` (#9340). Everyone this person blocked, between chapters or
+       * inside any: the mask for a conversation between chapters.
+       */
+      shared_blocked_user_ids: {
+        Args: { p_user_id: string };
+        Returns: string[];
+      };
+      /** `20261229211933` (#9340). The other way round: who of these blocked the sender. */
+      shared_blockers_among: {
+        Args: { p_blocked_user_id: string; p_candidates: string[] };
+        Returns: string[];
+      };
+      /**
+       * `20261229211933` (#9340). Who is in a conversation between chapters, and whose
+       * words the viewer can still see (`here` false). Null for a viewer who
+       * isn't in it. `branding` never goes out raw: `tenantView`.
+       */
+      shared_conversation_people: {
+        Args: { p_channel_id: string; p_viewer_id: string };
+        Returns: SharedConversationPeopleRead | null;
+      };
+      /**
+       * `20261229211933` (#9340). The council channels in one chapter's or council's
+       * Chat for one person, unread and last words included. Nothing for a
+       * chapter they have no seat for.
+       */
+      shared_conversations: {
+        Args: { p_chapter_id: string; p_user_id: string };
+        Returns: SharedConversationRow[];
+      };
       /** `20261216064227` (#6564), signed-in devices; service role only. */
       sign_out_member_device: {
         Args: { p_user_id: string; p_session_id: string };
@@ -3141,6 +3258,14 @@ export interface Database {
           p_president_role_id: string;
         };
         Returns: Member[];
+      };
+      /**
+       * `20261229211933` (#9340). Ends every block one person made on another, those
+       * inside chapters too. Not the suggestions board's.
+       */
+      unblock_person: {
+        Args: { p_blocker: string; p_blocked: string };
+        Returns: undefined;
       };
       /**
        * `20261130021214` (#6288) — removes a roll-call tick's row and offsets

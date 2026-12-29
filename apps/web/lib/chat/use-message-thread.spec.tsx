@@ -18,7 +18,9 @@ import { useMessageThread } from "./use-message-thread";
 
 describe("useMessageThread", () => {
   it("opens the thread with this app's client, the same one each render", () => {
-    const { rerender } = renderHook(() => useMessageThread("c1", "root", "me"));
+    const { rerender } = renderHook(() =>
+      useMessageThread("c1", "root", "me", false),
+    );
     rerender();
     const calls = shared.mock.calls as unknown as unknown[][];
     expect(calls).toHaveLength(2);
@@ -27,6 +29,7 @@ describe("useMessageThread", () => {
       "root",
       "me",
       { from: expect.any(Function) },
+      false,
     ]);
     expect(calls[1]![3]).toBe(calls[0]![3]);
   });

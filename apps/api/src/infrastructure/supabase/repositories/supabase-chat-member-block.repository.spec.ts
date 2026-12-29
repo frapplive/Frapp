@@ -207,4 +207,81 @@ describe('SupabaseChatMemberBlockRepository — tenant scope', () => {
     ).resolves.toBeUndefined();
     expect(harness.rows('chat_member_blocks')).toHaveLength(4);
   });
+
+  // A person's blocks everywhere, for the conversations between chapters. No
+  // chapter to scope by: the functions are given the person, and nobody else's
+  // list can be asked for.
+  it('reads a person blocks in every chapter through its own function', async () => {
+    const harness = createTenantHarness({
+      tables: {},
+      rpc: { shared_blocked_user_ids: { data: [USER_A] } },
+    });
+    const repo = new SupabaseChatMemberBlockRepository(harness.client);
+
+    await expect(repo.findPersonBlocked(USER_SHARED)).resolves.toEqual([
+      USER_A,
+    ]);
+    expect(harness.rpcCalls).toEqual([
+      { fn: 'shared_blocked_user_ids', args: { p_user_id: USER_SHARED } },
+    ]);
+  });
+
+  it('answers which of the readers blocked the sender, and asks nothing for none', async () => {
+    const harness = createTenantHarness({
+      tables: {},
+      rpc: { shared_blockers_among: { data: [USER_B] } },
+    });
+    const repo = new SupabaseChatMemberBlockRepository(harness.client);
+
+    await expect(repo.findPersonBlockersAmong(USER_A, [])).resolves.toEqual(
+      new Set(),
+    );
+    expect(harness.rpcCalls).toEqual([]);
+    await expect(
+      repo.findPersonBlockersAmong(USER_A, [USER_B, USER_SHARED]),
+    ).resolves.toEqual(new Set([USER_B]));
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'shared_blockers_among',
+        args: {
+          p_blocked_user_id: USER_A,
+          p_candidates: [USER_B, USER_SHARED],
+        },
+      },
+    ]);
+  });
+
+  it('keeps the first date when the same person is blocked again', async () => {
+    const upsert = jest.fn().mockResolvedValue({ error: null });
+    const repo = new SupabaseChatMemberBlockRepository({
+      from: () => ({ upsert }),
+    } as never);
+
+    await repo.blockPerson(USER_SHARED, USER_A, CHAPTER_B);
+    expect(upsert).toHaveBeenCalledWith(
+      {
+        blocker_user_id: USER_SHARED,
+        blocked_user_id: USER_A,
+        chapter_id: CHAPTER_B,
+      },
+      { onConflict: 'blocker_user_id,blocked_user_id', ignoreDuplicates: true },
+    );
+  });
+
+  it('throws rather than answering that nobody is blocked', async () => {
+    const error = { message: 'down', code: '57014' };
+    const harness = createTenantHarness({
+      tables: {},
+      rpc: {
+        shared_blocked_user_ids: { data: null, error },
+        shared_blockers_among: { data: null, error },
+      },
+    });
+    const repo = new SupabaseChatMemberBlockRepository(harness.client);
+
+    await expect(repo.findPersonBlocked(USER_A)).rejects.toThrow();
+    await expect(
+      repo.findPersonBlockersAmong(USER_A, [USER_B]),
+    ).rejects.toThrow();
+  });
 });

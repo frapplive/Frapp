@@ -31,6 +31,23 @@ export const heldLineStates: Record<
       left: "42 minutes left",
     },
   },
+  "stopped from writing to other chapters": {
+    props: {
+      hold: {
+        kind: "stop",
+        title: "You can't write to other chapters",
+        detail: "6 days left",
+        label: "You can't write to other chapters, 6 days left",
+        endsAt: 0,
+      },
+    },
+    draws: {
+      why: "held",
+      symbol: "time",
+      words: "You can't write to other chapters",
+      left: "6 days left",
+    },
+  },
   "muted here, with no end": {
     props: {
       hold: {

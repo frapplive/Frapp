@@ -1779,6 +1779,7 @@ const SPAN_DATA_KEY_ALLOWLIST = new Set([
   'move.content_ms',
   'move.seen_before',
   'move.swiped',
+  'move.reloaded',
   'move.page_requests',
   'move.api_reads',
   'notification_open.outcome',

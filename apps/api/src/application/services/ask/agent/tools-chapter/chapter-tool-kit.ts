@@ -257,17 +257,28 @@ export function matchByName<T>(
   nameOf: (item: T) => string,
   query: string,
 ): T[] {
+  return (
+    nameReadings(items, nameOf, query).find(({ length }) => length > 0) ?? []
+  );
+}
+
+/** The same three readings, strongest first, for a caller that weighs them. */
+export function nameReadings<T>(
+  items: readonly T[],
+  nameOf: (item: T) => string,
+  query: string,
+): T[][] {
   const wanted = plainName(query);
   if (!wanted) return [];
-  const named = items.map((item) => ({ item, name: plainName(nameOf(item)) }));
-  const exact = named.filter(({ name }) => name === wanted);
-  if (exact.length > 0) return exact.map(({ item }) => item);
-  const within = named.filter(({ name }) => name.includes(wanted));
-  if (within.length > 0) return within.map(({ item }) => item);
   const words = wanted.split(' ');
-  return named
-    .filter(({ name }) => words.every((word) => name.includes(word)))
-    .map(({ item }) => item);
+  const named = items.map((item) => ({ item, name: plainName(nameOf(item)) }));
+  return [
+    (name: string) => name === wanted,
+    (name: string) => name.includes(wanted),
+    (name: string) => words.every((word) => name.includes(word)),
+  ].map((fits) =>
+    named.filter(({ name }) => fits(name)).map(({ item }) => item),
+  );
 }
 
 /** A member as a name is matched to one: roster rows and profiles both fit. */

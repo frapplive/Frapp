@@ -14,9 +14,6 @@ import {
   unreadStylingMutedIds,
   sidebarUnreadCounts,
   useActiveChapterId,
-  useChannelNotificationPreferences,
-  useChannelUnreadCounts,
-  useChannels,
   useMarkNotificationRead,
   useMarkNotificationsRead,
   useNotifications,
@@ -25,8 +22,16 @@ import {
 } from "@repo/hooks";
 import { isChatFeedUp } from "@repo/hooks/chat-feed";
 import { unreadNonChatNotificationCount } from "@repo/hooks/notification-rows";
+import {
+  useAllChannels,
+  useAllLevels,
+  useAllUnread,
+} from "@repo/hooks/shared-conversations";
+import { invalidateSharedConversations } from "@repo/hooks/shared-conversations-cache";
 import type { NotificationRow } from "@repo/hooks/use-notification-list";
-import { isDirectChannel } from "@repo/validation";
+import { carriesOver } from "@repo/chat-core/carry-over";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
+import { isDirectChannel, SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import { asArray } from "@/lib/as-array";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { desktopBridge } from "@/lib/desktop/bridge";
@@ -79,7 +84,35 @@ export const DESKTOP_QUIET_ROUNDS = 4;
  */
 export const DESKTOP_ASLEEP_MS = 3 * 60_000;
 
-const UNREAD_COUNTS_HASH = hashKey(CHANNEL_UNREAD_COUNTS_KEY);
+/** The counts of the chapter's channels, and of those between chapters. */
+const UNREAD_COUNTS_HASHES = [
+  CHANNEL_UNREAD_COUNTS_KEY,
+  SHARED_CONVERSATIONS_KEY,
+].map((key) => hashKey(key));
+
+/** Whose list was read, and what of it has been handled. */
+interface HandledRows {
+  /** The member and chapter. */
+  whose: string;
+  ids: Iterable<string>;
+  since: number;
+}
+
+// A new version loads in the tray too. What was handled goes with it, so a
+// row that lands during the reload is raised by the page that comes up.
+let handled: HandledRows | null = null;
+let fromLastPage: HandledRows | null = null;
+carriesOver("desktop-notices", {
+  take: () => (handled ? { ...handled, ids: [...handled.ids] } : undefined),
+  give: (rows) => {
+    fromLastPage = rows as HandledRows;
+  },
+});
+
+/** A click on a notification is answered by the page that raised it. */
+const CLICK_LIKELY_MS = 5 * 60_000;
+let lastRaisedAt = -Infinity;
+countsAsUnsaved(() => Date.now() - lastRaisedAt < CLICK_LIKELY_MS);
 
 /**
  * Opens what a clicked notification is about by `go`, or nothing. `was` is
@@ -107,9 +140,9 @@ export type OpenNotification = (
  */
 export function useDesktopRuntime(openRow: OpenNotification): void {
   const notifications = useNotifications();
-  const unread = useChannelUnreadCounts();
-  const channels = useChannels();
-  const notificationPrefs = useChannelNotificationPreferences();
+  const unread = useAllUnread();
+  const channels = useAllChannels();
+  const notificationPrefs = useAllLevels();
   const settings = useUserSettings();
   const { mutate: updateSettings } = useUpdateUserSettings();
   const markRead = useMarkNotificationRead();
@@ -252,7 +285,7 @@ export function useDesktopRuntime(openRow: OpenNotification): void {
         queryClient,
         (queryKey) =>
           isNotificationListKey(queryKey) ||
-          hashKey(queryKey) === UNREAD_COUNTS_HASH,
+          UNREAD_COUNTS_HASHES.includes(hashKey(queryKey)),
       );
     // Whether the last round found the feeds up, so that everything since has
     // reached this app: the round that finds them back always reads.
@@ -276,6 +309,7 @@ export function useDesktopRuntime(openRow: OpenNotification): void {
         void queryClient.invalidateQueries({
           queryKey: CHANNEL_UNREAD_COUNTS_KEY,
         });
+        void invalidateSharedConversations(queryClient);
       });
     }, DESKTOP_REFRESH_MS);
     return () => clearInterval(timer);
@@ -288,10 +322,15 @@ export function useDesktopRuntime(openRow: OpenNotification): void {
   const announced = useRef<Set<string> | null>(null);
   const since = useRef(0);
   const raised = useRef(new Set<Notification>());
+  const whose = useRef("");
+  useEffect(() => {
+    whose.current = `${userId}|${chapterId}`;
+  }, [userId, chapterId]);
   useEffect(() => {
     const shown = raised.current;
     return () => {
       announced.current = null;
+      handled = null;
       for (const notification of shown) notification.close();
       shown.clear();
     };
@@ -319,9 +358,17 @@ export function useDesktopRuntime(openRow: OpenNotification): void {
     if (typeof Notification === "undefined") return;
     const rows = asArray<NoticeRow>(notifications.data);
     if (announced.current === null) {
-      announced.current = new Set(rows.map((row) => row.id));
-      since.current = newestRowTime(rows);
-      return;
+      const before =
+        fromLastPage?.whose === whose.current ? fromLastPage : null;
+      fromLastPage = null;
+      announced.current = new Set(before?.ids ?? rows.map((row) => row.id));
+      since.current = before?.since ?? newestRowTime(rows);
+      handled = {
+        whose: whose.current,
+        ids: announced.current,
+        since: since.current,
+      };
+      if (!before) return;
     }
     const notices = planDesktopNotices(rows, {
       announced: announced.current,
@@ -338,6 +385,7 @@ export function useDesktopRuntime(openRow: OpenNotification): void {
           silent: notice.silent,
         });
         raised.current.add(shown);
+        lastRaisedAt = Date.now();
         shown.onclick = () => open.current(row, notice);
         shown.onclose = () => raised.current.delete(shown);
       } catch {

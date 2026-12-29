@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { formatClockShort, formatDayWords } from "@repo/formatting";
 import { chatHintFact, chatHintGate, chatHintTodoFact } from "@repo/validation";
+import { isSharedChannel } from "./shared-conversations-cache";
 import { useFrappClient } from "./use-frapp-client";
 
 /**
@@ -58,28 +60,35 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** The clients a send already holds. */
+type SentWith = { apiClient: Client; queryClient: QueryClient };
+
 /** A sent message, as the send answered it. */
-export interface SentChatMessage {
+interface SentChatMessage {
   id: string;
   content?: string | null;
 }
 
 /**
  * Asks once whether Frapp has a hint for a message this member just sent.
- * The send paths call it with the client they already hold.
  * Only a message the shared gate passes is asked about, and any refusal
  * (AI off, no consent, a rate limit, a network error) is no hint: the member
  * sent a chat message and is owed nothing about AI.
+ *
+ * Nothing said between chapters is asked about: Frapp Intelligence never reads
+ * it (`spec/behavior/chat/between-chapters.md`).
  */
 export async function askChatHint(
-  client: Client,
+  { apiClient, queryClient }: SentWith,
+  channelId: string,
   message: SentChatMessage,
 ): Promise<void> {
+  if (isSharedChannel(queryClient, channelId)) return;
   if (asked.has(message.id)) return;
   if (!chatHintGate(message.content ?? "")) return;
   asked.add(message.id);
   try {
-    const result = await client.POST("/v1/ai/chat-hints", {
+    const result = await apiClient.POST("/v1/ai/chat-hints", {
       body: { message_id: message.id },
     });
     const data = result.data;

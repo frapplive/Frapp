@@ -505,14 +505,26 @@ export const size = {
    */
   bubble: 576,
   /**
-   * The Settings window (R12You): its list of pages beside the page, and
-   * the widest the page grows, so a row's value stays near its label on a
-   * wide window. 788 until #7573, when Paul found the page a narrow column
-   * in a half-empty window: a feature page's sections now sit two up once
-   * the page is wide enough (`feature-page.tsx`).
+   * The Settings window: the widest and tallest it grows, standing in the
+   * middle of a bigger screen, and its list of pages. The page beside the
+   * list has no width of its own: it fills what the window gives it, its
+   * groups side by side from `container.twoUp` (#9424).
    */
+  settingsWindow: 1600,
+  settingsWindowTall: 1000,
   settingsList: 296,
-  settingsPage: 1120,
+  /**
+   * Claude's page there, once it is one scene (`string-lights`): the shortest
+   * and tallest the night grows, each app's tile, the least room a tile keeps
+   * at its side, and what is said between them.
+   */
+  lightsNight: 440,
+  lightsNightTall: 760,
+  lightsTile: 100,
+  lightsSide: 210,
+  lightsTalk: 560,
+  /** What a council shares with its school, a page of its own in the middle. */
+  schoolPage: 1120,
   /**
    * A number typed in a row (`NumberField`, #7573): wide enough for five
    * digits at the label size, right-aligned, beside its unit.
@@ -911,10 +923,9 @@ export type RadiusToken = keyof typeof radius;
  */
 export const container = {
   /**
-   * A Settings feature page puts its sections two up (Rules beside Goal,
-   * Tools beside Who can) from this wide (#7573), so a wide window isn't a
-   * narrow column with half the pane empty. Two columns of about 370 hold a
-   * row's title and its value without truncating either.
+   * A page puts its parts side by side from this wide: Settings' groups, a
+   * meeting's minutes (`frapp/ui/two-columns.tsx`). Two columns of about 370
+   * hold a row's title and its value without truncating either.
    */
   twoUp: 760,
   /**
@@ -1560,6 +1571,23 @@ export const timing = {
   /** The web: how long Frapp may take to open before its frame says so. */
   startSlow: 10_000,
   /**
+   * The web: how long the app is hidden, or on screen with nobody touching
+   * it, before its member counts as away and it may load a new version.
+   */
+  awayHidden: 60_000,
+  awayStill: 600_000,
+  /** The web: the least time between two looks for a new version. */
+  newVersionLook: 900_000,
+  /**
+   * The web: how often it asks whether its member is away. A hidden page's
+   * timers run about once a minute, so no oftener.
+   */
+  awayTick: 60_000,
+  /** The web: how long what a page notes as it goes tells of the next load. */
+  reloadNoteLasts: 60_000,
+  /** The web: how far a page's own start may read after the last one went. */
+  pageHandover: 1_000,
+  /**
    * The phone: how long a photo pick still holds its place in the message
    * box, and Send with it, once its screen has gone (#8182).
    */
@@ -1587,6 +1615,11 @@ export const timing = {
    * tap: the second half of a double tap was meant for the step before it.
    */
   stepTakesTaps: 350,
+  /**
+   * Connecting an app: how long the browser gets to leave for it before the
+   * page takes it that this tab stays.
+   */
+  tabStays: 4000,
   /** Signed in: the longest the door waits to hear whether there is an app to open. */
   chapterKnown: 2000,
   /**

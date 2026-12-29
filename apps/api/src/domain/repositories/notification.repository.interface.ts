@@ -13,6 +13,12 @@ export const NOTIFICATION_PREFERENCE_REPOSITORY =
   'NOTIFICATION_PREFERENCE_REPOSITORY';
 export const USER_SETTINGS_REPOSITORY = 'USER_SETTINGS_REPOSITORY';
 
+/** Which rows about conversations between chapters a list may hold. */
+export interface BetweenNoticeFilter {
+  places: readonly { channelId: string; since: string | null }[];
+  withholdFrom: readonly string[];
+}
+
 export interface INotificationRepository {
   /**
    * Null when the database drops the row: a chat row whose message was
@@ -33,6 +39,11 @@ export interface INotificationRepository {
    * itself so `limit` still counts rows the member is served. Rows of any other
    * kind are untouched.
    *
+   * `between`, when given, leaves out every chat row about a conversation
+   * between chapters (`data.between`) but those from one of `places` since that
+   * place began, and those from anyone in `withholdFrom`. It fills a page that
+   * the caller's own filter left short, and doesn't stand in for that filter.
+   *
    * `limit` is required: a member's history only grows, and an unbounded read
    * would be cut silently at PostgREST's 1,000-row cap (#4410). The
    * repository clamps it to `clampListLimit`'s bounds.
@@ -40,7 +51,11 @@ export interface INotificationRepository {
   findByUser(
     userId: string,
     chapterId: string,
-    options: { limit: number; withholdChatFrom?: readonly string[] },
+    options: {
+      limit: number;
+      withholdChatFrom?: readonly string[];
+      between?: BetweenNoticeFilter;
+    },
   ): Promise<Notification[]>;
   findById(id: string, chapterId: string): Promise<Notification | null>;
   /**
@@ -158,6 +173,8 @@ export interface IPushTokenRepository {
      * pushes stores `false`, so a wrong `true` can't outlive the build.
      */
     drawsChatPushes?: boolean,
+    /** Always written, for the same reason. */
+    opensSharedChats?: boolean,
   ): Promise<PushToken | null>;
   delete(id: string, userId: string): Promise<void>;
   deleteByToken(token: string): Promise<void>;

@@ -64,6 +64,10 @@ vi.mock("./new-pane", () => ({
 }));
 vi.mock("../ui/window", () => ({ Window: pass }));
 vi.mock("./keep-frame", () => ({ KeepFrame: () => null }));
+vi.mock("../new-version/new-version", () => ({
+  NewVersionWhileAway: () => null,
+  useReloadNotes: vi.fn(),
+}));
 vi.mock("./bell", () => ({ Bell: () => null }));
 vi.mock("./find-dialog", () => ({
   FindDialog: ({

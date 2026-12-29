@@ -2,6 +2,8 @@ import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { chapterMarkStates } from "@repo/ui/states/chapter-mark";
 import { MarkRow } from "@repo/ui/phone/mark-row";
 import { markRowStates } from "@repo/ui/states/mark-row";
+import { ChapterTag } from "@repo/ui/phone/chapter-tag";
+import { chapterTagStates } from "@repo/ui/states/chapter-tag";
 import { ChapterTile, ChapterTiles } from "@repo/ui/phone/chapter-tile";
 import { chapterTileStates } from "@repo/ui/states/chapter-tile";
 import { SeasonCard } from "@repo/ui/phone/season-card";
@@ -33,7 +35,7 @@ import { CompareTable } from "@repo/ui/phone/compare-table";
 import { compareTableStates } from "@repo/ui/states/compare-table";
 import { StyleSheet, View } from "react-native";
 import { AtInset } from "@repo/ui/phone/edge";
-import { Note, Section, Stack } from "./gallery-kit";
+import { Line, Note, Section, Stack } from "./gallery-kit";
 
 /** Small marks: whose something is, and how it stands. */
 export function Marks() {
@@ -52,6 +54,15 @@ export function Marks() {
             <View key={state} style={styles.mark}>
               <MarkRow {...row} />
               <Note>{`chapters’ marks in a row: ${state}`}</Note>
+            </View>
+          ))}
+
+          {Object.entries(chapterTagStates).map(([state, { props }]) => (
+            <View key={state} style={styles.mark}>
+              <Line>
+                <ChapterTag {...props} />
+              </Line>
+              <Note>{`whose chapter someone speaks for: ${state}`}</Note>
             </View>
           ))}
 

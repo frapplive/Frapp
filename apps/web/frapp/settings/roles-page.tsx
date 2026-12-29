@@ -70,6 +70,8 @@ import { ROLES_PATH, rolesViewAddress } from "./roles-address";
 import { RoleView } from "./roles-role";
 import { TierView } from "./roles-tier";
 import { isSettingsList } from "./use-one-column";
+import { TwoColumns } from "../ui/two-columns";
+import { SkeletonSection } from "./skeleton-section";
 
 /** Where the page is: its list, or a view opened inside the window. */
 type Place =
@@ -123,9 +125,9 @@ function usePlaces() {
  * R15Settings "Roles and permissions"): a group per tier, headed by its name
  * and what it can do ("23 permissions", which opens the tier), then its roles
  * with how many hold each (the holder's name when one does) and a line to
- * type one more, a long tier folding under "4 more"; then a line for a tier;
- * then the roles outside the
- * tiers and Non-chapter business; then Groups and Transfer presidency.
+ * type one more, a long tier folding under "4 more"; then a line for a tier.
+ * Beside them, the roles outside the tiers and Non-chapter business, then
+ * Groups and Transfer presidency.
  * While the presidency is vacant, the page opens on who can claim it
  * (`PresidencyStatus`); the claim itself is the shell's bar.
  * Zoho's grouped permission switches and Teachable's role counts are the
@@ -192,20 +194,25 @@ export function RolesPage({
 function OverviewSkeleton() {
   return (
     <Skeleton label={ROLES_PAGE_WORDS.title}>
-      <div className="fr:flex fr:flex-col fr:gap-5">
-        {[4, 3].map((rows, index) => (
-          <Group key={index}>
-            {Array.from({ length: rows }, (_, row) => (
-              <SkeletonRow key={row} lead="none" size="compact" />
-            ))}
-          </Group>
-        ))}
-      </div>
+      <TwoColumns
+        first={
+          <>
+            <SkeletonSection rows={4} />
+            <SkeletonSection rows={3} />
+          </>
+        }
+        side={
+          <>
+            <SkeletonSection rows={3} />
+            <SkeletonSection />
+          </>
+        }
+      />
     </Skeleton>
   );
 }
 
-/** The page itself: the tiers, then the rest of the chapter's roles, then the two rows. */
+/** The page itself: the tiers, and beside them the rest of the chapter's roles over the two rows. */
 function Overview({
   data,
   open,
@@ -255,105 +262,114 @@ function Overview({
   );
 
   return (
-    <div {...settingMark("roles")} className="fr:flex fr:flex-col fr:gap-5">
+    <div {...settingMark("roles")} className="fr:flex fr:flex-col fr:gap-6">
       <PresidencyStatus />
-      {list.tiers.map(({ tier, fold, fewer, adds, permissions }) => (
-        <section key={tier.id} className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader
-            title={tier.name}
-            action={
-              <LinkButton
-                label={permissions}
-                opens
-                track="roles-page: open tier"
-                onClick={() => open({ view: "tier", item: tier.id })}
-              />
-            }
-          />
-          <Group>
-            {fold.shown.map(roleRow)}
-            {fold.hidden > 0 ? (
+      <TwoColumns
+        first={
+          <>
+            {list.tiers.map(({ tier, fold, fewer, adds, permissions }) => (
+              <section key={tier.id} className="fr:flex fr:flex-col fr:gap-1">
+                <SectionHeader
+                  title={tier.name}
+                  action={
+                    <LinkButton
+                      label={permissions}
+                      opens
+                      track="roles-page: open tier"
+                      onClick={() => open({ view: "tier", item: tier.id })}
+                    />
+                  }
+                />
+                <Group>
+                  {fold.shown.map(roleRow)}
+                  {fold.hidden > 0 ? (
+                    <Row
+                      size="base"
+                      title={ROLES_PAGE_WORDS.more(fold.hidden)}
+                      onOpen={() => list.toggleFold(tier.id)}
+                    />
+                  ) : fewer ? (
+                    <Row
+                      size="base"
+                      title={ROLES_PAGE_WORDS.fewer}
+                      onOpen={() => list.toggleFold(tier.id)}
+                    />
+                  ) : null}
+                  {adds ? (
+                    addRole(tier.name, tier.id)
+                  ) : fold.shown.length === 0 ? (
+                    <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
+                  ) : null}
+                </Group>
+              </section>
+            ))}
+
+            {list.addsTier ? (
+              <Group>
+                <AddLine
+                  label={ROLES_PAGE_WORDS.addTier(words.singular)}
+                  placeholder={words.Singular}
+                  maxLength={ROLE_TIER_NAME_MAX_LENGTH}
+                  disabled={isOffline}
+                  onAdd={list.addTier}
+                />
+              </Group>
+            ) : null}
+          </>
+        }
+        side={
+          <>
+            {list.showsOutside ? (
+              <section className="fr:flex fr:flex-col fr:gap-1">
+                <SectionHeader title={outsideTiersHeading(words.plural)} />
+                <Group>
+                  {list.outside.map(roleRow)}
+                  {list.addsOutside ? (
+                    addRole(outsideTiersHeading(words.plural), null)
+                  ) : list.outside.length === 0 ? (
+                    <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
+                  ) : null}
+                </Group>
+              </section>
+            ) : null}
+
+            {list.showsPickable ? (
+              <section className="fr:flex fr:flex-col fr:gap-1">
+                <SectionHeader
+                  title={ROLES_PAGE_WORDS.nonChapterBusiness}
+                  action={<AboutMark word={SELF_ASSIGNABLE_SECTION_CAPTION} />}
+                />
+                <Group>
+                  {list.pickable.map(roleRow)}
+                  {list.addsOutside ? (
+                    addRole(ROLES_PAGE_WORDS.nonChapterBusiness, null, true)
+                  ) : list.pickable.length === 0 ? (
+                    <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
+                  ) : null}
+                </Group>
+              </section>
+            ) : null}
+
+            <Group>
               <Row
-                size="base"
-                title={ROLES_PAGE_WORDS.more(fold.hidden)}
-                onOpen={() => list.toggleFold(tier.id)}
+                size="compact"
+                title={ROLES_PAGE_WORDS.groups}
+                onOpen={() => open({ view: "groups" })}
+                value={groups.data ? String(groupsCount(groups.data)) : null}
               />
-            ) : fewer ? (
-              <Row
-                size="base"
-                title={ROLES_PAGE_WORDS.fewer}
-                onOpen={() => list.toggleFold(tier.id)}
-              />
-            ) : null}
-            {adds ? (
-              addRole(tier.name, tier.id)
-            ) : fold.shown.length === 0 ? (
-              <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
-            ) : null}
-          </Group>
-        </section>
-      ))}
-
-      {list.addsTier ? (
-        <Group>
-          <AddLine
-            label={ROLES_PAGE_WORDS.addTier(words.singular)}
-            placeholder={words.Singular}
-            maxLength={ROLE_TIER_NAME_MAX_LENGTH}
-            disabled={isOffline}
-            onAdd={list.addTier}
-          />
-        </Group>
-      ) : null}
-
-      {list.showsOutside ? (
-        <section className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader title={outsideTiersHeading(words.plural)} />
-          <Group>
-            {list.outside.map(roleRow)}
-            {list.addsOutside ? (
-              addRole(outsideTiersHeading(words.plural), null)
-            ) : list.outside.length === 0 ? (
-              <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
-            ) : null}
-          </Group>
-        </section>
-      ) : null}
-
-      {list.showsPickable ? (
-        <section className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader
-            title={ROLES_PAGE_WORDS.nonChapterBusiness}
-            action={<AboutMark word={SELF_ASSIGNABLE_SECTION_CAPTION} />}
-          />
-          <Group>
-            {list.pickable.map(roleRow)}
-            {list.addsOutside ? (
-              addRole(ROLES_PAGE_WORDS.nonChapterBusiness, null, true)
-            ) : list.pickable.length === 0 ? (
-              <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
-            ) : null}
-          </Group>
-        </section>
-      ) : null}
-
-      <Group>
-        <Row
-          size="compact"
-          title={ROLES_PAGE_WORDS.groups}
-          onOpen={() => open({ view: "groups" })}
-          value={groups.data ? String(groupsCount(groups.data)) : null}
-        />
-        {reach.wildcard ? (
-          <Row
-            size="compact"
-            setting="transfer-presidency"
-            title={ROLES_PAGE_WORDS.transferPresidency}
-            onOpen={() => open({ view: "transfer" })}
-            trailing={<RowArrow />}
-          />
-        ) : null}
-      </Group>
+              {reach.wildcard ? (
+                <Row
+                  size="compact"
+                  setting="transfer-presidency"
+                  title={ROLES_PAGE_WORDS.transferPresidency}
+                  onOpen={() => open({ view: "transfer" })}
+                  trailing={<RowArrow />}
+                />
+              ) : null}
+            </Group>
+          </>
+        }
+      />
 
       <ConfirmDelete
         open={rowMenus.deleting !== null}
@@ -415,8 +431,33 @@ function GroupsView({
     isOffline,
     failed,
   });
+  // Class years, then majors: the only kinds the list has.
+  const sections = lists.map((list) => (
+    <section key={list.kind} className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={list.heading} count={list.groups.length} />
+      <Group>
+        {list.groups.map((group) => (
+          <Row
+            key={group.id}
+            title={group.name}
+            meta={memberCountLabel(group.member_ids.length)}
+            trailing={
+              <Switch
+                track="roles-page: switch label"
+                label={CLASS_MENTION_COPY.switchLabel(group.name)}
+                checked={group.mentionable}
+                disabled={disabled}
+                locked={!canManage}
+                onCheckedChange={(on) => setMentionable(group.id, on)}
+              />
+            }
+          />
+        ))}
+      </Group>
+    </section>
+  ));
   return (
-    <div className="fr:flex fr:flex-col fr:gap-5">
+    <div className="fr:flex fr:flex-col fr:gap-6">
       <ViewHead
         backTo={ROLES_PAGE_WORDS.title}
         onBack={onBack}
@@ -424,10 +465,10 @@ function GroupsView({
       />
       {groups.isPending ? (
         <Skeleton label={ROLES_PAGE_WORDS.groups}>
-          <Group>
-            <SkeletonRow lead="none" />
-            <SkeletonRow lead="none" />
-          </Group>
+          <TwoColumns
+            first={<SkeletonSection row={{}} />}
+            side={<SkeletonSection row={{}} />}
+          />
         </Skeleton>
       ) : !groups.data ? (
         <ErrorCard
@@ -441,30 +482,7 @@ function GroupsView({
         </Group>
       ) : (
         <>
-          {lists.map((list) => (
-            <section key={list.kind} className="fr:flex fr:flex-col fr:gap-1">
-              <SectionHeader title={list.heading} count={list.groups.length} />
-              <Group>
-                {list.groups.map((group) => (
-                  <Row
-                    key={group.id}
-                    title={group.name}
-                    meta={memberCountLabel(group.member_ids.length)}
-                    trailing={
-                      <Switch
-                        track="roles-page: switch label"
-                        label={CLASS_MENTION_COPY.switchLabel(group.name)}
-                        checked={group.mentionable}
-                        disabled={disabled}
-                        locked={!canManage}
-                        onCheckedChange={(on) => setMentionable(group.id, on)}
-                      />
-                    }
-                  />
-                ))}
-              </Group>
-            </section>
-          ))}
+          <TwoColumns first={sections[0]} side={sections[1]} />
           <Footnote>{CLASS_MENTION_COPY.footnote}</Footnote>
         </>
       )}

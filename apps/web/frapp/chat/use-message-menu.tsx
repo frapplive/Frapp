@@ -65,6 +65,7 @@ export function useMessageMenu({
   canReply,
   canManage,
   isAuditLog,
+  between,
   takesAnswers,
   list,
   extrasFor,
@@ -88,9 +89,11 @@ export function useMessageMenu({
   canPost: boolean;
   /** They may reply here: to a message, or in the thread. */
   canReply: boolean;
-  /** `channels:manage`. */
+  /** `channels:manage`, or `can_remove` between chapters. */
   canManage: boolean;
   isAuditLog: boolean;
+  /** People from more than one chapter are in it. */
+  between: boolean;
   /** Its cards take answers, so its poster or a manager may close one. */
   takesAnswers: boolean;
   /** `null` in a thread. */
@@ -143,6 +146,7 @@ export function useMessageMenu({
           blockState,
           threads: list?.threads ?? false,
           forwardIn: "rare",
+          between,
         },
       );
       if (!actions.canOpen) return [];
@@ -223,6 +227,7 @@ export function useMessageMenu({
       canReply,
       canManage,
       isAuditLog,
+      between,
       takesAnswers,
       list,
       extrasFor,

@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ChatBlockService } from '../../application/services/chat-block.service';
+import { PersonBlockService } from '../../application/services/person-block.service';
 import { SupabaseChatMemberBlockRepository } from '../../infrastructure/supabase/repositories/supabase-chat-member-block.repository';
+import { BlockController } from '../../interface/controllers/block.controller';
 import { CHAT_MEMBER_BLOCK_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChapterModule } from '../chapter/chapter.module';
+import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 
 /**
  * Hosts the shared {@link ChatBlockService} (#2257), for the reason
@@ -24,12 +28,17 @@ import { ChapterModule } from '../chapter/chapter.module';
  *
  * Imports `ChapterModule` for `MEMBER_REPOSITORY`, which the block write uses to
  * check the target is a member of this chapter — the check that stops a stray
- * UUID becoming a foreign-key 500.
+ * UUID becoming a foreign-key 500. `ChannelAccessModule` and
+ * `ProfilePhotoModule` → who is in a conversation between chapters, where
+ * someone from another one can be blocked, and their photo in the list.
  */
 @Module({
-  imports: [ChapterModule],
+  imports: [ChannelAccessModule, ChapterModule, ProfilePhotoModule],
+  // Here rather than in `ChatModule`: it isn't a chapter's own chat.
+  controllers: [BlockController],
   providers: [
     ChatBlockService,
+    PersonBlockService,
     {
       provide: CHAT_MEMBER_BLOCK_REPOSITORY,
       useClass: SupabaseChatMemberBlockRepository,

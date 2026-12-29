@@ -9,6 +9,12 @@ vi.mock("@/lib/supabase/client", () => ({
   }),
 }));
 
+const signingOutHere = vi.hoisted(() => vi.fn(() => false));
+vi.mock("./session", () => ({
+  signingOutHere,
+  signOutCurrentSession: vi.fn(),
+}));
+
 const user = { id: "u1" };
 
 describe("isSessionOver", () => {
@@ -78,6 +84,7 @@ describe("leaveWhenSignedOutElsewhere", () => {
       ["/members", 1],
       ["/sign-in", 0],
       ["/join", 0],
+      ["/connect", 0],
       ["/check-in", 0],
       ["/f/sigma-spring", 0],
       ["/no-such-page", 1],
@@ -89,6 +96,17 @@ describe("leaveWhenSignedOutElsewhere", () => {
       leaveWhenSignedOutElsewhere();
       expect(assign).toHaveBeenCalledTimes(expected);
     }
+    vi.unstubAllGlobals();
+  });
+
+  // Leaving at once would cut off the request that ends the session in Auth.
+  it("leaves a tab that is signing itself out to finish", async () => {
+    const { leaveWhenSignedOutElsewhere } = await import("./rejected-session");
+    const assign = vi.fn();
+    vi.stubGlobal("location", { pathname: "/members", assign });
+    signingOutHere.mockReturnValueOnce(true);
+    leaveWhenSignedOutElsewhere();
+    expect(assign).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });
@@ -128,7 +146,13 @@ describe("signInFirst", () => {
   });
 
   it("leaves an invite, sign-in and the public pages open", async () => {
-    for (const path of ["/join?token=abc", "/sign-in", "/withdraw", "/bid"]) {
+    for (const path of [
+      "/join?token=abc",
+      "/connect?authorization_id=r",
+      "/sign-in",
+      "/withdraw",
+      "/bid",
+    ]) {
       await arrive(path, none);
       expect(replace, path).not.toHaveBeenCalled();
     }

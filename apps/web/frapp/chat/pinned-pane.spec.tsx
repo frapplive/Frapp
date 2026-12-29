@@ -45,6 +45,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useChapterRoster: () => ({ data: undefined }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => `Person ${id}`,
     // One member goes by a nickname in chat (#8231).

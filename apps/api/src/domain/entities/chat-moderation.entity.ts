@@ -8,6 +8,7 @@
  * per-viewer safety control, and the two share nothing with a channel or a
  * message row but a foreign key.
  */
+import type { ReportReader } from '@repo/validation';
 
 /**
  * The reasons a member can pick from when filing a report.
@@ -74,6 +75,7 @@ export type ChatReportResolutionStatus =
  */
 export interface ChatMessageReport {
   id: string;
+  /** The queue it is in: the chapter whose officers read it, or `FRAPP_QUEUE`. */
   chapter_id: string;
   /** Null once the reported message was hard-deleted; the snapshot survives. */
   message_id: string | null;
@@ -139,6 +141,25 @@ export interface ChatMessageReport {
 }
 
 /**
+ * A row of `chat_message_reports`: a chapter's report, or one from a
+ * conversation between chapters, which only Frapp's team reads (#9340).
+ */
+export interface ChatMessageReportRow extends Omit<
+  ChatMessageReport,
+  'chapter_id'
+> {
+  /** Null is a report to Frapp. */
+  chapter_id: string | null;
+  /** Who the reporter spoke for. Only on a report to Frapp. */
+  reporter_chapter_id: string | null;
+  /** Who the reported message spoke for. Only on a report to Frapp. */
+  reported_chapter_id: string | null;
+  /** When its email to the team goes next. Null owes none. */
+  mail_due_at: string | null;
+  mail_attempts: number;
+}
+
+/**
  * One attachment a report holds as evidence: where the object is stored, and
  * what the member saw of it. `content_type` and `byte_size` are nullable
  * because they are on `chat_message_attachments` (a row the legacy backfill
@@ -189,6 +210,8 @@ export type ChatMessageReportView = Omit<
   ChatMessageReport,
   'reporter_user_id' | 'reported_attachments' | 'evidence_released_at'
 > & {
+  /** Who reads it: the chapter's officers, or Frapp's team. */
+  to: ReportReader;
   /**
    * The held attachments without their storage location
    * ({@link ReportedAttachmentSummary}). `evidence_released_at` is left out
@@ -216,6 +239,42 @@ export interface ChatMemberBlock {
   chapter_id: string;
   blocker_user_id: string;
   blocked_user_id: string;
+  created_at: string;
+}
+
+/**
+ * A block on a person in every conversation between chapters (#9340). A block
+ * made inside a chapter counts there too, so readers ask
+ * `shared_blocked_user_ids` and never this table alone.
+ */
+export interface UserBlock {
+  blocker_user_id: string;
+  blocked_user_id: string;
+  /** Who the blocked person spoke for then. Null once that chapter is deleted. */
+  chapter_id: string | null;
+  created_at: string;
+}
+
+/** Someone a person blocked, by their newest block (`my_blocks`). */
+export interface BlockedPerson {
+  user_id: string;
+  name: string;
+  avatar_url: string | null;
+  /** The chapter that block names. Null once it is deleted. */
+  chapter_name: string | null;
+  created_at: string;
+}
+
+/**
+ * Frapp's team stopped this person from writing to other chapters (#9340).
+ * Stopping again overwrites the row, and lifting deletes it.
+ */
+export interface ChatSharedStop {
+  user_id: string;
+  /** Null until the team lifts it. A past time is no stop. */
+  until: string | null;
+  stopped_by: string | null;
+  report_id: string | null;
   created_at: string;
 }
 

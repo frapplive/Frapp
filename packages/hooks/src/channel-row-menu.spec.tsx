@@ -16,8 +16,10 @@ const state = vi.hoisted(() => ({
   makingAlbum: false,
 }));
 vi.mock("./use-chat", () => ({
-  useChannelNotificationPreferences: () => ({ data: state.levels }),
   useMarkChannelRead: () => ({ mutate: vi.fn() }),
+}));
+vi.mock("./shared-conversations", () => ({
+  useAllLevels: () => ({ data: state.levels }),
 }));
 vi.mock("./use-chat-sidebar", () => ({
   useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),

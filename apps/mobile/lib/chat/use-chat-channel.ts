@@ -62,6 +62,7 @@ import {
   type MentionPick,
   type MentionRolePick,
 } from "@repo/validation";
+import { announceTyping } from "@repo/hooks/announce-typing";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import {
@@ -166,6 +167,7 @@ import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 
 import { getSupabaseClient } from "@/lib/supabase";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
+import { isSharedChannel } from "@repo/hooks/shared-conversations-cache";
 import { useKeptChannel } from "@repo/hooks/use-kept-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
@@ -588,8 +590,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   // channel's older-page status — per channel, because this screen stays
   // mounted across channel switches. Web's hook reads through the same one.
   const fetchPage = useMemo(
-    () => createHistoryPageFetcher(apiClient, supabase),
-    [apiClient, supabase],
+    () =>
+      createHistoryPageFetcher(
+        apiClient,
+        supabase,
+        (id) => !isSharedChannel(queryClient, id),
+      ),
+    [apiClient, supabase, queryClient],
   );
   const pager = useMemo(
     () => createHistoryPager(queryClient, fetchPage),
@@ -1122,7 +1129,9 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           onQueued: options.onQueued,
         });
         // A send confirmed live may have a hint for its sender (#6299).
-        if (result.sent) void askChatHint(apiClient, result.sent);
+        if (result.sent) {
+          void askChatHint({ apiClient, queryClient }, channelId, result.sent);
+        }
         return true;
       }
       // Snapshotted before the await, and cleared by identity afterwards: a
@@ -1213,7 +1222,9 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
               : undefined,
         });
         // A send confirmed live may have a hint for its sender (#6299).
-        if (result.sent) void askChatHint(apiClient, result.sent);
+        if (result.sent) {
+          void askChatHint({ apiClient, queryClient }, channelId, result.sent);
+        }
         // Only when the composer is still empty. A member who started the
         // next message while this POST was out has text on screen and a
         // debounced save writing it; clearing here would delete that save, so
@@ -1269,6 +1280,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [
       alreadySent,
       apiClient,
+      queryClient,
       putBackPhotos,
       photos,
       cancelDraftTimer,
@@ -1548,8 +1560,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   const emitTyping = useCallback(() => {
     if (!channelId || !viewerId) return;
-    chatRealtime.emitTyping(channelId, viewerId);
-  }, [channelId, viewerId]);
+    announceTyping(queryClient, channelId, viewerId);
+  }, [queryClient, channelId, viewerId]);
 
   /** The port has no get-by-id, so the row is found through its channel list. */
   const findOutboxRow = useCallback(

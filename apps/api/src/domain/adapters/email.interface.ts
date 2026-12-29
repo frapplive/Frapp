@@ -6,6 +6,7 @@ import type {
 } from '@repo/validation';
 import type { BillingReminder } from '../utils/billing-reminders';
 import type { CouncilReviewFacts } from '../entities/council-review.entity';
+import type { ChatReportReason } from '../entities/chat-moderation.entity';
 import type { ClaimedSuggestionMail } from '../entities/suggestion.entity';
 
 export const EMAIL_PROVIDER = 'EMAIL_PROVIDER';
@@ -152,6 +153,13 @@ export interface SendSuggestionEmailParams {
   url: string;
 }
 
+/** A message reported between chapters, to the team. Never what it said. */
+export interface SendSharedReportEmailParams {
+  reason: ChatReportReason;
+  /** The team's page of reports. */
+  url: string;
+}
+
 /** What an officer said was missing on the cancel screen (#8877), to the team. */
 export interface SendPlanCanceledEmailParams {
   chapterName: string | null;
@@ -240,6 +248,8 @@ export interface IEmailProvider {
   ): Promise<boolean>;
   /** The suggestions board's email to the Frapp team (#8869). Same contract. */
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean>;
+  /** To Frapp's team: a report between chapters. Same contract. */
+  sendSharedReportEmail(params: SendSharedReportEmailParams): Promise<boolean>;
   /** A council shares with a school address (#8827). Same contract. */
   sendCouncilSchoolShareEmail(
     params: SendCouncilSchoolShareEmailParams,

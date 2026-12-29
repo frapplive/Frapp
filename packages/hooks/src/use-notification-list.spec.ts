@@ -207,4 +207,22 @@ describe("useNotificationList", () => {
     state.readMany.isPending = true;
     expect(open().current.readAllOff).toBe(true);
   });
+
+  it("names someone from another chapter, whom the roster doesn't hold", () => {
+    state.rows = [
+      row("a", {
+        title: "Theo Grant, Kappa Tau, in #presidents, Greek Council",
+        data: { ...chat("theo"), between: true, senderName: "Theo Grant" },
+      }),
+    ];
+
+    expect(open().current.today[0]).toMatchObject({
+      person: { name: "Theo Grant" },
+      around: {
+        before: "",
+        name: "Theo Grant",
+        after: ", Kappa Tau, in #presidents, Greek Council",
+      },
+    });
+  });
 });

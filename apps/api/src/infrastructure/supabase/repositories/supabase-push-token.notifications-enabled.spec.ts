@@ -47,6 +47,7 @@ describe('SupabasePushTokenRepository notifications answer', () => {
       last_registered_at: '2026-11-19T00:00:00.000Z',
       notifications_enabled: false,
       draws_chat_pushes: false,
+      opens_shared_chats: false,
     });
     expect(writes[1].row).not.toHaveProperty('notifications_enabled');
   });

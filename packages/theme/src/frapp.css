@@ -247,8 +247,15 @@
   --spacing-ask-fact-label: 96px;
   --spacing-pane-narrow: 576px;
   --spacing-bubble: 576px;
+  --spacing-settings-window: 1600px;
+  --spacing-settings-window-tall: 1000px;
   --spacing-settings-list: 296px;
-  --spacing-settings-page: 1120px;
+  --spacing-lights-night: 440px;
+  --spacing-lights-night-tall: 760px;
+  --spacing-lights-tile: 100px;
+  --spacing-lights-side: 210px;
+  --spacing-lights-talk: 560px;
+  --spacing-school-page: 1120px;
   --spacing-number-field: 72px;
   --spacing-progress-bar: 96px;
   --spacing-progress-figure: 116px;

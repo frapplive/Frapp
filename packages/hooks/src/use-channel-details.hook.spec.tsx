@@ -43,7 +43,6 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("./use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-chat")>()),
-  useChannelNotificationPreferences: () => ({ data: [] }),
   useSetChannelNotificationLevel: () => ({ mutate: state.setLevel }),
   useSetChannelMute: () => ({ mutate: vi.fn() }),
   useChannelAccessOptions: (enabled: boolean) => {
@@ -57,6 +56,10 @@ vi.mock("./use-chat", async (importOriginal) => ({
     mutate: state.setLock,
     isPending: state.lockPending,
   }),
+}));
+vi.mock("./shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./shared-conversations")>()),
+  useAllLevels: () => ({ data: [] }),
 }));
 vi.mock("./use-chat-sidebar", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-chat-sidebar")>()),

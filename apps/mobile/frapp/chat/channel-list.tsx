@@ -14,6 +14,7 @@ import {
   filtersWait,
   channelsWithUnreadThreads,
   channelListFilterMenu,
+  councilSections,
   countsLookUnread,
   groupChannelsByCategory,
   previewNames,
@@ -23,15 +24,17 @@ import {
   sidebarUnreadCounts,
   unreadAnnouncement,
   unreadStylingMutedIds,
+  useAllLatest,
+  useAllLevels,
+  useAllUnread,
   useCategories,
-  useChannelLatestMessages,
-  useChannelNotificationPreferences,
-  useChannelUnreadCounts,
   useChannels,
   useChapterChatBackgroundWhile,
+  useIsCouncil,
   useMemberDisplayNames,
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
+  useSharedConversations,
   useSidebarPreferences,
   usePermissionList,
   useViewerUserId,
@@ -53,6 +56,7 @@ import {
   CHANNEL_LIST_WORDS,
   canCreateChannel,
   isAnnouncementChannel,
+  isBetweenChapters,
   isDirectChannel,
   showAllLabel,
 } from "@repo/validation";
@@ -76,7 +80,7 @@ import {
 } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast } from "@repo/ui/phone/toast";
-import { channelPinnedPath } from "../shell/places";
+import { channelPinnedPath, membersPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { ThreadRows } from "./thread-rows";
@@ -121,7 +125,8 @@ function markOf(channel: ListedChannel): SymbolName {
   const { name, type, is_read_only = false } = channel;
   if (isAnnouncementChannel({ name, type, is_read_only }))
     return "announcement";
-  return channel.type === "PUBLIC" ? "channel" : "lock";
+  if (type === "COUNCIL_ANNOUNCEMENTS") return "announcement";
+  return type === "PUBLIC" || isBetweenChapters(channel) ? "channel" : "lock";
 }
 
 /**
@@ -186,6 +191,8 @@ export function useChannelList({
   aboveComing?: ReactNode;
 }): { word: ReactNode; list: ReactNode } {
   const channelsQuery = useChannels();
+  const { data: shared } = useSharedConversations();
+  const isCouncil = useIsCouncil();
   const categoriesQuery = useCategories();
   // The kept headings while the live ones are out (#8691), so the sections
   // stand in place from the first draw.
@@ -206,7 +213,7 @@ export function useChannelList({
   // Built once per answer, never per draw: everything below is memoized on
   // them, and a new Map or Set each draw re-arranged the list and named new
   // unread targets every time it drew (the 2026-12-15 loop, below).
-  const unreadCounts = useChannelUnreadCounts();
+  const unreadCounts = useAllUnread();
   const unread = useMemo(
     () =>
       sidebarUnreadCounts({
@@ -215,7 +222,7 @@ export function useChannelList({
       }),
     [unreadCounts.data, unreadCounts.isError],
   );
-  const levels = useChannelNotificationPreferences();
+  const levels = useAllLevels();
   // The same reads web's list makes (#6471): Hide muted reads `muted`,
   // unread styling, Unread only and folds read `quiets`.
   const muted = useMemo(
@@ -227,7 +234,7 @@ export function useChannelList({
     const stylingMuted = unreadStylingMutedIds(levels.data);
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
-  const latest = useChannelLatestMessages();
+  const latest = useAllLatest();
   const lastById = useMemo(
     () =>
       new Map(
@@ -260,6 +267,7 @@ export function useChannelList({
     onArrange,
     // The same rows as the header's More and web's right click (#7899 row 1).
     pinnedMessages: (channel) => nav(channelPinnedPath(channel.id)),
+    people: (channel) => nav(membersPath(channel.id)),
     categories: categoryRows,
     isUnread: (channelId) => {
       const counts = unread?.get(channelId);
@@ -281,15 +289,22 @@ export function useChannelList({
   // Every section before the pins and filters arrange it: Unfold all reads
   // it, so a section a filter hides doesn't stay folded out of sight.
   const inputSections = useMemo(
-    () =>
-      sidebarSections(
+    () => [
+      ...sidebarSections(
         groupChannelsByCategory(
           listed,
           (sectionHeads ?? []) as readonly { id: string; name: string }[],
         ),
         { channels: CHANNEL_LIST_WORDS.channels, direct: "" },
       ).filter((section) => section.key !== "direct"),
-    [listed, sectionHeads],
+      // Last, so nothing above moves when their read lands.
+      ...councilSections(shared, isCouncil),
+    ],
+    [listed, sectionHeads, shared, isCouncil],
+  );
+  const count = inputSections.reduce(
+    (sum, { channels }) => sum + channels.length,
+    0,
   );
 
   // A channel's active threads sit under it (#5277). Their replies never
@@ -439,7 +454,7 @@ export function useChannelList({
     return { word, list: body };
   }
 
-  if (listed.length === 0) {
+  if (count === 0) {
     return {
       word,
       list: (
@@ -574,7 +589,7 @@ export function useChannelList({
           {unreadOnly ? (
             <View style={styles.all}>
               <LinkButton
-                label={showAllLabel(listed.length)}
+                label={showAllLabel(count)}
                 track="Show all channels"
                 onPress={() => setFilter.mutate({ unread_only: false })}
               />

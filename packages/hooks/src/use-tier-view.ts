@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useKeptView } from "./kept-view";
 import { deleteTierConfirm } from "@repo/validation";
 import { savedOrSaid } from "./saved-or-said";
@@ -48,13 +48,9 @@ export function useTierView(
   const updateTier = useUpdateRoleTier();
   const reorderTiers = useReorderRoleTiers();
   const deleteTier = useDeleteRoleTier();
-  const [rolesOpen, setRolesOpen] = useKeptView(
-    `roles:tier:${tier.id}`,
-    false,
-  );
+  const [rolesOpen, setRolesOpen] = useKeptView(`roles:tier:${tier.id}`, false);
   const [confirming, setConfirming] = useState(false);
-  const holdersList = useMemo(() => [tier], [tier]);
-  const overlay = useTierPermissionToggle(holdersList, (holder, error) =>
+  const overlay = useTierPermissionToggle((holder, error) =>
     failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
   );
   const tierRoles = roles

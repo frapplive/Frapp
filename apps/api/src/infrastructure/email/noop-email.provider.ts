@@ -15,6 +15,7 @@ import type {
   SendCouncilFormReceiptEmailParams,
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
+  SendSharedReportEmailParams,
   SendSuggestionEmailParams,
   SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
@@ -162,6 +163,13 @@ export class NoopEmailProvider implements IEmailProvider {
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) ${params.mail.kind} on the suggestions board`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  sendSharedReportEmail(params: SendSharedReportEmailParams): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) message reported between chapters -> ${params.url}`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }

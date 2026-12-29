@@ -17,6 +17,7 @@ walk, on that job's real stack (`signed-in.ts`), and skip in `test:floor`:
 | `holds-still.spec.ts` | nothing already drawn moves while a page loads: pages opened with their API reads landing apart, judged by the browser's own layout-shift score (#7607). Signed in, `web-app-walk` |
 | `composer-width.spec.ts` | the chat message box leaves the words at least 160px at 375 and in a thread's pane (#8151), and no line is cut off as the window changes width (#8605). Signed in, `web-app-walk` |
 | `menu-floor.spec.ts` | a menu opens whole inside a 375px window, wherever its row is pressed, and at the pointer at 1440 (#6398); the list a row opens takes its place at 375 and stands beside it at 1440 (#9039). Signed in, `web-app-walk` |
+| `settings-fit.spec.ts` | a Settings page reaches both edges of its panel, its groups in two columns with the room and one without, Tab goes down it as it is drawn, and Claude's page is one scene (#9424). Signed in, `web-app-walk` |
 | `picker-scroll.spec.ts` | a picker's list takes the wheel in New event's pane and inside a dialog, where it opens above the dialog's scrim (#7685); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 | `settings-switch.spec.ts` | a switch between Settings pages makes no document or `_rsc` request, across the nine pages #7605 timed, and Back, Forward, a reload, a deep link and an unknown page still work (#7605); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 

@@ -76,6 +76,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 - Routes a person uses with no account, such as an invite card, have a limit above the default, because a whole pledge class opens the link at once on one campus network. The token stops guessing, not the rate. The waitlist is the exception and is far below it, because each new address is sent an email.
 - Scanning in to a council event is the highest: a few hundred people scan within a minute from one campus network. The code on the screen keeps strangers out, not the rate.
 - Inviting a chapter to a council, and asking to join one, are limited by the hour, because each one emails the other side's officers and can be taken back and sent again.
+- Search has a limit of its own, far above the other costly reads, because it runs as someone types. The apps space their searches out to stay under it, and one numbers file (`packages/validation/src/search-pace.ts`) holds both sides.
 - Marking attendance is above the default, because an organizer taps once per person down a list.
 - `POST /v1/points/adjust` has no entry on purpose. Its limit is the adjustments per hour in the points service.
 - Sending a chat message keeps the default although it sends pushes, because a lower one would get in the way of normal use. So does opening a DM, because that is also how a member reopens one.

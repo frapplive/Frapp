@@ -2,7 +2,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendanceStatus } from '#domain/entities/event-attendance.entity';
 import { localDateIn } from '#domain/utils/zoned-time';
-import { eventIsDated, eventTiming } from '@repo/validation';
+import { eventIsDated, eventTiming, isMeetingLikeName } from '@repo/validation';
 import { isEventVisibleWith } from '../../../event-role-targeting';
 import type { EventService } from '../../../event.service';
 import type { AgentToolContext } from '../agent-tool';
@@ -10,10 +10,11 @@ import {
   DAY_MS,
   longDay,
   longRange,
-  matchByName,
+  nameReadings,
   plainName,
   quoted,
   readWindow,
+  type ReadWindow,
 } from './chapter-tool-kit';
 import { NotFoundError } from '#domain/errors/domain-error';
 
@@ -71,12 +72,18 @@ export interface FoundEvent {
  * `GET /v1/events/:id` for an id), so an event of another chapter, or one
  * whose roles leave the asker out, is simply not found.
  *
+ * A name is read without its loose words (`coreReadings`), so "chapter
+ * meeting" is next Sunday's "Chapter", not the one last month that was called
+ * exactly that (#9420).
+ *
  * When several fit and they are one event repeating (the same name, other
  * days), the nearest to now is taken (`prefer` says on which side), and the
  * note names the others. When they have different names ("formal" fits
  * "Spring formal" and "Formal dinner"), none is taken: nearness is no
  * reason to think the member meant one over another, so the model is shown
- * the candidates and chooses, or asks (#5180).
+ * the candidates and chooses, or asks (#5180). "The next formal" does ask for
+ * the nearest, so it is taken, and only that side of now is looked on while
+ * it has one.
  */
 export async function findEvent(
   events: Pick<EventService, 'findByChapter' | 'findById'>,
@@ -122,9 +129,25 @@ export async function findEvent(
       startsBefore: window.end.toISOString(),
     },
   );
-  let fits = args.event
-    ? matchByName(calendar, (event) => event.name, args.event)
-    : calendar;
+  const now = context.now.getTime();
+  const isAhead = (event: Event) => Date.parse(event.end_time) >= now;
+  // On a day that was named, either side of now will do.
+  const asked = args.event && !args.on ? sideAsked(calendar, args.event) : null;
+  const side = asked ?? prefer;
+  const readings = !args.event
+    ? [calendar]
+    : nameCore(args.event)
+      ? coreReadings(calendar, (event) => event.name, args.event)
+      : // "The next meeting" names a kind of event and nothing else.
+        [calendar.filter((event) => isMeetingLikeName(event.name))];
+  const onSide = asked
+    ? readings
+        .map((reading) =>
+          reading.filter((event) => isAhead(event) === (asked === 'upcoming')),
+        )
+        .find(({ length }) => length > 0)
+    : undefined;
+  let fits = onSide ?? readings.find(({ length }) => length > 0) ?? [];
   if (args.on) {
     // The window catches an event that only runs into the day (it started
     // the night before); one that starts on the day is the better reading.
@@ -139,18 +162,15 @@ export async function findEvent(
   }
   if (fits.length === 0) return { event: null, candidates: 0, others: [] };
 
-  const now = context.now.getTime();
   const start = (event: Event) => Date.parse(event.start_time);
-  const ahead = fits
-    .filter((event) => Date.parse(event.end_time) >= now)
-    .sort((a, b) => start(a) - start(b));
+  const ahead = fits.filter(isAhead).sort((a, b) => start(a) - start(b));
   const behind = fits
-    .filter((event) => Date.parse(event.end_time) < now)
+    .filter((event) => !isAhead(event))
     .sort((a, b) => start(b) - start(a));
   const [first, second] =
-    prefer === 'upcoming' ? [ahead, behind] : [behind, ahead];
+    side === 'upcoming' ? [ahead, behind] : [behind, ahead];
   const nearestFirst = [...first, ...second];
-  return isOneEventRepeating(fits)
+  return onSide || isOneEventRepeating(fits)
     ? {
         event: nearestFirst[0],
         candidates: fits.length,
@@ -159,10 +179,73 @@ export async function findEvent(
     : { event: null, candidates: fits.length, others: nearestFirst };
 }
 
+const NEXT_WORDS: ReadonlySet<string> = new Set(['next', 'upcoming']);
+const LAST_WORDS: ReadonlySet<string> = new Set(['last', 'latest', 'previous']);
+
+/** Words that say which one is meant, or that it is a meeting, and no more. */
+const LOOSE_WORDS: ReadonlySet<string> = new Set([
+  ...NEXT_WORDS,
+  ...LAST_WORDS,
+  'the',
+  'our',
+  'meeting',
+  'meetings',
+]);
+
+/** A name without its loose words: "Next chapter meeting" is "chapter". */
+export function nameCore(name: string): string {
+  return plainName(name)
+    .split(' ')
+    .filter((word) => !LOOSE_WORDS.has(word))
+    .join(' ');
+}
+
+/**
+ * What `query` names, strongest reading first (`nameReadings`), with the loose
+ * words taken off both sides: "chapter meeting" is exactly "Chapter", and
+ * exactly "Chapter 11/13" too, since a day in a name only counts when it is
+ * asked for. None when the query is loose words alone.
+ */
+export function coreReadings<T>(
+  items: readonly T[],
+  nameOf: (item: T) => string,
+  query: string,
+): T[][] {
+  const core = nameCore(query);
+  const bare = /\d/.test(core) ? nameCore : nameWithoutDay;
+  return nameReadings(items, (item) => bare(nameOf(item)), core);
+}
+
+/** A name's core without its numbers: "Chapter meeting 11/20" is "chapter". */
+function nameWithoutDay(name: string): string {
+  return nameCore(name).replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * The side of now a name asks for in so many words: "the last chapter
+ * meeting". Null when it doesn't, or when the word is part of an event's own
+ * name, as in "Last day of classes".
+ */
+function sideAsked(
+  calendar: readonly Event[],
+  query: string,
+): 'upcoming' | 'past' | null {
+  const name = plainName(query);
+  const words = name.split(' ');
+  const side = words.some((word) => NEXT_WORDS.has(word))
+    ? 'upcoming'
+    : words.some((word) => LAST_WORDS.has(word))
+      ? 'past'
+      : null;
+  return calendar.some((event) => plainName(event.name).includes(name))
+    ? null
+    : side;
+}
+
 /**
  * Whether these events are one event repeating: one series
- * (`parent_event_id`), or names that differ only in their numbers, as a
- * chapter that writes the date into each meeting's name ("Chapter meeting
+ * (`parent_event_id`), or names that differ only in their numbers and loose
+ * words, as a chapter that writes the date into each meeting's name ("Chapter
  * 11/13", "Chapter meeting 11/20") does.
  */
 function isOneEventRepeating(events: readonly Event[]): boolean {
@@ -170,11 +253,7 @@ function isOneEventRepeating(events: readonly Event[]): boolean {
     events.map((event) => event.parent_event_id ?? event.id),
   );
   if (series.size === 1) return true;
-  const names = new Set(
-    events.map((event) =>
-      plainName(event.name).replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim(),
-    ),
-  );
+  const names = new Set(events.map((event) => nameWithoutDay(event.name)));
   return names.size === 1;
 }
 
@@ -273,3 +352,42 @@ export const ATTENDANCE_WORDS: Record<EventAttendanceStatus, string> = {
   ABSENT: 'absent',
   EXCUSED: 'excused',
 };
+
+/**
+ * The ones on in `window`. The calendar read takes both ends in, and an
+ * all-day event is stored midnight to midnight, so it also gives the all-day
+ * events of the day before and the day after.
+ */
+export function eventsWithin(
+  events: readonly Event[],
+  window: ReadWindow,
+  timeZone: string,
+): Event[] {
+  const first = localDateIn(window.start, timeZone);
+  const last = localDateIn(new Date(window.end.getTime() - 1), timeZone);
+  return events.filter((event) => {
+    if (event.start_date && event.end_date) {
+      return event.start_date <= last && event.end_date >= first;
+    }
+    const start = Date.parse(event.start_time);
+    return (
+      start < window.end.getTime() &&
+      (start >= window.start.getTime() ||
+        Date.parse(event.end_time) > window.start.getTime())
+    );
+  });
+}
+
+/** The events with every one of `words` in their name, description or place. */
+export function eventsWithWords(
+  calendar: readonly Event[],
+  words: string,
+): Event[] {
+  const wanted = plainName(words).split(' ').filter(Boolean);
+  return calendar.filter((event) => {
+    const text = plainName(
+      `${event.name} ${event.description ?? ''} ${event.location ?? ''}`,
+    );
+    return wanted.every((word) => text.includes(word));
+  });
+}

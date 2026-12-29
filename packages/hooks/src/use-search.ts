@@ -2,6 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
+import { isRateLimited, waitOutRateLimit } from "./rate-limit-waits";
+import { searchPaceOf } from "./search-pace";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 // Spec default: global search ignores queries shorter than 3 characters
@@ -33,6 +35,37 @@ function isSearchSource(value: string): value is SearchSource {
     value === "members" ||
     value === "messages"
   );
+}
+
+type MessageHit = {
+  created_at?: string | null;
+  author_name?: string | null;
+  sender_name?: string | null;
+};
+
+/**
+ * The API answers hits in conversations between chapters apart, for an
+ * installed app that has none. Here they are one list, newest first as each
+ * half comes, and a sender no roster here holds is named as the server says.
+ */
+function withBetweenHits(payload: unknown): unknown {
+  const answer = payload as {
+    messages?: MessageHit[];
+    between_messages?: MessageHit[];
+  } | null;
+  if (!Array.isArray(answer?.messages)) return payload;
+  const { between_messages: between = [], ...rest } = answer;
+  const messages = [...answer.messages, ...between].map((hit) =>
+    hit.sender_name
+      ? { ...hit, author_name: hit.author_name ?? hit.sender_name }
+      : hit,
+  );
+  if (between.length > 0) {
+    messages.sort(
+      (a, b) => Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? ""),
+    );
+  }
+  return { ...rest, messages };
 }
 
 /** What a message can carry, as `GET /v1/search`'s `has` names it. */
@@ -91,9 +124,13 @@ export function isSearchRunnable(
  * rank below that cut would come back empty and be indistinguishable from one
  * with no matches at all. Narrowing has to reach SQL, which is why every
  * filter is a request parameter and part of the query key.
+ *
+ * It keeps the pace of `search-pace.ts`, and asks again by itself after the
+ * API's rate limit refused it (`useSearchHeld` says so meanwhile).
  */
 export function useSearch(query: string, filters?: SearchFilters) {
   const client = useFrappClient();
+  const pace = searchPaceOf(client);
   const chapterId = useActiveChapterId();
   const channelId = filters?.channelId;
   const fromUserId = filters?.fromUserId;
@@ -114,20 +151,34 @@ export function useSearch(query: string, filters?: SearchFilters) {
       has,
     ],
     queryFn: async ({ signal }): Promise<SearchResponse<unknown>> => {
-      const { data, error, response } = await client.GET("/v1/search", {
-        signal,
-        params: {
-          query: {
-            q: query,
-            ...(channelId ? { channelId } : {}),
-            ...(fromUserId ? { fromUserId } : {}),
-            ...(after ? { after } : {}),
-            ...(before ? { before } : {}),
-            ...(has ? { has } : {}),
-          },
+      const { data, response } = await waitOutRateLimit(
+        async () => {
+          const answer = await client.GET("/v1/search", {
+            signal,
+            params: {
+              query: {
+                q: query,
+                ...(channelId ? { channelId } : {}),
+                ...(fromUserId ? { fromUserId } : {}),
+                ...(after ? { after } : {}),
+                ...(before ? { before } : {}),
+                ...(has ? { has } : {}),
+              },
+            },
+          });
+          if (!answer.error) return answer;
+          if (isRateLimited(answer.error)) {
+            pace.hold(answer.response.headers.get("retry-after"));
+          }
+          throw answer.error;
         },
-      });
-      if (error) throw error;
+        // The pace waits as long as the API said to, before the next try.
+        {
+          beforeEach: () => pace.turn(signal),
+          sleep: () => Promise.resolve(),
+          signal,
+        },
+      );
       const timedOut = response.headers.get("x-search-timeout") === "1";
       const timedOutSources = (
         response.headers.get("x-search-timeout-sources") ?? ""
@@ -140,7 +191,7 @@ export function useSearch(query: string, filters?: SearchFilters) {
           sources: timedOutSources.join(","),
         });
       }
-      return { payload: data, timedOut, timedOutSources };
+      return { payload: withBetweenHits(data), timedOut, timedOutSources };
     },
     staleTime: 0,
     enabled: !!chapterId && isSearchRunnable(query, filters),

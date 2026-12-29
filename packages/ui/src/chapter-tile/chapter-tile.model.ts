@@ -1,6 +1,5 @@
-import { plateOf } from "@repo/theme/paper";
 import {
-  chapterMarkDrawn,
+  chapterPlate,
   type MarkedChapter,
 } from "../chapter-mark/chapter-mark.model";
 
@@ -21,11 +20,10 @@ export type ChapterTileProps = {
 
 /** What a tile is cut from, and whether it is lit: worked out once for both. */
 export function chapterTileDrawn({ chapter, count, share }: ChapterTileProps) {
-  const { name, mark_text, color } = chapter;
-  const { stub, near, far, ink } = plateOf(color);
+  const { letters, stub, near, far, ink } = chapterPlate(chapter);
   const full = share !== null && share >= 1;
   return {
-    letters: chapterMarkDrawn({ name, text: mark_text }).letters,
+    letters,
     stub,
     near,
     /** The dark of it, lit from its near corner. */
@@ -34,6 +32,6 @@ export function chapterTileDrawn({ chapter, count, share }: ChapterTileProps) {
     /** What is still to come has a line to fill along the foot. */
     fills: full ? null : share,
     picks: { ink: full ? ink : undefined } as const,
-    spoken: `${name}, ${count}`,
+    spoken: `${chapter.name}, ${count}`,
   };
 }

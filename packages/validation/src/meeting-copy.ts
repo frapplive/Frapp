@@ -86,7 +86,8 @@ export function meetingSectionLabel(key: MeetingSectionKey): string {
  */
 export function guessMeetingType(eventName: string): MeetingType {
   const name = eventName.toLowerCase();
-  if (/\bexec|executive|e-board|eboard|officer/.test(name)) return "exec";
+  if (/\bexec|executive|\be[- ]?board|officer|\bcabinet\b/.test(name))
+    return "exec";
   if (/committee|\bchair/.test(name)) return "committee";
   if (/\bchapters?\b|\bgeneral (body )?meeting\b|\bgb?m\b/.test(name)) {
     return "chapter";
@@ -301,14 +302,17 @@ function cutLine(line: string): string {
   return `${(space > MINUTES_GIST_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}\u2026`;
 }
 
-/** The TL;DR's first lines, each with its bullet taken off and cut to a line or two. */
-export function minutesInShort(tldr: string | null | undefined): string[] {
+/** The TL;DR's lines, each whole, with its bullet taken off. */
+export function minutesTldrLines(tldr: string | null | undefined): string[] {
   return (tldr ?? "")
     .split("\n")
     .map((line) => line.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim())
-    .filter(Boolean)
-    .slice(0, MINUTES_IN_SHORT_MAX)
-    .map(cutLine);
+    .filter(Boolean);
+}
+
+/** The TL;DR's first lines, each cut to a line or two. */
+export function minutesInShort(tldr: string | null | undefined): string[] {
+  return minutesTldrLines(tldr).slice(0, MINUTES_IN_SHORT_MAX).map(cutLine);
 }
 
 /** The TL;DR's first line, as `minutesInShort` cuts it. */

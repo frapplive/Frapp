@@ -17,7 +17,8 @@ export const REQUIRED_MODULE_KEY = 'required_module';
  * so gating them would be dead code.
  *
  * Applied at class level for whole-module controllers; a handler-level
- * decorator overrides the class (`Reflector.getAllAndOverride`).
+ * decorator overrides the class (`Reflector.getAllAndOverride`). `null` on a
+ * handler leaves the check to its service (`assertModuleEnabled`).
  */
-export const RequireModule = (moduleKey: string) =>
+export const RequireModule = (moduleKey: string | null) =>
   SetMetadata(REQUIRED_MODULE_KEY, moduleKey);

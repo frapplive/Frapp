@@ -20,7 +20,7 @@
  * ## An overlay, never a cache write
  *
  * Neither goes into the query cache. `useShownUnreadCounts` lays them over
- * `useChannelUnreadCounts` for the three readers that draw the counts (chat
+ * `useAllUnread` for the three readers that draw the counts (chat
  * home, Messages, the app badge), so they agree, and the cache entry stays
  * what it was: the server's last answer, its age, and its error. That is what
  * keeps the rest honest:
@@ -62,8 +62,8 @@ import { useMemo, useSyncExternalStore } from "react";
 import {
   quietsPlainUnread,
   unreadStylingMutedIds,
-  useChannelNotificationPreferences,
-  useChannelUnreadCounts,
+  useAllLevels,
+  useAllUnread,
   type ChannelUnreadCount,
 } from "@repo/hooks";
 import type { SavedMuteLevel } from "./unread-memory";
@@ -161,7 +161,7 @@ export function shownUnreadCounts(
 }
 
 /**
- * `useChannelUnreadCounts`, as the screens should draw it. `query` is the
+ * `useAllUnread`, as the screens should draw it. `query` is the
  * query itself, for a pull-to-refresh and for anything that must act on the
  * server's answer alone.
  */
@@ -174,7 +174,7 @@ function useHeld(): UnreadFirstPaint {
 }
 
 export function useShownUnreadCounts(options?: { enabled?: boolean }) {
-  const query = useChannelUnreadCounts(options);
+  const query = useAllUnread(options);
   const first = useHeld();
   const { data, isError, dataUpdatedAt } = query;
   const shown = useMemo(
@@ -207,7 +207,7 @@ export interface ShownMuteLevels {
  * channel's plain unread is quiet unless a push for it is in the tray.
  */
 export function useShownMuteLevels(): ShownMuteLevels {
-  const { data } = useChannelNotificationPreferences();
+  const { data } = useAllLevels();
   const { savedLevels, tray } = useHeld();
   const lit = tray?.channelIds;
   return useMemo(() => {

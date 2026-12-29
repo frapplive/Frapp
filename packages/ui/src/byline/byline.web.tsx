@@ -1,5 +1,6 @@
 "use client";
 
+import { ChapterTag } from "../chapter-tag/chapter-tag.web";
 import { EmojiText } from "../emoji/emoji.web";
 import { NameFlair } from "../flair/flair.web";
 import { FOCUS_CLASS } from "../focus/focus.web";
@@ -10,7 +11,7 @@ import type { BylineLook } from "./byline.look";
 import type { BylineProps, SenderNameProps } from "./byline.model";
 
 const uiClass = webLook<BylineLook>("byline");
-/** A long name and a day's time wrap the time under the name. */
+/** What doesn't fit beside a long name wraps under it; the name isn't cut. */
 const ROW_CLASS = "fr:items-baseline";
 const NAME_CLASS = "fr:truncate";
 const PRESS_CLASS = `${NAME_CLASS} fr:cursor-pointer fr:text-left ${FOCUS_CLASS}`;
@@ -26,6 +27,7 @@ type Sent = {
 function Name({
   name,
   tint,
+  tag,
   flair,
   onOpen,
   place,
@@ -47,6 +49,7 @@ function Name({
       ) : (
         <span className={uiClass("name", { place }, NAME_CLASS)} {...drawn} />
       )}
+      {tag ? <ChapterTag {...tag} /> : null}
       {flair ? <NameFlair {...flair} /> : null}
     </>
   );
@@ -55,7 +58,7 @@ function Name({
 /** The sender's name where it leads the words themselves. */
 export function LeadName(props: SenderNameProps & Opens) {
   return (
-    <span className="fr:flex fr:items-baseline fr:gap-1.5">
+    <span className="fr:flex fr:flex-wrap fr:items-baseline fr:gap-x-1.5">
       <Name {...props} place="lead" />
     </span>
   );

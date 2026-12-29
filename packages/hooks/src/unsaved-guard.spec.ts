@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { useLeaveGuard } from "./unsaved-guard";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
+import { useCountsAsUnsaved, useLeaveGuard } from "./unsaved-guard";
 
 describe("useLeaveGuard", () => {
   it("runs leave at once when nothing changed", () => {
@@ -46,4 +47,18 @@ describe("useLeaveGuard", () => {
     act(() => result.current.discard());
     expect(leave).not.toHaveBeenCalled();
   });
+});
+
+it("counts as unsaved while any form holds a change, and not after", () => {
+  const form = renderHook(({ changed }) => useLeaveGuard({ changed }), {
+    initialProps: { changed: false },
+  });
+  const picked = renderHook(({ held }) => useCountsAsUnsaved(held), {
+    initialProps: { held: true },
+  });
+  form.rerender({ changed: true });
+  picked.rerender({ held: false });
+  expect(hasUnsavedWork()).toBe(true);
+  form.unmount();
+  expect(hasUnsavedWork()).toBe(false);
 });

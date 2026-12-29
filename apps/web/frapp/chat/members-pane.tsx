@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { channelMemberTitle, useChannelMemberGroups } from "@repo/hooks";
+import { useState, type ReactNode } from "react";
+import {
+  channelMemberTitle,
+  useChannelMemberGroups,
+  useMemberDisplayNames,
+} from "@repo/hooks";
+import type { SharedChannel } from "@repo/hooks/shared-conversations";
+import { useHasPage } from "@repo/hooks/use-has-page";
+import { useSharedMemberGroups } from "@repo/hooks/shared-people-groups";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
@@ -58,6 +65,131 @@ export function MembersPane({
   );
   const { avatarFor, avatarTintFor, roleColorFor } = names;
 
+  return (
+    <MembersFrame
+      title={title}
+      read={members}
+      count={rows.length}
+      searchable={searchable}
+      query={query}
+      onQuery={setQuery}
+      onClose={onClose}
+      back={back}
+    >
+      {groups.map((group) => (
+        <MemberGroup
+          key={group.key}
+          label={group.label}
+          rows={group.rows.map((row) => ({
+            id: row.userId,
+            name: row.name,
+            face: (
+              <Face
+                name={row.name}
+                src={avatarFor(row.userId)}
+                tint={avatarTintFor(row.userId)}
+                size="medium"
+                away={awayWordOf(presence, row.userId)}
+              />
+            ),
+            line: channelMemberTitle(row, group.label),
+            paint: roleColorFor(row.userId),
+          }))}
+          onOpen={onOpenMember}
+          openId={openId}
+        />
+      ))}
+    </MembersFrame>
+  );
+}
+
+/**
+ * Who is in a conversation between chapters: the council's officers with their
+ * titles, then the chapters' with their chapters, whose letters are on each
+ * face. Only someone from the viewer's own chapter has a card to open.
+ */
+export function SharedMembersPane({
+  channel,
+  onClose,
+  back,
+  onOpenMember,
+  openId = null,
+}: {
+  channel: SharedChannel;
+} & Omit<Parameters<typeof MembersPane>[0], "channelId" | "title">) {
+  const [query, setQuery] = useState("");
+  const { people, count, groups, searchable } = useSharedMemberGroups(
+    channel,
+    query,
+  );
+  const { avatarTintFor } = useMemberDisplayNames();
+  const hasPage = useHasPage();
+  return (
+    <MembersFrame
+      title={SIDE_PANE_WORDS.members}
+      read={people}
+      count={count}
+      searchable={searchable}
+      query={query}
+      onQuery={setQuery}
+      onClose={onClose}
+      back={back}
+    >
+      {groups.map((group) => (
+        <MemberGroup
+          key={group.key}
+          label={group.label}
+          rows={group.rows.map((row) => ({
+            id: row.user_id,
+            name: row.name,
+            face: (
+              <Face
+                name={row.name}
+                src={row.avatar_url}
+                tint={avatarTintFor(row.user_id)}
+                size="medium"
+                chapter={row.chapter}
+              />
+            ),
+            line: row.line,
+            opens: hasPage(row.user_id),
+          }))}
+          onOpen={onOpenMember}
+          openId={openId}
+        />
+      ))}
+    </MembersFrame>
+  );
+}
+
+/** The pane around either list: its count, its search, loading and failed. */
+function MembersFrame({
+  title,
+  read,
+  count,
+  searchable,
+  query,
+  onQuery,
+  onClose,
+  back,
+  children,
+}: {
+  title: string;
+  read: {
+    data: unknown;
+    isError: boolean;
+    error: unknown;
+    refetch: () => unknown;
+  };
+  count: number;
+  searchable: boolean;
+  query: string;
+  onQuery: (query: string) => void;
+  onClose: () => void;
+  back?: { to: string; onBack: () => void };
+  /** The groups the search leaves. */
+  children: ReactNode[];
+}) {
   // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
   const edgeClass = paneEdgeClass(back ? "fill" : "side");
   return (
@@ -65,11 +197,11 @@ export function MembersPane({
       <PaneHeader
         compact
         title={title}
-        meta={members.data ? String(rows.length) : undefined}
+        meta={read.data ? String(count) : undefined}
         back={back}
         onClose={back ? undefined : onClose}
       />
-      {members.isError && !members.data ? (
+      {read.isError && !read.data ? (
         <div
           className={cn(
             "fr:flex fr:flex-1 fr:items-center fr:justify-center",
@@ -78,11 +210,11 @@ export function MembersPane({
         >
           <ErrorCard
             title={SIDE_PANE_WORDS.membersFailed}
-            error={members.error}
-            onRetry={() => void members.refetch()}
+            error={read.error}
+            onRetry={() => void read.refetch()}
           />
         </div>
-      ) : !members.data ? (
+      ) : !read.data ? (
         <MembersSkeleton searchable={searchable} className={edgeClass} />
       ) : (
         // A block that scrolls around a column that doesn't: a flex column
@@ -98,83 +230,92 @@ export function MembersPane({
             {searchable ? (
               <SearchField
                 value={query}
-                onChange={setQuery}
-                placeholder={SIDE_PANE_WORDS.searchMembers(rows.length)}
+                onChange={onQuery}
+                placeholder={SIDE_PANE_WORDS.searchMembers(count)}
               />
             ) : null}
-            {groups.length === 0 ? (
+            {children.length === 0 ? (
               <EmptyLine line={SIDE_PANE_WORDS.noMemberMatch} />
             ) : (
-              groups.map((group) => (
-                <section key={group.key} aria-label={group.label}>
-                  <SectionHeader
-                    title={group.label}
-                    count={group.rows.length}
-                  />
-                  <ul className="fr:-mx-2 fr:my-0 fr:list-none fr:p-0">
-                    {group.rows.map((row) => {
-                      const title = channelMemberTitle(row, group.label);
-                      const away = awayWordOf(presence, row.userId);
-                      const paint = roleColorFor(row.userId);
-                      const face = (
-                        <Face
-                          name={row.name}
-                          src={avatarFor(row.userId)}
-                          tint={avatarTintFor(row.userId)}
-                          size="medium"
-                          away={away}
-                        />
-                      );
-                      const words = (
-                        <div className="fr:min-w-0">
-                          <p className="fr:m-0 fr:truncate fr:text-body fr:text-text">
-                            <EmojiText text={row.name} />
-                          </p>
-                          {title ? (
-                            <p
-                              className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted"
-                              style={paint ? { color: paint } : undefined}
-                            >
-                              {title}
-                            </p>
-                          ) : null}
-                        </div>
-                      );
-                      return (
-                        <li key={row.userId}>
-                          {onOpenMember ? (
-                            <button
-                              type="button"
-                              aria-haspopup="dialog"
-                              aria-expanded={openId === row.userId}
-                              onClick={(event) =>
-                                onOpenMember(row.userId, event.currentTarget)
-                              }
-                              className={cn(
-                                MEMBER_ROW_CLASS,
-                                "fr:w-full fr:cursor-pointer fr:rounded-tile fr:border-0 fr:bg-transparent fr:text-left fr:font-sans fr:hover:bg-fill-hover fr:aria-expanded:bg-fill-active",
-                                FOCUS_CLASS,
-                              )}
-                            >
-                              {face}
-                              {words}
-                            </button>
-                          ) : (
-                            <div className={MEMBER_ROW_CLASS}>
-                              {face}
-                              {words}
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              ))
+              children
             )}
           </div>
         </div>
       )}
     </Pane>
+  );
+}
+
+type MemberRow = {
+  id: string;
+  name: string;
+  face: ReactNode;
+  /** Under the name, in `paint` where it has one. */
+  line: string | null;
+  paint?: string | null;
+  /** Their card opens; left out, it does. */
+  opens?: boolean;
+};
+
+/** One group of the list: its heading and count, and a row for each person. */
+function MemberGroup({
+  label,
+  rows,
+  onOpen,
+  openId,
+}: {
+  label: string;
+  rows: MemberRow[];
+  onOpen?: (userId: string, anchor: HTMLElement) => void;
+  openId: string | null;
+}) {
+  return (
+    <section aria-label={label}>
+      <SectionHeader title={label} count={rows.length} />
+      <ul className="fr:-mx-2 fr:my-0 fr:list-none fr:p-0">
+        {rows.map(({ id, name, face, line, paint, opens = true }) => {
+          const words = (
+            <div className="fr:min-w-0">
+              <p className="fr:m-0 fr:truncate fr:text-body fr:text-text">
+                <EmojiText text={name} />
+              </p>
+              {line ? (
+                <p
+                  className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted"
+                  style={paint ? { color: paint } : undefined}
+                >
+                  {line}
+                </p>
+              ) : null}
+            </div>
+          );
+          return (
+            <li key={id}>
+              {onOpen && opens ? (
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-expanded={openId === id}
+                  onClick={(event) => onOpen(id, event.currentTarget)}
+                  className={cn(
+                    MEMBER_ROW_CLASS,
+                    "fr:w-full fr:cursor-pointer fr:rounded-tile fr:border-0 fr:bg-transparent fr:text-left fr:font-sans fr:hover:bg-fill-hover fr:aria-expanded:bg-fill-active",
+                    FOCUS_CLASS,
+                  )}
+                >
+                  {face}
+                  {words}
+                </button>
+              ) : (
+                <div className={MEMBER_ROW_CLASS}>
+                  {face}
+                  {words}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

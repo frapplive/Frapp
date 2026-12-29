@@ -3,7 +3,11 @@
 import { useMemo, useState } from "react";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { isDirectChannel, SIDE_PANE_WORDS } from "@repo/validation";
+import {
+  isDirectChannel,
+  SEARCH_WORDS,
+  SIDE_PANE_WORDS,
+} from "@repo/validation";
 import {
   SEARCH_DATE_PRESETS,
   searchDateBounds,
@@ -17,9 +21,10 @@ import {
   resolveAuthorLabel,
 } from "./display-names";
 import { matchWords } from "./lit-words";
-import { useChannels } from "./use-chat";
+import { useSearchHeld } from "./search-pace";
+import { useAllChannels } from "./shared-conversations";
 import { useDebouncedValue } from "./use-debounced-value";
-import { useMemberDisplayNames } from "./use-members";
+import { useChapterDisplayNames, useMemberDisplayNames } from "./use-members";
 import {
   isSearchRunnable,
   SEARCH_MIN_QUERY_LENGTH,
@@ -83,8 +88,12 @@ export function useConversationSearch({
   channelId: string;
   viewerId: string | null;
 }) {
-  const { byId, nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
-  const channels = useChannels();
+  // Who is in this conversation, which between chapters is not who is in the
+  // chapter: a hit from another conversation is named by the chapter's roster.
+  const inside = useMemberDisplayNames();
+  const outside = useChapterDisplayNames();
+  const { byId } = inside;
+  const channels = useAllChannels();
 
   const [query, setQuery] = useState("");
   const [here, setHere] = useState(true);
@@ -106,6 +115,7 @@ export function useConversationSearch({
   );
   const runnable = isSearchRunnable(debounced, filters);
   const search = useSearch(debounced, filters);
+  const held = useSearchHeld();
 
   const messages = useMemo<ChatMessage[]>(() => {
     const payload = search.data?.payload as { messages?: unknown } | undefined;
@@ -140,7 +150,7 @@ export function useConversationSearch({
   /** A conversation's name: the channel's, or who a direct one is with. */
   const titleOf = (channel: SearchedChannel): string =>
     isDirectChannel(channel)
-      ? conversationTitle(channel, viewerId, byId)
+      ? conversationTitle(channel, viewerId, outside.byId)
       : channel.name;
   const placeOf = (hitChannelId: string): string | null => {
     if (hitChannelId === channelId) return null;
@@ -153,7 +163,9 @@ export function useConversationSearch({
   const shows = !runnable
     ? "hint"
     : pending
-      ? "searching"
+      ? held
+        ? "held"
+        : "searching"
       : search.isError
         ? "failed"
         : messages.length === 0
@@ -195,31 +207,41 @@ export function useConversationSearch({
           }
         : null,
     /** What stands under the filters. */
-    shows: shows as "hint" | "searching" | "failed" | "none" | "found",
-    /** The line for `hint`, `none` and over what was `found`. */
+    shows: shows as "hint" | "held" | "searching" | "failed" | "none" | "found",
+    /** The line for `hint`, `held`, `none` and over what was `found`. */
     line:
       shows === "hint"
         ? SIDE_PANE_WORDS.searchHint(SEARCH_MIN_QUERY_LENGTH)
-        : shows === "none"
-          ? timedOut
-            ? SIDE_PANE_WORDS.searchTimedOut
-            : SIDE_PANE_WORDS.noResults
-          : timedOut
-            ? SIDE_PANE_WORDS.searchPartial
-            : count,
+        : shows === "held"
+          ? SEARCH_WORDS.tooMany
+          : shows === "none"
+            ? timedOut
+              ? SIDE_PANE_WORDS.searchTimedOut
+              : SIDE_PANE_WORDS.noResults
+            : timedOut
+              ? SIDE_PANE_WORDS.searchPartial
+              : count,
     /** The search stopped before it had looked everywhere. */
     timedOut,
     /**
-     * The count for a screen reader, only for a search that finished: "0
-     * messages" over a search that failed or stopped early would say nothing
-     * was found when nobody finished looking (`spec/behavior/search.md`).
+     * What a screen reader is told: that it waits, or the count, only for a
+     * search that finished: "0 messages" over a search that failed or stopped
+     * early would say nothing was found when nobody finished looking
+     * (`spec/behavior/search.md`).
      */
-    counted: (shows === "none" || shows === "found") && !timedOut ? count : "",
+    counted:
+      shows === "held"
+        ? SEARCH_WORDS.tooMany
+        : (shows === "none" || shows === "found") && !timedOut
+          ? count
+          : "",
     error: search.error,
     retrying: search.isFetching,
     retry: () => void search.refetch(),
     hits: messages.map((message): ConversationSearchHit => {
       const hitChannelId = message.channel_id as string;
+      const { nameFor, avatarFor, avatarTintFor } =
+        hitChannelId === channelId ? inside : outside;
       return {
         id: message.id,
         channelId: hitChannelId,

@@ -22,6 +22,7 @@ import type { MentionPick, MentionRolePick } from "@repo/validation";
 import type { OutboxAttachment } from "./adapters";
 import { replyPreviewText } from "./reply-preview";
 import { TOMBSTONE_TEXT } from "./block-copy";
+import { countsAsUnsaved } from "./unsaved-work";
 import {
   chatThreadKey,
   chatThreadRepliesKey,
@@ -48,7 +49,7 @@ import {
 import {
   classifyChatError,
   messageAttachmentsBody,
-  refreshTimeoutIfRefused,
+  refreshHoldIfRefused,
   RATE_LIMITED_COPY,
   type FrappApiClient,
 } from "./chat-client";
@@ -328,6 +329,8 @@ interface FailedReplyHold {
   mentionPicks?: readonly MentionPick[];
   rolePicks?: readonly MentionRolePick[];
   attachments?: readonly OutboxAttachment[];
+  /** Its row is still in the thread, on its way or failed. */
+  unsent: () => boolean;
 }
 
 /**
@@ -339,6 +342,7 @@ interface FailedReplyHold {
  * and mobile `useMessageThread`) uses one store per failed row.
  */
 const failedReplyHold = new Map<string, FailedReplyHold>();
+countsAsUnsaved(() => [...failedReplyHold.values()].some((h) => h.unsent()));
 
 export interface SendThreadReplyArgs {
   channelId: string;
@@ -375,14 +379,18 @@ export async function sendThreadReply(
   const mentionPicks = args.mentionPicks ?? held?.mentionPicks;
   const rolePicks = args.rolePicks ?? held?.rolePicks;
   const attachments = args.attachments ?? held?.attachments;
-  if (mentionPicks?.length || rolePicks?.length || attachments?.length) {
-    failedReplyHold.set(clientId, {
-      ...(mentionPicks?.length ? { mentionPicks } : {}),
-      ...(rolePicks?.length ? { rolePicks } : {}),
-      ...(attachments?.length ? { attachments } : {}),
-    });
-  }
   const key = chatThreadRepliesKey(args.channelId, args.rootId);
+  // Held with no picks too: the reply itself is only in memory until it sends.
+  failedReplyHold.set(clientId, {
+    // Its own echo can confirm it after its request failed.
+    unsent: () => {
+      const row = queryClient.getQueryData<ChannelCache>(key)?.byId[clientId];
+      return row !== undefined && row._status !== "confirmed";
+    },
+    ...(mentionPicks?.length ? { mentionPicks } : {}),
+    ...(rolePicks?.length ? { rolePicks } : {}),
+    ...(attachments?.length ? { attachments } : {}),
+  });
   const optimistic = {
     ...optimisticMessage({
       clientMessageId: clientId,
@@ -421,14 +429,14 @@ export async function sendThreadReply(
     );
     return { error: null };
   } catch (err) {
-    refreshTimeoutIfRefused(queryClient, err);
+    refreshHoldIfRefused(queryClient, err);
     const classified = classifyChatError(err);
     const reason =
       classified.status === 429 && !classified.busy
         ? RATE_LIMITED_COPY
         : classified.message;
     writeConversationCache(queryClient, key, (prev) =>
-      markFailed(prev, clientId, reason),
+      markFailed(prev, clientId, reason, { final: classified.final }),
     );
     return { error: reason };
   }

@@ -223,7 +223,7 @@ export async function proxy(request: NextRequest) {
  *
  * Every address but the app's own files (`_next`, `brand`, `emoji`, `pdfjs`,
  * the icons), the routes that answer without a page (`auth`, `join-card`,
- * `from`, `.well-known`) and the pages that open signed out. So a page added
+ * `from`, `frapp-version`, `.well-known`) and the pages that open signed out. So a page added
  * to the app is gated without a line here, and an address with no page is too.
  *
  * On Vercel the proxy is its own function invocation, billed as Fluid Active
@@ -238,7 +238,7 @@ export async function proxy(request: NextRequest) {
  * The entries above it keep the proxy on every request, prefetch or not:
  *
  * - `/`, sign-in, `/join`, `/welcome`, `/start-council`, `/connect`, `/found`,
- *   `/recruitment` and `/dashboard` are static.
+ *   `/team/reports`, `/recruitment` and `/dashboard` are static.
  *   Next prefetches a static route whole and reuses that for the navigation
  *   with no second request, so a skipped prefetch would skip the redirect.
  * - `/` stays the plain string because Next only adds the root's transport
@@ -273,11 +273,12 @@ export const config = {
     "/start-council",
     "/connect",
     "/found",
+    "/team/reports",
     "/recruitment",
     "/dashboard",
     {
       source:
-        "/((?!(?:_next|_vercel|\\.well-known|auth|brand|emoji|pdfjs)/|(?:favicon\\.ico|icon\\.png|apple-icon\\.png|robots\\.txt|join-card|bid|check-in|council-review|desktop-sign-in|event-code/[^/]+|f/[^/]+|from/[^/]+|recruitment/confirm|school|withdraw)/?$).+)",
+        "/((?!(?:_next|_vercel|\\.well-known|auth|brand|emoji|pdfjs)/|(?:favicon\\.ico|icon\\.png|apple-icon\\.png|robots\\.txt|join-card|bid|check-in|council-review|desktop-sign-in|event-code/[^/]+|f/[^/]+|frapp-version|from/[^/]+|recruitment/confirm|school|withdraw)/?$).+)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

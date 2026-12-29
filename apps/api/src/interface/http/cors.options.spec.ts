@@ -31,7 +31,7 @@ describe('corsOptionsFor', () => {
     expect(SENTRY_TRACE_HEADER).not.toBe(BAGGAGE_HEADER);
   });
 
-  it('still exposes the report and search truncation flags', () => {
+  it('still exposes the report and search truncation flags, and how long a limit lasts', () => {
     expect(CORS_EXPOSED_HEADERS).toEqual(
       expect.arrayContaining([
         'X-Report-Truncated',
@@ -39,6 +39,7 @@ describe('corsOptionsFor', () => {
         'X-Report-Truncation-Note',
         'X-Search-Timeout',
         'X-Search-Timeout-Sources',
+        'Retry-After',
       ]),
     );
   });

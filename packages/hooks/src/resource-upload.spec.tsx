@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { describe, expect, it } from "vitest";
 import { type UploadRowState, uploadSummary, useResourceUploadQueue } from "./resource-upload";
 
@@ -107,4 +108,20 @@ describe("uploadSummary", () => {
     expect(uploadSummary([row("filed"), row("sending")])).toMatchObject({ button: "Upload 1 file", unmet: null });
     expect(uploadSummary([row("filed")]).button).toBe("Done");
   });
+});
+
+it("counts as unsaved while a picked file isn't up yet, and not for one it won't take", async () => {
+  const answers: (string | null)[] = ["Too slow", null];
+  const { result } = renderHook(() =>
+    useResourceUploadQueue<string>(async () => answers.shift() ?? null),
+  );
+  act(() => result.current.add([{ name: "c", file: "c", refusal: "Too large" }]));
+  expect(hasUnsavedWork()).toBe(false);
+  act(() => result.current.add([{ name: "a", file: "a" }]));
+  expect(hasUnsavedWork()).toBe(true);
+  await act(async () => void (await result.current.start(null)));
+  // Refused, and Try again may still send it.
+  expect(hasUnsavedWork()).toBe(true);
+  await act(async () => void (await result.current.start(null, { retry: true })));
+  expect(hasUnsavedWork()).toBe(false);
 });

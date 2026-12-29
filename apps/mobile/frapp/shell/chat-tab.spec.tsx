@@ -56,6 +56,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useNotifications: () => ({ data: [] }),
     useMemberDisplayNames: () => ({ nameFor: () => null, byId: new Map() }),
     useChannelLatestMessages: () => ({ data: [] }),
+    useAllLatest: () => ({ data: [] }),
     useNowOrNext: () => null,
     useNowOrNextState: () => "in",
     useNowDate: () => now,

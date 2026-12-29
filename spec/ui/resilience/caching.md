@@ -44,7 +44,7 @@ The old text is in Git history at `d12b766`.
   - an event's notes, agenda, description, attachments and check-in zone, because no list draws them;
   - who may see or post in a category, because that decides something;
   - money, and anyone else's contact details.
-- A row from another build is dropped unread, so an old shape is never drawn after a deploy. The heights over the channel list are kept across builds: they are only numbers, and without them the list would move on the first open after every deploy.
+- A row outlives a new version of the app, so a load straight after a deploy draws as fast as any other. A row written in another shape is dropped unread: `KEPT_ROW_SHAPE` (`packages/hooks/src/kept-rows.ts`) is raised when what is kept changes, and `kept-shape.spec.ts` fails until it is. The spec sees fields the contract describes and the lists we pick; for tasks and categories it sees only which fields are kept. A page that throws drops the rows: on web at once, so Try again starts without them, and on the phone for the next launch.
 - A device that kept no heights, on a first visit, draws the sections over the channels (Setup, Now or Up next, Needs you and Frapp Intelligence on web; Up next and the people from Messages on the phone) and the channels together, behind the channel list's own bars. The sections wait for the channels, and the channels at most a second for the sections (`FIRST_VISIT_WAIT_MS`), so only a very slow section can still land after them.
 - Sign-out closes web's store before it starts, so an answer that lands during the sign-out isn't written back.
 - Accepted: a session revoked from another device still draws its member's rows on this one until a live read is refused.
@@ -61,7 +61,7 @@ The old text is in Git history at `d12b766`.
 ## Per-Domain Cache Configuration
 
 - Chat messages never go stale on their own, because Realtime keeps them fresh. Any path that can miss a live update must read again itself.
-- The messages kept on the device for a channel's next open keep their reactions and votes, so nothing grows when the live ones land. The server's newest page replaces them whole.
+- The messages kept on the device for a channel's next open keep their reactions and votes, so nothing grows when the live ones land. The server's newest page replaces them whole. Messages [between chapters](../../behavior/chat/between-chapters.md) are never kept, because they are other chapters' words.
 - Realtime's catch-up brings new messages, not the votes, reactions, reply counts or pins changed on kept ones. Both apps keep a channel's messages for hours after the member leaves it, so it opens on them. One left for ten minutes or more is read again behind its rows as it opens.
 - A read that returns a signed link goes stale well before the link expires. A press that opens or downloads a file asks for a new link (`staleTime: 0`, or a mutation).
 

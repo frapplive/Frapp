@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
   mute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   unmute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   block: vi.fn(),
+  /** The conversation between chapters the block was told of. */
+  metIn: null as string | null,
   toast: vi.fn(),
 }));
 
@@ -36,7 +38,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useLiftChatTimeout: () => ({ isPending: false, mutateAsync: state.lift }),
   useMuteMember: () => ({ isPending: false, mutateAsync: state.mute }),
   useUnmuteMember: () => ({ isPending: false, mutateAsync: state.unmute }),
-  useBlockMember: () => ({ isPending: false, mutate: state.block }),
+  useBlockMember: (sharedChannelId: string | null) => {
+    state.metIn = sharedChannelId;
+    return { isPending: false, mutate: state.block };
+  },
 }));
 
 import {
@@ -298,6 +303,17 @@ describe("BlockDialog", () => {
 
     await act(async () => pressable(BLOCK_CONFIRM_LABEL).props.onPress());
     expect(state.block).toHaveBeenCalledWith("sam", expect.anything());
+  });
+
+  it("says which conversation between chapters they are in", async () => {
+    await draw(
+      <BlockDialog
+        target={SAM}
+        onClose={vi.fn()}
+        sharedChannelId="s-presidents"
+      />,
+    );
+    expect(state.metIn).toBe("s-presidents");
   });
 
   it("handles not-a-member with and without onNotAMember and shows generic failure on other errors", async () => {

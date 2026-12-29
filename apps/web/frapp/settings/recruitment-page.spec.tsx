@@ -282,8 +282,12 @@ describe("Settings › Chapter › Recruitment", () => {
     state.pipelineComing = true;
     render(<RecruitmentPage />);
     expect(screen.getByRole("heading", { name: "Rules" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Tools" })).toBeNull();
-    expect(screen.queryByText("Who can")).toBeNull();
+    // Beside them, with room for two columns, and hidden in one.
+    const beside = screen.getByText("Who can").parentElement!;
+    expect(beside).toHaveClass("fr:@max-two-up:hidden");
+    expect(beside).toContainElement(
+      screen.getByRole("heading", { name: "Tools" }),
+    );
   });
 
   it("draws Rules, Tools and Who can", () => {

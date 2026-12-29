@@ -120,6 +120,10 @@ const OWN_FORM_ANSWERS: Entry = {
   status: 'no-foreign-content',
   why: "The caller's own answers to a form card (#3926 step 3); nobody else's are reachable.",
 };
+const FRAPP_MODERATION: Entry = {
+  status: 'not-hidden',
+  why: "Frapp's team reviewing a report. A personal block must not blind them any more than it does an officer.",
+};
 const OFFICER_MODERATION: Entry = {
   status: 'not-hidden',
   why: '`channels:manage` moderation. "A personal block must not blind an officer acting in their role."',
@@ -135,6 +139,9 @@ const CHAT_CONTROLLERS = [
   'ChatBookmarkController',
   'ChatReportController',
   'ChatBlockController',
+  'BlockController',
+  'SharedConversationController',
+  'TeamReportController',
   'ChatImportantController',
   'PollController',
   // GIF favorites read a chat message's GIF (2026-12-04).
@@ -457,6 +464,39 @@ const HTTP_LEDGER: Record<string, Entry> = {
     why: 'Returns nothing.',
   },
 
+  BlockController_list_v1: {
+    status: 'no-foreign-content',
+    why: "The caller's own blocks in every chapter, with each person's name.",
+  },
+  BlockController_block_v1: {
+    status: 'no-foreign-content',
+    why: 'Returns whom the caller blocked.',
+  },
+  BlockController_unblock_v1: {
+    status: 'no-foreign-content',
+    why: 'Returns nothing.',
+  },
+
+  // ── Between chapters ───────────────────────────────────────────────
+  SharedConversationController_list_v1: {
+    status: 'open',
+    issues: [9340],
+    why: 'The latest message: `shared_conversations` skips a sender the caller blocked in any chapter. Masked once the scenario that proves it is named here.',
+  },
+  SharedConversationController_people_v1: {
+    status: 'no-foreign-content',
+    why: 'Names, photos and roles. A block does not hide that someone is in a conversation.',
+  },
+  TeamReportController_list_v1: FRAPP_MODERATION,
+  TeamReportController_attachments_v1: FRAPP_MODERATION,
+  TeamReportController_close_v1: FRAPP_MODERATION,
+  TeamReportController_removeMessage_v1: FRAPP_MODERATION,
+  TeamReportController_stop_v1: FRAPP_MODERATION,
+  TeamReportController_liftStop_v1: {
+    status: 'no-foreign-content',
+    why: 'Returns nothing.',
+  },
+
   // ── Polls ──────────────────────────────────────────────────────────
   PollController_vote_v1: {
     status: 'no-foreign-content',
@@ -643,7 +683,12 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     // `bid-vote-count:<vote>`, how many have voted on a name, read by that
     // vote's voters and whoever runs votes. No answer and no member is in
     // either, which `scripts/pglite/tiers/rush-bid-votes.mjs` proves.
-    creates: 5,
+    //
+    // The sixth (council_channels, #9340) asks `can_see_chat_presence` for who
+    // has a chat open, which is never told in a council's channel.
+    // `apps/web/lib/realtime/change-topics.spec.ts` proves the arm and
+    // `scripts/pglite/tiers/council-channels.mjs` the answer.
+    creates: 6,
     status: 'open',
     issues: [2725],
     why: "Authorizes a member's own `inbox:<user>`, which carries no message text and no blocked member's reaction, and Broadcast and Presence on `chat:channel:<id>`. Neither of those carries message content, and no client renders chat-topic presence (the push worker reads it). The one thing drawn is the typing indicator, which names the typist from that `userId` (#4325), and both clients drop a blocked member's `typing` from it (`visibleTypingUsers`, #2496). Open because that rule trusts the payload's client-written `userId`, which the insert policy does not check: a modified client can put another id in it, and so another member's name on the line (#2725).",

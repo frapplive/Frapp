@@ -12,6 +12,9 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks/use-members", () => ({
+  useChapterRoster: () => ({ data: undefined }),
+}));
 
 import * as router from "expo-router";
 import type { BlockState } from "@repo/chat-core/blocks";

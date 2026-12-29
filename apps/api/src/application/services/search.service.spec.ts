@@ -15,6 +15,9 @@ import {
   type ISearchRepository,
 } from '#domain/repositories/search.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
+import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
+import { CHAT_MESSAGE_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import {
   EMPTY_ACCESS_HOLDER,
   MEMBER_ACCESS_HOLDER,
@@ -56,7 +59,10 @@ describe('SearchService', () => {
     memberHasAnyPermission: jest.Mock;
     getAlumniRoleId: jest.Mock;
   };
-  let mockChatBlocks: { listBlockedUserIds: jest.Mock };
+  let mockChatBlocks: { listBlockedUserIds: jest.Mock; blockedIn: jest.Mock };
+  let shared: { findSeats: jest.Mock };
+  let users: { findDisplayIdentitiesByIds: jest.Mock };
+  let messageRepo: { findBegan: jest.Mock };
 
   const channel = (
     id: string,
@@ -106,7 +112,14 @@ describe('SearchService', () => {
       ),
     };
 
-    mockChatBlocks = { listBlockedUserIds: jest.fn().mockResolvedValue([]) };
+    mockChatBlocks = {
+      listBlockedUserIds: jest.fn().mockResolvedValue([]),
+      blockedIn: jest.fn().mockResolvedValue([]),
+    };
+    // No place in any conversation between chapters.
+    shared = { findSeats: jest.fn().mockResolvedValue([]) };
+    users = { findDisplayIdentitiesByIds: jest.fn().mockResolvedValue([]) };
+    messageRepo = { findBegan: jest.fn().mockResolvedValue(new Map()) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -115,10 +128,156 @@ describe('SearchService', () => {
         { provide: MEMBER_REPOSITORY, useValue: members },
         { provide: RbacService, useValue: mockRbacService },
         { provide: ChatBlockService, useValue: mockChatBlocks },
+        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: shared },
+        { provide: USER_REPOSITORY, useValue: users },
+        { provide: CHAT_MESSAGE_REPOSITORY, useValue: messageRepo },
       ],
     }).compile();
 
     service = module.get(SearchService);
+  });
+
+  describe('conversations between chapters', () => {
+    const JOB = '00000000-0000-4000-8000-0000000000b1';
+    const LATE = '00000000-0000-4000-8000-0000000000b2';
+    const SINCE = '2026-12-10T00:00:00.000Z';
+    const seat = (id: string, since: string | null = null) => ({
+      channel: {
+        id,
+        type: 'COUNCIL_JOB',
+        chapter_id: 'council-1',
+        seat: { chapter_id: 'ch-1', since, council: false },
+      },
+      stopped: false,
+    });
+    const hit = (
+      id: string,
+      channel_id: string,
+      created_at: string,
+      over: Record<string, unknown> = {},
+    ) => ({
+      id,
+      channel_id,
+      created_at,
+      content: 'formal date',
+      sender_id: 'user-ben',
+      thread_root_id: null,
+      ...over,
+    });
+    const day = (n: number) => `2026-12-${n}T00:00:00.000Z`;
+
+    /** Answers a channel's rows the way the query does: `after` included. */
+    const holds = (rows: ReturnType<typeof hit>[]) =>
+      repo.searchMessages.mockImplementation(
+        (
+          channelIds: string[],
+          _query: string,
+          _limit: number,
+          filters?: { after?: string },
+        ) =>
+          Promise.resolve(
+            rows.filter(
+              (row) =>
+                channelIds.includes(row.channel_id) &&
+                (!filters?.after || row.created_at >= filters.after),
+            ),
+          ),
+      );
+
+    beforeEach(() => {
+      users.findDisplayIdentitiesByIds.mockImplementation((ids: string[]) =>
+        Promise.resolve(ids.map((id) => ({ id, display_name: `Name ${id}` }))),
+      );
+    });
+
+    it('come back apart, newest first, each naming its sender', async () => {
+      shared.findSeats.mockResolvedValue([seat(JOB), seat(LATE, SINCE)]);
+      holds([hit('a', JOB, day(11)), hit('b', LATE, day(12))]);
+
+      const result = await service.search('ch-1', 'user-1', 'formal');
+
+      expect(shared.findSeats).toHaveBeenCalledWith(
+        'user-1',
+        'ch-1',
+        undefined,
+      );
+      expect(result.messages).toEqual([]);
+      expect(
+        result.between_messages?.map(({ id, sender_name }) => [
+          id,
+          sender_name,
+        ]),
+      ).toEqual([
+        ['b', 'Name user-ben'],
+        ['a', 'Name user-ben'],
+      ]);
+    });
+
+    it('hold nothing from before each place in them began, a late reply to an old thread included', async () => {
+      shared.findSeats.mockResolvedValue([seat(JOB), seat(LATE, SINCE)]);
+      holds([
+        hit('seen', JOB, '2026-12-01T00:00:00.000Z'),
+        hit('old', LATE, '2026-12-09T00:00:00.000Z'),
+        hit('late-reply', LATE, day(12), { thread_root_id: 'old' }),
+        hit('new-reply', LATE, day(12), { thread_root_id: 'recent' }),
+      ]);
+      messageRepo.findBegan.mockResolvedValue(
+        new Map([
+          ['late-reply', '2026-12-09T00:00:00.000Z'],
+          ['new-reply', day(11)],
+        ]),
+      );
+
+      const { between_messages } = await service.search(
+        'ch-1',
+        'user-1',
+        'formal',
+      );
+      expect(between_messages?.map(({ id }) => id)).toEqual([
+        'new-reply',
+        'seen',
+      ]);
+    });
+
+    it('hide everyone the caller blocked anywhere, name and words', async () => {
+      shared.findSeats.mockResolvedValue([seat(JOB)]);
+      holds([hit('a', JOB, day(11))]);
+      mockChatBlocks.blockedIn.mockResolvedValue(['user-ben']);
+
+      const { between_messages } = await service.search(
+        'ch-1',
+        'user-1',
+        'formal',
+      );
+      expect(between_messages).toEqual([
+        expect.objectContaining({
+          content: BLOCKED_MESSAGE_CONTENT,
+          sender_name: null,
+        }),
+      ]);
+    });
+
+    it('searched one at a time, answer in messages, and only for someone in it', async () => {
+      holds([hit('a', JOB, day(11))]);
+      const inOne = () =>
+        service.search('ch-1', 'user-1', 'formal', { channelId: JOB });
+      await expect(inOne()).resolves.toMatchObject({ messages: [] });
+
+      shared.findSeats.mockResolvedValue([seat(JOB)]);
+      const found = await inOne();
+      expect(found.messages.map(({ id }) => id)).toEqual(['a']);
+      expect(found).not.toHaveProperty('between_messages');
+    });
+
+    it('are left out of the answer when there are none, and out of Frapp Intelligence’s search', async () => {
+      await expect(
+        service.search('ch-1', 'user-1', 'formal'),
+      ).resolves.not.toHaveProperty('between_messages');
+
+      shared.findSeats.mockClear();
+      await service.searchMessagesIn('ch-1', 'user-1', 'formal', [JOB]);
+      expect(shared.findSeats).not.toHaveBeenCalled();
+    });
   });
 
   describe('query length (#3604)', () => {
@@ -443,7 +602,7 @@ describe('SearchService', () => {
         expect(result.members).toEqual([]);
         // A channel-scoped query is definitionally a chat search; firing the
         // other three would be work no such caller renders, once per
-        // debounced keystroke on an @ThrottleExpensiveRead() route.
+        // debounced keystroke.
         expect(repo.searchBackwork).not.toHaveBeenCalled();
         expect(repo.searchEvents).not.toHaveBeenCalled();
         expect(repo.searchMembers).not.toHaveBeenCalled();
@@ -1314,6 +1473,12 @@ describe('SearchService — chapter-wide message search over many channels (#326
           provide: ChatBlockService,
           useValue: { listBlockedUserIds: jest.fn().mockResolvedValue([]) },
         },
+        {
+          provide: SHARED_CONVERSATION_REPOSITORY,
+          useValue: { findSeats: jest.fn().mockResolvedValue([]) },
+        },
+        { provide: USER_REPOSITORY, useValue: {} },
+        { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
       ],
     }).compile();
     const service = module.get(SearchService);

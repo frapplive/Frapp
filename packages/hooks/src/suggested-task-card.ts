@@ -7,6 +7,7 @@ import {
   withEventFormStart,
   type EventFormDraft,
 } from "@repo/chat-core/event-form";
+import { carriesOver } from "@repo/chat-core/carry-over";
 import { suggestTaskDue } from "@repo/formatting";
 import {
   AI_SUGGESTION_COPY,
@@ -812,6 +813,13 @@ export function useSuggestedTaskCard(
  * the suggestion, the side and the picks). In memory only.
  */
 const KEPT = new Map<string, Record<string, unknown>>();
+carriesOver("suggested-task-cards", {
+  take: () => [...KEPT],
+  give: (kept) => {
+    for (const [scope, card] of kept as [string, Record<string, unknown>][])
+      KEPT.set(scope, card);
+  },
+});
 
 /** Forgets every meeting's kept card, as a spec starts. */
 export function forgetKeptSuggestionCards(): void {

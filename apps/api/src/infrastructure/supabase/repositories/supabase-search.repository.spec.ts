@@ -767,4 +767,25 @@ describe('SupabaseSearchRepository — findChannelsForAccess across pages', () =
 
     expect(rows.map((r) => r.id)).toEqual(pagedIds('ascending'));
   });
+
+  it('findChannelsForAccess leaves out the channels between chapters', async () => {
+    const [ordinary, twin] = seed().chat_channels;
+    const harness = createTenantHarness({
+      tables: {
+        chat_channels: [ordinary, twin].flatMap((channel) => [
+          channel,
+          { ...channel, id: `job-${String(channel.id)}`, type: 'COUNCIL_JOB' },
+          {
+            ...channel,
+            id: `news-${String(channel.id)}`,
+            type: 'COUNCIL_ANNOUNCEMENTS',
+          },
+        ]),
+      },
+    });
+    const repo = new SupabaseSearchRepository(harness.client);
+
+    const channels = await repo.findChannelsForAccess(CHAPTER_A);
+    expect(channels.map((c) => c.id)).toEqual([ordinary.id]);
+  });
 });

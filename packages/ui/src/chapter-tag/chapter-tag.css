@@ -1,0 +1,70 @@
+/* GENERATED from chapter-tag.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-chapter-tag-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tag-frame {
+    flex-direction: row;
+    align-items: center;
+    align-self: center;
+    flex-shrink: 1;
+    overflow: hidden;
+    border-radius: var(--fr-radius-mark);
+  }
+  .ui-chapter-tag-stub {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tag-stub {
+    max-width: 100%;
+    padding-left: var(--fr-spacing-1);
+    padding-right: var(--fr-spacing-1);
+  }
+  .ui-chapter-tag-letters {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tag-letters {
+    font-size: var(--fr-text-caption);
+    line-height: var(--fr-text-caption--line-height);
+    letter-spacing: var(--fr-text-caption--letter-spacing);
+    font-weight: var(--fr-text-caption--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-chapter-tag-letters:where(.ui-chapter-tag-letters--ink-dark) {
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-chapter-tag-letters:where(.ui-chapter-tag-letters--ink-light) {
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-chapter-tag-rest {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tag-rest {
+    flex-shrink: 1;
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+  }
+  .ui-chapter-tag-role {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tag-role {
+    font-size: var(--fr-text-caption);
+    line-height: var(--fr-text-caption--line-height);
+    letter-spacing: var(--fr-text-caption--letter-spacing);
+    font-weight: var(--fr-text-caption--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-paper-ink-light);
+  }
+}

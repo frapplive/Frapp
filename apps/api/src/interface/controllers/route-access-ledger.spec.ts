@@ -122,6 +122,8 @@ const USER_ROUTES: Record<string, string> = {
   'AiConnectionController.approve':
     'Connects it to a chapter named in the body; the service checks the caller is in it and holds ai:connect there.',
   'AiConnectionController.decline': "The caller's own no.",
+  'AiConnectionController.release':
+    "Lets another account answer it (#9416); only the caller's own open request is let go of.",
   'AiConsentController.getConsent': "The caller's own AI consent.",
   'AiConsentController.answerConsent': "The caller's own AI consent.",
   'AnalyticsController.getIdentity':
@@ -152,6 +154,13 @@ const USER_ROUTES: Record<string, string> = {
     "The Frapp team's check of a council (#8756), before the caller is anything to it; the 256-bit token in the body, from the team inbox's email, is the credential (only its hash is stored).",
   'CouncilReviewsController.decide':
     'Approves a council or asks it for more (#8756); the same token is the credential, and decide_council_review refuses someone in the council and records who answered.',
+  'TeamReportController.list':
+    "Frapp's team only: FrappTeamGuard refuses any verified address outside FRAPP_TEAM_EMAILS. What it reads belongs to no chapter.",
+  'TeamReportController.attachments': "Frapp's team only, by the same guard.",
+  'TeamReportController.close': "Frapp's team only, by the same guard.",
+  'TeamReportController.removeMessage': "Frapp's team only, by the same guard.",
+  'TeamReportController.stop': "Frapp's team only, by the same guard.",
+  'TeamReportController.liftStop': "Frapp's team only, by the same guard.",
   'SchoolPagesController.mine':
     "What councils share with the caller's own address (#8827), read by the address Auth verified for this sign-in; someone at a school belongs to no council.",
   'CouncilCheckInController.mine':
@@ -293,6 +302,8 @@ const NON_UUID_ID_PARAMS: Record<string, string> = {
   'AiConnectionController.approve:requestId':
     "Supabase Auth's own id for the request, not a Frapp row",
   'AiConnectionController.decline:requestId':
+    "Supabase Auth's own id for the request, not a Frapp row",
+  'AiConnectionController.release:requestId':
     "Supabase Auth's own id for the request, not a Frapp row",
   'GifController.removeFavorite:gifId':
     "the GIF provider's own id, not a Frapp row",

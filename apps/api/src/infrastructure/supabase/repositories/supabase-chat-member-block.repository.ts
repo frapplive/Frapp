@@ -2,7 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import type { IChatMemberBlockRepository } from '#domain/repositories/chat-moderation.repository.interface';
-import type { ChatMemberBlockRef } from '#domain/entities/chat-moderation.entity';
+import type {
+  BlockedPerson,
+  ChatMemberBlockRef,
+} from '#domain/entities/chat-moderation.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
@@ -12,8 +15,10 @@ import { omitColumns } from '../supabase.utils';
 /**
  * Per-chapter member block list (#2257).
  *
- * Every query filters on **both** `chapter_id` and `blocker_user_id`. The
- * chapter predicate is the ordinary tenancy rule — a block is scoped to one
+ * Every query on the table filters on **both** `chapter_id` and
+ * `blocker_user_id`; the two reads of a person's blocks everywhere go through
+ * functions, for conversations between chapters alone. The chapter predicate
+ * is the ordinary tenancy rule — a block is scoped to one
  * chapter, because a member can belong to several and blocking someone in one
  * says nothing about another. The blocker predicate is the privacy guarantee:
  * `spec/behavior/chat/README.md` requires that a blocked member cannot discover
@@ -111,6 +116,71 @@ export class SupabaseChatMemberBlockRepository implements IChatMemberBlockReposi
       }),
     );
     return new Set(chunks.flat().map((row) => row.blocker_user_id));
+  }
+
+  /** Shared inside a read-only scope, as {@link findBlockedUserIds} is. */
+  findPersonBlocked(blockerUserId: string): Promise<string[]> {
+    return readOnceShared(
+      sharedReadKeys.personBlocked(blockerUserId),
+      async () => {
+        const { data, error } = await this.supabase.rpc(
+          'shared_blocked_user_ids',
+          { p_user_id: blockerUserId },
+        );
+        if (error) throw new SupabaseQueryError(error);
+        return data ?? [];
+      },
+    );
+  }
+
+  /** One call however many there are: the ids go in the body, not the URL. */
+  async findPersonBlockersAmong(
+    blockedUserId: string,
+    candidateBlockerUserIds: string[],
+  ): Promise<Set<string>> {
+    if (candidateBlockerUserIds.length === 0) return new Set();
+    const { data, error } = await this.supabase.rpc('shared_blockers_among', {
+      p_blocked_user_id: blockedUserId,
+      p_candidates: candidateBlockerUserIds,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return new Set(data ?? []);
+  }
+
+  async listPeopleBlocked(blockerUserId: string): Promise<BlockedPerson[]> {
+    const { data, error } = await this.supabase.rpc('my_blocks', {
+      p_user: blockerUserId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  /** A repeat leaves the row as it was, so it keeps its date. */
+  async blockPerson(
+    blockerUserId: string,
+    blockedUserId: string,
+    blockedChapterId: string | null,
+  ): Promise<void> {
+    const { error } = await this.supabase.from('user_blocks').upsert(
+      {
+        blocker_user_id: blockerUserId,
+        blocked_user_id: blockedUserId,
+        chapter_id: blockedChapterId,
+      },
+      { onConflict: 'blocker_user_id,blocked_user_id', ignoreDuplicates: true },
+    );
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async unblockPerson(
+    blockerUserId: string,
+    blockedUserId: string,
+  ): Promise<void> {
+    const { error } = await this.supabase.rpc('unblock_person', {
+      p_blocker: blockerUserId,
+      p_blocked: blockedUserId,
+    });
+    if (error) throw new SupabaseQueryError(error);
   }
 
   /**

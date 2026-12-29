@@ -228,7 +228,7 @@ export function RadioPicture({
       className={uiClass(
         "picture",
         {},
-        `fr:group fr:min-w-0 fr:max-w-row-picker fr:cursor-pointer fr:rounded-group ${FOCUS_CLASS}`,
+        `fr:group fr:min-w-0 fr:cursor-pointer fr:rounded-group ${FOCUS_CLASS}`,
       )}
     >
       <span

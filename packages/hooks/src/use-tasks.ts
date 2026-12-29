@@ -74,7 +74,7 @@ export const taskKeys = {
 };
 
 /** What the Calendar reads of a task (`selectCalendarTasks`, `openTasksByMeeting`). */
-const KEPT_TASK_FIELDS = [
+export const KEPT_TASK_FIELDS = [
   "id",
   "title",
   "due_date",

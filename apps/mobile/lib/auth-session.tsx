@@ -809,54 +809,51 @@ export function AuthSessionProvider({
   const signOut = useCallback(async () => {
     // While the session still works: what it recorded last goes with it.
     await getRecorder()?.signOut();
-    if (supabase) {
-      let ended = false;
-      try {
-        const { error } = await supabase.auth.signOut();
-        ended = !error;
-      } catch {
-        // Never propagate. Callers navigate away on return (Settings →
-        // Account, `components/settings/personal/account-page.tsx`), so a
-        // thrown network error would strand the member on an authenticated
-        // screen while the local session below is already gone.
-      }
-      // A global sign-out that can't reach Auth (offline, or a refresh it
-      // couldn't make) leaves the session in supabase-js storage, refresh
-      // token and all, and the next launch would restore it (#5935). End it
-      // on this device anyway; only the server revoke is lost.
-      if (!ended) {
-        try {
-          await supabase.auth.signOut({ scope: "local" });
-        } catch {
-          // As above: sign-out never appears to fail.
-        }
-      }
-    }
 
-    // Always clear locally, even when the remote revoke failed — a token left
-    // in memory would keep the SDK sending a Bearer header for a session
-    // the member believes they ended.
-    setAuthToken(null);
-    // Drop every cached query on the way out, for every sign-out path.
-    //
-    // Mobile's `QueryClient` is a module singleton, and the rest of this
-    // function clears only the session, the token and React state — so without this the
-    // next member to sign in on the same device is served the previous one's
-    // rows until each entry goes stale. Several keys are not account-scoped at
-    // all (`["settings"]`, `["user","me"]`), so they would never re-key their
-    // way out of it.
-    //
-    // This lives here rather than in the screens because every screen that
-    // signs out calls this `signOut`, and when each had to remember the clear
-    // for itself the picker's landed only after the leak was noticed a second
-    // time. Owning it at this single funnel is what stops the next screen that
-    // signs out from reintroducing it. An in-place uid swap uses the same
-    // helper from `applySession` so it cannot forget the drop either.
-    clearProductQueryCache();
-    previousAuthUserIdRef.current = null;
-    setSession(null);
-    setStatus("unauthenticated");
-    resetObservabilityOnLogout();
+    let cleared = false;
+    const clear = () => {
+      if (cleared) return;
+      cleared = true;
+      // A token left in memory would keep the SDK sending a Bearer header for
+      // a session the member believes they ended.
+      setAuthToken(null);
+      // Drop every cached query on the way out, for every sign-out path.
+      //
+      // Mobile's `QueryClient` is a module singleton, and the rest of this
+      // clears only the session, the token and React state, so without this
+      // the next member to sign in on the same device is served the previous
+      // one's rows until each entry goes stale. Several keys are not
+      // account-scoped at all (`["settings"]`, `["user","me"]`), so they would
+      // never re-key their way out of it.
+      //
+      // It lives here rather than in the screens because every screen that
+      // signs out calls this `signOut`. An in-place uid swap uses the same
+      // helper from `applySession` so it cannot forget the drop either.
+      clearProductQueryCache();
+      previousAuthUserIdRef.current = null;
+      setSession(null);
+      setStatus("unauthenticated");
+      resetObservabilityOnLogout();
+    };
+
+    // supabase-js drops the stored session and says so before it asks Auth to
+    // end it, so an offline sign-out holds (#5935). Clear then, once, and never
+    // after the answer: sign-in is already open, and a slow answer would clear
+    // the next member's session.
+    const heard = supabase?.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") clear();
+    });
+    try {
+      // This phone and nothing else (Paul, 2026-12-29): the member's other
+      // devices and their connected AI apps stay signed in.
+      await supabase?.auth.signOut({ scope: "local" });
+    } catch {
+      // Never propagate: a thrown network error would strand the member on an
+      // authenticated screen while the local session is already gone.
+    }
+    heard?.data.subscription.unsubscribe();
+    // A sign-out that failed before it said so still ends here.
+    clear();
   }, [supabase]);
 
   // Signed in with no token yet: the claim can't be read. Decoding is

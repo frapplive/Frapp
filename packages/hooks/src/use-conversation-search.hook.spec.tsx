@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SIDE_PANE_WORDS } from "@repo/validation";
+import { SEARCH_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { useConversationSearch } from "./use-conversation-search";
 import type { SearchFilters } from "./use-search";
 
@@ -21,9 +21,9 @@ vi.mock("./use-search", async (importOriginal) => ({
     return search.answer;
   },
 }));
-vi.mock("./use-chat", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./use-chat")>()),
-  useChannels: () => ({
+vi.mock("./shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./shared-conversations")>()),
+  useAllChannels: () => ({
     data: [
       { id: "c1", name: "Brothers", type: "PUBLIC" },
       { id: "c2", name: "Cabinet", type: "PUBLIC" },
@@ -31,16 +31,27 @@ vi.mock("./use-chat", async (importOriginal) => ({
     ],
   }),
 }));
+const named = vi.hoisted(() => (byId: Record<string, string>) => ({
+  byId,
+  nameFor: (id: string) => byId[id] ?? null,
+  avatarFor: (id: string) => `/${id}.png`,
+  avatarTintFor: (id: string) => `tint of ${id}`,
+}));
+const people = vi.hoisted(() => ({
+  chapter: { u1: "Sam Lee", u2: "Ana Diaz" } as Record<string, string>,
+  /** Who the open conversation's own people are, when it is between chapters. */
+  here: null as Record<string, string> | null,
+}));
 vi.mock("./use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-members")>()),
-  useMemberDisplayNames: () => ({
-    byId: { u1: "Sam Lee", u2: "Ana Diaz" },
-    nameFor: (id: string) => ({ u1: "Sam Lee", u2: "Ana Diaz" })[id] ?? null,
-    avatarFor: (id: string) => `/${id}.png`,
-    avatarTintFor: (id: string) => `tint of ${id}`,
-  }),
+  useMemberDisplayNames: () => named(people.here ?? people.chapter),
+  useChapterDisplayNames: () => named(people.chapter),
 }));
-const wait = vi.hoisted(() => ({ held: null as string | null }));
+const wait = vi.hoisted(() => ({
+  held: null as string | null,
+  tooMany: false,
+}));
+vi.mock("./search-pace", () => ({ useSearchHeld: () => wait.tooMany }));
 vi.mock("./use-debounced-value", () => ({
   useDebouncedValue: <T,>(value: T) => (wait.held ?? value) as T,
 }));
@@ -74,6 +85,7 @@ const typed = (words = "dues") => {
 beforeEach(() => {
   vi.clearAllMocks();
   wait.held = null;
+  wait.tooMany = false;
   search.asked = [];
   search.answer = answered([]);
 });
@@ -95,6 +107,20 @@ describe("what stands under the filters", () => {
     search.answer = { ...answered([]), data: undefined, isFetching: true };
     const first = typed().current;
     expect([first.shows, first.counted]).toEqual(["searching", ""]);
+  });
+
+  it("says that it asks again after too many searches, and is no failure", () => {
+    wait.tooMany = true;
+    search.answer = { ...answered([]), data: undefined, isFetching: true };
+    const { current } = typed();
+    expect([current.shows, current.line, current.counted]).toEqual([
+      "held",
+      SEARCH_WORDS.tooMany,
+      // Told to a screen reader too, which nothing else would.
+      SEARCH_WORDS.tooMany,
+    ]);
+    search.answer = answered([message("m1", "c1", "u2")]);
+    expect(typed().current.shows).toBe("found");
   });
 
   it("keeps the list while the same search is asked again", () => {
@@ -196,6 +222,26 @@ describe("a result", () => {
       createdAt: "2026-11-15T19:02:00Z",
     });
     expect(words).toEqual(["dues", "for"]);
+  });
+
+  it("is named by who is in its own conversation, else by the server", () => {
+    people.here = { u9: "Kai Brooks" };
+    search.answer = answered([
+      message("m1", "c1", "u9"),
+      message("m2", "c2", "u1"),
+      { ...message("m3", "c2", "u9"), author_name: "Kai Brooks of Delta" },
+    ]);
+    const { hits, from } = typed("Dues for").current;
+    people.here = null;
+    expect(hits.map((hit) => hit.author)).toEqual([
+      "Kai Brooks",
+      "Sam Lee",
+      "Kai Brooks of Delta",
+    ]);
+    expect(from.options.map((option) => option.label)).toEqual([
+      SIDE_PANE_WORDS.fromAnyone,
+      "Kai Brooks",
+    ]);
   });
 
   it("is none when the answer holds no list", () => {

@@ -1,4 +1,8 @@
-import type { ChatMessageFlag, VideoEmbed } from '@repo/validation';
+import type {
+  BetweenChaptersType,
+  ChatMessageFlag,
+  VideoEmbed,
+} from '@repo/validation';
 import type { ChatNotificationLevel } from './chat-notification-preference.entity';
 
 export type ChannelType =
@@ -73,6 +77,11 @@ export interface ChatChannel {
    * `who_can_see` is a list, a database check) for clients that draw a lock.
    */
   type: ChannelType;
+  /**
+   * The job a council's job channel is for, in lower case as `council_jobs()`
+   * has it (#9340). Null on every other channel.
+   */
+  council_job?: string | null;
   /**
    * The gate before #3722. Read by nothing in the API for access; kept
    * because shipped clients receive it. Dropped in #4286.
@@ -170,11 +179,56 @@ export interface ChatChannel {
 }
 
 /**
+ * A `chat_channels` row as stored. {@link ChatChannel} is a chapter's own
+ * channel, so a read answers one only after leaving out the two types between
+ * chapters, and the compiler holds a new read to that.
+ */
+export type ChatChannelRow = Omit<ChatChannel, 'type'> & {
+  type: ChannelType | BetweenChaptersType;
+  /** The job a `COUNCIL_JOB` channel is for (`councilJobOf`); null on any other. */
+  council_job?: string | null;
+};
+
+/**
+ * One of a council's channels for its chapters' officers
+ * (`spec/behavior/chat/between-chapters.md`). `chapter_id` is the council,
+ * which owns it, never the chapter a reader speaks for ({@link ChannelSeat}).
+ */
+export type SharedChannelRow = Omit<ChatChannel, 'type'> & {
+  type: BetweenChaptersType;
+  council_job: string | null;
+};
+
+/** A person's place in a conversation between chapters, worked out on every read. */
+export interface ChannelSeat {
+  /** The chapter or council they speak for: the one their request names. */
+  chapter_id: string;
+  /**
+   * They read nothing from before this (`channelShows`). Null reads all of it.
+   */
+  since: string | null;
+  /** They speak for the council that owns the channel. */
+  council: boolean;
+}
+
+export type SharedChannel = SharedChannelRow & { seat: ChannelSeat };
+
+/**
+ * A channel its caller may use, from a check that also takes conversations
+ * between chapters. `seat` says which it is. With one, `chapter_id` is the
+ * owning council: what is the channel's own (its files, its reports) goes by
+ * that, and what is the person's own (their levels, their notifications) by
+ * `seat.chapter_id`.
+ */
+export type OpenedChannel =
+  (ChatChannel & { seat?: undefined }) | SharedChannel;
+
+/**
  * The columns the push worker routes and authorizes a push on, read by
  * `IChatChannelRepository.findPushRouting` and cached by `ChannelCacheService`.
  */
 export type ChatChannelPushRouting = Pick<
-  ChatChannel,
+  ChatChannelRow,
   | 'id'
   | 'chapter_id'
   | 'name'
@@ -266,6 +320,13 @@ export interface ChatMessage {
    * reader of either path check which kind of value it held.
    */
   external_message_id?: string | null;
+  /**
+   * The chapter the sender spoke for, on a message between chapters: an old
+   * one keeps its tag after they lose the job. Set from their seat, never by a
+   * client. Null anywhere else, and once that chapter or the sender's account
+   * is deleted.
+   */
+  from_chapter_id?: string | null;
   content: string;
   type: MessageType;
   /** Extended hot-path kind (Chunk 02). Optional for older rows; defaults to 'text'. */

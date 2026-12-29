@@ -5,6 +5,7 @@ import { abortReason } from "@repo/api-sdk/abort";
 import {
   can,
   isDirectChannel,
+  SHARED_CONVERSATIONS_KEY,
   type ChatChapterLevel,
   type ChannelNotificationPick,
   type ChatNotificationLevel,
@@ -19,6 +20,7 @@ import {
   useMutation,
   useQueryClient,
   type QueryClient,
+  type QueryKey,
   queryOptions,
 } from "@tanstack/react-query";
 import {
@@ -41,6 +43,11 @@ import { putSignedUpload } from "./put-signed-upload";
 import { waitOutRateLimit } from "./rate-limit-waits";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { chatActivityStampsSettled } from "./read-cursor";
+import {
+  invalidateSharedConversations,
+  isSharedChannel,
+  patchSharedConversation,
+} from "./shared-conversations-cache";
 import {
   invalidateNotificationLists,
   markChannelNotificationsReadInCache,
@@ -184,19 +191,29 @@ export function useChannelLatestMessages(options?: {
 
 /**
  * Re-read the per-channel summaries every unread badge and preview draws
- * from: the unread counts and the latest-message previews, by exact key. One
- * helper so a badge and its preview can't be refreshed on different paths
+ * from: the unread counts and the latest-message previews, by exact key, and
+ * the conversations between chapters, whose list carries both. One helper so
+ * a badge and its preview can't be refreshed on different paths
  * (`useChannelLatestMessages` promises they move together).
  */
-export function invalidateChannelSummaries(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({
-    queryKey: CHANNEL_UNREAD_COUNTS_KEY,
-    exact: true,
-  });
-  void queryClient.invalidateQueries({
-    queryKey: CHANNEL_LATEST_MESSAGES_KEY,
-    exact: true,
-  });
+export async function invalidateChannelSummaries(
+  queryClient: QueryClient,
+): Promise<void> {
+  await Promise.all([
+    invalidateChapterSummaries(queryClient),
+    invalidateSharedConversations(queryClient),
+  ]);
+}
+
+/** The chapter's half of {@link invalidateChannelSummaries}. */
+export async function invalidateChapterSummaries(
+  queryClient: QueryClient,
+): Promise<void> {
+  await Promise.all(
+    [CHANNEL_UNREAD_COUNTS_KEY, CHANNEL_LATEST_MESSAGES_KEY].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey, exact: true }),
+    ),
+  );
 }
 
 /**
@@ -213,15 +230,20 @@ function invalidateChannelSet(
   options?: {
     /** Reads to pass over, a deleted channel's own (`forgetChannel`). */
     except?: GoneQuery;
+    /** Only marks them old, for the app's return to the front to read. */
+    later?: boolean;
   },
 ): void {
   const except = options?.except;
+  const when = options?.later ? ({ refetchType: "none" } as const) : {};
   void queryClient.invalidateQueries({
     queryKey: ["channels"],
+    ...when,
     ...(except ? { predicate: (query) => !except(query) } : {}),
   });
   void queryClient.invalidateQueries({
     queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
+    ...when,
   });
 }
 
@@ -232,11 +254,15 @@ function invalidateChannelSet(
  * rail drops it without one more request for the channel itself. Read stamps
  * skip it from now on (`isChannelGone`).
  */
-export function forgetChannel(queryClient: QueryClient, channelId: string) {
+export function forgetChannel(
+  queryClient: QueryClient,
+  channelId: string,
+  { later = false }: { later?: boolean } = {},
+) {
   markChannelGone(channelId);
   const own = channelOwnQuery(channelId);
   forgetGoneQueries(queryClient, own);
-  invalidateChannelSet(queryClient, { except: own });
+  invalidateChannelSet(queryClient, { except: own, later });
 }
 
 export function usePinnedMessages(channelId: string) {
@@ -400,7 +426,7 @@ function invalidateCategoryFollowers(queryClient: QueryClient): void {
 /** Per-channel notification level. `off` is what the UI calls "muted". */
 export type { ChatNotificationLevel } from "@repo/validation";
 
-interface ChannelNotificationPreference {
+export interface ChannelNotificationPreference {
   channel_id: string;
   level: ChatNotificationLevel;
   /**
@@ -543,21 +569,28 @@ export function useChannelNotificationPreferences() {
   // A mute for a while ends on the server by itself; read again when the
   // first running one ends, so no menu, filter or unread mark keeps
   // treating the channel as muted after it (#7833).
-  const nextMuteEnd = earliestMuteEnd(query.data);
+  useRereadAtMuteEnd(query.data, CHANNEL_NOTIFICATION_PREFERENCES_KEY);
+
+  return query;
+}
+
+/** Reads `queryKey` again when the first running mute in its `rows` ends. */
+export function useRereadAtMuteEnd(
+  rows: Parameters<typeof earliestMuteEnd>[0],
+  queryKey: QueryKey,
+): void {
+  const queryClient = useQueryClient();
+  const nextMuteEnd = earliestMuteEnd(rows);
   useEffect(() => {
     if (nextMuteEnd === null) return;
     const wait = Math.max(0, nextMuteEnd - Date.now()) + 1000;
     // Past a day a timer is no use: the read goes stale long before.
     if (wait > 24 * 60 * 60 * 1000) return;
     const timer = setTimeout(() => {
-      void queryClient.invalidateQueries({
-        queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
-      });
+      void queryClient.invalidateQueries({ queryKey });
     }, wait);
     return () => clearTimeout(timer);
-  }, [nextMuteEnd, queryClient]);
-
-  return query;
+  }, [nextMuteEnd, queryClient, queryKey]);
 }
 
 /** When the first running mute in `rows` ends, in ms, or `null`. */
@@ -600,22 +633,30 @@ export function useSetChannelNotificationLevel() {
       if (error) throw error;
       return data as { channel_id: string };
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
-      });
+    onSuccess: (_data, { channelId }) => {
+      void rereadLevel(queryClient, channelId);
     },
     // A failed write must not leave the control asserting a level the server
     // never stored. Re-reading is the honest recovery: the popover snaps back
     // to the real level instead of silently displaying the one that failed.
     // The caller still surfaces `isError` — this only repairs the displayed
     // state, it does not tell the member anything on its own.
-    onError: () => {
-      queryClient.invalidateQueries({
-        queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
-      });
+    onError: (_error, { channelId }) => {
+      void rereadLevel(queryClient, channelId);
     },
   });
+}
+
+/** Reads one conversation's level again, from the list that carries it. */
+function rereadLevel(
+  queryClient: QueryClient,
+  channelId: string,
+): Promise<void> {
+  return isSharedChannel(queryClient, channelId)
+    ? invalidateSharedConversations(queryClient)
+    : queryClient.invalidateQueries({
+        queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
+      });
 }
 
 /**
@@ -626,10 +667,6 @@ export function useSetChannelNotificationLevel() {
 export function useSetChannelMute() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
-  const reread = () =>
-    queryClient.invalidateQueries({
-      queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
-    });
   return useMutation({
     mutationKey: ["channels", "set-channel-mute"],
     mutationFn: async ({
@@ -655,8 +692,8 @@ export function useSetChannelMute() {
       if (error) throw error;
       return { channel_id: channelId };
     },
-    onSuccess: reread,
-    onError: reread,
+    onSuccess: (_data, { channelId }) => rereadLevel(queryClient, channelId),
+    onError: (_error, { channelId }) => rereadLevel(queryClient, channelId),
   });
 }
 
@@ -1110,16 +1147,27 @@ function markChannelReadInCounts(
   channelId: string,
   lastReadAt: string,
 ): void {
+  const shared = isSharedChannel(queryClient, channelId);
+  const queryKey = shared
+    ? SHARED_CONVERSATIONS_KEY
+    : CHANNEL_UNREAD_COUNTS_KEY;
   // A read of the counts already on its way was taken before the stamp and
   // would land on top of the zero: re-read them instead, which cancels it.
-  if (
-    queryClient.getQueryState(CHANNEL_UNREAD_COUNTS_KEY)?.fetchStatus ===
-    "fetching"
-  ) {
-    void queryClient.invalidateQueries({
-      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
-      exact: true,
-    });
+  if (queryClient.getQueryState(queryKey)?.fetchStatus === "fetching") {
+    void queryClient.invalidateQueries({ queryKey, exact: true });
+    return;
+  }
+  const read = {
+    unread_count: 0,
+    mention_count: 0,
+    last_read_at: lastReadAt,
+    first_unread_at: null,
+  };
+  if (shared) {
+    patchSharedConversation(queryClient, channelId, (channel) => ({
+      ...channel,
+      unread: { ...channel.unread, ...read },
+    }));
     return;
   }
   queryClient.setQueryData<ChannelUnreadCount[]>(
@@ -1127,15 +1175,7 @@ function markChannelReadInCounts(
     (rows) => {
       if (!rows?.some((row) => row.channel_id === channelId)) return rows;
       return rows.map((row) =>
-        row.channel_id === channelId
-          ? {
-              ...row,
-              unread_count: 0,
-              mention_count: 0,
-              last_read_at: lastReadAt,
-              first_unread_at: null,
-            }
-          : row,
+        row.channel_id === channelId ? { ...row, ...read } : row,
       );
     },
   );

@@ -812,6 +812,8 @@ describe("the phone's Roles and permissions", () => {
           line: expect.stringMatching(/^Couldn't update Studying abroad\./),
         }),
       );
+      // A pick is cleared a tick after its save settles (`usePicks`).
+      await act(() => new Promise<void>((next) => setTimeout(next)));
       expect(switchOf("Included in Points").props.value).toBe(true);
     });
 

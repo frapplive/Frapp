@@ -28,7 +28,9 @@ import { answerText, type AppAnswer } from './app-answer';
 import type { AppTool, AppToolContext } from './app-tool';
 import { EventAppTool } from './tools/event.tool';
 import { MinutesAppTool } from './tools/minutes.tool';
-import { PastDueAppTool } from './tools/past-due.tool';
+import { CalendarAppTool } from './tools/calendar.tool';
+import { SearchMinutesAppTool } from './tools/search-minutes.tool';
+import { TasksAppTool } from './tools/tasks.tool';
 import { RoleHoldersAppTool } from './tools/role-holders.tool';
 import { YourWeekAppTool } from './tools/your-week.tool';
 
@@ -47,6 +49,9 @@ export interface ServedApp {
 const switchedOff = (chapter: string) =>
   `This member's role in ${chapter} can't use connected AI apps right now. An officer can turn on "Connect AI apps" for it in Frapp.`;
 
+const mayConnect = (held: ReadonlySet<string>) =>
+  held.has(WILDCARD) || held.has(SystemPermissions.AI_CONNECT);
+
 /** A connection used again this soon keeps the time already written. */
 const USED_AGAIN_MS = 60_000;
 
@@ -63,9 +68,11 @@ export class ConnectedAppService {
 
   constructor(
     week: YourWeekAppTool,
-    pastDue: PastDueAppTool,
+    tasks: TasksAppTool,
     event: EventAppTool,
+    calendar: CalendarAppTool,
     minutes: MinutesAppTool,
+    searchMinutes: SearchMinutesAppTool,
     roles: RoleHoldersAppTool,
     private readonly rbac: RbacService,
     private readonly analytics: AnalyticsService,
@@ -75,7 +82,7 @@ export class ConnectedAppService {
     private readonly connections: IAiConnectionRepository,
     config: ConfigService,
   ) {
-    this.tools = [week, pastDue, event, minutes, roles];
+    this.tools = [week, tasks, event, calendar, minutes, searchMinutes, roles];
     this.appOrigin = resolveAppOrigin(config);
   }
 
@@ -93,14 +100,13 @@ export class ConnectedAppService {
         live.connection.user_id,
       ),
     );
-    const on = held.has(WILDCARD) || held.has(SystemPermissions.AI_CONNECT);
     return {
       tools: toolsMemberMayUse(
         this.tools,
         held,
         live.chapter.enabled_modules ?? null,
       ),
-      ask: (tool, args) => this.ask(tool, args, live, on),
+      ask: (tool, args) => this.ask(tool, args, live, held),
     };
   }
 
@@ -112,9 +118,10 @@ export class ConnectedAppService {
     tool: AppTool,
     args: unknown,
     { connection, chapter, member }: LiveConnection,
-    on: boolean,
+    held: ReadonlySet<string>,
   ): Promise<{ answer: AppAnswer; text: string }> {
     const now = new Date();
+    const on = mayConnect(held);
     let outcome: Outcome = on ? 'failed' : 'switched_off';
     try {
       if (!on) {
@@ -133,6 +140,7 @@ export class ConnectedAppService {
         userId: connection.user_id,
         chapter,
         member,
+        permissions: held,
         now,
         timeZone:
           recipientTimeZone(

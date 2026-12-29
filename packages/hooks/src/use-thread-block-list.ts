@@ -11,6 +11,7 @@ import {
 import { drawnInConversation } from "@repo/chat-core/deleted";
 import { blockIdsWithFloor } from "@repo/chat-core/first-chunk";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { useConversationPeople } from "./conversation-people";
 import { useBlockedUserIds, type BlockedUserIds } from "./use-chat-safety";
 
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -62,13 +63,19 @@ export interface ThreadBlockList {
  * the list has been read this session the ids carry it (`blockIdsWithFloor`),
  * because kept rows paint before the list answers and carry old verdicts.
  * `null` or an empty set is the behaviour without one.
+ *
+ * Inside a conversation between chapters the list is everyone the viewer
+ * blocked anywhere. The chapter's floor still holds there, since each block in
+ * it is one of them.
  */
 export function useThreadBlockList(
   messages: readonly ChatMessage[],
   viewerId: string | null,
   floor: ReadonlySet<string> | null,
 ): ThreadBlockList {
-  const blockList = useBlockedUserIds();
+  const blockList = useBlockedUserIds(
+    useConversationPeople() ? "between" : "chapter",
+  );
   const clearance = useSyncExternalStore(
     blockClearance.subscribe,
     () => blockClearance.snapshot(viewerId),

@@ -11,9 +11,13 @@ import { API_WAKE_REPOSITORY } from '#domain/repositories/api-wake.repository.in
 import { SupabaseChatNotificationPreferenceRepository } from '../../infrastructure/supabase/repositories/supabase-chat-notification-preference.repository';
 import { SupabaseChatPushDispatchRepository } from '../../infrastructure/supabase/repositories/supabase-chat-push-dispatch.repository';
 import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
+import { SupabaseChatMessageRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message.repository';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/chat-notification-preference.repository.interface';
 import { CHAT_PUSH_DISPATCH_REPOSITORY } from '#domain/repositories/chat-push-dispatch.repository.interface';
-import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
+import {
+  CHAT_CHANNEL_REPOSITORY,
+  CHAT_MESSAGE_REPOSITORY,
+} from '#domain/repositories/chat.repository.interface';
 import { CHAT_THREAD_REPOSITORY } from '#domain/repositories/chat-thread.repository.interface';
 import { SupabaseChatThreadRepository } from '../../infrastructure/supabase/repositories/supabase-chat-thread.repository';
 import { NotificationModule } from '../notification/notification.module';
@@ -33,7 +37,8 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
  *
  * Imports `NotificationModule` to reuse the preference-aware,
  * quiet-hours-aware Expo fanout; `ChapterModule` to access
- * `CHAPTER_REPOSITORY` (used by `remindAbout` for chapter module toggles).
+ * `CHAPTER_REPOSITORY` (used by `remindAbout` for chapter module toggles, and
+ * to name the chapters in a push between them).
  */
 @Module({
   // `RbacModule` → `RbacService`, used to resolve effective permissions when
@@ -58,7 +63,8 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
     ChatBlockModule,
     // Which recipients a push names a mentioned event to (#8816).
     ChatEventNamesModule,
-    // Whether a task's assignee reads the channel, for a reminder (#6485).
+    // Whether a task's assignee reads the channel, for a reminder (#6485), and
+    // who reads a conversation between chapters.
     ChannelAccessModule,
   ],
   providers: [
@@ -85,6 +91,11 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
     {
       provide: CHAT_CHANNEL_REPOSITORY,
       useClass: SupabaseChatChannelRepository,
+    },
+    // When a reply's thread began, for a reader who joined part way.
+    {
+      provide: CHAT_MESSAGE_REPOSITORY,
+      useClass: SupabaseChatMessageRepository,
     },
     // Thread follows decide a thread reply's audience (#3785).
     {

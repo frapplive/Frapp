@@ -15,6 +15,7 @@ const reads = vi.hoisted(() => ({
 vi.mock("./use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-members")>()),
   useMemberDisplayNames: () => NAMES,
+  useChapterRoster: () => ({ data: undefined }),
 }));
 const NAMES = vi.hoisted(() => ({
   nameFor: (id: string) => (id === "u1" ? "Maya Kim" : null),

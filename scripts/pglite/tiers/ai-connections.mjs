@@ -10,6 +10,7 @@ import { db, miss } from "../harness.mjs";
 //   token at all, and so does an app's when the hook itself fails;
 // - a member's ordinary sign-in is what it was;
 // - `ai_connection` is no Postgres role, so PostgREST can never act as it;
+// - a connection counts as live while its app has a session (#9419);
 // - leaving the chapter ends the connection, and one member connects one
 //   client once.
 console.log("\n=== Functional: connected AI apps (20261229035138) ===");
@@ -106,6 +107,59 @@ try {
       .rows.length === 0,
     "ai_connection is not a Postgres role",
   ]);
+
+  const live = async (user = USER) =>
+    (await db.query(`select id from live_ai_connections($1)`, [user])).rows.map(
+      ({ id }) => id,
+    );
+  const session = (id, client, notAfter = "null", auth = AUTH) =>
+    db.exec(
+      `insert into auth.sessions (id, user_id, oauth_client_id, not_after)
+         values ('${id}', '${auth}', ${client}, ${notAfter})`,
+    );
+  const justConnected = await live();
+  await db.exec(
+    `update ai_connections set created_at = now() - interval '1 day' where id = '${ROW}'`,
+  );
+  // None of these is this member's live sign-in for this app: their own
+  // device, the app's that ran out, another app's, another member's.
+  await session("a8039000-0000-4000-8000-0000000000b1", "null");
+  await session(
+    "a8039000-0000-4000-8000-0000000000b2",
+    `'${CLIENT}'`,
+    "now() - interval '1 day'",
+  );
+  await session("a8039000-0000-4000-8000-0000000000b4", "gen_random_uuid()");
+  await session(
+    "a8039000-0000-4000-8000-0000000000b5",
+    `'${CLIENT}'`,
+    "null",
+    "a8039000-0000-4000-8000-0000000000c5",
+  );
+  const before = await live();
+  await session("a8039000-0000-4000-8000-0000000000b3", `'${CLIENT}'`);
+  const during = await live();
+  const theirs = await live("a8039000-0000-4000-8000-0000000000c6");
+  const grants = (
+    await db.query(`
+      select has_function_privilege('authenticated', 'live_ai_connections(uuid)', 'execute') as member,
+             has_function_privilege('service_role', 'live_ai_connections(uuid)', 'execute') as api
+    `)
+  ).rows[0];
+  checks.push([
+    justConnected.join() === ROW &&
+      before.length === 0 &&
+      during.join() === ROW &&
+      theirs.length === 0,
+    "a connection is live while its app has a session, or is about to",
+  ]);
+  checks.push([
+    grants.member === false && grants.api === true,
+    "only the service role asks which are live",
+  ]);
+  await db.exec(
+    `delete from auth.sessions where id::text like 'a8039000-0000-4000-8000-0000000000b%'`,
+  );
 
   let twice = false;
   try {

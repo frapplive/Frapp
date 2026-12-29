@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CHAT_BACKGROUND_KEYS,
+  channelTakesBackground,
   HANUKKAH_FIRST_CANDLE,
   hanukkahCandles,
   hanukkahFlairCandles,
@@ -10,6 +11,12 @@ import {
   withHanukkah,
   withHolidaySeason,
 } from "./chat-backgrounds";
+
+it("only a chapter's own channel takes a background", () => {
+  expect(channelTakesBackground({ type: "PUBLIC" })).toBe(true);
+  for (const type of ["DM", "GROUP_DM", "COUNCIL_JOB", "COUNCIL_ANNOUNCEMENTS"])
+    expect(channelTakesBackground({ type })).toBe(false);
+});
 
 /** The Holiday season (#6149): Dec 1 to 26 in the viewer's own local date. */
 describe("isHolidaySeason", () => {

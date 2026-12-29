@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { carryOver } from "@repo/chat-core/carry-over";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   notifications: undefined as unknown,
@@ -27,12 +30,17 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   invalidateNotificationLists: state.invalidateLists,
   useMarkNotificationsRead: () => ({ mutate: state.markManyRead }),
   useNotifications: () => ({ data: state.notifications }),
-  useChannelUnreadCounts: () => ({ data: state.unread }),
-  useChannels: () => ({ data: state.channels }),
-  useChannelNotificationPreferences: () => ({ data: state.prefs }),
   useMarkNotificationRead: () => ({ mutate: state.markRead }),
   useUserSettings: () => ({ data: state.settings }),
   useUpdateUserSettings: () => ({ mutate: state.updateSettings }),
+}));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/shared-conversations")
+  >()),
+  useAllUnread: () => ({ data: state.unread }),
+  useAllChannels: () => ({ data: state.channels }),
+  useAllLevels: () => ({ data: state.prefs }),
 }));
 const sentry = vi.hoisted(() => ({ setTag: vi.fn(), captureMessage: vi.fn() }));
 vi.mock("@sentry/nextjs", () => sentry);
@@ -178,6 +186,37 @@ describe("useDesktopRuntime", () => {
     state.prefs = [];
     rerender();
     expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(true);
+  });
+
+  it("raises what landed while a new version loaded, and nothing it had raised", async () => {
+    state.notifications = [chatRow("old", "c-1", 1)];
+    const { rerender, unmount } = renderHook(() => useDesktopRuntime(opens));
+    state.notifications = [
+      chatRow("raised", "c-2", 2),
+      chatRow("old", "c-1", 1),
+    ];
+    rerender();
+    expect(shown).toHaveLength(1);
+    // A click on it is answered by this page, so the reload waits a moment.
+    expect(hasUnsavedWork()).toBe(true);
+    vi.useFakeTimers({ now: Date.now() + 5 * 60_000 });
+    expect(hasUnsavedWork()).toBe(false);
+
+    carryOver();
+    vi.resetModules();
+    const next = await import("./use-desktop-runtime");
+    unmount();
+    shown.length = 0;
+    state.notifications = [
+      chatRow("landed", "c-3", 3),
+      chatRow("raised", "c-2", 2),
+      chatRow("old", "c-1", 1),
+    ];
+    renderHook(() => next.useDesktopRuntime(opens));
+    expect(shown.map(({ options }) => options.tag)).toHaveLength(1);
+    shown[0]!.onclick?.();
+    expect(state.push).toHaveBeenCalledWith("/opened/landed");
+    vi.useRealTimers();
   });
 
   it("raises nothing for what was already waiting when the app opened", () => {
@@ -339,6 +378,10 @@ describe("useDesktopRuntime", () => {
       expect(state.invalidateLists).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(DESKTOP_REFRESH_MS);
       expect(state.invalidateLists).toHaveBeenCalledTimes(1);
+      // The conversations between chapters carry their own counts.
+      expect(state.invalidateQueries).toHaveBeenCalledWith(
+        expect.objectContaining({ queryKey: SHARED_CONVERSATIONS_KEY }),
+      );
       expect(state.invalidateQueries).toHaveBeenCalledWith({
         queryKey: ["channels", "unread"],
       });

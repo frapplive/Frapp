@@ -54,6 +54,8 @@ export * from "./backwork";
 // ── Backwork course names and nicknames (#3848) ──
 export * from "./backwork-courses";
 export * from "./beta-off-modules";
+// Conversations people from more than one chapter are in (#3740).
+export * from "./between-chapters";
 // A member's birthday (#4959): its rules, its words, and where it falls.
 export * from "./birthday";
 export * from "./channel-access-lists";
@@ -398,6 +400,8 @@ export * from "./rush-pipeline";
 export * from "./rush-signups-card";
 // School-email verification (#5929): limits, refusal codes and the step's words.
 export * from "./school-verification";
+// Shared by the API's search limit and the apps' own pace under it (#9399).
+export * from "./search-pace";
 // The names of the app's places and of what New starts, one list for web and
 // the phone (#5943).
 export * from "./sections";
@@ -441,6 +445,7 @@ export * from "./task-nudge";
 export * from "./task-proof";
 // Who a suggested task names, guessed from its own words (Paul, 2026-11-18).
 export * from "./task-suggestion-guess";
+export * from "./team-reports";
 // Tenant kinds and URL slugs (#5918).
 export * from "./tenant-slug";
 export * from "./thumbhash";

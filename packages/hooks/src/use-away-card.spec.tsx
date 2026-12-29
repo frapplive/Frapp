@@ -27,23 +27,24 @@ const data = vi.hoisted(() => ({
   answer: "yes" as "yes" | "no" | null,
 }));
 
-vi.mock("./use-chat", () => ({
-  useChannels: () => ({
+vi.mock("./shared-conversations", () => ({
+  useAllChannels: () => ({
     data: [
       { id: "social", name: "social", type: "PUBLIC" },
       { id: "exec", name: "exec", type: "PRIVATE" },
       { id: "rush", name: "rush", type: "PUBLIC" },
       { id: "house", name: "house", type: "PUBLIC" },
       { id: "dm", name: "", type: "DM" },
+      { id: "presidents", name: "Presidents", type: "COUNCIL_JOB" },
     ],
   }),
-  useChannelUnreadCounts: () => ({
+  useAllUnread: () => ({
     data: data.unread,
     dataUpdatedAt: data.unreadAt,
     refetch: data.reread,
   }),
-  useChannelLatestMessages: () => ({
-    data: ["social", "exec", "rush", "house", "dm"].map((id) => ({
+  useAllLatest: () => ({
+    data: ["social", "exec", "rush", "house", "dm", "presidents"].map((id) => ({
       channel_id: id,
       created_at: recent,
       content: "See you there",
@@ -53,7 +54,7 @@ vi.mock("./use-chat", () => ({
     dataUpdatedAt: Date.now(),
     refetch: vi.fn(),
   }),
-  useChannelNotificationPreferences: () => ({ data: [], isPending: false }),
+  useAllLevels: () => ({ data: [], isPending: false }),
 }));
 vi.mock("./use-user", () => ({ useViewerUserId: () => "me" }));
 vi.mock("./use-members", () => ({
@@ -189,6 +190,11 @@ describe("useAwayCard", () => {
     [
       "there is little new, a direct message aside",
       () => (data.unread = unread({ social: 8, exec: 1, dm: 30 })),
+      "few_messages",
+    ],
+    [
+      "most of what is new is between chapters, which Frapp Intelligence never reads",
+      () => (data.unread = unread({ social: 8, presidents: 30 })),
       "few_messages",
     ],
   ])(

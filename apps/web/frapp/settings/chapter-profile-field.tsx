@@ -10,8 +10,13 @@ import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
 import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import {
+  Skeleton,
+  SkeletonControl,
+  SkeletonWords,
+} from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Chapter profile's own parts, shared by its pages: the config read's
@@ -21,17 +26,17 @@ import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The part of a page that reads the chapter's config (`GET
- * /v1/chapters/{id}/config`): its rows in their loaded shape while the read
- * is out, and the failure with Try again in their place, so a failed read
- * never reads as empty.
+ * /v1/chapters/{id}/config`): its loaded shape while the read is out, and the
+ * failure with Try again in its place, so a failed read never reads as empty.
  */
 export function ConfigGate({
   settings,
-  rows = 3,
+  bars = <SkeletonSection headed={false} rows={3} />,
   children,
 }: {
   settings: ChapterProfileSettings;
-  rows?: number;
+  /** The shape of what it becomes. */
+  bars?: ReactNode;
   children: ReactNode;
 }) {
   const config = settings.configQuery;
@@ -47,13 +52,22 @@ export function ConfigGate({
     );
   }
   return (
-    <Skeleton label={WORDS.configLoadFailed}>
-      <Group>
-        {Array.from({ length: rows }, (_, index) => (
-          <SkeletonRow key={index} lead="none" size="compact" />
-        ))}
-      </Group>
+    <Skeleton
+      label={WORDS.configLoading}
+      className="fr:flex fr:flex-col fr:gap-6"
+    >
+      {bars}
     </Skeleton>
+  );
+}
+
+/** A field that is loading: its label over its control. */
+export function SkeletonField() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-1.5">
+      <SkeletonWords width="short" size="label" />
+      <SkeletonControl />
+    </div>
   );
 }
 

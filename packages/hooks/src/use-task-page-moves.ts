@@ -12,6 +12,7 @@ import { taskTickBox, type PaperBox } from "./paper-box";
 import type { Notice } from "./use-failure-line";
 import { useMemberDisplayNames } from "./use-members";
 import { useNudgeTask } from "./use-task-nudges";
+import { useCountsAsUnsaved } from "./unsaved-guard";
 import {
   taskPersonMenuKeys,
   type TaskPersonMenuKey,
@@ -126,6 +127,11 @@ export function useMarkDoneWithProof<Photo>(
   const task = page?.task ?? null;
   const moves = useTaskStatusMoves();
   const [sending, setSending] = useState(false);
+  useCountsAsUnsaved(
+    draft.photos.length > 0 ||
+      draft.link.trim() !== "" ||
+      draft.note.trim() !== "",
+  );
   const asks = {
     proofKind: task?.proofKind ?? "none",
     sentBack: page !== null && page.sentBack !== null,

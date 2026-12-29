@@ -175,7 +175,7 @@ function SwitchRow({
 export function BlockedMembersScreen() {
   const blocked = useBlockedPeople();
   const { people } = blocked;
-  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const { avatarTintFor } = useMemberDisplayNames();
   const [asking, setAsking] = useState<BlockedPerson | null>(null);
   const unblock = useUnblockPersonAsk(asking);
   const note =
@@ -217,7 +217,7 @@ export function BlockedMembersScreen() {
                     <Face
                       size="small"
                       name={person.name}
-                      src={avatarFor(person.userId)}
+                      src={person.avatar}
                       tint={avatarTintFor(person.userId)}
                     />
                   ) : (
@@ -226,7 +226,11 @@ export function BlockedMembersScreen() {
                 }
                 title={person.name}
                 wrap
-                meta={person.from === "suggestions" ? person.when : undefined}
+                meta={
+                  person.from === "suggestions"
+                    ? person.when
+                    : (person.where ?? undefined)
+                }
                 trailing={
                   <Button
                     size="small"

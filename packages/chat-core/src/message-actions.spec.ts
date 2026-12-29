@@ -9,7 +9,6 @@ import {
   canDeleteMessage,
   canEditMessage,
   canReportMessage,
-  channelAllowsReplies,
   copyableText,
   isOwnMessage,
   isOwnPostedAnswer,
@@ -193,32 +192,6 @@ describe("a Frapp Intelligence answer posted to the channel (#4713)", () => {
   it("is a card, so it is never edited", () => {
     expect(isCardMessage({ kind: "ask_answer" })).toBe(true);
     expect(canEditMessage(posted(VIEWER), VIEWER)).toBe(false);
-  });
-});
-
-describe("channelAllowsReplies", () => {
-  it("allows replies where the viewer can post", () => {
-    expect(channelAllowsReplies({ can_post: true, is_read_only: false })).toBe(
-      true,
-    );
-    expect(channelAllowsReplies({})).toBe(true);
-  });
-
-  it("refuses them to an alumnus in an ordinary channel", () => {
-    expect(channelAllowsReplies({ can_post: false, is_read_only: false })).toBe(
-      false,
-    );
-  });
-
-  // #3722: a quote reply is a post, so whoever may post may quote, in a
-  // channel with a who-can-post list too.
-  it("allows them to a poster in a channel with a who-can-post list", () => {
-    expect(channelAllowsReplies({ can_post: true, is_read_only: true })).toBe(
-      true,
-    );
-    expect(channelAllowsReplies({ can_post: false, is_read_only: true })).toBe(
-      false,
-    );
   });
 });
 
