@@ -31,12 +31,13 @@ action file is not on disk yet when the runner resolves it.
   local action there would load from that tree (see the workspace rule below), and they keep
   a hand-written step pinned to `node-setup`'s: the same `actions/setup-node` ref, Node
   version and `package-manager-cache: false`. `scripts/ci/__tests__/node-setup-action.test.mjs`
-  fails on any other hand-written install, on an exception whose ref, version or cache opt-out
-  differs or that no longer checks out another commit first, on an `install:` value the action
-  doesn't accept, on an install inside the action that runs for `install: none`, and on an
-  installing mode in a job that holds a secret, directly or through a composite action it
-  calls (those jobs run dependency-free scripts, so no `node-setup` call runs `npm ci`'s
-  lifecycle scripts beside a credential).
+  fails on any other hand-written install, on an exception whose version or cache opt-out
+  differs (the one-commit-per-action check below holds its ref) or that no longer checks out
+  another commit first, on an `install:` value the action doesn't accept, on an install
+  inside the action that runs for `install: none`, and on an installing mode in a job that
+  holds a secret, directly or through a composite action it calls (those jobs run
+  dependency-free scripts, so no `node-setup` call runs `npm ci`'s lifecycle scripts
+  beside a credential).
   `_deploy.yml`, `_mobile-build.yml` and `_mobile-update.yml` are outside that rule: each
   hand-written `npm ci` runs in a job that holds its environment's secrets, before any step
   that uses them (`_deploy.yml`'s Infisical injection, the two mobile files' `EXPO_TOKEN`

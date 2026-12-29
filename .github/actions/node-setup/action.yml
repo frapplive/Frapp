@@ -15,9 +15,10 @@ description: >
 #     the commit predates this file. `_deploy.yml` (checks out `inputs.sha`),
 #     `release.yml` (checks out the deployed SHA), and the mobile jobs
 #     (`_mobile-build.yml`, `_mobile-update.yml`, `deploy-production.yml`'s
-#     `mobile-plan`) keep a hand-written `actions/setup-node` for that reason, pinned to the same action ref,
+#     `mobile-plan`) keep a hand-written `actions/setup-node` for that reason, held to the same
 #     Node version and `package-manager-cache: false` as below by
-#     `scripts/ci/__tests__/node-setup-action.test.mjs`.
+#     `scripts/ci/__tests__/node-setup-action.test.mjs`, and to the same action
+#     ref by `action-runtime-floor.test.mjs`.
 #   - Reach every job. A job that sets up no Node, but runs `node` itself or
 #     through a composite action that does (`db-offsite-backup`), runs on the
 #     runner's preinstalled Node, so a bump here doesn't move it (#3081 lists

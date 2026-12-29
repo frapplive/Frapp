@@ -527,9 +527,12 @@ updates:
   # ── GitHub Actions: workflows and composite actions ────────────────────────
   # Covers every external `uses:` reference in `.github/workflows/` and
   # `.github/actions/`. Minor and patch bumps collapse into one weekly PR
-  # (excluding `Infisical/secrets-action`, which carries a hard-coded pin test
-  # and doc assertion and runs in no PR workflow); majors group by
-  # `dependency-name` so each action gets one PR spanning every directory.
+  # (excluding `Infisical/secrets-action`, which receives every secret and runs
+  # in no PR workflow); majors group by `dependency-name` so each action gets
+  # one PR spanning every directory. `actions/cache` has its own major group:
+  # Dependabot counts a SHA-pinned sub-path (`actions/cache/restore`) as a
+  # separate dependency, so by name its major would come as three PRs, each
+  # failing the check that every ref to one action pins the same commit.
   # Action pinning and Node 24 runtime-floor rules: .github/actions/README.md.
   - package-ecosystem: github-actions
     directories:
@@ -557,10 +560,17 @@ updates:
         update-types:
           - minor
           - patch
+      github-actions-cache-major:
+        patterns:
+          - "actions/cache*"
+        update-types:
+          - major
       github-actions-major:
         group-by: dependency-name
         patterns:
           - "*"
+        exclude-patterns:
+          - "actions/cache*"
         update-types:
           - major
 
