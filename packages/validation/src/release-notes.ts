@@ -101,6 +101,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Pressing and holding a message opens its menu sooner.",
       "Links to an older chat message now take you all the way back to it.",
       "Renaming a Frapp Intelligence thread tells you why when it can't save.",
+      "Large documents show their first page sooner.",
     ],
   },
   {
