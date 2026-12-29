@@ -147,6 +147,22 @@ describe("a drag down", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("springs a question straight back while its answer is carried out (#9348)", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Dialog
+        open
+        busy
+        title="Delete this thread?"
+        onClose={onClose}
+        actions={<Button label="Delete" onPress={vi.fn()} />}
+      />,
+    );
+    pull(200);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(withDelay).not.toHaveBeenCalled();
+  });
+
   it("scrolls a question's words instead where they are taller than their room", async () => {
     await draw(
       <Dialog

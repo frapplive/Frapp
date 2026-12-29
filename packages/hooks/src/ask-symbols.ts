@@ -1,5 +1,6 @@
 import type { SymbolName } from "@repo/theme/symbols";
 import type {
+  AskHistoryMade,
   AskLinkMark,
   AskSource,
   AskSourceKind,
@@ -53,6 +54,13 @@ const SUGGESTION_SYMBOLS: Record<AskSuggestionKind, SymbolName> = {
   minutes: "minutes",
   points: "points",
   request: "plus",
+};
+
+/** What a thread made, on its row in All threads (R11History). */
+export const ASK_MADE_SYMBOLS: Record<AskHistoryMade, SymbolName> = {
+  event: "event",
+  task: "task",
+  points: "gavePoints",
 };
 
 /** What a link goes to, but for Drive, which has a mark of its own. */

@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   rows: [] as AskThreadRow[],
   pending: false,
   failed: false,
+  down: new Error("down"),
+  removing: false,
   rename: vi.fn(),
   remove: vi.fn(),
 }));
@@ -18,18 +20,28 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/ask-threads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-threads")>()),
   useAskThreadRows: () => ({
     rows: state.rows,
     isPending: state.pending,
     isError: state.failed,
-    error: state.failed ? new Error("down") : null,
+    error: state.failed ? state.down : null,
     isFetching: false,
     refetch: () => undefined,
+    reads: state.failed ? "missing" : "in",
   }),
-  useRenameAskConversation: () => ({ mutate: state.rename }),
-  useDeleteAskConversation: () => ({ mutate: state.remove, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-ask-history", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ask-history")>()),
+  useRenameAskConversation: () => ({
+    mutateAsync: state.rename,
+    isPending: false,
+  }),
+  useDeleteAskConversation: () => ({
+    mutate: state.remove,
+    isPending: state.removing,
+  }),
 }));
 
 import { AskThreadsPane } from "./ask-threads-pane";
@@ -83,6 +95,7 @@ describe("All threads on the web (R11History, #7369, #8548)", () => {
     state.rows = [];
     state.pending = false;
     state.failed = false;
+    state.removing = false;
     for (const mock of [state.rename, state.remove, toast]) {
       mock.mockReset();
     }
@@ -206,6 +219,49 @@ describe("All threads on the web (R11History, #7369, #8548)", () => {
     });
     // The field is gone, so Escape is the pane's again.
     expect(screen.getByRole("region", { name: "All threads" })).toHaveFocus();
+  });
+
+  it("puts the name back and says why when it couldn't be saved", async () => {
+    state.rows = [row("c1", "who still owes service hours", today(9))];
+    state.rename.mockRejectedValue(new TypeError("Failed to fetch"));
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "More for who still owes service hours",
+      }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Thread name" }),
+      "service hours{Enter}",
+    );
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't rename it. No connection.",
+        tone: "error",
+      }),
+    );
+    expect(screen.getByText("who still owes service hours")).toBeVisible();
+  });
+
+  it("can't be called off once the thread is being deleted", async () => {
+    state.rows = [row("c1", "who still owes service hours", today(9))];
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "More for who still owes service hours",
+      }),
+    );
+    state.removing = true;
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete thread" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Delete this thread?" });
+    expect(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    ).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    expect(dialog).toBeInTheDocument();
   });
 
   it("asks before deleting, names the thread, and says which one went", async () => {
