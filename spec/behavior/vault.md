@@ -61,7 +61,7 @@ Reading or uploading vault content requires **step-up authentication** beyond th
 
 ## Subscription cancellation and key lifecycle
 
-When a chapter's subscription status moves to `canceled` (see [`data-retention.md`](data-retention.md) and [`product/onboarding.md`](../product/onboarding.md)):
+When a chapter's subscription status moves to `canceled` (see [`data-retention.md`](data-retention.md) and [`billing.md`](billing.md)):
 
 - Vault content is preserved in **read-only mode** along with the rest of the chapter's data — writes are blocked, reads through the elevated/step-up flow continue to work.
 - The per-chapter KMS/HSM key is **retained** for the chapter's full retention window and destroyed only when the chapter's data is purged. Both purge triggers are prospective, not live: inactivity cleanup at 2 years is a right the Terms reserve but that is **not implemented, and whose deletion strategy is not yet decided** ([`data-retention.md` § Inactive Chapter Cleanup](data-retention.md#inactive-chapter-cleanup)), and no chapter-deletion request path is specified anywhere. In practice the key is retained indefinitely today.

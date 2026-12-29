@@ -39,7 +39,7 @@
 - **Customer:** The chapter, or the council.
 - **Provider:** Stripe.
 - **Model:** One flat subscription, monthly or yearly. The price and what is free: [`positioning.md` § Paid tier](positioning.md#paid-tier-frapp-pro). How it works: [`billing.md`](../behavior/billing.md).
-- **Enforcement:** `ChapterGuard` refuses a write outside chat with a **403** while the chapter isn't paying. What keeps working: [`billing.md` § When a chapter isn't paying](../behavior/billing.md#when-a-chapter-isnt-paying). A new chapter starts `active`, in its free period. The API returns no 402 anywhere, and `BillingService` answers **400** to a duplicate checkout while a subscription is live.
+- **Enforcement:** [`billing.md` § When a chapter isn't paying](../behavior/billing.md#when-a-chapter-isnt-paying).
 
 ### Internal Ledger (House Points)
 
@@ -286,7 +286,7 @@ A module in `BETA_OFF_MODULES` (`@repo/validation`) is off for **every** chapter
 - Settings → Modules leaves it out, and the plan table on Plan and billing has no row for it, rather than offering what can't be turned on. No ops-setup nudge asks to enable it, and a slash command typed out in full says it is off for the beta rather than pointing at Settings → Modules.
 - Known gap: the Billing notification switch is hidden along with dues, though the plan's reminders go out under it ([#9017](https://github.com/frapplive/Frapp/issues/9017)).
 
-Nothing is deleted. Removing the key turns a module back on with each chapter's own setting and configuration as they were. For dues that brings back no screen, because there is none left.
+Nothing is deleted. Removing the key turns a module back on with each chapter's own setting and configuration as they were. For dues that brings back no screen, because there is none left, only the Billing notification switch.
 
 > The toggle UI lists the modules present in `MODULE_CATALOG` today. `ai` is catalogued above for roadmap/scoping but is not yet in the toggle set; it joins Settings → Modules when it ships. Vault is not a module: it is a parked design with no code ([`spec/behavior/vault.md`](../behavior/vault.md)), and its row left the table above on 2026-11-24 (#5951). `meetings` is in the catalog (2026-11-12, #4312) and has its Settings page since it left the beta-off list (2026-11-12).
 

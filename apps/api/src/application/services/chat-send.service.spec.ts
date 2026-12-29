@@ -1633,7 +1633,6 @@ describe('ChatSendService', () => {
       });
 
       it('refuses a dues card while Dues is off', async () => {
-        // The dues exemption keeps paying reachable; a card pays nothing.
         await expect(
           chatSends.sendMessage({
             chapter_id: 'ch-1',

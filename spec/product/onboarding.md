@@ -9,22 +9,7 @@
 5. API creates the chapter `active`, in its free period, with its own end date. Its Stripe subscription is opened a few minutes later by a sweep ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)).
 6. Default system roles and default channels are seeded. Full seeded definitions: [`spec/behavior/rbac.md` § Role Lifecycle](../behavior/rbac.md#role-lifecycle) (roles) and [`spec/behavior/chat/README.md` § Channels](../behavior/chat/README.md#channels) (channels).
 
-Payment is **not** part of chapter *creation*: nothing in steps 1-6 touches Stripe, and the founder lands on chat with everything working. A chapter adds its card on Plan and billing, in Stripe's portal. What follows is checkout, for a chapter whose subscription ended or never finished:
-
-7. An officer with `billing:manage` is on Plan and billing and starts checkout. `POST /v1/billing/checkout` creates the Stripe Customer (storing `stripe_customer_id`) if the chapter has none, then returns a Checkout URL carrying `chapter_id` in metadata.
-8. User completes payment on Stripe and is returned to Plan and billing with `checkout=success` (`billingReturnUrl` in `packages/hooks/src/billing-paths.ts`: `/settings?tab=billing&checkout=success`, which the new Settings opens as `/settings/chapter/billing?checkout=success` since #7713; a session from before #3827 returns to `/billing?checkout=success`, which forwards there).
-9. Stripe webhook (`checkout.session.completed`) fires; API activates chapter (`subscription_status: active`). The redirect does **not** activate the chapter — the client polls for the webhook rather than assuming it has landed.
-
-Checkout is offered at `incomplete` and again at `canceled`; `past_due` recovers through the Customer Portal instead, because its subscription is still live and a second checkout would bill the chapter twice. A `canceled` subscription is terminal at Stripe and the Portal cannot resume it, so checkout is that chapter's only way back — safely, because the server reuses the stored `stripe_customer_id`. See [`spec/behavior/billing.md`](../behavior/billing.md) §Duplicate checkout.
-
-## Chapter Lifecycle
-
-| Status       | Meaning                                                                                                                                      |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `incomplete` | A checkout's first payment hasn't gone through. Chat only.                                                                                   |
-| `active`     | Paid for, free, or canceled and still running. Everything works, except on a summer off, which is chat only ([`billing.md`](../behavior/billing.md#canceling-half-off-and-summer-off)). |
-| `past_due`   | A charge failed, or the free time ended with no card. Everything works for three more days (none for a chapter that had 30 days), then chat only.    |
-| `canceled`   | Subscription ended. Chat only: chat works, and everything else can be read and not changed ([`billing.md`](../behavior/billing.md#when-a-chapter-isnt-paying)). |
+Payment is **not** part of chapter *creation*: nothing in steps 1-6 touches Stripe, and the founder lands on chat with everything working. How a chapter adds its card, and what happens when it doesn't pay, cancels or comes back: [`billing.md`](../behavior/billing.md).
 
 ## Invite System
 

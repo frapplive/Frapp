@@ -9,7 +9,8 @@
  * `assertModuleEnabled` write for it is refused. Settings → Modules leaves
  * these out rather than offering a switch that cannot turn on. Nothing is
  * deleted: removing a key here turns the module back on with the chapter's
- * own setting as it was, though dues has no screen left to turn on.
+ * own setting as it was. For dues that brings back no screen, only the
+ * Billing notification switch (`shownNotificationCategories`).
  */
 export const BETA_OFF_MODULES: readonly string[] = Object.freeze(["dues"]);
 
