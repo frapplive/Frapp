@@ -589,6 +589,36 @@ export function useDocument(id: string, options?: { enabled?: boolean }) {
   });
 }
 
+/** How soon to ask again after a file that is still being converted. */
+const CONVERTING_POLL_MS = 1_000;
+
+/**
+ * The PDF copy a Word, Excel or PowerPoint file is shown as. The first to open
+ * one waits while it is made, so this asks until there is an answer.
+ */
+export function useDocumentPreview(id: string, options: { enabled: boolean }) {
+  const client = useFrappClient();
+  return useQuery({
+    queryKey: ["documents", id, "preview"],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/documents/{id}/preview", {
+        signal,
+        params: { path: { id } },
+      });
+      if (error) throw error;
+      return data;
+    },
+    // Only a copy is worth keeping: a file that failed is asked for afresh.
+    staleTime: (query) => (query.state.data?.state === "ready" ? 60_000 : 0),
+    // An ask that failed is the member's to try again, not this one's.
+    refetchInterval: ({ state }) =>
+      state.data?.state === "converting" && state.status !== "error"
+        ? CONVERTING_POLL_MS
+        : false,
+    enabled: !!id && options.enabled,
+  });
+}
+
 /**
  * Fetch a document's freshly signed `downloadUrl` on demand.
  *
@@ -756,10 +786,8 @@ export function useReplaceDocumentFile() {
       return data;
     },
     onSuccess: (_data, { id }) => {
-      void queryClient.resetQueries({
-        queryKey: ["documents", id],
-        exact: true,
-      });
+      // Its PDF copy's link too, which is under the same key.
+      void queryClient.resetQueries({ queryKey: ["documents", id] });
       void queryClient.invalidateQueries({ queryKey: ["documents"] });
     },
   });
