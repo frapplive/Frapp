@@ -625,8 +625,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
 
     // Every folder, however many: the listings page to the end, and a folder
     // exists only while audio lives in it, so the walk is as long as the
-    // audio still stored. The database is asked once per chapter; the
-    // repository batches the paths to fit the request line.
+    // audio still stored. The database is asked once per chapter.
     const chapters = await this.storage.listFolders(MEETING_AUDIO_BUCKET, '');
     for (const chapter of chapters) {
       const meetings = await this.storage.listFolders(
@@ -1111,6 +1110,10 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
           failure =
             (run.failure_reason && RUN_FAILURES[run.failure_reason]) ||
             'failed';
+        } else if (run.status === 'succeeded') {
+          // It ended while the minutes were deleted, so it had nowhere to
+          // write, and Undo brought them back since.
+          failure = 'failed';
         }
       } catch (error) {
         if (!(error instanceof NotFoundError)) throw error;

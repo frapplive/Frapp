@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
 import { minutesComposerCard } from "@repo/chat-core/composer-card";
-import { useDeleteMeeting, useMyPermissions } from "@repo/hooks";
+import {
+  useDeleteMeeting,
+  useMyPermissions,
+  useRestoreMeeting,
+} from "@repo/hooks";
 import {
   MINUTES_MENU_WORDS,
   minutesDeleteLine,
@@ -26,7 +30,7 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { ConfirmStep } from "../tasks/task-sheets";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
-import { tellAs } from "@repo/ui/phone/toast";
+import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { MinutesDetailsSheet } from "./minutes-details";
 import { copyText } from "@repo/ui/phone/copy";
 
@@ -41,7 +45,7 @@ const SYMBOLS: Record<MinutesMenuKey, SymbolName> = {
   delete: "delete",
 };
 
-const tell = tellAs("minutes-menu: line");
+const tell = tellNoticeAs("minutes-menu: line");
 
 /**
  * The minutes' ⋯ on the phone (#7897 row 11), web's
@@ -141,6 +145,7 @@ function DeleteMinutes({
   const meeting = menu.deleting!;
   const onDeleted = menu.deleted;
   const remove = useDeleteMeeting();
+  const restore = useRestoreMeeting();
   return (
     <ConfirmStep
       open
@@ -148,10 +153,18 @@ function DeleteMinutes({
       onClose={() => (remove.isPending ? undefined : menu.closeDeleting())}
       title={MINUTES_MENU_WORDS.deleteTitle}
       line={minutesDeleteLine(meeting)}
+      agree={{
+        label: MINUTES_MENU_WORDS.deleteAgree,
+        unmet: MINUTES_MENU_WORDS.deleteUnmet,
+      }}
       commit={MINUTES_MENU_WORDS.deleteCommit}
       pending={remove.isPending}
       onConfirm={() =>
-        deleteMinutes(remove, meeting, { tell, beforeDelete, onDeleted })
+        void deleteMinutes({ remove, restore }, meeting, {
+          tell,
+          beforeDelete,
+          onDeleted,
+        })
       }
     />
   );

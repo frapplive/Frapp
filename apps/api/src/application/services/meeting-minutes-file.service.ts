@@ -99,8 +99,8 @@ export class MeetingMinutesFileService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    // The row went with the minutes (cascade), so everything under their
-    // folder is now named by nothing: it all goes.
+    // Undo has passed and the row went with the minutes, so everything under
+    // their folder is now named by nothing: it all goes.
     this.meetings.onMinutesDeleted(async ({ chapterId, meetingId }) => {
       await this.clearFolder(chapterId, meetingId, { skip: [], minAgeMs: 0 });
     });

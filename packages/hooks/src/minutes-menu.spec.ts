@@ -10,7 +10,6 @@ import {
   minutesMenuParts,
   moveMinutesStart,
   setMinutesEnd,
-  MINUTES_MENU_WORDS,
 } from "./minutes-menu";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
@@ -157,13 +156,16 @@ describe("minutesMenuKeys (#7897 row 11)", () => {
     ).toEqual(["copyLink", "separator", "minutes:delete"]);
   });
 
-  it("asks before a delete in words that fit a draft or posted minutes", () => {
-    expect(minutesDeleteLine({ status: "draft" })).toBe(
-      MINUTES_MENU_WORDS.deleteDraftLine,
-    );
-    expect(minutesDeleteLine({ status: "posted" })).toBe(
-      MINUTES_MENU_WORDS.deletePostedLine,
-    );
+  it("asks before a delete by which meeting's they are, as weekly ones share a name", () => {
+    expect(
+      minutesDeleteLine(
+        {
+          event_name: "Chapter Meeting",
+          event_start_time: localMoment("2026-12-06", "18:00")!.toISOString(),
+        },
+        new Date(NOW),
+      ),
+    ).toBe("Chapter Meeting · Sunday, December 6");
   });
 });
 

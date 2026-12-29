@@ -29,19 +29,20 @@ const ui = phoneLook(toastLook);
 const TOAST_MILLISECONDS = timing.toast;
 
 /**
- * How long a toast with an action stays without a screen reader: five
- * seconds, or on Android longer where the person's "Time to take action"
- * setting asks. A caller whose action lapses with the toast (End meeting's
- * Undo, #8045) waits as long.
+ * How long a toast with an action stays without a screen reader: `stays`, or
+ * on Android longer where the person's "Time to take action" setting asks. A
+ * caller whose action lapses with the toast (End meeting's Undo, #8045)
+ * waits as long.
  */
-export async function actionToastMillis(): Promise<number> {
-  if (Platform.OS !== "android") return TOAST_MILLISECONDS;
+export async function actionToastMillis(
+  stays: number = TOAST_MILLISECONDS,
+): Promise<number> {
+  if (Platform.OS !== "android") return stays;
   try {
-    const asked =
-      await AccessibilityInfo.getRecommendedTimeoutMillis(TOAST_MILLISECONDS);
-    return Math.max(asked, TOAST_MILLISECONDS);
+    const asked = await AccessibilityInfo.getRecommendedTimeoutMillis(stays);
+    return Math.max(asked, stays);
   } catch {
-    return TOAST_MILLISECONDS;
+    return stays;
   }
 }
 
@@ -108,9 +109,10 @@ export function Toaster() {
     };
     // Only Android has a setting for how long something with an action
     // stays; anywhere else the call answers what it was given.
+    const stays = shown.long ? timing.toastLong : TOAST_MILLISECONDS;
     if (shown.action && Platform.OS === "android") {
-      void actionToastMillis().then(leaveAfter);
-    } else leaveAfter(TOAST_MILLISECONDS);
+      void actionToastMillis(stays).then(leaveAfter);
+    } else leaveAfter(stays);
     return () => {
       over = true;
       clearTimeout(timer);
@@ -120,7 +122,8 @@ export function Toaster() {
   // back with a stale Undo. One said for the app as well goes on, once.
   useEffect(() => keepForApp, []);
   if (!shown) return null;
-  const box = ui("box", { closes: waits ? "yes" : undefined });
+  const closes = waits || shown.long === true;
+  const box = ui("box", { closes: closes ? "yes" : undefined });
   return (
     // A layer of its own per toast, so a new one draws over whatever opened
     // since the last (a dialog, a sheet).
@@ -130,7 +133,7 @@ export function Toaster() {
         exiting={FadeOutUp.duration(motion.standard.duration)}
         {...box}
         style={[box.style, styles.toast, { top }]}
-        onAccessibilityEscape={waits ? () => dismissToast() : undefined}
+        onAccessibilityEscape={closes ? () => dismissToast() : undefined}
       >
         {error ? (
           <View {...ui("symbol")}>
@@ -156,7 +159,7 @@ export function Toaster() {
             }}
           />
         ) : null}
-        {waits ? (
+        {closes ? (
           <IconButton
             symbol="close"
             label={CONTROL_WORDS.dismiss}

@@ -13,7 +13,11 @@ import { MinutesRead, MinutesRows } from "../minutes/minutes-read";
 import { MinutesFoot } from "../minutes/minutes-readers";
 import { MinutesTicket } from "../minutes/minutes-ticket";
 import { minutesOpeningRoute } from "../resources/open-file";
-import { changeSuggestionPath, meetingMinutesPartPath } from "../shell/places";
+import {
+  changeSuggestionPath,
+  meetingMinutesPartPath,
+  PLACE_PATHS,
+} from "../shell/places";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";
@@ -37,7 +41,12 @@ import { handSuggestionChange } from "./suggestion-change";
 export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
   const router = useRouter();
   const minutes = useMeetingMinutes(meetingId);
-  const minutesMenu = useMinutesMenu({ view: "event" });
+  // This screen is only its minutes, so it goes when they do.
+  const minutesMenu = useMinutesMenu({
+    view: "event",
+    onDeleted: () =>
+      router.canGoBack() ? router.back() : router.replace(PLACE_PATHS.calendar),
+  });
 
   const elsewhere = minutes.status === "elsewhere" ? minutes.meeting : null;
   useEffect(() => {

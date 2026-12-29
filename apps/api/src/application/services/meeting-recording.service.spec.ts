@@ -1243,6 +1243,21 @@ describe('MeetingRecordingService', () => {
       expect(harness.files.size).toBe(0);
     });
 
+    // The run ended while the minutes were deleted, so nothing took its
+    // transcript, and Undo then brought the row back still waiting on it.
+    it('settles a transcription whose run ended without writing it out', async () => {
+      const harness = setup();
+      await transcribing(harness);
+      harness.runs.getForMember.mockResolvedValue({ status: 'succeeded' });
+      await harness.service.sweepAudio();
+      expect(harness.recordings.row).toMatchObject({
+        status: 'failed',
+        failure_code: 'failed',
+        storage_path: null,
+      });
+      expect(harness.files.size).toBe(0);
+    });
+
     it('deletes a file a failed delete left behind a failed recording', async () => {
       const harness = setup();
       const target = await transcribing(harness);
