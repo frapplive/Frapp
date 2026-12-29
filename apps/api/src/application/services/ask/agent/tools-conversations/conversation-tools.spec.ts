@@ -2801,10 +2801,26 @@ describe('conversation and record tools', () => {
       };
     };
 
-    it('reads the transcript kept with the minutes last, as its own source (#5410)', async () => {
+    it('never reads the whole transcript, even for an officer who can edit (#9375)', async () => {
+      const { tool } = build(
+        view({
+          can_edit: true,
+          reads_whole_transcript: true,
+          meeting: meeting({
+            transcript: '',
+            whole_transcript: 'Speaker 1: Sam still owes $90.',
+          }),
+        }),
+      );
+      const result = await tool.run({ meeting: `meeting:${MEETING}` }, context);
+      expect(JSON.stringify(result)).not.toContain('Sam still owes');
+    });
+
+    it('reads the transcript members read last, as its own source (#5410)', async () => {
       const { tool } = build(
         view({
           meeting: meeting({
+            whole_transcript: 'Speaker 1: Accuracy over cost.',
             transcript:
               'Speaker 1: Accuracy over cost, use the stronger model.',
           }),

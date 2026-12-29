@@ -301,19 +301,29 @@ function mentionsMember(
     return mentions(quote, handle);
   }
   const last = words[words.length - 1].toLowerCase();
-  const escaped = escapeRegExp(handle.text);
   const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])(?:\\s+(\\p{Lu}[\\p{L}'’-]*))?`,
+    `(?<![\\p{L}\\p{N}])${escapeRegExp(handle.text)}(?![\\p{L}\\p{N}])`,
     'giu',
   );
   for (const match of quote.matchAll(pattern)) {
-    // Case-blind matching lets a lowercase word through: only a capital
-    // starts another surname.
-    const after = match[1];
-    if (!after || !/^\p{Lu}/u.test(after)) return true;
-    if (after.replace(/['’]s$/u, '').toLowerCase() === last) return true;
+    const after = surnameAfter(quote, match.index + match[0].length);
+    if (after === null || after.toLowerCase() === last) return true;
   }
   return false;
+}
+
+const DAY_OR_MONTH =
+  /^(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December)$/u;
+
+/**
+ * The surname right after a first name that ends at `end`, or null. Only a
+ * capital starts one, and a day or a month isn't one ("remind Sam Friday").
+ */
+export function surnameAfter(line: string, end: number): string | null {
+  const next = /^\s+(\p{Lu}[\p{L}'’-]*)/u.exec(line.slice(end));
+  if (!next) return null;
+  const word = next[1].replace(/['’]s$/u, '');
+  return DAY_OR_MONTH.test(word) ? null : word;
 }
 
 /** Whether `quote` holds `handle` as a word of its own. */

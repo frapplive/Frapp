@@ -13,6 +13,7 @@
     "CatchUpOutputSchema": "eda61384d8937b3b",
     "MeetingDraftOutputSchema": "3992a757eafa5152",
     "MinutesNotesOutputSchema": "406c430f148f09e8",
+    "MinutesPrivateOutputSchema": "d6050c59fe968692",
     "MinutesTasksOutputSchema": "349a5509ead5cf5a",
     "ReviewedMinutesSchema": "4c6171a54bf2acc1",
     "TaskExtensionReasonOutputSchema": "2cd85d39ded99cbc"

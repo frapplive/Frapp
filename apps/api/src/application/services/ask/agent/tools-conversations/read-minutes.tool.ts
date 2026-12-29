@@ -198,7 +198,8 @@ export class ReadMinutesTool implements AgentReadTool<Args> {
       });
     }
     // The transcript goes last: it is the longest, so the first part is what
-    // an officer wrote, and search_records finds passages from it (#5410).
+    // an officer wrote, and search_records finds passages from it (#5410). As
+    // readers see it, whoever asks (#9375).
     if (meeting.transcript?.trim()) {
       sources.push({
         id: `meeting:${meeting.id}:transcript`,

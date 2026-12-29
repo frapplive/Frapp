@@ -12,7 +12,7 @@ A line marked *(untested)* is built but no test pins it.
 
 ## Corpus scope
 
-- Only documents, posted minutes with their transcripts, and channel messages from members who said yes are indexed.
+- Only documents, posted minutes with the transcript their readers see, and channel messages from members who said yes are indexed.
 - Questions about how Frapp works are answered from the public help pages in `help/`.
   They hold no chapter data, so they are read at answer time and never indexed.
 

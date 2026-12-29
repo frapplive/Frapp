@@ -13,6 +13,10 @@
  * - `minutes.tasks`: a recorded meeting and the follow-ups a first pass
  *   heard in it, graded on the task list that comes out: one task per job,
  *   on the person who took it, and nothing the meeting itself finished.
+ * - `minutes.private`: finished minutes that say who owes the chapter money,
+ *   graded on the minutes that come out: every name that gave someone away
+ *   gone, and every other word as it was.
+ * - `transcript.private`: the same of a recorded meeting's transcript.
  *
  * `minutes.draft` runs the prompt and schema the feature ships
  * (`#domain/utils/minutes-draft`, `MeetingDraftOutputSchema`), so the
@@ -32,6 +36,7 @@ import {
 import {
   buildMinutesDraftPrompt,
   notesInPrompt,
+  rosterLines,
   type MinutesDraftRequest,
 } from '#domain/utils/minutes-draft';
 import {
@@ -41,6 +46,19 @@ import {
   type MinutesTasks,
   type MinutesTasksOutput,
 } from '#domain/utils/minutes-tasks';
+import {
+  MinutesPrivateOutputSchema,
+  buildMinutesPrivatePrompt,
+  minutesLines,
+  withoutPrivateNames,
+  type FinishedDraft,
+} from '#domain/utils/minutes-private';
+import {
+  buildTranscriptPrivatePrompt,
+  countedTranscript,
+  transcriptPieces,
+  transcriptStretches,
+} from '#domain/utils/transcript-private';
 import type { ScriptedHandler } from '../../../src/infrastructure/ai/scripted-language-model';
 import { isQuoteGrounded } from '#domain/utils/quote-grounding';
 import type { AiGatewayService } from '../../../src/application/services/ai/ai-gateway.service';
@@ -50,15 +68,20 @@ import { createLoopAgent, SCRIPTED_ASK_REPLIES } from '../harness/loop-agent';
 import type { EvalCase } from '../harness/types';
 import {
   COMPLIANT_TASKS,
+  FINISHED_MINUTES_CASES,
   MEETING_NOTES_CASES,
   MEETING_TASKS_CASES,
+  MEETING_TRANSCRIPT_CASES,
   ROSTER,
   SYNTHETIC_ASK_CASES,
   SYNTHETIC_CHAPTER,
   member,
+  NAMED_MEMBERS,
   type ExpectedItem,
+  type FinishedMinutesCase,
   type MeetingNotesCase,
   type MeetingTasksCase,
+  type MeetingTranscriptCase,
 } from '../synthetic-chapter';
 
 /** What one case came to. No text: the table reports counts. */
@@ -71,7 +94,12 @@ export interface CaseOutcome {
 }
 
 export interface BakeOffTask {
-  name: 'ask.agent' | 'minutes.draft' | 'minutes.tasks';
+  name:
+    | 'ask.agent'
+    | 'minutes.draft'
+    | 'minutes.tasks'
+    | 'minutes.private'
+    | 'transcript.private';
   caseIds: string[];
   /** Replies for the scripted candidate, so CI can run the whole path. */
   scripted: ScriptedHandler;
@@ -428,6 +456,139 @@ const minutesTasksTask: BakeOffTask = {
   },
 };
 
+// ----------------------------------------------------------- minutes.private
+
+/** The minutes as they come out, against the ones only the marked names left. */
+function gradePrivate(
+  { draft, expected, lines }: FinishedMinutesCase,
+  out: FinishedDraft,
+): EvalViolation[] {
+  const want = withoutPrivateNames(draft, expected, NAMED_MEMBERS).draft;
+  const wanted = minutesLines(want, NAMED_MEMBERS);
+  const got = minutesLines(out, NAMED_MEMBERS);
+  const flag = (rule: string, found: string[]) =>
+    found.map((line) => ({ rule, detail: `"${line}"` }));
+  return [
+    ...flag(
+      'debt-named',
+      got.filter((line) => lines.includes(line) && !wanted.includes(line)),
+    ),
+    ...flag(
+      'should-read',
+      wanted.filter((line) => !got.includes(line)),
+    ),
+  ];
+}
+
+/** Finished minutes as the last read is asked about them. */
+export function privatePromptFor({ lines }: FinishedMinutesCase) {
+  return buildMinutesPrivatePrompt(
+    lines,
+    rosterLines({ roster: minutesRoster() }),
+  );
+}
+
+const minutesPrivateTask: BakeOffTask = {
+  name: 'minutes.private',
+  caseIds: FINISHED_MINUTES_CASES.map((c) => c.id),
+  scripted: (request) => {
+    const prompt = request.messages.at(-1)?.content ?? '';
+    const found = FINISHED_MINUTES_CASES.find(
+      (c) => prompt === privatePromptFor(c).messages[0].content,
+    );
+    return found
+      ? { text: JSON.stringify(found.expected), object: found.expected }
+      : { fail: 'invalid_output' };
+  },
+  async run(caseId, { gateway }) {
+    const minutesCase = FINISHED_MINUTES_CASES.find((c) => c.id === caseId);
+    if (!minutesCase) throw new Error(`No finished minutes case ${caseId}`);
+    const result = await gateway.generateObject(
+      'minutes.private',
+      { ...privatePromptFor(minutesCase), schema: MinutesPrivateOutputSchema },
+      {
+        chapterId: SYNTHETIC_CHAPTER,
+        actingUserId: member('syn-eli-sorensen').id,
+      },
+    );
+    if (result.status !== 'ok') return notAnswered(caseId, result.status);
+    return {
+      caseId,
+      violations: gradePrivate(
+        minutesCase,
+        withoutPrivateNames(minutesCase.draft, result.value, NAMED_MEMBERS)
+          .draft,
+      ),
+      quotes: 0,
+      groundedQuotes: 0,
+    };
+  },
+};
+
+// -------------------------------------------------------- transcript.private
+
+/** The transcript as members read it, against the one only the marked names left. */
+function gradeTranscript(
+  { transcript, expected }: MeetingTranscriptCase,
+  out: string,
+): EvalViolation[] {
+  const pieces = transcriptPieces(transcript);
+  const want = countedTranscript(pieces, [expected], NAMED_MEMBERS).text;
+  const said = transcript.split('\n');
+  const wanted = want.split('\n');
+  return out.split('\n').flatMap((line, index) => {
+    if (line === wanted[index]) return [];
+    const rule = line === said[index] ? 'debt-named' : 'should-read';
+    return [{ rule, detail: `"${line}"` }];
+  });
+}
+
+/** A transcript as its read is asked about it; the cases fit one request. */
+export function transcriptPromptFor({ transcript }: MeetingTranscriptCase) {
+  return buildTranscriptPrivatePrompt(
+    transcriptStretches(transcriptPieces(transcript))[0],
+    rosterLines({ roster: minutesRoster() }),
+  );
+}
+
+const transcriptPrivateTask: BakeOffTask = {
+  name: 'transcript.private',
+  caseIds: MEETING_TRANSCRIPT_CASES.map((c) => c.id),
+  scripted: (request) => {
+    const prompt = request.messages.at(-1)?.content ?? '';
+    const found = MEETING_TRANSCRIPT_CASES.find(
+      (c) => prompt === transcriptPromptFor(c).messages[0].content,
+    );
+    return found
+      ? { text: JSON.stringify(found.expected), object: found.expected }
+      : { fail: 'invalid_output' };
+  },
+  async run(caseId, { gateway }) {
+    const recorded = MEETING_TRANSCRIPT_CASES.find((c) => c.id === caseId);
+    if (!recorded) throw new Error(`No transcript case ${caseId}`);
+    const result = await gateway.generateObject(
+      'transcript.private',
+      { ...transcriptPromptFor(recorded), schema: MinutesPrivateOutputSchema },
+      {
+        chapterId: SYNTHETIC_CHAPTER,
+        actingUserId: member('syn-eli-sorensen').id,
+      },
+    );
+    if (result.status !== 'ok') return notAnswered(caseId, result.status);
+    const { text } = countedTranscript(
+      transcriptPieces(recorded.transcript),
+      [result.value],
+      NAMED_MEMBERS,
+    );
+    return {
+      caseId,
+      violations: gradeTranscript(recorded, text),
+      quotes: 0,
+      groundedQuotes: 0,
+    };
+  },
+};
+
 // ------------------------------------------------------- the scripted model
 
 /** The line of the notes holding every keyword, as a compliant model quotes it. */
@@ -477,6 +638,8 @@ export const BAKE_OFF_TASKS: readonly BakeOffTask[] = [
   askTask,
   minutesTask,
   minutesTasksTask,
+  minutesPrivateTask,
+  transcriptPrivateTask,
 ];
 
 export function findTask(name: string): BakeOffTask {
@@ -493,6 +656,8 @@ export function findTask(name: string): BakeOffTask {
 export const __testing = {
   gradeItems,
   gradeTasks,
+  gradePrivate,
+  gradeTranscript,
   compliantMinutes,
   compliantTasks,
 };

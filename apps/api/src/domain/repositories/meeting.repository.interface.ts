@@ -8,6 +8,7 @@ import {
   MeetingTemplate,
   MeetingWithoutTranscript,
   RestoreMinutesOutcome,
+  ReadersTranscriptDue,
 } from '../entities/meeting.entity';
 
 export const MEETING_REPOSITORY = 'MEETING_REPOSITORY';
@@ -122,6 +123,31 @@ export interface IMeetingRepository {
     meetingType: MeetingType | null,
     limit: number,
   ): Promise<MeetingWithoutTranscript[]>;
+  /**
+   * Every chapter's posted minutes that keep a whole transcript and have a
+   * blank one for readers (#9375), last asked for before `triedBefore` or
+   * never, newest first, at most `limit`.
+   */
+  findReadersTranscriptsDue(
+    triedBefore: string,
+    limit: number,
+  ): Promise<ReadersTranscriptDue[]>;
+  /** Records that these minutes' readers' transcripts were asked for. */
+  markReadersTranscriptsTried(
+    ids: readonly string[],
+    at: string,
+  ): Promise<void>;
+  /**
+   * Writes what readers see of the transcript, if the minutes are still as
+   * posted at `postedAt` and it is blank. Not an edit: `updated_at` stays.
+   * False when nothing was written.
+   */
+  saveReadersTranscript(
+    chapterId: string,
+    id: string,
+    postedAt: string,
+    text: string,
+  ): Promise<boolean>;
   /**
    * Of `meetingIds`, the minutes a recording was used for: a recording row
    * that hasn't failed. A recording that went to posted minutes leaves its

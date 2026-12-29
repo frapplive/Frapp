@@ -67,6 +67,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Large documents show their first page sooner on the web and desktop too.",
     ],
+    phone: [
+      "On Android, the app no longer closes when the Terms come up or when you agree to them.",
+    ],
   },
   {
     date: "2026-12-28",
