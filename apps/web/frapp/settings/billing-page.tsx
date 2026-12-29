@@ -445,7 +445,7 @@ function StripeReturnLine({ stripeReturn }: { stripeReturn: StripeReturn }) {
  * The action for a viewer with `billing:manage`; "Ask an officer" for one
  * without, where something is blocked; nothing until permissions are read.
  * Blocking for its whole life, and never optimistic: the status only ever
- * says what the chapter record says.
+ * says what the last read said.
  */
 function PlanActionSlot({
   plan,

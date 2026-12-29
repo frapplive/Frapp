@@ -729,8 +729,8 @@ export function askSourceTarget(source: AskSource): AskSourceTarget | null {
 /**
  * What Ask opens on (#4700): a few things to ask, each built by the server
  * from what the member's own account holds at that moment (their next event,
- * their open tasks, their dues, minutes they can read, their points). There
- * is no fixed list: a member whose account holds nothing gets none.
+ * their open tasks, minutes they can read, their points). There is no fixed
+ * list: a member whose account holds nothing gets none.
  *
  * `request` is true for the one suggestion that asks for something to be
  * done. Its words hold nothing anyone else wrote (only days), so a tap sends
