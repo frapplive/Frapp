@@ -216,6 +216,15 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // The same in the conversations between chapters, where Frapp's team
   // stopped someone from writing.
   "chat.shared_stopped",
+  // Someone at another chapter who isn't there to read any more, and what goes
+  // through before they first write back.
+  "chat.shared_closed",
+  "chat.shared_text_only",
+  "chat.shared_wait",
+  // Starting one, refused for the sender's own chapter, age in it or count.
+  "chat.shared_unchecked",
+  "chat.shared_too_new",
+  "chat.shared_daily_limit",
   // An AI route on a server with no AI provider configured (#4310, and
   // `AiEnabledGuard`). A state the deployment is in, and how a
   // client learns to hide its AI entry points.

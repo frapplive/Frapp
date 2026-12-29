@@ -36,6 +36,12 @@ export function isOneToOne(channel: { type?: string | null }): boolean {
  */
 export const SHARED_FIRST_TEXTS = 3;
 
+/** How many conversations one person can start in a day, from every chapter together. */
+export const SHARED_STARTS_PER_DAY = 20;
+
+/** How long someone has to be in a chapter before they start one from it. */
+export const SHARED_START_AFTER_HOURS = 24;
+
 /**
  * Where a client caches the caller's conversations between chapters. The
  * chapter's own lists never hold them, so whatever is true of a channel by
@@ -76,9 +82,41 @@ export function councilJobPeople(job: CouncilJob | null, n: number): string {
 /** Frapp's team stopped this person from writing to other chapters. */
 export const SHARED_STOPPED_CODE = "chat.shared_stopped";
 
-/** The 403's message, which a client shows as it is. */
+/** Nobody is there to read a conversation any more. */
+export const SHARED_CLOSED_CODE = "chat.shared_closed";
+/** A file, a GIF or a card before the other person has written. */
+export const SHARED_TEXT_ONLY_CODE = "chat.shared_text_only";
+/** One text more than {@link SHARED_FIRST_TEXTS} before they have. */
+export const SHARED_WAIT_CODE = "chat.shared_wait";
+/** Frapp hasn't checked the chapter someone starts one from. */
+export const SHARED_UNCHECKED_CODE = "chat.shared_unchecked";
+/** They joined it less than {@link SHARED_START_AFTER_HOURS} hours ago. */
+export const SHARED_TOO_NEW_CODE = "chat.shared_too_new";
+/** They started {@link SHARED_STARTS_PER_DAY} today. */
+export const SHARED_DAILY_LIMIT_CODE = "chat.shared_daily_limit";
+
+/**
+ * What each refusal says, which a client shows as it is. All of it is about the
+ * sender: nothing here may say what someone else did, or whether they exist.
+ */
 export const SHARED_STOPPED_REFUSAL =
   "You can't write to other chapters right now.";
+export const SHARED_CLOSED_REFUSAL = "You can't write here now.";
+export const SHARED_TEXT_ONLY_REFUSAL =
+  "Only text goes through before a reply.";
+export const SHARED_WAIT_REFUSAL = `You can send ${SHARED_FIRST_TEXTS} messages before a reply.`;
+export const SHARED_UNCHECKED_REFUSAL =
+  "Opens once Frapp has checked your chapter.";
+export const SHARED_TOO_NEW_REFUSAL =
+  "You can start conversations with other chapters a day after you join.";
+export const SHARED_DAILY_LIMIT_REFUSAL = `You can start ${SHARED_STARTS_PER_DAY} conversations a day with other chapters.`;
+
+/** The one answer about anybody who can't be reached, whatever the reason. */
+export const SHARED_NOT_FOUND_REFUSAL = "They can't be found.";
+
+/** A report on a conversation where that person hasn't said anything. */
+export const SHARED_NOTHING_SAID_REFUSAL =
+  "They haven't written anything here.";
 
 /** How long Frapp's team can stop someone for. */
 export const SHARED_STOP_LENGTHS = ["week", "until_lifted"] as const;
