@@ -41,6 +41,7 @@ import {
   type ArrangeChannelInput,
   type ChannelListFilterKind,
   type ChapterCategoryRow,
+  type SidebarSectionInput,
   useSidebarThreads,
   filtersWait,
 } from "@repo/hooks";
@@ -51,6 +52,7 @@ import {
   useAllLevels,
   useAllUnread,
   useSharedConversations,
+  type SharedChannel,
 } from "@repo/hooks/shared-conversations";
 import { useIsCouncil } from "@repo/hooks/tenant-kind";
 import { onFirstTry } from "@repo/hooks/first-try";
@@ -237,7 +239,7 @@ export function ChannelList({
   // Every section before the pins and filters arrange it: Unfold all reads
   // it, so a section a filter hides doesn't stay folded out of sight.
   const inputSections = useMemo(
-    () => [
+    (): SidebarSectionInput<ListedChannel | SharedChannel>[] => [
       ...sidebarSections(
         groupChannelsByCategory(
           listed,
