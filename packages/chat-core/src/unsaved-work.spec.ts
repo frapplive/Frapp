@@ -7,11 +7,12 @@ describe("unsaved work", () => {
   it("is held while any store says it holds some", () => {
     expect(hasUnsavedWork()).toBe(false);
     let held = false;
-    countsAsUnsaved(() => held);
+    const stop = countsAsUnsaved(() => held);
     expect(hasUnsavedWork()).toBe(false);
     held = true;
     expect(hasUnsavedWork()).toBe(true);
-    held = false;
+    stop();
+    expect(hasUnsavedWork()).toBe(false);
   });
 
   it("counts a new message being written until it is let go", () => {

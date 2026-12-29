@@ -49,6 +49,7 @@ import {
   forgetFirstPaint,
 } from "./first-paint-cache";
 import {
+  forgetKeptShell,
   writeKeptShellRow,
   keepShellAnswers,
   readKeptShell,
@@ -499,4 +500,16 @@ describe("useKeptCopy", () => {
     expect((await readKeptShell(SCOPE)).open).toBeUndefined();
     expect(client.getQueryData(eventsQueryKey("chapter-1"))).toBeUndefined();
   });
+});
+
+it("drops only the shell's rows for a screen that threw, every chapter's", async () => {
+  put("events", []);
+  put("home", {}, { chapter: "chapter-2" });
+  const tails = firstPaintKey("auth-1", "chapter-1", "tails");
+  store.set(tails, "{}");
+  store.set("something.else.events", "1");
+  await forgetKeptShell();
+  expect([...store.keys()].sort()).toEqual(
+    [tails, "something.else.events"].sort(),
+  );
 });

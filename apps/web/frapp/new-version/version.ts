@@ -1,11 +1,11 @@
 /**
  * Which build of the web app is out, and which one this page is.
  *
- * `/.well-known/` is outside `proxy.ts`'s matcher, so asking costs no
- * session check, and the ring's rewrite answers a beta browser with the beta
- * build's (`lib/release-ring.js`).
+ * The ring's rewrite answers a beta browser with the beta build's
+ * (`lib/release-ring.js`). So it can't live under `/.well-known/`, which
+ * Vercel never rewrites: a beta page would be told of the released build.
  */
-const VERSION_PATH = "/.well-known/frapp-version";
+const VERSION_PATH = "/frapp-version";
 
 /** This page's build: the commit it was made from, empty on a local build. */
 export const RUNNING_VERSION = process.env.NEXT_PUBLIC_SENTRY_RELEASE ?? "";

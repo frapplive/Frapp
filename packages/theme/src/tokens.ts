@@ -1574,6 +1574,8 @@ export const timing = {
   awayTick: 60_000,
   /** The web: how long what a page notes as it goes tells of the next load. */
   reloadNoteLasts: 60_000,
+  /** The web: how far a page's own start may read after the last one went. */
+  pageHandover: 1_000,
   /**
    * The phone: how long a photo pick still holds its place in the message
    * box, and Send with it, once its screen has gone (#8182).

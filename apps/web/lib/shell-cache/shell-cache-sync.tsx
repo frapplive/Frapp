@@ -11,7 +11,11 @@ import {
 import { KEPT_SHELL_PARTS } from "@repo/hooks/kept-shell-parts";
 import { currentUserIdOf } from "@repo/hooks/use-user";
 import { createKeptRowRewriteGate, sameQueryKey } from "@repo/hooks/kept-rows";
-import { pruneOtherMembers, reopenShellCache } from "./shell-cache-clear";
+import {
+  onShellCacheDrop,
+  pruneOtherMembers,
+  reopenShellCache,
+} from "./shell-cache-clear";
 import {
   IDENTITY_PART,
   readShellRows,
@@ -95,6 +99,7 @@ export function ShellCacheSync({
   useEffect(() => {
     if (authUserId) pruneOtherMembers(authUserId);
   }, [authUserId]);
+  useEffect(() => onShellCacheDrop(() => setSnapshot(null)), []);
 
   useEffect(() => {
     if (!authUserId || !chapterId) return;

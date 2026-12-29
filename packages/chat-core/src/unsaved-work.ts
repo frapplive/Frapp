@@ -8,9 +8,13 @@
  */
 const holds = new Set<() => boolean>();
 
-/** `held` answers whether the store holds anything right now. */
-export function countsAsUnsaved(held: () => boolean): void {
+/**
+ * `held` answers whether the store holds anything right now. Returns the way
+ * to stop asking it, for a store that ends before the app does.
+ */
+export function countsAsUnsaved(held: () => boolean): () => void {
   holds.add(held);
+  return () => void holds.delete(held);
 }
 
 export function hasUnsavedWork(): boolean {

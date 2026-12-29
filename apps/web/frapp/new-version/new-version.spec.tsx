@@ -99,6 +99,33 @@ describe("useReloadNotes", () => {
     expect(sent.captureUiEvent).not.toHaveBeenCalled();
   });
 
+  it("leaves a return from another site alone, however soon", () => {
+    navigation("navigate");
+    const resume = vi.spyOn(webMoveTimer, "resume");
+    noteReload({ how: "press", at: Date.now() - 500, from: null });
+    // The page that came back started well after the last one went.
+    vi.spyOn(performance, "timeOrigin", "get").mockReturnValue(
+      Date.now() + 5_000,
+    );
+    renderHook(() => useReloadNotes());
+    expect(resume).not.toHaveBeenCalled();
+    expect(sent.captureUiEvent).not.toHaveBeenCalled();
+  });
+
+  it("records a reload the app made for another reason, press or not", () => {
+    navigation("reload");
+    webMoveTimer.press();
+    const { unmount } = renderHook(() => useReloadNotes());
+    noteReload({ how: "error", at: Date.now(), from: null });
+    window.dispatchEvent(new Event("pagehide"));
+    unmount();
+    renderHook(() => useReloadNotes());
+    expect(sent.captureUiEvent).toHaveBeenCalledExactlyOnceWith(
+      "app-reloaded",
+      expect.objectContaining({ how: "error" }),
+    );
+  });
+
   it("notes a press still waiting when the page goes, and nothing else", () => {
     renderHook(() => useReloadNotes());
     window.dispatchEvent(new Event("pagehide"));

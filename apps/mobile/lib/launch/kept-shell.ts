@@ -15,7 +15,11 @@ import {
   sameQueryKey,
   usableKeptRow,
 } from "@repo/hooks/kept-rows";
-import { firstPaintGeneration, firstPaintKey } from "./first-paint-cache";
+import {
+  firstPaintGeneration,
+  firstPaintKey,
+  forgetFirstPaintParts,
+} from "./first-paint-cache";
 
 /**
  * The phone's shell rows: what a member's phone last read of the chapter,
@@ -123,6 +127,14 @@ export async function readKeptShell(
     .then(() => Promise.all(drop.map((key) => AsyncStorage.removeItem(key))))
     .catch(() => undefined);
   return kept;
+}
+
+/**
+ * Deletes every shell row, for a screen that threw: a kept row may be what
+ * broke it, and it outlives an app update. Best effort.
+ */
+export function forgetKeptShell(): Promise<void> {
+  return forgetFirstPaintParts(ROW_NAMES);
 }
 
 /** Keep one answer, unless the scope it started under has been forgotten. */

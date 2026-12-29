@@ -239,8 +239,9 @@ export const UI_EVENTS = {
   "start-stuck": ["cause", "reloads", "itself", "ms"],
   /**
    * The web app loaded itself whole again, told by the page that came up
-   * after. `how` is `away` (it took a new version while nobody was using it)
-   * or `press` (a press did it, in front of the member); `updated` is whether
+   * after. `how` is `away` (it took a new version while nobody was using it),
+   * `press` (a move did it, in front of the member), `ring` (it opened on the
+   * other ring's build) or `error` (Reload on the error page); `updated` is whether
    * a new version came with it. `ms` is how long it took, from the press or
    * from the page going, until the app ran; `away_ms` how long they had been away.
    */

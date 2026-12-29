@@ -8,8 +8,12 @@ import { RUNNING_VERSION } from "./version";
  * start and nothing says it was slow (#7604's timer missed them all).
  */
 export type ReloadNote = {
-  /** `away`: the app loaded a new version by itself. `press`: a press did it. */
-  how: "away" | "press";
+  /**
+   * `away`: the app loaded a new version by itself. `press`: a move loaded
+   * the whole app again. `ring`: it moved to its member's release ring.
+   * `error`: Reload on the error page.
+   */
+  how: "away" | "press" | "ring" | "error";
   /** The build that was running. */
   version: string;
   /** Epoch ms: when it was pressed, or when the app reloaded itself. */
@@ -18,6 +22,8 @@ export type ReloadNote = {
   from: string | null;
   /** How long they had been away. */
   awayMs?: number;
+  /** Epoch ms: when the page went. */
+  leftAt: number;
 };
 
 const NOTE_KEY = "frapp.reload";
@@ -39,21 +45,43 @@ function write(key: string, value: string): void {
   }
 }
 
-export function noteReload(note: Omit<ReloadNote, "version">): void {
-  write(NOTE_KEY, JSON.stringify({ ...note, version: RUNNING_VERSION }));
+/** The note in the store, which only this page can have left. */
+function left(): ReloadNote | null {
+  try {
+    return JSON.parse(store()?.getItem(NOTE_KEY) ?? "null") as ReloadNote;
+  } catch {
+    return null;
+  }
+}
+
+/** The first reason a page gives for going stands: a press is behind most. */
+export function noteReload(note: Omit<ReloadNote, "version" | "leftAt">): void {
+  if (note.how === "press" && (left()?.how ?? "press") !== "press") return;
+  write(
+    NOTE_KEY,
+    JSON.stringify({
+      ...note,
+      version: RUNNING_VERSION,
+      leftAt: Date.now(),
+    } satisfies ReloadNote),
+  );
+}
+
+/** Loads the app again, and says why. */
+export function reloadFor(how: "ring" | "error"): void {
+  noteReload({ how, at: Date.now(), from: null });
+  window.location.reload();
 }
 
 /** The note the last page left, once. */
 export function takeReloadNote(now: number = Date.now()): ReloadNote | null {
+  const note = left();
   try {
-    const raw = store()?.getItem(NOTE_KEY);
-    if (!raw) return null;
     store()?.removeItem(NOTE_KEY);
-    const note = JSON.parse(raw) as ReloadNote;
-    return now - note.at <= timing.reloadNoteLasts ? note : null;
   } catch {
-    return null;
+    // Nothing was read from it either.
   }
+  return note && now - note.at <= timing.reloadNoteLasts ? note : null;
 }
 
 /** The build this tab last reloaded itself for. */

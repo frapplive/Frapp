@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useKeptShell } from "@repo/hooks/kept-shell";
 import {
@@ -10,6 +10,7 @@ import {
 import {
   SHELL_CACHE_ROOT,
   closeShellCache,
+  dropShellCache,
   pruneOtherMembers,
   reopenShellCache,
 } from "./shell-cache-clear";
@@ -341,5 +342,23 @@ describe("keeping and offering (#5049)", () => {
     // Another account in this tab: the first render under it shows none of A's.
     rerender(tree("auth-b"));
     expect(screen.getByTestId("probe").textContent).toBe("none|0");
+  });
+
+  it("stops drawing from what it read once a page that threw drops it", async () => {
+    writeShellRow(A, "events", [{ id: "e1" }]);
+    function Probe() {
+      return <span>{useKeptShell()?.events?.length ?? "none"}</span>;
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ShellCacheSync authUserId="auth-a" chapterId="chapter-1">
+          <Probe />
+        </ShellCacheSync>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("1")).toBeInTheDocument();
+    act(() => dropShellCache());
+    expect(screen.getByText("none")).toBeInTheDocument();
+    expect(ownKeys()).toEqual([]);
   });
 });

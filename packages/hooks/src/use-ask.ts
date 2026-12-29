@@ -655,7 +655,7 @@ export interface AskContext {
 
 /** Questions being answered: the server stops one when its page goes. */
 const answering = new Set<AbortController>();
-countsAsUnsaved(() => answering.size > 0);
+countsAsUnsaved(() => [...answering].some(({ signal }) => !signal.aborted));
 
 /**
  * Asks in one thread. Adds a turn, or with `drop` asks that one again in its

@@ -8,8 +8,9 @@ import {
   isChunkLoadError,
 } from "@/lib/chunk-load-error";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
+import { dropShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { GateFrame } from "../gate/gate-frame";
+import { reloadFor } from "../new-version/reload-note";
 import { Pane, PaneBody } from "../ui/pane";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { useStarted } from "./use-started";
@@ -50,7 +51,7 @@ export function FrappError({
     Sentry.captureException(error, { tags: { chunk_load_error: chunk } });
     // What this browser kept may be what broke the page, and it outlives a
     // new version, so Try again starts without it.
-    if (!chunk) clearShellCache();
+    if (!chunk) dropShellCache();
   }, [error, chunk]);
 
   const card = (
@@ -66,7 +67,7 @@ export function FrappError({
             : FRAPP_ERROR_WORDS.brokeLine
       }
       retryLabel={reload ? FRAPP_ERROR_WORDS.reload : ERROR_CARD_WORDS.retry}
-      onRetry={() => (reload ? window.location.reload() : retry())}
+      onRetry={() => (reload ? reloadFor("error") : retry())}
     />
   );
 

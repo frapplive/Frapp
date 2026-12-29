@@ -69,3 +69,8 @@ describe("somethingToLose", () => {
     expect(lose()).toBe(false);
   });
 });
+
+it("holds while a link's video is open in its own frame", () => {
+  document.body.innerHTML = "<iframe></iframe>";
+  expect(lose()).toBe(true);
+});

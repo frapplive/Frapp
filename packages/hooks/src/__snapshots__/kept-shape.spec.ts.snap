@@ -2,6 +2,17 @@
 
 exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (raise it, then run with -u) 1`] = `
 {
+  "arrangement": {
+    "collapsed_sections": "list of string",
+    "hide_muted": "boolean",
+    "pinned_channel_ids": "list of string",
+    "unread_only": "boolean",
+  },
+  "categories": [
+    "display_order",
+    "id",
+    "name",
+  ],
   "chapter": {
     "branding?": "object",
     "enabled_modules?": "each boolean",
@@ -39,6 +50,18 @@ exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (rai
     "start_time": "string",
     "timing": "timed | all_day | time_tbd",
     "unheld_role_ids?": "list of string or null",
+  },
+  "home": [
+    "setup",
+    "now",
+    "needs-you",
+    "ask",
+  ],
+  "permissions": {
+    "permissions": "list of string",
+  },
+  "roles": {
+    "role_ids": "list of string",
   },
   "roster": {
     "avatar_url": "string or null",

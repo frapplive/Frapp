@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StatusSymbolName } from "@repo/validation";
+import { useCountsAsUnsaved } from "./unsaved-guard";
 
 /**
  * Upload in Resources (cutover 3C6, #7298): a row per file, each saying how
@@ -115,6 +116,10 @@ let nextKey = 0;
 export function useResourceUploadQueue<F>(send: SendUpload<F>) {
   const [rows, setRows] = useState<UploadRow<F>[]>([]);
   const [sending, setSending] = useState(false);
+  // Every file not up yet, and any that Try again may still send.
+  useCountsAsUnsaved(
+    rows.some((row) => (row.state === "refused" ? row.retryable : row.state !== "filed")),
+  );
   // The rows as the loop last left them, read between awaits.
   const latest = useRef(rows);
   useEffect(() => {

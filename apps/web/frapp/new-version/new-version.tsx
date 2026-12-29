@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { carryOver } from "@repo/chat-core/carry-over";
 import { timing } from "@repo/theme/tokens";
 import {
   captureUiEvent,
@@ -11,6 +12,7 @@ import { createQuietReload } from "./quiet-reload";
 import {
   noteReload,
   noteTriedVersion,
+  type ReloadNote,
   takeReloadNote,
   triedVersion,
 } from "./reload-note";
@@ -52,6 +54,7 @@ export function NewVersionWhileAway({
           from: webMoveTimer.current(),
           awayMs,
         });
+        carryOver();
         reload();
       },
     });
@@ -84,7 +87,7 @@ export function useReloadNotes(): void {
     typeof window === "undefined" ? null : takeReloadNote(),
   );
   useEffect(() => {
-    if (!note || (note.how === "press" && refreshed())) return;
+    if (!note || (note.how === "press" && !loadedByAMove(note))) return;
     const ms = Date.now() - note.at;
     if (note.how === "press") webMoveTimer.resume(ms, note.from);
     whenCaptureOpens(() =>
@@ -112,10 +115,16 @@ export function useReloadNotes(): void {
   }, []);
 }
 
-/** The member asked the browser for the page again, or went back to it. */
-function refreshed(): boolean {
+/**
+ * Whether the move the last page noted is what loaded this one. Not when the
+ * member asked the browser for the page again or went back to it, and not
+ * when they came back from another site (a sign-in, a payment): this page's
+ * load would then have begun well after the last one went.
+ */
+function loadedByAMove(note: ReloadNote): boolean {
   const [load] = performance.getEntriesByType(
     "navigation",
   ) as PerformanceNavigationTiming[];
-  return load !== undefined && load.type !== "navigate";
+  if (load !== undefined && load.type !== "navigate") return false;
+  return performance.timeOrigin <= note.leftAt + timing.pageHandover;
 }

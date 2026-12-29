@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { setRecorder } from "@repo/observability/identified-posthog";
 import {
   putSignedUpload,
@@ -340,4 +341,21 @@ describe("putSignedUpload with progress (#8179)", () => {
     caller.abort();
     await expect(attempt).rejects.toMatchObject({ name: "AbortError" });
   });
+});
+
+it("counts as unsaved work only while the file is on its way", async () => {
+  let answer: (value: Response) => void = () => {};
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise<Response>((done) => (answer = done))),
+  );
+  const put = putSignedUpload({
+    signedUrl: SIGNED_URL,
+    body: new Blob(["a"]),
+    contentType: "text/plain",
+  });
+  expect(hasUnsavedWork()).toBe(true);
+  answer({ ok: false, status: 500, text: async () => "" } as Response);
+  await expect(put).rejects.toThrow();
+  expect(hasUnsavedWork()).toBe(false);
 });

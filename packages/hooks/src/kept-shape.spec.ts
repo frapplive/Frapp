@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KEPT_ROW_SHAPE } from "./kept-rows";
-import { KEPT_CHAPTER_FIELDS } from "./kept-shell-parts";
+import { HOME_PARTS } from "./kept-shell";
+import {
+  KEPT_ARRANGEMENT_FIELDS,
+  KEPT_CATEGORY_FIELDS,
+  KEPT_CHAPTER_FIELDS,
+  KEPT_SHELL_PARTS,
+} from "./kept-shell-parts";
 import { KEPT_EVENT_LIST_FIELDS } from "./use-events";
 import { KEPT_TASK_FIELDS } from "./use-tasks";
 
@@ -72,14 +78,33 @@ function fieldsOf(name: string, only?: readonly string[]) {
  * an old answer it can't read.
  */
 describe("the shape of what a device keeps", () => {
+  it("covers every read that is kept: add a new one to the test below", () => {
+    expect(KEPT_SHELL_PARTS.map((part) => part.name).sort()).toEqual([
+      "arrangement",
+      "categories",
+      "chapter",
+      "events",
+      "permissions",
+      "roles",
+      "roster",
+      "tasks",
+    ]);
+  });
+
   it("is the one KEPT_ROW_SHAPE names (raise it, then run with -u)", () => {
     expect({
       shape: KEPT_ROW_SHAPE,
       roster: fieldsOf("MemberRosterEntryDto"),
       chapter: fieldsOf("CurrentChapterResponseDto", KEPT_CHAPTER_FIELDS),
       events: fieldsOf("EventResponseDto", KEPT_EVENT_LIST_FIELDS),
-      // The contract doesn't describe this read's answer.
+      permissions: fieldsOf("MyPermissionsDto", ["permissions"]),
+      roles: fieldsOf("ChapterMembershipSummaryDto", ["role_ids"]),
+      arrangement: fieldsOf("ChatSidebarDto", KEPT_ARRANGEMENT_FIELDS),
+      // The contract doesn't describe these reads' answers.
       tasks: [...KEPT_TASK_FIELDS].sort(),
+      categories: [...KEPT_CATEGORY_FIELDS].sort(),
+      // The app's own rows, which are checked as they are read.
+      home: HOME_PARTS,
     }).toMatchSnapshot();
   });
 });

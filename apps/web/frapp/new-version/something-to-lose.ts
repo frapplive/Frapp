@@ -35,8 +35,12 @@ function openOverThePage(): boolean {
   );
 }
 
-/** Something with sound is playing. A silent GIF isn't. */
+/**
+ * Something with sound is playing. A silent GIF isn't. A link's video plays
+ * in another site's frame, which can't be asked, so an open one counts.
+ */
 function playing(): boolean {
+  if (document.querySelector("iframe") !== null) return true;
   return [...document.querySelectorAll<HTMLMediaElement>("audio, video")].some(
     (media) => !media.paused && !media.ended && !media.muted,
   );

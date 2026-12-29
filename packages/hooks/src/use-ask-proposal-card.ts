@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { codeOf } from "@repo/api-sdk";
 import { cardFacts } from "@repo/chat-core/card-lines";
-import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
+import { carriesOver } from "@repo/chat-core/carry-over";
 import { formatEventDay } from "@repo/formatting";
 import {
   ACT_COPY,
@@ -634,7 +634,13 @@ export function askEventInvitedLine(
  * id for the life of the app, as the legacy cards' stores did.
  */
 const KEPT_CARD_STATE = new Map<string, unknown>();
-countsAsUnsaved(() => KEPT_CARD_STATE.size > 0);
+carriesOver("ask-cards", {
+  take: () => [...KEPT_CARD_STATE],
+  give: (kept) => {
+    for (const [field, value] of kept as [string, unknown][])
+      KEPT_CARD_STATE.set(field, value);
+  },
+});
 
 /** Forgets what was kept for a card: it ended, so nothing will draw it again. */
 export function forgetAskCard(suggestionId: string): void {

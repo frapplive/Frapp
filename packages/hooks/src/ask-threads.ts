@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { codeOf } from "@repo/api-sdk";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import {
   createAskThreadStore,
   type AskHeldThread,
@@ -91,6 +92,7 @@ export function AskThreadsProvider({
   }
   const { store } = held;
   useEffect(() => () => store.stopAll(), [store]);
+  useEffect(() => countsAsUnsaved(store.holdsUnsent), [store]);
 
   const context = useMemo<AskContext>(
     () => ({ client, queryClient, chapterId }),
