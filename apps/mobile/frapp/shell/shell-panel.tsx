@@ -36,6 +36,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
+import { phoneLinks } from "../settings/settings-rows";
 import { useChapterDoors } from "./chapter-doors";
 import { FindResults } from "./find-results";
 import { newActionPath, useNewActionKeys } from "./new-actions";
@@ -113,6 +114,7 @@ export function ShellPanel({
     recentIds: useRecentChannelIds(),
     debounceMs: timing.searchDebounce,
     typed,
+    links: phoneLinks(),
   });
   const starts = useNewActionKeys().filter(
     (key) => NEW_ACTION_LABELS[key] !== main,

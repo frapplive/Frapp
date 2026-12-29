@@ -5,12 +5,11 @@ import { STORE_LISTING_URLS, type NativePlatform } from "@repo/validation";
  * button on the web follows, on the invite hand-off, the phone dashboard's Get
  * the app card and the check-in page. Null off a phone.
  *
- * During the beta the apps aren't on the stores' public listings. The iPhone
- * app comes from a TestFlight external group's public link, which anyone can
- * open without being added by Apple ID, and the Android app from Play's tester
- * page. `NEXT_PUBLIC_IOS_INSTALL_URL` / `NEXT_PUBLIC_ANDROID_INSTALL_URL` hold
- * them (public, inlined at build, so a changed value reaches the page at the
- * next web deploy). Unset or malformed, the store listing.
+ * The store listing (`STORE_LISTING_URLS`, which says which store lists the
+ * app publicly), or `NEXT_PUBLIC_IOS_INSTALL_URL` /
+ * `NEXT_PUBLIC_ANDROID_INSTALL_URL` where one is set, such as Play's tester
+ * page during its closed test (public, inlined at build, so a changed value
+ * reaches the page at the next web deploy). Malformed, the listing too.
  */
 export function appInstallUrl(platform: NativePlatform): string;
 export function appInstallUrl(platform: NativePlatform | null): string | null;

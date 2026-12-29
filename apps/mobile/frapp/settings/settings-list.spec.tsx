@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import { Text } from "react-native";
 
@@ -469,6 +470,19 @@ describe("Chapter settings on the phone", () => {
     await type("what's new");
     await press("What's new");
     expect(router.push).toHaveBeenCalledWith("/whats-new");
+  });
+
+  it("opens the App Store's review page from a search for it (#9409)", async () => {
+    await draw(<ChapterSettingsScreen />);
+    await type("review");
+    await press("Rate Frapp");
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      "https://apps.apple.com/app/id6812025642?action=write-review",
+    );
+    expect(tracked).toHaveBeenCalledWith(
+      "settings-searched",
+      expect.objectContaining({ opened_kind: "link", opened_id: "rate" }),
+    );
   });
 
   it("empties the search and goes back to the list on its X", async () => {

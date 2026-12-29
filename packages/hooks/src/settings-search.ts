@@ -271,6 +271,7 @@ export const SETTINGS_SEARCH_COPY = {
   /** Under a phone match that only the web dashboard changes. */
   onWeb: "Changed on the web dashboard.",
   browserFailed: "The web dashboard couldn't be opened.",
+  storeFailed: "The App Store couldn't be opened.",
 } as const;
 
 /** Area names, as each page's title says them. */
