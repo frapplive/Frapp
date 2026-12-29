@@ -6,7 +6,10 @@ import type {
   TablesInsert,
   TablesUpdate,
 } from '../database.types';
-import type { INotificationRepository } from '#domain/repositories/notification.repository.interface';
+import type {
+  BetweenNoticeFilter,
+  INotificationRepository,
+} from '#domain/repositories/notification.repository.interface';
 import type { Notification } from '#domain/entities/notification.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
@@ -75,7 +78,11 @@ export class SupabaseNotificationRepository implements INotificationRepository {
   async findByUser(
     userId: string,
     chapterId: string,
-    options: { limit: number; withholdChatFrom?: readonly string[] },
+    options: {
+      limit: number;
+      withholdChatFrom?: readonly string[];
+      between?: BetweenNoticeFilter;
+    },
   ): Promise<Notification[]> {
     const limit = clampListLimit(options.limit);
     const withheld = options.withholdChatFrom ?? [];
@@ -83,10 +90,13 @@ export class SupabaseNotificationRepository implements INotificationRepository {
     // per message, and one read of the newest `limit` rows let those push a
     // task assignment or a reminder off the page, where neither the inbox nor
     // the badge could see it. Each kind now gets its own `limit`.
-    const chatRows = this.rowsOf(userId, chapterId).eq(
+    const everyChatRow = this.rowsOf(userId, chapterId).eq(
       'data->target->>screen',
       'chat',
     );
+    const chatRows = options.between
+      ? everyChatRow.or(betweenRowsIn(options.between))
+      : everyChatRow;
     const notFrom = withheld.length > 0 ? senderNotIn(withheld) : null;
     const [others, chat] = await Promise.all([
       readOnceShared(
@@ -99,10 +109,12 @@ export class SupabaseNotificationRepository implements INotificationRepository {
         ? Promise.resolve([])
         : notFrom
           ? newestRows(chatRows.or(notFrom), limit)
-          : readOnceShared(
-              sharedReadKeys.newestChatNotices(chapterId, userId, limit),
-              () => newestRows(chatRows, limit),
-            ),
+          : options.between
+            ? newestRows(chatRows, limit)
+            : readOnceShared(
+                sharedReadKeys.newestChatNotices(chapterId, userId, limit),
+                () => newestRows(chatRows, limit),
+              ),
     ]);
     return [...others, ...chat].sort(newestFirst);
   }
@@ -352,6 +364,23 @@ function newestFirst(a: Notification, b: Notification): number {
     return a.created_at < b.created_at ? 1 : -1;
   }
   return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+/**
+ * The PostgREST `.or()` filter that keeps every row that isn't about a
+ * conversation between chapters, and of the rest what
+ * {@link BetweenNoticeFilter} lets through.
+ */
+function betweenRowsIn({ places, withholdFrom }: BetweenNoticeFilter): string {
+  const ordinary = 'data->>between.is.null';
+  const notFrom = withholdFrom.length > 0 ? senderNotIn(withholdFrom) : null;
+  if (places.length === 0 || notFrom === WITHHOLD_ALL) return ordinary;
+  const inPlace = places.map(({ channelId, since }) => {
+    const channel = `data->target->>channelId.eq.${channelId}`;
+    return since ? `and(${channel},created_at.gte."${since}")` : channel;
+  });
+  const kept = `or(${inPlace.join(',')})`;
+  return `${ordinary},${notFrom ? `and(${kept},${notFrom})` : kept}`;
 }
 
 /** `senderNotIn`'s answer when the list can't be sent: no chat row is served. */

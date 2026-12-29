@@ -45,6 +45,11 @@ export type RegisterPushTokenBody = {
    * which the API stores as `false`.
    */
   draws_chat_pushes?: boolean;
+  /**
+   * This build can open a conversation between chapters. The API stores a
+   * build that doesn't say so as one that can't, and never pushes it one.
+   */
+  opens_shared_chats: true;
 };
 
 /**
@@ -164,7 +169,10 @@ export async function registerCurrentPushToken(deps: {
         .catch(() => undefined);
       // The read awaited, so a sign-out may have landed meanwhile.
       if (deps.getNotificationsEnabled && deps.isCancelled()) return;
-      const body: RegisterPushTokenBody = { token };
+      const body: RegisterPushTokenBody = {
+        token,
+        opens_shared_chats: true,
+      };
       if (deviceName) body.device_name = deviceName;
       if (notificationsEnabled !== undefined) {
         body.notifications_enabled = notificationsEnabled;

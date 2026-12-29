@@ -372,9 +372,9 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
           // — keeps a regression to the wrong audience visible here too.
           provide: ChatBlockService,
           useValue: {
-            filterOutBlockers: jest.fn(
+            filterOutBlockersIn: jest.fn(
               async (
-                _chapterId: string,
+                _channel: unknown,
                 _senderId: string | null,
                 recipientIds: string[],
               ) => recipientIds,

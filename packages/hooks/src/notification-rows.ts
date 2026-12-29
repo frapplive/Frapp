@@ -216,6 +216,11 @@ export interface NotificationLook {
    * member sent it.
    */
   personId: string | null;
+  /**
+   * Their name, on a row about a conversation between chapters: names are
+   * otherwise looked up in the reader's own roster, which doesn't hold them.
+   */
+  personName?: string;
   /** Whether the row's message mentioned the viewer. */
   mentioned: boolean;
 }
@@ -276,7 +281,8 @@ export function notificationLook(row: NotificationRowInput): NotificationLook {
       : chatKind && CHAT_KINDS.has(chatKind)
         ? (chatKind as NotificationKind)
         : "chat";
-    return { kind, personId: senderId, mentioned };
+    const personName = stringAt(data, "senderName") ?? undefined;
+    return { kind, personId: senderId, personName, mentioned };
   }
   if (screen === "members") {
     return {

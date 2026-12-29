@@ -2,14 +2,29 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   REACTION_NOTIFICATION_CATEGORY,
   SYSTEM_SENDER_ID,
+  isBetweenChapters,
 } from '@repo/validation';
-import type { ChatMessage } from '#domain/entities/chat.entity';
+import type {
+  ChatChannelPushRouting,
+  ChatMessage,
+} from '#domain/entities/chat.entity';
+import type { ChatChannelReader } from '#domain/entities/shared-conversation.entity';
+import {
+  CHAPTER_REPOSITORY,
+  type IChapterRepository,
+} from '#domain/repositories/chapter.repository.interface';
 import {
   CHAT_CHANNEL_REPOSITORY,
   CHAT_MESSAGE_ACTION_REPOSITORY,
+  CHAT_MESSAGE_REPOSITORY,
   type IChatChannelRepository,
   type IChatMessageActionRepository,
+  type IChatMessageRepository,
 } from '#domain/repositories/chat.repository.interface';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import {
   CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
   type IChatNotificationPreferenceRepository,
@@ -32,6 +47,12 @@ import {
 } from '#domain/repositories/member.repository.interface';
 import { readShownNicknames } from './shown-nicknames';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  betweenNotice,
+  nameInSentence,
+  readTenantNames,
+  sharedMessageReaders,
+} from './between-chapters-notice';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import { ChatEventNamesService } from './chat-event-names.service';
@@ -75,6 +96,21 @@ export function reactionTitle(
  * later), so the reaction that opened a window counts in it.
  */
 const SAME_WINDOW_SLACK_MS = 60 * 1000;
+
+/** The author, who may hear about this reaction, and where they read it. */
+interface AuthorPlace {
+  /**
+   * The chapter they read the channel for, whose list their row goes in. It is
+   * the reactor's too in a chapter's own channel, and may not be between
+   * chapters.
+   */
+  chapterId: string;
+  /** Whose words they don't see there. */
+  blocks: string[];
+  channel: ChatChannelPushRouting;
+  /** Who reads the message, between chapters; null in a chapter's own channel. */
+  readers: ChatChannelReader[] | null;
+}
 
 /** Message kinds no reaction notice goes out for (see `allowed`). */
 const SILENT_KINDS: ReadonlySet<string> = new Set([
@@ -124,8 +160,16 @@ export class ChatReactionNotifyService {
     private readonly chatBlocks: ChatBlockService,
     private readonly eventNames: ChatEventNamesService,
     private readonly notifications: NotificationService,
+    /** Between chapters: who reads it for which chapter, and those chapters' names. */
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
+    @Inject(CHAT_MESSAGE_REPOSITORY)
+    private readonly messageRepo: IChatMessageRepository,
+    @Inject(CHAPTER_REPOSITORY)
+    private readonly chapterRepo: IChapterRepository,
   ) {}
 
+  /** `chapterId` is the one the reactor's request names. */
   async onReaction(
     message: ChatMessage,
     chapterId: string,
@@ -162,13 +206,8 @@ export class ChatReactionNotifyService {
     reactorId: string,
     actionType: string,
   ): Promise<void> {
-    const authorBlocks = await this.allowed(
-      message,
-      chapterId,
-      authorId,
-      reactorId,
-    );
-    if (!authorBlocks) return;
+    const author = await this.allowed(message, chapterId, authorId, reactorId);
+    if (!author) return;
 
     const emoji = actionType.slice(REACTION_ACTION_PREFIX.length) || null;
     const claim = await this.claims.claim(message.id, REACTION_FOLD_WINDOW_MS);
@@ -176,14 +215,7 @@ export class ChatReactionNotifyService {
 
     if (claim.outcome === 'push') {
       try {
-        await this.push(
-          message,
-          chapterId,
-          authorId,
-          reactorId,
-          emoji,
-          authorBlocks,
-        );
+        await this.push(message, author, authorId, reactorId, emoji);
       } catch (error) {
         // A first ping that never went out must not hold the window, or every
         // reaction in the next ten minutes would fold into no row at all.
@@ -197,22 +229,29 @@ export class ChatReactionNotifyService {
     if (!claim.notificationId) return;
     const reactors = await this.reactorsSince(
       message.id,
-      chapterId,
+      author,
       authorId,
-      authorBlocks,
       claim.since,
     );
     // The reaction that woke this may already be gone again; keep the row.
     if (!reactors.includes(reactorId)) return;
-    const names = await this.namesOf(chapterId, reactors.slice(0, 2));
+    const names = await this.namesOf(author, reactors.slice(0, 2));
+    const [newest] = names;
     const lone = reactors.length === 1;
     await this.notifications.foldIntoRow(
       claim.notificationId,
       authorId,
-      chapterId,
+      author.chapterId,
       {
-        title: reactionTitle(names, reactors.length, lone ? emoji : null),
-        data: { senderId: reactors[0] },
+        title: reactionTitle(
+          names.map((reactor) => nameInSentence(reactor.name, reactor.chapter)),
+          reactors.length,
+          lone ? emoji : null,
+        ),
+        data: {
+          senderId: reactors[0],
+          ...(author.readers ? betweenNotice(newest?.name) : {}),
+        },
       },
     );
   }
@@ -220,15 +259,17 @@ export class ChatReactionNotifyService {
   /** The first reaction's ping, and the row later ones fold into. */
   private async push(
     message: ChatMessage,
-    chapterId: string,
+    author: AuthorPlace,
     authorId: string,
     reactorId: string,
     emoji: string | null,
-    authorBlocks: readonly string[],
   ): Promise<void> {
-    const [[reactorName], events] = await Promise.all([
-      this.namesOf(chapterId, [reactorId]),
-      this.eventNames.forMember([message], chapterId, authorId),
+    const [[reactor], events] = await Promise.all([
+      this.namesOf(author, [reactorId]),
+      // An event is one chapter's, so none is named between them.
+      author.readers
+        ? undefined
+        : this.eventNames.forMember([message], author.chapterId, authorId),
     ]);
     const target = message.thread_root_id
       ? {
@@ -242,19 +283,28 @@ export class ChatReactionNotifyService {
     const originalAuthor = message.forwarded_from?.sender_id ?? null;
     const notificationId = await this.notifications.notifyUser(
       authorId,
-      chapterId,
+      author.chapterId,
       {
-        title: reactionTitle([reactorName], 1, emoji),
+        title: reactionTitle(
+          [nameInSentence(reactor.name, reactor.chapter)],
+          1,
+          emoji,
+        ),
         body: chatPushPreview(message, {
           withholdForwarded:
-            !!originalAuthor && authorBlocks.includes(originalAuthor),
+            !!originalAuthor && author.blocks.includes(originalAuthor),
           events,
         }),
         category: REACTION_NOTIFICATION_CATEGORY,
         priority: 'NORMAL',
         // The conversation's iOS stack, so reading it clears this too.
         threadId: chatPushThreadId(message.channel_id),
-        data: { target, senderId: reactorId, reaction: true },
+        data: {
+          target,
+          senderId: reactorId,
+          reaction: true,
+          ...(author.readers ? betweenNotice(reactor.name) : {}),
+        },
         chatMessageId: message.id,
       },
     );
@@ -264,39 +314,49 @@ export class ChatReactionNotifyService {
   }
 
   /**
-   * Whether this author may hear about this reactor at all: the author's
-   * block list when they may, for the fold and the preview to reuse, else
-   * null.
+   * Where this author would hear about this reactor, or null when they may
+   * not at all.
    */
   private async allowed(
     message: ChatMessage,
-    chapterId: string,
+    reactorChapterId: string,
     authorId: string,
     reactorId: string,
-  ): Promise<string[] | null> {
+  ): Promise<AuthorPlace | null> {
     // Never for an imported archive row (a linked member's Discord history
     // still carries their id) or a Frapp Intelligence answer, as no chat push
     // goes out for one (`decidePush`), whatever the author's level.
     if (SILENT_KINDS.has(message.kind ?? 'text')) return null;
-    const [authorBlocks, reactorBlocks] = await Promise.all([
-      this.chatBlocks.listBlockedUserIds(chapterId, authorId),
-      this.chatBlocks.listBlockedUserIds(chapterId, reactorId),
-    ]);
-    if (authorBlocks.includes(reactorId) || reactorBlocks.includes(authorId)) {
-      return null;
-    }
-    const [canRead, channel, prefs] = await Promise.all([
-      this.channelAccess.canRead(message.channel_id, chapterId, authorId),
-      this.channelRepo.findById(message.channel_id, chapterId),
+    const channel = await this.channelRepo.findPushRouting(message.channel_id);
+    if (!channel) return null;
+
+    const readers = isBetweenChapters(channel)
+      ? await sharedMessageReaders(this.shared, this.messageRepo, message)
+      : null;
+    const chapterId = readers
+      ? readers.find(({ user_id }) => user_id === authorId)?.chapter_id
+      : reactorChapterId;
+    if (!chapterId) return null;
+
+    const [blocks, reactorBlocks, canRead, prefs] = await Promise.all([
+      this.chatBlocks.blockedIn(channel, chapterId, authorId),
+      this.chatBlocks.blockedIn(channel, reactorChapterId, reactorId),
+      // Between chapters, being one of its readers was the whole question.
+      readers
+        ? true
+        : this.channelAccess.canRead(channel.id, chapterId, authorId),
       this.prefRepo.findForUsers([authorId], chapterId),
     ]);
-    if (!canRead || !channel) return null;
+    if (blocks.includes(reactorId) || reactorBlocks.includes(authorId)) {
+      return null;
+    }
+    if (!canRead) return null;
     const level = resolveLevel(
       channel,
       message.kind ?? 'text',
       prefs.get(authorId) ?? [],
     );
-    return level === 'off' ? null : authorBlocks;
+    return level === 'off' ? null : { chapterId, blocks, channel, readers };
   }
 
   /**
@@ -305,9 +365,8 @@ export class ChatReactionNotifyService {
    */
   private async reactorsSince(
     messageId: string,
-    chapterId: string,
+    { channel, blocks }: AuthorPlace,
     authorId: string,
-    authorBlocks: readonly string[],
     since: string,
   ): Promise<string[]> {
     const actions = await this.actionRepo.findEveryActionOnMessages([
@@ -320,27 +379,41 @@ export class ChatReactionNotifyService {
         (action) =>
           isReactionActionType(action.action_type) &&
           action.user_id !== authorId &&
-          !authorBlocks.includes(action.user_id) &&
+          !blocks.includes(action.user_id) &&
           Date.parse(action.created_at) >= sinceMs,
       )
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
       .map((action) => action.user_id)
       .filter((userId) => !seen.has(userId) && (seen.add(userId), true));
     // Nor anyone who has blocked the author: they are not named to them.
-    return this.chatBlocks.filterOutBlockers(chapterId, authorId, reactors);
+    return this.chatBlocks.filterOutBlockersIn(channel, authorId, reactors);
   }
 
   /**
-   * Names for `userIds`, in order: their nickname in this chapter when it
+   * Who `userIds` are, in order: their nickname in this chapter when it
    * shows one (#8231), else their display name; "Someone" where neither is set.
+   * Between chapters it is their display name and their chapter's, because a
+   * nickname is only for people in their own.
    */
   private async namesOf(
-    chapterId: string,
+    { chapterId, readers }: AuthorPlace,
     userIds: string[],
-  ): Promise<string[]> {
-    const [identities, nicknames] = await Promise.all([
+  ): Promise<{ name: string; chapter?: string }[]> {
+    const chapterOf = new Map(
+      readers?.map(({ user_id, chapter_id }) => [user_id, chapter_id]),
+    );
+    const [identities, nicknames, chapters] = await Promise.all([
       this.userRepo.findDisplayIdentitiesByIds(userIds),
-      readShownNicknames(this.memberRepo, this.logger, chapterId, userIds),
+      readers
+        ? new Map<string, string>()
+        : readShownNicknames(this.memberRepo, this.logger, chapterId, userIds),
+      readers
+        ? readTenantNames(
+            this.chapterRepo,
+            this.logger,
+            userIds.map((id) => chapterOf.get(id)),
+          )
+        : new Map<string, string>(),
     ]);
     const byId = new Map(
       identities.map((identity) => [
@@ -348,6 +421,9 @@ export class ChatReactionNotifyService {
         identity.display_name?.trim(),
       ]),
     );
-    return userIds.map((id) => nicknames.get(id) || byId.get(id) || 'Someone');
+    return userIds.map((id) => ({
+      name: nicknames.get(id) || byId.get(id) || 'Someone',
+      chapter: chapters.get(chapterOf.get(id) ?? ''),
+    }));
   }
 }

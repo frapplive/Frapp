@@ -17,6 +17,7 @@ import {
   PUSH_RECEIPT_TICKET_REPOSITORY,
   USER_SETTINGS_REPOSITORY,
 } from '#domain/repositories/notification.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
 import { AllowAllGuard, createGuardStubs } from './helpers/guard-stubs.factory';
@@ -72,6 +73,7 @@ describe('GET /v1/settings — a member with no settings row (#2885)', () => {
         { provide: MEMBER_REPOSITORY, useValue: {} },
         { provide: NOTIFICATION_PROVIDER, useValue: {} },
         { provide: ChatBlockService, useValue: {} },
+        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: {} },
         ...authSyncProviders(),
       ],
     })

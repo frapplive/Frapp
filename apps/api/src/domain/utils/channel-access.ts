@@ -437,6 +437,13 @@ export function channelShows(
   channel: Pick<OpenedChannel, 'seat'>,
   began: string,
 ): boolean {
-  const since = channel.seat?.since;
+  return readsSince(channel.seat?.since, began);
+}
+
+/** The same, for a reader whose own `since` is in hand. */
+export function readsSince(
+  since: string | null | undefined,
+  began: string,
+): boolean {
   return !since || Date.parse(began) >= Date.parse(since);
 }

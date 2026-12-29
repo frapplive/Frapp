@@ -25,12 +25,14 @@ import { EVENT_EXCUSE_REPOSITORY } from '#domain/repositories/event-excuse.repos
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import { AuthModule } from '../auth/auth.module';
 import { ChapterModule } from '../chapter/chapter.module';
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
 
 @Module({
   // `ChatBlockModule` → `ChatBlockService`: the in-app list withholds the chat
   // rows of a member the caller has blocked (#2715).
-  imports: [AuthModule, ChapterModule, ChatBlockModule],
+  // `ChannelAccessModule` → who has a place in a conversation between chapters.
+  imports: [AuthModule, ChapterModule, ChannelAccessModule, ChatBlockModule],
   controllers: [NotificationController],
   providers: [
     AuthSyncInterceptor,
