@@ -51,6 +51,8 @@ export { useClassWords } from "./use-class-words";
 export const MEMBERS_PAGE_WORDS = {
   /** The page's title, and the back link from its views. */
   title: "Members and invites",
+  /** Over the join link and the invites, on web. */
+  invites: "Invites",
   members: "Members",
   invited: "Invited",
   joinLink: "Join link",

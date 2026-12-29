@@ -298,7 +298,7 @@ function ViewAsRow({
   );
 }
 
-/** A role in a tier, set apart where it needs to be, as web's `OverrideList`. */
+/** A role in a tier, set apart where it needs to be, as web's `OverrideRow`s. */
 function OverrideList({
   role,
   tier,

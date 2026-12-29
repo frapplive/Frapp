@@ -23,6 +23,7 @@ import { ModuleSwitchSection } from "./feature-page";
 import { ReportView } from "./reports-report";
 import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
 import { settingMark } from "@repo/hooks/settings-search";
+import { TwoColumns } from "../ui/two-columns";
 
 /** Reports' own switch, which no feature page draws (#7900). */
 const REPORTS_MODULE = MODULE_SETTINGS.find(
@@ -69,27 +70,32 @@ export function ReportsPage({
       {access.analytics.reads && REPORTS_MODULE ? (
         <ModuleSwitchSection settings={REPORTS_MODULE} />
       ) : null}
-      {access.exports ? (
-        <section
-          id="settings-reports"
-          {...settingMark("export-reports")}
-          className="fr:flex fr:flex-col fr:gap-1"
-        >
-          <SectionHeader title={WORDS.reports} />
-          <Group>
-            {REPORT_KINDS.map((kind) => (
-              <Row
-                key={kind}
-                title={WORDS.kinds[kind]}
-                meta={WORDS.holds[kind]}
-                onOpen={() => setOpen(kind)}
-                trailing={<RowArrow />}
-              />
-            ))}
-          </Group>
-        </section>
-      ) : null}
-      {access.analytics.reads ? <Analytics /> : null}
+      <TwoColumns
+        first={
+          access.exports ? (
+            <section
+              id="settings-reports"
+              {...settingMark("export-reports")}
+              className="fr:flex fr:flex-col fr:gap-1"
+            >
+              <SectionHeader title={WORDS.reports} />
+              <Group>
+                {REPORT_KINDS.map((kind) => (
+                  <Row
+                    key={kind}
+                    title={WORDS.kinds[kind]}
+                    meta={WORDS.holds[kind]}
+                    wrap="whole"
+                    onOpen={() => setOpen(kind)}
+                    trailing={<RowArrow />}
+                  />
+                ))}
+              </Group>
+            </section>
+          ) : null
+        }
+        side={access.analytics.reads ? <Analytics /> : null}
+      />
     </div>
   );
 }
@@ -121,6 +127,7 @@ function Analytics() {
               <Row
                 title={WORDS.analytics}
                 meta={WORDS.analyticsLine}
+                wrap="whole"
                 trailing={
                   <Switch
                     label={WORDS.analytics}

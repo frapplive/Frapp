@@ -238,7 +238,7 @@ export function ConfirmDelete({
 
 /**
  * One switch per permission, grouped by place in the app, as web's
- * `PermissionSwitches`. A switch the viewer can't change is a fact, "On" or
+ * `PermissionColumns`. A switch the viewer can't change is a fact, "On" or
  * "Off" with a lock whose word says why (Paul, 2026-12-14), never greyed.
  */
 export function PermissionSwitches(props: PermissionSwitchesProps) {

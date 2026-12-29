@@ -87,6 +87,7 @@ Who sees the page, and what the phone shows: [`settings/README.md` § Plan and b
 
 ### Settings
 - In a window too narrow for the list and a page side by side, Settings shows one of them: the list at its own address, a page at the page's, with an arrow back to the list. A link straight to a page opens that page.
+- With the room, a page's groups stand in two columns that fill the window, and hold their places while they load. In one column they keep the order they are read in, Who can last on a feature's page.
 - View as a role is for looking only. The API still answers as the officer, so pages show the officer's data; the client refuses every write but the app's own bookkeeping (`BOOKKEEPING_WRITES`, shared with the phone), and Ask, Do and Catch me up are off because each starts with a request the preview would refuse. It lives in memory only.
 - Rank controls are disabled with their reason from shared code the phone also reads, but the API stays the authority.
 

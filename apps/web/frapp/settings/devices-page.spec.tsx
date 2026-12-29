@@ -90,8 +90,8 @@ describe("Signed-in devices on web (#6564)", () => {
 
   it("draws This browser on its own first, with no Sign out", () => {
     render(<DevicesPage />);
+    expect(screen.getAllByRole("heading")[0]).toHaveTextContent("This browser");
     const here = screen.getAllByRole("listitem")[0]!;
-    expect(within(here).getByText("This browser")).toBeInTheDocument();
     expect(within(here).getByText("Chrome on Mac")).toBeInTheDocument();
     expect(within(here).queryByRole("button")).toBeNull();
   });

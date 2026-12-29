@@ -1,5 +1,4 @@
 import { FRAPP_CREST_PATH, FRAPP_CREST_VIEW_BOX } from "@repo/theme/crest";
-import { STRING_LIGHTS } from "@repo/theme/string-lights";
 import { color } from "@repo/theme/tokens";
 import { BRAND_MARKS } from "../brand-mark/brand-mark.model";
 
@@ -32,14 +31,29 @@ function mark(
   };
 }
 
-/** The two apps' own marks, on their tiles. */
+export type AppMark = ReturnType<typeof mark>;
+
+/** The two apps' own marks, Claude's first, on their tiles. */
 export function lightsMarks({
+  side,
   claude,
   frapp,
-}: (typeof STRING_LIGHTS)[keyof typeof STRING_LIGHTS]) {
+}: {
+  /** How wide a tile is. */
+  side: number;
+  /** The middle of each. */
+  claude: { x: number; y: number };
+  frapp: { x: number; y: number };
+}): [claude: AppMark, frapp: AppMark] {
   const { d, fill } = CLAUDE.paths[0];
   return [
-    mark(claude, 38, CLAUDE.viewBox, d, fill),
-    mark(frapp, 42, FRAPP_CREST_VIEW_BOX, FRAPP_CREST_PATH, color.houseGold),
+    mark(claude, side * 0.6, CLAUDE.viewBox, d, fill),
+    mark(
+      frapp,
+      side * 0.66,
+      FRAPP_CREST_VIEW_BOX,
+      FRAPP_CREST_PATH,
+      color.houseGold,
+    ),
   ];
 }

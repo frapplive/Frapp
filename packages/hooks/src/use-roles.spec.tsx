@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,6 +8,7 @@ import {
   useUpdateRole,
   useMentionRoles,
 } from "./use-roles";
+import { useUpdateRoleTier } from "./use-role-tiers";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const CHAPTER_ID = "chapter-abc";
@@ -267,6 +268,40 @@ describe("useCreateRole", () => {
     expect(mockPost).toHaveBeenCalledTimes(1);
 
     expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
+  });
+});
+
+// A flip is drawn from the list once its save settles (`usePicks`), and the
+// next one sends the whole list from it.
+describe("a saved role or tier stays in its list when the read after fails", () => {
+  it.each([
+    ["role", useUpdateRole, ["roles", CHAPTER_ID]],
+    ["tier", useUpdateRoleTier, ["roles", CHAPTER_ID, "tiers"]],
+  ])("the %s's permissions", async (_, useSave, queryKey) => {
+    const queryClient = createTestQueryClient();
+    const row = (id: string, ...permissions: string[]) => ({
+      id,
+      name: id,
+      permissions,
+    });
+    queryClient.setQueryData(queryKey, [row("one", "a"), row("two", "a")]);
+    const saved = row("one", "a", "b");
+    const { result } = renderHook(() => useSave(), {
+      wrapper: createWrapper(queryClient, {
+        GET: vi.fn().mockRejectedValue(new Error("offline")),
+        PATCH: vi.fn().mockResolvedValue({ data: saved, error: null }),
+      }),
+    });
+    await act(() =>
+      result.current.mutateAsync({
+        id: "one",
+        body: { permissions: ["a", "b"] },
+      }),
+    );
+    expect(queryClient.getQueryData(queryKey)).toEqual([
+      saved,
+      row("two", "a"),
+    ]);
   });
 });
 

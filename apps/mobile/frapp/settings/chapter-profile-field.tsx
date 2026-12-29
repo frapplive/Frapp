@@ -48,7 +48,7 @@ export function ConfigGate({
     );
   }
   return (
-    <Skeleton label={WORDS.configLoadFailed}>
+    <Skeleton label={WORDS.configLoading}>
       <Group>
         {Array.from({ length: rows }, (_, index) => (
           <SkeletonRow key={index} lead="none" size="compact" />

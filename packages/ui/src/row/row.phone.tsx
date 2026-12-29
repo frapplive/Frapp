@@ -225,7 +225,7 @@ export function RowView({
       <SkeletonWords size="meta" width="short" />
     ) : meta || metaLive ? (
       <Text
-        numberOfLines={wrap ? 2 : 1}
+        numberOfLines={wrap === "whole" ? undefined : wrap ? 2 : 1}
         testID={facts.testID}
         style={[
           facts.style,

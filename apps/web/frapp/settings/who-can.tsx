@@ -16,9 +16,11 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
+import { TwoColumns } from "../ui/two-columns";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Who can on a feature page (3F7, #7449; R12Chapter): one row per
@@ -40,6 +42,10 @@ function useWhoCanHere() {
   return useWhoCan(onError);
 }
 
+/** The rows here are the full height, with no line under their title. */
+const ROW = { meta: false } as const;
+
+/** A tab's last section. */
 export function WhoCanGroup({
   moduleKey,
   onOpen,
@@ -88,10 +94,10 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
   if (whoCan.loading) {
     return (
       <Skeleton label={WHO_CAN_WORDS.loading}>
-        <Group>
-          <SkeletonRow lead="none" />
-          <SkeletonRow lead="none" />
-        </Group>
+        <TwoColumns
+          first={<SkeletonSection row={ROW} />}
+          side={<SkeletonSection row={ROW} />}
+        />
       </Skeleton>
     );
   }
@@ -101,88 +107,96 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
       <p className="fr:m-0 fr:text-label fr:text-text-muted">
         {row.description}
       </p>
-      <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader
-          title={view.tierHeading}
-          action={
-            view.canEdit ? undefined : (
-              <ViewOnly why={WHO_CAN_WORDS.cantChange} />
-            )
-          }
-        />
-        <Group>
-          {view.tiers.map(({ tier, held, reason, pending }) => (
-            <Row
-              key={tier.id}
-              title={tier.name}
-              trailing={
-                <Switch
-                  track="who-can: tier name"
-                  label={tier.name}
-                  checked={held}
-                  locked={view.canEdit ? reason : true}
-                  disabled={pending}
-                  onCheckedChange={() => view.setTier(tier, held)}
-                />
+      <TwoColumns
+        first={
+          <section className="fr:flex fr:flex-col fr:gap-1">
+            <SectionHeader
+              title={view.tierHeading}
+              action={
+                view.canEdit ? undefined : (
+                  <ViewOnly why={WHO_CAN_WORDS.cantChange} />
+                )
               }
             />
-          ))}
-        </Group>
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {WHO_CAN_FOOTNOTE}
-        </p>
-      </section>
-      {view.rolesApart.length > 0 ||
-      (view.canEdit && view.addable.length > 0) ? (
-        <section className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader
-            title={WHO_CAN_WORDS.rolesApart}
-            action={
-              view.canEdit && view.addable.length > 0 ? (
-                <Picker<string>
-                  value={null}
-                  placeholder={WHO_CAN_WORDS.addRole}
-                  label={WHO_CAN_WORDS.addRole}
-                  align="end"
-                  options={view.addable.map((role) => ({
-                    value: role.id,
-                    label: role.name,
-                  }))}
-                  onChange={(id) => {
-                    const role = view.addable.find((each) => each.id === id);
-                    if (role) view.add(role);
-                  }}
-                />
-              ) : undefined
-            }
-          />
-          {view.rolesApart.length > 0 ? (
             <Group>
-              {view.rolesApart.map(({ role, kept, removable, pending }) => (
+              {view.tiers.map(({ tier, held, reason, pending }) => (
                 <Row
-                  key={role.id}
-                  title={role.name}
-                  meta={kept ? view.keptNote : undefined}
+                  key={tier.id}
+                  title={tier.name}
                   trailing={
-                    removable ? (
-                      <IconButton
-                        symbol="close"
-                        track="who-can: take away"
-                        label={WHO_CAN_WORDS.takeAway(role.name)}
-                        disabled={pending}
-                        onClick={() => view.takeAway(role)}
-                      />
-                    ) : undefined
+                    <Switch
+                      track="who-can: tier name"
+                      label={tier.name}
+                      checked={held}
+                      locked={view.canEdit ? reason : true}
+                      disabled={pending}
+                      onCheckedChange={() => view.setTier(tier, held)}
+                    />
                   }
                 />
               ))}
             </Group>
-          ) : null}
-          <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-            {WHO_CAN_ROLES_FOOTNOTE}
-          </p>
-        </section>
-      ) : null}
+            <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+              {WHO_CAN_FOOTNOTE}
+            </p>
+          </section>
+        }
+        side={
+          view.rolesApart.length > 0 ||
+          (view.canEdit && view.addable.length > 0) ? (
+            <section className="fr:flex fr:flex-col fr:gap-1">
+              <SectionHeader
+                title={WHO_CAN_WORDS.rolesApart}
+                action={
+                  view.canEdit && view.addable.length > 0 ? (
+                    <Picker<string>
+                      value={null}
+                      placeholder={WHO_CAN_WORDS.addRole}
+                      label={WHO_CAN_WORDS.addRole}
+                      align="end"
+                      options={view.addable.map((role) => ({
+                        value: role.id,
+                        label: role.name,
+                      }))}
+                      onChange={(id) => {
+                        const role = view.addable.find(
+                          (each) => each.id === id,
+                        );
+                        if (role) view.add(role);
+                      }}
+                    />
+                  ) : undefined
+                }
+              />
+              {view.rolesApart.length > 0 ? (
+                <Group>
+                  {view.rolesApart.map(({ role, kept, removable, pending }) => (
+                    <Row
+                      key={role.id}
+                      title={role.name}
+                      meta={kept ? view.keptNote : undefined}
+                      trailing={
+                        removable ? (
+                          <IconButton
+                            symbol="close"
+                            track="who-can: take away"
+                            label={WHO_CAN_WORDS.takeAway(role.name)}
+                            disabled={pending}
+                            onClick={() => view.takeAway(role)}
+                          />
+                        ) : undefined
+                      }
+                    />
+                  ))}
+                </Group>
+              ) : null}
+              <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+                {WHO_CAN_ROLES_FOOTNOTE}
+              </p>
+            </section>
+          ) : null
+        }
+      />
     </div>
   );
 }

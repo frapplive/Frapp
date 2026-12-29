@@ -2,20 +2,15 @@
 
 import { type ReactNode } from "react";
 import { failureLine } from "@repo/hooks/error-copy";
-import {
-  ROLES_PAGE_WORDS,
-  permissionGroups,
-  type RolesPageData,
-} from "@repo/hooks/roles-page";
-import { type TieredRole } from "@repo/hooks/role-tiers";
+import { ROLES_PAGE_WORDS, type RolesPageData } from "@repo/hooks/roles-page";
+import { type PermissionRow, type TieredRole } from "@repo/hooks/role-tiers";
 import {
   permissionSwitchRow,
   roleRowValue,
   type PermissionSwitchesProps,
   type RolesMenuItem,
 } from "@repo/hooks/roles-view-model";
-import { useIsPermissionHidden } from "@repo/hooks";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, type PermissionGroup } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { RoleDot } from "@repo/ui/web/role-dot";
 import { Dialog } from "@repo/ui/web/dialog";
@@ -26,14 +21,16 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
+import { TwoColumns } from "../ui/two-columns";
+import { SkeletonSection } from "./skeleton-section";
 
 /*
  * The pieces Settings › Roles and permissions' views share on web (3F5,
  * #7447): the way back and the view's own header, a role's row, and the
- * switches a tier or an outside role is edited with. The phone's are in
+ * columns and switches a tier or a role is edited in. The phone's are in
  * `apps/mobile/frapp/settings/roles-parts.tsx`.
  */
 
@@ -161,15 +158,14 @@ export function ViewHead({
   );
 }
 
-/** A loading view, in the loaded shape: a field, then a group of rows. */
-function ViewSkeleton({ rows = 5 }: { rows?: number }) {
+/** A tier or a role loading: what it is, beside what it can do. */
+function ViewSkeleton() {
   return (
     <Skeleton label={ROLES_PAGE_WORDS.title}>
-      <Group>
-        {Array.from({ length: rows }, (_, index) => (
-          <SkeletonRow key={index} lead="none" size="compact" />
-        ))}
-      </Group>
+      <TwoColumns
+        first={<SkeletonSection headed={false} rows={5} />}
+        side={<SkeletonSection rows={5} />}
+      />
     </Skeleton>
   );
 }
@@ -299,47 +295,92 @@ export function ConfirmDelete({
 }
 
 /**
- * One switch per permission, grouped by place in the app (Zoho's grouped
- * switches, R15Settings), saved on the flip. A switch the viewer can't
- * change is a fact, On or Off with a lock whose word says why (Paul,
- * 2026-12-14), never greyed.
+ * The groups of a holder's permissions that stand beside what it is, and the
+ * ones that go on under it: as many beside as leaves the two about as tall.
+ * `about` is how tall what it is stands, in rows, as a page of it usually is:
+ * the page's own, read late or changed, would move a group across under the
+ * reader.
  */
-export function PermissionSwitches(props: PermissionSwitchesProps) {
-  const { holderName, extra, onToggle } = props;
-  const isHidden = useIsPermissionHidden();
-  const groups = permissionGroups(extra, isHidden);
+export function besideAndUnder<Group extends { entries: readonly unknown[] }>(
+  groups: readonly Group[],
+  about: number,
+): [beside: Group[], under: Group[]] {
+  // A heading and the room over it are a row more.
+  const tall = (group: Group) => group.entries.length + 1;
+  const half = groups.reduce((sum, group) => sum + tall(group), about) / 2;
+  let filled = 0;
+  const at = groups.findIndex((group) => {
+    // The one the middle falls in goes where more of it is.
+    if (filled + tall(group) / 2 > half) return true;
+    filled += tall(group);
+    return false;
+  });
+  return at < 0 ? [[...groups], []] : [groups.slice(0, at), groups.slice(at)];
+}
+
+/**
+ * A tier's or a role's page: what it is, and what it can do, one row per
+ * permission grouped by place in the app (Zoho's grouped switches,
+ * R15Settings).
+ */
+export function PermissionColumns({
+  about,
+  aboutRows,
+  groups,
+  row,
+}: {
+  about: ReactNode;
+  /** About how tall `about` is, in rows (`besideAndUnder`). */
+  aboutRows: number;
+  groups: readonly PermissionGroup<PermissionRow>[];
+  row: (entry: PermissionRow) => ReactNode;
+}) {
+  const [side, rest] = besideAndUnder(groups, aboutRows);
+  const section = (group: PermissionGroup<PermissionRow>) => (
+    <section key={group.label} className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={group.label} />
+      <Group>{group.entries.map(row)}</Group>
+    </section>
+  );
   return (
-    <>
-      {groups.map((group) => (
-        <section key={group.label} className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader title={group.label} />
-          <Group>
-            {group.entries.map((row) => {
-              const { on, locked, disabled } = permissionSwitchRow(
-                props,
-                row.permission,
-              );
-              return (
-                <Row
-                  key={row.permission}
-                  size="compact"
-                  title={row.label}
-                  trailing={
-                    <Switch
-                      track="roles-parts: row label"
-                      label={`${row.label} for ${holderName}`}
-                      checked={on}
-                      locked={locked}
-                      disabled={disabled}
-                      onCheckedChange={() => onToggle(row.permission, on)}
-                    />
-                  }
-                />
-              );
-            })}
-          </Group>
-        </section>
-      ))}
-    </>
+    <TwoColumns
+      first={about}
+      side={side.map(section)}
+      rest={rest.length > 0 ? rest.map(section) : null}
+    />
+  );
+}
+
+/**
+ * A permission's switch, saved on the flip. One the viewer can't change is a
+ * fact, On or Off with a lock whose word says why (Paul, 2026-12-14), never
+ * greyed.
+ */
+export function PermissionSwitchRow({
+  entry,
+  switches,
+}: {
+  entry: PermissionRow;
+  switches: PermissionSwitchesProps;
+}) {
+  const { on, locked, disabled } = permissionSwitchRow(
+    switches,
+    entry.permission,
+  );
+  return (
+    <Row
+      size="compact"
+      title={entry.label}
+      trailing={
+        <Switch
+          track="roles-parts: row label"
+          label={`${entry.label} for ${switches.holderName}`}
+          checked={on}
+          locked={locked}
+          disabled={disabled}
+          onCheckedChange={() => switches.onToggle(entry.permission, on)}
+        />
+      }
+    />
   );
 }

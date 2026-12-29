@@ -21,10 +21,11 @@ import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { BrandMark } from "@repo/ui/web/brand-mark";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
+import { AtSignWords } from "@repo/ui/web/fact";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
-import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
@@ -39,12 +40,12 @@ import { CopyWordsButton } from "@repo/ui/web/copy-button";
 
 /**
  * Settings › Linked apps in the new Frapp (3F3, #7445; R15Settings): the
- * outside accounts tied to Frapp in this chapter, one group named for it,
- * each row with its state drawn: a green check and the account, a grey
- * circle and Connect, or a red mark, "Sign-in ended" and Reconnect (Coda's
- * way with an ended sign-in). A rare act (Disconnect, a new calendar link)
- * sits behind the row's ⋯, never as a red button on its face (Wrangle's,
- * not taken).
+ * outside accounts tied to Frapp in this chapter, under its name, a card each
+ * and two to a line with the room (incident.io's Integrations, #9424). Each
+ * has its state drawn: a green check over the account, a grey circle and
+ * Connect, or a red mark, "Sign-in ended" and Reconnect (Coda's way with an
+ * ended sign-in). A rare act (Disconnect, a new calendar link) sits behind
+ * the card's ⋯, never as a red button on its face (Wrangle's, not taken).
  *
  * Google's and Discord's sign-ins come back here and finish on arrival
  * (`linked-apps-actions.ts`), so the member sees the row they pressed turn
@@ -72,29 +73,35 @@ export function LinkedAppsPage({ view: opened }: { view?: SettingsPageView }) {
       {chapter?.name ? <SectionHeader title={chapter.name} /> : null}
       {loading ? (
         <Skeleton label={LINKED_APPS_WORDS.googleCalendar}>
-          <Group>
-            <SkeletonRow lead="none" size="compact" />
-            <SkeletonRow lead="none" size="compact" />
-            <SkeletonRow lead="none" size="compact" />
-          </Group>
+          <div className={CARDS_CLASS}>
+            {Array.from({ length: claude.allowed ? 4 : 3 }, (_, card) => (
+              <Group key={card}>
+                <SkeletonRow lead="circle" />
+              </Group>
+            ))}
+          </div>
         </Skeleton>
       ) : (
-        <Group {...settingMark("linked-apps")}>
+        <div {...settingMark("linked-apps")} className={CARDS_CLASS}>
           <GoogleCalendarRow google={google} />
           <CalendarAppsRow calendar={calendar} />
           <DiscordRow discord={discord} />
           {claude.allowed ? (
             <ClaudeRow claude={claude} onOpen={() => setView("claude")} />
           ) : null}
-        </Group>
+        </div>
       )}
     </div>
   );
 }
 
+/** Cards beside each other are as tall, and each one's row fills its card. */
+const CARDS_CLASS =
+  "fr:grid fr:grid-cols-1 fr:gap-x-6 fr:gap-y-3 fr:@two-up:grid-cols-2 fr:*:*:grow";
+
 /**
- * One linked app: its mark, its name, then at the trailing edge the account
- * or what to do, its state as a symbol (its word on hover), and its acts.
+ * One linked app: its mark, its name over the account or what to do, then at
+ * the trailing edge its state as a symbol (its word on hover), and its acts.
  */
 function LinkedRow({
   lead,
@@ -114,29 +121,31 @@ function LinkedRow({
   children?: ReactNode;
 }) {
   return (
-    <Row
-      size="compact"
-      setting={settingId}
-      lead={lead}
-      title={name}
-      trailingFolds
-      trailing={
-        <>
-          <RowValue>{state.detail}</RowValue>
-          {mark ? (
-            <StatusSymbol
-              status={LINKED_STATUS_SYMBOL[state.tone]}
-              word={linkedStatusLabel(state.tone)}
-            />
-          ) : null}
-          {children}
-        </>
-      }
-    />
+    <Group>
+      <Row
+        size="large"
+        setting={settingId}
+        lead={lead}
+        title={name}
+        meta={<AtSignWords words={state.detail} />}
+        wrap="whole"
+        trailing={
+          <>
+            {mark ? (
+              <StatusSymbol
+                status={LINKED_STATUS_SYMBOL[state.tone]}
+                word={linkedStatusLabel(state.tone)}
+              />
+            ) : null}
+            {children}
+          </>
+        }
+      />
+    </Group>
   );
 }
 
-/** A row whose read failed: what failed, and a way to read it again. */
+/** An app whose read failed: what failed, and a way to read it again. */
 function FailedRow({
   lead,
   name,
@@ -149,23 +158,23 @@ function FailedRow({
   onRetry: () => void;
 }) {
   return (
-    <Row
-      size="compact"
-      lead={lead}
-      title={name}
-      trailingFolds
-      trailing={
-        <>
-          <RowValue>{line}</RowValue>
+    <Group>
+      <Row
+        size="large"
+        lead={lead}
+        title={name}
+        meta={line}
+        wrap="whole"
+        trailing={
           <IconButton
             symbol="retry"
             label={ERROR_CARD_WORDS.retry}
             size="small"
             onClick={onRetry}
           />
-        </>
-      }
-    />
+        }
+      />
+    </Group>
   );
 }
 
@@ -383,22 +392,24 @@ function ClaudeRow({
   }
   const tone = connected ? "connected" : "off";
   return (
-    <Row
-      size="compact"
-      setting="claude"
-      lead={lead}
-      title={CLAUDE_WORDS.name}
-      onOpen={onOpen}
-      trailing={
-        <>
-          <StatusSymbol
-            status={LINKED_STATUS_SYMBOL[tone]}
-            word={linkedStatusLabel(tone)}
-          />
-          <RowArrow />
-        </>
-      }
-    />
+    <Group>
+      <Row
+        size="large"
+        setting="claude"
+        lead={lead}
+        title={CLAUDE_WORDS.name}
+        onOpen={onOpen}
+        trailing={
+          <>
+            <StatusSymbol
+              status={LINKED_STATUS_SYMBOL[tone]}
+              word={linkedStatusLabel(tone)}
+            />
+            <RowArrow />
+          </>
+        }
+      />
+    </Group>
   );
 }
 

@@ -106,6 +106,7 @@ function LogRow({ row }: { row: ChapterLogRow }) {
     <Row
       size="compact"
       title={line}
+      wrap
       meta={row.changes.length > 0 ? row.changes.join(" · ") : undefined}
       trailing={
         <time

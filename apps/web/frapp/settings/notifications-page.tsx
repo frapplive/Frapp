@@ -50,6 +50,7 @@ import { Switch } from "@repo/ui/web/switch";
 import { TimeField } from "@repo/ui/web/time-field";
 import { clearFailure, errorToast } from "@repo/ui/web/toast";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
+import { TwoColumns } from "../ui/two-columns";
 
 /** The names their error toasts go by: a new try takes the last one down. */
 const QUIET_FAILED = "notifications-page: quiet hours failed";
@@ -61,8 +62,9 @@ const CATEGORY_FAILED = "notifications-page: category failed";
  * row shows what it is set to and saves at once, with no Save (Paul,
  * 2026-11-20). Quiet hours first, then chat's group: Messages, Conversations
  * you changed and Reactions; then the chapter's under its name, a switch per
- * kind of notification. Slack keeps the level and the schedule on one
- * Notifications page the same way.
+ * kind of notification. With room for two columns the chapter's group stands
+ * beside chat's, and Quiet hours goes under chat's. Slack keeps the level and
+ * the schedule on one Notifications page the same way.
  *
  * The phone's page is `apps/mobile/frapp/settings/notifications-screen.tsx`:
  * the same rows in the same order and words, with its own Push row on
@@ -81,10 +83,7 @@ export function NotificationsPage({
   return view === "conversations" ? (
     <ConversationsYouChanged onBack={() => setView("page")} />
   ) : (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      <QuietHours />
-      <ChapterGroups onOpenConversations={() => setView("conversations")} />
-    </div>
+    <Overview onOpenConversations={() => setView("conversations")} />
   );
 }
 
@@ -268,11 +267,11 @@ const LEVEL_OPTIONS = CHAT_CHAPTER_LEVEL_OPTIONS.map((option) => ({
 }));
 
 /**
- * Chat's group and the chapter's, under its name: preferences are kept per
- * chapter, so both follow the chapter switcher. The chat level has its own read, so
- * it stays usable while the switches load or fail.
+ * The page itself. Chat's group and the chapter's, under its name, are kept per
+ * chapter, so both follow the chapter switcher. The chat level has its own
+ * read, so it stays usable while the switches load or fail.
  */
-function ChapterGroups({
+function Overview({
   onOpenConversations,
 }: {
   onOpenConversations: () => void;
@@ -288,8 +287,18 @@ function ChapterGroups({
   const conversations = useChangedConversations();
   const refuseOffline = useRefuseOffline();
 
+  const quietHours = (
+    <div className="fr:order-first fr:@two-up:order-none">
+      <QuietHours />
+    </div>
+  );
   if (!chapterId) {
-    return <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />;
+    return (
+      <TwoColumns
+        first={quietHours}
+        side={<EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />}
+      />
+    );
   }
 
   const categories = rowsToNotificationCategoryState(preferences.data);
@@ -365,65 +374,72 @@ function ChapterGroups({
   const switches = preferences.data || !preferences.isError;
 
   return (
-    <>
-      <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={NOTIFICATION_PAGE_WORDS.chat} />
-        <Group>
-          <Row
-            size="compact"
-            setting="chat-notifications"
-            title={NOTIFICATION_PAGE_WORDS.chatMessages}
-            trailing={
-              <Picker
-                size="chip"
-                align="end"
-                label={NOTIFICATION_PAGE_WORDS.chatMessages}
-                disabled={level.data === undefined}
-                value={shownLevel}
-                placeholder={NOTIFICATION_PAGE_WORDS.chatMessages}
-                options={LEVEL_OPTIONS}
-                onChange={pickLevel}
+    <TwoColumns
+      first={
+        <>
+          <section className="fr:flex fr:flex-col fr:gap-1">
+            <SectionHeader title={NOTIFICATION_PAGE_WORDS.chat} />
+            <Group>
+              <Row
+                size="compact"
+                setting="chat-notifications"
+                title={NOTIFICATION_PAGE_WORDS.chatMessages}
+                trailing={
+                  <Picker
+                    size="chip"
+                    align="end"
+                    label={NOTIFICATION_PAGE_WORDS.chatMessages}
+                    disabled={level.data === undefined}
+                    value={shownLevel}
+                    placeholder={NOTIFICATION_PAGE_WORDS.chatMessages}
+                    options={LEVEL_OPTIONS}
+                    onChange={pickLevel}
+                  />
+                }
               />
-            }
-          />
-          <Row
-            setting="conversations-you-changed"
-            size="compact"
-            title={NOTIFICATION_PAGE_WORDS.conversations}
-            onOpen={onOpenConversations}
-            value={
-              conversations.known
-                ? conversationsChangedSummary(conversations.changed)
-                : null
-            }
-          />
-          {switches ? groups.chat.map(switchRow) : null}
-        </Group>
-        {level.data === undefined && level.isError ? (
-          <ErrorCard
-            title={NOTIFICATION_PAGE_WORDS.chatLevelLoadFailed}
-            error={level.error}
-            onRetry={() => void level.refetch()}
-          />
-        ) : null}
-      </section>
-      <section
-        id="chapter-alerts"
-        {...settingMark("chapter-alerts")}
-        className="fr:flex fr:flex-col fr:gap-1"
-      >
-        <SectionHeader title={chapterName} />
-        {switches ? (
-          <Group>{groups.chapter.map(switchRow)}</Group>
-        ) : (
-          <ErrorCard
-            title={NOTIFICATION_PAGE_WORDS.loadFailed}
-            error={preferences.error}
-            onRetry={() => void preferences.refetch()}
-          />
-        )}
-      </section>
-    </>
+              <Row
+                setting="conversations-you-changed"
+                size="compact"
+                title={NOTIFICATION_PAGE_WORDS.conversations}
+                onOpen={onOpenConversations}
+                value={
+                  conversations.known
+                    ? conversationsChangedSummary(conversations.changed)
+                    : null
+                }
+              />
+              {switches ? groups.chat.map(switchRow) : null}
+            </Group>
+            {level.data === undefined && level.isError ? (
+              <ErrorCard
+                title={NOTIFICATION_PAGE_WORDS.chatLevelLoadFailed}
+                error={level.error}
+                onRetry={() => void level.refetch()}
+              />
+            ) : null}
+          </section>
+          {quietHours}
+        </>
+      }
+      side={
+        <section
+          id="chapter-alerts"
+          {...settingMark("chapter-alerts")}
+          className="fr:flex fr:flex-col fr:gap-1"
+        >
+          <SectionHeader title={chapterName} />
+          {switches ? (
+            <Group>{groups.chapter.map(switchRow)}</Group>
+          ) : (
+            <ErrorCard
+              title={NOTIFICATION_PAGE_WORDS.loadFailed}
+              error={preferences.error}
+              onRetry={() => void preferences.refetch()}
+            />
+          )}
+        </section>
+      }
+    />
   );
 }
 

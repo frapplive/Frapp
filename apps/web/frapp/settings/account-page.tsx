@@ -39,6 +39,7 @@ import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "@repo/ui/web/toast";
+import { TwoColumns } from "../ui/two-columns";
 import { ContactEmails } from "./contact-email";
 import { CouncilEmailSwitch } from "./council-email";
 
@@ -63,30 +64,35 @@ export function AccountPage() {
   const { coming: emailsComing } = useContactEmails();
   const switchComing = useCouncilEmailComing();
   return (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      <section
-        {...settingMark("sign-in")}
-        className="fr:flex fr:flex-col fr:gap-1"
-      >
-        <SectionHeader title={ACCOUNT_PAGE_WORDS.signIn} />
-        <SignInMethods methods={methods} />
-      </section>
-      {methodsComing ? null : (
+    <TwoColumns
+      coming={methodsComing}
+      first={
         <section
-          {...settingMark("contact-emails")}
+          {...settingMark("sign-in")}
           className="fr:flex fr:flex-col fr:gap-1"
         >
-          <ContactEmails />
-          {emailsComing ? null : <CouncilEmailSwitch />}
+          <SectionHeader title={ACCOUNT_PAGE_WORDS.signIn} />
+          <SignInMethods methods={methods} />
         </section>
-      )}
-      {methodsComing || emailsComing || switchComing ? null : (
-        <section className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
-          <SessionRows />
-        </section>
-      )}
-    </div>
+      }
+      side={
+        <>
+          <section
+            {...settingMark("contact-emails")}
+            className="fr:flex fr:flex-col fr:gap-1"
+          >
+            <ContactEmails />
+            {emailsComing ? null : <CouncilEmailSwitch />}
+          </section>
+          {emailsComing || switchComing ? null : (
+            <section className="fr:flex fr:flex-col fr:gap-1">
+              <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
+              <SessionRows />
+            </section>
+          )}
+        </>
+      }
+    />
   );
 }
 
