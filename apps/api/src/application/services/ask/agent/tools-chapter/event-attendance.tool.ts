@@ -38,7 +38,7 @@ const ORDER: EventAttendanceStatus[] = ['ABSENT', 'LATE', 'EXCUSED', 'PRESENT'];
 
 const input = z.object({
   event: wordsArg(
-    "The event's name or part of it. Empty to find it by day alone.",
+    'The event\'s name or part of it, or its id ("event:...") from an earlier result or from what the member had open. Empty to find it by day alone.',
     120,
   ),
   on: dayArg(

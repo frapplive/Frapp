@@ -30,6 +30,16 @@ export interface AgentToolSpec {
   readonly effect: AskToolEffect;
 }
 
+/** Whether a member who holds `held` passes the mirrored route's permission. */
+export function holdsPermissionOf(
+  tool: Pick<AgentToolSpec, 'permission' | 'alsoPermittedBy'>,
+  held: ReadonlySet<string>,
+): boolean {
+  return [WILDCARD, tool.permission, ...(tool.alsoPermittedBy ?? [])].some(
+    (permission) => held.has(permission),
+  );
+}
+
 /**
  * Of `tools`, the ones this member may be offered: the mirrored route's
  * permission held (or the wildcard) and its module on. A tool that fails
@@ -43,10 +53,7 @@ export function toolsMemberMayUse<T extends AgentToolSpec>(
 ): T[] {
   return tools.filter(
     (tool) =>
-      (heldPermissions.has(WILDCARD) ||
-        [tool.permission, ...(tool.alsoPermittedBy ?? [])].some((permission) =>
-          heldPermissions.has(permission),
-        )) &&
+      holdsPermissionOf(tool, heldPermissions) &&
       (tool.module === null || isModuleEnabled(enabledModules, tool.module)),
   );
 }

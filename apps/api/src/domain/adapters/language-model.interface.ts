@@ -109,7 +109,16 @@ export interface LanguageModelToolResult {
  */
 export interface LanguageModelAgentRound {
   replay: unknown;
+  /** Empty for an answer that was sent back (`appNote`). */
   results: LanguageModelToolResult[];
+  /**
+   * What Frapp itself says to the model after this round: that its answer
+   * was not shown and why, or that it must write now. Operator text only,
+   * and the adapter sends it as an instruction, never inside what a tool
+   * returned, so nothing a member wrote can pass for it
+   * (`frapp-internal/security/ai-injection-controls.mdx` C1).
+   */
+  appNote?: string;
 }
 
 export interface LanguageModelUsage {

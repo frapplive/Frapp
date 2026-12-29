@@ -1,5 +1,6 @@
 import type { FrappSupabaseClient } from '../database.types';
 import { runWithSharedReads } from '../request-reads';
+import { SupabaseAiConsentRepository } from './supabase-ai-consent.repository';
 import { SupabaseChatChannelRepository } from './supabase-chat-channel.repository';
 import { SupabaseMemberRepository } from './supabase-member.repository';
 
@@ -81,4 +82,47 @@ describe("the channel open's shared reads (#7465)", () => {
       'members',
     ]);
   });
+});
+
+/**
+ * Frapp Intelligence runs a round's look-ups in one scope, the check before
+ * each call to the AI provider included. A switch turned off, or a No, has to
+ * stop the very next one (`spec/behavior/ai.md`), so these are read each time.
+ */
+it('never shares the chapter’s AI switches or a member’s consent', async () => {
+  const { supabase, reads } = countingSupabase();
+  const consents = new SupabaseAiConsentRepository(supabase);
+  const asked = () => [
+    consents.findChapterSettings(CHAPTER),
+    consents.findConsent('user-1', 1),
+    consents.findLatestConsent('user-1'),
+  ];
+  await runWithSharedReads(async () => {
+    await Promise.all([...asked(), ...asked()]);
+    await Promise.all(asked());
+  });
+  expect(reads.filter((table) => table === 'chapter_ai_settings')).toHaveLength(
+    3,
+  );
+  expect(reads.filter((table) => table === 'user_ai_consents')).toHaveLength(6);
+});
+
+it('never shares which authors said yes', async () => {
+  const reads: string[] = [];
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    in: () => Promise.resolve({ data: [{ user_id: 'user-1' }], error: null }),
+  };
+  const consents = new SupabaseAiConsentRepository({
+    from: (table: string) => {
+      reads.push(table);
+      return chain;
+    },
+  } as unknown as FrappSupabaseClient);
+  await runWithSharedReads(async () => {
+    await consents.findAcceptedUserIds(['user-1'], 1);
+    await consents.findAcceptedUserIds(['user-1'], 1);
+  });
+  expect(reads).toHaveLength(2);
 });

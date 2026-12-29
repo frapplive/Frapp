@@ -196,14 +196,11 @@ export class AiConsentService implements IAiConsentCheck {
     authorIds: readonly string[],
   ): Promise<Set<string>> {
     if (authorIds.length === 0) return new Set();
-    const settings = await this.consents.findChapterSettings(chapterId);
-    if (!switchOn(settings, 'chat_source')) return new Set();
-    return new Set(
-      await this.consents.findAcceptedUserIds(
-        authorIds,
-        AI_CONSENT_SHEET.version,
-      ),
-    );
+    const [settings, accepted] = await Promise.all([
+      this.consents.findChapterSettings(chapterId),
+      this.consents.findAcceptedUserIds(authorIds, AI_CONSENT_SHEET.version),
+    ]);
+    return new Set(switchOn(settings, 'chat_source') ? accepted : []);
   }
 
   /**

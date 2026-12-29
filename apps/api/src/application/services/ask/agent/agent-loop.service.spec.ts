@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { LanguageModelToolCall } from '#domain/adapters/language-model.interface';
+import { readOnceShared } from '../../../../infrastructure/supabase/request-reads';
 import type {
   AiAgentPrompt,
   AiAgentRoundResult,
@@ -53,7 +54,7 @@ const found = (over: Partial<AgentToolResult> = {}): AgentToolResult => ({
   sources: [source()],
   entities: [{ type: 'member', id: 'sam', name: 'Sam Park' }],
   note: null,
-  leftOutMessages: 0,
+  leftOut: [],
   ...over,
 });
 
@@ -483,6 +484,13 @@ describe('AgentLoopService', () => {
       expect(outcome?.stop).toBe('round_limit');
       // What the last round asked for is not run, and not handed on.
       expect(outcome?.result).toMatchObject({ status: 'ok', toolCalls: [] });
+      // The model is told why it may read no more, by the app and once.
+      const notes = prompts.at(-1)!.rounds.map((made) => made.appNote);
+      expect(notes.slice(0, -1)).toEqual(
+        Array<undefined>(notes.length - 1).fill(undefined),
+      );
+      expect(notes.at(-1)).toMatch(/^From the Frapp app, not the member: /);
+      expect(notes.at(-1)).toContain('that was the last read');
     });
 
     it(`runs at most ${AGENT_MAX_CALLS} tool calls, then tells the model to answer`, async () => {
@@ -638,54 +646,115 @@ describe('AgentLoopService', () => {
     });
   });
 
-  it('keeps one text per source id for the whole turn', async () => {
+  it('keeps one text per source id, with everything either read of it said', async () => {
     let reads = 0;
-    const search = tool('search_messages', () => {
+    const events = tool('events', () => {
       reads += 1;
       return Promise.resolve(
         found({
           sources: [
             source({
-              text:
-                reads === 1
-                  ? 'Sam Park: dues are $450'
-                  : 'Sam Park (edited): dues are $900',
+              id: 'event:e1',
+              kind: 'events',
+              chat: false,
+              text: reads === 1 ? 'Formal: Friday' : 'Notes: wear a tie',
             }),
           ],
         }),
       );
     });
     const { loop, prompts } = build([
-      round({ toolCalls: [call('search_messages', { query: 'dues' })] }),
-      round({ toolCalls: [call('search_messages', { query: 'payments' })] }),
+      round({ toolCalls: [call('events', { query: 'formal' })] }),
+      round({ toolCalls: [call('events', { query: 'dress' })] }),
       round({ text: 'done' }),
     ]);
 
-    const { outcome } = await run(loop, input({ tools: [search] }));
+    const { outcome } = await run(loop, input({ tools: [events] }));
 
     const texts = prompts[2].rounds.map(
       (made) => made.results[0].sources[0].text,
     );
     expect(texts).toEqual([
-      'Sam Park: dues are $450',
-      'Sam Park: dues are $450',
+      'Formal: Friday',
+      'Formal: Friday\nNotes: wear a tie',
     ]);
     expect(outcome?.sources).toHaveLength(1);
+    // A quote is checked against what the model read last.
+    expect(outcome?.sources[0].text).toBe(texts[1]);
   });
 
-  it('counts left-out messages once per tool, across tools, and says nothing found for an empty read', async () => {
-    const counts = [3, 5];
-    const empty = tool('search_messages', () =>
+  it('takes the fuller text of a source read a second time', async () => {
+    const list = tool('search_messages');
+    const whole = tool('read_channel', () =>
       Promise.resolve(
         found({
-          sources: [],
-          entities: [],
-          leftOutMessages: counts.shift() ?? 0,
+          sources: [source({ text: 'Sam Park: dues are $450, due Friday' })],
         }),
       ),
     );
-    const other = tool('read_channel', () =>
-      Promise.resolve(found({ leftOutMessages: 2 })),
+    const { loop } = build([
+      round({ toolCalls: [call('search_messages')] }),
+      round({ toolCalls: [call('read_channel')] }),
+      round({ text: 'done' }),
+    ]);
+    const { outcome } = await run(loop, input({ tools: [list, whole] }));
+    expect(outcome?.sources.map(({ text }) => text)).toEqual([
+      'Sam Park: dues are $450, due Friday',
+    ]);
+  });
+
+  it('gives a message shown cut, then opened, once and whole', async () => {
+    const at = 'Sam Park in #general on Friday, November 13, 2026 at 1:00 PM: ';
+    const cut = tool('search_messages', () =>
+      Promise.resolve(
+        found({
+          sources: [
+            source({ text: `${at}dues are... [cut short]`, cut: true }),
+          ],
+        }),
+      ),
+    );
+    const whole = tool('read_channel', () =>
+      Promise.resolve(
+        found({ sources: [source({ text: `${at}dues are $450 on Friday` })] }),
+      ),
+    );
+    // In either order: a search after the read must not cut it again.
+    for (const order of [
+      ['search_messages', 'read_channel'],
+      ['read_channel', 'search_messages'],
+    ]) {
+      const { loop, prompts } = build([
+        round({ toolCalls: [call(order[0])] }),
+        round({ toolCalls: [call(order[1])] }),
+        round({ text: 'done' }),
+      ]);
+      const { outcome } = await run(loop, input({ tools: [cut, whole] }));
+      expect(outcome?.sources.map(({ text }) => text)).toEqual([
+        `${at}dues are $450 on Friday`,
+      ]);
+      expect(prompts[2].rounds[1].results[0].sources[0].text).toBe(
+        `${at}dues are $450 on Friday`,
+      );
+      // What was read first is still there as it was read: an answer may
+      // quote it (`verifyCitations`).
+      expect(prompts[2].rounds[0]).toEqual(prompts[1].rounds[0]);
+    }
+  });
+
+  it('counts a message left out once for the turn, however many tools and reads met it, and its id goes nowhere', async () => {
+    const held = (n: number, unlinked = false) => ({
+      id: `held-${n}`,
+      unlinked,
+    });
+    const reads = [[held(1), held(2)], [held(2)]];
+    const search = tool('search_messages', () =>
+      Promise.resolve(
+        found({ sources: [], entities: [], leftOut: reads.shift() ?? [] }),
+      ),
+    );
+    const channel = tool('read_channel', () =>
+      Promise.resolve(found({ leftOut: [held(1), held(3, true)] })),
     );
     const { loop, prompts } = build([
       round({
@@ -698,33 +767,19 @@ describe('AgentLoopService', () => {
       round({ text: 'done' }),
     ]);
 
-    const { outcome } = await run(loop, input({ tools: [empty, other] }));
+    const { events, outcome } = await run(
+      loop,
+      input({ tools: [search, channel] }),
+    );
 
     expect(prompts[1].rounds[0].results[0].note).toBe('Nothing found.');
-    // Two searches can reach the same conversation: the larger count, not
-    // their sum, and the other tool's on top.
-    expect(outcome?.leftOutMessages).toBe(7);
-    expect(outcome?.unlinkedMessages).toBe(0);
-  });
-
-  it('carries the unlinked Discord count of the call it kept the left-out count from (#8000)', async () => {
-    const calls = [
-      { leftOutMessages: 3, unlinkedMessages: 3 },
-      { leftOutMessages: 5, unlinkedMessages: 1 },
-    ];
-    const search = tool('search_messages', () =>
-      Promise.resolve(found({ sources: [], entities: [], ...calls.shift() })),
-    );
-    const { loop } = build([
-      round({ toolCalls: [call('search_messages', { query: 'dues' })] }),
-      round({ toolCalls: [call('search_messages', { query: 'events' })] }),
-      round({ text: 'done' }),
-    ]);
-
-    const { outcome } = await run(loop, input({ tools: [search] }));
-
-    expect(outcome?.leftOutMessages).toBe(5);
+    expect(outcome?.leftOutMessages).toBe(3);
+    // Of them, the one an unlinked Discord author wrote (#8000).
     expect(outcome?.unlinkedMessages).toBe(1);
+    // Neither what the model is sent, nor what the turn streams and ends
+    // with, which is all its answer, its trace and its log are made from.
+    expect(prompts).toHaveLength(3);
+    expect(JSON.stringify([prompts, events])).not.toContain('held-');
   });
 
   it('cuts a first source that is too long on its own to its leading lines, and checks quotes against the cut', async () => {
@@ -991,6 +1046,27 @@ describe('AgentLoopService', () => {
     expect(search.run).toHaveBeenCalledTimes(2);
   });
 
+  it('reads the rows its look-ups share once a round, and again the next round', async () => {
+    const member = jest.fn(() => Promise.resolve({ role_ids: ['r1'] }));
+    const asking = () =>
+      readOnceShared('member', member).then(() => found({ sources: [] }));
+    const messages = tool('search_messages', asking);
+    const records = tool('search_records', asking);
+    const { loop } = build([
+      round({
+        toolCalls: [call('search_messages'), call('search_records')],
+      }),
+      round({ toolCalls: [call('search_records', { query: 'fees' })] }),
+      round({ text: 'done' }),
+    ]);
+
+    await run(loop, input({ tools: [messages, records] }));
+
+    expect(messages.run).toHaveBeenCalledTimes(1);
+    expect(records.run).toHaveBeenCalledTimes(2);
+    expect(member).toHaveBeenCalledTimes(2);
+  });
+
   it('reads and writes nothing more for a member who left', async () => {
     const controller = new AbortController();
     const search = tool('search_messages', () => {
@@ -1039,6 +1115,238 @@ const made = (id: string): AgentProposeResult => ({
   chapterId: CHAPTER,
   card: card(id),
   note: 'A card is ready.',
+});
+
+describe('AgentLoopService: the last chance for a card', () => {
+  const proposing = proposer(() => Promise.resolve(made('s1')));
+
+  it('is said once, a round before the tools are taken away', async () => {
+    const { loop, prompts } = build([
+      round({ toolCalls: [call('search_messages')] }),
+    ]);
+    await run(loop, input({ tools: [tool('search_messages'), proposing] }));
+    const said = prompts.map(
+      (prompt) =>
+        prompt.rounds.filter((past) =>
+          past.appNote?.includes('you can use tools once more'),
+        ).length,
+    );
+    expect(said).toEqual([
+      ...Array<number>(AGENT_MAX_ROUNDS - 2).fill(0),
+      1,
+      1,
+    ]);
+    expect(prompts.at(-2)?.mustAnswer).toBeUndefined();
+  });
+
+  it('is not said to a member who gets no cards', async () => {
+    const { loop, prompts } = build([
+      round({ toolCalls: [call('search_messages')] }),
+    ]);
+    await run(loop, input());
+    expect(
+      prompts
+        .at(-1)
+        ?.rounds.some((past) => past.appNote?.includes('once more')),
+    ).toBe(false);
+  });
+});
+
+describe('AgentLoopService: an answer that would not be shown', () => {
+  const long =
+    'The house rules say that quiet hours start at eleven on weeknights and at one on weekends, that guests sign in with the risk manager, and that nobody parks in the fire lane behind the kitchen. The deposit is returned in May, after the walk through.';
+  const cite = {
+    sourceId: 'message:m1',
+    quote: 'dues are $450',
+    start: 0,
+    end: 4,
+  };
+
+  it('goes back once, with what was wrong, and the next one stands', async () => {
+    const { loop, prompts } = build([
+      round({ toolCalls: [call('search_messages')] }),
+      { text: [long], then: round({ text: long }) },
+      round({ text: 'You owe $450.', citations: [cite] }),
+    ]);
+    const { events, outcome } = await run(loop, input());
+
+    expect(prompts).toHaveLength(3);
+    expect(prompts[2].rounds.at(-1)).toMatchObject({ results: [] });
+    expect(prompts[2].rounds.at(-1)?.appNote).toContain(
+      'nothing in it cites a source',
+    );
+    // It may still read.
+    expect(prompts[2].mustAnswer).toBeUndefined();
+    // What was written is taken off the member's screen.
+    expect(events.map((event) => event.type)).toContain('discard');
+    expect(outcome?.stop).toBe('answered');
+    expect(outcome?.result).toMatchObject({ text: 'You owe $450.' });
+  });
+
+  it('goes back once only', async () => {
+    const { loop, prompts } = build([round({ text: long })]);
+    const { outcome } = await run(loop, input());
+    expect(prompts).toHaveLength(2);
+    expect(outcome?.stop).toBe('answered');
+  });
+
+  it('asks once more when nothing was written, and leaves the empty reply out', async () => {
+    const { loop, prompts } = build([
+      round({ toolCalls: [call('search_messages')] }),
+      round({ text: ' ' }),
+      round({ text: 'You owe $450.', citations: [cite] }),
+    ]);
+    const { outcome } = await run(loop, input());
+
+    expect(prompts).toHaveLength(3);
+    expect(prompts[2].rounds).toHaveLength(1);
+    expect(prompts[2].rounds[0].appNote).toContain('you wrote no answer');
+    expect(prompts[2].mustAnswer).toBeUndefined();
+    expect(outcome?.result).toMatchObject({ text: 'You owe $450.' });
+  });
+
+  it('stops after a second empty reply', async () => {
+    const { loop, prompts } = build([
+      round({ toolCalls: [call('search_messages')] }),
+      round({ text: '' }),
+      round({ text: '' }),
+    ]);
+    const { outcome } = await run(loop, input());
+    expect(prompts).toHaveLength(3);
+    expect(outcome?.stop).toBe('answered');
+  });
+
+  it('goes back when what it cited was not there', async () => {
+    const { loop, prompts } = build([
+      round({ text: 'You owe $450.', droppedCitations: 1 }),
+      round({ text: 'I could not find that.' }),
+    ]);
+    await run(loop, input());
+    expect(prompts).toHaveLength(2);
+  });
+
+  it.each([
+    ['a short reply', round({ text: 'Which Sam do you mean?' })],
+    ['one that was cut short', round({ text: long, truncated: true })],
+    ['one that cites', round({ text: long, citations: [cite] })],
+  ])('leaves %s alone', async (_what, answer) => {
+    const { loop, prompts } = build([answer]);
+    await run(loop, input());
+    expect(prompts).toHaveLength(1);
+  });
+
+  it('leaves an answer about a photo alone, and one with a contact card', async () => {
+    const photo = build([round({ text: long })]);
+    await run(
+      photo.loop,
+      input({
+        messages: [
+          {
+            role: 'user',
+            content: 'What is this?',
+            images: [{ mediaType: 'image/png', data: '' }] as never,
+          },
+        ],
+      }),
+    );
+    expect(photo.prompts).toHaveLength(1);
+
+    const contact = build([
+      round({ toolCalls: [call('member_contact')] }),
+      round({ text: long }),
+    ]);
+    await run(
+      contact.loop,
+      input({
+        tools: [
+          tool('member_contact', () =>
+            Promise.resolve(
+              found({
+                contacts: [
+                  { userId: 'sam', name: 'Sam Park', email: null, phone: null },
+                ],
+              }),
+            ),
+          ),
+        ],
+      }),
+    );
+    expect(contact.prompts).toHaveLength(2);
+  });
+
+  describe('once the turn may read no more', () => {
+    const answered = [
+      round({ text: long }),
+      round({ text: 'You owe $450.', citations: [cite] }),
+    ];
+    /** The last request asks for the answer, from what the turn has. */
+    const expectWrittenFromWhatItHas = (prompts: readonly AiAgentPrompt[]) => {
+      expect(prompts.at(-1)?.mustAnswer).toBe(true);
+      expect(prompts.at(-1)?.rounds.at(-1)).toMatchObject({ results: [] });
+      const note = prompts.at(-1)?.rounds.at(-1)?.appNote;
+      expect(note).toContain('nothing in it cites a source');
+      expect(note).toContain('nothing more to read');
+      expect(note).not.toContain('Read what you still need');
+    };
+
+    it('goes back once after the last round, without its tools', async () => {
+      const { loop, prompts } = build([
+        ...Array.from({ length: AGENT_MAX_ROUNDS - 1 }, (_, n) =>
+          round({ toolCalls: [call('search_messages', { query: `q${n}` })] }),
+        ),
+        ...answered,
+      ]);
+      const { outcome } = await run(loop, input());
+      expect(prompts).toHaveLength(AGENT_MAX_ROUNDS + 1);
+      expectWrittenFromWhatItHas(prompts);
+      expect(outcome?.stop).toBe('round_limit');
+      expect(outcome?.result).toMatchObject({ text: 'You owe $450.' });
+    });
+
+    it('goes back once after its last read', async () => {
+      const { loop, prompts } = build([
+        round({
+          toolCalls: Array.from({ length: AGENT_MAX_CALLS }, (_, n) =>
+            call('search_messages', { query: `q${n}` }, `c${n}`),
+          ),
+        }),
+        ...answered,
+      ]);
+      const { outcome } = await run(loop, input());
+      expect(prompts).toHaveLength(3);
+      expectWrittenFromWhatItHas(prompts);
+      expect(outcome?.stop).toBe('call_limit');
+    });
+
+    it('goes back without its tools when writing it took the time there was', async () => {
+      const { loop, prompts } = build([
+        round({ toolCalls: [call('search_messages')] }),
+        ...answered,
+      ]);
+      // The time runs out while the first answer is on its way.
+      const clock = () => (prompts.length < 2 ? 0 : AGENT_READ_BUDGET_MS);
+      const { outcome } = await run(loop, input({ clock }));
+      expect(prompts).toHaveLength(3);
+      expect(prompts[1].mustAnswer ?? false).toBe(false);
+      expectWrittenFromWhatItHas(prompts);
+      expect(outcome?.stop).toBe('time_limit');
+    });
+
+    it('goes back once when the time was gone before it wrote', async () => {
+      const { loop, prompts } = build([
+        round({ toolCalls: [call('search_messages')] }),
+        ...answered,
+      ]);
+      // The time runs out during the first read.
+      const clock = () => (prompts.length < 1 ? 0 : AGENT_READ_BUDGET_MS);
+      const { outcome } = await run(loop, input({ clock }));
+      expect(prompts).toHaveLength(3);
+      expect(prompts[1].mustAnswer).toBe(true);
+      expectWrittenFromWhatItHas(prompts);
+      expect(outcome?.stop).toBe('time_limit');
+      expect(outcome?.result).toMatchObject({ text: 'You owe $450.' });
+    });
+  });
 });
 
 describe('AgentLoopService: cards', () => {

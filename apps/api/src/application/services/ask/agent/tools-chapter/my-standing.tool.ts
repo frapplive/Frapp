@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { ActivityStandingService } from '../../../activity-standing.service';
+import { ChapterGoalService } from '../../../chapter-goal.service';
 import type {
   AgentReadTool,
   AgentToolContext,
@@ -15,6 +16,12 @@ import {
   nothing,
   percent,
 } from './chapter-tool-kit';
+import {
+  goalLines,
+  GOAL_DAY_NOTE,
+  GOALS_UNREAD_NOTE,
+  goalsRead,
+} from './goal-lines';
 import { studyLines } from './study-lines';
 
 const input = z.object({});
@@ -24,6 +31,10 @@ type Args = z.infer<typeof input>;
  * Where the asker stands with the chapter: `GET /v1/activity/standing`, the
  * numbers behind the ring on their Activity page. How far each one is from
  * its goal is worked out here.
+ *
+ * The goals are read here (`GET /v1/goals/mine`) and not taken from the
+ * standing, which serves a failed goals read as no goal: its page only loses
+ * a bar, but this would tell the member they have none.
  */
 @Injectable()
 export class MyStandingAgentTool implements AgentReadTool<Args> {
@@ -37,16 +48,20 @@ export class MyStandingAgentTool implements AgentReadTool<Args> {
   readonly input = input;
   readonly reading = 'Reading where you stand';
 
-  constructor(private readonly standing: ActivityStandingService) {}
+  constructor(
+    private readonly standing: ActivityStandingService,
+    private readonly goals: ChapterGoalService,
+  ) {}
 
   async run(_args: Args, context: AgentToolContext): Promise<AgentToolResult> {
     const { chapterId, userId, now, timeZone } = context;
-    const standing = await this.standing.getStanding(
-      chapterId,
-      userId,
-      context.enabledModules,
-      { now, timeZone },
-    );
+    const [standing, goals] = await Promise.all([
+      this.standing.getStanding(chapterId, userId, context.enabledModules, {
+        now,
+        timeZone,
+      }),
+      goalsRead(this.goals.goalsForUser(chapterId, userId)),
+    ]);
     const lines: string[] = [];
     const { points, required_events: events, service, study } = standing;
     if (points) {
@@ -56,14 +71,13 @@ export class MyStandingAgentTool implements AgentReadTool<Args> {
           ? `Your place on the points standings: ${points.rank} of ${points.ranked}.`
           : 'You are not on the points standings this semester.',
       );
-      if (points.goal !== null) {
+      if (goals !== 'unread') {
         lines.push(
-          `Your points goal this semester: ${points.goal}.`,
-          points.total >= points.goal
-            ? 'You have reached your points goal.'
-            : `You need ${points.goal - points.total} more points to reach your goal.`,
+          ...(goals.points === null
+            ? ['You have no points goal this semester.']
+            : goalLines('points', points.total, goals.points)),
         );
-      } else lines.push('You have no points goal this semester.');
+      }
     }
     if (events) {
       const rate = percent(events.attended, events.required);
@@ -80,14 +94,13 @@ export class MyStandingAgentTool implements AgentReadTool<Args> {
         `Your approved service time this semester: ${durationWords(service.approved_minutes)}.`,
         `Your service time waiting for approval: ${durationWords(service.pending_minutes)}.`,
       );
-      if (service.goal_minutes !== null) {
+      if (goals !== 'unread') {
         lines.push(
-          `Your service goal this semester: ${durationWords(service.goal_minutes)}.`,
-          service.approved_minutes >= service.goal_minutes
-            ? 'You have reached your service goal.'
-            : `You need ${durationWords(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
+          ...(goals.service === null
+            ? ['You have no service goal this semester.']
+            : goalLines('service', service.approved_minutes, goals.service)),
         );
-      } else lines.push('You have no service goal this semester.');
+      }
     }
     if (study) lines.push(...studyLines(study, { now, timeZone }));
     const unread =
@@ -100,6 +113,17 @@ export class MyStandingAgentTool implements AgentReadTool<Args> {
         unread ?? 'This chapter tracks nothing a standing is made of.',
       );
     }
+    const behind =
+      goals !== 'unread' &&
+      ((points && goals.points !== null && points.total < goals.points) ||
+        (service &&
+          goals.service !== null &&
+          service.approved_minutes < goals.service));
+    const notes = [
+      unread,
+      goals === 'unread' && (points || service) ? GOALS_UNREAD_NOTE : null,
+      behind ? GOAL_DAY_NOTE : null,
+    ].filter(Boolean);
     return found(
       context,
       liveSource({
@@ -111,7 +135,7 @@ export class MyStandingAgentTool implements AgentReadTool<Args> {
         lines,
       }),
       null,
-      unread,
+      notes.length > 0 ? notes.join(' ') : null,
     );
   }
 }

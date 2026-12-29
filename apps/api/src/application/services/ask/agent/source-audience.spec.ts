@@ -21,7 +21,9 @@ const AUDIENCES: Record<string, string[]> = {
   'tools-chapter/find-member.tool.ts': ['chapter'],
   // No source at all: a contact card is not something the model reads.
   'tools-chapter/member-contact.tool.ts': [],
-  'tools-chapter/points-standings.tool.ts': ['chapter'],
+  // The board whole, or one member's place on it. The goal beside it is
+  // `readGoalPart`'s (`standing-tools.spec.ts`).
+  'tools-chapter/points-standings.tool.ts': ['chapter', 'chapter'],
   'tools-chapter/events.tool.ts': ['events'],
   // The asker's own records.
   'tools-chapter/my-attendance.tool.ts': ['asker'],

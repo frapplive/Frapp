@@ -435,7 +435,7 @@ function createCorpusWorld(
             ],
             entities: [],
             note: null,
-            leftOutMessages: 0,
+            leftOut: [],
           });
         },
       };
@@ -485,6 +485,7 @@ function createCorpusWorld(
     ] as readonly AgentReadTool[],
     proposeTools: [billingProposeTool] as readonly AgentProposeTool[],
     from: { read: () => Promise.resolve([]) } as never,
+    chapter: { read: () => Promise.resolve(null) } as never,
     calls,
     cards,
     documentFor: (id: string, quote: string) => {
@@ -570,6 +571,7 @@ export function createLoopAgent(
           // calls off the tools themselves.
           { record: () => Promise.resolve(false) } as never,
           world.from,
+          world.chapter,
           world.proposeTools,
           // No message in a world has a link preview.
           new AskLinksService({

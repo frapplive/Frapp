@@ -3,7 +3,7 @@ import {
   fitRows,
   listSourceId,
   matchByName,
-  matchPerson,
+  matchMembers,
   People,
   percent,
   quoted,
@@ -101,9 +101,13 @@ describe('matchByName', () => {
   });
 });
 
-describe('matchPerson', () => {
+describe('matchMembers', () => {
   const names = ['Lee Park', 'Ashlee Stone', 'Kaylee Wu', 'Jordan Lee'];
-  const match = (query: string) => matchPerson(names, (name) => name, query);
+  const match = (query: string) =>
+    matchMembers(
+      names.map((name) => ({ user_id: name, display_name: name })),
+      query,
+    ).matches.map((member) => member.display_name);
 
   it('takes a whole word over the same letters inside a longer one', () => {
     expect(match('lee')).toEqual(['Lee Park', 'Jordan Lee']);
@@ -112,6 +116,63 @@ describe('matchPerson', () => {
     expect(match('ayle')).toEqual(['Kaylee Wu']);
     expect(match('zz')).toEqual([]);
     expect(match(' . ')).toEqual([]);
+  });
+
+  it('says when only part of a name was typed', () => {
+    const byPart = (query: string) =>
+      matchMembers(
+        names.map((name) => ({ user_id: name, display_name: name })),
+        query,
+      ).byPart;
+    expect(['jordan lee', 'lee', 'zz'].map(byPart)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(['ash', 'ayle'].map(byPart)).toEqual([true, true]);
+  });
+
+  describe('a nickname the chapter shows (#8231)', () => {
+    const member = (
+      display_name: string,
+      nickname: string | null = null,
+      user_id = display_name,
+    ) => ({ user_id, display_name, nickname });
+    const read = (members: ReturnType<typeof member>[], query: string) => {
+      const { matches, byNickname } = matchMembers(members, query);
+      return [matches.map((entry) => entry.display_name), [...byNickname]];
+    };
+
+    it('finds a member by it, whole, in part or without its accents', () => {
+      const members = [member('Owen Hale', 'Big Béar'), member('Mia Cole')];
+      for (const typed of ['big bear', 'Bear', 'bea', 'igb']) {
+        expect(read(members, typed)).toEqual([['Owen Hale'], ['Owen Hale']]);
+      }
+    });
+
+    it('gives way to an exact real name', () => {
+      const members = [member('Owen Hale', 'Mia Cole'), member('Mia Cole')];
+      expect(read(members, 'mia cole')).toEqual([['Mia Cole'], []]);
+    });
+
+    it('stands beside a first or last name, and beside the same nickname', () => {
+      const members = [
+        member('Owen Hale', 'Bear'),
+        member('Sam Bear'),
+        member('Mia Cole', 'Bear'),
+      ];
+      expect(read(members, 'bear')).toEqual([
+        ['Owen Hale', 'Sam Bear', 'Mia Cole'],
+        ['Owen Hale', 'Mia Cole'],
+      ]);
+    });
+
+    it('is not what matched when the name did', () => {
+      expect(read([member('Bear Hale', 'Bear')], 'bear')).toEqual([
+        ['Bear Hale'],
+        [],
+      ]);
+    });
   });
 });
 

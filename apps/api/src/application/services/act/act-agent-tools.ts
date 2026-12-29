@@ -465,7 +465,7 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
   }),
   create_task: front<z.infer<typeof TaskArgs>>({
     description:
-      'Prepare a card that creates one task, for the member asking to confirm. It can be for one member, several, or a role, tier or group (each of them doing it, or one claiming it). Use it only when they asked for a task, or for tasks to be made from something you read; call it once for each task. It needs no due date, except to repeat: a task for one member can come back weekly, every other week or monthly. Before naming a role, tier or group in for_set or from, read chapter_roles with for_card task. It changes nothing by itself.',
+      'Prepare a card that creates one task, for the member asking to confirm. It can be for one member, several, or a role, tier or group (each of them doing it, or one claiming it). Use it only when they asked for a task, or for tasks to be made from something you read; call it once for each task. Before making tasks from something you read, read the open ones (chapter_tasks, when you have it), and make no second card for work that is already a task. It needs no due date, except to repeat: a task for one member can come back weekly, every other week or monthly. Before naming a role, tier or group in for_set or from, read chapter_roles with for_card task. It changes nothing by itself.',
     reading: 'Working out the task',
     input: TaskArgs,
     plan: (args) => ({
@@ -584,7 +584,7 @@ export function proposalNote(outcome: ActOutcome): string {
           note.type === 'unmatched_name' || note.type === 'ambiguous_name',
       ).length;
       return [
-        'A card is ready for the member to confirm. Nothing has changed yet. Do not describe the card or repeat what is on it.',
+        'A card is ready for the member to confirm. Nothing has changed yet. The member reads the card, so write nothing about what is on it.',
         ...(open > 0
           ? [
               // The card's own notes say which name was left off, in place

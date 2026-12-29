@@ -105,6 +105,18 @@ const CLAUDE_SONNET = {
 } as const;
 
 /**
+ * Frapp Intelligence's own model, apart from `CLAUDE_SONNET` so a move here
+ * moves nothing else. Picked on the real-question eval (#9380): at the same
+ * price as the model before it, right on more of the questions kept apart. The
+ * stronger and the harder-thinking arms gained nothing for their cost, and
+ * less thinking saved under a second.
+ */
+const CLAUDE_SONNET_ASK = {
+  ...CLAUDE_SONNET,
+  model: 'claude-sonnet-5-6',
+} as const;
+
+/**
  * The smallest, fastest model, for short proposals read in a glance (Paul,
  * 2026-11-18, #5522: "a small, fast model"). Prices are Anthropic's
  * published rates for Claude Haiku 5.5 as the Claude API reference listed
@@ -177,7 +189,7 @@ export const AI_MODEL_CATALOG = {
    * decides the model and the effort with numbers.
    */
   'ask.agent': {
-    ...CLAUDE_SONNET,
+    ...CLAUDE_SONNET_ASK,
     family: 'ask',
     kind: 'agent',
     maxOutputTokens: 4_000,

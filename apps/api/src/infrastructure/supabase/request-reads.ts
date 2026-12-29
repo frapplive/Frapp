@@ -183,7 +183,19 @@ const sharedScope = new AsyncLocalStorage<Map<string, Promise<unknown>>>();
  * was first read.
  */
 export function runWithSharedReads<T>(fn: () => T): T {
-  return sharedScope.run(new Map(), fn);
+  return openSharedReads()(fn);
+}
+
+/**
+ * {@link runWithSharedReads} for reads that one function can't wrap: every
+ * `fn` handed to the returned runner shares the same rows. An Ask round's
+ * look-ups start one by one, between the lines that tell the member about
+ * each, and nearly all of them first ask who the member is and what they may
+ * open.
+ */
+export function openSharedReads(): <T>(fn: () => T) => T {
+  const reads = new Map<string, Promise<unknown>>();
+  return (fn) => sharedScope.run(reads, fn);
 }
 
 /**

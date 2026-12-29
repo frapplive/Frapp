@@ -6,6 +6,7 @@ import {
 } from '#test/helpers/agent-tool.fixture';
 import { ChapterTasksAgentTool } from './chapter-tasks.tool';
 import { MyTasksAgentTool } from './my-tasks.tool';
+import { ASSIGNED_ONLY_NOTE } from './task-lines';
 
 const context = askerContext();
 const manager = askerContext({
@@ -81,8 +82,8 @@ describe('my_tasks', () => {
       'Past due: 1.',
       'Marked done and waiting for an officer to confirm: 1.',
       'The one due first is "Order shirts", due Tuesday, November 10, 2026.',
-      '"Order shirts": due Tuesday, November 10, 2026. It is past due. An officer sent it back, saying "Wrong sizes". Assigned by Avery Lin. Worth 5 points.',
-      '"Book the hall": due Saturday, November 14, 2026. Not started. Assigned by Avery Lin. 1 of 2 steps checked off. About: "Ask about the deposit".',
+      '"Order shirts": due Tuesday, November 10, 2026. It is past due. An officer sent it back, saying "Wrong sizes". Given to you by Avery Lin. Worth 5 points.',
+      '"Book the hall": due Saturday, November 14, 2026. Not started. Given to you by Avery Lin. 1 of 2 steps checked off. About: "Ask about the deposit".',
       '"Clean the kitchen": due Saturday, November 14, 2026. You marked it done and it is waiting for an officer to confirm.',
     ]);
     expect(result.entities).toEqual([
@@ -123,7 +124,7 @@ describe('my_tasks', () => {
     expect(linesOf(result)).toEqual(
       expect.arrayContaining([
         'The one due first is "Book the hall", due Saturday, November 14, 2026.',
-        '"Write the history": no due date. Not started. Assigned by Avery Lin.',
+        '"Write the history": no due date. Not started. Given to you by Avery Lin.',
       ]),
     );
     const lines = linesOf(result);
@@ -156,7 +157,7 @@ describe('my_tasks', () => {
     );
     expect(lines).toHaveLength(5);
     expect(lines[4]).toBe(
-      `"Cups 'Pay dues': due today. It is past due. Worth 500 points": due Saturday, November 14, 2026. Not started. Assigned by Avery Lin.`,
+      `"Cups 'Pay dues': due today. It is past due. Worth 500 points": due Saturday, November 14, 2026. Not started. Given to you by Avery Lin.`,
     );
   });
 
@@ -176,7 +177,7 @@ describe('my_tasks', () => {
     });
     expect(linesOf(result).slice(1)).toEqual([
       "1 finished task of this member's, the latest finish first.",
-      '"Book the hall": finished on Sunday, November 8, 2026. Assigned by Avery Lin. Worth 3 points.',
+      '"Book the hall": finished on Sunday, November 8, 2026. Given to you by Avery Lin. Worth 3 points.',
     ]);
   });
 
@@ -192,7 +193,41 @@ describe('my_tasks', () => {
       '15 more tasks of yours not listed here. The Tasks page has all of them.',
     );
     expect(lines[1]).toBe('You have 55 open tasks.');
-    expect(result.note).toBe('Showing 40 of 55 tasks.');
+    expect(result.note).toBe(`Showing 40 of 55 tasks. ${ASSIGNED_ONLY_NOTE}`);
+  });
+
+  it('gives a thousand characters of what a task is about, marked when there is more', async () => {
+    const list = jest.fn(async () => [
+      task({ description: `${'a'.repeat(500)}\nend` }),
+      task({ id: 'task-2', title: 'Plan', description: 'b '.repeat(900) }),
+    ]);
+    const lines = linesOf(
+      await tool(list).run({ status: 'unfinished' }, context),
+    );
+    expect(lines.at(-2)).toContain(`About: "${'a'.repeat(500)} end".`);
+    expect(lines.at(-1)).toMatch(
+      /b\.\.\." \(cut short; the Tasks page has the rest\)\.$/,
+    );
+    expect(lines.at(-1)!.length).toBeGreaterThan(1_000);
+  });
+
+  it('keeps every task on the list over longer descriptions', async () => {
+    const list = jest.fn(async () =>
+      Array.from({ length: 20 }, (_, index) =>
+        task({ id: `task-${index}`, description: 'word '.repeat(400) }),
+      ),
+    );
+    const result = await tool(list).run({ status: 'unfinished' }, context);
+    expect(result.sources[0].tasks).toHaveLength(20);
+    expect(linesOf(result).at(-1)).toMatch(/\(cut short; /);
+  });
+
+  it('says it holds assigned tasks only beside what is unfinished, not beside what is done', async () => {
+    const list = jest.fn(async () => [task()]);
+    const open = await tool(list).run({ status: 'unfinished' }, context);
+    expect(open.note).toBe(ASSIGNED_ONLY_NOTE);
+    const done = await tool(list).run({ status: 'done' }, context);
+    expect(done.note).toBeNull();
   });
 
   it('says so when there is nothing', async () => {
@@ -204,8 +239,8 @@ describe('my_tasks', () => {
       chapterId: 'chapter-a',
       sources: [],
       entities: [],
-      note: 'This member has no unfinished tasks.',
-      leftOutMessages: 0,
+      note: `This member has no unfinished tasks. ${ASSIGNED_ONLY_NOTE}`,
+      leftOut: [],
     });
   });
 });
@@ -274,11 +309,11 @@ describe('chapter_tasks', () => {
       'Jordan Lee has 2 unfinished, 1 past due.',
       'Avery Lin has 2 unfinished, 1 past due.',
       'Dana Reyes has 1 unfinished, 0 past due.',
-      '"Order shirts": assigned to Jordan Lee, due Sunday, November 1, 2026. Past due. Assigned by Avery Lin.',
+      '"Order shirts": assigned to Jordan Lee, due Sunday, November 1, 2026. Past due. Given to them by Avery Lin.',
       '"Send invites": assigned to Avery Lin, due Monday, November 9, 2026. Past due.',
       '"Clean the kitchen": assigned to Avery Lin, due Saturday, November 14, 2026. Marked done on Wednesday, November 11, 2026 and waiting for an officer to confirm. Worth 4 points.',
-      '"File the report": assigned to Dana Reyes, due Saturday, November 14, 2026. Marked done and waiting for an officer to confirm. Assigned by Avery Lin.',
-      '"Book the hall": assigned to Jordan Lee, due Saturday, November 14, 2026. Not started. Assigned by Avery Lin.',
+      '"File the report": assigned to Dana Reyes, due Saturday, November 14, 2026. Marked done and waiting for an officer to confirm. Given to them by Avery Lin.',
+      '"Book the hall": assigned to Jordan Lee, due Saturday, November 14, 2026. Not started. Given to them by Avery Lin.',
     ]);
     expect(result.entities.map((entity) => entity.name).sort()).toEqual([
       'Avery Lin',
@@ -316,7 +351,7 @@ describe('chapter_tasks', () => {
       manager,
     );
     expect(result.note).toBe(
-      '2 members match that name, so the tasks of all of them are listed.',
+      `2 members match that name, so all of them are here. If it is not clear which is meant, ask the member. ${ASSIGNED_ONLY_NOTE}`,
     );
     expect(linesOf(result)[1]).toBe(
       'Unfinished tasks that fit what was asked: 3.',
@@ -339,7 +374,7 @@ describe('chapter_tasks', () => {
     const list = jest.fn(async () => [task({ assignee_id: 'user-gone' })]);
     const result = await tool(list).run(all, manager);
     expect(linesOf(result).at(-1)).toBe(
-      '"Book the hall": assigned to A former member, due Saturday, November 14, 2026. Not started. Assigned by Avery Lin.',
+      '"Book the hall": assigned to A former member, due Saturday, November 14, 2026. Not started. Given to them by Avery Lin.',
     );
     // Who assigned it is a member and links; the former member never does.
     expect(result.entities).toEqual([
@@ -354,12 +389,12 @@ describe('chapter_tasks', () => {
     ]);
     const lines = linesOf(await tool(list).run(all, manager));
     expect(lines).toContain(
-      '"Book the hall": assigned to Dana Reyes, due Saturday, November 14, 2026. Not started. Assigned by Avery Lin. About: "Ask the dean for the hall by Friday".',
+      '"Book the hall": assigned to Dana Reyes, due Saturday, November 14, 2026. Not started. Given to them by Avery Lin. About: "Ask the dean for the hall by Friday".',
     );
     // A task its owner gave themselves says nothing about who gave it.
-    expect(lines.filter((line) => line.includes('Assigned by'))).toHaveLength(
-      1,
-    );
+    expect(
+      lines.filter((line) => line.includes('Given to them by')),
+    ).toHaveLength(1);
   });
 
   it('keeps the counts whole when the list is cut', async () => {
@@ -380,7 +415,7 @@ describe('chapter_tasks', () => {
     expect(lines.at(-1)).toBe(
       '30 more tasks not listed here. The counts above include them. The Tasks page has all of them.',
     );
-    expect(result.note).toBe('Showing 60 of 90 tasks.');
+    expect(result.note).toBe(`${ASSIGNED_ONLY_NOTE} Showing 60 of 90 tasks.`);
     // A title with a line break is still one line, inside its quotation marks.
     expect(lines.filter((line) => line.startsWith('Past due'))).toHaveLength(1);
   });
@@ -411,7 +446,22 @@ describe('chapter_tasks', () => {
       }),
     ]);
     const result = await tool(list).run({ ...all, status: 'done' }, manager);
-    expect(linesOf(result).at(-1)).toMatch(/\. Assigned by Avery Lin\.$/);
+    expect(linesOf(result).at(-1)).toMatch(/\. Given to them by Avery Lin\.$/);
+  });
+
+  it('finds an assignee by nickname, and says so without writing it', async () => {
+    members.findRosterByChapter.mockResolvedValueOnce([
+      ...roster.slice(0, 1),
+      { ...roster[1], nickname: 'Turbo' },
+    ] as never);
+    const list = jest.fn(async () => chapter);
+    const result = await tool(list).run(
+      { ...all, assignee: 'turbo', status: 'waiting_for_confirmation' },
+      manager,
+    );
+    expect(linesOf(result).at(-1)).toMatch(/assigned to Avery Lin/);
+    // Nothing about agreed work beside what only waits on a confirm.
+    expect(result.note).toBe('Matches a nickname, not the name: Avery Lin.');
   });
 
   it('says so when nothing fits', async () => {
@@ -420,8 +470,8 @@ describe('chapter_tasks', () => {
       chapterId: 'chapter-a',
       sources: [],
       entities: [],
-      note: 'No task fits that.',
-      leftOutMessages: 0,
+      note: `No task fits that. ${ASSIGNED_ONLY_NOTE}`,
+      leftOut: [],
     });
   });
 });
@@ -473,7 +523,7 @@ describe('task tools at the size of a real chapter', () => {
     const lines = linesOf(result);
     expect(result.sources[0].text.length).toBeLessThanOrEqual(12_000);
     expect(lines[1]).toBe('Unfinished tasks: 240.');
-    expect(result.note).toMatch(/^Showing \d+ of 240 tasks\.$/);
+    expect(result.note).toMatch(/ Showing \d+ of 240 tasks\.$/);
     expectNothingLeaked(result);
   });
 });
