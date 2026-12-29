@@ -76,7 +76,7 @@ export function SkeletonRow({
   size?: keyof typeof ROW_CLASSES;
 }) {
   const face = lead === "member" ? "large" : undefined;
-  const shape = lead === "thing" ? lead : undefined;
+  const shape = lead === "thing" || lead === "file" ? lead : undefined;
   return (
     <div
       role="listitem"

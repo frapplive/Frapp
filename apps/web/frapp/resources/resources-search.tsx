@@ -20,7 +20,7 @@ import { BackworkRows, type BackworkMenu } from "./backwork/backwork-menu";
 import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
 import { ResourceFileRow } from "./resource-rows";
-import { ResourcesFileBars } from "./resources-bars";
+import { ResourcesFoundBars } from "./resources-bars";
 import { Section } from "./section";
 import { MeetingStack } from "@repo/ui/web/day-ticket";
 
@@ -57,7 +57,7 @@ export function ResourcesSearch({
     now: useNowDate(),
   });
   const { files, meetings } = found;
-  if (found.empty === "waiting") return <ResourcesFileBars />;
+  if (found.empty === "waiting") return <ResourcesFoundBars />;
   if (found.empty) return <NothingFound query={query} onClear={onClear} />;
   const allLink = ({ count, showAll }: SearchedKind<unknown>) =>
     showAll ? (

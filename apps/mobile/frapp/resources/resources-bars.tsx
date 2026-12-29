@@ -33,10 +33,22 @@ export function ResourcesBars({ folder = false }: { folder?: boolean }) {
 }
 
 /** A list of files that is loading: `count` of them, up to a screenful. */
-export function ResourcesFileBars({ count = 5 }: { count?: number }) {
+export function ResourcesFileBars({ count }: { count: number }) {
   return (
     <Skeleton label={RESOURCES_WORDS.loading}>
       <Group>{fileBars(count)}</Group>
+    </Skeleton>
+  );
+}
+
+/** What a search finds while it loads: files, under their word. */
+export function ResourcesFoundBars() {
+  return (
+    <Skeleton label={RESOURCES_WORDS.loading}>
+      <View style={styles.section}>
+        <SkeletonHeading />
+        <Group>{fileBars(5)}</Group>
+      </View>
     </Skeleton>
   );
 }
@@ -46,7 +58,7 @@ export function fileBars(count: number) {
   return Array.from({ length: Math.min(count, FILE_BARS_MOST) }, (_, row) => (
     <SkeletonRow
       key={`bar-${row}`}
-      lead="thing"
+      lead="file"
       width={row % 2 ? "medium" : "long"}
     />
   ));
