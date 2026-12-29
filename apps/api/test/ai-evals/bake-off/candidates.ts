@@ -25,7 +25,7 @@ import { AI_MODEL_CATALOG } from '#domain/constants/ai-model-catalog';
  * still uses it, for the same reason.
  */
 const INCUMBENT = AI_MODEL_CATALOG['minutes.draft'];
-const SONNET = AI_MODEL_CATALOG['minutes.suggest-tasks'];
+const SONNET = AI_MODEL_CATALOG['act.plan'];
 
 export interface CandidatePrice {
   /** First day this price applies, `YYYY-MM-DD`. */
@@ -62,6 +62,21 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
     ],
     priceSource:
       "The model catalog's price (Anthropic's model table, read 2026-11-11)",
+    paid: true,
+  },
+  {
+    id: 'claude-opus-5-6',
+    provider: 'anthropic',
+    model: 'claude-opus-5-6',
+    prices: [
+      {
+        from: '2026-01-01',
+        inputUsdPerMillionTokens: 4,
+        outputUsdPerMillionTokens: 20,
+      },
+    ],
+    priceSource:
+      "Anthropic's model table, read 2026-12-27. Needs 30-day data retention",
     paid: true,
   },
   {

@@ -1,6 +1,7 @@
 import type { MeetingDraftOutput } from '@repo/validation';
 import { sourcesInPrompt } from '#domain/utils/minutes-draft';
 import type { ReviewedMinutes } from '#domain/utils/minutes-draft-review';
+import type { MinutesTasksOutput } from '#domain/utils/minutes-tasks';
 import type { ScriptedHandler } from './scripted-language-model';
 
 /**
@@ -11,8 +12,8 @@ import type { ScriptedHandler } from './scripted-language-model';
  * words they hold, quotes each line it uses, and names an owner only when a
  * roster name opens the line.
  *
- * It leaves the same gaps a careful model would (an action item with nobody
- * named, a vote with no count), so the review states are reachable too.
+ * It leaves the same gaps a careful model would: an action item with nobody
+ * named, a vote with no count.
  *
  * With several sources (#4935) it reads them in order, and two lines from
  * different sources about the same thing (most of their words shared) are
@@ -96,7 +97,6 @@ function draftFrom(
     new_business: '',
     discussion_log: '',
     tldr: '',
-    open_questions: [],
     conflicts: [],
   };
   const announcements: string[] = [];
@@ -128,11 +128,6 @@ function draftFrom(
           source: at.source,
         },
       });
-      if (!count) {
-        draft.open_questions.push(
-          `The notes don't give a vote count for "${short(text)}".`,
-        );
-      }
     } else if (ACTION.test(line) || EVENT_LINE.test(line)) {
       const owner = UNNAMED.test(line) ? null : ownerOpening(line, roster);
       items.push({
@@ -147,11 +142,6 @@ function draftFrom(
           source: at.source,
         },
       });
-      if (!owner) {
-        draft.open_questions.push(
-          `The notes don't settle who is doing "${short(text)}".`,
-        );
-      }
     } else if (ANNOUNCEMENT.test(line)) {
       announcements.push(text);
     } else {
@@ -327,39 +317,25 @@ function count(n: number, noun: string): string {
 }
 
 /** The review pass's candidate list opens with this line (`minutes-draft-review.ts`). */
-const REVIEW_MARK =
-  'Candidates (D = decision, A = action item), in meeting order:';
+export const REVIEW_MARK = 'Candidate decisions, in meeting order:';
 
 /**
  * The review pass, scripted: every candidate kept as the first pass wrote
- * it, with its vote and owner, and each section the parts' own lines joined.
- * Enough to walk the flow locally; it merges and drops nothing.
+ * it, with its vote, and each section the parts' own lines joined. Enough to
+ * walk the flow locally; it merges and drops nothing.
  */
 export function scriptedReview(prompt: string): ReviewedMinutes {
   const decisions: ReviewedMinutes['decisions'] = [];
-  const actionItems: ReviewedMinutes['action_items'] = [];
-  for (const match of prompt.matchAll(/^([DA]\d+) \(part \d+\) (.*)$/gm)) {
+  for (const match of prompt.matchAll(/^(D\d+) \(part \d+\) (.*)$/gm)) {
     const [, id, rest] = match;
-    const text = rest.replace(/\s*\[[^\]]*\]/g, '').trim();
-    if (id.startsWith('D')) {
-      const vote = /\[vote (\d+)-(\d+)-(\d+)\]/.exec(rest);
-      decisions.push({
-        from: [id],
-        text,
-        vote: vote
-          ? { for: +vote[1], against: +vote[2], abstain: +vote[3] }
-          : null,
-      });
-    } else {
-      const owner = /\[owner: ([^\]]+)\]/.exec(rest);
-      const due = /\[due (\d{4}-\d{2}-\d{2})\]/.exec(rest);
-      actionItems.push({
-        from: [id],
-        text,
-        owner: owner ? owner[1] : null,
-        due_date: due ? due[1] : null,
-      });
-    }
+    const vote = /\[vote (\d+)-(\d+)-(\d+)\]/.exec(rest);
+    decisions.push({
+      from: [id],
+      text: rest.replace(/\s*\[[^\]]*\]/g, '').trim(),
+      vote: vote
+        ? { for: +vote[1], against: +vote[2], abstain: +vote[3] }
+        : null,
+    });
   }
   const accounts = prompt.slice(prompt.indexOf('What each part covered:'));
   const section = (key: string) =>
@@ -376,7 +352,6 @@ export function scriptedReview(prompt: string): ReviewedMinutes {
       .join('\n');
   return {
     decisions,
-    action_items: actionItems,
     summary: section('summary').replace(/\n/g, ' '),
     announcements: section('announcements'),
     officer_reports: section('officer_reports'),
@@ -384,9 +359,37 @@ export function scriptedReview(prompt: string): ReviewedMinutes {
     new_business: section('new_business'),
     discussion_log: section('discussion_log'),
     tldr: section('tldr'),
-    open_questions: section('open_questions').split('\n').filter(Boolean),
   };
 }
+
+/** The tasks step's candidate list opens with this line (`minutes-tasks.ts`). */
+const TASKS_MARK = 'Candidates, in meeting order:';
+
+/**
+ * The scripted reply for `minutes.tasks`: every candidate a task of its own,
+ * as the first pass wrote it, so the flow can be walked locally with no key.
+ * It groups and leaves out nothing.
+ */
+export const scriptedMinutesTasks: ScriptedHandler = (request) => {
+  const prompt = request.messages.at(-1)?.content ?? '';
+  const candidates = prompt.slice(prompt.lastIndexOf(TASKS_MARK));
+  const tasks: MinutesTasksOutput = {
+    speakers: [],
+    left_out: [],
+    tasks: [
+      ...candidates.matchAll(/^(A\d+) (.*)(?:\n {3}context: (.*))?$/gm),
+    ].map(([, id, line, context]) => ({
+      from: [id],
+      text: line.replace(/\s*\[(?:owner:|due) [^\]]*\]/g, '').trim(),
+      details: context ?? '',
+      owner: /\[owner: ([^\]]+)\]/.exec(line)?.[1] ?? null,
+      owner_words: null,
+      due_date: /\[due (\d{4}-\d{2}-\d{2})\]/.exec(line)?.[1] ?? null,
+      due_words: null,
+    })),
+  };
+  return { text: JSON.stringify(tasks), object: tasks };
+};
 
 /**
  * The scripted reply for `minutes.notes` (#5410): each source's own lines as

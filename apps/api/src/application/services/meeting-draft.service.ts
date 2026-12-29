@@ -45,11 +45,14 @@ import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
 import {
   buildMinutesDraftPrompt,
   verifyMinutesDraft,
+  type DraftedMinutes,
   type MinutesDraftRequest,
-  type MinutesRosterMember,
   readableSources,
-  type MinutesSource,
 } from '#domain/utils/minutes-draft';
+import type {
+  MinutesRosterMember,
+  MinutesSource,
+} from '#domain/utils/minutes-sources';
 import { mergeParts, partRequests } from '#domain/utils/minutes-draft-parts';
 import { mergeFollowUps } from '#domain/utils/minutes-context';
 import {
@@ -57,6 +60,15 @@ import {
   buildMinutesNotesPrompt,
   notesOutline,
 } from '#domain/utils/minutes-notes';
+import {
+  MinutesTasksOutputSchema,
+  NO_MINUTES_TASKS,
+  buildMinutesTasksPrompt,
+  checkMinutesTasks,
+  usableCandidates,
+  type MinutesTaskCounts,
+  type MinutesTasksOutput,
+} from '#domain/utils/minutes-tasks';
 import { draftUnder } from '#domain/utils/minutes-draft-merge';
 import {
   ReviewedMinutesSchema,
@@ -97,6 +109,7 @@ import {
 /** The catalog task, and the AI run kind, for a draft from notes. */
 const MINUTES_DRAFT_TASK = 'minutes.draft';
 const MINUTES_NOTES_TASK = 'minutes.notes';
+const MINUTES_TASKS_TASK = 'minutes.tasks';
 /** The section the notes pass writes (`minutes-notes.ts`). */
 const NOTES_SECTION: MeetingSectionKey = 'discussion_log';
 
@@ -810,7 +823,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       );
     }
 
-    const verified = verifyMinutesDraft(result.value, request);
+    const verified = verifyMinutesDraft(result.value.minutes, request);
     // The officer asked again, stopped or cleared their notes while this was
     // written: nothing of it goes anywhere. Read again here, as late as it
     // can be, because the row stays `drafting` until the minutes are settled
@@ -829,6 +842,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       decision_count: verified.content.decisions?.length ?? 0,
       action_item_count: verified.content.action_items?.length ?? 0,
       left_out_count: verified.review.left_out,
+      ...result.value.taskCounts,
     };
     try {
       await this.land(chapterId, meetingId, userId, verified.content);
@@ -982,18 +996,22 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
 
   /**
    * The model's draft: a first pass over the notes, or for a long meeting one
-   * per part (`minutes-draft-parts.ts`), then the editor's read over every
-   * candidate (`minutes-draft-review.ts`). Every draft gets the editor's
-   * read, because a procedural motion reads as a decision in an hour's notes
-   * as much as in four. A part that can't be drafted ends the whole draft the
-   * way a one-pass failure would, because a draft missing an hour of the
-   * meeting reads as complete when it isn't.
+   * per part (`minutes-draft-parts.ts`); then the tasks step, which reads the
+   * whole meeting to settle which follow-ups are tasks (`minutes-tasks.ts`);
+   * then the editor's read over every candidate decision
+   * (`minutes-draft-review.ts`). Every draft gets both, because a procedural
+   * motion reads as a decision, and a job done in the room as a task, in an
+   * hour's notes as much as in four. A part that can't be drafted ends the
+   * whole draft the way a one-pass failure would, because a draft missing an
+   * hour of the meeting reads as complete when it isn't.
    */
   private async drafted(
     request: MinutesDraftRequest,
     signal: AbortSignal | undefined,
     context: { chapterId: string; actingUserId: string; runId: string },
-  ): Promise<AiObjectResult<MeetingDraftOutput>> {
+  ): Promise<
+    AiObjectResult<{ minutes: DraftedMinutes; taskCounts: MinutesTaskCounts }>
+  > {
     const draftOf = (part: MinutesDraftRequest) =>
       this.gateway.generateObject(
         MINUTES_DRAFT_TASK,
@@ -1035,7 +1053,18 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         usages.push(result.usage);
       }
 
-      // Pass 2: the editor's read over the whole meeting
+      // Pass 2: the tasks, settled before the editor writes a TL;DR and
+      // announcements that must agree with them.
+      const tasked = await this.taskAnswer(request, outputs, signal, context);
+      if (tasked?.status === 'ok') usages.push(tasked.usage);
+      // Any other answer leaves every item as the first pass wrote it.
+      const { counts: taskCounts, ...tasks } = checkMinutesTasks(
+        tasked?.status === 'ok' ? tasked.value : NO_MINUTES_TASKS,
+        outputs,
+        request,
+      );
+
+      // Pass 3: the editor's read over the whole meeting
       // (`minutes-draft-review.ts`), while the notes pass is still writing.
       // It reads each part's notes as its account of the meeting but is not
       // asked to write them again: the notes pass replaced its copy on every
@@ -1047,7 +1076,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         .generateObject(
           MINUTES_DRAFT_TASK,
           {
-            ...buildReviewPrompt(withoutNotes(request), outputs),
+            ...buildReviewPrompt(withoutNotes(request), outputs, tasks),
             schema: ReviewedMinutesSchema,
             signal,
           },
@@ -1072,7 +1101,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
        * already written and paid for, so a draft is never lost to it.
        */
       const outline = notes ? notesOutline(notes) : '';
-      const withNotes = (draft: MeetingDraftOutput): MeetingDraftOutput => ({
+      const withNotes = (draft: DraftedMinutes): DraftedMinutes => ({
         ...draft,
         summary: notes?.summary.trim() || draft.summary,
         discussion_log: outline || merged.discussion_log,
@@ -1085,10 +1114,13 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         usages.push(reviewed.usage);
         return {
           status: 'ok',
-          value: withNotes({
-            ...applyReview(outputs, reviewed.value),
-            follow_ups: followUps,
-          }),
+          value: {
+            minutes: withNotes({
+              ...applyReview(outputs, reviewed.value, tasks.items),
+              follow_ups: followUps,
+            }),
+            taskCounts,
+          },
           usage: usageOf(usages),
         };
       }
@@ -1098,11 +1130,15 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       // leaves its draft, with procedure taken out, rather than nothing.
       return {
         status: 'ok',
-        value: withNotes({
-          ...merged,
-          decisions: dropProcedure(merged.decisions),
-          follow_ups: followUps,
-        }),
+        value: {
+          minutes: withNotes({
+            ...merged,
+            decisions: dropProcedure(merged.decisions),
+            action_items: tasks.items,
+            follow_ups: followUps,
+          }),
+          taskCounts,
+        },
         usage: usageOf(usages),
       };
     } finally {
@@ -1111,6 +1147,38 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       notesStop.abort();
       signal?.removeEventListener('abort', stopNotes);
     }
+  }
+
+  /**
+   * The tasks step's answer, or null when there is nothing to settle or the
+   * call failed. A cancelled run stays cancelled.
+   */
+  private async taskAnswer(
+    request: MinutesDraftRequest,
+    outputs: readonly MeetingDraftOutput[],
+    signal: AbortSignal | undefined,
+    context: { chapterId: string; actingUserId: string; runId: string },
+  ): Promise<AiObjectResult<MinutesTasksOutput> | null> {
+    if (
+      !request.sections.includes('action_items') ||
+      usableCandidates(outputs).length === 0
+    ) {
+      return null;
+    }
+    return this.gateway
+      .generateObject(
+        MINUTES_TASKS_TASK,
+        {
+          ...buildMinutesTasksPrompt(request, outputs),
+          schema: MinutesTasksOutputSchema,
+          signal,
+        },
+        context,
+      )
+      .catch((error: unknown) => {
+        if (signal?.aborted) throw error;
+        return null;
+      });
   }
 
   /** The chapter's switch and the member's answer, for this task. */
