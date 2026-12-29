@@ -18,10 +18,7 @@ import type { SharedConversation } from "./shared-conversations-cache";
 type SharedPeople = NonNullable<ReturnType<typeof useSharedPeople>["data"]>;
 
 /** Someone in a conversation between chapters, as its members list draws them. */
-export type SharedMemberRow = Pick<
-  SharedPerson,
-  "user_id" | "name" | "avatar_url"
-> & {
+type SharedMemberRow = Pick<SharedPerson, "user_id" | "name" | "avatar_url"> & {
   chapter: SharedPeople["chapters"][number] | null;
   /** Under their name. */
   line: string | null;

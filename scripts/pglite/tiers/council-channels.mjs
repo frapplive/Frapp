@@ -33,17 +33,23 @@ const one = async (sql, params) => (await q(sql, params))[0];
 
 /** COUNCIL_JOBS as its source has it: "Exec board", then the ten in the list. */
 function councilJobs() {
-  const source = (file) =>
-    readFileSync(
-      new URL(`../../../packages/validation/src/${file}`, import.meta.url),
-      "utf8",
-    );
-  const exec = /COUNCIL_EXEC_BOARD = "([^"]+)"/.exec(
-    source("council-officers.ts"),
-  )[1];
-  const rest = /COUNCIL_EVENT_ROLE_STARTS = \[([^\]]+)\]/.exec(
-    source("council-events.ts"),
-  )[1];
+  // Each path is written whole: the CI filter's own test reads them here.
+  const officers = readFileSync(
+    new URL(
+      "../../../packages/validation/src/council-officers.ts",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const events = readFileSync(
+    new URL(
+      "../../../packages/validation/src/council-events.ts",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const exec = /COUNCIL_EXEC_BOARD = "([^"]+)"/.exec(officers)[1];
+  const rest = /COUNCIL_EVENT_ROLE_STARTS = \[([^\]]+)\]/.exec(events)[1];
   return [exec, ...[...rest.matchAll(/"([^"]+)"/g)].map((m) => m[1])];
 }
 

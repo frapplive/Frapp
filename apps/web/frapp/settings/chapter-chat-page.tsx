@@ -231,7 +231,7 @@ function ReportsRow({ onOpen }: { onOpen: () => void }) {
  * conversation and never who reported it; Remove takes the report, asks
  * first, and is offered only on an open report whose message is still there.
  */
-export function ReportQueue({ channelId }: { channelId?: string } = {}) {
+function ReportQueue({ channelId }: { channelId?: string } = {}) {
   const { status, setStatus, tab, statusOptions, actions } = useReportQueue({
     timeline: reportedMessageTimeline,
     tell: tellAs("chapter-chat-page: line"),
