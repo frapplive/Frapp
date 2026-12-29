@@ -7,8 +7,7 @@ import {
 } from '../../application/services/connected-app/app-answer';
 import type { AppTool } from '../../application/services/connected-app/app-tool';
 import { DomainError } from '#domain/errors/domain-error';
-import { logThrowable } from '../../infrastructure/observability/log-throwable';
-import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { oneLine } from '../../application/services/ask/ask-lines';
 import { CARD_VIEW_HTML, CARD_VIEW_MIME, CARD_VIEW_URI } from './card-view';
 
@@ -90,12 +89,12 @@ export function buildMcpServer(
           if (error instanceof DomainError && error.status < 500) {
             return failed(error.message);
           }
-          logThrowable(logger, 'error', `${tool.name} failed`, error);
-          reportSwallowed(logger, `the ${tool.name} question`, () => ({
-            error,
+          reportCaughtFailure(logger, {
+            site: `connected-app-tool:${tool.name}`,
             level: 'error',
-            tags: { feature: 'connected-app', tool: tool.name },
-          }));
+            message: `${tool.name} failed`,
+            error,
+          });
           return failed(COULD_NOT);
         }
       },

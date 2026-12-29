@@ -209,6 +209,17 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 ## AI question events
 - An AI event never carries a question, an answer, a source's name, or a tool's arguments or result. This holds for every new one.
 
+## Connected AI app events
+
+Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None carries a question, an answer or a tool's arguments. `client` is `claude`, `chatgpt`, or `unknown` for an app Frapp doesn't connect.
+
+| Event                    | Recorded when                                                                                                                                   | Properties                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `ai-app-connect-opened`  | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                                       | `client`, `status`                   |
+| `ai-app-connected`       | A member connects an app to a chapter                                                                                                           | `client`                             |
+| `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                            | `client`                             |
+| `ai-app-tool-called`     | A connected app asks something. `ok` is false when it failed on Frapp's side                                                                   | `client`, `tool`, `ok`, `latency_ms` |
+
 ## Away summary telemetry
 
 - "While you were away" never tells the member why it shows last messages instead of a summary ([`ai.md` § Catch me up](ai.md#catch-me-up)), so `away-summary-settled` is the only place the reason shows. Watch `failed` and `not_found` against `summarized`.
@@ -388,17 +399,6 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `plan-kept`                   | An officer takes a cancel back before the plan ends (`billing`)                                                                                                                                                     | —                                               |
 | `plan-offer-taken`            | An officer takes half off a month or the summer off (`billing`). `while_canceling` is whether the cancel screen offered it; `reason` as above                                                                       | `offer`, `while_canceling`, `reason`            |
 | `summer-off-ended`            | An officer gives a summer off up (`billing`). `paid` is whether it had begun and a month was charged                                                                                                                | `paid`                                          |
-
-**Connected AI apps**
-
-Sent by the API's connected-app services, with no `feature`. None carries a question, an answer or a tool's arguments. `client` is `claude`, `chatgpt`, or `unknown` for an app Frapp doesn't connect.
-
-| Event                    | Recorded when                                                                                                                                   | Properties                           |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `ai-app-connect-opened`  | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                                       | `client`, `status`                   |
-| `ai-app-connected`       | A member connects an app to a chapter                                                                                                           | `client`                             |
-| `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                            | `client`                             |
-| `ai-app-tool-called`     | A connected app asks something. `ok` is false when it failed on Frapp's side                                                                   | `client`, `tool`, `ok`, `latency_ms` |
 
 ### Modules with no event
 

@@ -667,6 +667,11 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     status: 'no-foreign-content',
     why: "`to supabase_auth_admin` only, as `auth_admin_can_read_users`: the token hook reads each membership's tenant kind (#5933).",
   },
+  'public.ai_connections auth_admin_can_read_ai_connections': {
+    creates: 1,
+    status: 'no-foreign-content',
+    why: "`to supabase_auth_admin` only, as `auth_admin_can_read_users`: the token hook finds the connection an app's token is for (#8039).",
+  },
   // The Resources read trial's role (#7606).
   ...Object.fromEntries(
     [

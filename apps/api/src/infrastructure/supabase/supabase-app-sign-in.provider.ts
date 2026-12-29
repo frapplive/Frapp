@@ -10,6 +10,7 @@ import type {
   IAppSignInProvider,
 } from '#domain/adapters/app-sign-in.interface';
 import { ServerError, UnavailableError } from '#domain/errors/domain-error';
+import { toReportableError } from '../observability/reportable-error';
 
 const TIMEOUT_MS = 8_000;
 const AUTH_DOWN = "Frapp couldn't reach sign-in just now. Try again.";
@@ -100,7 +101,9 @@ export class SupabaseAppSignInProvider implements IAppSignInProvider {
       });
       text = await response.text();
     } catch (cause) {
-      throw new UnavailableError(AUTH_DOWN, { cause });
+      throw new UnavailableError(AUTH_DOWN, {
+        cause: toReportableError(cause),
+      });
     }
     if (response.ok) return text ? (JSON.parse(text) as T) : null;
     if ([400, 404, 410].includes(response.status)) return null;
