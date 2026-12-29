@@ -77,15 +77,16 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 - Blocked members sit in the chapter group, not the account group the decision named, because `GET /v1/chat/blocks` is the active chapter's list.
 
 ### Billing
-- Omit, never placeholder. Price, seats, renewal date, card and next charge have no source (`IBillingProvider` reads no subscription back from Stripe), so none renders; a "Next charge" row with no value claims there is one.
-- The plan's heading is derived from `subscription_status`, never written, and an unresolved status asserts no plan.
-- There is one tier, so nothing offers an upgrade. The panel's action is the recovery for the chapter's status.
-- The plan table lists modules a member can reach, not every paid module, because the catalog lists paid modules with no route at all.
-- The plan panel reads `subscription_status` from the chapter payload, the same query the subscription gate uses, never a second source, and renders no action while it is unresolved, so a slow or failed fetch never asserts a lock.
-- Checkout is offered at `incomplete` and `canceled`; only `past_due` goes to the Customer Portal, because only it still holds a live subscription a second checkout would duplicate.
-- Stripe is blocking and nothing is optimistic. The status chip reports the chapter record and nothing else.
-- The webhook, not the redirect, activates the chapter, so a `success` return polls on a bounded schedule and invalidates both the chapter and billing caches so the page cannot half-update. A stale `?checkout=success` never hides the recovery control from a chapter that has since lapsed.
-- The phone has no billing page: subscriptions are not offered, linked or mentioned in the app.
+What a chapter or council pays, and when checkout or the Customer Portal applies: [`billing.md`](../../behavior/billing.md).
+Who sees the page, and what the phone shows: [`settings/README.md` § Plan and billing](../../behavior/settings/README.md#plan-and-billing-tabbilling).
+- Omit, never placeholder. A charge whose date isn't known isn't drawn, because a "Next charge" row with no value claims there is one.
+- The plan's heading is derived (`planLines`), never written, and an unresolved status asserts no plan.
+- Which plan it is follows from what the chapter or council is (`billingPlanOf`), so nothing offers an upgrade.
+- The plan's action needs the `subscription_status` on the chapter payload, the same query the subscription gate uses, and none renders while it is unresolved, so a slow or failed fetch never asserts a lock.
+- A chapter's plan table lists modules a member can reach, not every paid module, because the catalog lists paid modules with no route at all.
+- Nothing is optimistic but the pick of monthly or yearly, which goes back if it can't be saved.
+- The webhook, not the redirect, activates the chapter, so a `success` return polls on a bounded schedule and invalidates both the chapter and billing caches so the page cannot half-update.
+- A stale `?checkout=success` never hides the action of an active or past-due chapter. One that is `canceled` or `incomplete` gets its action back with "I haven't paid yet", once the poll runs out.
 
 ### Settings
 - In a window too narrow for the list and a page side by side, Settings shows one of them: the list at its own address, a page at the page's, with an arrow back to the list. A link straight to a page opens that page.

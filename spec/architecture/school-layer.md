@@ -276,7 +276,7 @@ _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The
 
 **Modules don't keep a council away from chapter features. Route kinds do.**
 - `enabled_modules` is deep-merged on every config patch, and `isModuleEnabled` reads a missing key as on (`packages/validation/src/index.ts`).
-- So a module map can't lock anything. What keeps points, dues, study hours, backwork, tasks and rush away from a council is the default: those routes serve the `chapter` kind only.
+- So a module map can't lock anything. What keeps points, study hours, backwork, tasks and rush away from a council is the default: those routes serve the `chapter` kind only.
 - The council profile's module map just decides what the council's nav shows. Polls serve the council kind too.
 - The new `council-recruitment` module key gets an explicit `false` in every chapter archetype. Its routes serve `council` only, so a chapter can't reach them whatever its map says.
 
@@ -971,7 +971,7 @@ Plainly, for Paul.
 - **An eligibility officer can browse GPAs.** The log is a deterrent, not a wall. Narrowing that needs per-read reasons, or a view limited to the current import's mismatches, and both are product costs.
 - **Security-definer functions are the new attack surface.** Each takes the actor and tenant as arguments and must recheck them itself. A function that trusts its caller turns any API bug into a GPA read.
 - **The list of `.edu` domains** was matched to two open lists and read through by hand. A wrong pairing lets the wrong students verify, until the list is fixed.
-- **Councils are a new tenant kind that every all-tenants sweep sees** (§ 1). A forgotten kind filter sends a council dues reminders, or counts it as a paying chapter.
+- **Councils are a new tenant kind that every all-tenants sweep sees** (§ 1). A forgotten kind filter sends a council what is meant for chapters, or counts it as one.
 - **A wrong merge** would show one student's verdict under another's name. `merge_pnms` refuses any merge that touches a verdict, record or release.
 
 **Product:**

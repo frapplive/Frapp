@@ -364,7 +364,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = Object.freeze([
   },
   {
     key: "chapter-settings", label: "Chapter settings", icon: "settings", tier: "free", alwaysOn: true,
-    description: "Archetype, branding, theme, modules, roles, workflows, dues.",
+    description: "Archetype, branding, theme, modules, roles, workflows.",
     subFeatures: Object.freeze([]),
   },
 
