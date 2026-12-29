@@ -389,7 +389,13 @@ describe('AiConnectionService', () => {
       gone.connections.findById.mockResolvedValue(null as never);
       const left = setUp();
       left.members.findByUserAndChapter.mockResolvedValue(null);
-      for (const { service } of [gone, left]) {
+      // An app Frapp doesn't offer reads nothing, whatever row it has.
+      const unoffered = setUp();
+      unoffered.connections.findById.mockResolvedValue({
+        ...connection,
+        app: 'chatgpt',
+      });
+      for (const { service } of [gone, left, unoffered]) {
         expect(await service.live('connection-1')).toBeNull();
       }
     });

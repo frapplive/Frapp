@@ -9,7 +9,7 @@ import { asRoute } from "@/lib/href";
 import { switchToPushChapter } from "@/lib/notifications/push-chapter-switch";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { Screen } from "../ui/screen";
-import { HOME_PATH } from "./places";
+import { HOME_PATH, isTabPath } from "./places";
 
 /**
  * On the way to a link's screen in one of the member's chapters (#9371): it
@@ -39,7 +39,9 @@ export function InSpaceScreen({
     if (gone.current) return;
     if (there || answer === "stays") {
       gone.current = true;
-      if (answer === "switched") {
+      // A tab is gone down to, never opened over the tabs.
+      if (isTabPath(to)) router.dismissTo(asRoute(to));
+      else if (answer === "switched") {
         // What is under this was the chapter just left's.
         router.dismissTo(asRoute(HOME_PATH));
         router.push(asRoute(to));

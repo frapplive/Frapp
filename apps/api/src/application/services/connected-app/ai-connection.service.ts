@@ -234,13 +234,13 @@ export class AiConnectionService {
 
   /**
    * The connection an app's token names, or null once it has ended: the row is
-   * gone (disconnected, left the chapter, account deleted). Asked on every
-   * question. Whether the chapter still allows one is `ConnectedAppService`'s,
+   * gone (disconnected, left the chapter, account deleted), or Frapp doesn't
+   * offer that app any more. Asked on every question. Whether the chapter still allows one is `ConnectedAppService`'s,
    * since turning that back on brings the connection back.
    */
   async live(connectionId: string): Promise<LiveConnection | null> {
     const connection = await this.connections.findById(connectionId);
-    if (!connection) return null;
+    if (!connection || !AI_APPS[connection.app].offered) return null;
     const [chapter, member] = await Promise.all([
       this.chapters.findById(connection.chapter_id),
       this.members.findByUserAndChapter(

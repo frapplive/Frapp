@@ -5,7 +5,8 @@ import { db, miss } from "../harness.mjs";
 // ─── The exec board may connect AI apps (20261229164836, #9371) ─────────────
 //
 // `ai:connect` reaches a chapter's top tier and nobody else, a role that has it
-// switched off by hand keeps it off, and a council's tiers are left alone. Run
+// switched off by hand keeps it off, and a council's tiers are left alone. The
+// top tier here is at 2, as it is once a chapter deletes the one above. Run
 // again over chapters made here, because the migration first ran on none.
 console.log(
   "\n=== Functional: ai:connect for the exec board (20261229164836) ===",
@@ -22,8 +23,8 @@ try {
       values ('${COUNCIL}', 'Council', 'U', 'council', 'ifc', 'open_bidding',
               '${id("21")}', 'council');
     insert into role_tiers (id, chapter_id, position, name, permissions) values
-      ('${id("01")}', '${CH}', 1, 'Cabinet', '{members:view}'),
-      ('${id("02")}', '${CH}', 2, 'Members', '{members:view}'),
+      ('${id("01")}', '${CH}', 2, 'Cabinet', '{members:view}'),
+      ('${id("02")}', '${CH}', 3, 'Members', '{members:view}'),
       ('${id("03")}', '${COUNCIL}', 1, 'Officers', '{members:view}');
     insert into roles (id, chapter_id, name, tier_id, permission_overrides, permissions) values
       ('${id("11")}', '${CH}', 'Chair', '${id("01")}', '{}', '{}'),

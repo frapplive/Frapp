@@ -272,7 +272,8 @@ function ClaudeRow({
   const open = useShellNav();
   const lead = <BrandMark name="claude" />;
   if (connected === undefined) {
-    return apps.isError ? (
+    // Offline, the first read waits rather than fails.
+    return apps.isError || apps.isPaused ? (
       <FailedRow
         lead={lead}
         title={CLAUDE_WORDS.name}

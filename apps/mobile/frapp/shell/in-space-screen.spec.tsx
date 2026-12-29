@@ -31,9 +31,9 @@ describe("a link for one chapter, on the phone", () => {
     state.activeId = "c1";
   });
   afterEach(() => act(() => tree?.unmount()));
-  const open = (spaceId: string | null) =>
+  const open = (spaceId: string | null, to = "/task?id=t1") =>
     act(async () => {
-      const screen = <InSpaceScreen spaceId={spaceId} to="/task?id=t1" />;
+      const screen = <InSpaceScreen spaceId={spaceId} to={to} />;
       if (tree) tree.update(screen);
       else tree = create(screen);
     });
@@ -47,6 +47,13 @@ describe("a link for one chapter, on the phone", () => {
       expect(state.router.replace).toHaveBeenCalledWith("/task?id=t1");
     },
   );
+
+  it("goes down to a tab, never a second set of tabs", async () => {
+    tree = undefined;
+    await open("c1", "/calendar");
+    expect(state.router.dismissTo).toHaveBeenCalledWith("/calendar");
+    expect(state.router.replace).not.toHaveBeenCalled();
+  });
 
   it("switches, then opens over Home once the chapter is the open one", async () => {
     tree = undefined;

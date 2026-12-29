@@ -22,7 +22,6 @@ import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Group } from "@repo/ui/web/group";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -31,6 +30,7 @@ import { StringLights } from "@repo/ui/web/string-lights";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { ViewHead } from "./roles-parts";
 
 const newTab = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -47,14 +47,9 @@ export function ClaudePage({ onBack }: { onBack: () => void }) {
       className="fr:flex fr:max-w-ask-column fr:flex-col fr:gap-1"
       {...settingMark("claude")}
     >
-      <div className="fr:mb-2">
-        <LinkButton
-          label={settingsPageById("linked-apps").title}
-          symbol="back"
-          onClick={onBack}
-        />
-      </div>
-      <SectionHeader
+      <ViewHead
+        backTo={settingsPageById("linked-apps").title}
+        onBack={onBack}
         title={CLAUDE_WORDS.name}
         action={connected ? <ClaudeMenu /> : undefined}
       />

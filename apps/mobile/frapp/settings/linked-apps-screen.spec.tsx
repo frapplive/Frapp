@@ -91,9 +91,11 @@ const claude = vi.hoisted(() => ({
       isLoading: false,
       isFetching: false,
       isError: false,
+      isPaused: false,
       error: null as unknown,
       refetch: vi.fn(),
     },
+    known: true,
   },
   disconnect: vi.fn(),
   open: vi.fn(),
@@ -105,7 +107,7 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@repo/hooks/ai-connections", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useClaudeLink: () => claude.link,
+  useClaudeLink: () => ({ ...claude.link, read: claude.link.apps }),
   useClaudeQuestions: () => ["What's on my plate this week?"],
   useDisconnectAiApp: () => ({ isPending: false, mutate: claude.disconnect }),
 }));
@@ -184,6 +186,8 @@ describe("the phone's Linked apps", () => {
     claude.link.allowed = false;
     claude.link.connected = undefined;
     claude.link.apps.isError = false;
+    claude.link.apps.isPaused = false;
+    claude.link.known = true;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -360,17 +364,33 @@ describe("the phone's Linked apps", () => {
   });
 
   describe("Claude's own screen", () => {
-    const drawClaude = async (connected: boolean) => {
-      claude.link.allowed = true;
-      claude.link.connected = connected;
-      claude.link.addUrl = "https://claude.ai/customize/connectors?x=1";
-      await act(async () => {
+    it.each([
+      ["roles that can't connect one", { known: true }, "Your role can't"],
+      ["roles not read yet", { known: false }, null],
+      ["no network yet", { allowed: true, paused: true }, "You're offline."],
+    ])("with %s", async (_, at: Record<string, boolean>, line) => {
+      claude.link.allowed = at.allowed ?? false;
+      claude.link.known = at.known ?? true;
+      claude.link.apps.isPaused = at.paused ?? false;
+      await drawScreen();
+      const said = JSON.stringify(tree!.toJSON());
+      if (line) expect(said).toContain(line);
+      else expect(said).not.toMatch(/Your role can't|You're offline/);
+    });
+
+    const drawScreen = () =>
+      act(async () => {
         tree = create(
           <FrappUi>
             <ClaudeScreen />
           </FrappUi>,
         );
       });
+    const drawClaude = async (connected: boolean) => {
+      claude.link.allowed = true;
+      claude.link.connected = connected;
+      claude.link.addUrl = "https://claude.ai/customize/connectors?x=1";
+      await drawScreen();
     };
 
     it("shows what it could answer, and Connect goes to Claude", async () => {

@@ -56,22 +56,26 @@ function useConnectedAiApps() {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const serves = useServesChapterFeatures();
-  const allowed =
-    serves && can("ai:connect", useMyPermissions().data?.permissions ?? []);
+  const mine = useMyPermissions();
+  const allowed = serves && can("ai:connect", mine.data?.permissions ?? []);
   const apps = useQuery({
     ...connectedAiAppsQuery(client, chapterId ?? ""),
     enabled: allowed && !!chapterId,
     refetchOnWindowFocus: "always",
   });
-  return { allowed, apps };
+  return { allowed, known: mine.data !== undefined, mine, apps };
 }
 
 /** The member's Claude and the open chapter: its row, and its own page. */
 export function useClaudeLink() {
-  const { allowed, apps } = useConnectedAiApps();
+  const { allowed, known, mine, apps } = useConnectedAiApps();
   const connected = apps.data?.apps.some(({ app }) => app === "claude");
   return {
     allowed,
+    /** Their roles are read, so a false `allowed` is an answer. */
+    known,
+    /** What the page is waiting for: their roles, then their apps. */
+    read: known ? apps : mine,
     apps,
     /** `undefined` until it is known. */
     connected,

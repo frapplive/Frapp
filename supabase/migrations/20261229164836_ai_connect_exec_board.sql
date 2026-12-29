@@ -4,7 +4,7 @@
 -- on for a chapter's top tier and off for everyone else, until the chapter
 -- changes it. A new chapter gets it from the API's seed
 -- (`STARTING_ROLE_TIERS`). This gives each existing chapter's top tier
--- (position 1, whatever it is called) the same, and the tier trigger rewrites
+-- (the lowest position it has, whatever it is called) the same, and the tier trigger rewrites
 -- `roles.permissions` for every role in it. A role with the key switched off by
 -- hand keeps it off. Councils don't connect apps, so theirs are left alone.
 --
@@ -19,5 +19,9 @@ update public.role_tiers t
   from public.chapters c
  where c.id = t.chapter_id
    and c.kind = 'chapter'
-   and t.position = 1
+   and t.position = (
+         select min(top.position)
+           from public.role_tiers top
+          where top.chapter_id = t.chapter_id
+       )
    and not ('ai:connect' = any (t.permissions));

@@ -16,7 +16,11 @@ import {
 } from "@repo/hooks/ai-connections";
 import { failureLine } from "@repo/hooks/error-copy";
 import { color, size, space, text } from "@repo/theme/phone";
-import { claudeChatUrl, CONTROL_WORDS } from "@repo/validation";
+import {
+  claudeChatUrl,
+  CONTROL_WORDS,
+  FRAPP_ERROR_WORDS,
+} from "@repo/validation";
 import { Bubble } from "@repo/ui/phone/bubble";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
@@ -50,7 +54,7 @@ function openClaude(url: string): void {
  * and the lights come on when the member is back from it.
  */
 export function ClaudeScreen() {
-  const { allowed, apps, connected, addUrl } = useClaudeLink();
+  const { allowed, known, read, connected, addUrl } = useClaudeLink();
   const [asking, setAsking] = useState(false);
   const disconnect = useDisconnectAiApp();
   const connects = allowed && connected === false;
@@ -98,14 +102,19 @@ export function ClaudeScreen() {
           </View>
           {connected ? <AskClaude /> : <Sample />}
         </View>
-      ) : apps.isError ? (
+      ) : known && !allowed ? (
+        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
+      ) : read.isError ? (
         <ErrorCard
           title={CLAUDE_WORDS.loadFailed}
-          error={apps.error}
-          retrying={apps.isFetching}
-          onRetry={() => void apps.refetch()}
+          error={read.error}
+          retrying={read.isFetching}
+          onRetry={() => void read.refetch()}
         />
-      ) : apps.isLoading ? (
+      ) : read.isPaused ? (
+        // The first read waits for the network: a retry can't help.
+        <EmptyLine line={FRAPP_ERROR_WORDS.offlineLine} />
+      ) : (
         <Skeleton label={CLAUDE_WORDS.name}>
           <Group>
             <SkeletonRow lead="none" size="compact" />
@@ -113,8 +122,6 @@ export function ClaudeScreen() {
             <SkeletonRow lead="none" size="compact" />
           </Group>
         </Skeleton>
-      ) : (
-        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       )}
       <Dialog
         track="claude-screen: disconnect"
@@ -220,7 +227,7 @@ const styles = StyleSheet.create({
   question: { alignItems: "flex-end", marginHorizontal: size.screenInset },
   words: { color: color.text, flexShrink: 1 },
   muted: { color: color.textMuted },
-  day: { width: size.timeColumn },
+  day: { minWidth: size.timeColumn },
   chapter: {
     flexDirection: "row",
     alignItems: "center",
