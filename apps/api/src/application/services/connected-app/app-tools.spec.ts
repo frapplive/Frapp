@@ -1,3 +1,4 @@
+import { EMPTY_MEETING_CONTENT } from '@repo/validation';
 import { chapterFixture, memberFixture } from '#test/helpers/entity-fixtures';
 import { CONTACT_DETAILS, profile } from '#test/helpers/agent-tool.fixture';
 import { answerText, appAnswerSchema, capped } from './app-answer';
@@ -236,6 +237,88 @@ describe('event', () => {
     expect(answer.more).toBe(1);
   });
 
+  const chapter = (id: number, name: string, day: string) =>
+    event({
+      id: `e0000000-0000-4000-8000-0000000000a${id}`,
+      name,
+      start_time: `${day}T00:00:00.000Z`,
+      end_time: `${day}T01:00:00.000Z`,
+    });
+
+  it.each([
+    'chapter meeting',
+    'next chapter',
+    'Next chapter meeting',
+    'chapter',
+  ])(
+    'takes “%s” for the next one, not an older one called exactly that',
+    async (asked) => {
+      const answer = await run(
+        [
+          chapter(1, 'Chapter meeting', '2026-11-18'),
+          chapter(2, 'Chapter', '2026-12-14'),
+          chapter(3, 'Chapter', '2027-01-11'),
+          chapter(4, 'Chapter', '2027-01-18'),
+        ],
+        { event: asked, on: '' },
+      );
+      expect(answer.title).toBe('Chapter');
+      expect(answer.detail).toContain('January 10');
+      // The others are said, so a guess can be put right.
+      expect(answer.note).toContain('This is the nearest one');
+    },
+  );
+
+  it('gives the whole description', async () => {
+    const description = `Wear a tie. ${'Doors open at the side. '.repeat(30)}Park on Elm.`;
+    const answer = await run([event({ description })], {
+      event: 'cabinet',
+      on: '',
+    });
+    expect(answer.note).toContain('Park on Elm.');
+  });
+
+  const SUNDAYS = [
+    chapter(1, 'Special chapter meeting', '2026-11-18'),
+    chapter(2, 'Chapter meeting 12/13', '2026-12-14'),
+    chapter(3, 'Chapter meeting 1/10', '2027-01-11'),
+    chapter(4, 'Chapter retreat', '2027-01-05'),
+  ];
+
+  it.each([
+    ['chapter', 'Chapter meeting 1/10'],
+    ['chapter meeting', 'Chapter meeting 1/10'],
+    ['next chapter', 'Chapter meeting 1/10'],
+    ['the last chapter meeting', 'Chapter meeting 12/13'],
+    ['next meeting', 'Chapter meeting 1/10'],
+    ['next chapter retreat', 'Chapter retreat'],
+  ])(
+    'takes “%s” for %s, whatever else has it in its name',
+    async (event, title) => {
+      expect(await run(SUNDAYS, { event, on: '' })).toMatchObject({ title });
+    },
+  );
+
+  it('keeps an event called exactly that ahead of a nearer one that isn’t', async () => {
+    const events = [
+      chapter(1, 'Formal', '2026-12-20'),
+      chapter(2, 'Formal planning meeting', '2027-01-05'),
+      chapter(3, 'Last day of classes', '2027-05-05'),
+      chapter(4, 'First day of classes', '2026-08-25'),
+    ];
+    for (const [asked, title] of [
+      ['formal', 'Formal'],
+      // Asked for the next one, only what is ahead will do.
+      ['next formal', 'Formal planning meeting'],
+      // A word that is the event's own says nothing about when.
+      ['last day of classes', 'Last day of classes'],
+    ]) {
+      expect(await run(events, { event: asked, on: '' })).toMatchObject({
+        title,
+      });
+    }
+  });
+
   it('finds nothing without making something up', async () => {
     expect(await run([event()], { event: 'formal', on: '' })).toMatchObject({
       title: 'No event found',
@@ -259,10 +342,15 @@ describe('meeting_minutes', () => {
     action_items: [
       {
         text: 'Send the deposit',
-        assignee_id: 'user-2',
+        owner_user_id: 'user-2',
         due_date: '2026-12-31',
       },
-      { text: 'Read this', assignee_id: 'user-1', due_date: null, tell: true },
+      {
+        text: 'Read this',
+        owner_user_id: 'user-1',
+        due_date: null,
+        tell: true,
+      },
     ],
   };
   const row = (over: Record<string, unknown> = {}) => ({
@@ -280,13 +368,18 @@ describe('meeting_minutes', () => {
     args: Record<string, string>,
     sections = ['decisions', 'action_items'],
     read: unknown = content,
+    tasks: unknown[] = [],
   ) =>
     new MinutesAppTool(
       {
         list: async () => rows,
-        get: async () => ({ content: read, sections }),
+        get: async () => ({
+          content: { ...EMPTY_MEETING_CONTENT, ...(read as object) },
+          sections,
+        }),
       } as never,
       members as never,
+      { actionItemTasks: async () => tasks } as never,
     ).run({ meeting: '', about: '', on: '', ...args }, context);
 
   it('puts what was asked about first, with its vote', async () => {
@@ -308,31 +401,249 @@ describe('meeting_minutes', () => {
   it('lists next steps with owners, and leaves out what only tells someone', async () => {
     const answer = await run([row()], {});
     expect(answer.groups[1].items).toMatchObject([
-      { name: 'Send the deposit' },
+      { name: 'Send the deposit', person: 'Avery Lin' },
     ]);
+  });
+
+  it('takes the owner from the task when the minutes name nobody', async () => {
+    const who = { audience: null, audience_name: null, assignee_ids: [] };
+    const step = (text: string) => ({ text, due_date: null });
+    const answer = await run(
+      [row()],
+      {},
+      ['action_items'],
+      {
+        ...content,
+        decisions: [],
+        action_items: [
+          { text: 'Read this', tell: true },
+          step('Call the caterer'),
+          step('Pay dues'),
+          step('Clean the house'),
+          step('Find a DJ'),
+          step('Hold a date night'),
+        ],
+      },
+      [
+        {
+          index: 1,
+          done: true,
+          status: 'done',
+          group: null,
+          who: { ...who, assignee_ids: ['user-2'] },
+        },
+        {
+          index: 2,
+          done: false,
+          status: 'overdue',
+          group: { done: 3, total: 12 },
+          who: { ...who, audience: 'everyone' },
+        },
+        {
+          index: 3,
+          done: false,
+          status: 'todo',
+          group: { done: 0, total: 2 },
+          who: { ...who, audience: 'role', audience_name: 'House managers' },
+        },
+        {
+          index: 5,
+          done: true,
+          status: 'done',
+          group: null,
+          who,
+          event: {
+            start_date: null,
+            start_time: '2027-02-14T01:00:00.000Z',
+          },
+        },
+      ],
+    );
+    expect(
+      answer.groups[0].items.map(({ detail, person }) => [detail, person]),
+    ).toEqual([
+      ['Avery Lin · Done', 'Avery Lin'],
+      ['Everyone · Overdue · 3 of 12 done', null],
+      ['Everyone in House managers · 0 of 2 done', null],
+      ['Unassigned', null],
+      ['Event · Saturday, February 13', null],
+    ]);
+  });
+
+  const cabinet = row({
+    id: 'e0000000-0000-4000-8000-0000000000c1',
+    event_name: 'Cabinet',
+    meeting_type: 'other',
+    event_start_time: '2026-12-15T01:00:00.000Z',
+  });
+
+  it('offers both meetings of one day, and reads either by its id', async () => {
+    const housing = row({
+      id: 'e0000000-0000-4000-8000-0000000000c2',
+      event_name: 'Housing',
+      meeting_type: 'other',
+      other_label: 'Alumni',
+      event_start_time: '2026-12-14T23:00:00.000Z',
+    });
+    const answer = await run([housing, cabinet], { on: '2026-12-14' });
+    expect(answer.title).toBe('Which meeting?');
+    expect(names(answer)).toEqual(['Cabinet', 'Housing']);
+    expect(answer.note).toContain(`meeting:${housing.id}`);
+    expect(
+      await run([housing, cabinet], { meeting: `meeting:${housing.id}` }),
+    ).toMatchObject({ title: 'Housing minutes' });
+    // With no day named, the latest answers and the other is mentioned.
+    const latest = await run([housing, cabinet], {});
+    expect(latest.title).toBe('Cabinet minutes');
+    expect(latest.note).toContain('Alumni: Housing');
+  });
+
+  it('knows an exec meeting filed as Other by what it was called', async () => {
+    const older = row({
+      id: 'older',
+      event_name: 'Board',
+      meeting_type: 'exec',
+      event_start_time: '2026-12-01T01:00:00.000Z',
+    });
+    const answer = await run([row(), cabinet, older], { meeting: 'exec' });
+    expect(answer.title).toBe('Cabinet minutes');
+    expect(answer.note).toContain('Exec: Board');
+    // Newer minutes it did not take for exec are said, so a miss is seen.
+    expect(answer.note).toContain(
+      'newer, under other names: "Chapter: Chapter"',
+    );
+    // A meeting's own name is not its kind.
+    expect(
+      await run([cabinet, older], { meeting: 'board meeting' }),
+    ).toMatchObject({ title: 'Board minutes' });
+  });
+
+  it('takes a kind of meeting by its label, and by any of its names', async () => {
+    const board = row({
+      id: 'older',
+      event_name: 'Board',
+      meeting_type: 'exec',
+      event_start_time: '2026-10-31T01:00:00.000Z',
+    });
+    const labelled = {
+      ...cabinet,
+      event_name: 'Monday',
+      other_label: 'Cabinet',
+    };
+    for (const meeting of [
+      'exec',
+      'e-board',
+      'exec board',
+      'the last exec meeting',
+    ]) {
+      for (const latest of [cabinet, labelled]) {
+        expect(await run([row(), latest, board], { meeting })).toMatchObject({
+          title: `${latest.event_name} minutes`,
+        });
+      }
+    }
+    expect(
+      await run([cabinet, row()], { meeting: 'general body meeting' }),
+    ).toMatchObject({ title: 'Chapter minutes' });
+    // A meeting called that comes before another of its kind.
+    const eboard = { ...board, event_name: 'E-Board' };
+    expect(await run([cabinet, eboard], { meeting: 'e-board' })).toMatchObject({
+      title: 'E-Board minutes',
+    });
+    // One committee's own name never stands for the others.
+    const social = row({ event_name: 'Social', meeting_type: 'committee' });
+    expect(
+      await run([social], { meeting: 'recording committee' }),
+    ).toMatchObject({ title: 'No minutes found' });
+  });
+
+  it('takes the meeting called that before a newer one it only sounds like', async () => {
+    const at = (event_name: string, day: string, meeting_type = 'committee') =>
+      row({
+        id: event_name,
+        event_name,
+        meeting_type,
+        event_start_time: `${day}T01:00:00.000Z`,
+      });
+    const rows = [
+      at('Social committee', '2026-12-02'),
+      at('Social media', '2026-12-09'),
+      at('House meeting', '2026-12-02', 'other'),
+      at('Greenhouse project', '2026-12-09', 'other'),
+    ];
+    for (const meeting of ['Social committee', 'House meeting']) {
+      expect(await run(rows, { meeting })).toMatchObject({
+        title: `${meeting} minutes`,
+      });
+    }
+  });
+
+  it('calls newer minutes otherwise named only when they are', async () => {
+    const older = row({
+      id: 'e0000000-0000-4000-8000-0000000000c3',
+      event_start_time: '2026-12-04T00:00:00.000Z',
+    });
+    const newer = row({ content: { ...content, decisions: [], tldr: '' } });
+    for (const args of [
+      { meeting: `meeting:${older.id}` },
+      { meeting: 'chapter', on: '2026-12-03' },
+      { meeting: 'chapter', about: 'westfield' },
+    ] as Record<string, string>[]) {
+      const answer = await run([newer, older], args);
+      expect(answer.detail).toBe('Thursday, December 3');
+      expect(answer.note).not.toContain('under other names');
+    }
+  });
+
+  it('gives every line of the TL;DR', async () => {
+    const lines = ['a', 'b', 'c', 'd', 'e', `f ${'and more '.repeat(60)}end`];
+    const answer = await run([row()], {}, ['tldr'], {
+      ...content,
+      tldr: lines.map((line) => `- ${line}`).join('\n'),
+    });
+    expect(answer.note).toContain(`In short: ${lines.join('. ')}.`);
+  });
+
+  it('says which sections it left out, also one turned off since', async () => {
+    const answer = await run(
+      [row()],
+      {},
+      ['tldr', 'attendees', 'decisions', 'tabled', 'summary'],
+      { ...content, announcements: 'Bring cans.', tabled: [{ text: 'DJ' }] },
+    );
+    expect(answer.note).toContain('in the minutes: Tabled, Announcements');
+    expect(answer.note).not.toContain('Summary');
   });
 
   it('says who it is for when some have left, and all of a long one', async () => {
     const text = `Call ${'the caterer and '.repeat(30)}the hall`;
     const answer = await run([row()], {}, ['action_items'], {
       ...content,
+      decisions: [],
       action_items: [
-        { text, assignee_ids: ['gone', 'user-2'], due_date: null },
+        {
+          text,
+          assignee_ids: ['gone', 'user-2', 'left', 'user-1'],
+          due_date: null,
+        },
         { text: 'Pay', owner_user_id: 'gone', due_date: null },
       ],
     });
     const [several, one] = answer.groups[0].items;
     expect(several).toMatchObject({
       person: 'Avery Lin',
-      detail: 'Avery Lin and 1 more',
-      full: `${text} For: Avery Lin, A former member.`,
+      detail: 'A former member, Avery Lin and 2 others',
+      full: `${text} For: A former member, Avery Lin, A former member, Dana Reyes.`,
     });
     expect(one).toMatchObject({ person: null, detail: 'A former member' });
   });
 
-  it('leaves out a section the minutes don’t have', async () => {
-    const answer = await run([row()], {}, ['decisions']);
-    expect(answer.groups.map((group) => group.heading)).toEqual(['Decisions']);
+  it('still answers from a section turned off since', async () => {
+    const answer = await run([row()], {}, ['summary']);
+    expect(answer.groups.map((group) => group.heading)).toEqual([
+      'Decisions',
+      'Next steps',
+    ]);
   });
 
   it('never answers from a draft', async () => {

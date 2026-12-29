@@ -18,6 +18,7 @@ import {
 } from '../../interface/controllers/ai-connection.controller';
 import { McpController } from '../../interface/controllers/mcp.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
+import { AiSuggestionModule } from '../ai-suggestion/ai-suggestion.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { AuthModule } from '../auth/auth.module';
 import { ChapterModule } from '../chapter/chapter.module';
@@ -30,6 +31,7 @@ import { TaskModule } from '../task/task.module';
 /** Members' own AI apps connected to Frapp, and the `/mcp` they ask (#8039). */
 @Module({
   imports: [
+    AiSuggestionModule,
     AnalyticsModule,
     AuthModule,
     ChapterModule,
