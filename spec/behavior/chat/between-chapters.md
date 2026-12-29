@@ -42,7 +42,7 @@ It has three parts: one person writing to another, groups, and a channel for eac
 ## What crosses
 
 - Name, photo, class year, chapter, role and bio. Never email, phone or birthday, and never the nickname from their own chapter.
-- Never whether someone is online, or has the conversation open. Read receipts work as they do in a chapter.
+- Never whether someone is online, or has the conversation open, so no typing dots either. Read receipts work as they do in a chapter.
 - Nobody from another chapter joins the member list, the Directory or a picker of your own chapter's people.
 - A chapter's letters on its color, never its logo.
 - Officers see which chapters at their school are on Frapp. A member with no job doesn't; they search by name for people who can be found.

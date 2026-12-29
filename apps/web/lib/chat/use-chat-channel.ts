@@ -42,6 +42,7 @@ import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 import { useChannelDraft } from "./use-channel-draft";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { accessHold } from "@repo/hooks/access-hold";
+import { announceTyping } from "@repo/hooks/announce-typing";
 import { useConversationPeople } from "@repo/hooks/conversation-people";
 import { isSharedChannel } from "@repo/hooks/shared-conversations-cache";
 import { useToast } from "@/lib/hooks/use-toast";
@@ -942,8 +943,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   const emitTyping = useCallback(() => {
     if (!channelId || !userId) return;
-    chatRealtime.emitTyping(channelId, userId);
-  }, [channelId, userId]);
+    announceTyping(queryClient, channelId, userId);
+  }, [queryClient, channelId, userId]);
 
   /*
     Read through `ctx.outbox`, never a separately-bound scope: it is the same

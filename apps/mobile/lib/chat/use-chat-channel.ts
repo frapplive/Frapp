@@ -62,6 +62,7 @@ import {
   type MentionPick,
   type MentionRolePick,
 } from "@repo/validation";
+import { announceTyping } from "@repo/hooks/announce-typing";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import {
@@ -1559,8 +1560,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   const emitTyping = useCallback(() => {
     if (!channelId || !viewerId) return;
-    chatRealtime.emitTyping(channelId, viewerId);
-  }, [channelId, viewerId]);
+    announceTyping(queryClient, channelId, viewerId);
+  }, [queryClient, channelId, viewerId]);
 
   /** The port has no get-by-id, so the row is found through its channel list. */
   const findOutboxRow = useCallback(
