@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { JOIN_REQUEST_NOTICE } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type {
   FrappSupabaseClient,
@@ -210,7 +211,11 @@ export class SupabaseNotificationRepository implements INotificationRepository {
     if (screens && screens.length > 0) {
       // The DTO admits only lowercase screen names, so nothing here needs
       // quoting inside the `in (...)` list.
-      query = query.in('data->target->>screen', [...screens]);
+      query = query
+        .in('data->target->>screen', [...screens])
+        // An ask to join a council is read by its own list, by `ids`: a visit
+        // to the Directory shows the members, never the ask (#9332).
+        .not('data->target', 'cs', JSON.stringify(JOIN_REQUEST_NOTICE));
     }
     if (ids && ids.length > 0) {
       // One inbox entry's rows (#3948); the DTO admits only UUIDs.

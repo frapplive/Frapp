@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   invite: vi.fn(),
   dismiss: vi.fn(),
   retryAsks: vi.fn(),
+  readAsks: vi.fn(),
 }));
 
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
@@ -29,6 +30,10 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   useEmailInvites: () => ({ mutate: state.resend, isPending: false }),
 }));
 
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useMarkJoinRequestNoticesSeen: state.readAsks,
+}));
 vi.mock("@repo/hooks/use-join-requests", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-join-requests")>()),
   useJoinRequests: () => state.asks,
@@ -178,5 +183,28 @@ describe("InvitedList", () => {
     );
     await userEvent.click(screen.getByRole("menuitem", { name: "Dismiss" }));
     expect(state.dismiss).toHaveBeenCalledWith(SAM);
+  });
+
+  it("reads the notices of who asked once it shows them, and not before (#9332)", () => {
+    const nobody = {
+      viewerId: "me",
+      invited: { status: "ready", waiting: [], recent: [] },
+    } as never;
+    state.asks = { ...NO_ASKS, loading: true };
+    const { rerender } = render(<InvitedList dir={nobody} />);
+    expect(state.readAsks).not.toHaveBeenCalled();
+    // It couldn't load who asked, so nobody has seen the ask.
+    state.asks = { ...NO_ASKS, failed: true, error: new Error("down") };
+    rerender(<InvitedList dir={nobody} />);
+    expect(state.readAsks).not.toHaveBeenCalled();
+    state.asks = { ...NO_ASKS, rows: [SAM] };
+    rerender(<InvitedList dir={nobody} />);
+    expect(state.readAsks).toHaveBeenCalledWith({ enabled: true });
+    cleanup();
+    // Someone else answered it: there is nothing left to see.
+    state.readAsks.mockClear();
+    state.asks = NO_ASKS;
+    render(<InvitedList dir={nobody} />);
+    expect(state.readAsks).toHaveBeenCalledWith({ enabled: true });
   });
 });

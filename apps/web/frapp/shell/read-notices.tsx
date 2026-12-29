@@ -1,6 +1,9 @@
 "use client";
 
-import { useMarkNotificationScreensSeen } from "@repo/hooks";
+import {
+  useMarkJoinRequestNoticesSeen,
+  useMarkNotificationScreensSeen,
+} from "@repo/hooks";
 import { usePageVisible } from "./use-page-visible";
 
 /**
@@ -11,5 +14,11 @@ import { usePageVisible } from "./use-page-visible";
  */
 export function ReadNotices({ screen }: { screen: string }) {
   useMarkNotificationScreensSeen([screen], { enabled: usePageVisible() });
+  return null;
+}
+
+/** The same for who asked to join a council, on the list that shows them. */
+export function ReadJoinRequestNotices() {
+  useMarkJoinRequestNoticesSeen({ enabled: usePageVisible() });
   return null;
 }

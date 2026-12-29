@@ -15,7 +15,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
-import { INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
+import { INBOX_FIRST_PAGE_SIZE, isJoinRequestNotice } from "@repo/validation";
 
 /**
  * Query keys for this module.
@@ -510,6 +510,24 @@ function targetScreenOf(row: CachedNotificationRow): string | null {
   return typeof screen === "string" ? screen : null;
 }
 
+/**
+ * Whether opening one of `screens` reads the row, as `POST
+ * /v1/notifications/read` decides it. An ask to join a council points at the
+ * Directory, whose first list says nothing of it, so only
+ * {@link useMarkJoinRequestNoticesSeen} reads it (#9332).
+ */
+function isReadByScreens(
+  row: CachedNotificationRow,
+  screens: readonly string[],
+): boolean {
+  const target = targetOf(row);
+  return (
+    typeof target?.screen === "string" &&
+    screens.includes(target.screen) &&
+    !isJoinRequestNotice(target)
+  );
+}
+
 /** The newest listed row that points at `screen`, by id, or null for none. */
 export function newestNoticeFor(rows: unknown, screen: string): string | null {
   if (!Array.isArray(rows)) return null;
@@ -693,9 +711,12 @@ export function useMarkNotificationsRead() {
           queryClient,
           (row) => {
             if (ids && !ids.has(row.id as string)) return false;
-            if (screens && screens.length > 0) {
-              const screen = targetScreenOf(row);
-              if (screen === null || !screens.includes(screen)) return false;
+            if (
+              screens &&
+              screens.length > 0 &&
+              !isReadByScreens(row, screens)
+            ) {
+              return false;
             }
             const createdAt =
               typeof row.created_at === "string"
@@ -727,35 +748,58 @@ export function useMarkNotificationScreensSeen(
   screens: readonly string[],
   { enabled = true }: { enabled?: boolean } = {},
 ): void {
+  const screensKey = screens.join(",");
+  const wanted = useMemo(() => screensKey.split(","), [screensKey]);
+  const shows = useCallback(
+    (row: CachedNotificationRow) => isReadByScreens(row, wanted),
+    [wanted],
+  );
+  useMarkShownRead(shows, { enabled, screens: wanted });
+}
+
+/**
+ * Mark read the notices that someone asked to join a council, while the list
+ * of who asked is in front of the member (#9332). Nothing else but opening the
+ * notice, or Mark all read, reads one.
+ */
+export function useMarkJoinRequestNoticesSeen({
+  enabled = true,
+}: { enabled?: boolean } = {}): void {
+  useMarkShownRead(isJoinRequestRow, { enabled });
+}
+
+const isJoinRequestRow = (row: CachedNotificationRow) =>
+  isJoinRequestNotice(targetOf(row));
+
+/** Reads the unread rows `shows` picks out: by `screens`, or else by id. */
+function useMarkShownRead(
+  shows: (row: CachedNotificationRow) => boolean,
+  { enabled, screens }: { enabled: boolean; screens?: readonly string[] },
+): void {
   const { data } = useNotifications();
   const { mutate } = useMarkNotificationsRead();
-  const screensKey = screens.join(",");
   const unreadKey = useMemo(() => {
-    if (!screensKey || !Array.isArray(data)) return "";
-    const wanted = screensKey.split(",");
+    if (!Array.isArray(data)) return "";
     return (data as unknown[])
-      .filter((row): row is CachedNotificationRow => {
-        if (!row || typeof row !== "object") return false;
-        const candidate = row as CachedNotificationRow;
-        const screen = targetScreenOf(candidate);
-        return (
-          candidate.read_at === null &&
-          screen !== null &&
-          wanted.includes(screen)
-        );
-      })
+      .filter(
+        (row): row is CachedNotificationRow =>
+          !!row &&
+          typeof row === "object" &&
+          (row as CachedNotificationRow).read_at === null &&
+          shows(row as CachedNotificationRow),
+      )
       .map((row) => String(row.id))
       .sort()
       .join(",");
-  }, [data, screensKey]);
+  }, [data, shows]);
   const attempted = useRef("");
   useEffect(() => {
     if (!enabled || !unreadKey) return;
-    const attempt = `${screensKey}|${unreadKey}`;
+    const attempt = `${screens?.join(",") ?? ""}|${unreadKey}`;
     if (attempted.current === attempt) return;
     attempted.current = attempt;
-    mutate(screensKey.split(","));
-  }, [enabled, mutate, screensKey, unreadKey]);
+    mutate(screens ?? { ids: unreadKey.split(",") });
+  }, [enabled, mutate, screens, unreadKey]);
 }
 
 /**
