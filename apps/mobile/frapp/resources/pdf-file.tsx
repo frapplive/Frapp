@@ -8,7 +8,12 @@ import {
   readViewerMessage,
   viewerReducer,
 } from "@/lib/pdf-viewer/messages";
-import { readPdfBase64 } from "@/lib/pdf-viewer/read-file";
+import {
+  type NoPiece,
+  type PdfPiece,
+  type PdfPieces,
+  pdfPieces,
+} from "@/lib/pdf-viewer/read-file";
 import {
   VIEWER_BASE_URL,
   themedViewerHtml,
@@ -19,6 +24,12 @@ import { color, size, space } from "@repo/theme/phone";
 import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
+import { phoneMoveTimer } from "../ui/content-ready";
+import {
+  type FileFrom,
+  type OpeningRecord,
+  recordOpening,
+} from "./opening-record";
 
 /**
  * True when this build can draw a PDF: it has the WebView (Expo Go and every
@@ -35,6 +46,9 @@ export function canDrawPdf(): boolean {
  * which the bar says (`onPage`). pdf.js draws it in our own page inside the WebView
  * (`scripts/pdf-viewer/page.js`), from the bytes this downloads and hands
  * over; the file is never loaded as a page (`chapter-docs.md` § Two links).
+ * The bytes come a piece at a time, as pdf.js asks for them, so the first
+ * page shows before a large file is all here (#9236). Leaving stops what is
+ * still on its way.
  *
  * The WebView is held to that one page (`lib/own-page.ts`), which has no
  * `<input>`, so the FileProvider clash `lib/webview.ts` names (#6430) is
@@ -45,12 +59,18 @@ export function PdfFile({
   url,
   onPage,
   onRetry,
+  from = "documents",
+  freshUrl,
 }: {
   docId: string;
   url: string;
   /** The page being read, and how many there are; null while none is shown. */
   onPage: (at: { page: number; pages: number } | null) => void;
   onRetry: () => void;
+  /** Where it was opened, for the record of how that went (`file-opened`). */
+  from?: FileFrom;
+  /** A newly signed link, for when `url` stops working. */
+  freshUrl?: () => Promise<string | null>;
 }) {
   // Under the last page, so the bar never covers it.
   const room = useFloatingBarRoom();
@@ -58,19 +78,49 @@ export function PdfFile({
   const viewer = viewerHtml();
   const [state, dispatch] = useReducer(viewerReducer, VIEWER_LOADING);
   const frame = useRef<WebViewHandle | null>(null);
-  const bytes = useRef<ReturnType<typeof readPdfBase64> | null>(null);
-  const live = useRef(true);
+  const opened = useRef<{
+    pieces: PdfPieces;
+    first: ReturnType<PdfPieces["first"]>;
+    closed: AbortSignal;
+    record: OpeningRecord;
+  } | null>(null);
+  const latest = useRef({ showing: false, freshUrl });
+  useEffect(() => {
+    latest.current = { showing: state.status === "shown", freshUrl };
+  }, [state.status, freshUrl]);
 
   // The download starts with the viewer, alongside the page loading. The
   // link is the one the viewer opened with (`FilePreview` holds it): a newer
   // one minted on refocus doesn't download the file again.
   useEffect(() => {
-    live.current = true;
-    bytes.current = readPdfBase64({ key: docId, url });
-    return () => {
-      live.current = false;
+    const closing = new AbortController();
+    const record = recordOpening({ way: "viewer", from, type: "pdf" });
+    const pieces = pdfPieces({
+      key: docId,
+      url,
+      signal: closing.signal,
+      showing: () => latest.current.showing,
+      freshUrl: async () => (await latest.current.freshUrl?.()) ?? null,
+      stuck: () => record.failed("piece"),
+      reading: () => phoneMoveTimer.fileRead(),
+    });
+    opened.current = {
+      pieces,
+      first: pieces.first(),
+      closed: closing.signal,
+      record,
     };
-  }, [docId, url]);
+    return () => {
+      record.left();
+      closing.abort();
+    };
+  }, [docId, url, from]);
+
+  const failure = state.status === "failed" ? state.reason : null;
+  useEffect(() => {
+    if (state.status === "shown") opened.current?.record.shown();
+    if (failure !== null) opened.current?.record.failed(failure);
+  }, [state.status, failure]);
 
   const page = state.status === "shown" ? state.page : null;
   const pages = state.status === "shown" ? state.pages : null;
@@ -94,23 +144,25 @@ export function PdfFile({
     return <FileFailed onRetry={onRetry} />;
   }
 
-  const handOver = () => {
-    void (bytes.current ?? Promise.resolve(null)).then(async (base64) => {
-      if (!live.current) return;
-      if (base64 === "too-large" || !base64) {
-        dispatch({ type: "failed", reason: base64 ?? "download" });
-        return;
-      }
-      try {
-        await sendBytes(
-          base64,
-          (script) => frame.current?.injectJavaScript(script),
-          () => live.current,
-        );
-      } catch {
-        if (live.current) dispatch({ type: "failed", reason: "bytes" });
-      }
-    });
+  const handOver = async (asked: Promise<PdfPiece | NoPiece>) => {
+    const file = opened.current;
+    if (!file) return;
+    const piece = await asked;
+    if (file.closed.aborted || piece === "closed") return;
+    if (typeof piece === "string") {
+      dispatch({ type: "failed", reason: piece });
+      return;
+    }
+    file.record.sized(piece.total);
+    try {
+      await sendBytes(
+        piece,
+        (script) => frame.current?.injectJavaScript(script),
+        () => !file.closed.aborted,
+      );
+    } catch {
+      if (!file.closed.aborted) dispatch({ type: "failed", reason: "bytes" });
+    }
   };
 
   return (
@@ -125,7 +177,11 @@ export function PdfFile({
         onMessage={(event) => {
           const message = readViewerMessage(event.nativeEvent.data);
           if (!message) return;
-          if (message.type === "ready") handOver();
+          const file = opened.current;
+          if (message.type === "ready" && file) void handOver(file.first);
+          if (message.type === "range" && file) {
+            void handOver(file.pieces.piece(message.begin, message.end));
+          }
           dispatch(message);
         }}
         onContentProcessDidTerminate={() =>

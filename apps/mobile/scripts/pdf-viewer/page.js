@@ -9,11 +9,16 @@
  * paints canvases. The member's file is never loaded as a page
  * (`spec/behavior/chapter-docs.md` section Two links).
  *
+ * The bytes come in pieces, each named by where in the file it begins (#9236).
+ * The first opens the file, and pdf.js asks for the rest as it needs it, so
+ * the first page shows long before a large file has all arrived.
+ *
  * It tells the app, through `ReactNativeWebView.postMessage`, one JSON
  * message at a time (`lib/pdf-viewer/messages.ts` reads them):
- * `{type: "ready"}` once it can take bytes, `{type: "pages", pages}` once the
- * file opened, `{type: "page", page}` as the reader scrolls, and
- * `{type: "error", reason}` when it can't draw the file.
+ * `{type: "ready"}` once it can take bytes, `{type: "range", begin, end}` for
+ * a piece it needs, `{type: "pages", pages}` once the first page is drawn,
+ * `{type: "page", page}` as the reader scrolls, and `{type: "error", reason}`
+ * when it can't draw the file.
  */
 (function () {
   "use strict";
@@ -25,6 +30,10 @@
   var MAX_CANVAS_PIXELS = 4096 * 4096;
   /** Pages drawn ahead of the view, and kept behind it, in screen heights. */
   var DRAW_MARGIN = "150% 0px";
+  /** What pdf.js asks for at a time. Each ask is a round trip on the phone's connection. */
+  var PIECE_BYTES = 256 * 1024;
+  /** How long a page that is on show can go without being given a frame. */
+  var FRAME_WITHIN_MS = 500;
 
   function post(message) {
     var bridge = window.ReactNativeWebView;
@@ -77,111 +86,255 @@
     return Promise.reject(new Error("Not carried: " + request.filename));
   };
 
-  var parts = [];
+  /** Pieces still arriving, by where in the file each begins. */
+  var arriving = {};
+  /** Takes the pieces pdf.js asked for, once the file is opening. */
+  var asked = null;
   var started = false;
   /** Once the file has opened, a stray error no longer means it can't be drawn. */
   var opened = false;
 
   window.frappPdf = {
-    chunk: function (part) {
-      parts.push(part);
+    /** Some of the piece that begins at `begin`. */
+    chunk: function (begin, part) {
+      (arriving[begin] = arriving[begin] || []).push(part);
     },
-    end: function () {
-      if (started) return;
-      started = true;
+    /** That piece is all here, of a file of `total` bytes. */
+    end: function (begin, total) {
       var bytes;
       try {
-        bytes = base64ToBytes(parts.join(""));
+        bytes = base64ToBytes((arriving[begin] || []).join(""));
       } catch (error) {
         fail("bytes: " + (error && error.message));
         return;
       }
-      parts = [];
-      open(bytes).catch(function (error) {
+      delete arriving[begin];
+      if (started) {
+        if (asked) asked.onDataRange(begin, bytes);
+        return;
+      }
+      started = true;
+      open(bytes, total).catch(function (error) {
         fail((error && error.name) || error);
       });
     },
   };
 
-  function open(bytes) {
+  /** Opens the file from its first piece, which may be all of it. */
+  function open(bytes, total) {
+    if (bytes.length >= total) return openWhole(bytes, 1);
     return loadPdfJs().then(function (pdfjs) {
-      var task = pdfjs.getDocument({
-        data: bytes,
+      asked = new pdfjs.PDFDataRangeTransport(total, bytes, true);
+      asked.requestDataRange = function (begin, end) {
+        post({ type: "range", begin: begin, end: end });
+      };
+      return read(pdfjs, {
+        range: asked,
+        rangeChunkSize: PIECE_BYTES,
+        disableStream: true,
+      }).then(function (doc) {
+        return layOut(pdfjs, doc, 1).then(function (view) {
+          // Once all of it is here, each page takes its own size.
+          doc
+            .getDownloadInfo()
+            .then(function () {
+              return ownSizes(doc, view.pages);
+            })
+            .then(function (broken) {
+              if (!broken) return undefined;
+              // pdf.js mends a broken list of pages only as it opens a file
+              // from all of its bytes (`workerForPieces`).
+              return doc.getData().then(function (all) {
+                var at = inView(view.pages).number;
+                view.end();
+                return openWhole(all, at);
+              });
+            })
+            .catch(function (error) {
+              fail((error && error.name) || error);
+            });
+        });
+      });
+    });
+  }
+
+  /** Opens a file that is all here, at page `at`. */
+  function openWhole(bytes, at) {
+    return loadPdfJs().then(function (pdfjs) {
+      return read(pdfjs, { data: bytes }).then(function (doc) {
+        return layOut(pdfjs, doc, at).then(function (view) {
+          ownSizes(doc, view.pages);
+        });
+      });
+    });
+  }
+
+  function read(pdfjs, source) {
+    var task = pdfjs.getDocument(
+      Object.assign(source, {
         enableXfa: false,
         useWorkerFetch: false,
         BinaryDataFactory: InlineDataFactory,
-      });
-      // A file behind a password can't be opened here: say so, don't ask.
-      task.onPassword = function () {
-        fail("PasswordException");
-        task.destroy();
-      };
-      return task.promise.then(function (doc) {
-        return layOut(pdfjs, doc);
-      });
-    });
+      }),
+    );
+    // A file behind a password can't be opened here: say so, don't ask.
+    task.onPassword = function () {
+      fail("PasswordException");
+      task.destroy();
+    };
+    return task.promise;
   }
 
-  function layOut(pdfjs, doc) {
-    var numbers = [];
-    for (var n = 1; n <= doc.numPages; n++) numbers.push(n);
-    return Promise.all(
-      numbers.map(function (number) {
-        return doc.getPage(number).then(function (page) {
-          var viewport = page.getViewport({ scale: 1 });
-          page.cleanup();
-          return { width: viewport.width, height: viewport.height };
-        });
-      }),
-    ).then(function (sizes) {
+  function sizeOf(pdfPage) {
+    var viewport = pdfPage.getViewport({ scale: 1 });
+    return { width: viewport.width, height: viewport.height };
+  }
+
+  /**
+   * Every page's place, at the first page's size until its own is known:
+   * reading them all first would wait on pieces from all over the file.
+   * Shows page `at`.
+   */
+  function layOut(pdfjs, doc, at) {
+    return doc.getPage(1).then(function (first) {
+      var size = sizeOf(first);
       var column = document.getElementById("pages");
-      var pages = sizes.map(function (size, at) {
+      var pages = [];
+      for (var n = 1; n <= doc.numPages; n++) {
         var box = document.createElement("div");
         box.className = "page";
         box.style.aspectRatio = size.width + " / " + size.height;
-        box.setAttribute("data-page", String(at + 1));
+        box.setAttribute("data-page", String(n));
         column.appendChild(box);
-        return { box: box, size: size, number: at + 1, canvas: null, task: null };
-      });
+        pages.push({ box: box, size: size, number: n, canvas: null, task: null });
+      }
       opened = true;
-      post({ type: "pages", pages: pages.length });
-      watch(pdfjs, doc, pages);
+      var start = pages[Math.min(at, pages.length) - 1];
+      if (at > 1) start.box.scrollIntoView();
+      return firstDrawn(draw(pdfjs, doc, pages, start)).then(function () {
+        post({ type: "pages", pages: pages.length });
+        return { pages: pages, end: watch(pdfjs, doc, pages) };
+      });
     });
   }
 
-  function draw(pdfjs, doc, page) {
-    if (page.canvas) return;
+  /**
+   * The app covers this page until it hears "pages", and pdf.js draws in
+   * frames, which a covered page may not be given: then don't wait for it.
+   */
+  function firstDrawn(drawn) {
+    return new Promise(function (resolve) {
+      var framed = false;
+      requestAnimationFrame(function () {
+        framed = true;
+      });
+      setTimeout(function () {
+        if (!framed) resolve();
+      }, FRAME_WITHIN_MS);
+      drawn.then(resolve);
+    });
+  }
+
+  /**
+   * Each page takes its own size, all of the file being here. Says whether
+   * any page couldn't be read.
+   */
+  function ownSizes(doc, pages) {
+    var broken = false;
+    return Promise.all(
+      pages.map(function (page) {
+        return doc.getPage(page.number).then(
+          function (pdfPage) {
+            var size = sizeOf(pdfPage);
+            if (!page.canvas) pdfPage.cleanup();
+            return size;
+          },
+          function () {
+            broken = true;
+            return page.size;
+          },
+        );
+      }),
+    ).then(function (sizes) {
+      resize(pages, sizes);
+      return broken;
+    });
+  }
+
+  /** The page across the middle of the screen, or the last above it. */
+  function inView(pages) {
+    var middle = window.innerHeight / 2;
+    for (var i = 0; i < pages.length; i++) {
+      if (pages[i].box.getBoundingClientRect().bottom >= middle) return pages[i];
+    }
+    return pages[pages.length - 1];
+  }
+
+  /**
+   * Gives pages their own sizes, by place in `sizes`, and keeps the page being
+   * read where it is on screen.
+   */
+  function resize(pages, sizes) {
+    var wrong = pages.filter(function (page, at) {
+      var size = sizes[at];
+      return (
+        size &&
+        (size.width !== page.size.width || size.height !== page.size.height)
+      );
+    });
+    if (!wrong.length) return;
+    var reading = inView(pages).box;
+    var before = reading.getBoundingClientRect().top;
+    wrong.forEach(function (page) {
+      page.size = sizes[page.number - 1];
+      page.box.style.aspectRatio = page.size.width + " / " + page.size.height;
+    });
+    var moved = reading.getBoundingClientRect().top - before;
+    if (moved) window.scrollBy(0, moved);
+  }
+
+  /** Draws a page; what it returns settles once it is drawn, or can't be. */
+  function draw(pdfjs, doc, pages, page) {
+    if (page.canvas) return Promise.resolve();
     var canvas = document.createElement("canvas");
     page.canvas = canvas;
     page.box.appendChild(canvas);
-    var room = page.box.clientWidth || window.innerWidth;
-    var ratio = Math.min(window.devicePixelRatio || 1, 3);
-    var wanted = (room / page.size.width) * ratio;
-    var most = Math.sqrt(MAX_CANVAS_PIXELS / (page.size.width * page.size.height));
-    var scale = Math.min(wanted, most);
-    doc.getPage(page.number).then(function (pdfPage) {
-      if (page.canvas !== canvas) return;
-      var viewport = pdfPage.getViewport({ scale: scale });
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-      var task = pdfPage.render({
-        canvas: canvas,
-        viewport: viewport,
-        annotationMode: pdfjs.AnnotationMode.ENABLE,
-      });
-      page.task = task;
-      task.promise
-        .catch(function () {
-          return undefined;
-        })
-        .then(function () {
-          // A newer drawing of this page may have started since: leave its
-          // task for `release` to cancel.
-          if (page.task === task) page.task = null;
-          // pdf.js keeps a drawn page's decoded images until told to let go.
-          pdfPage.cleanup();
+    return doc
+      .getPage(page.number)
+      .then(function (pdfPage) {
+        if (page.canvas !== canvas) return undefined;
+        var size = sizeOf(pdfPage);
+        var sizes = [];
+        sizes[page.number - 1] = size;
+        resize(pages, sizes);
+        var room = page.box.clientWidth || window.innerWidth;
+        var ratio = Math.min(window.devicePixelRatio || 1, 3);
+        var wanted = (room / size.width) * ratio;
+        var most = Math.sqrt(MAX_CANVAS_PIXELS / (size.width * size.height));
+        var viewport = pdfPage.getViewport({ scale: Math.min(wanted, most) });
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        var task = pdfPage.render({
+          canvas: canvas,
+          viewport: viewport,
+          annotationMode: pdfjs.AnnotationMode.ENABLE,
         });
-    });
+        page.task = task;
+        return task.promise
+          .catch(function () {
+            return undefined;
+          })
+          .then(function () {
+            // A newer drawing of this page may have started since: leave its
+            // task for `release` to cancel.
+            if (page.task === task) page.task = null;
+            // pdf.js keeps a drawn page's decoded images until told to let go.
+            pdfPage.cleanup();
+          });
+      })
+      .catch(function () {
+        return undefined;
+      });
   }
 
   /** A page far from the view gives its canvas memory back, as web's `releaseCanvas`. */
@@ -195,6 +348,7 @@
     page.canvas = null;
   }
 
+  /** Draws pages as they near the view; what it returns takes them all away. */
   function watch(pdfjs, doc, pages) {
     var byBox = new Map();
     pages.forEach(function (page) {
@@ -205,7 +359,7 @@
         entries.forEach(function (entry) {
           var page = byBox.get(entry.target);
           if (!page) return;
-          if (entry.isIntersecting) draw(pdfjs, doc, page);
+          if (entry.isIntersecting) draw(pdfjs, doc, pages, page);
           else release(page);
         });
       },
@@ -215,36 +369,32 @@
       observer.observe(page.box);
     });
 
-    // The page in view is the one across the middle of the screen.
     var shown = 0;
     var queued = false;
     function report() {
       queued = false;
-      var middle = window.innerHeight / 2;
-      var at = shown || 1;
-      for (var i = 0; i < pages.length; i++) {
-        var rect = pages[i].box.getBoundingClientRect();
-        if (rect.bottom >= middle) {
-          at = pages[i].number;
-          break;
-        }
-        at = pages[i].number;
-      }
+      var at = inView(pages).number;
       if (at !== shown) {
         shown = at;
         post({ type: "page", page: at });
       }
     }
-    window.addEventListener(
-      "scroll",
-      function () {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(report);
-      },
-      { passive: true },
-    );
+    function onScroll() {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(report);
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
     report();
+
+    return function () {
+      window.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+      pages.forEach(function (page) {
+        release(page);
+        page.box.remove();
+      });
+    };
   }
 
   window.addEventListener("error", function (event) {
@@ -254,5 +404,9 @@
     if (!opened) fail(event && event.reason && event.reason.message);
   });
 
+  // Before the bytes are here, so opening the file never waits on it too.
+  loadPdfJs().catch(function () {
+    return undefined;
+  });
   post({ type: "ready" });
 })();

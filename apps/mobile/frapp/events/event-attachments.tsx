@@ -126,7 +126,7 @@ export function EventAttachments({
     row: AttachmentRow;
   } | null>(null);
   const fetchUrl = useDocumentDownloadUrl();
-  const share = useShareOneSheet(RESOURCES_WORDS.cantDownload);
+  const share = useShareOneSheet(RESOURCES_WORDS.cantDownload, "event");
   const { rows, uploads, canEdit, count } = attachments;
   if (!attachments.shown) return null;
 

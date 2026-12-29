@@ -5,9 +5,13 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const MOBILE = path.resolve(__dirname, "../..");
-const { buildPdfViewerHtml, CSP } = require(
+const { buildPdfViewerHtml, workerForPieces, CSP } = require(
   path.join(MOBILE, "scripts/build-pdf-viewer.cjs"),
-) as { buildPdfViewerHtml: () => string; CSP: string };
+) as {
+  buildPdfViewerHtml: () => string;
+  workerForPieces: (worker: string) => string;
+  CSP: string;
+};
 
 /**
  * The page the phone draws PDFs in (3C8, #7300), as
@@ -47,6 +51,12 @@ describe("the PDF viewer page", () => {
     expect(builder).toContain('read("legacy/build/pdf.worker.min.mjs")');
     expect(html).toContain('\\"openjpeg.wasm\\"');
     expect(html).toContain('\\"jbig2.wasm\\"');
+  });
+
+  it("opens a file in pieces without first reading all of it (#9236)", () => {
+    expect(html).toContain('if(!this.streamManager)await this.ensureDoc(\\"checkLastPage\\",');
+    // A pdf.js bump that moves the step fails here, not by slowing every large PDF down.
+    expect(() => workerForPieces("a worker without that step")).toThrow(/checkLastPage/);
   });
 
   it("closes no script early: every inlined source is escaped", () => {

@@ -220,6 +220,10 @@ function FilePreview({
   if (fresh && held?.attempt !== attempt) setHeld({ attempt, url: fresh });
   const url = held?.attempt === attempt ? held.url : fresh;
   const { refetch } = query;
+  const freshUrl = useCallback(
+    async () => selectDownloadUrl((await refetch()).data) ?? null,
+    [refetch],
+  );
   const retry = useCallback(() => {
     void refetch().then(() => setAttempt((n) => n + 1));
   }, [refetch]);
@@ -240,7 +244,13 @@ function FilePreview({
   if (!url) return <FileSkeleton />;
   if (kind === "image") {
     return (
-      <ImageFile key={attempt} url={url} title={doc.title} onRetry={retry} />
+      <ImageFile
+        key={attempt}
+        url={url}
+        title={doc.title}
+        bytes={doc.byte_size ?? null}
+        onRetry={retry}
+      />
     );
   }
   return (
@@ -248,6 +258,7 @@ function FilePreview({
       key={attempt}
       docId={doc.id}
       url={url}
+      freshUrl={freshUrl}
       onPage={onPage}
       onRetry={retry}
     />

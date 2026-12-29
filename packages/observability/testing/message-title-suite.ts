@@ -70,6 +70,9 @@ export function messageTitleSuite(app: string, build: TitleClientFactory) {
     apiReads: 1,
     apiPending: 1,
     apiFailed: 0,
+    fileReads: 0,
+    filePending: 0,
+    fileFailed: 0,
     cause: "network",
   });
 

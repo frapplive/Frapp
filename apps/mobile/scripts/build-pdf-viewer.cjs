@@ -56,6 +56,23 @@ function scriptString(text) {
     .replace(/<!--/g, "<\\!--");
 }
 
+/**
+ * pdf.js's worker, but for one step it takes before it opens any file: going
+ * through every page's entry to see that the last one is there. In a scan
+ * those entries lie between the pictures, so a file that comes in pieces
+ * (#9236) would have to arrive almost whole before its first page showed. A
+ * file already here in full is still checked. pdf.js has no setting for it.
+ */
+function workerForPieces(worker) {
+  const check = 'await this.ensureDoc("checkLastPage",';
+  if (worker.split(check).length !== 2) {
+    throw new Error(
+      "pdf.js's worker changed: find where it calls checkLastPage, and update workerForPieces in build-pdf-viewer.cjs.",
+    );
+  }
+  return worker.replace(check, `if(!this.streamManager)${check}`);
+}
+
 function pdfjsDir() {
   const webRequire = createRequire(join(MOBILE, "..", "web", "package.json"));
   return dirname(webRequire.resolve("pdfjs-dist/package.json"));
@@ -72,7 +89,7 @@ function buildPdfViewerHtml() {
   }
   const sources = {
     pdf: read("legacy/build/pdf.min.mjs"),
-    worker: read("legacy/build/pdf.worker.min.mjs"),
+    worker: workerForPieces(read("legacy/build/pdf.worker.min.mjs")),
     wasm,
   };
   const page = readFileSync(join(__dirname, "pdf-viewer", "page.js"), "utf8");
@@ -85,6 +102,8 @@ function buildPdfViewerHtml() {
     "<style>",
     // The app swaps this line for its own colours (`lib/pdf-viewer/viewer-html.ts`).
     ":root{--page-bg:#f2f2f2;--pad-bottom:96px;} /*FRAPP_THEME*/",
+    // The page keeps its own place when a page above takes its real size.
+    "html{overflow-anchor:none;}",
     "html,body{margin:0;padding:0;background:var(--page-bg);-webkit-text-size-adjust:100%;}",
     "#pages{display:flex;flex-direction:column;gap:12px;padding:12px 12px var(--pad-bottom);}",
     ".page{position:relative;width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);}",
@@ -125,7 +144,7 @@ function writePdfViewer() {
   return OUT;
 }
 
-module.exports = { buildPdfViewerHtml, writePdfViewer, CSP };
+module.exports = { buildPdfViewerHtml, workerForPieces, writePdfViewer, CSP };
 
 if (require.main === module) {
   const out = writePdfViewer();

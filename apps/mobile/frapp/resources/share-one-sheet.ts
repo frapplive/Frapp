@@ -1,46 +1,106 @@
-import { useRef } from "react";
+import { useEffect, useState } from "react";
 import { failureLine } from "@repo/hooks/error-copy";
-import { shareDocumentFile } from "@/lib/more/document-file";
+import { fileExtension } from "@repo/validation";
+import { documentFile, shareDocumentFile } from "@/lib/more/document-file";
 import { errorToast } from "@repo/ui/phone/toast";
+import {
+  type FileFrom,
+  type OpeningRecord,
+  recordOpening,
+} from "./opening-record";
+
+/** A file on its way to the share sheet. */
+interface OnItsWay {
+  id: string;
+  download: AbortController;
+  record: OpeningRecord;
+  /** Its sheet is up, so there is nothing left to stop. */
+  presented: boolean;
+}
+
+interface OneSheet {
+  (id: string, read: () => Promise<unknown>): void;
+  /** Drops a file on its way, so its sheet never lands over what opened next. */
+  drop: () => void;
+}
 
 /**
  * Hands a file to the share sheet, saved or opened in an app the member
  * picks, never shown as a page (`chapter-docs.md` § Two links, #4409), for
  * Documents and Backwork alike. One share sheet at a time, and the latest
  * tap wins: iOS refuses a second sheet over the first (lesson 120), so a
- * file whose link arrives after a later tap is not presented, and says
- * nothing.
+ * file still on its way when another is tapped stops downloading, is not
+ * presented, and says nothing. It would otherwise take the connection from
+ * the one the member is waiting for (#9236). The same file tapped again is
+ * already coming, so that tap changes nothing.
  *
  * `read` fetches the file's signed link (`GET /v1/documents/{id}`, or
  * `/v1/backwork/{id}`); `cantLine` is the screen's words for a file that
- * couldn't be had.
+ * couldn't be had, and `from` where it was opened, for `file-opened`. Both
+ * are the screen's own and never change.
  */
-export function useShareOneSheet(cantLine: string) {
-  const sharing = useRef<string | null>(null);
-  const share = (id: string, read: () => Promise<unknown>) => {
-    sharing.current = id;
-    read()
-      .then((payload) =>
-        shareDocumentFile(id, payload, () => sharing.current === id),
-      )
-      .then(
-        (shared) => {
-          if (!shared && sharing.current === id)
-            errorToast({ line: cantLine, track: "share-one-sheet: cant line" });
-        },
-        (error: unknown) =>
-          errorToast({
-            line: failureLine(error, cantLine),
-            track: "share-one-sheet: toast line",
-          }),
-      )
-      .finally(() => {
-        if (sharing.current === id) sharing.current = null;
-      });
-  };
-  /** Drops a sheet still on its way, so it never lands over what opened next. */
-  share.drop = () => {
-    sharing.current = null;
-  };
+export function useShareOneSheet(cantLine: string, from: FileFrom): OneSheet {
+  const [share] = useState(() => oneSheet(cantLine, from));
+  // Nor does a sheet land over the screen the member left this one for.
+  useEffect(() => share.drop, [share]);
   return share;
+}
+
+function oneSheet(cantLine: string, from: FileFrom): OneSheet {
+  let coming: OnItsWay | null = null;
+
+  const drop = () => {
+    const was = coming;
+    coming = null;
+    if (!was || was.presented) return;
+    was.record.left();
+    was.download.abort();
+  };
+
+  const start = async (id: string, read: () => Promise<unknown>) => {
+    if (coming?.id === id && !coming.presented) return;
+    drop();
+    const mine: OnItsWay = {
+      id,
+      download: new AbortController(),
+      record: recordOpening({ way: "share", from }),
+      presented: false,
+    };
+    coming = mine;
+    const wanted = () => coming === mine;
+    try {
+      const payload = await read();
+      if (!wanted()) return;
+      const name = documentFile(payload)?.name;
+      if (name) mine.record.typed(fileExtension(name));
+      const shared = await shareDocumentFile(
+        id,
+        payload,
+        () => {
+          if (!wanted()) return false;
+          mine.presented = true;
+          mine.record.shown();
+          return true;
+        },
+        mine.download.signal,
+      );
+      if (shared || !wanted()) return;
+      mine.record.failed(mine.presented ? "sheet" : "download");
+      errorToast({ line: cantLine, track: "share-one-sheet: cant line" });
+    } catch (error) {
+      if (!wanted()) return;
+      mine.record.failed("link");
+      errorToast({
+        line: failureLine(error, cantLine),
+        track: "share-one-sheet: toast line",
+      });
+    } finally {
+      if (wanted()) coming = null;
+    }
+  };
+
+  return Object.assign(
+    (id: string, read: () => Promise<unknown>) => void start(id, read),
+    { drop },
+  );
 }

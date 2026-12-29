@@ -170,7 +170,7 @@ export function useResourceMenu(
   };
 
   // One share sheet at a time, the latest tap winning (`useShareOneSheet`).
-  const shareOne = useShareOneSheet(RESOURCES_WORDS.cantDownload);
+  const shareOne = useShareOneSheet(RESOURCES_WORDS.cantDownload, "documents");
   const shareFile = (doc: ResourceDocumentRow) =>
     shareOne(doc.id, () => fetchUrl.mutateAsync(doc.id));
 
