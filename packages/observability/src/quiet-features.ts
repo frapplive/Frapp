@@ -23,6 +23,9 @@ export const QUIET_ROUTES = [
   "/v1/school-pages",
   "/v1/chat/reports",
   "/v1/chat/blocks",
+  // Between chapters: whom someone blocked, and what Frapp's team is sent.
+  "/v1/blocks",
+  "/v1/team/reports",
   "/v1/ai/reports",
   "/v1/suggestions/blocks",
   "/v1/suggestions/:id/reports",
@@ -92,12 +95,13 @@ const QUIET_NAME =
   /(?:^|[^a-z])(?:bid|ballot|excuse|rush|recruit|pnm|interest|prospect|candidate|moderation|report(?!s(?:$|[^a-z]))|(?:un)?block)/i;
 
 /**
- * Pages of theirs, and names on them, that don't say so. The last: a list that
- * the phone's Settings opens from Chat, which is Blocked members, or from
- * Chapter chat, which is the report queue. Its channels go by the same name.
+ * Pages of theirs, and names on them, that don't say so. The last two: a list
+ * that the phone's Settings opens from Chat, which is Blocked members, or from
+ * Chapter chat, which is the report queue (its channels go by the same name),
+ * and Frapp's own list of reports, whose plural {@link QUIET_NAME} skips.
  */
 const QUIET_PAGE =
-  /^(?:(?:f|withdraw|school)(?:\/|$)|(?:council-form|school-page|school-section|withdraw-page)(?:$|[/:])|settings-page\/(?:chat|chapter-chat)\/(?:.+\/)?view(?:\/|$))/;
+  /^(?:(?:f|withdraw|school)(?:\/|$)|(?:council-form|school-page|school-section|withdraw-page)(?:$|[/:])|settings-page\/(?:chat|chapter-chat)\/(?:.+\/)?view(?:\/|$)|team\/reports(?:\/|$))/;
 
 /**
  * Their sheets and toasts whose wording doesn't say so. The whole wording, in

@@ -158,6 +158,8 @@ export interface IPushTokenRepository {
      * pushes stores `false`, so a wrong `true` can't outlive the build.
      */
     drawsChatPushes?: boolean,
+    /** Always written, for the same reason. */
+    opensSharedChats?: boolean,
   ): Promise<PushToken | null>;
   delete(id: string, userId: string): Promise<void>;
   deleteByToken(token: string): Promise<void>;

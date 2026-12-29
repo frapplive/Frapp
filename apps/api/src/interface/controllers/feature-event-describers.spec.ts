@@ -405,7 +405,11 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
   },
   'ChatReportController.fileReport': {
     'message-reported': [
-      ['a report', { result: { reason: 'spam' } }, { reason: 'spam' }],
+      [
+        'a report',
+        { result: { reason: 'spam', to: 'officers' } },
+        { reason: 'spam', to: 'officers' },
+      ],
     ],
   },
   'ChatController.createChannel': {

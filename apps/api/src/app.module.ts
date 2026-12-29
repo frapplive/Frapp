@@ -55,7 +55,9 @@ import { ChatTimeoutModule } from './modules/chat-timeout/chat-timeout.module';
 import { RushModule } from './modules/rush/rush.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { StudyModule } from './modules/study/study.module';
+import { SharedConversationModule } from './modules/shared-conversation/shared-conversation.module';
 import { SuggestionModule } from './modules/suggestion/suggestion.module';
+import { TeamReportModule } from './modules/team-report/team-report.module';
 import { ChapterDocumentModule } from './modules/chapter-document/chapter-document.module';
 import { PollModule } from './modules/poll/poll.module';
 import { PredictionModule } from './modules/prediction/prediction.module';
@@ -205,6 +207,8 @@ import { validateEnv } from './config/env.validation';
     CouncilModule,
     // The setup checklist's read (#6563).
     ChapterSetupModule,
+    SharedConversationModule,
+    TeamReportModule,
   ],
   providers: [
     {

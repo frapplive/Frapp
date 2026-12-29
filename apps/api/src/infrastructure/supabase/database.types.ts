@@ -67,6 +67,8 @@ import type {
   ChapterWorkflow,
   ChatChannel,
   ChatChannelCategory,
+  ChatChannelReader,
+  ChatChannelRow,
   ChatFormResponse,
   ChatForwardedMessage,
   ChatLinkMemberState,
@@ -85,6 +87,8 @@ import type {
   ChatPushDispatch,
   ChatReactionPush,
   ChatScheduledMessage,
+  ChatSharedSeatRow,
+  ChatSharedStop,
   ChatSidebarPin,
   ChatSidebarPreferences,
   ChatThreadFollow,
@@ -199,6 +203,8 @@ import type {
   SemesterArchive,
   ServiceEntry,
   ServiceLeaderboardRow,
+  SharedConversationPeopleRead,
+  SharedConversationRow,
   StripeWebhookEvent,
   StudyHourRequirement,
   StudyHoursEntry,
@@ -373,7 +379,7 @@ export interface Database {
       chapter_workflows: TableDefinition<ChapterWorkflow>;
       chapters: TableDefinition<Chapter>;
       chat_channel_categories: TableDefinition<ChatChannelCategory>;
-      chat_channels: TableDefinition<ChatChannel>;
+      chat_channels: TableDefinition<ChatChannelRow>;
       chat_form_responses: TableDefinition<ChatFormResponse>;
       chat_link_member_states: TableDefinition<ChatLinkMemberState>;
       chat_link_previews: TableDefinition<ChatLinkPreviewRow>;
@@ -390,6 +396,7 @@ export interface Database {
       chat_push_dispatches: TableDefinition<ChatPushDispatch>;
       chat_reaction_pushes: TableDefinition<ChatReactionPush>;
       chat_scheduled_messages: TableDefinition<ChatScheduledMessage>;
+      chat_shared_stops: TableDefinition<ChatSharedStop>;
       chat_sidebar_pins: TableDefinition<ChatSidebarPin>;
       chat_sidebar_preferences: TableDefinition<ChatSidebarPreferences>;
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
@@ -898,6 +905,11 @@ export interface Database {
         };
         Returns: string[];
       };
+      /** Who reads a channel of any type, for whom, and from when (#9340). Service role only. */
+      chat_channel_people: {
+        Args: { p_channel_id: string; p_user_id?: string | null };
+        Returns: ChatChannelReader[];
+      };
       /** `20261112170000` (#4314) — who the chapter's chat index holds or left out. */
       chat_corpus_authors: {
         Args: { p_chapter_id: string };
@@ -948,6 +960,18 @@ export interface Database {
       chat_push_unclaimed_messages: {
         Args: { p_since: string; p_limit: number };
         Returns: ChatMessage[];
+      };
+      /**
+       * The places one person has in channels between chapters while they speak
+       * for `p_chapter_id` (#9340): null ids ask for all. Service role only.
+       */
+      chat_shared_seats: {
+        Args: {
+          p_user_id: string;
+          p_chapter_id: string;
+          p_channel_ids?: string[] | null;
+        };
+        Returns: ChatSharedSeatRow[];
       };
       /** `20260603140000` — `returns setof event_attendance`. */
       check_in_event: {
@@ -2810,11 +2834,7 @@ export interface Database {
         };
         Returns: string[];
       };
-      /**
-       * `20261112165020` (#714) — settles a hold with the call's real counts
-       * and cost, or records a call made with no hold. Returns `settled`,
-       * `inserted` or `missing`.
-       */
+      /** Everyone a person blocked, in any chapter or between them (#9340). Service role only. */
       settle_ai_spend: {
         Args: {
           p_reservation_id: string | null;
@@ -2854,6 +2874,34 @@ export interface Database {
         Args: { p_chapter_id: string | null };
         Returns: Json;
       };
+      shared_blocked_user_ids: {
+        Args: { p_user_id: string };
+        Returns: string[];
+      };
+      /** The inverse, among people the caller already holds (#9340). Service role only. */
+      shared_blockers_among: {
+        Args: { p_blocked_user_id: string; p_candidates: string[] };
+        Returns: string[];
+      };
+      /** Null for a viewer with no place in it (#9340). Service role only. */
+      shared_conversation_people: {
+        Args: { p_channel_id: string; p_viewer_id: string };
+        Returns: SharedConversationPeopleRead | null;
+      };
+      /** The channels between chapters one person has under one chapter (#9340). Service role only. */
+      shared_conversations: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_channel_id?: string | null;
+        };
+        Returns: SharedConversationRow[];
+      };
+      /**
+       * `20261112165020` (#714) — settles a hold with the call's real counts
+       * and cost, or records a call made with no hold. Returns `settled`,
+       * `inserted` or `missing`.
+       */
       /** `20261216064227` (#6564), signed-in devices; service role only. */
       sign_out_member_device: {
         Args: { p_user_id: string; p_session_id: string };

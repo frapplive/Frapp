@@ -69,6 +69,8 @@ export const sharedReadKeys = {
     `chapter_group_memberships:chapter:${chapterId}`,
   blockedUserIds: (chapterId: string, blockerUserId: string) =>
     `chat_member_blocks:${chapterId}:${blockerUserId}`,
+  personBlocked: (blockerUserId: string) =>
+    `shared_blocked_user_ids:${blockerUserId}`,
   message: (messageId: string) => `chat_messages:id:${messageId}`,
   newestMessages: (channelId: string, limit: number) =>
     `chat_messages:newest:${channelId}:${limit}`,

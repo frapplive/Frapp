@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ChatBlockService } from '../../application/services/chat-block.service';
+import { PersonBlockService } from '../../application/services/person-block.service';
 import { SupabaseChatMemberBlockRepository } from '../../infrastructure/supabase/repositories/supabase-chat-member-block.repository';
+import { BlockController } from '../../interface/controllers/block.controller';
 import { CHAT_MEMBER_BLOCK_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import { ChapterModule } from '../chapter/chapter.module';
 
@@ -28,8 +30,11 @@ import { ChapterModule } from '../chapter/chapter.module';
  */
 @Module({
   imports: [ChapterModule],
+  // Here rather than in `ChatModule`: it isn't a chapter's own chat.
+  controllers: [BlockController],
   providers: [
     ChatBlockService,
+    PersonBlockService,
     {
       provide: CHAT_MEMBER_BLOCK_REPOSITORY,
       useClass: SupabaseChatMemberBlockRepository,

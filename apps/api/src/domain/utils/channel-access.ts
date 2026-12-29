@@ -1,7 +1,22 @@
-import { channelAccessEntry, channelListEntry } from '@repo/validation';
+import {
+  channelAccessEntry,
+  channelListEntry,
+  SHARED_STOPPED_CODE,
+  SHARED_STOPPED_REFUSAL,
+  type ChatMessageChange,
+} from '@repo/validation';
 import { SystemPermissions } from '../constants/permissions';
-import type { ChannelType } from '../entities/chat.entity';
+import type {
+  ChannelType,
+  OpenedChannel,
+  SharedChannel,
+} from '../entities/chat.entity';
 import type { Role } from '../entities/role.entity';
+import {
+  NotAllowedError,
+  NotFoundError,
+  type DomainError,
+} from '../errors/domain-error';
 
 /**
  * The chat channel-access predicate, shared by every chat and search path in
@@ -339,4 +354,89 @@ export function isOpenToWholeChapter(
     channel.who_can_see === null &&
     !channel.is_audit_log
   );
+}
+
+/**
+ * What a channel is authorized for: a {@link ChannelOperation}, or `react`, an
+ * emoji reaction. A reaction is a `read` to {@link canAccessChannel} (any
+ * reader may react, even in a read-only channel), but a timeout refuses it as
+ * it refuses a post (#6006).
+ */
+export type ChannelAccessOperation = ChannelOperation | 'react';
+
+/**
+ * The operations a chat timeout (#6006), a mute (#6334) or a stop between
+ * chapters refuses (`spec/behavior/chat/README.md` § Timeouts, § Mutes):
+ * anything that puts the member's words or reactions in a channel. A send, an
+ * edit, an upload, a card or poll posted in a channel and a scheduled send are
+ * `post`; a thread reply is `thread`. Votes, a form's answers and sign-ups
+ * (`vote`, `answer`), closing one's own poll (`close`) and deleting one's own
+ * message (`modify`) stay open: they add nothing anyone can be spammed with.
+ */
+export const TIMEOUT_REFUSES: ReadonlySet<string> =
+  new Set<ChannelAccessOperation>(['post', 'thread', 'react']);
+
+/**
+ * Why someone with a place in a conversation between chapters may not do this
+ * there, or null when they may. A place is the whole of the read rule, so a
+ * read is never refused here.
+ *
+ * Changes to a message are named rather than a bare `modify`, because only a
+ * delete exists here. Any other answers as if the channel weren't there, so
+ * code nobody taught about these conversations refuses.
+ */
+export function sharedChannelRefusal(
+  channel: Pick<SharedChannel, 'type' | 'seat'>,
+  operation: ChannelAccessOperation | ChatMessageChange,
+  stopped: boolean,
+): DomainError | null {
+  switch (operation) {
+    case 'read':
+    case 'delete':
+    case 'vote':
+    case 'answer':
+    case 'close':
+      return null;
+    case 'post':
+    case 'thread':
+    case 'react':
+      if (stopped) {
+        return new NotAllowedError({
+          code: SHARED_STOPPED_CODE,
+          message: SHARED_STOPPED_REFUSAL,
+        });
+      }
+      return operation !== 'react' &&
+        channel.type === 'COUNCIL_ANNOUNCEMENTS' &&
+        !channel.seat.council
+        ? new NotAllowedError('Only the council posts here')
+        : null;
+    default:
+      return new NotFoundError('Channel not found');
+  }
+}
+
+/**
+ * When a message began for whoever reads it: a reply is read with its thread,
+ * so it goes by the thread's first message. The database asks the same
+ * (`can_read_chat_message`).
+ */
+export function messageBegan(
+  message: { created_at: string },
+  root: { created_at: string } | null | undefined,
+): string {
+  return root?.created_at ?? message.created_at;
+}
+
+/**
+ * Whether what began then ({@link messageBegan}) is in a reader's view: all of
+ * an ordinary channel, and of one between chapters what came since their place
+ * in it did.
+ */
+export function channelShows(
+  channel: Pick<OpenedChannel, 'seat'>,
+  began: string,
+): boolean {
+  const since = channel.seat?.since;
+  return !since || Date.parse(began) >= Date.parse(since);
 }

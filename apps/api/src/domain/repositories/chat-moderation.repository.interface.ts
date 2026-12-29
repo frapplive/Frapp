@@ -378,6 +378,22 @@ export interface IChatMemberBlockRepository {
   ): Promise<Set<string>>;
 
   /**
+   * Everyone this person blocked, in any chapter or in a conversation between
+   * chapters. Only such a conversation is masked by it: a block made in one
+   * chapter says nothing about the others' own chat.
+   */
+  findPersonBlocked(blockerUserId: string): Promise<string[]>;
+
+  /**
+   * {@link findBlockersAmong} for a conversation between chapters, with the
+   * same limits: the candidates are its readers, and no route reaches it.
+   */
+  findPersonBlockersAmong(
+    blockedUserId: string,
+    candidateBlockerUserIds: string[],
+  ): Promise<Set<string>>;
+
+  /**
    * Block a member, idempotently.
    *
    * `(chapter_id, blocker_user_id, blocked_user_id)` is a plain unique

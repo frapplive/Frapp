@@ -46,6 +46,8 @@ describe('ChatBlockService', () => {
       create: jest.fn().mockResolvedValue(blockRow),
       delete: jest.fn().mockResolvedValue(undefined),
       findBlockersAmong: jest.fn(),
+      findPersonBlocked: jest.fn(),
+      findPersonBlockersAmong: jest.fn(),
     };
     memberRepo = {
       findByUserAndChapter: jest
@@ -162,6 +164,41 @@ describe('ChatBlockService', () => {
         service.unblockMember(CHAPTER, ME, THEM),
       ).resolves.toBeUndefined();
       expect(blockRepo.delete).toHaveBeenCalled();
+    });
+  });
+
+  describe('a conversation between chapters', () => {
+    const between = { type: 'COUNCIL_JOB', chapter_id: 'council-1' };
+
+    it('reads the blocks a person has anywhere, whichever chapter they were made in', async () => {
+      blockRepo.findPersonBlocked.mockResolvedValue(['u-other']);
+
+      await expect(service.blockedIn(between, CHAPTER, ME)).resolves.toEqual([
+        'u-other',
+      ]);
+      expect(blockRepo.findPersonBlocked).toHaveBeenCalledWith(ME);
+      expect(blockRepo.findBlockedUserIds).not.toHaveBeenCalled();
+    });
+
+    it('keeps a chapter channel to the blocks made in that chapter', async () => {
+      blockRepo.findBlockedUserIds.mockResolvedValue([]);
+
+      await service.blockedIn({ type: 'PUBLIC' }, CHAPTER, ME);
+      expect(blockRepo.findBlockedUserIds).toHaveBeenCalledWith(CHAPTER, ME);
+      expect(blockRepo.findPersonBlocked).not.toHaveBeenCalled();
+    });
+
+    it('drops everyone who blocked the sender in any chapter', async () => {
+      blockRepo.findPersonBlockersAmong.mockResolvedValue(new Set(['u-2']));
+
+      await expect(
+        service.filterOutBlockersIn(between, ME, ['u-2', 'u-3']),
+      ).resolves.toEqual(['u-3']);
+      expect(blockRepo.findPersonBlockersAmong).toHaveBeenCalledWith(ME, [
+        'u-2',
+        'u-3',
+      ]);
+      expect(blockRepo.findBlockersAmong).not.toHaveBeenCalled();
     });
   });
 });

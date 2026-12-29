@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { preferredEmail } from '@repo/validation';
+import { isBetweenChapters, preferredEmail } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
 import {
@@ -367,10 +367,10 @@ export class SupabaseSearchRepository implements ISearchRepository {
         .order('id', { ascending: true })
         .range(from, to);
     };
-    const { rows } = await fetchCountedPages<SearchChannelAccessRow>(
-      channelQuery,
-      { pageSize: 1000 },
+    const { rows } = await fetchCountedPages(channelQuery, { pageSize: 1000 });
+    return rows.filter(
+      (channel): channel is SearchChannelAccessRow =>
+        !isBetweenChapters(channel),
     );
-    return rows;
   }
 }

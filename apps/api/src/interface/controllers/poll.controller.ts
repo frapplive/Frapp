@@ -19,6 +19,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { FreeTier } from '../decorators/subscription.decorator';
+import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import {
@@ -77,6 +78,8 @@ export class PollController {
   }
 
   @Post('polls/:messageId/close')
+  // Councils too: a poll card in a council's chat closes through this route.
+  @TenantKinds('chapter', 'council')
   // Any member reaches it, as with voting; the service decides. Its creator
   // may close a poll without `polls:create` (posting a card never needed it,
   // #3007), and a `channels:manage` holder may close anyone's (#4046).

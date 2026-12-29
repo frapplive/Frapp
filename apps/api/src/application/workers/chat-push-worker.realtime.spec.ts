@@ -25,6 +25,7 @@ import {
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import { ChannelAccessService } from '../services/channel-access.service';
 import { RbacService } from '../services/rbac.service';
 import {
@@ -352,6 +353,7 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
         },
         { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
         { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: {} },
         ChannelAccessService,
         {
           // A single instance that wins every claim: this file is about the

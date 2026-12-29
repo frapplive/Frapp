@@ -9,6 +9,7 @@ import {
   CHAT_CATEGORY_REPOSITORY,
   type IChatCategoryRepository,
 } from '#domain/repositories/chat.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import type { ChatSidebarPreferences } from '#domain/entities/chat-sidebar.entity';
 import {
   InvalidInputError,
@@ -38,6 +39,7 @@ describe('ChatSidebarService', () => {
   let service: ChatSidebarService;
   let repo: jest.Mocked<IChatSidebarRepository>;
   let categories: { findById: jest.Mock };
+  let shared: { findSeats: jest.Mock };
   let access: {
     assertChannelAccess: jest.Mock;
     filterAccessibleChannelIds: jest.Mock;
@@ -52,6 +54,7 @@ describe('ChatSidebarService', () => {
       pin: jest.fn().mockResolvedValue(undefined),
       unpin: jest.fn().mockResolvedValue(undefined),
     };
+    shared = { findSeats: jest.fn().mockResolvedValue([]) };
     categories = { findById: jest.fn().mockResolvedValue({ id: CATEGORY }) };
     access = {
       assertChannelAccess: jest.fn().mockResolvedValue({ id: 'ch-a' }),
@@ -70,6 +73,7 @@ describe('ChatSidebarService', () => {
           useValue: categories,
         },
         { provide: ChannelAccessService, useValue: access },
+        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: shared },
       ],
     }).compile();
     service = module.get(ChatSidebarService);
@@ -197,6 +201,22 @@ describe('ChatSidebarService', () => {
         ),
       ).rejects.toThrow(NotFoundError);
       expect(repo.setSectionCollapsed).not.toHaveBeenCalled();
+    });
+
+    it('folds a council only while the member has a seat in one of its channels', async () => {
+      const council = '3f2b6c1e-8f4d-4b7a-9a59-1c2d3e4f5a6b';
+      const fold = () =>
+        service.setSectionCollapsed(CHAPTER, USER, `council:${council}`, true);
+
+      await expect(fold()).rejects.toThrow(NotFoundError);
+      expect(repo.setSectionCollapsed).not.toHaveBeenCalled();
+
+      shared.findSeats.mockResolvedValue([
+        { channel: { chapter_id: council } },
+      ]);
+      await fold();
+      expect(shared.findSeats).toHaveBeenCalledWith(USER, CHAPTER);
+      expect(repo.setSectionCollapsed).toHaveBeenCalledTimes(1);
     });
 
     it('unfolds a deleted category without looking it up', async () => {

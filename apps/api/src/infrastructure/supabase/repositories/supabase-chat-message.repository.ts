@@ -84,7 +84,7 @@ function isDedupeHit(
  * message page for a field that is discarded on arrival.
  */
 export const CHAT_MESSAGE_COLUMNS =
-  'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, content, type, kind, payload, client_message_id, reply_to_id, metadata, mentions, thread_root_id, thread_reply_count, thread_last_reply_at, thread_recent_sender_ids, thread_last_reply, forwarded_from, link_preview, is_pinned, pinned_at, pinned_by, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at' as const;
+  'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, from_chapter_id, content, type, kind, payload, client_message_id, reply_to_id, metadata, mentions, thread_root_id, thread_reply_count, thread_last_reply_at, thread_recent_sender_ids, thread_last_reply, forwarded_from, link_preview, is_pinned, pinned_at, pinned_by, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at' as const;
 
 /** `ImportantMessageRow`'s. `read_channel_open` answers the same (#8804). */
 const IMPORTANT_MESSAGE_COLUMNS =

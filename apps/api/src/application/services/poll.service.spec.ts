@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/nestjs';
 import { PollService } from './poll.service';
 import { ChannelAccessService } from './channel-access.service';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import { ChatBlockService } from './chat-block.service';
 import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
 import { RbacService } from './rbac.service';
@@ -139,6 +140,7 @@ describe('PollService', () => {
 
     mockChannelRepo = {
       findById: jest.fn(),
+      findSharedById: jest.fn(),
       findByChapter: jest.fn(),
       findByIds: jest.fn(),
       findDm: jest.fn(),
@@ -239,6 +241,7 @@ describe('PollService', () => {
           provide: CHAT_MUTE_REPOSITORY,
           useValue: { findApplying: jest.fn().mockResolvedValue(null) },
         },
+        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: {} },
       ],
     }).compile();
 

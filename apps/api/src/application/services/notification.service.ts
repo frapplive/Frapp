@@ -1438,6 +1438,7 @@ export class NotificationService {
     deviceName?: string,
     notificationsEnabled?: boolean,
     drawsChatPushes = false,
+    opensSharedChats = false,
   ): Promise<PushToken> {
     const existing = await this.pushTokenRepo.findByToken(token);
     if (existing) {
@@ -1464,6 +1465,9 @@ export class NotificationService {
           // every chat push, and a `true` left from another build would send
           // pushes this one can't show in the background.
           drawsChatPushes,
+          // Whether it can open a conversation between chapters, by the same
+          // rule: a `true` left from another build would push it one it can't.
+          opensSharedChats,
         );
         return updated ?? existing;
       }
@@ -1486,6 +1490,7 @@ export class NotificationService {
       device_name: deviceName ?? null,
       notifications_enabled: notificationsEnabled ?? null,
       draws_chat_pushes: drawsChatPushes,
+      opens_shared_chats: opensSharedChats,
     });
     try {
       await this.dropOldestPushTokens(userId);

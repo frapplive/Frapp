@@ -1989,6 +1989,16 @@ export class ChatMessageDto {
   })
   sender_id: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    required: false,
+    description:
+      'In a conversation between chapters, the chapter or council the sender wrote for. Null once it is deleted, and in every other channel.',
+  })
+  from_chapter_id?: string | null;
+
   @ApiProperty({ type: String, nullable: true, required: false })
   author_name?: string | null;
 

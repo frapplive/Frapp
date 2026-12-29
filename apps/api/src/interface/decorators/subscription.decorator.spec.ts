@@ -77,6 +77,7 @@ const ROSTER = {
   ],
   paying: [
     'BillingController',
+    'BlockController',
     'FinancialInvoiceController.createPaymentIntent',
   ],
   safety: [
@@ -100,6 +101,7 @@ const ROSTER = {
     'MeetingNotesController.remove',
     'MeetingRecordingController.remove',
     'ServiceEntryController.delete',
+    'SharedConversationController',
     'StudySessionController.remove',
   ],
   councils: [

@@ -70,6 +70,7 @@ describe('Which messages a member or officer may change', () => {
         reason: 'harassment',
         details: null,
         status: 'open',
+        to: 'officers',
         created_at: '2026-01-01T12:05:00.000Z',
         resolved_at: null,
         resolved_by: null,

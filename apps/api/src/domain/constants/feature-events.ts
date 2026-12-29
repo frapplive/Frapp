@@ -229,7 +229,10 @@ export const FEATURE_EVENTS = {
     feature: 'chat',
     properties: ['type', 'is_read_only', 'has_category'],
   },
-  'message-reported': { feature: 'chat', properties: ['reason'] },
+  'message-reported': { feature: 'chat', properties: ['reason', 'to'] },
+  // Between chapters. Who was blocked is never sent.
+  'shared-person-blocked': { feature: 'chat', properties: [] },
+  'shared-person-unblocked': { feature: 'chat', properties: [] },
 
   // Documents and backwork
   'document-uploaded': {

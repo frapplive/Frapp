@@ -8,6 +8,7 @@
  * per-viewer safety control, and the two share nothing with a channel or a
  * message row but a foreign key.
  */
+import type { ReportReader } from '@repo/validation';
 
 /**
  * The reasons a member can pick from when filing a report.
@@ -189,6 +190,8 @@ export type ChatMessageReportView = Omit<
   ChatMessageReport,
   'reporter_user_id' | 'reported_attachments' | 'evidence_released_at'
 > & {
+  /** Who reads it: the chapter's officers, or Frapp's team. */
+  to: ReportReader;
   /**
    * The held attachments without their storage location
    * ({@link ReportedAttachmentSummary}). `evidence_released_at` is left out

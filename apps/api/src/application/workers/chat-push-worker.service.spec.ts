@@ -47,6 +47,7 @@ import {
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import { ChannelAccessService } from '../services/channel-access.service';
 import { RbacService } from '../services/rbac.service';
 import {
@@ -213,6 +214,7 @@ describe('ChatPushWorkerService', () => {
       },
       { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
       { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+      { provide: SHARED_CONVERSATION_REPOSITORY, useValue: {} },
       ChannelAccessService,
     ];
   }
@@ -1165,12 +1167,14 @@ describe('ChatPushWorkerService', () => {
                 user_id: 'blocker',
                 token: 'ExponentPushToken[blocker]',
                 draws_chat_pushes: false,
+                opens_shared_chats: false,
               },
               {
                 id: 't-2',
                 user_id: 'bystander',
                 token: 'ExponentPushToken[bystander]',
                 draws_chat_pushes: false,
+                opens_shared_chats: false,
               },
             ]),
             deleteByToken: jest.fn().mockResolvedValue(undefined),

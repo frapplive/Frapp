@@ -1839,6 +1839,7 @@ describe('ChatMentionService shared chapter reads (#6795)', () => {
       memberRepo,
       rbac,
       { findApplying: jest.fn().mockResolvedValue(null) } as never,
+      {} as never,
     );
     const assertChannelAccess =
       options?.assertAccess ?? jest.fn().mockResolvedValue(channel);

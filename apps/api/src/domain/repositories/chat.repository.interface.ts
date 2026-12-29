@@ -11,6 +11,7 @@ import {
   ChannelUnreadCount,
   ChannelLatestMessage,
   ListedChatChannel,
+  SharedChannelRow,
 } from '../entities/chat.entity';
 import type { ImportantMessageRow } from '../entities/chat-important.entity';
 
@@ -90,8 +91,21 @@ export class SignupClaimRefusedError extends Error {
   }
 }
 
+/**
+ * Every read here is of a chapter's own channels. A council's channels for its
+ * chapters' officers answer as if they weren't there, to the council too,
+ * because no role or list in either decides who is in one. They are read
+ * through `ISharedConversationRepository`.
+ */
 export interface IChatChannelRepository {
   findById(id: string, chapterId: string): Promise<ChatChannel | null>;
+  /**
+   * One of the channels between chapters by its id alone, and null for any
+   * other. It proves nothing about who is asking, so only what already holds
+   * its own authority calls it: a report's check that its message is still
+   * there, and Frapp's team removing the message a report names.
+   */
+  findSharedById(id: string): Promise<SharedChannelRow | null>;
   findByChapter(chapterId: string): Promise<ListedChatChannel[]>;
   /**
    * Load the given channel ids that belong to `chapterId`. `chapterId` is
@@ -117,7 +131,8 @@ export interface IChatChannelRepository {
    * gone. Keyed by id alone, because the Realtime `chat_messages` INSERT that
    * triggers the read carries no chapter; the worker scopes everything after
    * it by the returned `chapter_id`. Worker-only: a request path must read a
-   * channel with `findById(id, chapterId)`, never this.
+   * channel with `findById(id, chapterId)`, never this. The one read here that
+   * answers a channel between chapters as well.
    */
   findPushRouting(channelId: string): Promise<ChatChannelPushRouting | null>;
   /**

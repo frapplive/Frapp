@@ -120,6 +120,10 @@ const OWN_FORM_ANSWERS: Entry = {
   status: 'no-foreign-content',
   why: "The caller's own answers to a form card (#3926 step 3); nobody else's are reachable.",
 };
+const FRAPP_MODERATION: Entry = {
+  status: 'not-hidden',
+  why: "Frapp's team reviewing a report. A personal block must not blind them any more than it does an officer.",
+};
 const OFFICER_MODERATION: Entry = {
   status: 'not-hidden',
   why: '`channels:manage` moderation. "A personal block must not blind an officer acting in their role."',
@@ -135,6 +139,9 @@ const CHAT_CONTROLLERS = [
   'ChatBookmarkController',
   'ChatReportController',
   'ChatBlockController',
+  'BlockController',
+  'SharedConversationController',
+  'TeamReportController',
   'ChatImportantController',
   'PollController',
   // GIF favorites read a chat message's GIF (2026-12-04).
@@ -453,6 +460,39 @@ const HTTP_LEDGER: Record<string, Entry> = {
     why: 'Returns the block reference.',
   },
   ChatBlockController_unblockMember_v1: {
+    status: 'no-foreign-content',
+    why: 'Returns nothing.',
+  },
+
+  BlockController_list_v1: {
+    status: 'no-foreign-content',
+    why: "The caller's own blocks in every chapter, with each person's name.",
+  },
+  BlockController_block_v1: {
+    status: 'no-foreign-content',
+    why: 'Returns whom the caller blocked.',
+  },
+  BlockController_unblock_v1: {
+    status: 'no-foreign-content',
+    why: 'Returns nothing.',
+  },
+
+  // ── Between chapters ───────────────────────────────────────────────
+  SharedConversationController_list_v1: {
+    status: 'open',
+    issues: [9340],
+    why: 'The latest message: `shared_conversations` skips a sender the caller blocked in any chapter. Masked once the scenario that proves it is named here.',
+  },
+  SharedConversationController_people_v1: {
+    status: 'no-foreign-content',
+    why: 'Names, photos and roles. A block does not hide that someone is in a conversation.',
+  },
+  TeamReportController_list_v1: FRAPP_MODERATION,
+  TeamReportController_attachments_v1: FRAPP_MODERATION,
+  TeamReportController_close_v1: FRAPP_MODERATION,
+  TeamReportController_removeMessage_v1: FRAPP_MODERATION,
+  TeamReportController_stop_v1: FRAPP_MODERATION,
+  TeamReportController_liftStop_v1: {
     status: 'no-foreign-content',
     why: 'Returns nothing.',
   },

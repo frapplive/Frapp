@@ -1,4 +1,10 @@
 import { SupabaseChatChannelRepository } from './supabase-chat-channel.repository';
+import {
+  readEarly,
+  runWithEarlyReads,
+  runWithRequestReads,
+} from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import type { FrappSupabaseClient } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
 import {
@@ -509,6 +515,7 @@ describe('SupabaseChatChannelRepository — a failed read throws', () => {
     const builder: Record<string, unknown> = {};
     builder.select = jest.fn(() => builder);
     builder.eq = jest.fn(() => builder);
+    builder.not = jest.fn(() => builder);
     builder.maybeSingle = jest.fn(() => Promise.resolve({ data: null, error }));
     return {
       from: jest.fn(() => builder),
@@ -625,5 +632,86 @@ describe('SupabaseChatChannelRepository — setDefault', () => {
     await expect(
       repo.setDefault('channel-1', 'chapter-1'),
     ).rejects.toBeInstanceOf(SupabaseQueryError);
+  });
+});
+
+/**
+ * A council's job channels are its own rows, under its own id, so every read
+ * by a tenant finds them unless it says no. Each one here must, or a route
+ * nobody taught about them serves them to the whole council.
+ */
+describe('SupabaseChatChannelRepository — a channel between chapters', () => {
+  const JOB = '0a000000-0000-4000-8000-0000000000b1';
+  const job = inA({
+    ...seed().chat_channels[0],
+    id: JOB,
+    name: 'presidents',
+    type: 'COUNCIL_JOB',
+  });
+  /** Each row with its twin in another chapter, as the harness wants them. */
+  const repoOver = (rows: Record<string, unknown>[]) => {
+    const harness = createTenantHarness({
+      tables: {
+        chat_channels: rows.flatMap((row) => [
+          row,
+          inB({ ...row, id: `twin of ${String(row.id)}` }),
+        ]),
+      },
+    });
+    return {
+      harness,
+      repo: new SupabaseChatChannelRepository(harness.client),
+    };
+  };
+
+  it('is no channel of the council, by id, by name or in a list', async () => {
+    const { repo } = repoOver([job]);
+
+    await expect(repo.findById(JOB, CHAPTER_A)).resolves.toBeNull();
+    await expect(repo.findByName(CHAPTER_A, 'presidents')).resolves.toBeNull();
+    await expect(repo.findByChapter(CHAPTER_A)).resolves.toEqual([]);
+    await expect(repo.findByIds(CHAPTER_A, [JOB])).resolves.toEqual([]);
+  });
+
+  it("is refused when an early read already holds it, where no query's filter ran", async () => {
+    const { repo } = repoOver([seed().chat_channels[0]]);
+    const early = new Map<string, unknown>([
+      [sharedReadKeys.channel(CHAPTER_A, JOB), job],
+      [
+        sharedReadKeys.chapterChannels(CHAPTER_A),
+        [job, seed().chat_channels[0]],
+      ],
+    ]);
+
+    await runWithRequestReads('GET', async () => {
+      readEarly(() => Promise.resolve(early));
+      await runWithEarlyReads(async () => {
+        await expect(repo.findById(JOB, CHAPTER_A)).resolves.toBeNull();
+        const listed = await repo.findByChapter(CHAPTER_A);
+        expect(listed.map(({ id }) => id)).toEqual([CHANNEL_A]);
+      });
+    });
+  });
+
+  it("can't be renamed or deleted by the council's channel routes", async () => {
+    const { harness, repo } = repoOver([job]);
+
+    await expect(
+      repo.update(JOB, CHAPTER_A, { name: 'mine now' }),
+    ).rejects.toThrow();
+    await repo.delete(JOB, CHAPTER_A);
+
+    expect(
+      harness.ops.flatMap(({ mode, matched }) =>
+        mode === 'update' || mode === 'delete' ? matched : [],
+      ),
+    ).toEqual([]);
+  });
+
+  it('findSharedById answers it, and never an ordinary channel', async () => {
+    const { repo } = repoOver([job, seed().chat_channels[0]]);
+
+    await expect(repo.findSharedById(JOB)).resolves.toMatchObject({ id: JOB });
+    await expect(repo.findSharedById(CHANNEL_A)).resolves.toBeNull();
   });
 });

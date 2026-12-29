@@ -2471,6 +2471,47 @@ export interface paths {
         patch: operations["NotificationController_updateSettings_v1"];
         trace?: never;
     };
+    "/v1/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone the caller blocked, in any chapter */
+        get: operations["BlockController_list_v1"];
+        put?: never;
+        /**
+         * Block someone from another chapter (idempotent)
+         * @description 404 unless they are in the conversation, or wrote something in it the caller can read.
+         */
+        post: operations["BlockController_block_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blocks/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unblock someone everywhere (idempotent)
+         * @description Ends every block the caller made on them, the ones in their own chapters’ chat too.
+         */
+        delete: operations["BlockController_unblock_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/devices": {
         parameters: {
             query?: never;
@@ -10754,6 +10795,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shared-conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller’s conversations with other chapters, by council
+         * @description A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. Empty for anyone who isn’t an officer in one.
+         */
+        get: operations["SharedConversationController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared-conversations/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who is in a conversation between chapters */
+        get: operations["SharedConversationController_people_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Messages reported between chapters, newest first
+         * @description 403 `frapp.team_only` for anyone who isn’t on Frapp’s team, here and on every route below. A report about the caller, or on a message they reported, is left out, and answers 404 below.
+         */
+        get: operations["TeamReportController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/reports/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The files an open report holds
+         * @description 409 once it is closed, when its files are released.
+         */
+        get: operations["TeamReportController_attachments_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/reports/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a report and leave its message
+         * @description 409 when it is already closed.
+         */
+        post: operations["TeamReportController_close_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/reports/{id}/remove-message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the reported message
+         * @description Closes every open report on it. A message already gone still closes them. 409 when the report is already closed.
+         */
+        post: operations["TeamReportController_removeMessage_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/reports/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Stop who wrote it from writing to other chapters
+         * @description Works on an open or a closed report, and doesn’t close it. Again, it replaces how long. 409 when there is no account left to stop.
+         */
+        put: operations["TeamReportController_stop_v1"];
+        post?: never;
+        /** Let them write to other chapters again */
+        delete: operations["TeamReportController_liftStop_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11990,6 +12169,11 @@ export interface components {
              * @description Null for an imported archive message, which names its author in author_name instead. Kept on a masked row: the blocker chose the block, so reading their own list back is not a disclosure — and without it a client cannot reconcile a server-masked row against the list it applies itself.
              */
             sender_id: string | null;
+            /**
+             * Format: uuid
+             * @description In a conversation between chapters, the chapter or council the sender wrote for. Null once it is deleted, and in every other channel.
+             */
+            from_chapter_id?: string | null;
             author_name?: string | null;
             author_avatar_path?: string | null;
             author_external_id?: string | null;
@@ -12225,6 +12409,11 @@ export interface components {
              * @description Null for an imported archive message, which names its author in author_name instead. Kept on a masked row: the blocker chose the block, so reading their own list back is not a disclosure — and without it a client cannot reconcile a server-masked row against the list it applies itself.
              */
             sender_id: string | null;
+            /**
+             * Format: uuid
+             * @description In a conversation between chapters, the chapter or council the sender wrote for. Null once it is deleted, and in every other channel.
+             */
+            from_chapter_id?: string | null;
             author_name?: string | null;
             author_avatar_path?: string | null;
             author_external_id?: string | null;
@@ -12537,6 +12726,11 @@ export interface components {
             details: string | null;
             /** @enum {string} */
             status: "open" | "reviewed" | "actioned" | "dismissed";
+            /**
+             * @description Who reads it: the chapter’s own officers, or Frapp’s team for a message in a conversation between chapters.
+             * @enum {string}
+             */
+            to: "officers" | "frapp";
             created_at: string;
             resolved_at: string | null;
             /** Format: uuid */
@@ -12586,6 +12780,11 @@ export interface components {
             details: string | null;
             /** @enum {string} */
             status: "open" | "reviewed" | "actioned" | "dismissed";
+            /**
+             * @description Who reads it: the chapter’s own officers, or Frapp’s team for a message in a conversation between chapters.
+             * @enum {string}
+             */
+            to: "officers" | "frapp";
             created_at: string;
             resolved_at: string | null;
             /** Format: uuid */
@@ -12872,6 +13071,8 @@ export interface components {
             notifications_enabled?: boolean;
             /** @description Whether this build draws chat pushes itself, as a message from the sender with their photo (Android builds with the app's own notification receiver). The API then sends this token its chat pushes as data-only messages. Omitted means no, and is stored as false. */
             draws_chat_pushes?: boolean;
+            /** @description Whether this build can open a conversation between chapters. Only a token that says so is pushed about one. Omitted means no, and is stored as false. */
+            opens_shared_chats?: boolean;
         };
         NotificationActionDto: {
             /**
@@ -13087,6 +13288,32 @@ export interface components {
              * @enum {string}
              */
             desktop_app_platform?: "windows" | "mac" | "linux";
+        };
+        BlockedPersonDto: {
+            /** Format: uuid */
+            user_id: string;
+            name: string;
+            avatar_url: string | null;
+            /** @description Their chapter when they were blocked; null once it is gone. */
+            chapter_name: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BlockListDto: {
+            /** @description Everyone the caller blocked, in any chapter, newest first. In a conversation between chapters a client masks these people, and holds what it can’t mask while this read fails. */
+            people: components["schemas"]["BlockedPersonDto"][];
+        };
+        CreateBlockDto: {
+            /**
+             * Format: uuid
+             * @description Whom to block.
+             */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description A conversation between chapters that the caller is in, and that the other person is in or wrote in.
+             */
+            channel_id: string;
         };
         MemberDeviceDto: {
             /**
@@ -14692,6 +14919,11 @@ export interface components {
              * @description Null for an imported archive message, which names its author in author_name instead. Kept on a masked row: the blocker chose the block, so reading their own list back is not a disclosure — and without it a client cannot reconcile a server-masked row against the list it applies itself.
              */
             sender_id: string | null;
+            /**
+             * Format: uuid
+             * @description In a conversation between chapters, the chapter or council the sender wrote for. Null once it is deleted, and in every other channel.
+             */
+            from_chapter_id?: string | null;
             author_name?: string | null;
             author_avatar_path?: string | null;
             author_external_id?: string | null;
@@ -18948,6 +19180,11 @@ export interface components {
              * @description Null for an imported archive message, which names its author in author_name instead. Kept on a masked row: the blocker chose the block, so reading their own list back is not a disclosure — and without it a client cannot reconcile a server-masked row against the list it applies itself.
              */
             sender_id: string | null;
+            /**
+             * Format: uuid
+             * @description In a conversation between chapters, the chapter or council the sender wrote for. Null once it is deleted, and in every other channel.
+             */
+            from_chapter_id?: string | null;
             author_name?: string | null;
             author_avatar_path?: string | null;
             author_external_id?: string | null;
@@ -22868,6 +23105,198 @@ export interface components {
         ChapterSetupDto: {
             /** @description Only the lines the caller can do, while their module is on; empty for a member who can do none. */
             lines: components["schemas"]["ChapterSetupLineDto"][];
+        };
+        SharedConversationStopDto: {
+            /**
+             * Format: date-time
+             * @description Null until Frapp lifts it.
+             */
+            until: string | null;
+        };
+        /** @enum {string} */
+        BetweenChapters: "COUNCIL_JOB" | "COUNCIL_ANNOUNCEMENTS";
+        SharedLatestMessageDto: {
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: uuid */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description The sender's `users.id`, or null for an imported archive message, which carries `author_name` instead.
+             */
+            sender_id: string | null;
+            author_name: string | null;
+            /** @description The message body, cut to its first 500 characters, for a preview. Empty for a card or a file-only message. A record it mentions is in words: an event the caller may see by its name, any other as “a task”, “an event” or “a document”. */
+            content: string;
+            /** @description The message kind (`text`, `event`, `system_audit`, ...). */
+            kind: string;
+            /** @description The audit payload, set only when `kind` is `system_audit`; null for every other kind. */
+            payload: {
+                [key: string]: unknown;
+            } | null;
+            attachment_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** @description When the latest message is a forward (#4864), its copy, `content` cut to 500, so a forward with no comment previews as “Forwarded: …”. Withheld (`sender_blocked: true`) when the caller blocked the original’s author. Null otherwise. */
+            forwarded_from: components["schemas"]["ForwardedMessageDto"] | null;
+            /** @description The latest message is a GIF (#4657). A GIF has no text, so a preview reads “GIF”. */
+            has_gif: boolean;
+            /**
+             * @description Read receipts (#5519). On a DM or group DM whose latest message is the caller’s: `read` once every other member has read past it, `sent` until then. A member who turned read receipts off never counts as having read it, and a caller who turned them off always gets `sent`. Null on any other row.
+             * @enum {string|null}
+             */
+            read_status: "sent" | "read" | null;
+            /** @description The sender’s own name. They may be from another chapter, so the caller’s roster can’t name them. */
+            sender_name: string | null;
+            /**
+             * Format: uuid
+             * @description The chapter or council they wrote for; null once it is deleted.
+             */
+            from_chapter_id: string | null;
+        };
+        SharedConversationDto: {
+            /**
+             * Format: uuid
+             * @description The channel id every `/v1/channels/{id}` chat route takes.
+             */
+            id: string;
+            type: components["schemas"]["BetweenChapters"];
+            /**
+             * @description The job its people have; null for the announcements channel.
+             * @enum {string|null}
+             */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator" | null;
+            name: string;
+            /** @description False in an announcements channel for a chapter’s officers, and everywhere while `stopped` is set. */
+            can_post: boolean;
+            /** @description Whether the caller can delete anyone’s message: a council officer who manages the council’s channels. */
+            can_remove: boolean;
+            /** @description How many people are in it for a chapter. */
+            officers: number;
+            /** @description How many people are in it for the council. */
+            council_officers: number;
+            /** @description How many chapters `officers` are from. */
+            chapters: number;
+            unread: components["schemas"]["ChannelUnreadCountDto"];
+            /** @description Null when there is nothing in it the caller may read. */
+            latest: components["schemas"]["SharedLatestMessageDto"] | null;
+            /** @description The caller’s own, for the chapter or council they are using. */
+            notification: components["schemas"]["ChannelNotificationPreferenceDto"];
+        };
+        SharedConversationCouncilDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
+            /** @description Announcements first, then the jobs in their usual order. */
+            channels: components["schemas"]["SharedConversationDto"][];
+        };
+        SharedConversationListDto: {
+            /** @description Set while Frapp has stopped the caller from writing to other chapters. Posting, replying and reacting answer 403 `chat.shared_stopped`. */
+            stopped: components["schemas"]["SharedConversationStopDto"] | null;
+            councils: components["schemas"]["SharedConversationCouncilDto"][];
+        };
+        SharedConversationPersonDto: {
+            /** Format: uuid */
+            user_id: string;
+            /** @description Their own name, never the nickname their chapter gave them. */
+            name: string;
+            avatar_url: string | null;
+            /**
+             * Format: uuid
+             * @description Which of `chapters` they are here for. Null once it, or their account, is deleted.
+             */
+            chapter_id: string | null;
+            /** @description False for someone who left, whose earlier messages the caller can still see. */
+            here: boolean;
+            /** @description They are here for the council. */
+            council: boolean;
+            /** @description Their role in that chapter or council, while they are here. */
+            title: string | null;
+        };
+        SharedConversationPeopleDto: {
+            /** @description One row for each person and chapter, so someone who wrote for two has two. */
+            people: components["schemas"]["SharedConversationPersonDto"][];
+            /** @description The council too, when its officers are in `people`. */
+            chapters: components["schemas"]["CouncilEventTenantDto"][];
+        };
+        TeamReportAttachmentsDto: {
+            count: number;
+            /** @description Their content types, each once. */
+            kinds: string[];
+        };
+        TeamReportWhereDto: {
+            /** @description Null once the council is deleted. */
+            council_name: string | null;
+            /**
+             * @description Null for the council’s announcements.
+             * @enum {string|null}
+             */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator" | null;
+        };
+        TeamReportPersonDto: {
+            name: string;
+            chapter_name: string | null;
+        };
+        TeamReportStopDto: {
+            /**
+             * Format: date-time
+             * @description Null until it is lifted.
+             */
+            until: string | null;
+        };
+        TeamReportDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * @description `reviewed` was closed with nothing done; `actioned` had its message removed.
+             * @enum {string}
+             */
+            status: "open" | "reviewed" | "actioned";
+            /** @enum {string} */
+            reason: "spam" | "harassment" | "hate" | "violence" | "sexual" | "self_harm" | "other";
+            /** @description What the person who reported it added. */
+            note: string | null;
+            /** @description The message as it read when it was reported. */
+            words: string | null;
+            attachments: components["schemas"]["TeamReportAttachmentsDto"];
+            /** @description The message is deleted. */
+            message_gone: boolean;
+            where: components["schemas"]["TeamReportWhereDto"];
+            /** @description Who wrote it; null once their account is deleted. */
+            person: components["schemas"]["TeamReportPersonDto"] | null;
+            reported_by: components["schemas"]["TeamReportPersonDto"] | null;
+            /** @description Set while who wrote it can’t write to other chapters. */
+            stop: components["schemas"]["TeamReportStopDto"] | null;
+            /** @description False when there is no account left to stop. */
+            can_stop: boolean;
+        };
+        TeamReportPageDto: {
+            reports: components["schemas"]["TeamReportDto"][];
+            /**
+             * Format: date-time
+             * @description Send it as `before` for the next page; null on the last.
+             */
+            next: string | null;
+        };
+        TeamReportFileDto: {
+            filename: string;
+            content_type: string | null;
+            byte_size: number | null;
+            /** @description Signed download URL, valid for an hour. */
+            download_url: string;
+        };
+        SetTeamReportStopDto: {
+            /** @enum {string} */
+            for: "week" | "until_lifted";
         };
     };
     responses: never;
@@ -28232,6 +28661,94 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserSettingsDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BlockController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockListDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BlockController_block_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBlockDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedPersonDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BlockController_unblock_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -45829,6 +46346,248 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChapterSetupDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SharedConversationController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedConversationListDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SharedConversationController_people_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedConversationPeopleDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeamReportController_list_v1: {
+        parameters: {
+            query?: {
+                view?: "open" | "closed";
+                /** @description The `next` of the page above, for the one after it. */
+                before?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReportPageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeamReportController_attachments_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReportFileDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeamReportController_close_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReportDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeamReportController_removeMessage_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReportDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeamReportController_stop_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTeamReportStopDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReportDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeamReportController_liftStop_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

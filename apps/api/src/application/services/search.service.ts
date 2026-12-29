@@ -36,10 +36,21 @@ export interface SearchResult {
    * masked ones — see `chat-block-mask.ts`.
    */
   messages: MaskedChatMessage[];
+  /**
+   * Hits in the caller's conversations between chapters, masked by everyone
+   * they blocked anywhere. Apart from `messages`, because an installed app has
+   * no channel to open one in.
+   */
+  between_messages?: SharedMessageHit[];
 }
 
+/** The sender may be from another chapter, so the caller's roster can't name them. */
+export type SharedMessageHit = MaskedChatMessage & {
+  sender_name: string | null;
+};
+
 /** Which of the four result arrays a search hit belongs to. */
-export type SearchSource = keyof SearchResult;
+export type SearchSource = Exclude<keyof SearchResult, 'between_messages'>;
 
 /**
  * What a caller may narrow a search by. `channelId` scopes the message source

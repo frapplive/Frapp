@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { ReportReader } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type {
   FrappSupabaseClient,
@@ -560,6 +561,10 @@ function stripReportRow(row: Record<string, unknown>): ChatMessageReportView {
     'reporter_user_id',
     'evidence_released_at',
   ]);
+  // A report about a conversation between chapters belongs to no chapter.
+  rest.to = (
+    row.chapter_id === null ? 'frapp' : 'officers'
+  ) satisfies ReportReader;
   rest.reported_attachments = readAttachments(row.reported_attachments).map(
     ({ filename, content_type, byte_size }) => ({
       filename,

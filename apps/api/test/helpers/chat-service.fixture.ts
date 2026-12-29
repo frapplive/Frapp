@@ -19,6 +19,7 @@ import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import type { IStorageProvider } from '#domain/adapters/storage.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-scheduled-message.repository.interface';
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
@@ -114,6 +115,7 @@ export const baseMessage: ChatMessage = {
 export async function createChatServiceFixture() {
   const mockChannelRepo: jest.Mocked<IChatChannelRepository> = {
     findById: jest.fn(),
+    findSharedById: jest.fn(),
     findByChapter: jest.fn(),
     findByIds: jest.fn(),
     findDm: jest.fn(),
@@ -391,6 +393,7 @@ export async function createChatServiceFixture() {
         provide: CHAT_MUTE_REPOSITORY,
         useValue: { findApplying: jest.fn().mockResolvedValue(null) },
       },
+      { provide: SHARED_CONVERSATION_REPOSITORY, useValue: {} },
       ChannelAccessListService,
       { provide: ROLE_REPOSITORY, useValue: mockRoleRepo },
       { provide: ROLE_TIER_REPOSITORY, useValue: mockTierRepo },

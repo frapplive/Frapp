@@ -182,6 +182,7 @@ describe('NotificationService', () => {
     last_registered_at: '2026-02-27T00:00:00.000Z',
     notifications_enabled: null,
     draws_chat_pushes: false,
+    opens_shared_chats: false,
   };
   /** What `basePushToken` goes to the provider as. */
   const basePushTarget = {
@@ -2015,6 +2016,7 @@ describe('NotificationService', () => {
         device_name: 'iPhone',
         notifications_enabled: null,
         draws_chat_pushes: false,
+        opens_shared_chats: false,
       });
       expect(result).toEqual(basePushToken);
     });
@@ -2050,6 +2052,34 @@ describe('NotificationService', () => {
 
       expect(mockPushTokenRepo.markRegistered.mock.calls[0][4]).toBe(true);
       expect(mockPushTokenRepo.markRegistered.mock.calls[1][4]).toBeUndefined();
+    });
+
+    it('stores whether the build can open a conversation between chapters, and silence as no', async () => {
+      const register = (opens?: boolean) =>
+        service.registerPushToken(
+          'u-1',
+          'ExponentPushToken[xxx]',
+          undefined,
+          undefined,
+          undefined,
+          opens,
+        );
+      mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
+      mockPushTokenRepo.create.mockResolvedValue(basePushToken);
+      mockPushTokenRepo.markRegistered.mockResolvedValue(basePushToken);
+
+      mockPushTokenRepo.findByToken.mockResolvedValueOnce(null);
+      await register(true);
+      expect(mockPushTokenRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ opens_shared_chats: true }),
+      );
+
+      mockPushTokenRepo.findByToken.mockResolvedValue(basePushToken);
+      await register(true);
+      await register();
+      expect(
+        mockPushTokenRepo.markRegistered.mock.calls.map((call) => call[6]),
+      ).toEqual([true, false]);
     });
 
     it('stores whether the build draws chat pushes, and a register that says nothing as no (#6035)', async () => {
@@ -2204,6 +2234,7 @@ describe('NotificationService', () => {
         undefined,
         undefined,
         false,
+        false,
       );
       const now = mockPushTokenRepo.markRegistered.mock.calls[0][2];
       expect(Number.isNaN(Date.parse(now))).toBe(false);
@@ -2229,6 +2260,7 @@ describe('NotificationService', () => {
         'ios 26.1 · iPhone',
         undefined,
         false,
+        false,
       );
       expect(mockPushTokenRepo.create).not.toHaveBeenCalled();
       expect(result).toEqual(labelled);
@@ -2252,6 +2284,7 @@ describe('NotificationService', () => {
         expect.any(String),
         'ios 26.2 · iPhone',
         undefined,
+        false,
         false,
       );
       expect(result).toEqual(after);
@@ -2287,6 +2320,7 @@ describe('NotificationService', () => {
         expect.any(String),
         undefined,
         undefined,
+        false,
         false,
       );
       expect(result).toEqual(basePushToken);

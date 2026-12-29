@@ -75,6 +75,7 @@ describe('ChatReportService', () => {
     reason: 'harassment',
     details: null,
     status: 'open',
+    to: 'officers',
     created_at: '2026-03-01T00:01:00.000Z',
     resolved_at: null,
     resolved_by: null,

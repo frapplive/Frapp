@@ -12,8 +12,10 @@ import { omitColumns } from '../supabase.utils';
 /**
  * Per-chapter member block list (#2257).
  *
- * Every query filters on **both** `chapter_id` and `blocker_user_id`. The
- * chapter predicate is the ordinary tenancy rule — a block is scoped to one
+ * Every query on the table filters on **both** `chapter_id` and
+ * `blocker_user_id`; the two reads of a person's blocks everywhere go through
+ * functions, for conversations between chapters alone. The chapter predicate
+ * is the ordinary tenancy rule — a block is scoped to one
  * chapter, because a member can belong to several and blocking someone in one
  * says nothing about another. The blocker predicate is the privacy guarantee:
  * `spec/behavior/chat/README.md` requires that a blocked member cannot discover
@@ -111,6 +113,35 @@ export class SupabaseChatMemberBlockRepository implements IChatMemberBlockReposi
       }),
     );
     return new Set(chunks.flat().map((row) => row.blocker_user_id));
+  }
+
+  /** Shared inside a read-only scope, as {@link findBlockedUserIds} is. */
+  findPersonBlocked(blockerUserId: string): Promise<string[]> {
+    return readOnceShared(
+      sharedReadKeys.personBlocked(blockerUserId),
+      async () => {
+        const { data, error } = await this.supabase.rpc(
+          'shared_blocked_user_ids',
+          { p_user_id: blockerUserId },
+        );
+        if (error) throw new SupabaseQueryError(error);
+        return data ?? [];
+      },
+    );
+  }
+
+  /** One call however many there are: the ids go in the body, not the URL. */
+  async findPersonBlockersAmong(
+    blockedUserId: string,
+    candidateBlockerUserIds: string[],
+  ): Promise<Set<string>> {
+    if (candidateBlockerUserIds.length === 0) return new Set();
+    const { data, error } = await this.supabase.rpc('shared_blockers_among', {
+      p_blocked_user_id: blockedUserId,
+      p_candidates: candidateBlockerUserIds,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return new Set(data ?? []);
   }
 
   /**
