@@ -1,0 +1,66 @@
+import { councilJobPlural } from "./between-chapters";
+import type { CouncilJob } from "./council-officers";
+
+/**
+ * The page where Frapp's team handles what's reported between chapters
+ * (`spec/behavior/chat/between-chapters.md` § Blocking and reporting): where it
+ * is, and its words.
+ */
+
+/** Where the page opens. The team's email links to it. */
+export const TEAM_REPORTS_PATH = "/team/reports";
+
+export const TEAM_REPORT_VIEWS = ["open", "closed"] as const;
+export type TeamReportViewName = (typeof TEAM_REPORT_VIEWS)[number];
+
+/** Closed with its message left, or with its message removed. */
+export const TEAM_REPORT_STATUSES = ["open", "reviewed", "actioned"] as const;
+export type TeamReportStatus = (typeof TEAM_REPORT_STATUSES)[number];
+
+const CANT_WRITE = "They can't write to other chapters.";
+
+export const TEAM_REPORT_WORDS = {
+  title: "Reports",
+  views: { open: "Open", closed: "Closed" },
+  empty: { open: "No open reports", closed: "No closed reports" },
+  facts: {
+    reason: "Reason",
+    note: "Note",
+    where: "Sent in",
+    reportedBy: "Reported by",
+    stopped: "Stopped",
+  },
+  close: "Close report",
+  removeMessage: "Remove message",
+  stop: { week: "Stop for a week", until_lifted: "Stop until you undo it" },
+  liftStop: "Let them write again",
+  /** Under Stopped, for a stop with no end. One with an end counts down. */
+  untilUndone: "Until you undo it",
+  confirmRemove: {
+    title: "Remove this message?",
+    body: "Everyone will see it was deleted.",
+  },
+  confirmStop: {
+    week: (name: string) => ({
+      title: `Stop ${name} for a week?`,
+      body: CANT_WRITE,
+    }),
+    until_lifted: (name: string) => ({
+      title: `Stop ${name} until you undo it?`,
+      body: CANT_WRITE,
+    }),
+  },
+  /** "Presidents, State IFC". The council's name goes when it is deleted. */
+  where: ({
+    council_name,
+    job,
+  }: {
+    council_name: string | null;
+    job: CouncilJob | null;
+  }) =>
+    council_name &&
+    `${job ? councilJobPlural(job) : "Announcements"}, ${council_name}`,
+  /** On a closed one. `day` is written out: "December 21". */
+  closedOn: (status: TeamReportStatus, day: string) =>
+    `${status === "actioned" ? "Message removed" : "Closed"} ${day}`,
+} as const;

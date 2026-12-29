@@ -9,7 +9,11 @@ import { join, relative } from 'node:path';
  * place in it, and takes the council's id from the channel, never from the
  * caller. Add yours with the spec that proves it.
  */
-const OPTED_IN = ['application/services/shared-conversation.service.ts'];
+const OPTED_IN = [
+  'application/services/chat-report.service.ts',
+  'application/services/person-block.service.ts',
+  'application/services/shared-conversation.service.ts',
+];
 
 const SRC = join(__dirname, '../..');
 

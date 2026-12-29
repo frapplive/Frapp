@@ -108,6 +108,8 @@ export interface FrappReport {
   words: string | null;
   attachments: ReportedAttachment[];
   evidence_released_at: string | null;
+  /** Null while it is open. */
+  closed_at: string | null;
   message_id: string | null;
   channel_id: string | null;
   message_gone: boolean;

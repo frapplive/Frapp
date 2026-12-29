@@ -15,8 +15,12 @@ import { ChatEditService } from './chat-edit.service';
 import { ChatAttachmentService } from './chat-attachment.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
+import { SharedReportMailService } from './shared-report-mail.service';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
+import {
+  CHAT_MESSAGE_REPORT_REPOSITORY,
+  FRAPP_QUEUE,
+} from '#domain/repositories/chat-moderation.repository.interface';
 import type { IChatMessageReportRepository } from '#domain/repositories/chat-moderation.repository.interface';
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import type { ChatMessageReportView } from '#domain/entities/chat-moderation.entity';
@@ -84,7 +88,12 @@ describe('ChatReportService', () => {
 
   let service: ChatReportService;
   let reportRepo: jest.Mocked<IChatMessageReportRepository>;
-  let channelAccess: { assertMessageAccess: jest.Mock };
+  let channelAccess: { messageAndChannel: jest.Mock };
+  /** What the check answers for a message in the chapter's own channel. */
+  const inChapter = (message: unknown) => ({
+    message,
+    channel: { id: 'chan-1', chapter_id: CHAPTER },
+  });
   let chatService: {
     deleteReportedMessage: jest.Mock;
     reportedMessageState: jest.Mock;
@@ -97,6 +106,7 @@ describe('ChatReportService', () => {
   };
   let rbac: { findUserIdsWithPermissions: jest.Mock };
   let notificationService: { notifyUser: jest.Mock };
+  let mail: { sendNew: jest.Mock };
 
   beforeEach(async () => {
     captureException.mockClear();
@@ -120,9 +130,14 @@ describe('ChatReportService', () => {
       findPendingRelease: jest.fn().mockResolvedValue([]),
       listPendingRelease: jest.fn().mockResolvedValue([]),
       markEvidenceReleased: jest.fn().mockResolvedValue(undefined),
+      findFrappReports: jest.fn(),
+      findFrappReport: jest.fn(),
+      claimMail: jest.fn(),
+      markMailed: jest.fn(),
     };
+    mail = { sendNew: jest.fn().mockResolvedValue(undefined) };
     channelAccess = {
-      assertMessageAccess: jest.fn().mockResolvedValue(baseMessage),
+      messageAndChannel: jest.fn().mockResolvedValue(inChapter(baseMessage)),
     };
     chatService = {
       deleteReportedMessage: jest
@@ -160,6 +175,7 @@ describe('ChatReportService', () => {
         { provide: ChatAttachmentService, useValue: attachments },
         { provide: RbacService, useValue: rbac },
         { provide: NotificationService, useValue: notificationService },
+        { provide: SharedReportMailService, useValue: mail },
       ],
     }).compile();
 
@@ -173,13 +189,14 @@ describe('ChatReportService', () => {
         reason: 'harassment',
       });
 
-      // `'read'` is the default operation on the seam, and it is the right one:
-      // a member must be able to report in #announcements, which they can read
+      // `'read'` is the right operation: a member must be able to report in #announcements, which they can read
       // but not post to. Passing `'post'` would deny exactly that.
-      expect(channelAccess.assertMessageAccess).toHaveBeenCalledWith(
+      expect(channelAccess.messageAndChannel).toHaveBeenCalledWith(
         MESSAGE_ID,
         CHAPTER,
         REPORTER,
+        'read',
+        { between: true },
       );
     });
 
@@ -188,7 +205,7 @@ describe('ChatReportService', () => {
       // channel the member cannot see (and normalizes a cross-chapter channel to
       // a 404 so the two cannot be told apart) — this asserts the service does
       // not reach the repository anyway.
-      channelAccess.assertMessageAccess.mockRejectedValue(
+      channelAccess.messageAndChannel.mockRejectedValue(
         new NotAllowedError('You do not have access to this channel'),
       );
 
@@ -204,11 +221,13 @@ describe('ChatReportService', () => {
     it('refuses a message that is already deleted, before writing or notifying', async () => {
       // Its content is "[message deleted]" for everyone, so an officer would be
       // paged about a report with nothing left to act on.
-      channelAccess.assertMessageAccess.mockResolvedValue({
-        ...baseMessage,
-        content: '[message deleted]',
-        is_deleted: true,
-      } satisfies ChatMessage);
+      channelAccess.messageAndChannel.mockResolvedValue(
+        inChapter({
+          ...baseMessage,
+          content: '[message deleted]',
+          is_deleted: true,
+        } satisfies ChatMessage),
+      );
       rbac.findUserIdsWithPermissions.mockResolvedValue(['user-president']);
 
       await expect(
@@ -231,11 +250,13 @@ describe('ChatReportService', () => {
       // it, then the member's client re-sent (a double-tap, an offline retry).
       // The replay is the idempotent answer, and it must not become a refusal
       // that says the report was never taken.
-      channelAccess.assertMessageAccess.mockResolvedValue({
-        ...baseMessage,
-        content: '[message deleted]',
-        is_deleted: true,
-      } satisfies ChatMessage);
+      channelAccess.messageAndChannel.mockResolvedValue(
+        inChapter({
+          ...baseMessage,
+          content: '[message deleted]',
+          is_deleted: true,
+        } satisfies ChatMessage),
+      );
       const existing = { ...baseReport, id: 'report-already-open' };
       reportRepo.findOwnOpenReport.mockResolvedValue(existing);
       rbac.findUserIdsWithPermissions.mockResolvedValue(['user-president']);
@@ -245,7 +266,7 @@ describe('ChatReportService', () => {
           message_id: MESSAGE_ID,
           reason: 'harassment',
         }),
-      ).resolves.toBe(existing);
+      ).resolves.toEqual(existing);
       expect(reportRepo.create).not.toHaveBeenCalled();
       expect(notificationService.notifyUser).not.toHaveBeenCalled();
     });
@@ -330,7 +351,7 @@ describe('ChatReportService', () => {
           message_id: MESSAGE_ID,
           reason: 'harassment',
         }),
-      ).resolves.toBe(baseReport);
+      ).resolves.toEqual(baseReport);
       expect(reportRepo.closeForDeletedMessage).not.toHaveBeenCalled();
       expect(notificationService.notifyUser).toHaveBeenCalledTimes(1);
     });
@@ -372,13 +393,15 @@ describe('ChatReportService', () => {
     });
 
     it('names the member who posted a Frapp Intelligence answer, not the Frapp sender (#4713)', async () => {
-      channelAccess.assertMessageAccess.mockResolvedValue({
-        ...baseMessage,
-        sender_id: '00000000-0000-0000-0000-000000000000',
-        kind: 'ask_answer',
-        content: 'Dues are due on the 1st.',
-        payload: { v: 1, asked_by: 'user-asker', question: 'When are dues?' },
-      } satisfies ChatMessage);
+      channelAccess.messageAndChannel.mockResolvedValue(
+        inChapter({
+          ...baseMessage,
+          sender_id: '00000000-0000-0000-0000-000000000000',
+          kind: 'ask_answer',
+          content: 'Dues are due on the 1st.',
+          payload: { v: 1, asked_by: 'user-asker', question: 'When are dues?' },
+        } satisfies ChatMessage),
+      );
 
       await service.fileReport(CHAPTER, REPORTER, {
         message_id: MESSAGE_ID,
@@ -401,11 +424,13 @@ describe('ChatReportService', () => {
       // its author in `author_name`; mirroring `sender_id` alone would snapshot
       // nobody — and the import purge hard-deletes exactly these rows, at which
       // point `message_id` goes NULL and the officer has content and no author.
-      channelAccess.assertMessageAccess.mockResolvedValue({
-        ...baseMessage,
-        sender_id: null,
-        author_name: 'someone#1234',
-      } satisfies ChatMessage);
+      channelAccess.messageAndChannel.mockResolvedValue(
+        inChapter({
+          ...baseMessage,
+          sender_id: null,
+          author_name: 'someone#1234',
+        } satisfies ChatMessage),
+      );
 
       await service.fileReport(CHAPTER, REPORTER, {
         message_id: MESSAGE_ID,
@@ -436,7 +461,9 @@ describe('ChatReportService', () => {
       };
 
       it('snapshots the option labels as well as the question', async () => {
-        channelAccess.assertMessageAccess.mockResolvedValue(pollMessage);
+        channelAccess.messageAndChannel.mockResolvedValue(
+          inChapter(pollMessage),
+        );
 
         await service.fileReport(CHAPTER, REPORTER, {
           message_id: MESSAGE_ID,
@@ -459,11 +486,14 @@ describe('ChatReportService', () => {
         // `metadata` and `payload`, #1575). The store below stands in for
         // the report table.
         const stored: ChatMessageReportView[] = [];
-        channelAccess.assertMessageAccess.mockResolvedValue(pollMessage);
+        channelAccess.messageAndChannel.mockResolvedValue(
+          inChapter(pollMessage),
+        );
         reportRepo.create.mockImplementation(async (input) => {
           const row: ChatMessageReportView = {
             ...baseReport,
             ...input,
+            chapter_id: CHAPTER,
             details: input.details ?? null,
           };
           stored.push(row);
@@ -477,28 +507,30 @@ describe('ChatReportService', () => {
           message_id: MESSAGE_ID,
           reason: 'harassment',
         });
-        channelAccess.assertMessageAccess.mockClear();
+        channelAccess.messageAndChannel.mockClear();
         chatService.reportedMessageState.mockClear();
 
         const [report] = await service.listReports(CHAPTER, OFFICER);
         expect(report.reported_content).toContain('something harassing');
         expect(report.reported_content).toContain('Where should we eat?');
         // Reading the queue never goes back to the message.
-        expect(channelAccess.assertMessageAccess).not.toHaveBeenCalled();
+        expect(channelAccess.messageAndChannel).not.toHaveBeenCalled();
         expect(chatService.reportedMessageState).not.toHaveBeenCalled();
       });
 
       it('reads the older `type: POLL` shape, whose options are strings in metadata', async () => {
-        channelAccess.assertMessageAccess.mockResolvedValue({
-          ...baseMessage,
-          content: 'Formal date?',
-          type: 'POLL',
-          metadata: {
-            question: 'Formal date?',
-            options: ['Friday', 'Saturday'],
-            choice_mode: 'single',
-          },
-        } satisfies ChatMessage);
+        channelAccess.messageAndChannel.mockResolvedValue(
+          inChapter({
+            ...baseMessage,
+            content: 'Formal date?',
+            type: 'POLL',
+            metadata: {
+              question: 'Formal date?',
+              options: ['Friday', 'Saturday'],
+              choice_mode: 'single',
+            },
+          } satisfies ChatMessage),
+        );
 
         await service.fileReport(CHAPTER, REPORTER, {
           message_id: MESSAGE_ID,
@@ -526,7 +558,7 @@ describe('ChatReportService', () => {
         reason: 'harassment',
       });
 
-      expect(result).toBe(existing);
+      expect(result).toEqual(existing);
     });
   });
 
@@ -613,7 +645,7 @@ describe('ChatReportService', () => {
         )
         .mockImplementation(() => undefined);
 
-      await expect(file()).resolves.toBe(baseReport);
+      await expect(file()).resolves.toEqual(baseReport);
 
       expect(notificationService.notifyUser).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledWith(
@@ -634,7 +666,7 @@ describe('ChatReportService', () => {
         )
         .mockImplementation(() => undefined);
 
-      await expect(file()).resolves.toBe(baseReport);
+      await expect(file()).resolves.toEqual(baseReport);
 
       expect(notificationService.notifyUser).not.toHaveBeenCalled();
       expect(warn).not.toHaveBeenCalled();
@@ -707,7 +739,7 @@ describe('ChatReportService', () => {
         .mockRejectedValueOnce(new Error('delivery failed'))
         .mockResolvedValueOnce(undefined);
 
-      await expect(file()).resolves.toBe(baseReport);
+      await expect(file()).resolves.toEqual(baseReport);
       expect(notificationService.notifyUser).toHaveBeenCalledTimes(2);
     });
 
@@ -715,7 +747,7 @@ describe('ChatReportService', () => {
       rbac.findUserIdsWithPermissions.mockRejectedValue(new Error('db down'));
       const reported = jest.spyOn(caughtFailure, 'reportCaughtFailure');
 
-      await expect(file()).resolves.toBe(baseReport);
+      await expect(file()).resolves.toEqual(baseReport);
       expect(notificationService.notifyUser).not.toHaveBeenCalled();
       // No officer heard about it: an error, not a log line (#4096).
       expect(reported).toHaveBeenCalledWith(
@@ -1022,7 +1054,7 @@ describe('ChatReportService', () => {
         service.removeReportedMessage('report-1', CHAPTER, OFFICER),
       ).rejects.toBe(failure);
       expect(error).toHaveBeenCalledWith(
-        `A failed chat report removal left its claim in place (report report-1, chapter ${CHAPTER})`,
+        `A failed chat report removal left its claim in place (report report-1, queue ${CHAPTER})`,
       );
       expect(captureMessage).toHaveBeenCalledTimes(1);
       expect(captureMessage).toHaveBeenCalledWith(
@@ -1440,6 +1472,164 @@ describe('ChatReportService', () => {
     });
   });
 
+  describe('a message between chapters', () => {
+    const COUNCIL = 'council-1';
+    const REPORT = {
+      ...baseReport,
+      chapter_id: FRAPP_QUEUE,
+      to: 'frapp' as const,
+    };
+    const input = { message_id: MESSAGE_ID, reason: 'harassment' as const };
+
+    beforeEach(() => {
+      channelAccess.messageAndChannel.mockResolvedValue({
+        message: { ...baseMessage, from_chapter_id: 'chapter-2' },
+        channel: {
+          id: 'chan-1',
+          chapter_id: COUNCIL,
+          seat: { chapter_id: CHAPTER, since: null, council: false },
+        },
+      });
+      reportRepo.create.mockResolvedValue({ report: REPORT, created: true });
+      reportRepo.findById.mockResolvedValue(REPORT);
+      reportRepo.resolve.mockResolvedValue({ ...REPORT, status: 'actioned' });
+      rbac.findUserIdsWithPermissions.mockResolvedValue([OFFICER]);
+    });
+
+    it('goes to Frapp, says who each side spoke for, and reaches no officer', async () => {
+      await service.fileReport(CHAPTER, REPORTER, input);
+
+      expect(reportRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          chapter_id: null,
+          reporter_chapter_id: CHAPTER,
+          reported_chapter_id: 'chapter-2',
+        }),
+      );
+      expect(mail.sendNew).toHaveBeenCalledWith('report-1', CHAPTER);
+      expect(notificationService.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('takes its files, and asks if it is still there, under the council', async () => {
+      await service.fileReport(CHAPTER, REPORTER, input);
+
+      expect(attachments.reportedAttachmentsSnapshot).toHaveBeenCalledWith(
+        MESSAGE_ID,
+        COUNCIL,
+      );
+      expect(chatService.reportedMessageState).toHaveBeenCalledWith(
+        MESSAGE_ID,
+        COUNCIL,
+      );
+    });
+
+    it("answers with the reporter's own chapter, new or repeated", async () => {
+      await expect(
+        service.fileReport(CHAPTER, REPORTER, input),
+      ).resolves.toMatchObject({ chapter_id: CHAPTER, to: 'frapp' });
+
+      reportRepo.create.mockResolvedValue({ report: REPORT, created: false });
+      await expect(
+        service.fileReport(CHAPTER, REPORTER, input),
+      ).resolves.toMatchObject({ chapter_id: CHAPTER, to: 'frapp' });
+      // The email went with the first.
+      expect(mail.sendNew).toHaveBeenCalledTimes(1);
+    });
+
+    it("a chapter's own message owes Frapp no email", async () => {
+      channelAccess.messageAndChannel.mockResolvedValue(inChapter(baseMessage));
+      reportRepo.create.mockResolvedValue({
+        report: baseReport,
+        created: true,
+      });
+      await service.fileReport(CHAPTER, REPORTER, input);
+      expect(mail.sendNew).not.toHaveBeenCalled();
+      expect(notificationService.notifyUser).toHaveBeenCalled();
+    });
+
+    it("is removed in the council's channel, on Frapp's own report", async () => {
+      await service.removeReportedMessage(
+        'report-1',
+        FRAPP_QUEUE,
+        OFFICER,
+        COUNCIL,
+      );
+
+      expect(reportRepo.findById).toHaveBeenCalledWith(
+        'report-1',
+        FRAPP_QUEUE,
+        OFFICER,
+      );
+      const [grant, tenant] = chatService.deleteReportedMessage.mock.calls[0];
+      expect(grant).toMatchObject({
+        messageId: MESSAGE_ID,
+        chapterId: COUNCIL,
+        fromFrapp: true,
+      });
+      expect(tenant).toBe(COUNCIL);
+      expect(reportRepo.resolveOpenForMessage).toHaveBeenCalledWith(
+        FRAPP_QUEUE,
+        MESSAGE_ID,
+        'actioned',
+        OFFICER,
+        expect.any(String),
+      );
+    });
+
+    it('goes back to open when the removal fails', async () => {
+      chatService.deleteReportedMessage.mockRejectedValue(new Error('down'));
+      await expect(
+        service.removeReportedMessage(
+          'report-1',
+          FRAPP_QUEUE,
+          OFFICER,
+          COUNCIL,
+        ),
+      ).rejects.toThrow('down');
+      expect(chatService.reportedMessageState).toHaveBeenCalledWith(
+        MESSAGE_ID,
+        COUNCIL,
+      );
+      expect(reportRepo.releaseClaim).toHaveBeenCalledWith(
+        'report-1',
+        FRAPP_QUEUE,
+        OFFICER,
+        expect.any(String),
+      );
+    });
+
+    it('releases what a council held apart from another council, and from one deleted', async () => {
+      const held = (id: string, tenant: string | null) => ({
+        id,
+        queue: FRAPP_QUEUE,
+        tenant,
+        status: 'actioned' as const,
+        reported_attachments: [],
+      });
+      reportRepo.listPendingRelease.mockResolvedValue([
+        held('r1', COUNCIL),
+        held('r2', null),
+        held('r3', COUNCIL),
+      ]);
+      await service.sweepPendingEvidenceReleases(new Date());
+
+      expect(
+        attachments.releaseReportEvidence.mock.calls.map(
+          ([tenant, reports]: [string | null, { id: string }[]]) => [
+            tenant,
+            reports.map(({ id }) => id),
+          ],
+        ),
+      ).toEqual([
+        [COUNCIL, ['r1', 'r3']],
+        [null, ['r2']],
+      ]);
+      expect(
+        reportRepo.markEvidenceReleased.mock.calls.map(([, queue]) => queue),
+      ).toEqual([FRAPP_QUEUE, FRAPP_QUEUE, FRAPP_QUEUE]);
+    });
+  });
+
   // An open report keeps the reported message's attachments, and releases
   // them once it resolves (#2481).
   describe('report evidence (#2481)', () => {
@@ -1452,7 +1642,8 @@ describe('ChatReportService', () => {
     };
     const pending = (id: string) => ({
       id,
-      chapter_id: CHAPTER,
+      queue: CHAPTER,
+      tenant: CHAPTER as string | null,
       status: 'actioned' as const,
       reported_attachments: [photo],
     });
@@ -1676,7 +1867,7 @@ describe('ChatReportService', () => {
           [photo],
         );
         // The report is the capability: no message or channel is read.
-        expect(channelAccess.assertMessageAccess).not.toHaveBeenCalled();
+        expect(channelAccess.messageAndChannel).not.toHaveBeenCalled();
         expect(chatService.reportedMessageState).not.toHaveBeenCalled();
       });
 
@@ -1707,7 +1898,8 @@ describe('ChatReportService', () => {
       it('answers an empty list for an open report that holds nothing', async () => {
         reportRepo.findEvidence.mockResolvedValue({
           id: 'report-1',
-          chapter_id: CHAPTER,
+          queue: CHAPTER,
+          tenant: CHAPTER,
           status: 'open',
           reported_attachments: [],
         });
@@ -1722,6 +1914,7 @@ describe('ChatReportService', () => {
     describe('sweepPendingEvidenceReleases', () => {
       const NOW = new Date('2026-09-30T12:00:00.000Z');
       const OTHER_CHAPTER = 'chapter-2';
+      const IN_OTHER_CHAPTER = { queue: OTHER_CHAPTER, tenant: OTHER_CHAPTER };
       // Fifteen minutes back: past it, a removal's claim can no longer be
       // withdrawn to open.
       const RESOLVED_BEFORE = '2026-09-30T11:45:00.000Z';
@@ -1729,7 +1922,7 @@ describe('ChatReportService', () => {
       it('releases a page a chapter at a time, stamping each report on its own outcome, and counts the ones it stamped', async () => {
         reportRepo.listPendingRelease.mockResolvedValueOnce([
           pending('report-1'),
-          { ...pending('report-3'), chapter_id: OTHER_CHAPTER },
+          { ...pending('report-3'), ...IN_OTHER_CHAPTER },
           pending('report-2'),
         ]);
         attachments.releaseReportEvidence.mockImplementation(
@@ -1757,7 +1950,7 @@ describe('ChatReportService', () => {
         );
         expect(attachments.releaseReportEvidence).toHaveBeenCalledWith(
           OTHER_CHAPTER,
-          [{ ...pending('report-3'), chapter_id: OTHER_CHAPTER }],
+          [{ ...pending('report-3'), ...IN_OTHER_CHAPTER }],
           new Date(RESOLVED_BEFORE),
         );
         expect(
@@ -1833,7 +2026,7 @@ describe('ChatReportService', () => {
       it("keeps going past one chapter's failure", async () => {
         reportRepo.listPendingRelease.mockResolvedValueOnce([
           pending('report-1'),
-          { ...pending('report-2'), chapter_id: OTHER_CHAPTER },
+          { ...pending('report-2'), ...IN_OTHER_CHAPTER },
         ]);
         attachments.releaseReportEvidence
           .mockRejectedValueOnce(new Error('boom'))

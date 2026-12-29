@@ -18,7 +18,11 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
+import type {
+  ChatChannel,
+  ChatMessage,
+  SharedChannelRow,
+} from '#domain/entities/chat.entity';
 import type { Member } from '#domain/entities/member.entity';
 import {
   EMPTY_ACCESS_HOLDER,
@@ -1026,7 +1030,8 @@ describe('ChannelAccessService', () => {
       resolved_by: null,
       reported_attachments: [],
     };
-    const grant = () => ReportedMessageGrant.fromOpenReport(openReport);
+    const grant = () =>
+      ReportedMessageGrant.fromOpenReport(openReport, 'chap-1');
 
     beforeEach(() => {
       mockChannelRepo.findById.mockResolvedValue(dmChannel);
@@ -1177,22 +1182,69 @@ describe('ChannelAccessService', () => {
       ).rejects.toThrow(NotAllowedError);
     });
 
+    describe("Frapp's team, removing a message between chapters", () => {
+      const COUNCIL = 'council-1';
+      const frapps = ReportedMessageGrant.fromOpenReport(
+        { ...openReport, chapter_id: 'frapp', to: 'frapp' },
+        COUNCIL,
+      );
+      const remove = (tenant = COUNCIL) =>
+        service.assertMessageAccess(
+          'msg-reported',
+          tenant,
+          'user-frapp',
+          'delete',
+          frapps,
+        );
+
+      beforeEach(() => {
+        mockMessageRepo.findById.mockResolvedValue(reported);
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
+        mockChannelRepo.findSharedById.mockResolvedValue({
+          id: 'ch-dm',
+          type: 'COUNCIL_JOB',
+          chapter_id: COUNCIL,
+        } as SharedChannelRow);
+      });
+
+      it('reaches the one it names, a member of nothing', async () => {
+        await expect(remove()).resolves.toEqual(reported);
+      });
+
+      it("reaches no chapter's own channel", async () => {
+        mockChannelRepo.findSharedById.mockResolvedValue(null);
+        mockChannelRepo.findById.mockResolvedValue(dmChannel);
+        await expect(remove()).rejects.toThrow(NotFoundError);
+      });
+
+      it("reaches no other council's", async () => {
+        mockChannelRepo.findSharedById.mockResolvedValue({
+          id: 'ch-dm',
+          chapter_id: 'council-2',
+        } as SharedChannelRow);
+        await expect(remove()).rejects.toThrow(NotFoundError);
+      });
+    });
+
     describe('ReportedMessageGrant.fromOpenReport', () => {
       it.each(['reviewed', 'actioned', 'dismissed'] as const)(
         'refuses a %s report',
         (status) => {
           expect(() =>
-            ReportedMessageGrant.fromOpenReport({ ...openReport, status }),
+            ReportedMessageGrant.fromOpenReport(
+              { ...openReport, status },
+              'chap-1',
+            ),
           ).toThrow(ConflictError);
         },
       );
 
       it('refuses a report whose message was hard-deleted', () => {
         expect(() =>
-          ReportedMessageGrant.fromOpenReport({
-            ...openReport,
-            message_id: null,
-          }),
+          ReportedMessageGrant.fromOpenReport(
+            { ...openReport, message_id: null },
+            'chap-1',
+          ),
         ).toThrow(ConflictError);
       });
 

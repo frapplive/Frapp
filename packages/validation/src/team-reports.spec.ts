@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { SHARED_STOP_LENGTHS } from "./between-chapters";
+import { TEAM_REPORT_WORDS as WORDS } from "./team-reports";
+
+describe("the team's reports page", () => {
+  it("asks about a stop by name, for each length there is", () => {
+    expect(
+      SHARED_STOP_LENGTHS.map((length) => [
+        WORDS.stop[length],
+        WORDS.confirmStop[length]("Jordan").title,
+      ]),
+    ).toEqual([
+      ["Stop for a week", "Stop Jordan for a week?"],
+      ["Stop until you undo it", "Stop Jordan until you undo it?"],
+    ]);
+  });
+
+  it("says where a message was sent", () => {
+    expect(WORDS.where({ council_name: "State IFC", job: "Secretary" })).toBe(
+      "Secretaries, State IFC",
+    );
+    expect(WORDS.where({ council_name: "State IFC", job: null })).toBe(
+      "Announcements, State IFC",
+    );
+    expect(WORDS.where({ council_name: null, job: null })).toBeNull();
+  });
+
+  it("says how one was closed", () => {
+    expect(WORDS.closedOn("reviewed", "December 21")).toBe(
+      "Closed December 21",
+    );
+    expect(WORDS.closedOn("actioned", "December 18")).toBe(
+      "Message removed December 18",
+    );
+  });
+});

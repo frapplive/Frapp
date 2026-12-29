@@ -1374,8 +1374,10 @@ export class ChatAttachmentService {
   }
 
   /**
-   * Release resolved reports' evidence, all in `chapterId`, and answer which
-   * of them finished. Each object they held is
+   * Release resolved reports' evidence, all on files of `tenant`, and answer
+   * which of them finished. A null tenant is a council since deleted: nothing
+   * of it can still be scheduled, and every other check goes by the object. Each
+   * object they held is
    *
    * - **kept, and done with**, while an undeleted message still references it
    *   (the reported message itself counts, so a report dismissed over a live
@@ -1398,7 +1400,7 @@ export class ChatAttachmentService {
    * already gone succeeds, so a release that runs twice is harmless.
    */
   async releaseReportEvidence(
-    chapterId: string,
+    tenant: string | null,
     reports: readonly Pick<ReportEvidence, 'id' | 'reported_attachments'>[],
     claimWindowStart: Date,
   ): Promise<Set<string>> {
@@ -1416,10 +1418,10 @@ export class ChatAttachmentService {
           ...objectKeys(
             await this.attachmentRepo.findSharedObjects(objects, null),
           ),
-          ...(await this.namedByScheduled(chapterId, objects)),
+          ...(tenant ? await this.namedByScheduled(tenant, objects) : []),
         ]);
         const held = await this.reportRepo.findHeldObjects(
-          chapterId,
+          tenant,
           reports.map(({ id }) => id),
         );
         heldBy = new Map(held.map((object) => [objectKey(object), object]));
@@ -1427,7 +1429,7 @@ export class ChatAttachmentService {
         logThrowable(
           this.logger,
           'warn',
-          `Could not check report evidence before releasing it in chapter ${chapterId} (${objects.length} attachments)`,
+          `Could not check report evidence before releasing it in chapter ${tenant} (${objects.length} attachments)`,
           error,
         );
         return finished;
@@ -1454,7 +1456,7 @@ export class ChatAttachmentService {
       (object) => outcome.get(objectKey(object)) === 'doomed',
     );
     const failedBuckets = await this.deleteChatObjects(doomed, {
-      chapterId,
+      chapterId: tenant,
       releasingReportIds: reports.map(({ id }) => id),
     });
 

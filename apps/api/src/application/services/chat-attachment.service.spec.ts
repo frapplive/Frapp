@@ -892,6 +892,26 @@ describe('ChatAttachmentService', () => {
         expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
       });
 
+      it("still releases a deleted council's files, less what another report to Frapp holds", async () => {
+        mockReportRepo.findHeldObjects.mockResolvedValue([
+          holder(held, true, null),
+        ]);
+
+        await expect(
+          attachments.releaseReportEvidence(
+            null,
+            [report('report-1', held, archived)],
+            WINDOW_START,
+          ),
+        ).resolves.toEqual(new Set(['report-1']));
+        expect(mockReportRepo.findHeldObjects).toHaveBeenCalledWith(null, [
+          'report-1',
+        ]);
+        expect(mockStorageProvider.deleteFiles.mock.calls).toEqual([
+          ['chat-archive', [archived.storage_path]],
+        ]);
+      });
+
       it('keeps what an open report holds, and finishes: that report releases it', async () => {
         mockReportRepo.findHeldObjects.mockResolvedValue([
           holder(held, true, null),

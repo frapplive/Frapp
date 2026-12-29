@@ -14,6 +14,7 @@ import type {
   SendCouncilFormReceiptEmailParams,
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
+  SendSharedReportEmailParams,
   SendSuggestionEmailParams,
   SendBillingReminderEmailParams,
   SendPlanCanceledEmailParams,
@@ -38,6 +39,7 @@ import { inviteEmail } from './templates/invite.email';
 import { schoolCodeEmail } from './templates/school-code.email';
 import { billingReminderEmail } from './templates/billing-reminder.email';
 import { planCanceledEmail } from './templates/plan-canceled.email';
+import { sharedReportEmail } from './templates/shared-report.email';
 import { suggestionEmail } from './templates/suggestion.email';
 import { joinRequestEmail } from './templates/join-request.email';
 import { waitlistJoinedEmail } from './templates/waitlist.email';
@@ -200,6 +202,12 @@ export class ResendEmailProvider implements IEmailProvider {
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean> {
     return this.send('suggestion', () =>
       message(FRAPP_TEAM_EMAIL, suggestionEmail(params)),
+    );
+  }
+
+  sendSharedReportEmail(params: SendSharedReportEmailParams): Promise<boolean> {
+    return this.send('shared report', () =>
+      message(FRAPP_TEAM_EMAIL, sharedReportEmail(params)),
     );
   }
 

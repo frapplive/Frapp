@@ -4,6 +4,7 @@ import type { ClaimedSuggestionMail } from '#domain/entities/suggestion.entity';
 import type { ISuggestionRepository } from '#domain/repositories/suggestion.repository.interface';
 import { SuggestionEmailSweepService } from '../workers/suggestion-email-sweep.service';
 import type { AnalyticsService } from './analytics.service';
+import type { SharedReportMailService } from './shared-report-mail.service';
 import { SuggestionMailService } from './suggestion-mail.service';
 
 const owed = (
@@ -121,6 +122,22 @@ describe('SuggestionMailService', () => {
 });
 
 describe('SuggestionEmailSweepService', () => {
+  const nothing = { sent: 0, failed: 0 };
+
+  it("sends each kind the team is owed when the other's sweep fails", async () => {
+    const sweep = (suggestions: jest.Mock, reports: jest.Mock) =>
+      new SuggestionEmailSweepService(
+        { sendDue: suggestions } as unknown as SuggestionMailService,
+        { sendDue: reports } as unknown as SharedReportMailService,
+      ).handleSuggestionEmails();
+    const works = jest.fn().mockResolvedValue(nothing);
+    const fails = jest.fn().mockRejectedValue(new Error('down'));
+
+    await sweep(fails, works);
+    await sweep(works, fails);
+    expect(works).toHaveBeenCalledTimes(2);
+  });
+
   it('skips a tick while the last is still sending, and runs again after a failure', async () => {
     let finish: (value: { sent: number; failed: number }) => void = () => {};
     const sendDue = jest
@@ -129,10 +146,13 @@ describe('SuggestionEmailSweepService', () => {
         () => new Promise((resolve) => (finish = resolve)),
       )
       .mockRejectedValueOnce(new Error('down'))
-      .mockResolvedValue({ sent: 0, failed: 0 });
-    const sweep = new SuggestionEmailSweepService({
-      sendDue,
-    } as unknown as SuggestionMailService);
+      .mockResolvedValue(nothing);
+    const sweep = new SuggestionEmailSweepService(
+      { sendDue } as unknown as SuggestionMailService,
+      {
+        sendDue: jest.fn().mockResolvedValue(nothing),
+      } as unknown as SharedReportMailService,
+    );
 
     const first = sweep.handleSuggestionEmails();
     await sweep.handleSuggestionEmails();

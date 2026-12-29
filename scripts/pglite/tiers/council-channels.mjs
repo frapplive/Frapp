@@ -1092,8 +1092,19 @@ try {
     [id("81")],
   );
   await q(
-    `update chat_message_reports set mail_due_at = now(), status = 'reviewed' where id = $1`,
+    `update chat_message_reports
+        set mail_due_at = now(), status = 'reviewed', resolved_at = '2026-12-21T00:00:00Z' where id = $1`,
     [id("82")],
+  );
+  check(
+    "a closed one says when, among the closed ones only",
+    [
+      (await one(`select frapp_reports($1, false) as r`, [U.delegate])).r.map(
+        (r) => [r.id.slice(-2), r.closed_at.slice(0, 10)],
+      ),
+      await queue("delegate"),
+    ],
+    [[["82", "2026-12-21"]], ["81", "83"]],
   );
   const last = await claim(10);
   await q(`update chat_message_reports set mail_due_at = now() where id = $1`, [

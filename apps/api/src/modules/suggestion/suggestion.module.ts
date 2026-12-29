@@ -17,11 +17,14 @@ import { ChatBlockModule } from '../chat-block/chat-block.module';
 import { EmailModule } from '../email/email.module';
 import { NotificationModule } from '../notification/notification.module';
 import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
+import { SharedReportMailModule } from '../shared-report-mail/shared-report-mail.module';
 
 /**
  * The suggestions board (#8869). `ChatBlockModule` → blocking someone in your
  * own chapter is the block chat has; `NotificationModule` → who hears that
- * Frapp answered or built one; `EmailModule` → the team hears of each new one.
+ * Frapp answered or built one; `EmailModule` → the team hears of each new one,
+ * and `SharedReportMailModule` → its sweep also sends what's owed about reports
+ * between chapters.
  */
 @Module({
   imports: [
@@ -31,6 +34,7 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
     EmailModule,
     NotificationModule,
     ProfilePhotoModule,
+    SharedReportMailModule,
   ],
   controllers: [SuggestionController, SuggestionTeamController],
   providers: [

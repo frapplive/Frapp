@@ -68382,6 +68382,12 @@
             ],
             "description": "`reviewed` was closed with nothing done; `actioned` had its message removed."
           },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null while it is open."
+          },
           "reason": {
             "type": "string",
             "enum": [
@@ -68452,6 +68458,7 @@
           "id",
           "created_at",
           "status",
+          "closed_at",
           "reason",
           "note",
           "words",
