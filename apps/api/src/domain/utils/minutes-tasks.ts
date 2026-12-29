@@ -552,7 +552,7 @@ const TO_EVERYONE =
  * please just do it", whose own words name nobody.
  */
 const FOR_EVERY_MEMBER =
-  /\b(?:every(?:one| member)|each member|all (?:the )?members|the (?:whole|entire) chapter) (?:must|has to|have to|needs? to|should)\b|\b(?:ask|remind|tell|told|want)(?:s|ed)? (?:everyone|every member|all (?:the )?members|the (?:whole|entire) chapter) to\b/i;
+  /\b(?:every(?:one| member)|each member|all (?:the )?members|the (?:whole|entire) chapter) (?:who\b[^.;]{0,60} )?(?:must|has to|have to|needs? to|should)\b|\bappl(?:y|ies) to (?:everyone|every member|each member|all (?:the )?members|the (?:whole|entire) chapter)\b|\b(?:ask|remind|tell|told|want)(?:s|ed)? (?:everyone|every member|all (?:the )?members|the (?:whole|entire) chapter) to\b/i;
 
 function mayLeaveOut(
   candidate: Placed,
@@ -696,6 +696,8 @@ function nearby(a: MinutesPlace, b: MinutesPlace): boolean {
   );
 }
 
+const SENTENCE_END = /(?<=[.?!])\s+|\n/;
+
 /** The sentences said around an item, as far as `nearby` reaches. */
 function sentencesAround({ source: { text }, start }: MinutesPlace): string[] {
   const before = text
@@ -706,7 +708,33 @@ function sentencesAround({ source: { text }, start }: MinutesPlace): string[] {
     .slice(start, start + NEARBY_CHARS)
     .split('\n')
     .slice(0, NEARBY_LINES + 1);
-  return `${before.join('\n')}${after.join('\n')}`.split(/(?<=[.?!])\s+|\n/);
+  return `${before.join('\n')}${after.join('\n')}`.split(SENTENCE_END);
+}
+
+/** A job done at an event ("Clean up after formal"), and which one. */
+const DONE_AT = /\b(?:at|after|during)\s+(?:the\s+|our\s+)?(.+)/i;
+
+/**
+ * Whether the meeting gave this very day as the day of the event the job is
+ * done at, wherever it said so: "formal is Saturday December 5th", half an
+ * hour before two members took the cleanup after it.
+ */
+function dayOfItsEvent(
+  date: string,
+  task: TaskClaim,
+  evidence: Evidence,
+): boolean {
+  const event = DONE_AT.exec(task.text)?.[1];
+  if (!event) return false;
+  return evidence.sources.some(({ text }) =>
+    text
+      .split(SENTENCE_END)
+      .some(
+        (said) =>
+          saysDay(said, date, evidence.request.meetingDate) &&
+          (shareOf(said, event, evidence) ?? 0) > 0,
+      ),
+  );
 }
 
 const TILL_NEXT_MEETING = /\bnext (?:week|meeting|chapter|time)\b/i;
@@ -775,7 +803,8 @@ function proved(
     day !== null &&
     (from.some((candidate) => NAMES_A_DAY.test(candidate.quote)) ||
       (dueWords !== null && NAMES_A_DAY.test(dueWords)) ||
-      dayAround(day, task, from, evidence))
+      dayAround(day, task, from, evidence) ||
+      dayOfItsEvent(day, task, evidence))
       ? day
       : null;
   // The officer is shown one line behind each task: the one that names its
