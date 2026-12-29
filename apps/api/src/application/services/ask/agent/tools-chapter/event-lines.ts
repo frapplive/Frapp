@@ -351,3 +351,17 @@ export const ATTENDANCE_WORDS: Record<EventAttendanceStatus, string> = {
   ABSENT: 'absent',
   EXCUSED: 'excused',
 };
+
+/** The events with every one of `words` in their name, description or place. */
+export function eventsWithWords(
+  calendar: readonly Event[],
+  words: string,
+): Event[] {
+  const wanted = plainName(words).split(' ').filter(Boolean);
+  return calendar.filter((event) => {
+    const text = plainName(
+      `${event.name} ${event.description ?? ''} ${event.location ?? ''}`,
+    );
+    return wanted.every((word) => text.includes(word));
+  });
+}

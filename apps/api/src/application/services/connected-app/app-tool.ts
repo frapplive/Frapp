@@ -10,6 +10,8 @@ export interface AppToolContext {
   userId: string;
   chapter: Chapter;
   member: Member;
+  /** What their roles give them; `*` is everything. */
+  permissions: ReadonlySet<string>;
   now: Date;
   /** The member's IANA time zone. */
   timeZone: string;

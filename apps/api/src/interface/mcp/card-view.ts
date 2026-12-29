@@ -80,7 +80,7 @@ else if(x.person)lead=who(x.person);
 else if(x.kind==='event'||(x.kind==='task'&&!owned))lead=x.date?day(x.date):null;
 if(x.days_late!==null)end=late(x.days_late,owned);
 else if(x.kind==='event')end=icon('event',20,'Event');
-else if(x.kind==='task'&&!owned)end=icon('task',20,'Task');
+else if(x.kind==='task')end=owned?(x.date?day(x.date):null):icon('task',20,'Task');
 return el('li','',[lead,el('div','',[el('b','',x.name),x.detail?el('p','',x.detail):null]),end])}
 function share(groups){var take=groups.map(function(){return 0}),left=ROWS,moved=true;
 while(left>0&&moved){moved=false;groups.forEach(function(g,i){if(left>0&&take[i]<g.items.length){take[i]++;left--;moved=true}})}return take}

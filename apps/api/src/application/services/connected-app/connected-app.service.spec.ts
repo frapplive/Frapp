@@ -47,9 +47,11 @@ function setUp() {
     }) as unknown as AppTool;
   const tools = [
     tool('your_week', 'members:view', null),
-    tool('past_due_tasks', 'tasks:manage', 'tasks'),
+    tool('tasks', 'members:view', 'tasks'),
     tool('event', 'members:view', 'events'),
+    tool('calendar', 'members:view', 'events'),
     tool('meeting_minutes', 'members:view', 'meetings'),
+    tool('search_minutes', 'members:view', 'meetings'),
     tool('role_holders', 'members:view', null),
   ];
   const rbac = {
@@ -66,6 +68,8 @@ function setUp() {
     tools[2] as never,
     tools[3] as never,
     tools[4] as never,
+    tools[5] as never,
+    tools[6] as never,
     rbac as never,
     analytics as never,
     { findByUser: async () => null } as never,
@@ -88,12 +92,13 @@ describe('ConnectedAppService', () => {
       (await service.serve({ ...live, ...over })).tools.map(({ name }) => name);
     expect(await listed()).toEqual([
       'your_week',
+      'tasks',
       'event',
+      'calendar',
       'meeting_minutes',
+      'search_minutes',
       'role_holders',
     ]);
-    rbac.getEffectivePermissions.mockResolvedValue(['*']);
-    expect(await listed()).toContain('past_due_tasks');
     expect(rbac.getEffectivePermissions).toHaveBeenCalledWith(
       'chapter-1',
       'user-1',
@@ -105,7 +110,13 @@ describe('ConnectedAppService', () => {
           enabled_modules: { events: false },
         }),
       }),
-    ).not.toContain('event');
+    ).toEqual([
+      'your_week',
+      'tasks',
+      'meeting_minutes',
+      'search_minutes',
+      'role_holders',
+    ]);
   });
 
   it('answers as the member in the chapter the connection is for', async () => {
@@ -114,7 +125,11 @@ describe('ConnectedAppService', () => {
     // Nothing else says which chapter: not the app, nor the one open in Frapp.
     expect(run).toHaveBeenCalledWith(
       { on: '' },
-      expect.objectContaining({ chapterId: 'chapter-1', userId: 'user-1' }),
+      expect.objectContaining({
+        chapterId: 'chapter-1',
+        userId: 'user-1',
+        permissions: new Set(['members:view', 'ai:connect']),
+      }),
     );
     expect(answer.open.url).toBe('https://app.example/events?space=chapter-1');
     expect(text).toContain('Cabinet');

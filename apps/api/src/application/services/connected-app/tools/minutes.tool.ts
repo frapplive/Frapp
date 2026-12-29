@@ -3,7 +3,6 @@ import {
   EVENT_LINK_PATH,
   guessMeetingType,
   isModuleEnabled,
-  MEETING_ITEM_TEXT_MAX_LENGTH,
   MEETING_TEXT_MAX_LENGTH,
   meetingDueLabel,
   meetingSectionHasContent,
@@ -54,6 +53,7 @@ import {
   type AppAnswerItem,
 } from '../app-answer';
 import type { AppTool, AppToolContext } from '../app-tool';
+import { covers, inFull, meetingName } from './minutes-lines';
 import { cardDay, today } from './when';
 
 /** How many other meetings are named beside an answer, or in place of one. */
@@ -160,6 +160,7 @@ export class MinutesAppTool implements AppTool<Args> {
       title: `${oneLine(meeting.event_name)} minutes`,
       detail: cardDay(
         localDateIn(new Date(meeting.event_start_time), timeZone),
+        context,
       ),
       groups: [
         { heading: 'Decisions', items: decisions.shown },
@@ -328,11 +329,6 @@ const READ_HERE: ReadonlySet<MeetingSectionKey> = new Set([
   'action_items',
 ]);
 
-/** "Exec: Budget review", what a meeting is looked for by. */
-function meetingName(row: MeetingSummary): string {
-  return `${meetingTypeLabel(row.meeting_type, row.other_label)}: ${oneLine(row.event_name)}`;
-}
-
 /** The words of the minutes a person would name a meeting's subject by. */
 function coveredWords(content: MeetingContent): string {
   return [
@@ -341,13 +337,6 @@ function coveredWords(content: MeetingContent): string {
     ...content.decisions.flatMap((row) => [row.headline ?? '', row.text]),
     ...content.action_items.filter((row) => !row.tell).map((row) => row.text),
   ].join(' ');
-}
-
-function covers(text: string, about: string): boolean {
-  const name = plainName(text);
-  return plainName(about)
-    .split(' ')
-    .every((word) => name.includes(word));
 }
 
 /** What the question is about before the rest, each in the minutes' order. */
@@ -359,12 +348,6 @@ function matchesFirst<T>(
   if (!about) return [...rows];
   const hit = (row: T) => covers(textOf(row), about);
   return [...rows.filter(hit), ...rows.filter((row) => !hit(row))];
-}
-
-/** An item's whole text, when `name` isn't all of it. */
-function inFull(name: string, text: string): string | null {
-  const whole = flat(text, MEETING_ITEM_TEXT_MAX_LENGTH);
-  return whole === name ? null : whole;
 }
 
 function decisionItem(row: MeetingDecision): AppAnswerItem {
@@ -396,7 +379,10 @@ function stepItem(
         SUGGESTION_KIND_COPY.event,
         start_date
           ? meetingDueLabel(start_date, now)
-          : cardDay(localDateIn(new Date(start_time), context.timeZone)),
+          : cardDay(
+              localDateIn(new Date(start_time), context.timeZone),
+              context,
+            ),
       ].join(' · '),
       full: inFull(name, row.text),
     });

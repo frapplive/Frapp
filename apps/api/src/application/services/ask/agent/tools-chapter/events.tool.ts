@@ -18,14 +18,17 @@ import {
   listSourceId,
   liveSource,
   nothing,
-  plainName,
   quoted,
   readWindow,
   todayLine,
   windowWords,
   wordsArg,
 } from './chapter-tool-kit';
-import { eventHeadline, eventsPermission } from './event-lines';
+import {
+  eventHeadline,
+  eventsPermission,
+  eventsWithWords,
+} from './event-lines';
 
 const BACK_DAYS = 30;
 const AHEAD_DAYS = 120;
@@ -76,13 +79,7 @@ export class EventsAgentTool implements AgentReadTool<Args> {
       }),
       this.members.findByUserAndChapter(userId, chapterId),
     ]);
-    const words = plainName(args.words).split(' ').filter(Boolean);
-    const byWords = calendar.filter((event) => {
-      const text = plainName(
-        `${event.name} ${event.description ?? ''} ${event.location ?? ''}`,
-      );
-      return words.every((word) => text.includes(word));
-    });
+    const byWords = eventsWithWords(calendar, args.words);
     const notes = window.shortened
       ? [`A read covers at most ${MAX_DAYS} days, so the range was shortened.`]
       : [];

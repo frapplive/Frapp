@@ -3,10 +3,12 @@ import { chapterFixture, memberFixture } from '#test/helpers/entity-fixtures';
 import { CONTACT_DETAILS, profile } from '#test/helpers/agent-tool.fixture';
 import { answerText, appAnswerSchema, capped } from './app-answer';
 import type { AppToolContext } from './app-tool';
+import { CalendarAppTool } from './tools/calendar.tool';
 import { EventAppTool } from './tools/event.tool';
 import { MinutesAppTool } from './tools/minutes.tool';
-import { PastDueAppTool } from './tools/past-due.tool';
 import { RoleHoldersAppTool } from './tools/role-holders.tool';
+import { SearchMinutesAppTool } from './tools/search-minutes.tool';
+import { TasksAppTool } from './tools/tasks.tool';
 import { YourWeekAppTool } from './tools/your-week.tool';
 
 const context: AppToolContext = {
@@ -14,6 +16,7 @@ const context: AppToolContext = {
   userId: 'user-1',
   chapter: chapterFixture({ id: 'chapter-1', name: 'Northfield' }),
   member: memberFixture({ user_id: 'user-1', role_ids: [] }),
+  permissions: new Set(['members:view', 'tasks:manage']),
   // Monday, December 28, 2026 at 10:00 PM in New York, already the 29th in UTC.
   now: new Date('2026-12-29T03:00:00.000Z'),
   timeZone: 'America/New_York',
@@ -148,37 +151,191 @@ describe('your_week', () => {
   });
 });
 
-describe('past_due_tasks', () => {
-  const run = (tasks: unknown[]) =>
-    new PastDueAppTool(
-      { list: async () => tasks } as never,
+describe('tasks', () => {
+  const run = (
+    tasks: unknown[],
+    args: Partial<Parameters<TasksAppTool['run']>[0]> = {},
+    over: Partial<AppToolContext> = {},
+  ) => {
+    const list = jest.fn(async (..._read: unknown[]) => tasks);
+    const answer = new TasksAppTool(
+      { list } as never,
+      { followEntriesOf: async () => ['role:exec'] } as never,
       members as never,
-    ).run({}, context);
+    ).run(
+      { whose: '', state: 'open', due_from: '', due_to: '', ...args },
+      { ...context, ...over },
+    );
+    return answer.then((given) => ({ ...given, list }));
+  };
+  const late = [
+    task(),
+    task({ id: 'b', title: 'B', due_date: '2026-12-28', status: 'OVERDUE' }),
+    task({
+      id: 'a',
+      title: 'A',
+      due_date: '2026-12-20',
+      status: 'OVERDUE',
+      assignee_id: 'gone',
+    }),
+  ];
 
   it('lists the late ones, longest first, with whose they are', async () => {
-    const answer = await run([
-      task(),
-      task({ id: 'b', title: 'B', due_date: '2026-12-28', status: 'OVERDUE' }),
-      task({
-        id: 'a',
-        title: 'A',
-        due_date: '2026-12-20',
-        status: 'OVERDUE',
-        assignee_id: 'gone',
-      }),
-    ]);
+    const answer = await run(late, { state: 'past_due' });
     expect(answer.title).toBe('2 past due');
     expect(answer.groups[0].items).toMatchObject([
       { name: 'A', detail: 'A former member', person: null, days_late: 8 },
       { name: 'B', detail: 'Dana Reyes', person: 'Dana Reyes', days_late: 0 },
     ]);
-  });
-
-  it('says so when nothing is', async () => {
-    expect(await run([task()])).toMatchObject({
+    expect(await run([task()], { state: 'past_due' })).toMatchObject({
       title: 'Nothing past due',
       groups: [],
     });
+  });
+
+  it('takes one member by name, or the person asking', async () => {
+    const both = [task(), task({ id: 'b', title: 'B', assignee_id: 'user-2' })];
+    const avery = await run(both, { whose: 'avery' });
+    expect([avery.detail, names(avery)]).toEqual(['Avery Lin', ['B']]);
+    const own = await run(both, { whose: 'me' });
+    expect(names(own)).toEqual(['Order the banner']);
+    expect(own.groups[0].items[0]).toMatchObject({
+      detail: null,
+      person: null,
+    });
+    expect((await run(both, { whose: 'zed' })).title).toBe(
+      'No member by that name',
+    );
+  });
+
+  it('keeps to the days asked for, and says which have no day', async () => {
+    const tasks = [
+      task({ id: 'x', title: 'Undated', due_date: null }),
+      task({ id: 'y', title: 'January', due_date: '2027-01-08' }),
+      task(),
+    ];
+    expect(names(await run(tasks, { due_to: '2026-12-31' }))).toEqual([
+      'Order the banner',
+    ]);
+    const all = await run(tasks);
+    expect(names(all)).toEqual(['Order the banner', 'January', 'Undated']);
+    expect(all.note).toContain('1 of them has no due date');
+  });
+
+  it('tells marked done from confirmed', async () => {
+    const waiting = task({
+      title: 'Waiting',
+      status: 'COMPLETED',
+      stored_status: 'COMPLETED',
+      completed_at: '2026-12-28T12:00:00.000Z',
+    });
+    expect(names(await run([task(), waiting]))).toEqual(['Order the banner']);
+    expect(names(await run([task(), waiting], { state: 'waiting' }))).toEqual([
+      'Waiting',
+    ]);
+    const done = await run(
+      [
+        task({ title: 'First', confirmed_at: '2026-12-01T12:00:00.000Z' }),
+        task({ title: 'Last', confirmed_at: '2026-12-20T12:00:00.000Z' }),
+      ],
+      { state: 'done' },
+    );
+    expect(names(done)).toEqual(['Last', 'First']);
+    expect(done.groups[0].items[0].detail).toBe(
+      'Dana Reyes, done Sunday, December 20',
+    );
+    expect(done.list.mock.calls[0][3]).toEqual({ confirmed: true, limit: 500 });
+  });
+
+  it('reads the board an ordinary member has, and says others may have more', async () => {
+    const answer = await run(
+      [task()],
+      {},
+      { permissions: new Set(['members:view']) },
+    );
+    expect(answer.list.mock.calls[0].slice(2)).toEqual([
+      false,
+      { confirmed: false },
+      ['role:exec'],
+    ]);
+    expect(answer.note).toContain('other members may have more');
+    const officer = await run([task()], {}, { permissions: new Set(['*']) });
+    expect(officer.list.mock.calls[0].slice(2)).toEqual([
+      true,
+      { confirmed: false },
+      [],
+    ]);
+    expect(officer.note).toBeNull();
+  });
+});
+
+describe('calendar', () => {
+  const run = async (
+    events: unknown[],
+    args: { from?: string; to?: string; words?: string } = {},
+  ) => {
+    const findByChapter = jest.fn(async (..._read: unknown[]) => events);
+    const answer = await new CalendarAppTool({ findByChapter } as never).run(
+      { from: '', to: '', words: '', ...args },
+      context,
+    );
+    const read = findByChapter.mock.calls[0][2] as Record<string, string>;
+    return { ...answer, read: [read.endsAfter, read.startsBefore] };
+  };
+
+  it('reads the month from today, or from the day given', async () => {
+    expect((await run([])).read).toEqual([
+      '2026-12-28T05:00:00.000Z',
+      '2027-01-28T05:00:00.000Z',
+    ]);
+    expect((await run([], { from: '2027-03-01' })).read).toEqual([
+      '2027-03-01T05:00:00.000Z',
+      '2027-04-01T04:00:00.000Z',
+    ]);
+    // A day that isn't on the calendar is no day.
+    expect((await run([], { from: '2026-02-30' })).read[0]).toBe(
+      '2026-12-28T05:00:00.000Z',
+    );
+  });
+
+  it('lists what is on in order, with what each asks of the person', async () => {
+    const answer = await run(
+      [
+        event({
+          name: 'Formal',
+          start_time: '2027-01-10T01:00:00.000Z',
+          end_time: '2027-01-10T04:00:00.000Z',
+          is_mandatory: false,
+        }),
+        event(),
+        event({ name: 'Officers only', required_role_ids: ['role-exec'] }),
+      ],
+      { from: '2026-12-28', to: '2027-01-31' },
+    );
+    expect(answer.title).toBe('3 events');
+    expect(names(answer)).toEqual(['Cabinet', 'Officers only', 'Formal']);
+    expect(answer.groups[0].items.map(({ detail }) => detail)).toEqual([
+      '8:00 PM, Chapter house, required',
+      '8:00 PM, Chapter house, not invited',
+      '8:00 PM, Chapter house',
+    ]);
+    expect(answer.note).toContain('January 31, 2027');
+  });
+
+  it('keeps to the words, and says what else is on', async () => {
+    const answer = await run([event()], { words: 'formal' });
+    expect(answer).toMatchObject({ title: 'No events', groups: [] });
+    expect(answer.note).toContain('1 other event is on then');
+  });
+
+  it('says so when it can’t cover or list it all', async () => {
+    const answer = await run(
+      Array.from({ length: 61 }, (_, n) => event({ name: `Event ${n}` })),
+      { from: '2026-01-01', to: '2027-12-31' },
+    );
+    expect(answer.more).toBe(1);
+    expect(answer.note).toContain('at most 366 days');
+    expect(answer.note).toContain('The first 60 are here');
   });
 });
 
@@ -651,6 +808,134 @@ describe('meeting_minutes', () => {
       title: 'No posted minutes yet',
       groups: [],
     });
+  });
+});
+
+describe('search_minutes', () => {
+  const minutes = (
+    id: string,
+    day: string,
+    content: Record<string, unknown>,
+    over: Record<string, unknown> = {},
+  ) => ({
+    id,
+    status: 'posted',
+    event_name: 'Chapter',
+    event_start_time: `${day}T17:00:00.000Z`,
+    meeting_type: 'chapter',
+    other_label: null,
+    content: { ...EMPTY_MEETING_CONTENT, ...content },
+    ...over,
+  });
+  const run = (rows: unknown[], args: Record<string, string>) =>
+    new SearchMinutesAppTool({ list: async () => rows } as never).run(
+      { words: '', from: '', to: '', ...args },
+      context,
+    );
+  const rows = [
+    minutes('m1', '2026-10-04', {
+      summary: 'Talked about spring.\n- The formal venue is booked.\n- Dues.',
+    }),
+    minutes('m2', '2026-11-08', {
+      decisions: [{ text: 'Formal is on April 11.', vote: null }],
+      tabled: [
+        {
+          text: 'A second venue',
+          first_meeting_id: null,
+          first_start_time: null,
+          times: 1,
+        },
+      ],
+      dates: [{ date: '2026-11-20', text: 'Formal deposit is due' }],
+    }),
+    minutes('m3', '2026-12-06', { tldr: '- Formal venue deposit paid.' }),
+    minutes('m4', '2026-12-13', {
+      action_items: [
+        { text: 'Formal venue news', tell: { message: 'Hi' }, due_date: null },
+      ],
+    }),
+    minutes(
+      'm5',
+      '2026-12-20',
+      { summary: 'Formal venue' },
+      { status: 'draft' },
+    ),
+  ];
+
+  it('gives each meeting that has the words, newest first, with its lines', async () => {
+    const answer = await run(rows, { words: 'formal venue' });
+    expect(answer.title).toBe('3 meetings');
+    expect(
+      answer.groups.map(({ heading, items }) => [
+        heading,
+        items.map(({ name, detail }) => `${detail}: ${name}`),
+      ]),
+    ).toEqual([
+      ['Chapter, Sunday, December 6', ['TL;DR: Formal venue deposit paid.']],
+      // No one line has both words, so each that has one shows.
+      [
+        'Chapter, Sunday, November 8',
+        [
+          'Coming up: Formal deposit is due (Friday, November 20)',
+          'Decisions: Formal is on April 11.',
+          'Tabled: A second venue',
+        ],
+      ],
+      ['Chapter, Sunday, October 4', ['Summary: The formal venue is booked.']],
+    ]);
+    // Neither the draft nor another member's message.
+    expect(answer.note).toContain('Looked through 4 posted sets');
+    expect(answer.note).toContain('meeting:m2 on 2026-11-08');
+  });
+
+  it('keeps to the days, and says when nothing fits', async () => {
+    expect(
+      (
+        await run(rows, {
+          words: 'formal',
+          from: '2026-11-01',
+          to: '2026-11-30',
+        })
+      ).title,
+    ).toBe('1 meeting');
+    expect(await run(rows, { words: 'regatta' })).toMatchObject({
+      title: 'Nothing in the minutes',
+      groups: [],
+    });
+  });
+
+  it('finds the notes under a topic by its name', async () => {
+    const notes = minutes('n', '2026-12-06', {
+      discussion_log:
+        'Budget\n- Dues cover the bus.\n- Shirts wait.\nFormal\n- The bus is booked.',
+    });
+    const lines = async (words: string) =>
+      (await run([notes], { words })).groups.flatMap(({ items }) =>
+        items.map(({ name, detail }) => `${detail}: ${name}`),
+      );
+    expect(await lines('budget')).toEqual([
+      'Notes: Budget: Dues cover the bus.',
+      'Notes: Budget: Shirts wait.',
+    ]);
+    expect(await lines('formal bus')).toEqual([
+      'Notes: Formal: The bus is booked.',
+    ]);
+  });
+
+  it('says how many more there are', async () => {
+    const many = Array.from({ length: 17 }, (_, n) =>
+      minutes(`x${n}`, `2026-11-${String(n + 1).padStart(2, '0')}`, {
+        summary: Array(6).fill('Formal').join('\n'),
+      }),
+    );
+    const answer = await run(many, { words: 'formal' });
+    expect([answer.title, answer.groups.length, answer.more]).toEqual([
+      '17 meetings',
+      15,
+      30,
+    ]);
+    expect(answer.note).toContain('2 older ones fit too');
+    expect(answer.note).toContain('up to 2026-11-02');
   });
 });
 
