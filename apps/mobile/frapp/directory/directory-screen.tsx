@@ -57,6 +57,7 @@ import { InviteSheet } from "./invite-sheet";
 import { useMyLinkItem } from "./my-link";
 import { InvitedList } from "./invited-list";
 import { MemberRows } from "./member-rows";
+import { AskedToJoin } from "./asked-to-join";
 import { OfficeList } from "./office-list";
 import { OfficerStrip } from "./officer-strip";
 import { DIRECTORY_SORT_PARAM, ORDER_SORT } from "./order-path";
@@ -69,7 +70,8 @@ import { CopyButton } from "@repo/ui/phone/copy-button";
  * The Directory on the phone (#6454, #9146), web's
  * `frapp/directory/directory-page.tsx` as a pushed screen from the Chapter
  * tab: the chapter's officers as a row of faces, then everyone else, a face,
- * a name and what they do.
+ * a name and what they do. A council's has who asked to join over them, for
+ * someone who can answer (`asked-to-join.tsx`).
  *
  * The word under its name is the list (Actives, Alumni, Invited for someone
  * who can invite) and holds Filter, whose sheet has the sort above the
@@ -506,7 +508,7 @@ function ListBody({
       </>
     );
   } else {
-    body = (
+    const rows = (
       <MemberRows
         rows={dir.rows}
         onOpen={onOpen}
@@ -515,11 +517,23 @@ function ListBody({
         laid
       />
     );
+    // Under who asked to join, the members need their own name.
+    body = dir.asked ? (
+      <View>
+        <SectionHeader title={dir.labels.actives} count={dir.rows.length} />
+        {rows}
+      </View>
+    ) : (
+      rows
+    );
   }
 
   return (
     <>
       {chips}
+      {dir.asked !== null && dir.status === "ready" && !mode.on ? (
+        <AskedToJoin />
+      ) : null}
       {body}
     </>
   );

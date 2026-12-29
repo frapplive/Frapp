@@ -96,22 +96,27 @@ export function directoryViews(
 /**
  * The search box's words for the list open: "Search 18 brothers", "Search
  * 31 people" on All, "Search 3 alumni". Plain "Search" until it is known how
- * many there are.
+ * many there are, and for a list of one, which its name is never right for.
  */
 export function directorySearchWords(
   dir: Pick<Directory, "status" | "counts" | "labels" | "list">,
 ): string {
   if (dir.status !== "ready") return CONTROL_WORDS.search;
+  const { counts, labels } = dir;
+  const said = (count: number, words: (count: number) => string) =>
+    count === 1 ? CONTROL_WORDS.search : words(count);
   switch (dir.list) {
     case "alumni":
-      return WORDS.searchAlumni(dir.counts.alumni);
+      return said(counts.alumni, WORDS.searchAlumni);
     case "all":
-      return WORDS.searchPeople(dir.counts.all);
+      return said(counts.all, WORDS.searchPeople);
     // The seeded role is "New Member", and "Search 6 new member" reads wrong.
     case "new":
-      return WORDS.searchPeople(dir.counts.newMembers);
+      return said(counts.newMembers, WORDS.searchPeople);
     default:
-      return WORDS.searchList(dir.counts.actives, dir.labels.actives);
+      return said(counts.actives, (count) =>
+        WORDS.searchList(count, labels.actives),
+      );
   }
 }
 

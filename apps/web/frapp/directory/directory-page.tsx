@@ -59,6 +59,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { ViewSwitch } from "@repo/ui/web/segments";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
+import { AskedToJoin } from "./asked-to-join";
 import { DirectoryBars } from "./directory-bars";
 import {
   GiveRoleBar,
@@ -95,7 +96,8 @@ const P = WEB_ADDRESS_PARAMS.members;
  * Filter button; filters that are on show as chips you can take off.
  *
  * The chapter's officers lead the plain list as a row of faces, their office
- * under each, then everyone else (#9146).
+ * under each, then everyone else (#9146). A council's has who asked to join
+ * over them, for someone who can answer (`asked-to-join.tsx`).
  *
  * A member opens at `?member=<userId>` as their card, floating under the row
  * that opened it at its end (Paul, 2026-12-17: one card, no full profile;
@@ -633,7 +635,7 @@ function ListBody({
       </>
     );
   } else {
-    body = (
+    const rows = (
       <MemberRows
         rows={dir.rows}
         openId={openId}
@@ -643,11 +645,23 @@ function ListBody({
         columns={columns}
       />
     );
+    // Under who asked to join, the members need their own name.
+    body = dir.asked ? (
+      <section className="fr:flex fr:flex-col fr:gap-2">
+        <SectionHeader title={dir.labels.actives} count={dir.rows.length} />
+        {rows}
+      </section>
+    ) : (
+      rows
+    );
   }
 
   return (
     <>
       {tools}
+      {dir.asked !== null && dir.status === "ready" && !mode.on ? (
+        <AskedToJoin />
+      ) : null}
       {body}
       {dir.council && !dir.search.on ? <SchoolSection /> : null}
     </>

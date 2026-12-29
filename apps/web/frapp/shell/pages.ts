@@ -134,8 +134,14 @@ export function profilePath(door: ProfileDoor): string {
   return `${PAGE_PATHS.profile}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;
 }
 
-/** The Directory's Invited list, which a council's asks to join are in too. */
+/** The Directory's Invited list. */
 export const INVITED_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.tab}=invited`;
+
+/**
+ * The Directory's members, whole, which a council's asks to join are over: a
+ * search left from before would hide them.
+ */
+export const JOIN_REQUESTS_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.tab}=actives`;
 
 /**
  * A member's page beside the Directory, `/members?member=<userId>` (3D3,

@@ -753,7 +753,7 @@ describe("what the recorder is told of a press", () => {
     tasks: target("ai_suggestions"),
     profile: target("points"),
     "service-review": target("activity", { view: "hours" }),
-    invited: target("members", { view: "invited" }),
+    "join-requests": target("members", { view: "invited" }),
     billing: target("billing"),
     "card-channel": target("rush_settings"),
     "bid-vote": target("bid_vote", { voteId: "v1" }),

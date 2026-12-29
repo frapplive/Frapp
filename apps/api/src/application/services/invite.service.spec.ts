@@ -21,6 +21,7 @@ import * as Sentry from '@sentry/nestjs';
 import {
   DEAD_INVITE_DETAILS_DAYS,
   InviteService,
+  ACCEPTED_JOIN_BODY,
   JOIN_BODY,
   NO_BASE_ROLE_JOIN_BODY,
   inviteStatus,
@@ -1929,15 +1930,41 @@ describe('InviteService', () => {
       );
     });
 
-    it('announces nobody who came in without an invite', async () => {
+    it('tells the officers alone of someone who asked and was let in (#8757)', async () => {
+      mockRbac.findUserIdsWithAnyPermissions.mockResolvedValue(['user-1']);
+
       await service.announceJoin({
         user_id: 'user-2',
         chapter_id: 'ch-1',
         joined_via_invite_id: null,
-        role_ids: [],
+        role_ids: [memberRole.id],
       });
 
       expect(mockInviteRepo.findById).not.toHaveBeenCalled();
+      expect(mockNotificationService.notifyMembers).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
+        'ch-1',
+        ['user-1'],
+        expect.objectContaining({
+          title: 'Alex Chen joined',
+          body: ACCEPTED_JOIN_BODY,
+        }),
+      );
+    });
+
+    it('announces nobody whose invite is another chapter’s', async () => {
+      mockRbac.findUserIdsWithAnyPermissions.mockResolvedValue(['user-1']);
+      mockInviteRepo.findById.mockResolvedValue(
+        inviteRow({ chapter_id: 'ch-2' }),
+      );
+
+      await service.announceJoin({
+        user_id: 'user-2',
+        chapter_id: 'ch-1',
+        joined_via_invite_id: 'inv-1',
+        role_ids: [memberRole.id],
+      });
+
       expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
     });
 
@@ -3473,6 +3500,19 @@ describe('InviteService', () => {
       // passing without them.
       expect(mockChapterRepo.findById).toHaveBeenCalledWith('ch-1');
       expect(mockRoleRepo.findByChapter).toHaveBeenCalledWith('ch-1');
+    });
+
+    it('gives someone who asked to join the role an invite would (#8757)', async () => {
+      chapterDefaultRoleId = 'role-pledge';
+
+      await service.admit('ch-1', 'user-1', 'user-asker');
+
+      expect(mockMemberRepo.create).toHaveBeenCalledWith({
+        user_id: 'user-asker',
+        chapter_id: 'ch-1',
+        role_ids: ['role-pledge'],
+      });
+      expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 
     it('lets an explicit role win over the chapter default', async () => {

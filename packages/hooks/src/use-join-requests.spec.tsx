@@ -9,7 +9,7 @@ import {
 } from "./use-join-requests";
 import { notificationKeys } from "./use-notifications";
 
-/** Who asked to join a council, over its Invited list (#8757). */
+/** Who asked to join a council, over its members (#8757). */
 const h = vi.hoisted(() => ({
   /** What the space's own read says. */
   current: {} as { data?: { kind: string }; isError?: boolean },
@@ -53,29 +53,29 @@ beforeEach(() => {
 });
 
 describe("useJoinRequests", () => {
-  it("invites someone, says so, and reads both lists again", async () => {
+  it("accepts someone, says they're in, and reads who asked, the members and the invited again", async () => {
     const { result, invalidate } = draw();
     expect(result.current.loading).toBe(true);
     await waitFor(() => expect(result.current.rows).toEqual([ROW]));
-    act(() => result.current.invite(ROW));
-    await waitFor(() =>
-      expect(tell).toHaveBeenCalledWith("Invite sent to Sam Reyes"),
-    );
+    act(() => result.current.accept(ROW));
+    await waitFor(() => expect(tell).toHaveBeenCalledWith("Sam Reyes is in"));
     expect(h.api.POST).toHaveBeenCalledWith(
       "/v1/council/join-requests/{requestId}/accept",
       { params: { path: { requestId: "ask-1" } } },
     );
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: ["invites", "council-1"],
-    });
+    for (const list of ["members", "invites"]) {
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: [list, "council-1"],
+      });
+    }
     expect(h.api.GET).toHaveBeenCalledTimes(2);
   });
 
-  it("puts one away without a word", async () => {
+  it("declines one without a word", async () => {
     const { result } = draw();
     await waitFor(() => expect(result.current.rows).toHaveLength(1));
     h.api.GET.mockResolvedValue({ data: [] });
-    act(() => result.current.dismiss(ROW));
+    act(() => result.current.decline(ROW));
     await waitFor(() => expect(result.current.rows).toEqual([]));
     expect(h.api.POST.mock.calls[0]![0]).toBe(
       "/v1/council/join-requests/{requestId}/dismiss",
@@ -87,11 +87,26 @@ describe("useJoinRequests", () => {
     h.api.POST.mockResolvedValue({ error: { statusCode: 500 } });
     const { result } = draw();
     await waitFor(() => expect(result.current.rows).toHaveLength(1));
-    act(() => result.current.invite(ROW));
+    act(() => result.current.accept(ROW));
     await waitFor(() => expect(tell).toHaveBeenCalled());
-    expect(tell.mock.calls[0]![0]).toContain("Couldn't send the invite.");
+    expect(tell.mock.calls[0]![0]).toContain("Couldn't accept that.");
     expect(tell.mock.calls[0]![1]).toBe("failed");
     await waitFor(() => expect(h.api.GET).toHaveBeenCalledTimes(2));
+    act(() => result.current.decline(ROW));
+    await waitFor(() => expect(tell).toHaveBeenCalledTimes(2));
+    expect(tell.mock.calls[1]![0]).toContain("Couldn't decline that.");
+  });
+
+  it("shows the three longest waits, and the rest when asked", async () => {
+    const five = [1, 2, 3, 4, 5].map((n) => ({ ...ROW, id: `ask-${n}` }));
+    h.api.GET.mockResolvedValue({ data: five });
+    const { result } = draw();
+    await waitFor(() => expect(result.current.count).toBe(5));
+    expect(result.current.rows).toEqual(five.slice(0, 3));
+    expect(result.current.showAll?.label).toBe("Show all 5");
+    act(() => result.current.showAll!.open());
+    expect(result.current.rows).toEqual(five);
+    expect(result.current.showAll).toBeNull();
   });
 
   it("answers two rows at once, each saying how it went", async () => {
@@ -103,19 +118,19 @@ describe("useJoinRequests", () => {
     );
     const { result } = draw();
     await waitFor(() => expect(result.current.rows).toHaveLength(2));
-    act(() => result.current.invite(ROW));
-    act(() => result.current.invite(other));
-    // A second press on a row on its way does nothing.
-    act(() => result.current.invite(ROW));
-    expect(result.current.inviting(ROW)).toBe(true);
-    expect(result.current.inviting(other)).toBe(true);
+    act(() => result.current.accept(ROW));
+    act(() => result.current.accept(other));
+    // A second press on a row on its way does nothing, whichever it is.
+    act(() => result.current.decline(ROW));
+    expect(result.current.answering(ROW)).toBe(true);
+    expect(result.current.answering(other)).toBe(true);
     await waitFor(() => expect(landed).toHaveLength(2));
     await act(async () => landed.forEach((land) => land()));
-    expect(tell.mock.calls.map(([line]) => line)).toEqual([
-      "Invite sent to Sam Reyes",
-      "Invite sent to Ada Park",
+    expect(tell.mock.calls.map(([line]) => line).sort()).toEqual([
+      "Ada Park is in",
+      "Sam Reyes is in",
     ]);
-    expect(result.current.inviting(ROW)).toBe(false);
+    expect(result.current.answering(ROW)).toBe(false);
   });
 
   it("says a read that failed, and reads it again", async () => {
@@ -148,7 +163,7 @@ describe("the notices of who asked (#9332)", () => {
   const ADA = { ...ROW, id: "ask-2", name: "Ada Park" };
   const response = { ok: true, status: 200 };
 
-  /** The Invited list with its reader, `held` being who it last knew asked. */
+  /** The list of who asked with its reader, `held` being who it last knew. */
   function open(asks: () => Promise<unknown>, held?: unknown[]) {
     let notices = [askOf("n-1"), JOINED];
     const reads: string[][] = [];

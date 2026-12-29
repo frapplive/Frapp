@@ -22,12 +22,12 @@ export interface SchoolCouncil {
   standing: CouncilStanding;
 }
 
-/** An ask as the council's officers see it, with where its invite goes. */
+/** An ask as the council's officers see it, with where to write to them. */
 export interface OpenJoinRequest {
   id: string;
   name: string | null;
   school_email: string | null;
-  /** Their Frapp account's address, for one who proved none. Never shown. */
+  /** Their Frapp account's address. Never shown to the council. */
   account_email: string;
   asked_at: string;
 }

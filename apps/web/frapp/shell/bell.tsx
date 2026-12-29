@@ -39,7 +39,7 @@ import { countLabel } from "@repo/validation";
 import { moveScreenFor } from "./move-screen";
 import {
   CHAT_PATH,
-  INVITED_PATH,
+  JOIN_REQUESTS_PATH,
   PAGE_PATHS,
   PLACE_PATHS,
   bidVoteAddress,
@@ -116,8 +116,8 @@ function destinationAddress(opens: NotificationDestination): string {
       return CALENDAR_TASKS_PATH;
     case "member":
       return memberAddress(opens.userId);
-    case "invited":
-      return INVITED_PATH;
+    case "join-requests":
+      return JOIN_REQUESTS_PATH;
     case "profile":
       return profilePath(opens.door);
     case "service-review":
@@ -166,7 +166,7 @@ function screensOf(opens: NotificationDestination): readonly string[] {
       return ["events/view"];
     case "member":
       return ["members/member"];
-    case "invited":
+    case "join-requests":
       return ["members/tab"];
     case "profile":
       return ["profile/open"];

@@ -13,30 +13,32 @@ export const JOIN_REQUEST_COUNCIL_NOT_FOUND_CODE =
   "join_request.council_not_found";
 /** Another officer answered it, or the person joined or left meanwhile. */
 export const JOIN_REQUEST_GONE_CODE = "join_request.gone";
-/** The invite was made but its email didn't send, so the ask stands. */
-export const JOIN_REQUEST_INVITE_NOT_SENT_CODE = "join_request.invite_not_sent";
 
 export const JOIN_REQUEST_WORDS = {
-  /** The Invited list's section, over who was invited. */
+  /** The Directory's section, over the council's members. */
   section: "Asked to join",
   loadFailed: "Couldn't load who asked to join",
-  invite: "Invite",
-  dismiss: "Dismiss",
-  actions: (name: string) => `Actions for ${name}`,
-  invited: (name: string) => `Invite sent to ${name}`,
-  inviteFailed: "Couldn't send the invite.",
-  dismissFailed: "Couldn't dismiss that.",
+  showAll: (count: number) => `Show all ${count}`,
+  accept: "Accept",
+  decline: "Decline",
+  joined: (name: string) => `${name} is in`,
+  acceptFailed: "Couldn't accept that.",
+  declineFailed: "Couldn't decline that.",
   /** The officers' notice and the starter's email. */
   asked: (name: string, council: string) => `${name} asked to join ${council}`,
   someone: "Someone at your school",
   open: "See who asked",
+  /** The notice and the email to whoever asked, once they're let in. */
+  accepted: (council: string) => `You're in ${council}`,
+  acceptedLine: "Your request to join was accepted",
+  openCouncil: "Open your council",
 } as const;
 
 /**
- * Where the officers' notice of an ask points (its `data.target`): the
- * Directory's Invited list. Only that list reads it. The Directory opens on
- * its members, so a visit there would clear the dot over an ask nobody saw
- * (#9332).
+ * The officers' notice of an ask, by its `data.target`. It opens the
+ * Directory's members, which who asked is listed over, and only that list
+ * reads it (#9332). `view` is what phone apps from before the list moved
+ * there open, their Invited list, so it stays.
  */
 export const JOIN_REQUEST_NOTICE = {
   screen: "members",

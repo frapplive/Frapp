@@ -238,6 +238,8 @@ describe("starting a council on the phone", () => {
     expect(words()).toContain(START_WORDS.councilsThere);
     expect(words()).toContain(START_WORDS.startedBy("Ashleigh Howard"));
     expect(words()).toContain(START_WORDS.councilsNew);
+    // Asking agrees to them: a yes makes them a member.
+    expect(words()).toContain(START_WORDS.terms.terms);
     await tap(`${START_WORDS.ask}, ${PANHELLENIC.name}`);
     expect(find(`${START_WORDS.ask}, ${PANHELLENIC.name}`)).toEqual([]);
     expect(words()).toContain(START_WORDS.asked);

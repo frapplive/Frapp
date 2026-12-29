@@ -10135,8 +10135,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Invite someone who asked to join
-         * @description Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.
+         * Accept someone who asked to join
+         * @description Makes them a member, with the role an invite gives, and tells them. 404 `join_request.gone` when another officer answered first.
          */
         post: operations["CouncilController_acceptJoinRequest_v1"];
         delete?: never;
@@ -10155,7 +10155,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put an ask to join away
+         * Decline someone who asked to join
          * @description The person who asked is not told. 404 `join_request.gone` when another officer answered first.
          */
         post: operations["CouncilController_dismissJoinRequest_v1"];
@@ -10728,7 +10728,7 @@ export interface paths {
         put?: never;
         /**
          * Ask to join a council
-         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
+         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so they agree to the Terms here: 403 `legal.acceptance_required` when they never have. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
          */
         post: operations["SchoolCouncilsController_ask_v1"];
         delete?: never;
@@ -22848,6 +22848,10 @@ export interface components {
              * @enum {string}
              */
             standing: "member" | "asked" | "none";
+        };
+        AskToJoinDto: {
+            /** @description True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. Needed only if they have not accepted the current version. */
+            accept_terms_privacy?: boolean;
         };
         /** @enum {string} */
         SetupLineKey: "members" | "roles" | "event" | "document" | "council-chapters" | "council-officers" | "council-season" | "council-form" | "council-school";
@@ -45794,7 +45798,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AskToJoinDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {

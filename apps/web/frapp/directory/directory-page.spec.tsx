@@ -32,7 +32,8 @@ import { DirectoryPage } from "./directory-page";
  * address a member, a list and a sort live in, the office groups, and a
  * search that finds nobody. What the list holds is `useDirectory`'s, which
  * has its own spec; here it is a stand-in the test shapes. The member card,
- * the Invited list and the invite dialog have specs of their own.
+ * who asked to join, the Invited list and the invite dialog have specs of
+ * their own.
  */
 
 const state = vi.hoisted(() => ({
@@ -121,6 +122,9 @@ vi.mock("./order-view", () => ({
 }));
 vi.mock("./invited-list", () => ({
   InvitedList: () => <p>Invited stand-in</p>,
+}));
+vi.mock("./asked-to-join", () => ({
+  AskedToJoin: () => <p>Asked stand-in</p>,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -220,6 +224,29 @@ describe("DirectoryPage", () => {
     state.dir = directory({ rows: [], shown: 0, total: 0 });
     render(<DirectoryPage />);
     expect(screen.getByText(EMPTY_PLACES.directory.line)).toBeInTheDocument();
+  });
+
+  it("has who asked to join a council over its members, which are named under them", () => {
+    state.dir = directory({ asked: 1 });
+    const { rerender } = render(<DirectoryPage />);
+    const asked = screen.getByText("Asked stand-in");
+    const members = screen.getByRole("heading", { name: /^Members/ });
+    expect(asked.compareDocumentPosition(members)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    // Nobody asks now: the members are the only list, and need no name.
+    state.dir = directory({ asked: 0 });
+    rerender(<DirectoryPage />);
+    expect(screen.queryByRole("heading", { name: /^Members/ })).toBeNull();
+  });
+
+  it.each([
+    ["for someone who can't answer", { asked: null }],
+    ["while the members load", { asked: 0, status: "loading" }],
+  ])("has nobody asking to join %s", (_who, dir) => {
+    state.dir = directory(dir);
+    render(<DirectoryPage />);
+    expect(screen.queryByText("Asked stand-in")).toBeNull();
   });
 
   it("draws the lists with their counts, and no Invite or Invited for a member", () => {
