@@ -10,6 +10,8 @@ import { join, relative } from 'node:path';
  * caller. Add yours with the spec that proves it.
  */
 const OPTED_IN = [
+  // Opens nothing: the mark its notifications carry in their `data`.
+  'application/services/between-chapters-notice.ts',
   'application/services/chat-attachment.service.ts',
   'application/services/chat-edit.service.ts',
   'application/services/chat-message-read.service.ts',

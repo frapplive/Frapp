@@ -19,7 +19,7 @@ import { useFrappClient, type FrappClient } from "./use-frapp-client";
 type SharedPeople = components["schemas"]["SharedConversationPeopleDto"];
 export type SharedPerson = SharedPeople["people"][number];
 /** A chapter or council with its mark, as a sender's tag draws it. */
-export type SharedChapter = SharedPeople["chapters"][number];
+type SharedChapter = SharedPeople["chapters"][number];
 
 /** Under `["channels", id]`, so it goes when its channel does. */
 function sharedPeopleKey(channelId: string) {

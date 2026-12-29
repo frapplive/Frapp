@@ -30,7 +30,7 @@ import { tenantView, type CouncilEventTenant } from './council-event-views';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
 import { RbacService } from './rbac.service';
 
-export interface SharedConversationView {
+interface SharedConversationView {
   id: string;
   type: BetweenChaptersType;
   /** Null for the announcements channel, which is no one job's. */

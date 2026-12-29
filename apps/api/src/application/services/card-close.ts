@@ -4,7 +4,6 @@ import type { ChannelAccessService } from './channel-access.service';
 import {
   InvalidInputError,
   NotAllowedError,
-  NotFoundError,
 } from '#domain/errors/domain-error';
 
 /** A card's refusals, in its own words. */
@@ -27,8 +26,7 @@ export interface OrganizerCardCopy {
  */
 export async function loadOrganizedCard(
   deps: {
-    messageRepo: Pick<IChatMessageRepository, 'findById'>;
-    channelAccess: Pick<ChannelAccessService, 'assertChannelAccess'>;
+    channelAccess: Pick<ChannelAccessService, 'assertMessageAccess'>;
   },
   input: {
     messageId: string;
@@ -43,10 +41,8 @@ export async function loadOrganizedCard(
   payload: Record<string, unknown>;
   copy: OrganizerCardCopy;
 }> {
-  const message = await deps.messageRepo.findById(input.messageId);
-  if (!message) throw new NotFoundError('Message not found');
-  await deps.channelAccess.assertChannelAccess(
-    message.channel_id,
+  const message = await deps.channelAccess.assertMessageAccess(
+    input.messageId,
     input.chapterId,
     input.userId,
     'close',

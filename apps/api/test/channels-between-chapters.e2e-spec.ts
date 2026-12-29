@@ -374,7 +374,13 @@ describe('channels between chapters (e2e)', () => {
 
         const refused = await call(route, tenant, between(tenant));
         expect(refused.status).toBe(404);
-        expect(refused.body.message).toMatch(NOT_FOUND);
+        // A message that isn't there names itself, never a channel, so neither
+        // does this one: that would say it exists.
+        expect(refused.body.message).toMatch(
+          /\/(messages|polls)\/\{message\}/.test(route[1])
+            ? /^Message not found$/
+            : NOT_FOUND,
+        );
         const untouched = seed();
         expect(tables.chat_channels).toEqual(untouched.chat_channels);
         expect(tables.chat_messages).toEqual(untouched.chat_messages);

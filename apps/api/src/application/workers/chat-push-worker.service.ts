@@ -902,7 +902,12 @@ export class ChatPushWorkerService
     ]);
     const pushSender = sender && {
       ...sender,
-      chapter: tenants.get(row.from_chapter_id ?? ''),
+      // Someone there for the council isn't given its name, which the
+      // conversation's already ends in.
+      chapter:
+        row.from_chapter_id === channel.chapter_id
+          ? undefined
+          : tenants.get(row.from_chapter_id ?? ''),
     };
 
     // The payload's body names no event; a recipient who may see one, or who

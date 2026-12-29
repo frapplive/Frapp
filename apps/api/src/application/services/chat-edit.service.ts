@@ -31,6 +31,7 @@ import {
   ChannelAccessService,
   type ReportedMessageGrant,
 } from './channel-access.service';
+import { sharedMessageReaders } from './between-chapters-notice';
 import { ChatAttachmentService } from './chat-attachment.service';
 import {
   DELETED_MESSAGE_CONTENT,
@@ -309,9 +310,12 @@ export class ChatEditService {
     const readerIds = new Map<string, string[]>();
     try {
       if (channel.seat) {
-        const began = await this.beganAt(edited);
-        for (const reader of await this.shared.findReaders(channel.id)) {
-          if (!channelShows({ seat: reader }, began)) continue;
+        const readers = await sharedMessageReaders(
+          this.shared,
+          this.messageRepo,
+          edited,
+        );
+        for (const reader of readers) {
           const ids = readerIds.get(reader.chapter_id) ?? [];
           ids.push(reader.user_id);
           readerIds.set(reader.chapter_id, ids);

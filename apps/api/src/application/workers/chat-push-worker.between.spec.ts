@@ -242,6 +242,15 @@ describe('ChatPushWorkerService, between chapters', () => {
     });
   });
 
+  it('names the council once when the sender speaks for it', async () => {
+    await say({ from_chapter_id: COUNCIL });
+
+    expect(sent()[2]).toMatchObject({
+      title: 'Theo Grant in #presidents, Greek Council',
+      communication: { senderName: 'Theo Grant' },
+    });
+  });
+
   it('still pushes when the chapters can’t be named', async () => {
     findByIds.mockRejectedValue(new Error('down'));
 

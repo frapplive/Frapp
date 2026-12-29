@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { throwUnlessOk } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk/types";
-import type { SharedStopLength } from "@repo/validation";
+import type { SharedStopLength, TeamReportViewName } from "@repo/validation";
 import { useFrappClient } from "./use-frapp-client";
 
 /**
@@ -19,12 +19,11 @@ import { useFrappClient } from "./use-frapp-client";
  */
 
 export type TeamReport = components["schemas"]["TeamReportDto"];
-type TeamReportView = "open" | "closed";
 
 const TEAM_REPORT_LISTS_KEY = ["team-reports", "list"] as const;
 
 /** Reports one page at a time, newest first. */
-export function useTeamReports(view: TeamReportView) {
+export function useTeamReports(view: TeamReportViewName) {
   const client = useFrappClient();
   return useInfiniteQuery({
     queryKey: [...TEAM_REPORT_LISTS_KEY, view],
