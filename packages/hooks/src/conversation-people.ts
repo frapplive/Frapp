@@ -22,7 +22,7 @@ export type SharedPerson = SharedPeople["people"][number];
 export type SharedChapter = SharedPeople["chapters"][number];
 
 /** Under `["channels", id]`, so it goes when its channel does. */
-export function sharedPeopleKey(channelId: string) {
+function sharedPeopleKey(channelId: string) {
   return ["channels", channelId, "people"] as const;
 }
 

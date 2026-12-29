@@ -37,7 +37,7 @@ import { useFrappClient, type FrappClient } from "./use-frapp-client";
 /** How often a stopped member's list is read again, so a lift shows by itself. */
 const STOPPED_REREAD_MS = 60_000;
 
-export function sharedConversationsQuery(client: FrappClient) {
+function sharedConversationsQuery(client: FrappClient) {
   return queryOptions({
     queryKey: SHARED_CONVERSATIONS_KEY,
     queryFn: async ({ signal }) => {

@@ -66,7 +66,7 @@ const SHARED_BLOCK_LIST_KEY = [...SHARED_BLOCKS_KEY, "list"] as const;
 const SHARED_BLOCK_CHANGES_KEY = [...SHARED_BLOCKS_KEY, "confirmed"] as const;
 
 /** Someone blocked, as the `between` list names them. */
-export type BlockedPersonRow = components["schemas"]["BlockedPersonDto"];
+type BlockedPersonRow = components["schemas"]["BlockedPersonDto"];
 
 export type ChatReportReason =
   components["schemas"]["CreateChatReportDto"]["reason"];
@@ -200,8 +200,8 @@ function effectiveBlockList(
   return { ids, unblocked };
 }
 
-/** The block list read useBlockedUserIds makes, for a screen that loads it ahead (#7605). */
-export function blockListQuery(client: FrappClient, chapterId: string) {
+/** The chapter's block list. */
+function blockListQuery(client: FrappClient, chapterId: string) {
   return queryOptions({
     queryKey: chatBlockKeys.list(chapterId),
     queryFn: async ({ signal }): Promise<BlockListRead> => {
@@ -219,7 +219,10 @@ export function blockListQuery(client: FrappClient, chapterId: string) {
   });
 }
 
-/** The same for the `between` list, which Settings' Blocked members shows. */
+/**
+ * The `between` list, which Settings' Blocked members shows and loads ahead
+ * (#7605).
+ */
 export function sharedBlocksQuery(client: FrappClient) {
   return queryOptions({
     queryKey: SHARED_BLOCK_LIST_KEY,

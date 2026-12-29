@@ -16,7 +16,7 @@ export type SharedCouncil = SharedConversations["councils"][number];
 /** One conversation in it. */
 export type SharedConversation = SharedCouncil["channels"][number];
 
-export function cachedSharedConversations(
+function cachedSharedConversations(
   queryClient: QueryClient,
 ): SharedConversations | undefined {
   return queryClient.getQueryData<SharedConversations>(
