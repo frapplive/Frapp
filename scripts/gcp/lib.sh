@@ -103,8 +103,9 @@ ensure_private_bucket() {
 # hold them equal).
 GITHUB_POOL_ID="github"
 GITHUB_PROVIDER_ID="frapplive-frapp"
-# A provider admits one GitHub environment. This one admits `automation`, for a
-# scheduled job, which never names `production` (scripts/gcp/search-console.sh).
+# A provider admits one GitHub environment. This one admits `automation`, which
+# many workflows name, so it also admits one workflow alone: its account owns
+# the site in Search Console (scripts/gcp/search-console.sh).
 GITHUB_AUTOMATION_PROVIDER_ID="frapplive-frapp-automation"
 # frapplive/Frapp and its owner, by numeric id (they survive a rename):
 # GET https://api.github.com/repos/frapplive/Frapp
@@ -120,10 +121,11 @@ GITHUB_OWNER_ID="356693519"
 # The environment claim alone is only as strong as that GitHub environment's
 # deployment-branch rule: GitHub makes a missing environment with no rules the
 # first time any branch's job names it (docs/ci-cd/agent-infra.md § No
-# repository secrets).
-# Usage: ensure_github_sign_in <github-environment> [provider-id]
+# repository secrets). With a workflow file, only that workflow, as it is on
+# main, can sign in.
+# Usage: ensure_github_sign_in <github-environment> [provider-id] [workflow-file]
 ensure_github_sign_in() {
-  local environment="$1" provider="${2:-$GITHUB_PROVIDER_ID}" pool_state provider_state condition mapping
+  local environment="$1" provider="${2:-$GITHUB_PROVIDER_ID}" workflow="${3:-}" pool_state provider_state condition mapping
   pool_state="$(gc iam workload-identity-pools describe "$GITHUB_POOL_ID" --location=global --format='value(state)' 2>/dev/null || true)"
   if [[ -z "$pool_state" ]]; then
     gc iam workload-identity-pools create "$GITHUB_POOL_ID" --location=global \
@@ -132,6 +134,9 @@ ensure_github_sign_in() {
     gc iam workload-identity-pools undelete "$GITHUB_POOL_ID" --location=global
   fi
   condition="assertion.repository_id == '$GITHUB_REPOSITORY_ID' && assertion.repository_owner_id == '$GITHUB_OWNER_ID' && assertion.environment == '$environment'"
+  if [[ -n "$workflow" ]]; then
+    condition+=" && assertion.workflow_ref.endsWith('/.github/workflows/$workflow@refs/heads/main')"
+  fi
   mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment"
   provider_state="$(gc iam workload-identity-pools providers describe "$provider" --location=global \
     --workload-identity-pool="$GITHUB_POOL_ID" --format='value(state)' 2>/dev/null || true)"

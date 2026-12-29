@@ -224,8 +224,10 @@ The questionnaire **calculated 4+**; it was **overridden to 13+**. Answers given
 **Social Media = No** is defensible on Apple's own wording — "redistribution,
 amplification, or interaction with user-generated content through a social feed or
 similar discovery method that visibly spreads content to many users." Frapp has
-no followers, no discovery and no resharing, and no chapter activity feed (the
-API had one that no client rendered; it was deleted on 2026-11-24, #5951).
+no followers, no feed and no resharing, and no chapter activity feed (the
+API had one that no client rendered; it was deleted on 2026-11-24, #5951). People at one
+school will be able to look each other up to send a message (#3740). That spreads no
+content, so the answer stays No (Paul, 2026-12-29).
 
 **Contests = None** despite points and leaderboards: Apple's descriptor means
 prize competitions and sweepstakes. [`spec/behavior/points.md`](../../../spec/behavior/points.md)
@@ -582,7 +584,7 @@ disagrees with the paste above, the paste wins.
   > has it, and production was not readable from the session that wrote this. Confirm it
   > in Infisical `prod` before adding Host check-in to the list.
 - From 0.11.0 an `https://app.frapp.live/join?token=…` invite link opens this app (universal links, #4002), but only once the web serves the app-link files in production, and the reviewer is handed credentials, not an invite, so the review notes describe no link opening the app. If a reviewer ever does need to redeem by hand, the join screen accepts a bare token or a full `https://app.frapp.live/join?token=…` pasted link and extracts the token from either; that is a fallback, not the route to describe.
-- **Report and block (Guideline 1.2).** Tell App Review where they are: "Long-press any message from another member and choose Report message; the report form and the Report sent screen offer Block <name>. Settings → Blocked members lists and removes blocks." A member's profile in the directory also has Block / Unblock. Then state how objectionable content is handled, because 1.2 also asks about filtering: "Members must agree to Terms of Service with zero tolerance for objectionable content and abusive users; the app asks before they reach anything else. Members can report any message and block any member. Chapter officers review reports from the web dashboard and can remove the reported message, including in a direct message." Do not claim a pre-post content filter: there is none ([`spec/behavior/chat/README.md` § No pre-post content filter](../../../spec/behavior/chat/README.md#no-pre-post-content-filter)).
+- **Report and block (Guideline 1.2).** Tell App Review where they are: "Long-press any message from another member and choose Report message; the report form and the Report sent screen offer Block <name>. Settings → Blocked members lists and removes blocks." A member's profile in the directory also has Block / Unblock. Then state how objectionable content is handled, because 1.2 also asks about filtering: "Members must agree to Terms of Service with zero tolerance for objectionable content and abusive users; the app asks before they reach anything else. Members can report any message and block any member. Chapter officers review reports from the web dashboard and can remove the reported message, including in a direct message." Once [messages between chapters](../../../spec/behavior/chat/between-chapters.md) are in the build under review, add "Frapp's team reviews reports from conversations between chapters." (wording Paul approved, 2026-12-29). Do not claim a pre-post content filter: there is none ([`spec/behavior/chat/README.md` § No pre-post content filter](../../../spec/behavior/chat/README.md#no-pre-post-content-filter)).
   *Not for the note itself:*
   - Report and block are true only of a binary built from `main` after the #2257 member-side change merged.
   - Block needs the message § Seed the reviewer's chapter asks for, because a system post offers Report only.

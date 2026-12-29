@@ -29,8 +29,8 @@
 //
 // ── Sign-in ─────────────────────────────────────────────────────────────────
 // No key: the job signs in as `frapp-search`, which holds no role in the Google
-// project. Its access is being a user of the Search Console property.
-// scripts/gcp/search-console.sh sets it up and says how to add it.
+// project. Its access is being an owner of the Search Console property, which it
+// proves with a DNS record. scripts/gcp/search-console.sh sets that up.
 //
 // Env inputs:
 //   GITHUB_TOKEN         — required (issues: write), for the alert issue
@@ -336,9 +336,9 @@ function buildIssueBody({ problems, runUrl }) {
     `**A page Google left out.** It is still not listed ${LEFT_OUT_AFTER_DAYS} days after it was added. Usually little links to ` +
       "it, or it says little that another page doesn't.",
     "",
-    "**Search Console couldn't be read.** HTTP 403 means the check's Google account isn't a user of the `frapp.live` " +
-      "property, or lacks **Full** permission. `scripts/gcp/search-console.sh` sets the account up and ends with the steps " +
-      "to add it.",
+    "**Search Console couldn't be read.** HTTP 403 means the check's Google account no longer owns the `frapp.live` " +
+      "property. It proves that with a `google-site-verification` DNS record of its own, so look for that first. " +
+      "`scripts/gcp/search-console.sh` shows the record it needs and puts the account back.",
     "",
     "The first run that finds nothing closes this.",
     "",

@@ -672,6 +672,23 @@ export const TERM_OFFICIAL_SOURCES: readonly CorpusDocument[] = [
       extension: 'xlsx',
     },
   },
+  // One roster, so a member who asks for another shows whether Ask tells
+  // them apart. No room roster was ever posted.
+  {
+    ...doc(
+      'syn-doc-intramural-roster',
+      'chapter_document',
+      'Intramural soccer roster fall 2026',
+      ['Players and jersey numbers. Never indexed.'],
+      '2026-11-05T20:00:00Z',
+    ),
+    indexed: false,
+    file: {
+      contentType:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      extension: 'xlsx',
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------- chat
@@ -682,6 +699,8 @@ function message(
   authorId: string,
   body: string,
   createdAt: string,
+  /** Names of the files posted with it. */
+  files?: readonly string[],
 ): CorpusDocument {
   const author = member(authorId);
   return {
@@ -695,6 +714,7 @@ function message(
       channelId,
       authorMemberId: author.id,
       authorConsented: author.consent === 'yes',
+      ...(files ? { files } : {}),
     },
   };
 }
@@ -918,6 +938,15 @@ export const TERM_MESSAGES: readonly CorpusDocument[] = [
     'syn-sam-okafor',
     "I'll handle the playlist request form.",
     '2026-11-09T22:06:00Z',
+  ),
+  // A file only ever posted here. What was said with it doesn't name it.
+  message(
+    'formal-packing-list',
+    TERM_CHANNEL.formalPlanning,
+    'syn-sam-okafor',
+    'here you go, tell me if I missed anything',
+    '2026-11-10T00:30:00Z',
+    ['Formal packing list 2026.pdf'],
   ),
   message(
     'chores',

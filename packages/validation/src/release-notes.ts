@@ -75,6 +75,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Got an invite before you had Frapp? Tap Paste in the app to open it.",
       "A recording says before you start if it can't be written out because the AI limit is reached.",
       "A council's events, Recruitment and Chapters show each chapter in its own color.",
+      "Opening the Directory no longer clears the notification that someone asked to join your council.",
+      "Ask Frapp Intelligence for a file by name, even one only posted in a channel.",
+      "Press a channel in a Frapp Intelligence answer to jump to the message.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",
@@ -91,6 +94,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Edit profile says what needs fixing right under the line it's about.",
       "Messages brought over from Discord now show their reactions.",
       "Pressing and holding a message opens its menu sooner.",
+      "Links to an older chat message now take you all the way back to it.",
     ],
   },
   {

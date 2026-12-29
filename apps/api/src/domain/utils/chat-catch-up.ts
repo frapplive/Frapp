@@ -61,6 +61,8 @@ export interface CatchUpMessage {
   mentionsReader: boolean;
   /** `text`, `announcement` or `imported` (#4915). Missing reads as `text`. */
   kind?: string;
+  /** The names of its files, when the caller asked for them (#9330). */
+  files?: readonly string[];
 }
 
 /** One channel's new messages, oldest first. */
