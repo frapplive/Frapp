@@ -28,6 +28,10 @@ export function meetingDayLabel(
   });
 }
 
+/** Which meeting, in one line: "Chapter Meeting · Saturday, December 19". */
+export const meetingPartLine = (meeting: string, day?: string | null) =>
+  [meeting, day].filter(Boolean).join(" · ");
+
 /** "Tuesday, November 10 at 11:21 PM": when a meeting started, written out. */
 export function meetingWhenLabel(
   value: string | null | undefined,

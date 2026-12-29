@@ -12,7 +12,11 @@ console.log("\n=== Functional: deleting minutes can be undone, whole ===");
   const [CHAPTER, OTHER, OFFICER, TAKER] = [1, 2, 3, 4].map(id);
   const [EVENT, NEXT, TASK, CHANNEL, MESSAGE] = [11, 12, 13, 14, 15].map(id);
   const [MINUTES, REPLACEMENT, UPLOAD] = [21, 22, 23].map(id);
-  const [FOLDER, DOCUMENT, SUGGESTED, STAR] = [31, 32, 33, 34].map(id);
+  const [FOLDER, DOCUMENT, SUGGESTED, ROOT, REMADE, SIBLING, SIBLING_FILE] = [
+    31, 32, 33, 34, 35, 36, 37,
+  ].map(id);
+  // Folder lists name roles and groups; these are only told apart here.
+  const [EXEC, CHAIR, EDITOR] = [41, 42, 43].map((n) => `role:${id(n)}`);
   const KEY = "a".repeat(32);
   const AUDIO = `${CHAPTER}/${MINUTES}/a.m4a`;
   const LOOSE = `${CHAPTER}/${id(99)}/b.m4a`;
@@ -55,8 +59,14 @@ console.log("\n=== Functional: deleting minutes can be undone, whole ===");
       values ('${SUGGESTED}', '${CHAPTER}', 'task', 'meeting', 'expired', now(),
               now() + interval '30 days');
     insert into chapter_document_folders (id, chapter_id, name, minutes_series_key,
+                                          who_can_see, can_edit)
+      values ('${ROOT}', '${CHAPTER}', 'Minutes', 'root',
+              array['${EXEC}', '${CHAIR}', '${EDITOR}'], array['${EDITOR}']);
+    insert into chapter_document_folders (id, chapter_id, name, minutes_series_key,
                                           who_can_see, pinned_at)
-      values ('${FOLDER}', '${CHAPTER}', 'Chapter minutes', 'chapter', null, now());
+      values ('${FOLDER}', '${CHAPTER}', 'Chapter minutes', 'chapter',
+              array['${EXEC}', '${CHAIR}'], now());
+    update chapter_document_folders set can_edit = '{}' where id = '${FOLDER}';
     insert into chapter_documents (id, chapter_id, title, folder, meeting_id)
       values ('${DOCUMENT}', '${CHAPTER}', 'Chapter', 'Chapter minutes', '${MINUTES}');
     insert into chapter_document_stars (user_id, chapter_id, document_id, folder_id) values
@@ -177,7 +187,10 @@ console.log("\n=== Functional: deleting minutes can be undone, whole ===");
     const { ok } = await remove();
     await settle();
     const gone = await everyRow();
-    const left = reached.map((r) => r.name).filter((name) => gone[name]);
+    // The chapter's own Minutes folder stays, whatever leaves it.
+    const left = reached
+      .map((r) => r.name)
+      .filter((name) => gone[name]?.some((row) => row.id !== ROOT));
     check(
       "deleting minutes takes everything that goes with them",
       ok === true && left.length === 0,
@@ -300,6 +313,168 @@ console.log("\n=== Functional: deleting minutes can be undone, whole ===");
     check(
       "once those are gone they can come back",
       (await restore()).answer === "restored" && (await there()),
+    );
+  });
+
+  // Where the minutes are filed after Undo, and who their lists let in.
+  const filed = () =>
+    one(
+      `select d.folder, d.who_can_see, f.id as folder_id,
+              f.who_can_see as folder_list, f.can_edit
+         from chapter_documents d
+         left join chapter_document_folders f
+           on f.chapter_id = d.chapter_id and f.name = d.folder
+        where d.meeting_id = $1`,
+      [MINUTES],
+    );
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // Other minutes in the same folder, so deleting these leaves it.
+  const SIBLINGS = `
+    insert into meetings (id, chapter_id, event_name, event_start_time, meeting_type)
+      values ('${SIBLING}', '${CHAPTER}', 'Chapter', now(), 'chapter');
+    insert into chapter_documents (id, chapter_id, title, folder, meeting_id)
+      values ('${SIBLING_FILE}', '${CHAPTER}', 'Chapter', 'Chapter minutes', '${SIBLING}');`;
+
+  await scenario("folder renamed since", async () => {
+    await db.exec(SIBLINGS);
+    await remove();
+    await settle();
+    await db.query(`select rename_document_folder($1, $2, 'Weekly')`, [
+      CHAPTER,
+      FOLDER,
+    ]);
+    await db.exec(
+      `delete from chapter_document_stars where folder_id = '${FOLDER}';`,
+    );
+    const { answer } = await restore();
+    await settle();
+    const row = await filed();
+    const stars = await one(
+      `select count(*)::int as n from chapter_document_stars where folder_id = $1`,
+      [FOLDER],
+    );
+    check(
+      "minutes come back to their folder under its new name, still closed by its list",
+      answer === "restored" &&
+        row.folder === "Weekly" &&
+        row.folder_id === FOLDER &&
+        row.who_can_see === null &&
+        same(row.folder_list, [EXEC, CHAIR]),
+      { answer, row },
+    );
+    check(
+      "and a folder that stayed keeps the stars it has now",
+      stars.n === 0,
+      stars,
+    );
+  });
+
+  await scenario("folder deleted since", async () => {
+    await db.exec(`
+      update chapter_document_folders set minutes_series_key = null where id = '${FOLDER}';
+      update chapter_documents set who_can_see = array['${CHAIR}', '${EDITOR}'] where id = '${DOCUMENT}';`);
+    await remove();
+    await settle();
+    await db.query(`select delete_document_folder($1, $2)`, [CHAPTER, FOLDER]);
+    const { answer } = await restore();
+    const row = await filed();
+    check(
+      "with their folder deleted they come back in none, open to nobody it kept out",
+      answer === "restored" &&
+        row.folder === null &&
+        same(row.who_can_see, [CHAIR]),
+      { answer, row },
+    );
+  });
+
+  await scenario("series folder made again since", async () => {
+    await remove();
+    await settle();
+    await db.exec(`
+      insert into chapter_document_folders (id, chapter_id, name, minutes_series_key, who_can_see)
+        values ('${REMADE}', '${CHAPTER}', 'Minutes / Chapter', 'chapter', null);
+      ${SIBLINGS.replace("'Chapter minutes'", "'Minutes / Chapter'")}`);
+    const { answer } = await restore();
+    await settle();
+    const row = await filed();
+    check(
+      "they join the series folder made since, keep their old folder's list, and leave its own alone",
+      answer === "restored" &&
+        row.folder_id === REMADE &&
+        row.folder_list === null &&
+        same(row.who_can_see, [EXEC, CHAIR]),
+      { answer, row },
+    );
+  });
+
+  await scenario("folder's name taken since", async () => {
+    await remove();
+    await settle();
+    await db.exec(
+      `insert into chapter_document_folders (id, chapter_id, name) values ('${REMADE}', '${CHAPTER}', 'Chapter minutes');`,
+    );
+    const { answer } = await restore();
+    await settle();
+    const row = await filed();
+    check(
+      "a folder that took the name doesn't take the minutes",
+      answer === "restored" &&
+        row.folder_id === FOLDER &&
+        row.folder === "Chapter minutes (2)" &&
+        same(row.folder_list, [EXEC, CHAIR]) &&
+        same(row.can_edit, []),
+      { answer, row },
+    );
+  });
+
+  await scenario("two in one folder", async () => {
+    await db.exec(SIBLINGS);
+    await remove();
+    await settle();
+    // The other minutes go too, and the folder with them.
+    await db.query(`select delete_minutes($1, $2, $3)`, [
+      CHAPTER,
+      SIBLING,
+      OFFICER,
+    ]);
+    await settle();
+    const { answer } = await restore();
+    await db.query(
+      `select restore_minutes($1, $2, $3, now() - interval '2 minutes')`,
+      [CHAPTER, SIBLING, OFFICER],
+    );
+    await settle();
+    const row = await filed();
+    const both = await one(
+      `select count(*)::int as n from chapter_documents where folder = 'Chapter minutes'`,
+    );
+    const stars = await one(
+      `select count(*)::int as n from chapter_document_stars where folder_id = $1`,
+      [FOLDER],
+    );
+    check(
+      "two deletes that emptied a series folder, both undone, put both back in it with its stars",
+      answer === "restored" &&
+        row.folder_id === FOLDER &&
+        both.n === 2 &&
+        stars.n === 1,
+      { answer, row, both, stars },
+    );
+  });
+
+  await scenario("account deleted as they were deleted", async () => {
+    await db.exec(`update users set deleted_at = now() where id = '${TAKER}';`);
+    await remove();
+    // What the account's deletion ends with.
+    await db.query(`select anonymize_user($1, true)`, [TAKER]);
+    const row = await one(
+      `select held from deleted_minutes where meeting_id = $1`,
+      [MINUTES],
+    );
+    check(
+      "the last step of deleting an account empties minutes held while it ran",
+      row !== undefined && row.held === null,
+      row,
     );
   });
 

@@ -59,7 +59,8 @@ vi.mock("./chapter-gates", () => ({
 
 const { useDeleteMeeting, useMeeting, useMeetings, useRestoreMeeting } =
   await import("./use-meetings");
-const { deleteMinutes } = await import("./minutes-menu-model");
+const { deleteMinutes, useMinutesMenuModel } =
+  await import("./minutes-menu-model");
 
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -165,11 +166,19 @@ describe("deleting minutes, and Undo (Paul, 2026-12-29)", () => {
       failed: true,
       again: undefined,
     });
-    server.refuse = refusal(503, "service.unavailable");
+    server.refuse = refusal(409, "meeting.already_started");
     await act(async () => undoOf(said[0])());
     await waitFor(() => expect(said).toHaveLength(3));
+    expect(said[2]).toEqual({
+      line: "Couldn't bring the minutes back. This meeting already has minutes.",
+      failed: true,
+      again: undefined,
+    });
+    server.refuse = refusal(503, "service.unavailable");
+    await act(async () => undoOf(said[0])());
+    await waitFor(() => expect(said).toHaveLength(4));
     server.refuse = null;
-    await act(async () => said[2]!.again!());
+    await act(async () => said[3]!.again!());
     await waitFor(() => expect(said.at(-1)?.line).toBe("Minutes are back"));
   });
 
@@ -179,16 +188,44 @@ describe("deleting minutes, and Undo (Paul, 2026-12-29)", () => {
     server.refuse = refusal(503, "service.unavailable");
     const said: Notice[] = [];
     const onDeleted = vi.fn();
-    await act(() =>
-      deleteMinutes(
-        question.result.current,
-        { id: "m1" },
-        { tell: (notice) => said.push(notice), onDeleted },
-      ),
-    );
+    const dropTyping = vi.fn();
+    const remove = () =>
+      act(() =>
+        deleteMinutes(
+          question.result.current,
+          { id: "m1" },
+          { tell: (notice) => said.push(notice), dropTyping, onDeleted },
+        ),
+      );
+    await remove();
     expect(said).toMatchObject([{ failed: true }]);
     expect(said[0]!.line).toMatch(/^Couldn't delete the minutes\./);
     expect(onDeleted).not.toHaveBeenCalled();
     expect(page.result.current.rows).toEqual(["m1", "m2"]);
+    // Nothing typed is lost to a delete that didn't happen.
+    expect(dropTyping).not.toHaveBeenCalled();
+    server.refuse = null;
+    await remove();
+    expect(dropTyping).toHaveBeenCalledTimes(1);
+    expect(dropTyping).toHaveBeenCalledBefore(onDeleted);
+  });
+
+  it("goes nowhere once the page they were deleted from has been left", () => {
+    const onDeleted = vi.fn();
+    const page = renderHook(() =>
+      useMinutesMenuModel({
+        view: "editor",
+        canEditEvents: false,
+        moves: {} as never,
+        make: (key) => key,
+        onDeleted,
+      }),
+    );
+    const { deleted } = page.result.current;
+    act(() => deleted());
+    expect(onDeleted).toHaveBeenCalledTimes(1);
+    page.unmount();
+    deleted();
+    expect(onDeleted).toHaveBeenCalledTimes(1);
   });
 });

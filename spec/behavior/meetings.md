@@ -58,6 +58,8 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - Undo brings back all that went with them: the recording and transcript, the notes, the file, the suggested tasks and who may read them. Only the person who deleted them can use it.
 - The server holds them for two minutes, longer than the button shows. A recording's audio, and the chapter's own uploaded file, are deleted from storage only after that.
 - Undo is refused when the meeting has new minutes by then, so neither set is lost.
+- They come back to the Documents folder they were in, under its name now. If someone deleted that folder meanwhile, they come back in none, and only to people it let in.
+- A recording that was still being transcribed is transcribed again, when the first try ended while they were gone.
 
 ## Drafting from notes
 

@@ -1193,8 +1193,9 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
   /**
    * A request still marked `drafting` whose run has ended without the
    * handler recording it is ended here, so the page stops waiting: as
-   * applied when the run succeeded, as failed when it didn't (it ran out of
-   * tries, was cancelled, or its member left).
+   * applied when the run put the draft in, as failed when it didn't (it ran
+   * out of tries, was cancelled, its member left, or the minutes were deleted
+   * and brought back meanwhile).
    */
   private async settled(draft: MeetingDraft): Promise<MeetingDraft> {
     if (draft.status !== 'drafting') return draft;
@@ -1213,8 +1214,12 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
           draft.requested_by,
           draft.run_id,
         );
-        landed = run.status === 'succeeded';
-        if (run.status === 'failed' || run.status === 'cancelled') {
+        landed = run.status === 'succeeded' && run.result_ref?.applied === true;
+        if (run.status === 'succeeded' && !landed) {
+          // It ended while the minutes were deleted, so it had nothing to
+          // write into, and Undo brought them back since.
+          failure = 'failed';
+        } else if (run.status === 'failed' || run.status === 'cancelled') {
           failure =
             (run.failure_reason && RUN_FAILURES[run.failure_reason]) ||
             'failed';

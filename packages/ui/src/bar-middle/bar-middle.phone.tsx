@@ -335,7 +335,7 @@ export function Option({
           />
         )}
       </Pressable>
-      {reason}
+      {unmet === null ? null : reason}
     </View>
   );
 }

@@ -6,10 +6,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT, MINUTES_AUTOSAVE_MS } from "@repo/validation";
-import {
-  useMinutesEditor,
-  type MinutesEditorRead,
-} from "./minutes-editor";
+import { useMinutesEditor, type MinutesEditorRead } from "./minutes-editor";
 
 type Meeting = Record<string, unknown> & { updated_at: string };
 
@@ -101,6 +98,29 @@ describe("useMinutesEditor", () => {
     expect(renderHook(() => useMinutesEditor("m1")).result.current.status).toBe(
       "error",
     );
+  });
+
+  it("is gone once the minutes it read are deleted, but keeps typing that isn't stored", () => {
+    const opened = renderHook(() => useMinutesEditor("m1"));
+    const typed = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(typed.result).edit({ tldr: "Formal moves" }));
+    // Read again, the server has none; the last answer is still in hand.
+    state.error = { status: 404 };
+    opened.rerender();
+    typed.rerender();
+    expect(opened.result.current.status).toBe("gone");
+    expect(ready(typed.result).draft.content.tldr).toBe("Formal moves");
+  });
+
+  it("sends nothing typed when the page is left right after its words are put back", async () => {
+    const { result, unmount } = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(result).edit({ tldr: "Formal moves" }));
+    act(() => {
+      ready(result).revert();
+      unmount();
+    });
+    await act(async () => {});
+    expect(state.update).not.toHaveBeenCalled();
   });
 
   it("saves a draft once typing rests, naming the version it read", async () => {

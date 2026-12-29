@@ -1086,7 +1086,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
    * A recording still `transcribing` whose run has ended without the handler
    * recording why (it ran out of tries, was cancelled, or its member left) is
    * recorded as failed here, and its audio deleted, so the page stops
-   * waiting.
+   * waiting. One whose run found the minutes deleted is transcribed again.
    */
   private async settled(
     recording: MeetingRecording,
@@ -1110,9 +1110,12 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
           failure =
             (run.failure_reason && RUN_FAILURES[run.failure_reason]) ||
             'failed';
-        } else if (run.status === 'succeeded') {
+        } else if (run.status === 'succeeded' && !run.result_ref) {
           // It ended while the minutes were deleted, so it had nowhere to
           // write, and Undo brought them back since.
+          if (recording.storage_path) {
+            return await this.transcribeAgain(recording, recording.uploaded_by);
+          }
           failure = 'failed';
         }
       } catch (error) {
@@ -1129,6 +1132,45 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
         recording.chapter_id,
         recording.meeting_id,
       )) ??
+      recording
+    );
+  }
+
+  /**
+   * Queues a kept recording's transcription once more. The run that ended had
+   * the provider delete its copy, so its job can't be resumed; it gave back
+   * its hold too, so the new run takes its own.
+   */
+  private async transcribeAgain(
+    recording: MeetingRecording,
+    userId: string,
+  ): Promise<MeetingRecording> {
+    const { chapter_id, meeting_id, upload_id, run_id } = recording;
+    await this.recordings.step(
+      chapter_id,
+      meeting_id,
+      upload_id,
+      ['transcribing'],
+      { provider_job_id: null },
+    );
+    const run = await this.runs.enqueue({
+      chapterId: chapter_id,
+      kind: MEETING_TRANSCRIPTION_RUN_KIND,
+      // One more run per run that ended, however many readers settle it.
+      dedupeKey: `recording:${meeting_id}:${upload_id}:${run_id}`,
+      requestedBy: userId,
+      actingUserId: userId,
+      input: { meeting_id, upload_id },
+    });
+    return (
+      (await this.recordings.step(
+        chapter_id,
+        meeting_id,
+        upload_id,
+        ['transcribing'],
+        { run_id: run.id },
+      )) ??
+      (await this.recordings.find(chapter_id, meeting_id)) ??
       recording
     );
   }

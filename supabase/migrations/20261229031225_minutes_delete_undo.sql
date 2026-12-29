@@ -12,6 +12,10 @@
 -- `scripts/pglite/tiers/minutes-delete-undo.mjs` fails until it has a row in
 -- its fixture.
 --
+-- The Documents folder they were filed in may be renamed, made again or deleted
+-- before Undo. They come back to the folder they were in, under its name now,
+-- and never to more readers than it let in.
+--
 -- * `deleted_minutes`: one row per deleted minutes until Undo has passed, when
 --   the API's sweep empties it, clears the stored files and drops it. Nobody
 --   reads it.
@@ -54,7 +58,7 @@ revoke all on table public.deleted_minutes from anon, authenticated;
 comment on table public.deleted_minutes is
   'Deleted minutes while Undo can still bring them back. API only (RLS on, no policy).';
 comment on column public.deleted_minutes.held is
-  'Every row the delete took, as [{ table, rows }] with parents first. Null once Undo has passed, or once someone it names deleted their account.';
+  'Every row the delete took, as [{ table, rows }] with parents first. The Documents folder they were filed in is kept too, marked stays where the delete left it. Null once Undo has passed, or once someone it names deleted their account.';
 
 -- 1. Deleting ------------------------------------------------------------------
 
@@ -69,10 +73,11 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_held jsonb;
-  v_at   integer := 0;
-  v_fk   record;
-  v_rows jsonb;
+  v_held   jsonb;
+  v_folder public.chapter_document_folders;
+  v_at     integer := 0;
+  v_fk     record;
+  v_rows   jsonb;
 begin
   -- Locked, so nothing is added to the minutes between the copy and the
   -- delete.
@@ -83,30 +88,44 @@ begin
     return false;
   end if;
 
+  -- The folder they are filed in, held as it is until these are gone. Asked
+  -- twice: a rename that landed while the first waited is seen by the second.
+  for v_look in 1..2 loop
+    select f.* into v_folder
+      from public.chapter_document_folders f
+      join public.chapter_documents d
+        on d.chapter_id = f.chapter_id and d.folder = f.name
+     where d.chapter_id = p_chapter_id
+       and d.meeting_id = p_meeting_id
+       for share of f;
+  end loop;
+
   -- What goes by a trigger, not a foreign key: the series folder these were
   -- the last minutes in (`drop_empty_minutes_series_folder`) and the tasks
   -- still suggested from them (`ai_suggestions_drop_for_source`).
   select coalesce(
-           jsonb_agg(jsonb_build_object('table', part.name, 'rows', part.rows)
+           jsonb_agg(jsonb_build_object('table', part.name, 'rows', part.rows,
+                                        'stays', part.stays)
                      order by part.place),
            '[]'::jsonb)
     into v_held
     from (
       select 1 as place, 'chapter_document_folders' as name,
-             jsonb_agg(to_jsonb(f)) as rows
-        from public.chapter_document_folders f
-       where f.chapter_id = p_chapter_id
-         and f.minutes_series_key <> 'root'
-         and f.name in (select d.folder
-                          from public.chapter_documents d
-                         where d.chapter_id = p_chapter_id
-                           and d.meeting_id = p_meeting_id)
+             jsonb_build_array(to_jsonb(v_folder)) as rows,
+             coalesce(v_folder.minutes_series_key, 'root') = 'root'
+               or exists (select 1
+                            from public.chapter_documents d
+                           where d.chapter_id = p_chapter_id
+                             and d.folder = v_folder.name
+                             and d.meeting_id is distinct from p_meeting_id)
+               as stays
+       where v_folder.id is not null
       union all
-      select 2, 'meetings', jsonb_agg(to_jsonb(m))
+      select 2, 'meetings', jsonb_agg(to_jsonb(m)), false
         from public.meetings m
        where m.id = p_meeting_id
       union all
-      select 3, 'ai_suggestions', jsonb_agg(to_jsonb(s))
+      select 3, 'ai_suggestions', jsonb_agg(to_jsonb(s)), false
         from public.ai_suggestions s
        where s.chapter_id = p_chapter_id
          and s.source_type = 'meeting'
@@ -132,6 +151,7 @@ begin
        where c.contype = 'f'
          and c.confdeltype = 'c'
          and c.confrelid = (v_held -> v_at ->> 'table')::regclass
+         and not (v_held -> v_at ->> 'stays')::boolean
          and c.conrelid <> c.confrelid
        group by c.oid, c.conrelid, c.confrelid
        order by c.conrelid::regclass::text, c.oid
@@ -145,7 +165,8 @@ begin
       using v_held -> v_at -> 'rows';
       if v_rows is not null then
         v_held := v_held || jsonb_build_array(
-          jsonb_build_object('table', v_fk.child::text, 'rows', v_rows));
+          jsonb_build_object('table', v_fk.child::text, 'rows', v_rows,
+                             'stays', false));
       end if;
     end loop;
     v_at := v_at + 1;
@@ -253,6 +274,8 @@ as $$
 declare
   v_held jsonb;
   v_part jsonb;
+  v_was  public.chapter_document_folders;
+  v_now  public.chapter_document_folders;
 begin
   delete from public.deleted_minutes d
    where d.meeting_id = p_meeting_id
@@ -265,10 +288,66 @@ begin
     return 'gone';
   end if;
 
-  for v_part in select part from jsonb_array_elements(v_held) as part loop
+  -- The folder first. A series folder that is gone is made again, as filing
+  -- minutes would make it, under the same lock (`file_minutes_document`).
+  select f.* into v_was
+    from jsonb_array_elements(v_held) as part
+   cross join lateral jsonb_populate_recordset(
+     null::public.chapter_document_folders, part -> 'rows') as f
+   where part ->> 'table' = 'chapter_document_folders';
+  if v_was.id is not null then
+    perform pg_advisory_xact_lock(
+      hashtextextended('minutes-folders:' || p_chapter_id::text, 0));
+    select * into v_now
+      from public.chapter_document_folders
+     where id = v_was.id and chapter_id = p_chapter_id
+       for share;
+    if not found then
+      select * into v_now
+        from public.chapter_document_folders
+       where chapter_id = p_chapter_id
+         and minutes_series_key = v_was.minutes_series_key
+         for share;
+      if not found and v_was.minutes_series_key <> 'root' then
+        v_was.name := public.free_document_folder_name(p_chapter_id, v_was.name);
+        perform public.restore_minutes_rows(
+          'public.chapter_document_folders',
+          jsonb_build_array(to_jsonb(v_was)));
+        -- A new series folder with nobody to edit it takes the Minutes
+        -- folder's editors (`chapter_document_folders_keep_levels`).
+        update public.chapter_document_folders
+           set can_edit = v_was.can_edit, can_manage = v_was.can_manage
+         where id = v_was.id
+        returning * into v_now;
+      end if;
+    end if;
+  end if;
+
+  for v_part in
+    select part from jsonb_array_elements(v_held) as part
+     where part ->> 'table' <> 'chapter_document_folders'
+  loop
     perform public.restore_minutes_rows(
       (v_part ->> 'table')::regclass, v_part -> 'rows');
   end loop;
+
+  -- In another folder, or in none, they keep the list of the one they were in,
+  -- as a deleted folder leaves its files (`delete_document_folder`).
+  if v_was.id is not null then
+    update public.chapter_documents d
+       set folder = v_now.name,
+           who_can_see = case
+             when v_now.id = v_was.id or v_was.who_can_see is null
+               then d.who_can_see
+             when d.who_can_see is null then v_was.who_can_see
+             else array(select entry from unnest(d.who_can_see) as entry
+                         where entry = any (v_was.who_can_see))
+           end
+     where d.chapter_id = p_chapter_id
+       and d.meeting_id = p_meeting_id
+       and (d.folder is distinct from v_now.name
+            or v_now.id is distinct from v_was.id);
+  end if;
 
   -- A meeting has one set of minutes, so another set started since kept these
   -- out. Raising undoes the delete above with the rest.
@@ -318,7 +397,9 @@ grant execute on function public.meeting_audio_still_named(text[])
 
 -- 4. Deleting an account -------------------------------------------------------
 
--- The row stays for the sweep, which still has the stored files to clear.
+-- The row stays for the sweep, which still has the stored files to clear. An
+-- account's deletion ends with a second `anonymize_user`, which sets
+-- `deleted_at` again, so minutes deleted while the first ran are emptied too.
 create or replace function public.users_empty_deleted_minutes()
 returns trigger
 language plpgsql
@@ -341,5 +422,5 @@ drop trigger if exists users_empty_deleted_minutes on public.users;
 create trigger users_empty_deleted_minutes
   after update of deleted_at on public.users
   for each row
-  when (new.deleted_at is not null and old.deleted_at is null)
+  when (new.deleted_at is not null)
   execute function public.users_empty_deleted_minutes();

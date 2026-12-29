@@ -63,6 +63,12 @@ export interface MinutesFileView {
   download_url: string;
 }
 
+/** Which of a meeting's stored uploads a clean-up takes. */
+interface StoredUploads {
+  skip: readonly (string | null | undefined)[];
+  minAgeMs: number;
+}
+
 export interface MinutesFileState {
   file: MinutesFileView | null;
   /** Whether the reader may upload or replace it: whoever may edit the minutes. */
@@ -100,10 +106,11 @@ export class MeetingMinutesFileService implements OnModuleInit {
 
   onModuleInit(): void {
     // Undo has passed and the row went with the minutes, so everything under
-    // their folder is now named by nothing: it all goes.
-    this.meetings.onMinutesDeleted(async ({ chapterId, meetingId }) => {
-      await this.clearFolder(chapterId, meetingId, { skip: [], minAgeMs: 0 });
-    });
+    // their folder is now named by nothing: it all goes. A failure is thrown,
+    // so the sweep that asked comes back to them.
+    this.meetings.onMinutesDeleted(({ chapterId, meetingId }) =>
+      this.deleteStored(chapterId, meetingId, { skip: [], minAgeMs: 0 }),
+    );
   }
 
   async state(
@@ -300,48 +307,57 @@ export class MeetingMinutesFileService implements OnModuleInit {
   }
 
   /**
-   * Deletes what is stored under the meeting's folder: every upload but the
-   * one the row names now and those in `skip` (already dealt with), and only
-   * those at least `minAgeMs` old. Never fails the caller: a leftover object is named by no row, so
-   * no reader reaches it, and the next upload or removal tries again.
+   * `deleteStored` for an upload or a removal, which it never fails: a
+   * leftover object is named by no row, so no reader reaches it, and the next
+   * one tries again.
    */
   private async clearFolder(
     chapterId: string,
     meetingId: string,
-    {
-      skip,
-      minAgeMs,
-    }: { skip: readonly (string | null | undefined)[]; minAgeMs: number },
+    which: StoredUploads,
   ): Promise<void> {
-    const prefix = minutesFilePrefix(chapterId, meetingId);
     try {
-      const current =
-        minAgeMs > 0 ? await this.files.find(chapterId, meetingId) : null;
-      const kept = new Set([...skip, current?.upload_id].filter(Boolean));
-      const folders = (
-        await this.storage.listFolders(DOCUMENTS_BUCKET, prefix)
-      ).filter((folder) => !kept.has(folder));
-      const cutoff = Date.now() - minAgeMs;
-      const paths = (
-        await Promise.all(
-          folders.map((folder) =>
-            this.storage.listObjects(DOCUMENTS_BUCKET, `${prefix}/${folder}`),
-          ),
-        )
-      )
-        .flat()
-        // An object with no stored-at time is never taken for old.
-        .filter(
-          (object) =>
-            minAgeMs === 0 ||
-            (object.createdAt !== null && object.createdAt.getTime() <= cutoff),
-        )
-        .map((object) => object.path);
-      if (paths.length > 0) {
-        await this.storage.deleteFiles(DOCUMENTS_BUCKET, paths);
-      }
+      await this.deleteStored(chapterId, meetingId, which);
     } catch (error) {
       this.reportCleanup(meetingId, error);
+    }
+  }
+
+  /**
+   * Deletes what is stored under the meeting's folder: every upload but the
+   * one the row names now and those in `skip` (already dealt with), and only
+   * those at least `minAgeMs` old.
+   */
+  private async deleteStored(
+    chapterId: string,
+    meetingId: string,
+    { skip, minAgeMs }: StoredUploads,
+  ): Promise<void> {
+    const prefix = minutesFilePrefix(chapterId, meetingId);
+    const current =
+      minAgeMs > 0 ? await this.files.find(chapterId, meetingId) : null;
+    const kept = new Set([...skip, current?.upload_id].filter(Boolean));
+    const folders = (
+      await this.storage.listFolders(DOCUMENTS_BUCKET, prefix)
+    ).filter((folder) => !kept.has(folder));
+    const cutoff = Date.now() - minAgeMs;
+    const paths = (
+      await Promise.all(
+        folders.map((folder) =>
+          this.storage.listObjects(DOCUMENTS_BUCKET, `${prefix}/${folder}`),
+        ),
+      )
+    )
+      .flat()
+      // An object with no stored-at time is never taken for old.
+      .filter(
+        (object) =>
+          minAgeMs === 0 ||
+          (object.createdAt !== null && object.createdAt.getTime() <= cutoff),
+      )
+      .map((object) => object.path);
+    if (paths.length > 0) {
+      await this.storage.deleteFiles(DOCUMENTS_BUCKET, paths);
     }
   }
 

@@ -14,6 +14,7 @@ import {
   isMinutesPart,
   isNumberedSpeaker,
   meetingDayLabel,
+  meetingPartLine,
   meetingDueLabel,
   meetingTabledFromLabel,
   minutesLayout,
@@ -950,9 +951,10 @@ export function useMeetingMinutes(
       : { status: "loading" };
   }
   if (!on) return { status: "none" };
+  // Before what was read earlier: minutes deleted since are still in hand.
+  if (statusOf(read.error) === 404) return { status: "none" };
   if (answer) return { status: "posted", ...answer };
   if (meeting) return { status: "elsewhere", meeting };
-  if (statusOf(read.error) === 404) return { status: "none" };
   if (read.isError) {
     return {
       status: "error",
@@ -969,10 +971,6 @@ export interface TranscriptSpeaker {
   userId: string;
   avatarUrl: string | null;
 }
-
-/** Under a part's name: "Chapter Meeting · Saturday, December 19". */
-export const meetingPartLine = (meeting: string, day?: string | null) =>
-  [meeting, day].filter(Boolean).join(" · ");
 
 /** What a part of the minutes draws on its own page. */
 export type MinutesPartPage =

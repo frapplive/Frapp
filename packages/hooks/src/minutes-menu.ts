@@ -1,7 +1,9 @@
-import { formatWeekdayDay, localClock, localIsoDate } from "@repo/formatting";
+import { localClock, localIsoDate } from "@repo/formatting";
 import {
   COMPOSER_CARD_WORDS,
+  meetingDayLabel,
   meetingHasEnded,
+  meetingPartLine,
   MEETING_TYPES,
   MEETING_TYPE_LABELS,
   MINUTES_READ_COPY,
@@ -148,14 +150,24 @@ export function minutesMenuLabel(
   }
 }
 
-/** Delete's question line: which minutes, as a chapter's share one name. */
+/**
+ * Delete's question line: which minutes, as a chapter's share one name. A
+ * draft with no meeting has no day: the one it holds is when it was begun.
+ */
 export function minutesDeleteLine(
-  meeting: { event_name: string; event_start_time: string },
+  meeting: {
+    event_name: string;
+    event_start_time: string;
+    event_id?: string | null;
+    status?: string | null;
+  },
   now?: Date,
 ): string {
-  return [meeting.event_name, formatWeekdayDay(meeting.event_start_time, now)]
-    .filter(Boolean)
-    .join(" · ");
+  const begun = meeting.status === "draft" && !meeting.event_id;
+  return meetingPartLine(
+    meeting.event_name,
+    begun ? null : meetingDayLabel(meeting.event_start_time, now),
+  );
 }
 
 /**

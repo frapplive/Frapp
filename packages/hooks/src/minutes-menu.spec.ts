@@ -167,6 +167,21 @@ describe("minutesMenuKeys (#7897 row 11)", () => {
       ),
     ).toBe("Chapter Meeting · Sunday, December 6");
   });
+
+  it("gives a draft with no meeting no day, as it only holds when it was begun", () => {
+    const begun = {
+      event_name: "Exec notes",
+      event_start_time: localMoment("2026-12-06", "18:00")!.toISOString(),
+      event_id: null,
+    };
+    expect(
+      minutesDeleteLine({ ...begun, status: "draft" }, new Date(NOW)),
+    ).toBe("Exec notes");
+    // Posted ones whose meeting was deleted keep the day it was on.
+    expect(
+      minutesDeleteLine({ ...begun, status: "posted" }, new Date(NOW)),
+    ).toBe("Exec notes · Sunday, December 6");
+  });
 });
 
 describe("Edit details' save rule", () => {

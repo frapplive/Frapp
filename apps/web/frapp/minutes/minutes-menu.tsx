@@ -69,7 +69,7 @@ export function useMinutesMenu({
   onEdit,
   saveType,
   leave,
-  beforeDelete,
+  dropTyping,
 }: {
   view: MinutesMenuView;
   /** After a delete lands. */
@@ -83,8 +83,8 @@ export function useMinutesMenu({
    * Open event never drops typing it would have asked about.
    */
   leave?: (go: () => void) => void;
-  /** Before Delete minutes sends (an open editor drops what waits to save). */
-  beforeDelete?: () => void;
+  /** Once the minutes are deleted: an open editor drops what waits to save. */
+  dropTyping?: () => void;
 }) {
   const router = useRouter();
   // Send in chat's picker, mounted only while it asks.
@@ -145,7 +145,7 @@ export function useMinutesMenu({
         />
       ) : null}
       {menu.deleting ? (
-        <DeleteMinutes menu={menu} beforeDelete={beforeDelete} />
+        <DeleteMinutes menu={menu} dropTyping={dropTyping} />
       ) : null}
     </>
   );
@@ -156,10 +156,10 @@ export function useMinutesMenu({
 /** Delete minutes' question, mounted only while it is asked. */
 function DeleteMinutes({
   menu,
-  beforeDelete,
+  dropTyping,
 }: {
   menu: ReturnType<typeof useMinutesMenuModel<MenuEntry>>;
-  beforeDelete?: () => void;
+  dropTyping?: () => void;
 }) {
   const meeting = menu.deleting!;
   const onDeleted = menu.deleted;
@@ -180,7 +180,7 @@ function DeleteMinutes({
       onConfirm={() =>
         void deleteMinutes({ remove, restore }, meeting, {
           tell,
-          beforeDelete,
+          dropTyping,
           onDeleted,
         })
       }

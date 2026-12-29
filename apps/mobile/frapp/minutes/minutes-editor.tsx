@@ -186,7 +186,7 @@ function EditorBody({
     view: "editor",
     onDeleted: goBack,
     saveType: editor.saveType,
-    beforeDelete: editor.revert,
+    dropTyping: editor.revert,
   });
   const more = minutesMenuAlone(
     minutesMenu.entriesFor(meeting, { posting: editor.posting }),

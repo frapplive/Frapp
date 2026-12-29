@@ -1245,17 +1245,66 @@ describe('MeetingRecordingService', () => {
 
     // The run ended while the minutes were deleted, so nothing took its
     // transcript, and Undo then brought the row back still waiting on it.
-    it('settles a transcription whose run ended without writing it out', async () => {
+    it('transcribes a recording again when its run ended without writing it out', async () => {
+      const harness = setup();
+      const target = await transcribing(harness);
+      harness.recordings.row!.provider_job_id = 'job-discarded';
+      harness.runs.getForMember.mockResolvedValue({
+        status: 'succeeded',
+        result_ref: null,
+      });
+      harness.runs.enqueue.mockClear();
+      harness.runs.enqueue.mockResolvedValue({ id: 'run-again' });
+
+      const state = await harness.service.state(CHAPTER, MEETING, SECRETARY);
+      expect(state.status).toBe('transcribing');
+      // Its own hold, so none is handed on.
+      expect(harness.runs.enqueue).toHaveBeenCalledTimes(1);
+      expect(harness.runs.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dedupeKey: `recording:${MEETING}:${target.upload_id}:${RUN}`,
+          input: { meeting_id: MEETING, upload_id: target.upload_id },
+        }),
+      );
+      expect(harness.recordings.row).toMatchObject({
+        status: 'transcribing',
+        run_id: 'run-again',
+        provider_job_id: null,
+        storage_path: target.path,
+      });
+      expect(harness.files.has(target.path)).toBe(true);
+
+      await harness.service.run(
+        harness.context(target.upload_id, { id: 'run-again' }),
+      );
+      expect(harness.recordings.row?.status).toBe('ready');
+    });
+
+    it('fails a recording whose run ended without writing it out when its audio is gone', async () => {
       const harness = setup();
       await transcribing(harness);
-      harness.runs.getForMember.mockResolvedValue({ status: 'succeeded' });
-      await harness.service.sweepAudio();
-      expect(harness.recordings.row).toMatchObject({
-        status: 'failed',
-        failure_code: 'failed',
-        storage_path: null,
+      harness.recordings.row!.storage_path = null;
+      harness.runs.getForMember.mockResolvedValue({
+        status: 'succeeded',
+        result_ref: null,
       });
-      expect(harness.files.size).toBe(0);
+      harness.runs.enqueue.mockClear();
+      const state = await harness.service.state(CHAPTER, MEETING, SECRETARY);
+      expect(state.status).toBe('failed');
+      expect(harness.runs.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('leaves a transcription its run did write out to that run', async () => {
+      const harness = setup();
+      const target = await transcribing(harness);
+      harness.runs.getForMember.mockResolvedValue({
+        status: 'succeeded',
+        result_ref: { meeting_id: MEETING },
+      });
+      harness.runs.enqueue.mockClear();
+      await harness.service.sweepAudio();
+      expect(harness.runs.enqueue).not.toHaveBeenCalled();
+      expect(harness.files.has(target.path)).toBe(true);
     });
 
     it('deletes a file a failed delete left behind a failed recording', async () => {

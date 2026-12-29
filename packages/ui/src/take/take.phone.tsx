@@ -55,7 +55,7 @@ export function TakePress({
         onLongPress={onHold}
         style={StyleSheet.absoluteFill}
       />
-      {reason}
+      {unmet === null ? null : reason}
     </View>
   );
 }

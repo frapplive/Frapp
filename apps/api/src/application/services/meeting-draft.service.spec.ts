@@ -1161,9 +1161,30 @@ describe('MeetingDraftService', () => {
       );
       finish.mockRestore();
       expect(drafts.row?.status).toBe('drafting');
-      runs.getForMember.mockResolvedValue({ status: 'succeeded' });
+      runs.getForMember.mockResolvedValue({
+        status: 'succeeded',
+        result_ref: { meeting_id: MEETING, applied: true },
+      });
       const state = await service.state(CHAPTER, MEETING, SECRETARY);
       expect(state.status).toBe('applied');
+    });
+
+    // Its minutes were deleted while it was writing, and Undo brought them
+    // back since.
+    it('never reads as put in when the run ended without putting it in', async () => {
+      const { ask, runs, service } = setup();
+      await ask();
+      runs.getForMember.mockResolvedValue({
+        status: 'succeeded',
+        result_ref: null,
+      });
+      await expect(
+        service.state(CHAPTER, MEETING, SECRETARY),
+      ).resolves.toMatchObject({
+        status: 'failed',
+        failure: 'failed',
+        notes: NOTES,
+      });
     });
 
     it('writes nothing for a request the officer replaced or cleared', async () => {

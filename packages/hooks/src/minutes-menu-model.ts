@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TOAST_UNDO_WORD } from "@repo/validation";
 import { canTryAgain, failureLine } from "./error-copy";
 import {
@@ -50,9 +50,19 @@ export function useMinutesMenuModel<E>({
       onSelect: () => void;
     },
   ) => E;
-  /** After a delete lands, once its question has closed. */
+  /**
+   * After a delete lands, once its question has closed: where the page goes.
+   * Not when it has been left already.
+   */
   onDeleted?: () => void;
 }) {
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const [details, setDetails] = useState<MeetingMinutes | null>(null);
   const [deleting, setDeleting] = useState<MeetingMinutes | null>(null);
 
@@ -89,15 +99,16 @@ export function useMinutesMenuModel<E>({
     /** The delete landed: the question closes, then `onDeleted`. */
     deleted: () => {
       setDeleting(null);
-      onDeleted?.();
+      if (here.current) onDeleted?.();
     },
   };
 }
 
 /**
- * Delete minutes once asked (`DELETE /v1/meetings/:id`, `can_delete`):
- * `beforeDelete` first (an open editor drops what waits to save), then the
- * delete, said with an Undo that brings them back (`useRestoreMeeting`).
+ * Delete minutes once asked (`DELETE /v1/meetings/:id`, `can_delete`), said
+ * with an Undo that brings them back (`useRestoreMeeting`). Only once they
+ * are gone does an open editor drop what waits to save (`dropTyping`), so a
+ * delete that fails loses nothing typed.
  *
  * It waits on each request itself rather than on `mutate`'s own callbacks:
  * those never run once the question has gone, and by Undo it always has.
@@ -113,11 +124,11 @@ export async function deleteMinutes(
   meeting: Pick<MeetingMinutes, "id">,
   {
     tell,
-    beforeDelete,
+    dropTyping,
     onDeleted,
   }: {
     tell: (notice: Notice) => void;
-    beforeDelete?: () => void;
+    dropTyping?: () => void;
     onDeleted: () => void;
   },
 ): Promise<void> {
@@ -133,7 +144,6 @@ export async function deleteMinutes(
       });
     }
   };
-  beforeDelete?.();
   try {
     await remove.mutateAsync(meeting.id);
   } catch (error) {
@@ -143,6 +153,7 @@ export async function deleteMinutes(
     });
     return;
   }
+  dropTyping?.();
   tell({
     line: MINUTES_MENU_WORDS.deleted,
     long: true,
