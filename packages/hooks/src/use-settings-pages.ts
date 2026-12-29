@@ -3,6 +3,7 @@ import { isModuleEnabled } from "@repo/validation";
 import { aiAvailableFrom, useAiConsent } from "./use-ai";
 import { useCurrentChapter } from "./use-chapters";
 import { useIsCouncil } from "./tenant-kind";
+import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useShellLook } from "./shell-look";
 import { useMyPermissions } from "./use-user";
 import {
@@ -28,7 +29,9 @@ import {
  * `list` is the same pages for drawing a list of them: while the reads are
  * out, by what this device kept (`useShellLook`, #8691), so the list is there
  * at once and the live answers correct it. A page opens, saves and reads by
- * `context`, which never answers from a kept copy.
+ * `context`, which never answers from a kept copy. `list.still` is the part of
+ * it to draw: on a device that never heard whether the server has AI, it stops
+ * where that answer could add or take a row, so no row moves under a press.
  *
  * `failed` is the permissions read's error once it has given up with nothing
  * cached (#7838): `ready` can't turn true then, so a screen draws the shared
@@ -40,7 +43,11 @@ import {
 export function useSettingsPages(platform: "web" | "phone"): {
   pages: SettingsPage[];
   context: SettingsPagesContext;
-  list: { pages: SettingsPage[]; context: SettingsPagesContext };
+  list: {
+    pages: SettingsPage[];
+    context: SettingsPagesContext;
+    still: SettingsPage[];
+  };
   ready: boolean;
   failed: unknown;
   retry: () => void;
@@ -52,7 +59,12 @@ export function useSettingsPages(platform: "web" | "phone"): {
     ? (granted as readonly string[])
     : undefined;
   const consent = useAiConsent();
-  const aiAvailable = aiAvailableFrom(consent) ?? true;
+  const aiAnswer = aiAvailableFrom(consent);
+  const aiAvailable = aiAnswer ?? true;
+  const keptAi = useWhileOut(consent, useKeptShell()?.ai);
+  const drawnAi = aiAnswer ?? keptAi ?? true;
+  const drawnAiKnown =
+    aiAnswer !== undefined || keptAi !== undefined || consent.isError;
   const chapterQuery = useCurrentChapter();
   const chapter = chapterQuery.data as
     { enabled_modules?: Record<string, boolean> | null } | undefined;
@@ -87,11 +99,12 @@ export function useSettingsPages(platform: "web" | "phone"): {
     const listing = (
       granted: readonly string[] | undefined,
       enabled: Record<string, boolean> | null | undefined,
+      ai: boolean,
     ) => {
       const context: SettingsPagesContext = {
         permissions: granted,
         platform,
-        aiAvailable,
+        aiAvailable: ai,
         council,
         newSettings: true,
         isModuleEnabled: enabled
@@ -100,13 +113,22 @@ export function useSettingsPages(platform: "web" | "phone"): {
       };
       return { pages: settingsPagesFor(context), context };
     };
-    const live = listing(permissions, modules);
+    const live = listing(permissions, modules, aiAvailable);
+    const list =
+      drawnBy === permissions &&
+      drawnModules === modules &&
+      drawnAi === aiAvailable
+        ? live
+        : listing(drawnBy, drawnModules, drawnAi);
+    let still = list.pages;
+    if (!drawnAiKnown) {
+      const without = listing(drawnBy, drawnModules, false).pages;
+      const differs = still.findIndex((page, at) => page !== without[at]);
+      if (differs !== -1) still = still.slice(0, differs);
+    }
     return {
       ...live,
-      list:
-        drawnBy === permissions && drawnModules === modules
-          ? live
-          : listing(drawnBy, drawnModules),
+      list: { ...list, still },
       ready: permissions !== undefined && chapterKnown,
     };
   }, [
@@ -114,6 +136,8 @@ export function useSettingsPages(platform: "web" | "phone"): {
     drawnBy,
     platform,
     aiAvailable,
+    drawnAi,
+    drawnAiKnown,
     council,
     modules,
     drawnModules,

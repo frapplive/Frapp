@@ -370,7 +370,7 @@ export function SettingsWindow(props: {
                     </>
                   ) : (
                     <PageList
-                      pages={list.pages}
+                      pages={list.still}
                       current={
                         typed ? undefined : oneColumn ? lastPage : coming
                       }

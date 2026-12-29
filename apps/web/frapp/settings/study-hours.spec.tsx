@@ -88,7 +88,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         isModuleEnabled: () => true,
         newSettings: true,
       };
-      const list = { pages: actual.settingsPagesFor(context), context };
+      const pages = actual.settingsPagesFor(context);
+      const list = { pages, context, still: pages };
       return {
         ...list,
         list,

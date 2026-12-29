@@ -2,6 +2,7 @@
 
 exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (raise it, then run with -u) 1`] = `
 {
+  "ai": "boolean",
   "arrangement": {
     "collapsed_sections": "list of string",
     "hide_muted": "boolean",

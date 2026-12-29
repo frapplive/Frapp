@@ -55,7 +55,8 @@ vi.mock("@repo/hooks", async () => {
           isModuleEnabled: () => true,
           newSettings: true,
         };
-        return { pages: actual.settingsPagesFor(context), context };
+        const pages = actual.settingsPagesFor(context);
+        return { pages, context, still: pages };
       };
       return {
         ...listing(state.permissions),

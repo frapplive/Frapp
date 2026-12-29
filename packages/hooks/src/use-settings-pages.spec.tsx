@@ -116,7 +116,10 @@ describe("useSettingsPages while an answer is out", () => {
       })[part as string],
     null,
   );
-  const draw = (answers: Record<string, Promise<Answer> | Answer>) => {
+  const draw = (
+    answers: Record<string, Promise<Answer> | Answer>,
+    kept = KEPT,
+  ) => {
     const Client = createHookWrapper({
       client: {
         GET: async (path: string) => answers[path] ?? new Promise(() => {}),
@@ -126,7 +129,7 @@ describe("useSettingsPages while an answer is out", () => {
     });
     return renderHook(() => useSettingsPages("web"), {
       wrapper: ({ children }) => (
-        <KeptShellContextProvider value={KEPT}>
+        <KeptShellContextProvider value={kept}>
           <Client>{children}</Client>
         </KeptShellContextProvider>
       ),
@@ -173,6 +176,44 @@ describe("useSettingsPages while an answer is out", () => {
       expect(ids(result.current)).not.toContain("intelligence"),
     );
   });
+
+  // A row taken out or put in would move the ones under it as they are
+  // pressed: Account opened in place of Frapp Intelligence.
+  it("draws no row the AI answer could move, on a device that never heard it", async () => {
+    let answer!: (value: Answer) => void;
+    const result = draw({
+      "/v1/users/me/permissions": { data: { permissions: ["*"] } },
+      "/v1/chapters/current": { data: {} },
+      "/v1/ai/consent": new Promise((resolve) => {
+        answer = resolve;
+      }),
+    });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    const early = result.current.list.still.map(({ id }) => id);
+    expect(early).toContain("notifications");
+    expect(early).not.toContain("intelligence");
+    expect(early).not.toContain("account");
+
+    await act(async () =>
+      answer({ error: { status: 404, code: "ai.not_available" } }),
+    );
+    await waitFor(() =>
+      expect(ids({ pages: result.current.list.still })).toContain("account"),
+    );
+    const all = result.current.list.still.map(({ id }) => id);
+    expect(all.slice(0, early.length)).toEqual(early);
+    expect(all).not.toContain("intelligence");
+  });
+
+  it("lists the AI pages by what this device last heard", () => {
+    const heard = (ai: boolean) =>
+      draw({}, { ...KEPT, ai }).current.list.still.map(({ id }) => id);
+    expect(heard(true)).toContain("intelligence");
+    expect(heard(true)).toContain("account");
+    expect(heard(false)).not.toContain("intelligence");
+    expect(heard(false)).toContain("account");
+  });
+
   // A page that says the read failed, with Try again, not "your role can't".
   it("keeps the AI page listed when the read fails", async () => {
     const result = draw({
