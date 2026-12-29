@@ -371,12 +371,16 @@
     });
   }
 
-  /** The page across the middle of the screen, or the last above it. */
+  /**
+   * The page being read: the one under the top third of the screen, as on web,
+   * except that a page short enough for more than one to fit, such as a slide,
+   * is read until half of it is gone. The last one when all are above.
+   */
   function inView(pages) {
-    var middle = window.innerHeight / 2;
+    var third = window.innerHeight / 3;
     for (var i = 0; i < pages.length; i++) {
-      if (pages[i].box.getBoundingClientRect().bottom >= middle)
-        return pages[i];
+      var box = pages[i].box.getBoundingClientRect();
+      if (box.bottom >= Math.min(third, box.height / 2)) return pages[i];
     }
     return pages[pages.length - 1];
   }

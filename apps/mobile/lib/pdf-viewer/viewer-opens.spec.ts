@@ -134,7 +134,12 @@ describe("the PDF viewer page opening a file", () => {
     windows.push(window);
     const screen = onScreen(window);
     const asked: number[][] = [];
-    const said: { type: string; pages?: number; reason?: string }[] = [];
+    const said: {
+      type: string;
+      page?: number;
+      pages?: number;
+      reason?: string;
+    }[] = [];
     const page = window as unknown as {
       frappPdf: {
         chunk: (begin: number, part: string) => void;
@@ -201,7 +206,9 @@ describe("the PDF viewer page opening a file", () => {
       [...window.document.querySelectorAll<HTMLElement>(".page")].map(
         (box) => box.style.aspectRatio,
       );
-    return { ended: await over, asked, shapes, screen };
+    const reading = () =>
+      said.findLast((message) => message.type === "page")?.page;
+    return { ended: await over, asked, shapes, screen, reading };
   }
 
   it("opens a small file from the first piece, asking for nothing more", async () => {
@@ -209,6 +216,15 @@ describe("the PDF viewer page opening a file", () => {
     expect(ended).toEqual({ type: "pages", pages: 3 });
     expect(asked).toEqual([]);
     expect(shapes()).toEqual(["612 / 792", "612 / 792", "612 / 792"]);
+  });
+
+  it("counts from the first slide, though the next one fits below it", async () => {
+    const { screen, reading } = await open(
+      pdf({ pages: 6, bytes: 0, size: () => SLIDE }),
+    );
+    await expect.poll(reading).toBe(1);
+    screen.show(3, 100);
+    await expect.poll(reading).toBe(3);
   });
 
   it.each([
