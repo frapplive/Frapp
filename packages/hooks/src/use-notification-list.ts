@@ -129,16 +129,15 @@ export function useNotificationList({
     entry: NotificationEntry<NotificationRow>,
   ): NotificationItem => {
     const row = entry.lead;
-    const { kind, personId } = notificationLook(row);
+    const { kind, personId, personName } = notificationLook(row);
+    const name = personName ?? (personId ? names.nameFor(personId) : null);
     const unread = entry.unreadIds.length > 0;
     const kindLabel = notificationKindLabel(kind, words);
     const title = notificationTitle(row.title);
     const body = row.body ?? null;
     const time = notificationWhen(row.created_at, now)?.time ?? null;
     const symbol = notificationSymbol(kind);
-    const from = symbol
-      ? personId && names.nameFor(personId)
-      : SUGGESTION_WORDS.frapp;
+    const from = symbol ? name : SUGGESTION_WORDS.frapp;
     // A new member's notice opens their page only once the roster holds them.
     const isMember = (userId: string) => Object.hasOwn(names.byId, userId);
     const destination = notificationDestination(row, { isMember, hasPlace });
@@ -149,7 +148,7 @@ export function useNotificationList({
       kindLabel,
       person: personId
         ? {
-            name: names.nameFor(personId),
+            name,
             src: names.avatarFor(personId),
             tint: names.avatarTintFor(personId),
           }

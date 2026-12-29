@@ -127,12 +127,13 @@ export interface IChatChannelRepository {
     categoryId: string,
   ): Promise<ChatChannel[]>;
   /**
-   * The push worker's routing columns for one channel, or null when it is
-   * gone. Keyed by id alone, because the Realtime `chat_messages` INSERT that
-   * triggers the read carries no chapter; the worker scopes everything after
-   * it by the returned `chapter_id`. Worker-only: a request path must read a
-   * channel with `findById(id, chapterId)`, never this. The one read here that
-   * answers a channel between chapters as well.
+   * What a chat notification is decided by, for one channel, or null when it
+   * is gone. Keyed by id alone, because the Realtime `chat_messages` INSERT
+   * that triggers a push carries no chapter; the worker scopes everything after
+   * it by the returned `chapter_id`. Only for deciding who a message or a
+   * reaction already saved is told to: a request path must read a channel with
+   * `findById(id, chapterId)`, never this. The one read here that answers a
+   * channel between chapters as well.
    */
   findPushRouting(channelId: string): Promise<ChatChannelPushRouting | null>;
   /**

@@ -174,8 +174,8 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
         {
           provide: ChatBlockService,
           useValue: {
-            filterOutBlockers: jest.fn(
-              async (_chapter: string, _sender: string, ids: string[]) => ids,
+            filterOutBlockersIn: jest.fn(
+              async (_channel: unknown, _sender: string, ids: string[]) => ids,
             ),
           },
         },
