@@ -89,12 +89,15 @@ export function ResourceFile({
   const router = useRouter();
   const page = shellPage(PLACE_PATHS.resources);
   const index = data.index;
-  // A link lands here with no list yet: the file's own read names and draws it
-  // meanwhile, and the list has the say once it is in.
-  const own = useDocument(id, { enabled: !index }).data ?? null;
-  const doc = index
-    ? (index.documents.find((row) => row.id === id) ?? null)
-    : own;
+  const listed = index?.documents.find((row) => row.id === id) ?? null;
+  // A link can land here with no list yet, or with one from before the file
+  // was added: the file's own read names and draws it meanwhile. Never a
+  // meeting's minutes, whose way on needs the list. An answer that has since
+  // become a refusal (the file was deleted) counts for nothing.
+  const own = useDocument(id, { enabled: !listed });
+  const found =
+    own.data && !own.isError && own.data.meeting_id === null ? own.data : null;
+  const doc = listed ?? found;
   const minutes = doc?.meeting_id ?? null;
   // Minutes are no file: their address opens them where Resources' rows
   // do, once the minutes read says where that is.
@@ -124,29 +127,36 @@ export function ResourceFile({
         };
   const close = page.closes ? () => router.push(CHAT_PATH) : undefined;
 
+  // Over a file drawn from its own read too: its menu and Details need the
+  // list, so Try again stays in reach.
+  const listFailed = data.failed ? (
+    <div className="fr:px-pane-pad fr:pt-4">
+      <ErrorCard
+        title={RESOURCES_WORDS.cantLoad}
+        error={data.error}
+        retrying={data.retrying}
+        onRetry={data.retry}
+      />
+    </div>
+  ) : null;
+
   let body;
   if (doc && !minutes) {
     // Keyed by the file, so opening another (Back, Find, a link) starts its
     // own viewer rather than keeping the last one's pages and zoom.
     body = (
-      <FilePreview
-        key={doc.id}
-        doc={doc}
-        onDownload={() => menu.download(doc)}
-      />
-    );
-  } else if (data.failed) {
-    body = (
-      <div className="fr:px-pane-pad fr:pt-4">
-        <ErrorCard
-          title={RESOURCES_WORDS.cantLoad}
-          error={data.error}
-          retrying={data.retrying}
-          onRetry={data.retry}
+      <>
+        {listFailed}
+        <FilePreview
+          key={doc.id}
+          doc={doc}
+          onDownload={() => menu.download(doc)}
         />
-      </div>
+      </>
     );
-  } else if (!index || minutes) {
+  } else if (listFailed) {
+    body = listFailed;
+  } else if (!index || minutes || own.isLoading) {
     body = <FileSkeleton />;
   } else {
     body = (
@@ -229,7 +239,7 @@ function FileTitle({
           type="button"
           disabled={!index}
           className={cn(
-            "fr:flex fr:h-control-small fr:max-w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-button fr:border-0 fr:bg-fill-hover fr:px-3 fr:text-title fr:text-text fr:transition-colors fr:hover:bg-fill-active fr:data-[state=open]:bg-fill-active",
+            "fr:flex fr:h-control-small fr:max-w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-button fr:border-0 fr:bg-fill-hover fr:px-3 fr:text-title fr:text-text fr:transition-colors fr:enabled:hover:bg-fill-active fr:disabled:cursor-default fr:data-[state=open]:bg-fill-active",
             FOCUS_CLASS,
           )}
         >

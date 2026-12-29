@@ -316,6 +316,8 @@ describe("opening a file by its address", () => {
   });
 
   it("says so for a file that isn't there or isn't the member's", () => {
+    state.documentQuery.data = undefined;
+    state.documentQuery.isError = true;
     open("d-gone");
     draw();
     expect(
@@ -354,11 +356,44 @@ describe("opening a file by its address", () => {
       expect(pdf.loadPdf).toHaveBeenCalledTimes(1);
     });
 
-    it("draws the file though the list failed", async () => {
+    it("draws the file though the list failed, with Try again in reach", async () => {
       linked({ failed: true }, BYLAWS);
       open("d-bylaws");
       draw();
+      expect(
+        screen.getByRole("button", { name: "Try again" }),
+      ).toBeInTheDocument();
       expect(await screen.findByText(`Page 1 of ${PAGES}`)).toBeInTheDocument();
+    });
+
+    it("waits for the list to lead a meeting's minutes on", () => {
+      linked({ loading: true }, MINUTES);
+      open("d-minutes");
+      draw();
+      expect(state.replace).not.toHaveBeenCalled();
+    });
+
+    it("draws a file added since the list was read", async () => {
+      state.documentQuery.data = {
+        ...houseFileRow("d-new", "New member packet"),
+        downloadUrl: "https://storage/inline",
+      };
+      open("d-new");
+      draw();
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+        "New member packet",
+      );
+      expect(await screen.findByText(`Page 1 of ${PAGES}`)).toBeInTheDocument();
+    });
+
+    it("lets go of a file whose read has become a refusal", () => {
+      state.documentQuery.data = houseFileRow("d-gone", "Old packet");
+      state.documentQuery.isError = true;
+      open("d-gone");
+      draw();
+      expect(
+        screen.getByText("This file isn't here, or you can't see it"),
+      ).toBeInTheDocument();
     });
 
     it("never calls a file missing while the list is out", () => {

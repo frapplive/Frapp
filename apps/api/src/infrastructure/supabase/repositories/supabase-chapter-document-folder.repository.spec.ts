@@ -64,6 +64,15 @@ describe('SupabaseChapterDocumentFolderRepository — tenant scope', () => {
       expect(harness.ops).toHaveLength(1);
     });
 
+    it('finds a folder by its id, once it is named too', async () => {
+      const byId = await repo.findAmong(CHAPTER_A, [], [FOLDER_A]);
+      expect(byId.map((folder) => folder.id)).toEqual([FOLDER_A]);
+      const both = await repo.findAmong(CHAPTER_A, ['Bylaws'], [FOLDER_A]);
+      expect(new Set(both.map((folder) => folder.id))).toEqual(
+        new Set([FOLDER_A]),
+      );
+    });
+
     it('never answers for a folder of another chapter by its id', async () => {
       await expect(repo.findAmong(CHAPTER_A, [], [FOLDER_B])).resolves.toEqual(
         [],

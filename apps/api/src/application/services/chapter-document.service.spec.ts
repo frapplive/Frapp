@@ -209,13 +209,17 @@ describe('ChapterDocumentService', () => {
     };
 
     mockFolderRepo = {
-      // Every folder is an answer it may give (its contract).
+      // Only what was asked for, so a test fails when `seen` asks for less
+      // than it needs: a folder left out reads as open.
       findAmong: jest.fn(
-        (
+        async (
           chapterId: string,
-          _names: readonly string[],
-          _ids: readonly string[],
-        ) => mockFolderRepo.findByChapter(chapterId),
+          names: readonly string[],
+          ids: readonly string[],
+        ) =>
+          ((await mockFolderRepo.findByChapter(chapterId)) ?? []).filter(
+            (folder) => names.includes(folder.name) || ids.includes(folder.id),
+          ),
       ),
       findByChapter: jest.fn().mockResolvedValue([]),
       findById: jest.fn(),
