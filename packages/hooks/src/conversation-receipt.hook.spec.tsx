@@ -17,6 +17,11 @@ const latestRead = vi.hoisted(() =>
   >(() => ({ data: undefined })),
 );
 vi.mock("./use-chat", () => ({ useChannelLatestMessages: latestRead }));
+/** The list of conversations between chapters, which has its own latest. */
+const sharedRead = vi.hoisted(() =>
+  vi.fn<(options: Parameters<typeof latestRead>[0]) => unknown>(),
+);
+vi.mock("./shared-conversations", () => ({ useSharedLatest: sharedRead }));
 
 const VIEWER = "viewer-1";
 
@@ -53,6 +58,22 @@ describe("useReceipt (#8804)", () => {
     expect(latestRead).toHaveBeenLastCalledWith(
       expect.objectContaining({ enabled }),
     );
+  });
+
+  it("reads one with someone at another chapter from the list it is in, and only that", () => {
+    sharedRead.mockReturnValue([latest({ read_status: "sent" })]);
+    const { result } = renderHook(() =>
+      useReceipt({ id: "dm-1", type: "SHARED_DM" }, VIEWER),
+    );
+    expect(result.current).toEqual({ messageId: "message-9", status: "sent" });
+    expect(latestRead).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
+    const { enabled, againIn } = sharedRead.mock.lastCall![0];
+    expect(enabled).toBe(true);
+    expect(againIn([latest({ read_status: "sent" })])).toBe(15_000);
+    expect(againIn(undefined)).toBe(false);
+    sharedRead.mockReset();
   });
 
   it("asks again while your last message is unread, and stops once it is read", () => {

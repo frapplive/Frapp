@@ -14,7 +14,7 @@ import {
   type SidebarUnreadCounts,
 } from "./channel-sidebar";
 import {
-  isSharedRow,
+  isCouncilRow,
   useAllChannels,
   useAllLevels,
   useAllUnread,
@@ -128,7 +128,7 @@ export function useChannelJump(
       unreadIds,
     });
     const categoryOf = (channel: JumpChannel) =>
-      isSharedRow(channel)
+      isCouncilRow(channel)
         ? channel.council.name
         : channel.category_id
           ? categoryNames.get(channel.category_id)

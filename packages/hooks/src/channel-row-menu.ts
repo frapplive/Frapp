@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+  BETWEEN_WORDS,
   CHANNEL_ALBUM_WORDS,
   CONVERSATION_MENU_WORDS,
   can,
@@ -63,7 +64,8 @@ export const CATEGORY_MENU_WORDS = {
  * The order every menu built here lists its rows in (#7899; Paul, 12-14:
  * common actions first, rare and destructive ones last behind a line).
  * The first group is what a member reaches for; the second an officer's
- * rarer additions; the last the way out (Hide, Leave) or Delete, red.
+ * rarer additions; the last the way out (Hide, Leave), then Delete or Report,
+ * red.
  */
 const ROW_ORDER: readonly (readonly ChannelRowActionKey[])[] = [
   [
@@ -79,7 +81,7 @@ const ROW_ORDER: readonly (readonly ChannelRowActionKey[])[] = [
     "copy-link",
   ],
   ["new-channel", "arrange"],
-  ["hide", "leave", "delete"],
+  ["hide", "leave", "delete", "report"],
 ];
 
 /** One row of a channel's menu, before an app gives it its symbol. */
@@ -141,6 +143,8 @@ export function useChannelRowMenuModel({
     people?: (channel: RowMenuChannel) => void;
     /** Asks first, then hides a one-to-one or leaves a group. */
     leave?: (channel: RowMenuChannel) => void;
+    /** Reports a conversation with someone at another chapter. */
+    report?: (channel: RowMenuChannel) => void;
     /** A category heading's officer rows (#7899). */
     renameCategory?: (categoryId: string) => void;
     categoryAccess?: (categoryId: string) => void;
@@ -190,6 +194,7 @@ export function useChannelRowMenuModel({
         photoAlbum: on.openAlbum !== undefined,
         group: on.leave !== undefined,
         people: on.people !== undefined,
+        report: on.report !== undefined,
       },
     });
     const build: Record<ChannelRowActionKey, () => ChannelRowMenuRow | null> = {
@@ -303,6 +308,12 @@ export function useChannelRowMenuModel({
         label: DELETE_CHANNEL_LABEL,
         danger: true,
         onSelect: () => on.delete(channel),
+      }),
+      report: () => ({
+        key: "report",
+        label: BETWEEN_WORDS.report,
+        danger: true,
+        onSelect: () => on.report?.(channel),
       }),
     };
     const offered = new Set([...member, ...officer]);

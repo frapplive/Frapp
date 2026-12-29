@@ -182,8 +182,11 @@ export function useCouncilMatches(say: Tell, { enabled = true } = {}) {
     /** Whether they may answer. A chat only chapter still can (#8877). */
     answers: can("chapter-config:manage", granted ?? []),
     jobs: useMemo(() => (data ? councilJobMatches(data) : []), [data]),
-    /** Whether a council reads these at all. */
-    read: (data?.councils.length ?? 0) > 0,
+    /** Whether anyone reads these: a council, or officers at other chapters. */
+    read: Boolean(data?.school),
+    /** The heading, by who reads them. */
+    title:
+      data?.councils.length === 0 ? WORDS.matchTitleAlone : WORDS.matchTitle,
     toggle: (job: CouncilJob, value: string) => {
       const entry = queryClient
         .getQueryData<ChapterCouncilMatches>(

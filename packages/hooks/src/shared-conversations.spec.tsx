@@ -10,17 +10,25 @@ import { arrangeChannelSidebar } from "./channel-sidebar";
 import { isChannelGone, markChannelGone } from "./gone-record";
 import { useGoneAfterRecheck } from "./gone-after-recheck";
 import {
+  directFixture,
   sharedConversationFixture,
   sharedListFixture,
 } from "./shared-conversation-fixtures";
 import {
   councilSections,
+  isCouncilRow,
+  isOutsideRow,
   useAllChannels,
   useAllLatest,
   useAllLevels,
   useAllUnread,
 } from "./shared-conversations";
-import type { SharedConversations } from "./shared-conversations-cache";
+import {
+  isSharedChannel,
+  patchSharedConversation,
+  putDirectConversation,
+  type SharedConversations,
+} from "./shared-conversations-cache";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import { CHANNEL_LIST_KEY, useChannels } from "./use-chat";
 import { useChatTabCounts } from "./tab-counts";
@@ -91,6 +99,62 @@ describe("the reads for every conversation", () => {
         ["general", "s-presidents"],
         ["general", "s-presidents"],
       ]),
+    );
+  });
+
+  it("has one with someone at another chapter, as a direct row named for them", async () => {
+    const { wrapper } = setup(
+      sharedListFixture([PRESIDENTS], {
+        direct: [
+          directFixture("d-kai", {
+            latest: {
+              channel_id: "d-kai",
+              message_id: "m1",
+              sender_id: "kai",
+              sender_name: "Kai Reyes",
+              author_name: null,
+              from_chapter_id: "delta",
+              content: "hello",
+              kind: "text",
+              payload: null,
+              attachment_count: 0,
+              created_at: "2026-12-29T10:00:00.000Z",
+              forwarded_from: null,
+              has_gif: false,
+              read_status: null,
+            },
+          }),
+        ],
+      }),
+    );
+    const { result } = renderHook(
+      () => [useAllChannels(), useAllUnread(), useAllLatest(), useAllLevels()],
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(result.current.map((read) => idsOf(read.data))).toEqual([
+        ["general", "d-kai", "s-presidents"],
+        ["general", "d-kai", "s-presidents"],
+        ["general", "d-kai"],
+        ["general", "d-kai", "s-presidents"],
+      ]),
+    );
+    const [, kai, presidents] = result.current[0]!.data as object[];
+    expect(kai).toMatchObject({ name: "Kai Reyes", member_ids: ["kai"] });
+    expect([isOutsideRow(kai!), isCouncilRow(kai!)]).toEqual([true, false]);
+    expect([isOutsideRow(presidents!), isCouncilRow(presidents!)]).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it("takes a list from an API that has none of those yet", async () => {
+    const older: Partial<SharedConversations> = sharedListFixture([PRESIDENTS]);
+    delete older.direct;
+    const { wrapper } = setup(older as SharedConversations);
+    const { result } = renderHook(() => useAllChannels(), { wrapper });
+    await waitFor(() =>
+      expect(idsOf(result.current.data)).toEqual(["general", "s-presidents"]),
     );
   });
 
@@ -248,6 +312,44 @@ describe("opening a conversation between chapters by its id", () => {
     const { wrapper } = setup(sharedListFixture([PRESIDENTS]));
     renderHook(() => useAllChannels(), { wrapper });
     await waitFor(() => expect(isChannelGone("s-presidents")).toBe(false));
+  });
+});
+
+describe("the cached list", () => {
+  const read = (client: ReturnType<typeof createTestQueryClient>) =>
+    client.getQueryData<SharedConversations>(SHARED_CONVERSATIONS_KEY)!;
+
+  it("finds and changes a direct conversation by its id", () => {
+    const client = createTestQueryClient();
+    client.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([PRESIDENTS], { direct: [directFixture("d-kai")] }),
+    );
+    expect(isSharedChannel(client, "d-kai")).toBe(true);
+    patchSharedConversation(client, "d-kai", (row) => ({
+      ...row,
+      unread: { ...row.unread, unread_count: 3 },
+    }));
+    expect(read(client).direct[0]?.unread.unread_count).toBe(3);
+    expect(read(client).councils[0]?.channels[0]).toBe(PRESIDENTS);
+  });
+
+  it("takes one just started first, and once", () => {
+    const client = createTestQueryClient();
+    putDirectConversation(client, directFixture("d-new"));
+    expect(read(client)).toBeUndefined();
+    client.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([], { direct: [directFixture("d-kai")] }),
+    );
+    putDirectConversation(client, directFixture("d-new"));
+    putDirectConversation(client, directFixture("d-new", { texts_left: 2 }));
+    expect(
+      read(client).direct.map(({ id, texts_left }) => [id, texts_left]),
+    ).toEqual([
+      ["d-new", 2],
+      ["d-kai", null],
+    ]);
   });
 });
 

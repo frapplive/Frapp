@@ -5,9 +5,14 @@ import type { ReactNode } from "react";
 import { queryOptions, useQuery, type QueryKey } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk/types";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { isBetweenChapters, type MentionCandidate } from "@repo/validation";
+import {
+  isBetweenChapters,
+  isOneToOne,
+  type MentionCandidate,
+} from "@repo/validation";
 import { onFirstTry } from "./first-try";
 import { useFrappClient, type FrappClient } from "./use-frapp-client";
+import { useViewerUserId } from "./use-user";
 
 /**
  * Who is in one conversation between chapters
@@ -79,6 +84,8 @@ const seatKey = (userId: string, chapterId: string | null) =>
 /** The people around what is drawn inside one conversation between chapters. */
 export interface ConversationPeople {
   channelId: string;
+  type: string;
+  viewerId: string | null;
   queryKey: QueryKey;
   /** Everyone who wrote here or is here; undefined until they are read. */
   people: readonly SharedPerson[] | undefined;
@@ -115,6 +122,8 @@ export function ConversationPeopleProvider({
   children?: ReactNode;
 }) {
   const channelId = isBetweenChapters(channel) ? channel.id : null;
+  const type = channel.type ?? "";
+  const viewerId = useViewerUserId({ enabled: channelId !== null });
   const {
     data,
     isPending,
@@ -148,12 +157,16 @@ export function ConversationPeopleProvider({
     );
     return {
       channelId,
+      type,
+      viewerId,
       queryKey: sharedPeopleKey(channelId),
       people,
       personById,
       chapterById,
       tagFor: ({ sender_id: senderId, from_chapter_id: from, _status }) => {
         if (!senderId) return null;
+        // With one other person there, whose the rest are needs no saying.
+        if (senderId === viewerId && isOneToOne({ type })) return null;
         // The server names the chapter when it has the message: until then it
         // is the sender's own, so their byline doesn't change as it lands.
         const sender = personById.get(senderId);
@@ -177,6 +190,8 @@ export function ConversationPeopleProvider({
     };
   }, [
     channelId,
+    type,
+    viewerId,
     data,
     coming,
     isPending,

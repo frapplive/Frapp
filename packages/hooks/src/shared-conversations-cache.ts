@@ -15,6 +15,8 @@ export type SharedConversations =
 export type SharedCouncil = SharedConversations["councils"][number];
 /** One conversation in it. */
 export type SharedConversation = SharedCouncil["channels"][number];
+/** Two officers at two chapters writing to each other. */
+export type SharedDirect = SharedConversations["direct"][number];
 
 function cachedSharedConversations(
   queryClient: QueryClient,
@@ -24,12 +26,18 @@ function cachedSharedConversations(
   );
 }
 
+/** Every conversation in the list. An API from before `direct` answers none of those. */
+export const conversationsIn = (
+  list: SharedConversations,
+): (SharedDirect | SharedConversation)[] => [
+  ...(list.direct ?? []),
+  ...list.councils.flatMap(({ channels }) => channels),
+];
+
 /** The ids the cached list holds; none while there is no list. */
 export function sharedChannelIds(queryClient: QueryClient): string[] {
   const list = cachedSharedConversations(queryClient);
-  return (list?.councils ?? []).flatMap((council) =>
-    council.channels.map((channel) => channel.id),
-  );
+  return list ? conversationsIn(list).map(({ id }) => id) : [];
 }
 
 export function isSharedChannel(
@@ -52,23 +60,41 @@ export function invalidateSharedConversations(
 export function patchSharedConversation(
   queryClient: QueryClient,
   channelId: string,
-  patch: (channel: SharedConversation) => SharedConversation,
+  patch: <Row extends SharedConversation | SharedDirect>(row: Row) => Row,
 ): void {
+  const patched = <Row extends SharedConversation | SharedDirect>(row: Row) =>
+    row.id === channelId ? patch(row) : row;
   queryClient.setQueryData<SharedConversations>(
     SHARED_CONVERSATIONS_KEY,
     (list) =>
       list && {
         ...list,
+        direct: (list.direct ?? []).map(patched),
         councils: list.councils.map((council) =>
           council.channels.some((channel) => channel.id === channelId)
-            ? {
-                ...council,
-                channels: council.channels.map((channel) =>
-                  channel.id === channelId ? patch(channel) : channel,
-                ),
-              }
+            ? { ...council, channels: council.channels.map(patched) }
             : council,
         ),
       },
+  );
+}
+
+/** Puts one the member just started, or brought back, in the cached list. */
+export function putDirectConversation(
+  queryClient: QueryClient,
+  row: SharedDirect,
+): void {
+  queryClient.setQueryData<SharedConversations>(
+    SHARED_CONVERSATIONS_KEY,
+    (list) => {
+      if (!list) return list;
+      const direct = list.direct ?? [];
+      return {
+        ...list,
+        direct: direct.some(({ id }) => id === row.id)
+          ? direct.map((held) => (held.id === row.id ? row : held))
+          : [row, ...direct],
+      };
+    },
   );
 }

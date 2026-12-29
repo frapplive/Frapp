@@ -15,7 +15,7 @@ import { sharedPersonFixture } from "./shared-conversation-fixtures";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import { useCurrentChapter } from "./use-chapters";
 import { useChatRowPeople, useMentionTargets } from "./use-chat-row-people";
-import { useHasPage } from "./use-has-page";
+import { usePageOf } from "./use-page-of";
 import {
   resetRosterCatchUpForTests,
   useChapterRoster,
@@ -74,6 +74,8 @@ function inConversation<Result>(
               { id: "m2", user_id: "tess", display_name: "Tess Vaughn" },
             ],
           };
+        case "/v1/users/me":
+          return { data: { id: ME } };
         case "/v1/chapters/current":
           return {
             data: { id: "chapter-1", enabled_modules: { polls: false } },
@@ -188,13 +190,18 @@ describe("the @ between chapters", () => {
 });
 
 describe("a sender's tag", () => {
-  const tagOf = async (over: Partial<ChatMessage>, people = PEOPLE) => {
+  const tagOf = async (
+    over: Partial<ChatMessage>,
+    people = PEOPLE,
+    channel = SHARED,
+  ) => {
     const { result } = inConversation(
       () => useConversationPeople(),
-      SHARED,
+      channel,
       people,
     );
     await waitFor(() => expect(result.current?.people).toBeDefined());
+    await waitFor(() => expect(result.current?.viewerId).toBe(ME));
     return result.current!.tagFor(message(over));
   };
 
@@ -230,6 +237,20 @@ describe("a sender's tag", () => {
     });
   });
 
+  it("is on the other person's messages alone, with one other person there", async () => {
+    const direct = { id: "d-1", type: "SHARED_DM" };
+    expect(
+      await tagOf({ sender_id: ME, from_chapter_id: "sigma" }, PEOPLE, direct),
+    ).toBeNull();
+    expect(
+      await tagOf(
+        { sender_id: OUTSIDER, from_chapter_id: "delta" },
+        PEOPLE,
+        direct,
+      ),
+    ).toMatchObject({ chapter: { name: "Delta" }, role: "President" });
+  });
+
   it("is never guessed for a message the server has", async () => {
     expect(await tagOf({ sender_id: OUTSIDER })).toBeNull();
     expect(await tagOf({ sender_id: null })).toBeNull();
@@ -237,7 +258,7 @@ describe("a sender's tag", () => {
 });
 
 describe("a row between chapters", () => {
-  it("names and tags its sender, and opens a profile only for the chapter's own", async () => {
+  it("names and tags its sender, and gives each something to open", async () => {
     const { result } = inConversation(
       () =>
         useChatRowPeople({
@@ -252,7 +273,7 @@ describe("a row between chapters", () => {
     await waitFor(() =>
       expect(result.current.authorOf(theirs)).toMatchObject({
         name: "Kai Brooks",
-        profileId: null,
+        profileId: OUTSIDER,
         tag: { chapter: { name: "Delta" }, role: "President" },
       }),
     );
@@ -266,15 +287,61 @@ describe("a row between chapters", () => {
   });
 });
 
-describe("useHasPage", () => {
-  it("is the chapter's own people between chapters, and anyone in its own channels", async () => {
-    const { result } = inConversation(useHasPage, SHARED);
-    expect(result.current(ME)).toBe(false);
-    await waitFor(() => expect(result.current(ME)).toBe(true));
-    expect(result.current(OUTSIDER)).toBe(false);
+describe("usePageOf", () => {
+  const own = { kind: "member", userId: ME };
+  const card = { kind: "outside", userId: OUTSIDER, chapterId: "delta" };
 
-    const own = inConversation(useHasPage, null).result;
-    expect(own.current(OUTSIDER)).toBe(true);
+  it("is a member's page in the chapter's own channels", () => {
+    const { result } = inConversation(usePageOf, null);
+    expect(result.current(OUTSIDER)).toEqual({
+      kind: "member",
+      userId: OUTSIDER,
+    });
+  });
+
+  it("is the card for the other chapters' people in a council's channel", async () => {
+    const { result } = inConversation(usePageOf, SHARED);
+    await waitFor(() => expect(result.current(OUTSIDER)).toEqual(card));
+    await waitFor(() => expect(result.current(ME)).toEqual(own));
+    expect(result.current("former")).toBeNull();
+    expect(result.current("stranger")).toBeNull();
+  });
+
+  it("is only the council's people in its announcements, unless the viewer is one", async () => {
+    const announcements = { id: "s-news", type: "COUNCIL_ANNOUNCEMENTS" };
+    const officer = sharedPersonFixture("lee", {
+      chapter_id: "council",
+      council: true,
+    });
+    const { result } = inConversation(usePageOf, announcements, [
+      ...PEOPLE,
+      officer,
+    ]);
+    await waitFor(() =>
+      expect(result.current("lee")).toMatchObject({ kind: "outside" }),
+    );
+    expect(result.current(OUTSIDER)).toBeNull();
+
+    const council = inConversation(usePageOf, announcements, [
+      sharedPersonFixture(ME, { council: true }),
+      ...PEOPLE.slice(1),
+    ]).result;
+    await waitFor(() => expect(council.current(OUTSIDER)).toEqual(card));
+  });
+
+  it("is always the card for the other person in a conversation of two", async () => {
+    const direct = { id: "d-1", type: "SHARED_DM" };
+    // On the viewer's own roster too.
+    const both = sharedPersonFixture("tess", { chapter_id: "delta" });
+    const { result } = inConversation(usePageOf, direct, [PEOPLE[0]!, both]);
+    await waitFor(() =>
+      expect(result.current("tess")).toEqual({
+        kind: "outside",
+        userId: "tess",
+        chapterId: "delta",
+      }),
+    );
+    await waitFor(() => expect(result.current(ME)).toEqual(own));
   });
 });
 

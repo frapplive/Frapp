@@ -1,3 +1,5 @@
+import { isOneToOne } from "@repo/validation";
+
 /**
  * Copy and eligibility for hiding a 1:1 DM from your own list (#2303), shared
  * so mobile and web say the same thing. The behavior each string describes is
@@ -5,11 +7,12 @@
  */
 
 /**
- * Only a 1:1 DM can be hidden. A Group DM is *left* (the same route removes
- * the member instead), and a chapter channel has no exit at all.
+ * Only a conversation between two people can be hidden. A Group DM is *left*
+ * (the same route removes the member instead), and a chapter channel has no
+ * exit at all.
  */
 export function canHideConversation(channel: { type: string }): boolean {
-  return channel.type === "DM";
+  return isOneToOne(channel);
 }
 
 /** The control's name, on the mobile row's accessibility action and the web menu row. */

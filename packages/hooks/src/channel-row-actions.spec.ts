@@ -171,6 +171,31 @@ describe("channelRowActions", () => {
     }
   });
 
+  it("offers a conversation with someone at another chapter only what is the member's own, then Report", () => {
+    const offered = (hidden = false) =>
+      channelRowActions(
+        input({
+          channel: { type: "SHARED_DM", name: "Kai Reyes", hidden },
+          permissions: ["*"],
+          pinned: false,
+          unread: true,
+          surface: {
+            ...MOBILE,
+            copyLink: true,
+            people: true,
+            pinnedMessages: true,
+            photoAlbum: true,
+            report: true,
+          },
+        }),
+      );
+    expect(offered()).toEqual({
+      member: ["mark-read", "notifications", "copy-link", "hide", "report"],
+      officer: [],
+    });
+    expect(offered(true).member).not.toContain("hide");
+  });
+
   describe("a channel's photo album", () => {
     const surface = { ...WEB, photoAlbum: true };
     const offered = (
