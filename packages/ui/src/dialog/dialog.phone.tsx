@@ -28,6 +28,12 @@ type DialogProps = {
    * closes on it as before.
    */
   onClose: () => void;
+  /**
+   * Set while its answer is being carried out and it can't be left: every way
+   * out in `onClose`'s note does nothing until that finishes, as web's
+   * `Dialog`'s. Its Cancel is greyed by the screen (`pending`).
+   */
+  busy?: boolean;
   /** A short body under the line: one field, one choice. */
   children?: ReactNode;
   /**
@@ -55,6 +61,7 @@ function OpenDialog({
   line,
   actions,
   onClose,
+  busy = false,
   children,
   track,
   stays,
@@ -76,13 +83,11 @@ function OpenDialog({
   // closes, its safe answer.
   const leave = (how: SheetCloseHow) => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
-    else if (!typed.current) {
-      closeHowRef.current = how;
-      onClose();
-    }
+    else if (!typed.current) closeBy(how);
   };
-  const back = () => {
-    closeHowRef.current = "back";
+  const closeBy = (how: SheetCloseHow) => {
+    if (busy) return;
+    closeHowRef.current = how;
     onClose();
   };
   // Words taller than their room (the largest text on a small phone) scroll,
@@ -97,10 +102,11 @@ function OpenDialog({
         testID="dialog"
         alert
         from={from}
-        onBack={back}
+        onBack={() => closeBy("back")}
         onGone={onClose}
         onOutside={() => leave("outside")}
         onDragged={() => leave("drag")}
+        asks={busy}
         stays={stays}
       >
         <ScrollView

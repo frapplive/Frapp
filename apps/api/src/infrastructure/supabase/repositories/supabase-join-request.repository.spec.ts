@@ -50,14 +50,14 @@ describe('SupabaseJoinRequestRepository tenant scope', () => {
     await harness.expectTenantScoped(COUNCIL_A, () => call(repo));
   });
 
-  it('decide answers an open ask once', async () => {
+  it('decide answers an open ask once, and says whose it was', async () => {
     const { repo } = setup();
     const dismiss = () =>
       repo.decide(COUNCIL_A, requestIn(COUNCIL_A), {
         status: 'dismissed',
         decidedBy: 'u-officer',
       });
-    await expect(dismiss()).resolves.toBe(true);
-    await expect(dismiss()).resolves.toBe(false);
+    await expect(dismiss()).resolves.toBe('u-shared');
+    await expect(dismiss()).resolves.toBeNull();
   });
 });

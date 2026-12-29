@@ -921,9 +921,11 @@ _(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, t
 
 A school has one council of each known type, so whoever comes second asks the first (`join_requests`, #8757). Starting a council offers it on that council's row.
 
-- Its officers who can invite are notified, and whoever started it is also emailed: in a council's first days that is one person, who may have no phone app. Both open the Directory's Invited list, where "Asked to join" comes first. The notice stays unread until that list is opened.
-- **Invite** sends the council's normal invite, with an invite's own limits, to the school address they proved. Officers never see the address of their account. An invite whose email doesn't send leaves the ask standing.
-- **Dismiss** puts the ask away, and the person who asked isn't told. Asking again counts after a week, so nobody is told twice by the same person in one.
+- Its officers who can invite are notified, and whoever started it is also emailed: in a council's first days that is one person, who may have no phone app. Both open the Directory on its members, with "Asked to join" over them (Paul, 2026-12-28). The notice stays unread until that is on the screen.
+- **Accept** makes them a member at once, at the role an invite that names none gives. They already asked, so nothing is sent for them to accept back (Paul, 2026-12-28), and an invite still out to them is withdrawn. They hear by a notice, a push and an email to their account's address, and whoever hears that someone joined hears it too.
+- **Decline** puts the ask away, and the person who asked isn't told. Asking again counts after a week, so nobody is told twice by the same person in one.
+- **Asking agrees to the Terms**, whose line is under the councils, because nothing more is pressed before they are a member ([`legal.md`](../behavior/legal.md)).
+- Officers see the school address someone proved, not their account's, while they decide.
 - Only someone verified at the school can list its councils or ask.
 - In PostHog, keyed by the council: `council-join-asked` and `council-join-answered`.
 

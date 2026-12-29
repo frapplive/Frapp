@@ -113,16 +113,19 @@ export function Pane({
  *
  * `keep` names the list it holds (`calendar:month`, a folder), so going back
  * to it finds it scrolled where it was (`useKeptScroll`). A place's list
- * always has one; a form or a record leaves it out.
+ * always has one; a form or a record leaves it out. `fresh` opens it at its
+ * top instead, for a link to what is there.
  */
 export function PaneBody({
   className,
   keep,
+  fresh = false,
   tight = false,
   ref,
   ...props
 }: ComponentPropsWithRef<"div"> & {
   keep?: string;
+  fresh?: boolean;
   /**
    * Its rows need the room, in a pane too narrow for its own edge: they take
    * a side pane's, where a header folded tight starts too.
@@ -133,7 +136,7 @@ export function PaneBody({
   const edgeClass = tight ? PANE_EDGE_CLASSES.side : own;
   const box = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => box.current!, []);
-  useKeptScroll(box, keep);
+  useKeptScroll(box, keep, "down", fresh);
   return (
     <div
       ref={box}

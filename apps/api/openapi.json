@@ -32338,7 +32338,7 @@
     },
     "/v1/council/join-requests/{requestId}/accept": {
       "post": {
-        "description": "Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.",
+        "description": "Makes them a member, with the role an invite gives, and tells them. 404 `join_request.gone` when another officer answered first.",
         "operationId": "CouncilController_acceptJoinRequest_v1",
         "parameters": [
           {
@@ -32370,7 +32370,7 @@
             "bearer": []
           }
         ],
-        "summary": "Invite someone who asked to join",
+        "summary": "Accept someone who asked to join",
         "tags": [
           "Councils"
         ]
@@ -32410,7 +32410,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put an ask to join away",
+        "summary": "Decline someone who asked to join",
         "tags": [
           "Councils"
         ]
@@ -34073,7 +34073,7 @@
     },
     "/v1/schools/{schoolId}/councils/{councilId}/join-requests": {
       "post": {
-        "description": "Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.",
+        "description": "Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so the page that asks has them agree to the Terms first. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.",
         "operationId": "SchoolCouncilsController_ask_v1",
         "parameters": [
           {
@@ -34093,6 +34093,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskToJoinDto"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": ""
@@ -67247,6 +67257,15 @@
           "started_by_name",
           "standing"
         ]
+      },
+      "AskToJoinDto": {
+        "type": "object",
+        "properties": {
+          "accept_terms_privacy": {
+            "type": "boolean",
+            "description": "True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. An app from before that line leaves it out."
+          }
+        }
       },
       "SetupLineKey": {
         "type": "string",

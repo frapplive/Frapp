@@ -554,7 +554,7 @@ describe("notificationDestination", () => {
     });
     // An ask to join a council (#8757).
     expect(opens(at("members", { view: "invited" }))).toEqual({
-      to: "invited",
+      to: "join-requests",
     });
     expect(opens(at("points"))).toEqual({ to: "profile", door: "points" });
     expect(opens(at("service"))).toEqual({ to: "profile", door: "service" });
@@ -651,6 +651,7 @@ describe("what a notification promises", () => {
     ["chat", { screen: "chat", channelId: "c1", threadRootId: "m1" }, "chat"],
     ["council", { screen: "council_link" }, "school-and-council"],
     ["council", { screen: "council_chapters" }, "council-chapters"],
+    ["council", { screen: "members" }, "place"],
     ["events", { screen: "events", eventId: "e1", meetingId: "m1" }, "event"],
     ["events", { screen: "ai_suggestions", sourceType: "last_year" }, "tasks"],
     [
@@ -659,7 +660,7 @@ describe("what a notification promises", () => {
       "minutes",
     ],
     ["members", { screen: "members" }, "place"],
-    ["members", { screen: "members", view: "invited" }, "invited"],
+    ["members", { screen: "members", view: "invited" }, "join-requests"],
     ["members", { screen: "rush", candidateId: "p1" }, "prospect"],
     ["moderation", {}, null],
     ["points", { screen: "points" }, "profile"],

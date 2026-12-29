@@ -53,6 +53,12 @@ describe("the screens a notification promises", () => {
     }
   });
 
+  it("opens who asked to join a council over its members, not Invited (#9332)", () => {
+    expect(notificationPath({ to: "join-requests" })).toBe(
+      "/directory?list=actives",
+    );
+  });
+
   // The phone's own shortcuts (#8153): the recorder tells them.
   it("doesn't hold Calendar for minutes that name no event", () => {
     const opens = { to: "minutes", meetingId: "m1", suggested: false } as const;

@@ -222,6 +222,8 @@ describe("starting a council on the web", () => {
       await screen.findByRole("region", { name: START_WORDS.councilsThere }),
     );
     there.getAllByText(START_WORDS.startedBy("Ashleigh Howard"));
+    // Asking agrees to them: a yes makes them a member.
+    there.getByRole("link", { name: START_WORDS.terms.terms });
     fireEvent.click(
       there.getByRole("button", {
         name: `${START_WORDS.ask}, ${PANHELLENIC.name}`,
@@ -231,6 +233,7 @@ describe("starting a council on the web", () => {
       name: `${START_WORDS.asked}, ${PANHELLENIC.name}`,
     });
     expect(asked).toHaveProperty("ariaBusy", "true");
+    expect(sent.at(-1)!.body).toEqual({ accept_terms_privacy: true });
     fireEvent.click(
       there.getByRole("button", {
         name: `${START_WORDS.openCouncil}, CRU MGC`,

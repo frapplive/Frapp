@@ -59,6 +59,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { ViewSwitch } from "@repo/ui/web/segments";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
+import { AskedToJoin } from "./asked-to-join";
 import { DirectoryBars } from "./directory-bars";
 import {
   GiveRoleBar,
@@ -95,7 +96,8 @@ const P = WEB_ADDRESS_PARAMS.members;
  * Filter button; filters that are on show as chips you can take off.
  *
  * The chapter's officers lead the plain list as a row of faces, their office
- * under each, then everyone else (#9146).
+ * under each, then everyone else (#9146). A council's has who asked to join
+ * over them, for someone who can answer (`asked-to-join.tsx`).
  *
  * A member opens at `?member=<userId>` as their card, floating under the row
  * that opened it at its end (Paul, 2026-12-17: one card, no full profile;
@@ -115,7 +117,10 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const page = shellPage(PLACE_PATHS.directory);
   const modules = useChapterModules();
   const tab = params.get(P.tab);
-  const asked = directoryListAsked(tab) ?? "actives";
+  // Who asked to join is over the members, so its notice and its email open
+  // that list, wherever the page was left.
+  const asks = !own && params.get(ONE_SHOT_ADDRESS_PARAMS.asks) !== null;
+  const asked = asks ? "actives" : (directoryListAsked(tab) ?? "actives");
   // A link to a list or an order shows it whole: no search or filter left
   // from before stands over it.
   const cameBack = useCameBack();
@@ -126,7 +131,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     sort: params.get(P.sort),
     ...directoryModulesOn(modules),
     keep: "directory",
-    whole: !cameBack && (tab !== null || params.get(P.sort) !== null),
+    whole: asks || (!cameBack && (tab !== null || params.get(P.sort) !== null)),
   });
   const { list } = dir;
   const [inviting, setInviting] = useState(false);
@@ -138,6 +143,17 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     () => replaceAddress({ [ONE_SHOT_ADDRESS_PARAMS.new]: null }),
   );
   const mode = useGiveRoleMode(dir);
+  // Pressed with the page already open, too, over what was typed since.
+  useOpenWhenAsked(
+    asks,
+    () => {
+      mode.leave();
+      dir.search.setQuery("");
+      dir.clearFilters();
+    },
+    () =>
+      replaceAddress({ [ONE_SHOT_ADDRESS_PARAMS.asks]: null, [P.tab]: null }),
+  );
 
   // Your Profile (#7437) is this page at `/profile`, with your own pane
   // open beside the list (R9bBeside); opening anyone else goes to the
@@ -372,7 +388,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
             onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
           />
         )}
-        <PaneBody keep={`directory:${list}`}>
+        <PaneBody keep={`directory:${list}`} fresh={asks}>
           {list === "invited" ? (
             <InvitedList
               dir={dir}
@@ -633,7 +649,7 @@ function ListBody({
       </>
     );
   } else {
-    body = (
+    const rows = (
       <MemberRows
         rows={dir.rows}
         openId={openId}
@@ -643,11 +659,23 @@ function ListBody({
         columns={columns}
       />
     );
+    // Under who asked to join, the members need their own name.
+    body = dir.asked ? (
+      <section className="fr:flex fr:flex-col fr:gap-2">
+        <SectionHeader title={dir.labels.actives} count={dir.rows.length} />
+        {rows}
+      </section>
+    ) : (
+      rows
+    );
   }
 
   return (
     <>
       {tools}
+      {dir.asked !== null && dir.status === "ready" && !mode.on ? (
+        <AskedToJoin />
+      ) : null}
       {body}
       {dir.council && !dir.search.on ? <SchoolSection /> : null}
     </>
