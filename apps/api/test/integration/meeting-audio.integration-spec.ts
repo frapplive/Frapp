@@ -177,6 +177,52 @@ describeIntegration('Meeting audio: posting and the sweep (#5418)', () => {
     expect(await recordingOf(meetingId)).toBeNull();
   });
 
+  it('asks once for what readers see of a transcript, and keeps it as they get it (#9375)', async () => {
+    const minutes = new SupabaseMeetingRepository(supabase);
+    const meetingId = await addDraft('Chapter meeting');
+    await addRecording(meetingId, 'ready');
+    await post(meetingId);
+    const posted = (await minutes.findById(chapterId, meetingId))!;
+    expect(posted).toMatchObject({
+      transcript: '',
+      whole_transcript: TRANSCRIPT,
+    });
+    const [summary] = await minutes.findPostedSummaries(chapterId, [meetingId]);
+    expect(summary).toMatchObject({ has_transcript: true });
+    const now = Date.now();
+    const isDue = async (triedBefore: number) =>
+      (
+        await minutes.findReadersTranscriptsDue(
+          new Date(triedBefore).toISOString(),
+          1000,
+        )
+      ).some(({ id }) => id === meetingId);
+    expect(await isDue(now)).toBe(true);
+
+    await minutes.markReadersTranscriptsTried(
+      [meetingId],
+      new Date(now).toISOString(),
+    );
+    expect(await isDue(now - 60_000)).toBe(false);
+    expect(await isDue(now + 60_000)).toBe(true);
+
+    const save = (text: string) =>
+      minutes.saveReadersTranscript(
+        chapterId,
+        meetingId,
+        posted.posted_at!,
+        text,
+      );
+    expect(await save('Speaker 1: One member seconds.')).toBe(true);
+    expect(await save('Speaker 1: Again.')).toBe(false);
+    expect(await isDue(now + 60_000)).toBe(false);
+    expect(await minutes.findById(chapterId, meetingId)).toMatchObject({
+      transcript: 'Speaker 1: One member seconds.',
+      whole_transcript: TRANSCRIPT,
+      updated_at: posted.updated_at,
+    });
+  });
+
   it('posts with no transcript when the recording never became ready', async () => {
     const meetingId = await addDraft('Exec meeting');
     await addRecording(meetingId, 'failed');
