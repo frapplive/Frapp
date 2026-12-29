@@ -180,15 +180,16 @@ const UNREAD = {
 /**
  * Said when no file holds every word of the name. Handed the one file whose
  * name held "roster", Ask gave it to a member who had asked for a different
- * roster.
+ * roster. It is said here, when it is true of what was just found, and not in
+ * the prompt, where every question would be answered under it.
  */
 function partOfTheName(where: string, chatOff: boolean): string {
   const none = where
     ? `No file you can open, ${where}, has every word of that name.`
     : 'No file listed here has every word of that name.';
   const then = chatOff
-    ? "say you couldn't find the one asked for before you name one of these."
-    : "look for the one asked for in the messages too, and if you don't find it, say so before you name one of these.";
+    ? "say first that you couldn't find the one asked for, and never give one of these as it."
+    : "look for the one asked for in the messages too, and if it isn't there, say first that you couldn't find it, and never give one of these as it.";
   return `${none} When a word one lacks is what tells the one asked for from another, it is a different file: ${then}`;
 }
 

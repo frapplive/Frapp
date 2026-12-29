@@ -1630,11 +1630,7 @@ describe('AskService', () => {
     expect(system).toContain(
       'Today is Thursday, November 12, 2026. Yesterday was Wednesday, November 11, 2026, and tomorrow is Friday, November 13, 2026.',
     );
-    // The two rules behind a wrong file handed over, and "On December 28"
-    // written on December 28.
-    expect(system).toContain(
-      'check that what you found is the very thing the member asked about',
-    );
+    // "On December 28" was written on December 28.
     expect(system).toContain(
       'call today, yesterday and tomorrow by those words',
     );

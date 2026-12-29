@@ -321,7 +321,8 @@ const MEMBER: RealQuestion[] = [
     id: 'member-posted-file',
     group: 'member',
     origin: 'miss',
-    askerId: LUIS,
+    // On the social committee, which is who opens #formal-planning.
+    askerId: 'syn-jordan-pike',
     question: 'Where is the packing list for formal?',
     expect: {
       facts: [

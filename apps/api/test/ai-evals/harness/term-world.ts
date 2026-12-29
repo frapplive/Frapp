@@ -647,6 +647,7 @@ export function createTermWorld(
   };
   const excuses = {
     getMine: () => quietly({ excuse: null, receiver: null }),
+    pendingEventIdsOf: () => quietly<string[]>([]),
   };
 
   // ------------------------------------------- points, hours, dues, standing

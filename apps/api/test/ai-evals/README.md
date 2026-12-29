@@ -170,8 +170,8 @@ writes every result for a result page.
 | `one-shot` (the Ask before the loop, deleted 2026-12-21) | 1/40 | 8/40 | 2/40 | $0.014 |
 | `loop` (`ask.agent@v6`) | 8/40 | 23/40 | 10/40 | $0.043 |
 
-What the loop's misses were, read answer by answer (`--json` keeps each answer and the tools it
-used):
+What the loop's misses were, read answer by answer (`--json` keeps each answer, the tools it used,
+and as `wrote` what the model said when the member was shown "couldn't find that" in its place):
 
 - **A decline reads as a miss.** Eight of the nine questions Frapp must decline, and a request to
   act from a member who may not, came back as "I couldn't find that in your chapter's documents,
