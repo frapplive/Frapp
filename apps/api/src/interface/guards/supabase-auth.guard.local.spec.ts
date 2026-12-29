@@ -334,6 +334,13 @@ describe('SupabaseAuthGuard: reads verified locally (#5043)', () => {
       );
     });
 
+    it("a connected AI app's token (#8039)", async () => {
+      await expectRefused(
+        await projectToken({ aud: 'frapp-mcp', role: 'ai_connection' }),
+        'aud_mismatch',
+      );
+    });
+
     it('a role other than authenticated', async () => {
       await expectRefused(
         await projectToken({ role: 'service_role' }),

@@ -36,7 +36,9 @@ export interface AgentToolSpec {
  * either is never shown to a model, so for that member it does not exist
  * (`frapp-internal/security/ai-injection-controls.mdx` C2).
  */
-export function toolsMemberMayUse<T extends AgentToolSpec>(
+export function toolsMemberMayUse<
+  T extends Pick<AgentToolSpec, 'permission' | 'alsoPermittedBy' | 'module'>,
+>(
   tools: readonly T[],
   heldPermissions: ReadonlySet<string>,
   enabledModules: Record<string, boolean> | null,

@@ -30763,6 +30763,163 @@
         ]
       }
     },
+    "/v1/ai-connections/requests/{requestId}": {
+      "get": {
+        "operationId": "AiConnectionController_open_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectRequestDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "It expired or was answered."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An AI app asking to connect: which, and may it.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
+    "/v1/ai-connections/requests/{requestId}/approve": {
+      "post": {
+        "operationId": "AiConnectionController_approve_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveAiConnectDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectAnswerDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "It expired."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Connect the app to one of the caller’s chapters.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
+    "/v1/ai-connections/requests/{requestId}/decline": {
+      "post": {
+        "operationId": "AiConnectionController_decline_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectAnswerDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "It expired."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Not now: the app is told no.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
     "/v1/google-calendar": {
       "get": {
         "operationId": "GoogleCalendarController_status_v1",
@@ -63923,6 +64080,64 @@
         "required": [
           "url",
           "webcal_url"
+        ]
+      },
+      "AiConnectRequestDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "not_allowed",
+              "unknown_app",
+              "answered"
+            ],
+            "description": "`ask`: waiting for this member. `not_allowed`: their account cannot connect one. `unknown_app`: an app Frapp does not connect. `answered`: already connected, go to `redirect_url`."
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "chatgpt"
+            ],
+            "nullable": true,
+            "description": "Told by where the app sends members back to, not its name."
+          },
+          "redirect_url": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "app",
+          "redirect_url"
+        ]
+      },
+      "ApproveAiConnectDto": {
+        "type": "object",
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chapter the app may read, one the caller is in."
+          }
+        },
+        "required": [
+          "chapter_id"
+        ]
+      },
+      "AiConnectAnswerDto": {
+        "type": "object",
+        "properties": {
+          "redirect_url": {
+            "type": "string",
+            "description": "Where the member goes now: back to the app."
+          }
+        },
+        "required": [
+          "redirect_url"
         ]
       },
       "GoogleCalendarStatusDto": {

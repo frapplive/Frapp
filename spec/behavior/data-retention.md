@@ -34,6 +34,7 @@ A line marked *(untested)* is built but no test pins it.
 - Their asks to join a council are deleted.
 - These are deleted and no test would notice if they stopped being *(untested)*:
   - notifications and both notification-preference tables, read cursors, message bookmarks and message reminders
+  - the AI apps they connected ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)), which go with the `members` row
   - their own study timer sessions, and the study hours they were set to owe
   - current company and major on the user's row
   - nudge cards and the nudge switch, and the Activity card arrangement

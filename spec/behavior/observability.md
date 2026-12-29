@@ -389,6 +389,17 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `plan-offer-taken`            | An officer takes half off a month or the summer off (`billing`). `while_canceling` is whether the cancel screen offered it; `reason` as above                                                                       | `offer`, `while_canceling`, `reason`            |
 | `summer-off-ended`            | An officer gives a summer off up (`billing`). `paid` is whether it had begun and a month was charged                                                                                                                | `paid`                                          |
 
+**Connected AI apps**
+
+Sent by the API's connected-app services, with no `feature`. None carries a question, an answer or a tool's arguments. `client` is `claude`, `chatgpt`, or `unknown` for an app Frapp doesn't connect.
+
+| Event                    | Recorded when                                                                                                                                   | Properties                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `ai-app-connect-opened`  | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                                       | `client`, `status`                   |
+| `ai-app-connected`       | A member connects an app to a chapter                                                                                                           | `client`                             |
+| `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                            | `client`                             |
+| `ai-app-tool-called`     | A connected app asks something. `ok` is false when it failed on Frapp's side                                                                   | `client`, `tool`, `ok`, `latency_ms` |
+
 ### Modules with no event
 
 Every module in `MODULE_CATALOG` has an event above or a row here.

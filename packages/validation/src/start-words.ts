@@ -276,6 +276,28 @@ export const START_WORDS = {
   /* Signed in with an address Apple made up. */
   relay: "Apple hid your email.",
 
+  /* Connecting the reader's own Claude or ChatGPT (`AI_APPS`). */
+  connectTitle: (app: string) => `Connect ${app}`,
+  connectReads: ["Reads tasks, events and minutes", "Reads names and roles"],
+  connectNever: "Not messages, recruitment or contact info",
+  connect: "Connect",
+  connectTerms: {
+    lead: (app: string) => `${app}'s `,
+    terms: "terms",
+    middle: " and ",
+    privacy: "privacy policy",
+    tail: " apply.",
+  },
+  connectReturn: (site: string) => `You'll go back to ${site}.`,
+  changeChapter: "Change chapter",
+  connectFailed: (app: string) => `${app} didn't connect.`,
+  connectRefused: (app: string) => `You can't connect ${app} here`,
+  backTo: (app: string) => `Back to ${app}`,
+  connectOver: "This link has expired",
+  connectOverLine: "Start again from the app.",
+  connectUnknown: "Frapp doesn't connect to this app",
+  openFrapp: "Open Frapp",
+
   signOut: "Sign out",
   deleteAccount: "Delete account",
   /** The API stopped taking the session (an account deleted elsewhere). */

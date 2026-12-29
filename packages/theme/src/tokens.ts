@@ -1624,6 +1624,11 @@ export const timing = {
    * it needs the read, and the way back is held.
    */
   setUpLongest: 8000,
+  /**
+   * Connecting an AI app: how far apart the lights over the chapter's door
+   * come on while it is being connected.
+   */
+  doorLightBeat: 110,
   /** How long "Copied" is read before the app opens. */
   copiedThenIn: 900,
   /**
