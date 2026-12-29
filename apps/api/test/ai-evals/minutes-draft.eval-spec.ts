@@ -52,7 +52,6 @@ const blank: MeetingDraftOutput = {
   old_business: '',
   new_business: '',
   discussion_log: '',
-  open_questions: [],
 };
 
 /** Draft the chapter meeting with a model that returns `reply`. */

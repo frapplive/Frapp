@@ -61,7 +61,8 @@ import { SchoolModule } from '../school/school.module';
  * `ChapterModule`'s `ChapterService`; `SchoolModule` → the founder's school
  * membership; `InterestFormModule` → an approved council's chapters push
  * their form candidates up; `MemberModule` → its officers' names and titles;
- * `InviteModule` → someone who asked to join gets the normal invite (#8757).
+ * `InviteModule` → someone who asked to join is let in with an invite's
+ * role (#8757).
  */
 @Module({
   imports: [

@@ -303,6 +303,20 @@ export class SchoolCouncilDto {
   standing: CouncilStanding;
 }
 
+/** `POST /v1/schools/:schoolId/councils/:councilId/join-requests`. */
+export class AskToJoinDto {
+  @ApiPropertyOptional({
+    description:
+      'True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. An app from before that line leaves it out.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  @Equals(true, {
+    message: 'Terms of Service and Privacy Policy must be accepted',
+  })
+  accept_terms_privacy?: boolean;
+}
+
 /** Someone asking to join the council (#8757). */
 export class JoinRequestDto {
   @ApiProperty({ format: 'uuid' })

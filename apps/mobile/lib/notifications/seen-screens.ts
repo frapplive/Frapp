@@ -11,8 +11,8 @@
  * `POST /v1/channels/{id}/read`. `chat_reports` has no
  * screen here, so its row is read by tapping it, or by opening the queue on
  * web. School and council is a page of Settings, which shares one pathname, so
- * it reads its own rows (`frapp/shell/read-notices.tsx`), as the Directory's
- * Invited list does for an ask to join a council (#9332).
+ * it reads its own rows (`frapp/shell/read-notices.tsx`), as the list of who
+ * asked to join a council does over the Directory's members (#9332).
  */
 import { COUNCIL_NOTICE_SCREENS } from "@repo/validation";
 import { PLACE_PATHS, SHELL_PATHS, TABS } from "@/frapp/shell/places";

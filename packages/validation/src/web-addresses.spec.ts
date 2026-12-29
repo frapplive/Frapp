@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { JOIN_REQUESTS_EMAILED } from "./join-request";
 import {
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESSES,
@@ -187,7 +188,7 @@ describe("new-look phone screens (#7609)", () => {
       "full",
     ],
     "/activity": ["view"],
-    "/members": ["tab", "sort"],
+    "/members": ["tab", "sort", "asks"],
     "/rush": ["view"],
     "/recruitment": ["season", "form"],
     "/photos": ["panel"],
@@ -260,6 +261,7 @@ describe("new-look phone screens (#7609)", () => {
     [`/members?member=${ID}`, `/member?member=${ID}`],
     [`/members?tab=alumni&member=${ID}`, `/member?member=${ID}`],
     ["/members?tab=alumni", "/directory?list=alumni"],
+    [JOIN_REQUESTS_EMAILED, "/directory?list=actives"],
     ["/documents?view=backwork", "/resources?view=backwork"],
     [
       "/documents?view=backwork&class=MATH+2010",

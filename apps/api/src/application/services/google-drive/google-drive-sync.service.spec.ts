@@ -195,6 +195,7 @@ describe('GoogleDriveSyncService', () => {
       ),
       findById: jest.fn(),
       findByName: jest.fn(),
+      findAmong: jest.fn(),
       findRestrictedLists: jest.fn().mockResolvedValue([]),
       create: jest.fn((data) => {
         if (byName(data.name)) {

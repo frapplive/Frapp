@@ -488,11 +488,12 @@ export function albumPath(albumId: string, { add = false } = {}): string {
 export const DIRECTORY_LIST_PARAM = "list";
 
 /**
- * The Directory, `/directory`, or opened on Invited
- * (`/directory?list=invited`), as Members and invites' "Invited, not
- * joined yet" opens it, the way web's opens `/members?tab=invited`.
+ * The Directory, `/directory`, or opened on one of its lists: Invited
+ * (`/directory?list=invited`), as Members and invites' "Invited, not joined
+ * yet" opens it, and the members, as a council's ask to join does. Web's
+ * are `/members?tab=`.
  */
-export function directoryPath(list?: "invited"): string {
+export function directoryPath(list?: "invited" | "actives"): string {
   return list
     ? `${PLACE_PATHS.directory}?${DIRECTORY_LIST_PARAM}=${list}`
     : PLACE_PATHS.directory;

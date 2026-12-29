@@ -35,11 +35,11 @@ import { actionFiles, workflowFiles } from "./helpers/workflow-yaml.mjs";
 //   C. No secret is referenced outside a job. A workflow-level `env:` may read
 //      `secrets` and hands the value to every job, and no environment can gate
 //      it, because environment secrets exist only inside a job that named one.
-//   D. Every workflow job and local composite action runs third-party actions
-//      only by commit SHA (originally secret-bearing jobs in #2647, now global).
-//      A tag or branch is the publisher's to move, and the moved code would run
-//      in CI or with the job's credentials without any review in this repo
-//      seeing it.
+//   D. Every workflow job and local composite action runs outside actions,
+//      GitHub's own included, only by commit SHA (secret-bearing jobs in #2647,
+//      every job in #7813, `actions/*` in #9347). A tag or branch is the
+//      publisher's to move, and the moved code would run in CI or with the
+//      job's credentials without any review in this repo seeing it.
 //   E. Every call into a reusable workflow that reads secrets passes
 //      `secrets: inherit`, so the called job's environment secrets do not read
 //      empty at run time.
@@ -58,9 +58,6 @@ import { actionFiles, workflowFiles } from "./helpers/workflow-yaml.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const WORKFLOWS = join(REPO, ".github", "workflows");
-
-/** Owners whose actions are GitHub's own, and so held to no SHA rule here. */
-const FIRST_PARTY_OWNERS = ["actions", "github"];
 
 /**
  * The environments secrets may live in. Each admits `main` only (the owner's
@@ -206,16 +203,14 @@ function dockerImagesOf(lines) {
 }
 
 /**
- * How a `uses:` value is held: `local` (this repo, reviewed here), `first-party`
- * (GitHub's own), or `pinned` / `unpinned` for a third party. A third party is
- * pinned only by a full commit SHA, or, for a container, an image digest.
+ * How a `uses:` value is held: `local` (this repo, reviewed here), or `pinned` /
+ * `unpinned` for anything outside it. Outside code is pinned only by a full
+ * commit SHA, or, for a container, an image digest.
  */
 function pinningOf(ref) {
   if (ref.startsWith("./")) return "local";
   if (ref.startsWith("docker://")) return /@sha256:[0-9a-f]{64}$/.test(ref) ? "pinned" : "unpinned";
-  const [path, version = ""] = ref.split("@");
-  if (FIRST_PARTY_OWNERS.includes(path.split("/")[0])) return "first-party";
-  return /^[0-9a-f]{40}$/.test(version) ? "pinned" : "unpinned";
+  return /@[0-9a-f]{40}$/.test(ref) ? "pinned" : "unpinned";
 }
 
 /**
@@ -433,7 +428,7 @@ describe("workflow secrets scope (#2518)", () => {
     );
   });
 
-  it("D: every workflow job and composite action runs third-party actions only by commit SHA (#2647)", () => {
+  it("D: every workflow job and composite action runs outside actions only by commit SHA (#2647, #9347)", () => {
     const offenders = [];
     const seen = new Set();
     for (const wf of workflows) {
@@ -456,22 +451,25 @@ describe("workflow secrets scope (#2518)", () => {
         if (pinningOf(ref) === "unpinned") offenders.push(`${where}${via}: ${ref}`);
       }
     }
-    // Non-vacuity: verify both secret-bearing third-party actions (one level
-    // down in local composite actions) and non-secret workflow actions are seen.
+    // Non-vacuity: verify secret-bearing third-party actions (one level down in
+    // local composite actions), non-secret workflow actions and GitHub's own are
+    // seen.
     assert.ok(seen.has("Infisical/secrets-action"), "the Infisical inject must be seen in a credential job");
     assert.ok(seen.has("supabase/setup-cli"), "setup-cli must be seen in a credential job");
     assert.ok(seen.has("dorny/paths-filter"), "dorny/paths-filter must be seen in a non-secret job");
     assert.ok(seen.has("docker/setup-buildx-action"), "docker/setup-buildx-action must be seen in a non-secret job");
     assert.ok(seen.has("docker/build-push-action"), "docker/build-push-action must be seen in a non-secret job");
     assert.ok(seen.has("lycheeverse/lychee-action"), "lycheeverse/lychee-action must be seen in a non-secret job");
+    assert.ok(seen.has("actions/checkout"), "GitHub's own actions must be seen");
     assert.deepEqual(
       offenders,
       [],
-      "A workflow job or composite action runs a third-party action by a tag or branch, which its " +
-        "publisher can move to new code that then runs unreviewed. Pin the full commit SHA with " +
-        "the version in a trailing comment (`uses: owner/action@<40-hex sha> # v1.2.3`), resolved " +
-        "with `git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>` (take the " +
-        "`^{}` line for an annotated tag).",
+      "A workflow job or composite action runs an outside action by a tag or branch, which its " +
+        "publisher can move to new code that then runs unreviewed. If another workflow here already " +
+        "uses the action, copy its `uses:` line. Otherwise pin the full commit SHA with the version " +
+        "in a trailing comment (`uses: owner/action@<40-hex sha> # v1.2.3`), resolved with " +
+        "`git ls-remote https://github.com/<owner>/<action> 'refs/tags/<tag>*'` (take the `^{}` " +
+        "line for an annotated tag).",
     );
   });
 
@@ -595,7 +593,7 @@ describe("workflow secrets scope (#2518)", () => {
       ">-",
     ]);
     assert.deepEqual(usesOf(steps).map(pinningOf), [
-      "first-party",
+      "unpinned",
       "unpinned",
       "pinned",
       "local",
@@ -607,7 +605,8 @@ describe("workflow secrets scope (#2518)", () => {
       "docker://foo:latest",
     ]);
     assert.deepEqual(dockerImagesOf(codeLines("runs:\n  using: docker\n  image: Dockerfile\n")), []);
-    assert.equal(pinningOf("github/codeql-action/init@v3"), "first-party");
+    assert.equal(pinningOf("github/codeql-action/init@v3"), "unpinned", "GitHub's own actions are held to the same rule");
+    assert.equal(pinningOf(`actions/cache/restore@${"a".repeat(40)}`), "pinned");
     assert.equal(pinningOf(`docker://alpine@sha256:${"a".repeat(64)}`), "pinned");
     assert.equal(pinningOf("owner/action@0123456"), "unpinned", "a short SHA is not a pin");
   });

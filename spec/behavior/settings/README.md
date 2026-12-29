@@ -18,8 +18,8 @@ What someone changing Settings has to know and can't get from the code or the te
 - A cleared word or branding field is sent as `""`. The PATCH merges, so a key left out keeps its old value.
 
 ## Plan and billing (`?tab=billing`)
-- Dues and member invoices have no screen in either app, and their API stays until dues is built again (Paul, 2026-12-14).
-- The phone shows dates only: no price, card or plan name, and nothing that leads to paying.
+- Dues and member invoices have no screen in either app ([`billing.md` § Member Invoices](../billing.md#member-invoices-dues)).
+- The phone shows the plan's status and dates, never its price or its name, and nothing on it leads to paying, because App Review was told that the app takes no payment.
 
 ## Module pages (`?tab=<module key>`)
 - There is one answer to "is it on": on unless the stored value is `false`, as the guard enforces it. The type's defaults are never laid under it, because the page would then say off for what the guard allows.

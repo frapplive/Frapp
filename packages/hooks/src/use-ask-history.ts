@@ -2,7 +2,7 @@
 
 import { useContext } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { components } from "@repo/api-sdk";
+import { codeOf, type components } from "@repo/api-sdk";
 import {
   formatPastDayHeading,
   formatTimeOfDay,
@@ -137,7 +137,8 @@ export function useDeleteAskConversation() {
       const { error } = await client.DELETE("/v1/ai/ask/conversations/{id}", {
         params: { path: { id } },
       });
-      if (error) throw error;
+      // One already deleted or swept is as gone as was asked.
+      if (error && codeOf(error) !== ASK_CONVERSATION_GONE) throw error;
     },
     onSuccess: (_data, id) => {
       threads?.forget(id);

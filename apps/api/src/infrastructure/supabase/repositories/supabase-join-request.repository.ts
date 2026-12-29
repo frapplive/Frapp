@@ -50,7 +50,7 @@ export class SupabaseJoinRequestRepository implements IJoinRequestRepository {
     councilId: string,
     requestId: string,
     answer: { status: Exclude<JoinRequestStatus, 'open'>; decidedBy: string },
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     const { data, error } = await this.supabase
       .from('join_requests')
       .update({
@@ -61,9 +61,10 @@ export class SupabaseJoinRequestRepository implements IJoinRequestRepository {
       .eq('id', requestId)
       .eq('chapter_id', councilId)
       .eq('status', 'open')
-      .select('id');
+      .select('user_id')
+      .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
-    return data.length > 0;
+    return data?.user_id ?? null;
   }
 
   async reopen(councilId: string, requestId: string): Promise<void> {

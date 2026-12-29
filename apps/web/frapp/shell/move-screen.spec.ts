@@ -64,6 +64,7 @@ describe("moveScreenFor (#7604)", () => {
     ["/messages", "?channel=a&message=9", "?channel=a"],
     ["/chat", "?channel=a&pane=details", "?channel=a"],
     ["/members", "?new=1", ""],
+    ["/members", "?asks=actives", ""],
     ["/members", "?tab=invited&space=c", "?tab=invited"],
     ["/settings/account", "?setting=email", ""],
   ])(

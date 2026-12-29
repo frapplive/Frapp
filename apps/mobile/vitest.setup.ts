@@ -637,15 +637,6 @@ vi.mock("react-native-reanimated", () => {
     withDelay: vi.fn(<T>(_delay: number, value: T) => value),
     // A sequence lands on its last step, as the steps above land at once.
     withSequence: vi.fn(<T>(...steps: T[]) => steps[steps.length - 1]),
-    // There is one thread here: a call to the other one runs at once.
-    runOnJS:
-      <A extends unknown[], R>(fn: (...args: A) => R) =>
-      (...args: A) =>
-        fn(...args),
-    runOnUI:
-      <A extends unknown[], R>(fn: (...args: A) => R) =>
-      (...args: A) =>
-        fn(...args),
     cancelAnimation: vi.fn(),
     useReducedMotion: vi.fn(() => false),
     Easing: {
@@ -685,6 +676,14 @@ vi.mock("react-native-reanimated", () => {
     LinearTransition: entering({ animation: "LinearTransition" }),
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
   };
+});
+
+// There is one thread here: a call to the other one runs at once.
+vi.mock("react-native-worklets", () => {
+  const now = <A extends unknown[]>(fn: (...args: A) => void, ...args: A) => {
+    fn(...args);
+  };
+  return { scheduleOnRN: now, scheduleOnUI: now };
 });
 
 vi.mock("react-native-safe-area-context", () => ({

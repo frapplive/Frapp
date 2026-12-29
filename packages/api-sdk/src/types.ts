@@ -10135,8 +10135,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Invite someone who asked to join
-         * @description Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.
+         * Accept someone who asked to join
+         * @description Makes them a member, with the role an invite gives, and tells them. 404 `join_request.gone` when another officer answered first.
          */
         post: operations["CouncilController_acceptJoinRequest_v1"];
         delete?: never;
@@ -10155,7 +10155,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put an ask to join away
+         * Decline someone who asked to join
          * @description The person who asked is not told. 404 `join_request.gone` when another officer answered first.
          */
         post: operations["CouncilController_dismissJoinRequest_v1"];
@@ -10728,7 +10728,7 @@ export interface paths {
         put?: never;
         /**
          * Ask to join a council
-         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
+         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so the page that asks has them agree to the Terms first. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
          */
         post: operations["SchoolCouncilsController_ask_v1"];
         delete?: never;
@@ -18922,6 +18922,56 @@ export interface components {
             /** @description Folders inside it that had lists of their own and kept them (0 unless include_folders_inside was sent) */
             folders_inside_kept: number;
         };
+        OpenedDocumentDto: {
+            id: string;
+            chapter_id: string;
+            title: string;
+            description: string | null;
+            folder: string | null;
+            /** @description The stored file's path. Null only on a row that files a meeting's minutes (`meeting_id`), which the list returns only when asked with `minutes=true`. */
+            storage_path: string | null;
+            /** @description Who uploaded the file. Null only on a row that files a meeting's minutes. */
+            uploaded_by: string | null;
+            created_at: string;
+            content_type: string | null;
+            byte_size: number | null;
+            document_type: string | null;
+            effective_date: string | null;
+            /** @description When an officer pinned it for the whole chapter, or null */
+            pinned_at: string | null;
+            /** @description The Google Drive file this is a copy of, or null for an upload. Drive owns a copy: it cannot be deleted in Frapp (#5157) */
+            drive_file_id: string | null;
+            /** @description The Drive file's modified time when it was last copied */
+            drive_modified_at: string | null;
+            /** @description The file's page in Google Drive */
+            drive_url: string | null;
+            /** @description Set on a Drive copy that Drive moved into a folder more people may see (#5220): that folder's id. The copy stays in its folder until someone who manages documents opens it up (`POST /v1/google-drive/copies/:id/open-up`). */
+            drive_held_folder_id: string | null;
+            /**
+             * @description Set on a Google Drive file added by its link (#5434), which Frapp keeps matching Drive: `active`, or `no_access` once Google answers that Frapp can't see it any more (the copy stays as it was). Null on an upload or a folder copy.
+             * @enum {string|null}
+             */
+            drive_link_status: "active" | "no_access" | null;
+            /**
+             * Format: date-time
+             * @description When a linked document last matched its Google Drive file. Null unless `drive_link_status` is set.
+             */
+            drive_synced_at: string | null;
+            /** @description Who can see it (#3642): null for the same as its folder, else its own list, which narrows the folder's */
+            who_can_see: string[] | null;
+            /** @description Readers it adds past its folder's list and its own (#7890); null for none. On a meeting's minutes, the meeting's invite still applies. */
+            also_seen_by: string[] | null;
+            /** @description Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889). */
+            meeting_id: string | null;
+            /** @description The event this file was uploaded to (#7974), or null. Whoever the event invites opens it in place of its folder's list; the event may since have been deleted. */
+            event_id: string | null;
+            /** @description On the list and a single read: what a minutes row shows of its minutes. Null on a file. */
+            minutes?: components["schemas"]["DocumentMinutesDto"] | null;
+            /** @description Signed link that shows the file in place; null on a row that files minutes */
+            downloadUrl: string | null;
+            /** @description Signed link that saves the file; null on a row that files minutes */
+            forcedDownloadUrl: string | null;
+        };
         SendDocumentDto: {
             /** @description The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do. */
             content?: string;
@@ -21547,7 +21597,7 @@ export interface components {
             from: string | null;
         };
         MeetingDraftReviewDto: {
-            /** @description What the notes leave unsaid, for the officer to fill in. */
+            /** @description What Frapp could not check or settle in the draft, for the officer to look at. */
             gaps: string[];
             sources: components["schemas"]["MeetingDraftSourceDto"][];
             /** @description Drafted lines left out because the line they named is not in the notes. */
@@ -22848,6 +22898,10 @@ export interface components {
              * @enum {string}
              */
             standing: "member" | "asked" | "none";
+        };
+        AskToJoinDto: {
+            /** @description True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. An app from before that line leaves it out. */
+            accept_terms_privacy?: boolean;
         };
         /** @enum {string} */
         SetupLineKey: "members" | "roles" | "event" | "document" | "council-chapters" | "council-officers" | "council-season" | "council-form" | "council-school";
@@ -38875,7 +38929,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["OpenedDocumentDto"];
+                };
             };
             /** @description Error */
             default: {
@@ -45794,7 +45850,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AskToJoinDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {

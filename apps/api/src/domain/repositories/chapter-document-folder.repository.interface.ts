@@ -19,6 +19,17 @@ interface ChapterDocumentFolderUpdate {
 
 export interface IChapterDocumentFolderRepository {
   findByChapter(chapterId: string): Promise<ChapterDocumentFolder[]>;
+  /**
+   * The folders deciding who sees a few files reads: those named in `names`
+   * and those whose id is in `ids`. It may answer with more, up to the whole
+   * chapter's, and does whenever a name comes back with no folder: a missing
+   * folder reads as open, so it is never taken from the narrow read alone.
+   */
+  findAmong(
+    chapterId: string,
+    names: readonly string[],
+    ids: readonly string[],
+  ): Promise<ChapterDocumentFolder[]>;
   findById(
     id: string,
     chapterId: string,

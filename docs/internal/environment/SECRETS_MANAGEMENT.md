@@ -80,7 +80,7 @@ The API left Render on 2026-11-17. Removing the two old Render syncs (`render-ap
 
 #### GitHub Actions is not a sync
 
-A workflow reads Infisical while it runs, through the [`infisical-secrets`](../../../.github/actions/infisical-secrets/action.yml) action (`Infisical/secrets-action@v1.0.18`, universal auth, not OIDC). To list the workflows that do:
+A workflow reads Infisical while it runs, through the [`infisical-secrets`](../../../.github/actions/infisical-secrets/action.yml) action (`Infisical/secrets-action`, universal auth, not OIDC). To list the workflows that do:
 
 ```bash
 git grep -l 'actions/infisical-secrets' .github/workflows

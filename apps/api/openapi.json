@@ -23979,7 +23979,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedDocumentDto"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -32338,7 +32345,7 @@
     },
     "/v1/council/join-requests/{requestId}/accept": {
       "post": {
-        "description": "Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.",
+        "description": "Makes them a member, with the role an invite gives, and tells them. 404 `join_request.gone` when another officer answered first.",
         "operationId": "CouncilController_acceptJoinRequest_v1",
         "parameters": [
           {
@@ -32370,7 +32377,7 @@
             "bearer": []
           }
         ],
-        "summary": "Invite someone who asked to join",
+        "summary": "Accept someone who asked to join",
         "tags": [
           "Councils"
         ]
@@ -32410,7 +32417,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put an ask to join away",
+        "summary": "Decline someone who asked to join",
         "tags": [
           "Councils"
         ]
@@ -34073,7 +34080,7 @@
     },
     "/v1/schools/{schoolId}/councils/{councilId}/join-requests": {
       "post": {
-        "description": "Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.",
+        "description": "Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so the page that asks has them agree to the Terms first. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.",
         "operationId": "SchoolCouncilsController_ask_v1",
         "parameters": [
           {
@@ -34093,6 +34100,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskToJoinDto"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": ""
@@ -56445,6 +56462,170 @@
           "folders_inside_kept"
         ]
       },
+      "OpenedDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "chapter_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "folder": {
+            "type": "string",
+            "nullable": true
+          },
+          "storage_path": {
+            "type": "string",
+            "nullable": true,
+            "description": "The stored file's path. Null only on a row that files a meeting's minutes (`meeting_id`), which the list returns only when asked with `minutes=true`."
+          },
+          "uploaded_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who uploaded the file. Null only on a row that files a meeting's minutes."
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "byte_size": {
+            "type": "number",
+            "nullable": true
+          },
+          "document_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "effective_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "pinned_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When an officer pinned it for the whole chapter, or null"
+          },
+          "drive_file_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The Google Drive file this is a copy of, or null for an upload. Drive owns a copy: it cannot be deleted in Frapp (#5157)"
+          },
+          "drive_modified_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "The Drive file's modified time when it was last copied"
+          },
+          "drive_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "The file's page in Google Drive"
+          },
+          "drive_held_folder_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set on a Drive copy that Drive moved into a folder more people may see (#5220): that folder's id. The copy stays in its folder until someone who manages documents opens it up (`POST /v1/google-drive/copies/:id/open-up`)."
+          },
+          "drive_link_status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "no_access"
+            ],
+            "nullable": true,
+            "description": "Set on a Google Drive file added by its link (#5434), which Frapp keeps matching Drive: `active`, or `no_access` once Google answers that Frapp can't see it any more (the copy stays as it was). Null on an upload or a folder copy."
+          },
+          "drive_synced_at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When a linked document last matched its Google Drive file. Null unless `drive_link_status` is set."
+          },
+          "who_can_see": {
+            "nullable": true,
+            "description": "Who can see it (#3642): null for the same as its folder, else its own list, which narrows the folder's",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "also_seen_by": {
+            "nullable": true,
+            "description": "Readers it adds past its folder's list and its own (#7890); null for none. On a meeting's minutes, the meeting's invite still applies.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "meeting_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889)."
+          },
+          "event_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The event this file was uploaded to (#7974), or null. Whoever the event invites opens it in place of its folder's list; the event may since have been deleted."
+          },
+          "minutes": {
+            "nullable": true,
+            "description": "On the list and a single read: what a minutes row shows of its minutes. Null on a file.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocumentMinutesDto"
+              }
+            ]
+          },
+          "downloadUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed link that shows the file in place; null on a row that files minutes"
+          },
+          "forcedDownloadUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed link that saves the file; null on a row that files minutes"
+          }
+        },
+        "required": [
+          "id",
+          "chapter_id",
+          "title",
+          "description",
+          "folder",
+          "storage_path",
+          "uploaded_by",
+          "created_at",
+          "content_type",
+          "byte_size",
+          "document_type",
+          "effective_date",
+          "pinned_at",
+          "drive_file_id",
+          "drive_modified_at",
+          "drive_url",
+          "drive_held_folder_id",
+          "drive_link_status",
+          "drive_synced_at",
+          "who_can_see",
+          "also_seen_by",
+          "meeting_id",
+          "event_id",
+          "downloadUrl",
+          "forcedDownloadUrl"
+        ]
+      },
       "SendDocumentDto": {
         "type": "object",
         "properties": {
@@ -63197,7 +63378,7 @@
         "type": "object",
         "properties": {
           "gaps": {
-            "description": "What the notes leave unsaid, for the officer to fill in.",
+            "description": "What Frapp could not check or settle in the draft, for the officer to look at.",
             "type": "array",
             "items": {
               "type": "string"
@@ -67247,6 +67428,15 @@
           "started_by_name",
           "standing"
         ]
+      },
+      "AskToJoinDto": {
+        "type": "object",
+        "properties": {
+          "accept_terms_privacy": {
+            "type": "boolean",
+            "description": "True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. An app from before that line leaves it out."
+          }
+        }
       },
       "SetupLineKey": {
         "type": "string",

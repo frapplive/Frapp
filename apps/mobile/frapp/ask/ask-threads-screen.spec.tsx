@@ -10,20 +10,17 @@ const state = vi.hoisted(() => ({
   refetchList: vi.fn(),
   startThread: vi.fn<() => string>(),
   openThread: vi.fn<(row: { key: string }) => string>(),
-  rename:
-    vi.fn<
-      (
-        input: { id: string; title: string },
-        handlers: { onSuccess: () => void; onError: () => void },
-      ) => void
-    >(),
+  rename: vi.fn<(input: { id: string; title: string }) => Promise<unknown>>(),
   remove:
     vi.fn<
       (
         id: string,
-        handlers: { onSuccess: () => void; onError: () => void },
+        handlers: { onSuccess: () => void; onError: (error: unknown) => void },
       ) => void
     >(),
+  down: { statusCode: 503 },
+  removing: false,
+  renaming: false,
   toasts: [] as string[],
 }));
 
@@ -38,44 +35,51 @@ vi.mock("@repo/ui/phone/toast", async () => ({
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 vi.mock("./ask-access", () => ({ useMayAsk: () => state.access }));
-vi.mock("@repo/hooks", async () => {
-  const keys = await vi.importActual<
-    typeof import("@repo/hooks/use-ask-history")
-  >("@repo/hooks/use-ask-history");
-  return {
-    groupAskHistory: keys.groupAskHistory,
-    askHistoryRowMeta: keys.askHistoryRowMeta,
-    useChapterAccent: () => null,
-    useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
-    useAskThreads: () => ({
-      startThread: state.startThread,
-      openThread: state.openThread,
-    }),
-    useAskThreadRows: () => ({
-      rows: state.rows,
-      isPending: state.listPending,
-      isError: state.listFailed,
-      error: state.listFailed ? { statusCode: 503 } : null,
-      isFetching: false,
-      refetch: state.refetchList,
-    }),
-    useRenameAskConversation: () => ({
-      mutate: state.rename,
-      isPending: false,
-    }),
-    useDeleteAskConversation: () => ({
-      mutate: state.remove,
-      isPending: false,
-    }),
-  };
-});
+vi.mock("@repo/hooks", async () => ({
+  askHistoryRowMeta: (
+    await vi.importActual<typeof import("@repo/hooks/use-ask-history")>(
+      "@repo/hooks/use-ask-history",
+    )
+  ).askHistoryRowMeta,
+  useChapterAccent: () => null,
+  useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
+  useAskThreads: () => ({
+    startThread: state.startThread,
+    openThread: state.openThread,
+  }),
+}));
+vi.mock("@repo/hooks/ask-threads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-threads")>()),
+  useAskThreadRows: () => ({
+    rows: state.rows,
+    isPending: state.listPending,
+    isError: state.listFailed,
+    error: state.listFailed ? state.down : null,
+    isFetching: false,
+    refetch: state.refetchList,
+    reads: state.listFailed ? "missing" : "in",
+  }),
+}));
+vi.mock("@repo/hooks/use-ask-history", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ask-history")>()),
+  useRenameAskConversation: () => ({
+    mutateAsync: state.rename,
+    isPending: state.renaming,
+  }),
+  useDeleteAskConversation: () => ({
+    mutate: state.remove,
+    isPending: state.removing,
+  }),
+}));
 
 import { useRouter } from "expo-router";
 import { formatTimeOfDay } from "@repo/formatting";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   ASK_COPY,
   ASK_THREADS_COPY,
   ASK_THREADS_SEARCH_FROM,
+  CONTROL_WORDS,
   EMPTY_PLACES,
 } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -139,6 +143,8 @@ describe("All threads on the phone (#7369, #8548)", () => {
     state.rows = ROWS;
     state.listPending = false;
     state.listFailed = false;
+    state.removing = false;
+    state.renaming = false;
     state.startThread.mockReturnValue("t-new");
     state.openThread.mockImplementation((opened) => opened.key);
     state.toasts = [];
@@ -159,6 +165,14 @@ describe("All threads on the phone (#7369, #8548)", () => {
     });
     return tree!;
   };
+  const redraw = async () =>
+    act(async () =>
+      tree!.update(
+        <FrappUi>
+          <AskThreadsScreen showing={null} />
+        </FrappUi>,
+      ),
+    );
   const labelled = (label: string) =>
     tree!.root.findAll(
       (node) =>
@@ -328,23 +342,64 @@ describe("All threads on the phone (#7369, #8548)", () => {
     expect(items).toEqual([ASK_THREADS_COPY.rename, ASK_THREADS_COPY.delete]);
   });
 
-  it("renames a thread, and says when it couldn't", async () => {
-    state.rename.mockImplementation((_input, handlers) => handlers.onError());
+  const openRename = async () => {
     await draw();
     await hold("who still owes service hours");
     await press(ASK_THREADS_COPY.rename);
-    const field = tree!.root.find(
-      (node) => (node.type as unknown) === "TextInput",
-    );
-    expect(field.props.value).toBe("who still owes service hours");
-    expect(field.props.maxLength).toBe(80);
-    await act(async () => field.props.onChangeText("Service hours owed"));
+    return () =>
+      tree!.root.find((node) => (node.type as unknown) === "TextInput");
+  };
+
+  it("renames a thread, and closes once it is saved", async () => {
+    state.rename.mockResolvedValue(undefined);
+    const field = await openRename();
+    expect(field().props.value).toBe("who still owes service hours");
+    expect(field().props.maxLength).toBe(80);
+    await act(async () => field().props.onChangeText("Service hours owed"));
     await press(ASK_THREADS_COPY.save);
-    expect(state.rename).toHaveBeenCalledWith(
-      { id: "c1", title: "Service hours owed" },
-      expect.anything(),
-    );
-    expect(words()).toContain(ASK_THREADS_COPY.renameFailed);
+    expect(state.rename).toHaveBeenCalledWith({
+      id: "c1",
+      title: "Service hours owed",
+    });
+    expect(words()).not.toContain(ASK_THREADS_COPY.renameLabel);
+    expect(state.toasts).toEqual([]);
+  });
+
+  it("says why it couldn't rename, and keeps what was typed (#9348)", async () => {
+    state.rename.mockRejectedValue(new TypeError("Failed to fetch"));
+    const field = await openRename();
+    await act(async () => field().props.onChangeText("Service hours owed"));
+    await press(ASK_THREADS_COPY.save);
+    expect(state.toasts).toEqual([
+      failureLine(
+        new TypeError("Failed to fetch"),
+        ASK_THREADS_COPY.renameFailed,
+      ),
+    ]);
+    expect(state.toasts[0]).not.toBe(ASK_THREADS_COPY.renameFailed);
+    expect(field().props.value).toBe("Service hours owed");
+  });
+
+  it("greys Save while there is no name to save (#9348)", async () => {
+    const field = await openRename();
+    await act(async () => field().props.onChangeText("   "));
+    const [save] = labelled(ASK_THREADS_COPY.save);
+    expect(save!.props.accessibilityState).toMatchObject({ disabled: true });
+    await press(ASK_THREADS_COPY.save);
+    expect(state.rename).not.toHaveBeenCalled();
+  });
+
+  it("can't be left, or saved twice, while a name is saving (#9348)", async () => {
+    const field = await openRename();
+    await act(async () => field().props.onChangeText("Rush budget"));
+    state.renaming = true;
+    await redraw();
+    await press(ASK_THREADS_COPY.cancel);
+    await press(CONTROL_WORDS.close);
+    await press(ASK_THREADS_COPY.save);
+    await act(async () => field().props.onSubmitEditing());
+    expect(field().props.value).toBe("Rush budget");
+    expect(state.rename).not.toHaveBeenCalled();
   });
 
   it("asks before deleting", async () => {
@@ -360,12 +415,36 @@ describe("All threads on the phone (#7369, #8548)", () => {
   });
 
   it("says when a thread couldn't be deleted", async () => {
-    state.remove.mockImplementation((_id, handlers) => handlers.onError());
+    state.remove.mockImplementation((_id, handlers) =>
+      handlers.onError({ statusCode: 503 }),
+    );
     await draw();
     await hold("who still owes service hours");
     await press(ASK_THREADS_COPY.delete);
     await press(ASK_THREADS_COPY.confirmDelete);
     expect(state.toasts).toEqual([ASK_THREADS_COPY.deleteFailed]);
+    // Still asked, so Delete is right there to press again.
+    expect(words()).toContain(ASK_THREADS_COPY.deleteTitle);
+  });
+
+  it("can't be called off once the thread is being deleted (#9348)", async () => {
+    await draw();
+    await hold("who still owes service hours");
+    await press(ASK_THREADS_COPY.delete);
+    state.removing = true;
+    await press(ASK_THREADS_COPY.confirmDelete);
+    await redraw();
+    await press(ASK_THREADS_COPY.cancel);
+    await press(CONTROL_WORDS.close);
+    expect(words()).toContain(ASK_THREADS_COPY.deleteTitle);
+  });
+
+  it("says the list couldn't load over the threads this phone holds (#9348)", async () => {
+    state.rows = [row({ conversationId: null })];
+    state.listFailed = true;
+    await draw();
+    expect(words()).toContain(ASK_THREADS_COPY.loadFailed);
+    expect(words()).toContain("who still owes service hours");
   });
 
   it("sends a member without Frapp Intelligence to Chat", async () => {

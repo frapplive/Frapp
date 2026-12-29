@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -38,6 +39,7 @@ import {
 } from '../decorators/current-user.decorator';
 import {
   AnswerCouncilReviewDto,
+  AskToJoinDto,
   CouncilProfileDto,
   CouncilReviewDto,
   CreateCouncilDto,
@@ -148,9 +150,9 @@ export class CouncilController {
   @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
   @ThrottleFanOutWrite()
   @ApiOperation({
-    summary: 'Invite someone who asked to join',
+    summary: 'Accept someone who asked to join',
     description:
-      'Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.',
+      'Makes them a member, with the role an invite gives, and tells them. 404 `join_request.gone` when another officer answered first.',
   })
   @ApiNoContentResponse()
   acceptJoinRequest(
@@ -165,7 +167,7 @@ export class CouncilController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
   @ApiOperation({
-    summary: 'Put an ask to join away',
+    summary: 'Decline someone who asked to join',
     description:
       'The person who asked is not told. 404 `join_request.gone` when another officer answered first.',
   })
@@ -212,15 +214,23 @@ export class SchoolCouncilsController {
   @ApiOperation({
     summary: 'Ask to join a council',
     description:
-      'Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.',
+      'Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so the page that asks has them agree to the Terms first. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.',
   })
+  @ApiBody({ type: AskToJoinDto, required: false })
   @ApiNoContentResponse()
   ask(
     @CurrentUser('id') userId: string,
     @Param('schoolId', ParseUUIDPipe) schoolId: string,
     @Param('councilId', ParseUUIDPipe) councilId: string,
+    // Phone apps from before the Terms line on the page send no body.
+    @Body() dto: AskToJoinDto = {},
   ): Promise<void> {
-    return this.joinRequests.ask(schoolId, councilId, userId);
+    return this.joinRequests.ask(
+      schoolId,
+      councilId,
+      userId,
+      dto.accept_terms_privacy === true,
+    );
   }
 }
 

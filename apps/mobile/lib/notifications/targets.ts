@@ -326,12 +326,12 @@ export function resolveNotificationTarget(
   if (meetingId) return { ...MINUTES, params: { id: meetingId } };
   const taskId = screen === "tasks" ? str(target, "taskId") : null;
   if (taskId) return taskTarget(taskId, str(target, "view"));
-  // "Sam asked to join" (a council, #8757): the Invited list, where it is
-  // answered (`directoryPath("invited")`).
+  // "Sam asked to join" (a council, #8757): the Directory's members, which who
+  // asked is over (`directoryPath("actives")`).
   if (isJoinRequestNotice(target)) {
     return {
       pathname: ROUTES.members!.pathname,
-      params: { list: "invited" },
+      params: { list: "actives" },
     };
   }
   // Suggested tasks from one meeting's minutes (#7811): the push names

@@ -180,6 +180,9 @@ export const NO_BASE_ROLE_JOIN_BODY = 'No base role yet';
  */
 export const JOIN_BODY = 'Now in the chapter on Frapp';
 
+/** The same notice for someone who asked to join a council (#8757). */
+export const ACCEPTED_JOIN_BODY = 'Their request to join was accepted';
+
 /**
  * What the invite's sender is told when someone joins with it (#5625): their
  * own invite, so it says so, rather than the officers' "<name> joined".
@@ -945,15 +948,16 @@ export class InviteService {
    * (spec/behavior/members.md § Invite Flow). An address whose new email
    * failed keeps its older invite, which may be the one that arrived. Only
    * an invite the sender could revoke is replaced (#4546): a chair's resend
-   * never retires the President's Treasurer invite to the same address. Best
-   * effort: the new invites are already out, so a failure here is logged, not
-   * thrown.
+   * never retires the President's Treasurer invite to the same address. Someone
+   * let in without one ({@link admit}) leaves none pending either. Best
+   * effort: the new invites are already out, or the person is in, so a failure
+   * here is logged, not thrown.
    */
   private async replaceOlderInvites(
     chapterId: string,
     visible: (invite: Invite) => boolean,
-    delivered: string[],
-    newIds: Set<string>,
+    delivered: readonly string[],
+    newIds: ReadonlySet<string> = new Set(),
   ): Promise<void> {
     if (delivered.length === 0) return;
     const addresses = new Set(delivered.map((email) => email.toLowerCase()));
@@ -971,7 +975,7 @@ export class InviteService {
       logThrowable(
         this.logger,
         'warn',
-        'Failed to revoke older invites after a resend',
+        'Failed to revoke older invites to an address',
         error,
       );
     }
@@ -1534,6 +1538,36 @@ export class InviteService {
   }
 
   /**
+   * Makes someone who asked to join a member (#8757), with the role the
+   * officer's own invite would give when it names none. An invite still out
+   * to them has nothing left to do, so it goes, as it does for a newer one.
+   * The Terms are theirs to agree to, as they ask (`JoinRequestService.ask`).
+   */
+  async admit(
+    chapterId: string,
+    officerId: string,
+    asker: { userId: string; emails: readonly (string | null)[] },
+  ): Promise<void> {
+    const { role, context } = await this.resolveInviteRole(
+      chapterId,
+      undefined,
+      officerId,
+    );
+    // The database adds the Everyone role.
+    await this.memberRepo.create({
+      user_id: asker.userId,
+      chapter_id: chapterId,
+      role_ids: [role.id],
+    });
+    await this.replaceOlderInvites(
+      chapterId,
+      visibilityIn(context),
+      asker.emails.filter((email) => email !== null),
+    );
+    await this.activation.record(chapterId, 'activation-first-invite-redeemed');
+  }
+
+  /**
    * An invite sent from a prospect marks them joined, whichever address they
    * signed in with. Never throws: a failure costs the mark, which a member can
    * make by hand, never the join.
@@ -1610,13 +1644,34 @@ export class InviteService {
     }
   }
 
+  /** Whether it is a council; a failed read costs the notice that asks. */
+  private async isCouncil(chapterId: string): Promise<boolean> {
+    const chapter = await this.chapterRepo
+      .findById(chapterId)
+      .catch((error: unknown) => {
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'invite-redeem-new-member-notify-failed',
+          message: `Failed to read the space for the member-joined notification (chapter ${chapterId})`,
+          error,
+        });
+        return null;
+      });
+    return chapter?.kind === 'council';
+  }
+
   /**
    * Tell the chapter who joined (#5627; Paul, 2026-11-19: the notice goes out
-   * after the name step saves). Called once, when a member who came in by an
-   * invite first finishes onboarding (`MemberService.updateOnboarding`), so
-   * the push carries the name they just gave. It used to go out at redeem,
-   * before the member had named themselves. A member who never finishes
-   * onboarding is never announced; their membership is no different.
+   * after the name step saves). Called once, when a member first finishes
+   * onboarding (`MemberService.updateOnboarding`), so the push carries the
+   * name they just gave. It used to go out at redeem, before the member had
+   * named themselves. A member who never finishes onboarding is never
+   * announced; their membership is no different.
+   *
+   * With no invite, in a council, they asked and were let in ({@link admit}):
+   * a founder, its only other member without one, is made with onboarding
+   * finished. A chapter's member without one came in before invites were kept
+   * with the member, so nothing is known of how, and nobody is told.
    *
    * Never throws: a failure costs the notice, not the member's finish.
    */
@@ -1629,21 +1684,26 @@ export class InviteService {
     /** Their roles at the finish, to say when they hold no base role. */
     role_ids: readonly string[];
   }): Promise<void> {
-    if (!member.joined_via_invite_id) return;
     const userId = member.user_id;
     const chapterId = member.chapter_id;
-    const invite = await this.inviteRepo
-      .findById(member.joined_via_invite_id)
-      .catch((error: unknown) => {
-        reportCaughtFailure(this.logger, {
-          level: 'error',
-          site: 'invite-redeem-new-member-notify-failed',
-          message: `Failed to read the invite for the member-joined notification (chapter ${chapterId})`,
-          error,
-        });
-        return null;
-      });
-    if (!invite || invite.chapter_id !== chapterId) return;
+    const inviteId = member.joined_via_invite_id;
+    const invite = inviteId
+      ? await this.inviteRepo.findById(inviteId).catch((error: unknown) => {
+          reportCaughtFailure(this.logger, {
+            level: 'error',
+            site: 'invite-redeem-new-member-notify-failed',
+            message: `Failed to read the invite for the member-joined notification (chapter ${chapterId})`,
+            error,
+          });
+          return null;
+        })
+      : null;
+    if (
+      inviteId
+        ? invite?.chapter_id !== chapterId
+        : !(await this.isCouncil(chapterId))
+    )
+      return;
     // The name is a nicety: a failed read costs the name, not the push.
     const joiner = await this.userRepo
       .findByIds([userId])
@@ -1693,7 +1753,7 @@ export class InviteService {
     // Handled where it's awaited; this keeps a failed read from surfacing as
     // unhandled while the sender is still being read.
     holders.catch(() => undefined);
-    let inviterId: string | null;
+    let inviterId: string | null = null;
     if (member.joined_via_share_id) {
       const sharer = await this.shareSenderOf(
         chapterId,
@@ -1708,7 +1768,7 @@ export class InviteService {
         ))
           ? sharer
           : null;
-    } else {
+    } else if (invite) {
       const sender = invite.created_by;
       const stillIn =
         sender !== userId &&
@@ -1719,7 +1779,7 @@ export class InviteService {
       inviterId = stillIn ? sender : null;
     }
     const sends: Promise<unknown>[] = [];
-    if (inviterId) {
+    if (invite && inviterId) {
       sends.push(
         this.notificationService.notifyMembers(chapterId, [inviterId], {
           title: inviterNoticeTitle(name, invite.reusable),
@@ -1746,7 +1806,11 @@ export class InviteService {
         if (recipients.length === 0) return;
         await this.notificationService.notifyMembers(chapterId, recipients, {
           title: name ? `${name} joined` : 'Someone joined',
-          body: needsBase ? NO_BASE_ROLE_JOIN_BODY : JOIN_BODY,
+          body: needsBase
+            ? NO_BASE_ROLE_JOIN_BODY
+            : invite
+              ? JOIN_BODY
+              : ACCEPTED_JOIN_BODY,
           priority: 'NORMAL',
           category: 'members',
           data,

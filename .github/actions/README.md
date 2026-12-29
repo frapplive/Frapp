@@ -31,12 +31,13 @@ action file is not on disk yet when the runner resolves it.
   local action there would load from that tree (see the workspace rule below), and they keep
   a hand-written step pinned to `node-setup`'s: the same `actions/setup-node` ref, Node
   version and `package-manager-cache: false`. `scripts/ci/__tests__/node-setup-action.test.mjs`
-  fails on any other hand-written install, on an exception whose ref, version or cache opt-out
-  differs or that no longer checks out another commit first, on an `install:` value the action
-  doesn't accept, on an install inside the action that runs for `install: none`, and on an
-  installing mode in a job that holds a secret, directly or through a composite action it
-  calls (those jobs run dependency-free scripts, so no `node-setup` call runs `npm ci`'s
-  lifecycle scripts beside a credential).
+  fails on any other hand-written install, on an exception whose version or cache opt-out
+  differs (the one-commit-per-action check below holds its ref) or that no longer checks out
+  another commit first, on an `install:` value the action doesn't accept, on an install
+  inside the action that runs for `install: none`, and on an installing mode in a job that
+  holds a secret, directly or through a composite action it calls (those jobs run
+  dependency-free scripts, so no `node-setup` call runs `npm ci`'s lifecycle scripts
+  beside a credential).
   `_deploy.yml`, `_mobile-build.yml` and `_mobile-update.yml` are outside that rule: each
   hand-written `npm ci` runs in a job that holds its environment's secrets, before any step
   that uses them (`_deploy.yml`'s Infisical injection, the two mobile files' `EXPO_TOKEN`
@@ -64,22 +65,23 @@ action file is not on disk yet when the runner resolves it.
   or passing an expression, moves slugs out of the gate's reach while it keeps exiting 0.
   That is the vacuous green its own section 0 exists to refuse.
 
-- **Every third-party action across all workflows and composite actions is pinned by
-  commit SHA** (#2647), including inside every local action however deep, and a Docker
-  action's registry image by digest. A tag or branch is the publisher's to move, and the
-  moved code would run unreviewed in CI or with job credentials. Write
-  `uses: owner/action@<40-hex sha> # v1.2.3`, resolving the SHA with `git ls-remote` (for
-  an annotated tag, the `^{}` line). Enforced globally by rule D in
-  `scripts/ci/__tests__/workflow-secrets-scope.test.mjs`. First-party `actions/*` and
-  `github/*` actions remain exempt.
+- **Every outside action, GitHub's own `actions/*` included, is pinned by commit SHA**
+  (#2647, #9347) in every workflow and composite action, including inside every local
+  action however deep, and a Docker action's registry image by digest. A tag or branch is
+  the publisher's to move, and the moved code would run unreviewed in CI or with job
+  credentials. To use an action another workflow already uses, copy its `uses:` line.
+  For a new one write `uses: owner/action@<40-hex sha> # v1.2.3`, resolving the SHA with
+  `git ls-remote` (for an annotated tag, the `^{}` line). Enforced by rule D in
+  `scripts/ci/__tests__/workflow-secrets-scope.test.mjs`, and
+  `scripts/ci/__tests__/action-runtime-floor.test.mjs` fails when two refs to one action
+  name different commits.
 
 - **Every action runs on a release that runs on Node 24** (#3108), in every workflow and
   every action here. GitHub forces a `runs.using: node20` action onto Node 24 with a
   deprecation warning on each run, and is removing Node 20 from its runners.
   `scripts/ci/__tests__/action-runtime-floor.test.mjs` records each action's oldest
   release verified on node24 and fails on a ref below it, on an action with no recorded
-  floor, and on a ref that pins neither a version tag nor
-  a commit with its `# vX.Y.Z` comment (a branch, or a bare SHA). Adding an action means
+  floor, and on a commit without its `# vX.Y.Z` comment. Adding an action means
   reading `runs.using` in its `action.yml` at the tag you pin, not its release notes, and
   recording the floor there; a forward bump needs no edit.
 

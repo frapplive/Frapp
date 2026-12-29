@@ -703,6 +703,7 @@ Centred, for a short question: rename, confirm, discard.
 A record, a long form or anything that scrolls is a pane or a page, not a dialog.
 On web its buttons are compact and on the right, and it opens on the first thing to do, not a paragraph.
 On the phone the bar asks it: the words grow up out of the bar and the answers share its row, the safe one first, so a question is answered in the same spot it came from ([#9165](https://github.com/frapplive/Frapp/issues/9165)). A tap outside, a drag down on its words, a screen reader's escape and Android's back give the safe answer; once a field in it has had the keyboard up, a tap outside or a drag only puts the keyboard away.
+While its answer is being carried out a dialog is `busy`: every way out waits for it, and Cancel is greyed.
 A dialog whose pick hands the focus on keeps it from going back to what opened it (`onCloseAutoFocus`, as `Menu` has): Forward to (`chat/forward-picker.tsx`, #6524) puts the cursor in the composer the message then waits above.
 Forward to is also the one dialog that holds a list, as Search is: a search line over the conversations to pick from, at a fixed height so it never grows, and the pick is the commit.
 A form dialog passes `changed` (or its child calls `useDialogChanged`), so Escape, a click outside and `DialogCancel` ask "Discard your changes?" before losing typed work; confirm dialogs and one-line name dialogs leave it out.

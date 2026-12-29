@@ -84,6 +84,7 @@ export function directoryFixture(
     split: false,
     labels: { actives: "Members", newMembers: "New members" },
     counts: { actives: 47, newMembers: 0, alumni: 212, all: 47, invited: 3 },
+    asked: null,
     can: {
       invite: false,
       giveRole: false,

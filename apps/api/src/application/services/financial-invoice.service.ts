@@ -136,13 +136,12 @@ export class FinancialInvoiceService {
    * Member dues payment declined (#717). Does not change invoice status — OPEN
    * is already correct.
    *
-   * It records the failure on the invoice (#3460) so the invoice reads tell a
-   * dues screen holding "confirmation pending" that the attempt didn't go
-   * through. The write is conditional (`recordPaymentFailure`): an OPEN invoice
+   * It records the failure on the invoice (#3460), which no route reads any
+   * more. The write is conditional (`recordPaymentFailure`): an OPEN invoice
    * whose stored intent is this one, and whose current attempt began at or
    * before the failure. A failure the guard skips (an older intent, or an
    * attempt the member has since retried) is still notified when the invoice
-   * is OPEN, since it was a real decline; it just doesn't end the newer hold.
+   * is OPEN, since it was a real decline.
    *
    * Missing / non-OPEN invoices are acked silently: notifying about a VOID or
    * already-PAID row would contradict what the member sees.

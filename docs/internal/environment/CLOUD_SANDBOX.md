@@ -87,7 +87,7 @@ Three gitignored files, rewritten every session from `supabase status`:
 
 | File | Holds |
 | ---- | ----- |
-| `apps/api/.env.local` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, the three `STRIPE_*`, `PORT=3001`, `NODE_ENV=development`, `EVENT_CHECK_IN_TOKEN_SECRET` |
+| `apps/api/.env.local` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `PORT=3001`, `NODE_ENV=development`, `EVENT_CHECK_IN_TOKEN_SECRET` |
 | `apps/web/.env.local` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:3001` |
 | `apps/mobile/.env.local` | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_URL=http://localhost:3001`, `EXPO_PUBLIC_WEB_SECURE_STORE=1` |
 

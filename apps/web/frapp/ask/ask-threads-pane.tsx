@@ -1,25 +1,16 @@
 "use client";
 
-import { failureLine } from "@repo/hooks/error-copy";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  askHistoryRowMeta,
-  groupAskHistory,
-  useAskThreadRows,
-  useDeleteAskConversation,
-  useRenameAskConversation,
-  type AskThreadRow,
-} from "@repo/hooks";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { askHistoryRowMeta, type AskThreadRow } from "@repo/hooks";
+import { ASK_MADE_SYMBOLS } from "@repo/hooks/ask-symbols";
+import { useAllAskThreads } from "@repo/hooks/use-all-ask-threads";
 import {
   ASK_HISTORY_RENAME_MAX_LENGTH,
   ASK_THREADS_COPY,
-  ASK_THREADS_SEARCH_FROM,
-  filterAskHistory,
-  type AskHistoryMade,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "@repo/ui/web/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField, TextField } from "@repo/ui/web/field";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
@@ -31,17 +22,10 @@ import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 import { ASK_COLUMN_CLASS } from "./ask-column";
 import { NewThreadButton } from "./ask-thread-pane";
-
-/** The symbol each kind of thing a thread made shows as (R11History). */
-const MADE_ICONS: Record<AskHistoryMade, SymbolName> = {
-  event: "calendar",
-  task: "task",
-  points: "star",
-};
 
 /**
  * All threads (3E8, #7369; #8548; boards R11History, R15Ask's empty list and
@@ -73,12 +57,6 @@ export function AskThreadsPane({
   /** Left out in a window too narrow for both, where back is the way out. */
   onClose?: () => void;
 }) {
-  const list = useAskThreadRows({ enabled: true });
-  const rename = useRenameAskConversation();
-  const remove = useDeleteAskConversation();
-  const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<AskThreadRow | null>(null);
   const pane = useRef<HTMLElement>(null);
   // Escape and the first Tab are the pane's from the moment it opens, and
   // again when what held the focus went: a renamed row's field, a deleted row.
@@ -88,49 +66,18 @@ export function AskThreadsPane({
   );
   useEffect(takeFocus, [takeFocus]);
   const deleted = useRef(false);
+  const threads = useAllAskThreads({
+    enabled: true,
+    errorToast,
+    onDeleted: (key) => {
+      deleted.current = true;
+      onDeleted(key);
+    },
+  });
+  const { shows, failed, search, nothingFound, rename, remove } = threads;
 
   // In a window too narrow for both it takes the page's room.
   const width = onClose ? "side" : "fill";
-  const { rows } = list;
-  const searching = rows.length > ASK_THREADS_SEARCH_FROM;
-  const shown = useMemo(
-    () => (searching ? filterAskHistory(rows, query) : rows),
-    [rows, query, searching],
-  );
-  const days = useMemo(() => groupAskHistory(shown), [shown]);
-
-  function saveName(row: AskThreadRow, title: string) {
-    setEditing(null);
-    const name = title.replace(/\s+/g, " ").trim();
-    if (!name || name === row.title || !row.conversationId) return;
-    rename.mutate(
-      { id: row.conversationId, title: name },
-      {
-        onError: (error) =>
-          errorToast({
-            line: failureLine(error, ASK_THREADS_COPY.renameFailed),
-            track: "ask-threads: rename failed",
-          }),
-      },
-    );
-  }
-
-  function confirmDelete() {
-    const row = deleting;
-    if (!row?.conversationId) return;
-    remove.mutate(row.conversationId, {
-      onSuccess: () => {
-        deleted.current = true;
-        setDeleting(null);
-        onDeleted(row.key);
-      },
-      onError: (error) =>
-        errorToast({
-          line: failureLine(error, ASK_THREADS_COPY.deleteFailed),
-          track: "ask-threads: delete failed",
-        }),
-    });
-  }
 
   return (
     <Pane
@@ -161,15 +108,8 @@ export function AskThreadsPane({
             "fr:flex fr:flex-col fr:gap-5 fr:pt-2",
           )}
         >
-          {list.isError ? (
-            <ErrorCard
-              title={ASK_THREADS_COPY.loadFailed}
-              error={list.error}
-              onRetry={list.refetch}
-              retrying={list.isFetching}
-            />
-          ) : null}
-          {list.isPending ? (
+          {failed ? <ErrorCard {...failed} /> : null}
+          {shows === "loading" ? (
             <Skeleton label={ASK_THREADS_COPY.title}>
               <Group>
                 <SkeletonRow />
@@ -177,24 +117,15 @@ export function AskThreadsPane({
                 <SkeletonRow />
               </Group>
             </Skeleton>
-          ) : rows.length === 0 ? (
-            list.isError ? null : (
-              <EmptyPlace place="askThreads" onAdd={onNew} />
-            )
-          ) : (
+          ) : shows === "empty" ? (
+            <EmptyPlace place="askThreads" onAdd={onNew} />
+          ) : shows === "threads" ? (
             <>
-              {searching ? (
-                <SearchField
-                  size="base"
-                  value={query}
-                  onChange={setQuery}
-                  placeholder={ASK_THREADS_COPY.search}
-                />
-              ) : null}
-              {days.length === 0 ? (
-                <NothingFound query={query} onClear={() => setQuery("")} />
+              {search ? <SearchField size="base" {...search} /> : null}
+              {nothingFound ? (
+                <NothingFound {...nothingFound} />
               ) : (
-                days.map((day) => (
+                threads.days.map((day) => (
                   <section
                     key={day.key}
                     aria-label={day.label}
@@ -203,12 +134,15 @@ export function AskThreadsPane({
                     <SectionHeader title={day.label} />
                     <Group>
                       {day.rows.map((row) =>
-                        editing === row.key ? (
+                        rename.row?.key === row.key ? (
                           <RenameRow
                             key={row.key}
                             row={row}
-                            onSave={(title) => saveName(row, title)}
-                            onCancel={() => setEditing(null)}
+                            onSave={(title) => {
+                              rename.close();
+                              rename.save(row, title);
+                            }}
+                            onCancel={rename.close}
                             onKeyed={takeFocus}
                           />
                         ) : (
@@ -217,8 +151,7 @@ export function AskThreadsPane({
                             row={row}
                             current={row.key === currentKey}
                             onOpen={() => onOpen(row)}
-                            onRename={() => setEditing(row.key)}
-                            onDelete={() => setDeleting(row)}
+                            menu={threads.menuFor(row)}
                           />
                         ),
                       )}
@@ -230,14 +163,15 @@ export function AskThreadsPane({
                 {ASK_THREADS_COPY.kept}
               </p>
             </>
-          )}
+          ) : null}
         </div>
       </div>
       <Dialog
-        open={deleting !== null}
+        open={remove.row !== null}
         onOpenChange={(next) => {
-          if (!next && !remove.isPending) setDeleting(null);
+          if (!next) remove.close();
         }}
+        busy={remove.pending}
         title={ASK_THREADS_COPY.deleteTitle}
         line={ASK_THREADS_COPY.deleteBody}
         onCloseAutoFocus={(event) => {
@@ -248,18 +182,13 @@ export function AskThreadsPane({
         }}
         actions={
           <>
-            <Button
-              label={ASK_THREADS_COPY.cancel}
-              size="small"
-              onClick={() => setDeleting(null)}
-              disabled={remove.isPending}
-            />
+            <DialogCancel size="small" disabled={remove.pending} />
             <Button
               label={ASK_THREADS_COPY.confirmDelete}
               size="small"
               variant="danger"
-              pending={remove.isPending}
-              onClick={confirmDelete}
+              pending={remove.pending}
+              onClick={remove.confirm}
             />
           </>
         }
@@ -272,29 +201,13 @@ function ThreadRow({
   row,
   current,
   onOpen,
-  onRename,
-  onDelete,
+  menu,
 }: {
   row: AskThreadRow;
   current: boolean;
   onOpen: () => void;
-  onRename: () => void;
-  onDelete: () => void;
+  menu: readonly MenuEntry[];
 }) {
-  const entries: MenuEntry[] = [
-    {
-      label: ASK_THREADS_COPY.rename,
-      icon: "edit",
-      onSelect: onRename,
-    },
-    "separator",
-    {
-      label: ASK_THREADS_COPY.delete,
-      icon: "delete",
-      onSelect: onDelete,
-      danger: true,
-    },
-  ];
   return (
     <Row
       title={row.title}
@@ -304,21 +217,16 @@ function ThreadRow({
       current={current}
       trailing={
         <>
-          {row.made.map((kind) => {
-            const icon = MADE_ICONS[kind];
-            return (
-              <span key={kind} className="fr:flex fr:text-text-muted">
-                <Symbol name={icon} size="small" />
-                <span className="fr:sr-only">
-                  {ASK_THREADS_COPY.made[kind]}
-                </span>
-              </span>
-            );
-          })}
-          {row.conversationId ? (
+          {row.made.map((kind) => (
+            <span key={kind} className="fr:flex fr:text-text-muted">
+              <Symbol name={ASK_MADE_SYMBOLS[kind]} size="small" />
+              <span className="fr:sr-only">{ASK_THREADS_COPY.made[kind]}</span>
+            </span>
+          ))}
+          {menu.length > 0 ? (
             <MoreMenu
               label={ASK_THREADS_COPY.more(row.title)}
-              entries={entries}
+              entries={menu}
               size="small"
             />
           ) : null}
