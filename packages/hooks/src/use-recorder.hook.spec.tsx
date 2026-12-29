@@ -8,7 +8,7 @@ import {
   recordCall,
   setRecorder,
 } from "@repo/observability/identified-posthog";
-import { useErrorCardRecord } from "./error-card-record";
+import { onErrorCard, useErrorCardRecord } from "./error-card-record";
 import { chatPickLinks } from "./pick-upload-links";
 import { recordUpload, recordUploadFailure } from "./upload-record";
 import { FrappClientProvider, type FrappClient } from "./use-frapp-client";
@@ -138,6 +138,8 @@ it("records an error card once per failure, with why and which request, never it
     message: "Bob locked this.",
     requestId: "req_0c000000-0000-4000-8000-000000000099",
   };
+  const heard = vi.fn();
+  const stop = onErrorCard(heard);
   const { rerender } = renderHook(
     ({ error }: { error: unknown }) => {
       useRecorder(false);
@@ -148,6 +150,9 @@ it("records an error card once per failure, with why and which request, never it
   // The same refusal, read again.
   rerender({ error: { ...refused } });
   rerender({ error: new TypeError("Network request failed") });
+  // Whoever listens hears it as often, until they stop.
+  expect(heard).toHaveBeenCalledTimes(2);
+  stop();
   const { rows } = await sent();
   expect(rows).toMatchObject([
     {
@@ -161,6 +166,8 @@ it("records an error card once per failure, with why and which request, never it
     { outcome: "failed", code: "TypeError", facts: { status: "none" } },
   ]);
   expect(JSON.stringify(rows)).not.toContain("Bob");
+  rerender({ error: new Error("One more") });
+  expect(heard).toHaveBeenCalledTimes(2);
 });
 
 it("says how an upload ended, and that one was going as the app was left", async () => {

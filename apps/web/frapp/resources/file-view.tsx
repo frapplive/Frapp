@@ -293,20 +293,28 @@ const LETTER_WIDTH = 612 * PDF_PX_PER_POINT;
 
 /** A page-shaped placeholder while the file loads: the shape the first page takes. */
 export function FileSkeleton({
+  type,
   fillsWindow = false,
 }: {
+  /** What is coming, by its extension: slides are wide. */
+  type?: string;
   /** Over the whole window, where a page stops at its own size (`PdfFile`). */
   fillsWindow?: boolean;
 }) {
   return (
-    <div className="fr:flex fr:flex-1 fr:justify-center fr:overflow-hidden fr:px-8 fr:pt-4">
+    <div className="fr:flex fr:flex-1 fr:items-start fr:justify-center fr:overflow-hidden fr:px-8 fr:pt-4">
       {/* The file isn't there yet (#7604). */}
       <HoldContent />
       <div
         role="status"
         aria-label={RESOURCES_WORDS.loadingFile}
         style={fillsWindow ? { maxWidth: LETTER_WIDTH } : undefined}
-        className="fr:aspect-17/22 fr:w-full fr:rounded-tile fr:bg-raised"
+        className={cn(
+          "fr:w-full fr:rounded-tile fr:bg-raised",
+          type === "pptx" || type === "ppt"
+            ? "fr:aspect-16/9"
+            : "fr:aspect-17/22",
+        )}
       />
     </div>
   );
@@ -342,6 +350,8 @@ export function PdfFile({
   onRetry,
   freshUrl,
   from,
+  type,
+  since,
   fillsWindow,
 }: {
   url: string;
@@ -353,6 +363,10 @@ export function PdfFile({
   freshUrl: () => Promise<string | null>;
   /** Where it was opened, for the record of how that went (`file-opened`). */
   from: FileFrom;
+  /** What the member opened, by its extension, when this is an Office file's copy. */
+  type?: string;
+  /** When it was asked for, where its copy had to be waited for (`useLinkRecord`). */
+  since?: () => number | undefined;
   /** It is in a `Viewer`, over the whole window: a message's PDF. */
   fillsWindow?: boolean;
 }) {
@@ -362,10 +376,10 @@ export function PdfFile({
   useEffect(() => {
     if (stale) onStale?.();
   }, [stale, onStale]);
-  const latest = useRef({ freshUrl, from });
+  const latest = useRef({ freshUrl, from, type, since });
   useEffect(() => {
-    latest.current = { freshUrl, from };
-  }, [freshUrl, from]);
+    latest.current = { freshUrl, from, type, since };
+  }, [freshUrl, from, type, since]);
   const opening = useRef<{ record: OpeningRecord; showing: boolean } | null>(
     null,
   );
@@ -374,7 +388,8 @@ export function PdfFile({
     const record = recordOpening({
       way: "viewer",
       from: latest.current.from,
-      type: "pdf",
+      type: latest.current.type ?? "pdf",
+      since: latest.current.since?.(),
     });
     const mine = { record, showing: false };
     opening.current = mine;
@@ -473,7 +488,7 @@ export function PdfFile({
     );
   }
   if (state.status === "loading") {
-    return <FileSkeleton fillsWindow={fillsWindow} />;
+    return <FileSkeleton type={type} fillsWindow={fillsWindow} />;
   }
   return (
     <PdfPages
@@ -491,6 +506,8 @@ export function PdfFile({
 type Layout = {
   scrolled: number;
   height: number;
+  /** All the pages, one under another, with the room around them. */
+  column: number;
   pages: { top: number; height: number }[];
   sizes: readonly PdfPageSize[];
   /** What the pages are drawn at, and how wide at most: Fit follows the pane. */
@@ -525,6 +542,7 @@ function useKeptPlace(
     const now = {
       scrolled: node.scrollTop,
       height: node.clientHeight,
+      column: node.scrollHeight,
       pages,
       sizes,
       scale,
@@ -635,7 +653,7 @@ function PdfPages({
     const now = look();
     if (!now) return;
     const tops = now.pages.map(({ top }) => top);
-    setPage(pageInView(tops, now.scrolled, now.height));
+    setPage(pageInView(tops, now.scrolled, now.height, now.column));
     if (now.scrolled > 0) setBegun(true);
   };
 

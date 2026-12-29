@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
@@ -6,8 +6,6 @@ import {
   PHONE_DOWNLOAD_LABEL,
   RESOURCE_MENU_LABELS,
   resourcePlaceOf,
-  selectDownloadUrl,
-  useDocument,
   useResourceFile,
   useResourcesData,
   type ResourceDocumentRow,
@@ -17,6 +15,7 @@ import {
   driveLink,
   isDriveCopy,
 } from "@repo/hooks/document-library";
+import { useFileLink } from "@repo/hooks/file-link";
 import { useHeldLink } from "@repo/hooks/held-link";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
@@ -45,11 +44,11 @@ import { useResourceMenu } from "./resource-menu";
  *
  * A PDF is drawn by pdf.js in our own page in the WebView (`pdf-file.tsx`)
  * and a photo natively (`image-file.tsx`), each from its bytes; neither
- * loads the file as a page (`chapter-docs.md` § Two links). A file that
- * can't be previewed (a Sheet, a Word file, or a PDF on a build without the
- * WebView) says so, and on a Drive copy the bar's main button is Open in
- * Google Drive, with Save or share beside it. A meeting's minutes are no file: they open their
- * meeting.
+ * loads the file as a page (`chapter-docs.md` § Two links). A Word, Excel or
+ * PowerPoint file is drawn as its PDF copy is. A file that can't be previewed
+ * (a PDF on a build without the WebView is one) says so, and on a Drive copy
+ * the bar's main button is Open in Google Drive, with Save or share beside it.
+ * A meeting's minutes are no file: they open their meeting.
  */
 export function ResourceFileScreen({
   id,
@@ -78,6 +77,8 @@ export function ResourceFileScreen({
 
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
   const backTo = place?.label ?? RESOURCES_WORDS.resources;
+
+  const file = doc && index && !minutes ? doc : null;
 
   const back = useWayBack({ backTo, onBack });
   const [reading, setReading] = useState<Reading>(null);
@@ -116,7 +117,6 @@ export function ResourceFileScreen({
     );
   }
 
-  const file = doc && index && !minutes ? doc : null;
   return (
     <FileFrame
       back={back}
@@ -156,7 +156,9 @@ type Reading = { page: number; pages: number } | null;
 
 /**
  * What the bar offers for an open file: Save or share, except that a Drive
- * copy the phone can't draw is opened in Google Drive first.
+ * copy the phone can't draw is opened in Google Drive first. So is a Word,
+ * Excel or PowerPoint file, which is edited there, and whose bar mustn't
+ * change under the thumb once it turns out whether it can be drawn.
  */
 function fileActions(
   doc: ResourceDocumentRow,
@@ -168,7 +170,10 @@ function fileActions(
     symbol: "share" as const,
     onPress: () => menu.shareFile(doc),
   };
-  if (!drive || viewerDraws(doc, { drawsPdf: canDrawPdf() })) {
+  const drawn =
+    previewKind(doc) !== "office" &&
+    viewerDraws(doc, { drawsPdf: canDrawPdf() });
+  if (!drive || drawn) {
     return { main: share };
   }
   return {
@@ -180,10 +185,7 @@ function fileActions(
   };
 }
 
-/**
- * The file itself: drawn, or the card for a kind the phone doesn't draw.
- * Only a file that previews asks for its links.
- */
+/** The file itself: drawn, or the card for one the phone doesn't draw. */
 function FilePreview({
   doc,
   from,
@@ -193,41 +195,34 @@ function FilePreview({
   from: FileFrom;
   onPage: (at: Reading) => void;
 }) {
-  const kind = previewKind(doc);
   // The tap's rule, so a file that grew past the cap while open (a new
-  // version) or a link straight here never draws what a tap wouldn't.
-  const draws = viewerDraws(doc, { drawsPdf: canDrawPdf() });
-  const query = useDocument(doc.id, { enabled: draws });
-  const fresh = selectDownloadUrl(query.data);
-  const { url, attempt, retry } = useHeldLink(query, fresh);
-  const failed = query.isError && !fresh;
-  const { refetch } = query;
-  const freshUrl = useCallback(
-    async () => selectDownloadUrl((await refetch()).data) ?? null,
-    [refetch],
+  // version) or a link straight here never draws what a tap wouldn't. Only a
+  // file that is drawn asks for its link.
+  const link = useFileLink(doc, {
+    draws: viewerDraws(doc, { drawsPdf: canDrawPdf() }),
+  });
+  const { url, attempt, retry } = useHeldLink(link, link.url);
+  const type = documentExtension(doc);
+  const asked = useLinkRecord(
+    url ? "here" : link.stands === "here" && link.url ? "coming" : link.stands,
+    { from, type },
   );
 
-  const type = documentExtension(doc);
-  useLinkRecord(url || !draws ? "here" : failed ? "failed" : "coming", {
-    from,
-    type,
-  });
-
-  if (!draws) return <NoPreview doc={doc} />;
-  if (failed && !url) {
+  if (link.as === "none") return <NoPreview doc={doc} />;
+  if (link.failed && !url) {
     return (
       <View style={styles.failed}>
         <ErrorCard
           title={RESOURCES_WORDS.cantShowFile}
-          error={query.error}
-          retrying={query.isFetching}
+          error={link.error}
+          retrying={link.isFetching}
           onRetry={retry}
         />
       </View>
     );
   }
   if (!url) return <FileSkeleton />;
-  if (kind === "image") {
+  if (link.as === "image") {
     return (
       <ImageFile
         key={attempt}
@@ -245,8 +240,10 @@ function FilePreview({
       key={attempt}
       docId={doc.id}
       from={from}
+      type={link.copied ? type : undefined}
+      since={link.copied ? asked : undefined}
       url={url}
-      freshUrl={freshUrl}
+      freshUrl={link.freshUrl}
       onPage={onPage}
       onRetry={retry}
     />

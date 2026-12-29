@@ -40,9 +40,9 @@ import {
   roleOrderWrites,
   rolesInList,
   EVERYONE_KEPT_PERMISSIONS,
+  FRAPP_AI_PERMISSIONS,
 } from '@repo/validation';
 import {
-  AI_PERMISSIONS,
   SystemPermissions,
   SystemRoleKeys,
   WILDCARD,
@@ -1407,7 +1407,8 @@ export class RbacService {
     // before the AI permissions existed.
     const offered = Object.entries(SystemPermissions).filter(
       ([, value]) =>
-        servesTenant(value) && (isAiEnabled() || !AI_PERMISSIONS.has(value)),
+        servesTenant(value) &&
+        (isAiEnabled() || !FRAPP_AI_PERMISSIONS.has(value)),
     );
     return offered.map(([key, value]) => {
       const definition = permissionDefinition(value);

@@ -68,9 +68,12 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Large documents show their first page sooner on the web and desktop too.",
       "Meeting minutes and transcripts say how many members owe dues.",
       "Frapp Intelligence checks more places before it answers.",
+      "In Settings, your exec board can connect Claude and ask it about your chapter.",
+      "Word, Excel and PowerPoint files open in Resources.",
     ],
     phone: [
       "On Android, the app no longer closes when the Terms come up or when you agree to them.",
+      "On iPhone, you can rate Frapp.",
     ],
   },
   {

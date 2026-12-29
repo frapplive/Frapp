@@ -1,20 +1,17 @@
-import {
-  chapterFixture,
-  memberFixture,
-  userFixture,
-} from '#test/helpers/entity-fixtures';
+import { Logger } from '@nestjs/common';
+import { chapterFixture, memberFixture } from '#test/helpers/entity-fixtures';
 import type { AiConnection } from '#domain/entities/ai-connection.entity';
 import { AiConnectionService } from './ai-connection.service';
 
 const CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
-const EMAIL = 'one@example.com';
-const asker = { userId: 'user-1', email: EMAIL, token: 'member-token' };
-const connection = {
+const CHATGPT = 'https://chatgpt.com/connector_platform_oauth_redirect';
+const asker = { userId: 'user-1', token: 'member-token' };
+const connection: AiConnection = {
   id: 'connection-1',
   chapter_id: 'chapter-1',
   user_id: 'user-1',
   client_id: 'client-1',
-  app: 'claude' as const,
+  app: 'claude',
   created_at: '2026-12-29T00:00:00.000Z',
   last_used_at: null,
 };
@@ -23,6 +20,7 @@ function setUp() {
   const connections = {
     findById: jest.fn(async () => connection),
     findByClient: jest.fn(async (): Promise<AiConnection | null> => null),
+    findByMember: jest.fn(async (): Promise<AiConnection[]> => [connection]),
     clientIdsOf: jest.fn(async () => ['client-1']),
     connect: jest.fn(async () => connection),
     putBack: jest.fn(async () => undefined),
@@ -41,14 +39,35 @@ function setUp() {
   };
   const chapters = {
     findById: jest.fn(async () => chapterFixture({ id: 'chapter-1' })),
+    findByIds: jest.fn(async (ids: string[]) =>
+      ids.map((id) =>
+        chapterFixture({
+          id,
+          kind: id === 'council-1' ? 'council' : 'chapter',
+        }),
+      ),
+    ),
   };
   const members = {
     findByUserAndChapter: jest.fn(async (): Promise<unknown> =>
       memberFixture({ user_id: 'user-1' }),
     ),
+    findByUser: jest.fn(async () =>
+      ['chapter-1', 'chapter-2', 'council-1'].map((chapter_id) =>
+        memberFixture({ user_id: 'user-1', chapter_id }),
+      ),
+    ),
   };
-  const users = {
-    findById: jest.fn(async () => userFixture({ email: EMAIL })),
+  // On in the first chapter and the council, off in the second.
+  const rbac = {
+    memberHasAnyPermission: jest.fn(
+      async (chapterId: string, _user: string, _any: string[]) =>
+        chapterId !== 'chapter-2',
+    ),
+  };
+  const legal = {
+    status: jest.fn(async () => ({ required: false })),
+    requireOrAccept: jest.fn(async () => undefined),
   };
   const analytics = { track: jest.fn(async () => undefined) };
   const service = new AiConnectionService(
@@ -56,22 +75,23 @@ function setUp() {
     signIns as never,
     chapters as never,
     members as never,
-    users as never,
+    rbac as never,
+    legal as never,
     analytics as never,
   );
-  return { service, connections, signIns, chapters, members, users, analytics };
+  return {
+    service,
+    connections,
+    signIns,
+    chapters,
+    members,
+    rbac,
+    legal,
+    analytics,
+  };
 }
 
 describe('AiConnectionService', () => {
-  const before = process.env.AI_CONNECTION_EMAILS;
-  beforeEach(() => {
-    process.env.AI_CONNECTION_EMAILS = EMAIL;
-  });
-  afterAll(() => {
-    if (before === undefined) delete process.env.AI_CONNECTION_EMAILS;
-    else process.env.AI_CONNECTION_EMAILS = before;
-  });
-
   describe('open', () => {
     it('asks a member who may connect it', async () => {
       const { service, analytics } = setUp();
@@ -79,6 +99,8 @@ describe('AiConnectionService', () => {
         status: 'ask',
         app: 'claude',
         redirect_url: null,
+        chapter_ids: ['chapter-1'],
+        terms_due: false,
       });
       expect(analytics.track).toHaveBeenCalledWith(
         'ai-app-connect-opened',
@@ -89,15 +111,38 @@ describe('AiConnectionService', () => {
       );
     });
 
-    it.each([null, 'two@example.com'])(
-      'says no to an account that is not on the list (%s)',
-      async (email) => {
-        const { service } = setUp();
-        expect((await service.open('r', { ...asker, email })).status).toBe(
-          'not_allowed',
-        );
-      },
-    );
+    it('asks for ai:connect, and says no when no chapter gives it', async () => {
+      const { service, rbac } = setUp();
+      rbac.memberHasAnyPermission.mockResolvedValue(false);
+      expect(await service.open('r', asker)).toMatchObject({
+        status: 'not_allowed',
+        chapter_ids: [],
+      });
+      expect(rbac.memberHasAnyPermission).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        ['ai:connect'],
+      );
+    });
+
+    it('says no to an app Frapp knows and does not offer', async () => {
+      const { service, signIns } = setUp();
+      signIns.open.mockResolvedValue({
+        clientId: 'c',
+        callback: CHATGPT,
+        scopes: ['email'],
+      });
+      expect(await service.open('r', asker)).toMatchObject({
+        status: 'not_allowed',
+        app: 'chatgpt',
+      });
+    });
+
+    it('says when connecting agrees to the Terms', async () => {
+      const { service, legal } = setUp();
+      legal.status.mockResolvedValue({ required: true });
+      expect((await service.open('r', asker)).terms_due).toBe(true);
+    });
 
     it.each([
       ['returns somewhere else', 'https://evil.example/cb', ['email']],
@@ -118,6 +163,8 @@ describe('AiConnectionService', () => {
         status: 'answered',
         app: 'claude',
         redirect_url: `${CLAUDE}?code=1`,
+        chapter_ids: [],
+        terms_due: false,
       });
       signIns.open.mockResolvedValueOnce(null);
       await expect(service.open('r', asker)).rejects.toThrow('expired');
@@ -130,20 +177,22 @@ describe('AiConnectionService', () => {
       signIns.open.mockResolvedValue({
         redirectUrl: 'https://evil.example/cb?code=1',
       });
-      expect(await service.open('r', asker)).toEqual({
+      expect(await service.open('r', asker)).toMatchObject({
         status: 'unknown_app',
         app: null,
         redirect_url: null,
       });
-      await expect(service.approve('r', 'chapter-1', asker)).rejects.toThrow(
-        "Frapp doesn't connect to this app",
-      );
+      await expect(
+        service.approve('r', 'chapter-1', false, asker),
+      ).rejects.toThrow("Frapp doesn't connect to this app");
     });
 
-    it('takes back every approval of an account no longer on the list', async () => {
-      const { service, signIns } = setUp();
-      await service.open('r', { ...asker, email: 'two@example.com' });
-      expect(signIns.revoke.mock.calls).toEqual([['client-1', 'member-token']]);
+    // Turned back on, it works again without connecting again (#9371).
+    it('keeps the approval of one whose chapter has turned it off', async () => {
+      const { service, signIns, rbac } = setUp();
+      rbac.memberHasAnyPermission.mockResolvedValue(false);
+      await service.open('r', asker);
+      expect(signIns.revoke).not.toHaveBeenCalled();
     });
 
     it('first takes back an approval whose connection has ended', async () => {
@@ -160,7 +209,7 @@ describe('AiConnectionService', () => {
   describe('approve', () => {
     it('writes the connection, then says yes', async () => {
       const { service, connections, signIns } = setUp();
-      expect(await service.approve('r', 'chapter-1', asker)).toBe(
+      expect(await service.approve('r', 'chapter-1', false, asker)).toBe(
         `${CLAUDE}?code=1`,
       );
       expect(connections.connect).toHaveBeenCalledWith({
@@ -180,7 +229,7 @@ describe('AiConnectionService', () => {
         if (failure) signIns.answer.mockRejectedValue(failure);
         else signIns.answer.mockResolvedValue(null);
         await expect(
-          service.approve('r', 'chapter-1', asker),
+          service.approve('r', 'chapter-1', false, asker),
         ).rejects.toThrow();
         expect(connections.remove).toHaveBeenCalledWith(connection);
       }
@@ -191,7 +240,9 @@ describe('AiConnectionService', () => {
       const had = { ...connection, id: 'connection-0' };
       connections.findByClient.mockResolvedValue(had);
       signIns.answer.mockResolvedValue(null);
-      await expect(service.approve('r', 'chapter-1', asker)).rejects.toThrow();
+      await expect(
+        service.approve('r', 'chapter-1', false, asker),
+      ).rejects.toThrow();
       expect(connections.putBack).toHaveBeenCalledWith(had, connection);
       expect(connections.remove).not.toHaveBeenCalled();
     });
@@ -199,23 +250,48 @@ describe('AiConnectionService', () => {
     it('refuses anyone who may not, before asking Auth', async () => {
       const { service, signIns } = setUp();
       await expect(
-        service.approve('r', 'chapter-1', { ...asker, email: 'x@example.com' }),
+        service.approve('r', 'chapter-2', false, asker),
       ).rejects.toThrow("You can't connect an AI app here.");
       expect(signIns.open).not.toHaveBeenCalled();
+    });
+
+    it('refuses an app Frapp does not offer', async () => {
+      const { service, signIns, connections } = setUp();
+      signIns.open.mockResolvedValue({
+        clientId: 'c',
+        callback: CHATGPT,
+        scopes: ['email'],
+      });
+      await expect(
+        service.approve('r', 'chapter-1', false, asker),
+      ).rejects.toThrow("You can't connect an AI app here.");
+      expect(connections.connect).not.toHaveBeenCalled();
+    });
+
+    it('takes the Terms first, and connects nothing without them', async () => {
+      const agreed = setUp();
+      await agreed.service.approve('r', 'chapter-1', true, asker);
+      expect(agreed.legal.requireOrAccept).toHaveBeenCalledWith('user-1', true);
+      const due = setUp();
+      due.legal.requireOrAccept.mockRejectedValue(new Error('Terms first'));
+      await expect(
+        due.service.approve('r', 'chapter-1', false, asker),
+      ).rejects.toThrow('Terms first');
+      expect(due.connections.connect).not.toHaveBeenCalled();
     });
 
     it("refuses a chapter they aren't in, and a council", async () => {
       const notIn = setUp();
       notIn.members.findByUserAndChapter.mockResolvedValue(null);
       await expect(
-        notIn.service.approve('r', 'chapter-1', asker),
+        notIn.service.approve('r', 'chapter-1', false, asker),
       ).rejects.toThrow('Chapter not found');
       const council = setUp();
       council.chapters.findById.mockResolvedValue(
         chapterFixture({ kind: 'council' }),
       );
       await expect(
-        council.service.approve('r', 'chapter-1', asker),
+        council.service.approve('r', 'chapter-1', false, asker),
       ).rejects.toThrow('Chapter not found');
       expect(council.connections.connect).not.toHaveBeenCalled();
     });
@@ -223,7 +299,7 @@ describe('AiConnectionService', () => {
     it('sends a second press on without connecting again', async () => {
       const { service, signIns, connections } = setUp();
       signIns.open.mockResolvedValue({ redirectUrl: `${CLAUDE}?code=1` });
-      expect(await service.approve('r', 'chapter-1', asker)).toBe(
+      expect(await service.approve('r', 'chapter-1', false, asker)).toBe(
         `${CLAUDE}?code=1`,
       );
       expect(connections.connect).not.toHaveBeenCalled();
@@ -240,6 +316,65 @@ describe('AiConnectionService', () => {
     expect(connections.connect).not.toHaveBeenCalled();
   });
 
+  it('lists each connected app once, since its first connection', async () => {
+    const { service, connections } = setUp();
+    connections.findByMember.mockResolvedValue([
+      { ...connection, id: 'connection-2', created_at: '2026-12-30T00:00:00Z' },
+      connection,
+    ]);
+    expect(await service.connected('chapter-1', 'user-1')).toEqual([
+      { app: 'claude', connected_at: connection.created_at },
+    ]);
+  });
+
+  describe('disconnect', () => {
+    it("ends every connection of that app in that chapter, then Auth's yes", async () => {
+      const { service, connections, signIns, analytics } = setUp();
+      const again = {
+        ...connection,
+        id: 'connection-2',
+        client_id: 'client-2',
+      };
+      connections.findByMember.mockResolvedValue([
+        connection,
+        again,
+        { ...connection, id: 'connection-3', app: 'chatgpt' },
+      ]);
+      await service.disconnect('chapter-1', 'claude', asker);
+      expect(connections.findByMember).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+      );
+      expect(connections.remove.mock.calls).toEqual([[connection], [again]]);
+      expect(signIns.revoke.mock.calls).toEqual([
+        ['client-1', 'member-token'],
+        ['client-2', 'member-token'],
+      ]);
+      expect(analytics.track).toHaveBeenCalledWith(
+        'ai-app-disconnected',
+        'user-1',
+        expect.objectContaining({
+          chapterId: 'chapter-1',
+          properties: { client: 'claude' },
+        }),
+      );
+    });
+
+    it('stands when Auth is away, and does nothing twice', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+      const away = setUp();
+      away.signIns.revoke.mockRejectedValue(new Error('down'));
+      await away.service.disconnect('chapter-1', 'claude', asker);
+      expect(away.connections.remove).toHaveBeenCalled();
+      expect(warn).toHaveBeenCalled();
+      warn.mockRestore();
+      const none = setUp();
+      none.connections.findByMember.mockResolvedValue([]);
+      await none.service.disconnect('chapter-1', 'claude', asker);
+      expect(none.analytics.track).not.toHaveBeenCalled();
+    });
+  });
+
   describe('live', () => {
     it('is the connection with its chapter and member', async () => {
       const { service } = setUp();
@@ -249,16 +384,18 @@ describe('AiConnectionService', () => {
       });
     });
 
-    it('is over once it is disconnected, they leave, or they come off the list', async () => {
+    it('is over once it is disconnected or they leave', async () => {
       const gone = setUp();
       gone.connections.findById.mockResolvedValue(null as never);
       const left = setUp();
       left.members.findByUserAndChapter.mockResolvedValue(null);
-      const off = setUp();
-      off.users.findById.mockResolvedValue(
-        userFixture({ email: 'two@example.com' }),
-      );
-      for (const { service } of [gone, left, off]) {
+      // An app Frapp doesn't offer reads nothing, whatever row it has.
+      const unoffered = setUp();
+      unoffered.connections.findById.mockResolvedValue({
+        ...connection,
+        app: 'chatgpt',
+      });
+      for (const { service } of [gone, left, unoffered]) {
         expect(await service.live('connection-1')).toBeNull();
       }
     });

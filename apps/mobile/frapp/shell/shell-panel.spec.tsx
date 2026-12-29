@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as Linking from "expo-linking";
 import { TextInput, type ViewStyle } from "react-native";
 
 type Channel = { id: string; name: string; category?: string };
@@ -671,6 +672,17 @@ describe("the bar's open panel", () => {
     await type("quiet hours");
     await press("Quiet hours");
     expect(onOpen).toHaveBeenCalledWith("/settings-page?page=notifications");
+  });
+
+  it("finds the phone's own rows, and opens the App Store's review page (#9409)", async () => {
+    await draw();
+    await type("release notes");
+    expect(screenText(tree!)).toContain("What's new");
+    await type("app store");
+    await press("Rate Frapp");
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      "https://apps.apple.com/app/id6812025642?action=write-review",
+    );
   });
 
   it("finds your own settings in a council's space, and none of a chapter's", async () => {

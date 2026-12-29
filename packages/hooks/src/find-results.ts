@@ -9,7 +9,6 @@ import { jumpableChannels, rankChannelMatches } from "./channel-jump";
 import type { FileKind } from "./document-library";
 import { FILE_KIND_WORD } from "./resources-browse";
 import {
-  SETTINGS_PHONE_LINKS,
   findSettings,
   isSettingsPageBuilt,
   settingsPageTitle,
@@ -73,7 +72,7 @@ type FindTarget =
   | { type: "setting"; settingId: string }
   /** A page of settings, by its name. */
   | { type: "settingsPage"; page: SettingsPageId }
-  /** What's new, or Terms and privacy: a row beside the phone's settings. */
+  /** One of the phone's own rows beside its settings (`SETTINGS_PHONE_LINKS`). */
   | { type: "settingsLink"; link: SettingsLink };
 
 export type FindResult = {
@@ -99,20 +98,16 @@ export function settingFound(match: SettingMatch): FindSetting {
 
 /**
  * What a settings search finds (`findSettings`) as one list, for the phone's
- * one search: the pages, then What's new and Terms and privacy, then the
+ * one search: the pages, then the phone's own rows (`links`), then the
  * settings. Weak finds stay, last, since nothing beside this search lists
  * them: "account" finds Delete account too.
  */
 export function settingsToFind(
   query: string,
   ctx: SettingsPagesContext,
+  phoneLinks: readonly SettingsLink[],
 ): FindSetting[] {
-  const { pages, matches, links } = findSettings(
-    query,
-    ctx,
-    SETTINGS_PHONE_LINKS,
-    0,
-  );
+  const { pages, matches, links } = findSettings(query, ctx, phoneLinks, 0);
   return [
     ...pages.map((page) => ({
       id: `settings-page-${page.id}`,

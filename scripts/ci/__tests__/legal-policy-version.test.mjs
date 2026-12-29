@@ -147,6 +147,10 @@
 //   is the owner's material change to both pages, picked on his decision card
 //   ("Yes, and everyone agrees again"). Terms moves to December 2026, Privacy
 //   already names it, and the constant takes 2026-12.2 once both are live.
+//   Naming the AI apps members connect themselves, in both pages (2026-12-29,
+//   #9371), is the owner's material change too, picked on his decision card
+//   the same day ("Yes, and everyone agrees again"). It joined the change
+//   above before either was live, so one 2026-12.2 asks for both.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -175,7 +179,7 @@ const ACCEPTED_PAGES = ["terms", "privacy"];
  * `LEGAL_POLICY_VERSION` as last decided. It moves only for a material change
  * to Terms or Privacy, once the page that changed is live.
  */
-export const PINNED_POLICY_VERSION = "2026-12";
+export const PINNED_POLICY_VERSION = "2026-12.2";
 
 /**
  * The version a merged page is waiting for, or null when none is. Set it in the
@@ -183,7 +187,7 @@ export const PINNED_POLICY_VERSION = "2026-12";
  * change moves `LEGAL_POLICY_VERSION` and `PINNED_POLICY_VERSION` to it and
  * sets this back to null, which asks every member to accept again.
  */
-export const VERSION_DUE_ONCE_LIVE = "2026-12.2";
+export const VERSION_DUE_ONCE_LIVE = null;
 
 /**
  * Each legal page's served date and text fingerprint. Update a row only
@@ -193,12 +197,12 @@ export const PINNED_PAGES = {
   terms: {
     path: "apps/landing/app/terms/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "9324d0e3c1e20650",
+    fingerprint: "803ea6f6fe159add",
   },
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "8b9f454ae9466833",
+    fingerprint: "86ed314a7fd22b69",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

@@ -50,8 +50,14 @@ export function useConnect(requestId: string | null) {
   const lights = useLights(connecting);
   useFreshOnReturn();
 
+  const status = request.data?.status;
+  // The chapters it may be connected to. Refused, the page is still at theirs.
+  const mayPick = status === "ask" ? request.data?.chapter_ids : null;
   const rows = Array.isArray(list.data)
-    ? list.data.filter(({ kind }) => kind !== "council")
+    ? list.data.filter(
+        ({ kind, chapter_id }) =>
+          kind !== "council" && (!mayPick || mayPick.includes(chapter_id)),
+      )
     : null;
   const row =
     rows?.find(({ chapter_id }) => chapter_id === pickedId) ??
@@ -59,7 +65,7 @@ export function useConnect(requestId: string | null) {
     rows?.[0] ??
     null;
   const app = request.data?.app ? AI_APPS[request.data.app] : null;
-  const status = request.data?.status;
+  const termsDue = request.data?.terms_due ?? false;
   const over =
     requestId === null ||
     connectRequestIsOver(request.error) ||
@@ -71,7 +77,7 @@ export function useConnect(requestId: string | null) {
     if (goesTo) window.location.replace(goesTo);
   }, [goesTo]);
 
-  async function say(reply: { chapterId: string } | "no") {
+  async function say(reply: Parameters<typeof answer.mutateAsync>[0]) {
     if (answering.current) return;
     answering.current = true;
     setFailure(null);
@@ -152,6 +158,7 @@ export function useConnect(requestId: string | null) {
     house,
     away: step === "answered" ? ("leaving" as const) : away,
     connecting,
+    termsDue,
     /** The words are off the page, and what they stood on is the house's. */
     wordsGone: connecting && lights >= WORDS_GONE,
     app,
@@ -163,7 +170,7 @@ export function useConnect(requestId: string | null) {
       setFailure(null);
     },
     connect: () => {
-      if (row) void say({ chapterId: row.chapter_id });
+      if (row) void say({ chapterId: row.chapter_id, agrees: termsDue });
     },
     decline: () => void say("no"),
     failure,

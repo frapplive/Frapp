@@ -25,6 +25,7 @@ import { color, size, space } from "@repo/theme/phone";
 import { BarPlaceContext } from "@repo/ui/phone/bar-host";
 import { Header } from "./header";
 import { Screen, useScrollToView } from "./screen";
+import { onStir } from "./touch-timing";
 import { flatStyle } from "@/test/flat-style";
 
 const VIEWPORT = 600;
@@ -230,6 +231,17 @@ describe("Screen keep", () => {
       content: 3000,
     });
   });
+});
+
+it("says the phone is in use as it scrolls, and not as its rows arrive", () => {
+  const heard = vi.fn();
+  const stop = onStir(heard);
+  open();
+  rows(3000);
+  expect(heard).not.toHaveBeenCalled();
+  at(900, 3000);
+  expect(heard).toHaveBeenCalledTimes(1);
+  stop();
 });
 
 describe("a row a link named", () => {

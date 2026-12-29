@@ -13,7 +13,9 @@ import {
   linkedStatusLabel,
   useCurrentChapter,
   type LinkedAppState,
+  type SettingsPageView,
 } from "@repo/hooks";
+import { CLAUDE_WORDS, useClaudeLink } from "@repo/hooks/ai-connections";
 import { settingMark } from "@repo/hooks/settings-search";
 import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { BrandMark } from "@repo/ui/web/brand-mark";
@@ -22,7 +24,7 @@ import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
-import { Row, RowValue } from "@repo/ui/web/row";
+import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
@@ -32,6 +34,7 @@ import {
   useDiscordRow,
   useGoogleCalendarRow,
 } from "./linked-apps-actions";
+import { ClaudePage } from "./claude-page";
 import { CopyWordsButton } from "@repo/ui/web/copy-button";
 
 /**
@@ -45,17 +48,25 @@ import { CopyWordsButton } from "@repo/ui/web/copy-button";
  *
  * Google's and Discord's sign-ins come back here and finish on arrival
  * (`linked-apps-actions.ts`), so the member sees the row they pressed turn
- * green. The phone's page is `apps/mobile/frapp/settings/linked-apps-screen.tsx`.
+ * green. Claude is there for whoever may connect one, and opens its own page
+ * (`claude-page.tsx`). The phone's page is `apps/mobile/frapp/settings/linked-apps-screen.tsx`.
  */
-export function LinkedAppsPage() {
+export function LinkedAppsPage({ view: opened }: { view?: SettingsPageView }) {
+  // A search for Claude (`home.view`) opens the page on it.
+  const [view, setView] = useState(opened);
   const chapter = useCurrentChapter().data as
     { name?: string | null } | undefined;
   const google = useGoogleCalendarRow();
   const calendar = useCalendarLinkRow();
   const discord = useDiscordRow();
+  const claude = useClaudeLink();
   // `isLoading`, not `isPending`: a read held off (no chapter yet) is
   // pending for good, and would hold the page in its skeleton.
-  const loading = google.status.isLoading || discord.link.isLoading;
+  const loading =
+    google.status.isLoading || discord.link.isLoading || claude.apps.isLoading;
+  if (view === "claude" && claude.allowed) {
+    return <ClaudePage onBack={() => setView(undefined)} />;
+  }
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
       {chapter?.name ? <SectionHeader title={chapter.name} /> : null}
@@ -72,6 +83,9 @@ export function LinkedAppsPage() {
           <GoogleCalendarRow google={google} />
           <CalendarAppsRow calendar={calendar} />
           <DiscordRow discord={discord} />
+          {claude.allowed ? (
+            <ClaudeRow claude={claude} onOpen={() => setView("claude")} />
+          ) : null}
         </Group>
       )}
     </div>
@@ -345,6 +359,46 @@ function CalendarAppsRow({
         }
       />
     </>
+  );
+}
+
+/** Its state, and the way to its own page. */
+function ClaudeRow({
+  claude: { apps, connected },
+  onOpen,
+}: {
+  claude: ReturnType<typeof useClaudeLink>;
+  onOpen: () => void;
+}) {
+  const lead = <BrandMark name="claude" />;
+  if (connected === undefined && apps.isError) {
+    return (
+      <FailedRow
+        lead={lead}
+        name={CLAUDE_WORDS.name}
+        line={CLAUDE_WORDS.loadFailed}
+        onRetry={() => void apps.refetch()}
+      />
+    );
+  }
+  const tone = connected ? "connected" : "off";
+  return (
+    <Row
+      size="compact"
+      setting="claude"
+      lead={lead}
+      title={CLAUDE_WORDS.name}
+      onOpen={onOpen}
+      trailing={
+        <>
+          <StatusSymbol
+            status={LINKED_STATUS_SYMBOL[tone]}
+            word={linkedStatusLabel(tone)}
+          />
+          <RowArrow />
+        </>
+      }
+    />
   );
 }
 

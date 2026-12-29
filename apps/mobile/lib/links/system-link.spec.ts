@@ -148,3 +148,13 @@ describe("what is said about a link that opened the app", () => {
     }
   });
 });
+
+describe("a link that names its chapter (#9371)", () => {
+  it("opens the same screen, switching to it on the way", () => {
+    expect(read("/suggestions?suggestion=s1&space=c2")).toEqual({
+      path: `/in-space?${new URLSearchParams({ space: "c2", to: "/suggestion?id=s1" })}`,
+      web: { page: "suggestions", opened: "asked" },
+    });
+    expect(routeExists("/in-space")).toBe(true);
+  });
+});

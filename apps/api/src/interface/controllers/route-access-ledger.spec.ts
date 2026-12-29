@@ -120,7 +120,7 @@ const USER_ROUTES: Record<string, string> = {
   'AiConnectionController.open':
     'An AI app asking the caller to connect it (#8039); Auth answers only the member it was started for.',
   'AiConnectionController.approve':
-    'Connects it to a chapter named in the body; the service checks the caller is in that chapter.',
+    'Connects it to a chapter named in the body; the service checks the caller is in it and holds ai:connect there.',
   'AiConnectionController.decline': "The caller's own no.",
   'AiConsentController.getConsent': "The caller's own AI consent.",
   'AiConsentController.answerConsent': "The caller's own AI consent.",
@@ -231,6 +231,10 @@ const MEMBERSHIP_ONLY_ROUTES: Record<string, string> = {
     "Deletes the caller's own kept Ask chats in the chapter (#7364); a member may delete what Frapp kept of theirs whatever their role now holds.",
   'AskHistoryDeleteController.remove':
     "Deletes one of the caller's own kept Ask chats (#7364); the service keys the delete by the caller, so no one else's can be reached.",
+  'ConnectedAiAppsController.list':
+    "The caller's own connected AI apps (#9371); connecting one needs ai:connect.",
+  'ConnectedAiAppsController.disconnect':
+    "Ends the caller's own, so losing ai:connect never traps one.",
   'GoogleCalendarController.status':
     "The caller's own Google Calendar connection; connecting needs members:view.",
   'GoogleCalendarController.disconnect':

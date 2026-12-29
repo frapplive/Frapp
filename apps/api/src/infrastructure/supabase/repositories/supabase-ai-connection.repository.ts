@@ -43,6 +43,19 @@ export class SupabaseAiConnectionRepository implements IAiConnectionRepository {
     return data;
   }
 
+  async findByMember(
+    chapterId: string,
+    userId: string,
+  ): Promise<AiConnection[]> {
+    const { data, error } = await this.supabase
+      .from('ai_connections')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .eq('user_id', userId);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async clientIdsOf(userId: string): Promise<string[]> {
     const { data, error } = await this.supabase
       .from('ai_connections')

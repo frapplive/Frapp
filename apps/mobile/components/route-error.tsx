@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/react-native";
 import { usePathname, type ErrorBoundaryProps } from "expo-router";
 import { createReportOnce } from "@repo/observability";
 import type { SignetTokens } from "@repo/theme/signet";
+import { noteCrash } from "@/lib/rating/rating-record";
 import { FrappThemeProvider, tint, typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -31,6 +32,7 @@ const reportRouteError = createReportOnce<{
   /** The route as a path, when the boundary knows it. */
   routePath?: string;
 }>((error, { boundary, routePath }) => {
+  void noteCrash();
   Sentry.captureException(error, {
     tags: {
       error_boundary: boundary,

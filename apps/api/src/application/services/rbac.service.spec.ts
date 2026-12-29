@@ -1,4 +1,8 @@
-import { ROLE_AREAS, ROLE_AREA_FIELDS } from '@repo/validation';
+import {
+  FRAPP_AI_PERMISSIONS,
+  ROLE_AREAS,
+  ROLE_AREA_FIELDS,
+} from '@repo/validation';
 import { ALL_OFF } from '#test/helpers/inclusions.fixture';
 import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -20,7 +24,6 @@ import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.inte
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import {
   ALUMNI_ROLE_NAME,
-  AI_PERMISSIONS,
   SystemPermissions,
   SystemRoleKeys,
 } from '#domain/constants/permissions';
@@ -1863,7 +1866,9 @@ describe('RbacService', () => {
     const result = await withNoAiProvider(() => catalogFor('chapter'));
 
     expect(result.map(({ key, permission }) => [key, permission])).toEqual(
-      CHAPTER_KEYS.filter(([, permission]) => !AI_PERMISSIONS.has(permission)),
+      CHAPTER_KEYS.filter(
+        ([, permission]) => !FRAPP_AI_PERMISSIONS.has(permission),
+      ),
     );
     expect(
       result.some((r) => r.key === 'WILDCARD' && r.permission === '*'),

@@ -101,7 +101,6 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 | `KLIPY_API_KEY` | set | set | GIF search. Unset hides the picker. Both environments share one test key and its 100 calls an hour. It also signs each GIF result, so changing it spoils results already on someone's screen |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | set | set | A member linking their own Discord account (Settings, Linked apps). It is offered only when both, `API_URL` and `APP_URL` are set. `dev` and production share one Discord application, so resetting the secret for one breaks the other until both are updated (`frapp-internal/services/discord-sign-in.mdx`) |
 | `FRAPP_TEAM_EMAILS` | empty | set by Paul | Who gets the team's view of the suggestions board, and the messages reported between chapters: the sign-in emails, separated by commas ([`suggestions.md` § Frapp's team](../../../spec/behavior/suggestions.md#frapps-team)). Empty means nobody: members use the board all the same, but nobody can open a report between chapters. An address that isn't one fails boot |
-| `AI_CONNECTION_EMAILS` | empty | set by Paul | Who may connect their own Claude or ChatGPT to Frapp: the sign-in emails, separated by commas ([`ai.md` § Connected AI apps](../../../spec/behavior/ai.md#connected-ai-apps)). Empty means nobody, and taking an address out ends that person's connections at their next question. An address that isn't one fails boot |
 
 #### Key format
 
@@ -114,7 +113,7 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 | `ANALYTICS_HMAC_SALT` | optional | set, its own | `openssl rand -hex 32`. Turns user and chapter ids into pseudonyms in PostHog, Sentry and the API's own logs and rows. Never give it a `NEXT_PUBLIC_` or `EXPO_PUBLIC_` twin: anyone holding it can undo the pseudonyms. Changing it makes everyone a new person in all of them, and rows that carry an old code can no longer be found when their account is deleted |
 | `POSTHOG_API_KEY` | empty | set | The project's write-only key. Every event carries its `environment`. Unset, or malformed, sends nothing |
 | `POSTHOG_HOST` | empty | optional | Default is PostHog US |
-| `TEAM_ACCOUNT_EMAILS` | empty | set by Paul | The sign-in emails of the team's own accounts, separated by commas: the only people whose own rows carry their code, and left out of what the API counts every night ([`observability.md` § Records](../../../spec/behavior/observability.md#records)). Empty, or an address with no account, names nobody, leaves nobody out and fails nothing; the API says at start when that leaves no one. Not `FRAPP_TEAM_EMAILS`, which gives a right on the suggestions board |
+| `TEAM_ACCOUNT_EMAILS` | empty | set by Paul | The sign-in emails of the team's own accounts, separated by commas: the only people whose own rows carry their code, left out of what the API counts every night ([`observability.md` § Records](../../../spec/behavior/observability.md#records)), and never asked to rate the app ([`patterns.md` § Rating prompt](../../../spec/ui/mobile/patterns.md#rating-prompt)). Empty, or an address with no account, names nobody, leaves nobody out and fails nothing; the API says at start when that leaves no one. Not `FRAPP_TEAM_EMAILS`, which gives a right on the suggestions board |
 
 ### Invite Email (Optional — API-only)
 
