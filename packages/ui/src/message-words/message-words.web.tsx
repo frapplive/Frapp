@@ -19,6 +19,11 @@ export { OnBackground } from "./words-on";
 const uiClass = webLook<MessageWordsLook>("message-words");
 const WORDS_CLASS = "fr:break-words fr:whitespace-pre-wrap";
 const LED_CLASS = `${WORDS_CLASS} fr:flow-root`;
+/**
+ * The name's line is taller than the words' own, so it gives that back: the
+ * words' second line then starts under it and not beside it.
+ */
+const LEAD_CLASS = "fr:float-left fr:mr-2 fr:-mb-0.5 fr:max-w-full";
 const TITLE_CLASS = "fr:m-0 fr:inline-block fr:w-full fr:align-top";
 const LINK_CLASS = `fr:break-words fr:underline-offset-2 ${FOCUS_CLASS}`;
 const MENTION_CLASS = "fr:rounded-bar";
@@ -47,7 +52,7 @@ export function MessageWords({
           lead ? LED_CLASS : WORDS_CLASS,
         )}
       >
-        {lead ? <span className="fr:float-left fr:mr-2">{lead}</span> : null}
+        {lead ? <span className={LEAD_CLASS}>{lead}</span> : null}
         {children}
       </div>
     </OnOwnBubble>
