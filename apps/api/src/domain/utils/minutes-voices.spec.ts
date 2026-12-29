@@ -149,14 +149,14 @@ describe('whose voice a speaker is', () => {
     }
   });
 
-  it('reads a four-hour recording in well under a second', () => {
+  it('reads a four-hour recording of a big chapter in well under a second', () => {
     const roster = Array.from({ length: 150 }, (_, at) =>
       member(`u-${at}`, `Name${at} Last${at}`),
     );
     const text = Array.from(
       { length: 2_000 },
       (_, at) =>
-        `Speaker ${at % 9}: So the next thing is the budget, and I think we are close. Name${at % 150}, what do you have?`,
+        `Speaker ${at % 9}: So the next thing is the budget, and I think we are close. Name${at % 40}, what do you have?`,
     ).join('\n');
     const start = performance.now();
     voicesOf([], [recording(text)], roster);

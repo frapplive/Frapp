@@ -57,34 +57,34 @@ function keyOf(label: string | null | undefined): string | null {
 }
 
 /**
- * The names a member is called by that no other member shares: their full,
- * first and last name. Never an office: "the treasurer" in a transcript is
- * as often someone else talking about the treasurer.
+ * The names each member is called by that no other member shares: their
+ * full, first and last name. Never an office: "the treasurer" in a
+ * transcript is as often someone else talking about the treasurer.
  */
-function callNames(
-  member: MinutesRosterMember,
+function ownNames(
   roster: readonly MinutesRosterMember[],
-): string[] {
-  const namesOf = (of: MinutesRosterMember) => {
-    const words = of.name.trim().split(/\s+/).filter(Boolean);
-    return [
-      ...new Set([words.join(' '), words[0], words[words.length - 1]]),
-    ].filter((name) => (name ?? '').length >= 2);
-  };
-  return namesOf(member).filter(
-    (name) =>
-      roster.filter((other) =>
-        namesOf(other).some(
-          (theirs) => theirs.toLowerCase() === name.toLowerCase(),
-        ),
-      ).length === 1,
-  );
+): { member: MinutesRosterMember; names: string[] }[] {
+  const all = roster.map((member) => {
+    const words = member.name.trim().split(/\s+/).filter(Boolean);
+    const names = new Set([words.join(' '), words[0], words[words.length - 1]]);
+    return { member, names: [...names].filter((name) => name?.length >= 2) };
+  });
+  const holders = new Map<string, Set<string>>();
+  for (const { member, names } of all) {
+    for (const name of names) {
+      const key = name.toLowerCase();
+      holders.set(key, (holders.get(key) ?? new Set()).add(member.userId));
+    }
+  }
+  return all.map(({ member, names }) => ({
+    member,
+    names: names.filter((name) => holders.get(name.toLowerCase())?.size === 1),
+  }));
 }
 
 /** How a turn can use a member's names, each pattern built once per draft. */
 interface Called {
   member: MinutesRosterMember;
-  names: readonly string[];
   /** Any of the names, as a word of its own. */
   mentioned: RegExp;
   /** "Caleb here", "this is Caleb.", "I'm Caleb", "my name is Caleb". */
@@ -107,7 +107,6 @@ function calledBy(
   const name = `${any}(?![\\p{L}\\p{N}'’-])`;
   return {
     member,
-    names,
     mentioned: new RegExp(`(?<![\\p{L}\\p{N}])${any}(?![\\p{L}\\p{N}])`, 'u'),
     // "Caleb here" opens its sentence, so "Is Caleb here?" is not it, and
     // "This is Priya, our new treasurer" presents somebody else.
@@ -147,6 +146,10 @@ function callsOn(text: string, called: Called): boolean {
     );
 }
 
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
 function sentencesOf(text: string): string[] {
   return (text.match(/[^.?!]+(?:[.?!]+|$)/g) ?? [])
     .map((sentence) => sentence.trim())
@@ -174,10 +177,19 @@ export function voicesOf(
   roster: readonly MinutesRosterMember[],
 ): MinutesVoices {
   const voices = new Map<string, string>();
-  const called = roster.flatMap((member) => {
-    const names = callNames(member, roster);
-    return names.length > 0 ? [calledBy(member, names)] : [];
-  });
+  const known = ownNames(roster).filter(({ names }) => names.length > 0);
+  // By the first word of each name, so a turn is read only for the members
+  // it could be naming, and only they have their patterns built: a long
+  // meeting has thousands of turns, and the patterns are slow to build.
+  const byWord = new Map<string, Set<() => Called>>();
+  for (const { member, names } of known) {
+    let built: Called | undefined;
+    const called = () => (built ??= calledBy(member, names));
+    for (const name of names) {
+      const [word] = wordsOf(name);
+      if (word) byWord.set(word, (byWord.get(word) ?? new Set()).add(called));
+    }
+  }
   for (const source of sources) {
     if (source.kind !== 'recording') continue;
     const turns = transcriptTurns(source.text);
@@ -190,12 +202,11 @@ export function voicesOf(
     turns.forEach((turn, index) => {
       const label = keyOf(turn.speaker);
       const next = keyOf(turns[index + 1]?.speaker);
-      const heard = turn.text.toLowerCase();
-      for (const names of called) {
-        // Most turns name nobody, and a long meeting has a thousand of them.
-        if (!names.names.some((name) => heard.includes(name.toLowerCase()))) {
-          continue;
-        }
+      const heard = new Set(
+        wordsOf(turn.text).flatMap((word) => [...(byWord.get(word) ?? [])]),
+      );
+      for (const called of heard) {
+        const names = called();
         const { userId } = names.member;
         if (label && introduces(turn.text, names)) {
           add(label, userId, INTRODUCED);
@@ -220,7 +231,7 @@ export function voicesOf(
     for (const label of labels) {
       if (!isNumberedSpeaker(label)) {
         // Named by the transcript itself.
-        const named = called.filter(({ names }) =>
+        const named = known.filter(({ names }) =>
           names.some((name) => name.toLowerCase() === label),
         );
         if (named.length === 1) {
