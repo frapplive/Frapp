@@ -124,6 +124,34 @@ describe("useSuggestedTaskCard", () => {
     ).toBeNull();
   });
 
+  it("holds the page still while a press is on its way", async () => {
+    state.items = ["s1", "s2", "s3"].map((id) =>
+      suggestion(id, { assignee_id: JAKE }),
+    );
+    let land = () => {};
+    state.dismiss.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (land = () => resolve())),
+    );
+    const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+    act(() => result.current!.next!());
+    expect(result.current).toMatchObject({ at: 1, busy: false });
+    let pressed: Promise<unknown> | undefined;
+    act(() => {
+      pressed = result.current!.alreadyDone();
+    });
+    expect(result.current).toMatchObject({
+      busy: true,
+      previous: null,
+      next: null,
+    });
+    await act(async () => {
+      land();
+      await pressed;
+    });
+    expect(result.current!.next).not.toBeNull();
+    expect(result.current!.previous).not.toBeNull();
+  });
+
   it("says why only when the member did: Already done, or a plain Dismiss", async () => {
     state.items = [suggestion("s1", { assignee_id: JAKE })];
     const { result } = renderHook(() => useSuggestedTaskCard(MEETING));

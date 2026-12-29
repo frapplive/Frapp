@@ -1,4 +1,8 @@
-import { isNumberedSpeaker, transcriptTurns } from '@repo/validation';
+import {
+  escapeRegExp,
+  isNumberedSpeaker,
+  transcriptTurns,
+} from '@repo/validation';
 import {
   lineAt,
   placesOf,
@@ -77,29 +81,55 @@ function callNames(
   );
 }
 
-function anyOf(names: readonly string[]): string {
-  return `(?:${names
-    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|')})`;
+/** How a turn can use a member's names, each pattern built once per draft. */
+interface Called {
+  member: MinutesRosterMember;
+  names: readonly string[];
+  /** Any of the names, as a word of its own. */
+  mentioned: RegExp;
+  /** "Caleb here", "this is Caleb.", "I'm Caleb", "my name is Caleb". */
+  introduces: RegExp;
+  /**
+   * "Yeah, Luis. The TV in the basement is dead. ...": a name on its own
+   * that opens a turn which then goes on. It weighs no more than answering
+   * to a name, since a chair opens a turn the same way ("Dante. Formal.").
+   */
+  signsOn: RegExp;
+  opens: RegExp;
+  closes: RegExp;
 }
 
-/** "Caleb here", "this is Caleb.", "I'm Caleb", "my name is Caleb". */
-function introduces(text: string, names: readonly string[]): boolean {
-  const name = `${anyOf(names)}(?![\\p{L}\\p{N}'’-])`;
-  return new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${name}\\s+here(?![\\p{L}\\p{N}])|(?:[Tt]his is|[Ii]t['’]s me|I['’]m|I am|[Mm]y name(?:['’]s| is)),?\\s+${name}(?=\\s*(?:[.,!?]|$)))`,
-    'u',
-  ).test(text);
+function calledBy(
+  member: MinutesRosterMember,
+  names: readonly string[],
+): Called {
+  const any = `(?:${names.map(escapeRegExp).join('|')})`;
+  const name = `${any}(?![\\p{L}\\p{N}'’-])`;
+  return {
+    member,
+    names,
+    mentioned: new RegExp(`(?<![\\p{L}\\p{N}])${any}(?![\\p{L}\\p{N}])`, 'u'),
+    // "Caleb here" opens its sentence, so "Is Caleb here?" is not it, and
+    // "This is Priya, our new treasurer" presents somebody else.
+    introduces: new RegExp(
+      `^${OPENERS}(?:[Ii]t['’]s\\s+)?${name}\\s+here(?![\\p{L}\\p{N}])|(?<![\\p{L}\\p{N}])(?:[Tt]his is|[Ii]t['’]s me|I['’]m|I am|[Mm]y name(?:['’]s| is)),?\\s+${name}(?=\\s*(?:[.!]|$|,(?!\\s*(?:our|the|my|your|his|her|their|a|an|who|he|she|they)\\b)))`,
+      'u',
+    ),
+    signsOn: new RegExp(`^${OPENERS}${any}\\.\\s`, 'iu'),
+    opens: new RegExp(`^${OPENERS}${any}\\s*(?:[,.?!]|$)`, 'iu'),
+    closes: new RegExp(`,\\s*${any}\\s*[.?!]*$`, 'iu'),
+  };
 }
 
-/**
- * "Yeah, Luis. The TV in the basement is dead. ...": a name on its own that
- * opens a turn which then goes on. It weighs no more than answering to a
- * name, since a chair opens a turn the same way ("Dante. Formal.").
- */
-function signsOn(text: string, names: readonly string[]): boolean {
-  const opens = new RegExp(`^${OPENERS}${anyOf(names)}\\.\\s`, 'iu');
-  return opens.test(text) && !callsOn(text, names);
+/** Whether a turn's speaker says this is their name, never by asking. */
+function introduces(text: string, called: Called): boolean {
+  return sentencesOf(text).some(
+    (sentence) => !sentence.endsWith('?') && called.introduces.test(sentence),
+  );
+}
+
+function signsOn(text: string, called: Called): boolean {
+  return called.signsOn.test(text) && !callsOn(text, called);
 }
 
 /**
@@ -107,23 +137,20 @@ function signsOn(text: string, names: readonly string[]): boolean {
  * Caleb?", "When can he come back, Caleb?". Only its last two sentences, and
  * never a thank you, which is said to the person who just spoke.
  */
-function callsOn(text: string, names: readonly string[]): boolean {
-  const name = anyOf(names);
-  const opens = new RegExp(`^${OPENERS}${name}\\s*(?:[,.?!]|$)`, 'iu');
-  const closes = new RegExp(`,\\s*${name}\\s*[.?!]*$`, 'iu');
-  return lastSentences(text).some(
-    (sentence) =>
-      !/^\W*thank/i.test(sentence) &&
-      (opens.test(sentence) || closes.test(sentence)),
-  );
+function callsOn(text: string, called: Called): boolean {
+  return sentencesOf(text)
+    .slice(-2)
+    .some(
+      (sentence) =>
+        !/^\W*thank/i.test(sentence) &&
+        (called.opens.test(sentence) || called.closes.test(sentence)),
+    );
 }
 
-function lastSentences(text: string): string[] {
-  const sentences = text.match(/[^.?!]+(?:[.?!]+|$)/g) ?? [];
-  return sentences
+function sentencesOf(text: string): string[] {
+  return (text.match(/[^.?!]+(?:[.?!]+|$)/g) ?? [])
     .map((sentence) => sentence.trim())
-    .filter((sentence) => /[\p{L}\p{N}]/u.test(sentence))
-    .slice(-2);
+    .filter((sentence) => /[\p{L}\p{N}]/u.test(sentence));
 }
 
 /** Every speaker of these recordings whose member is settled. */
@@ -147,9 +174,10 @@ export function voicesOf(
   roster: readonly MinutesRosterMember[],
 ): MinutesVoices {
   const voices = new Map<string, string>();
-  const called = roster
-    .map((member) => ({ member, names: callNames(member, roster) }))
-    .filter(({ names }) => names.length > 0);
+  const called = roster.flatMap((member) => {
+    const names = callNames(member, roster);
+    return names.length > 0 ? [calledBy(member, names)] : [];
+  });
   for (const source of sources) {
     if (source.kind !== 'recording') continue;
     const turns = transcriptTurns(source.text);
@@ -162,22 +190,22 @@ export function voicesOf(
     turns.forEach((turn, index) => {
       const label = keyOf(turn.speaker);
       const next = keyOf(turns[index + 1]?.speaker);
-      for (const { member, names } of called) {
+      const heard = turn.text.toLowerCase();
+      for (const names of called) {
+        // Most turns name nobody, and a long meeting has a thousand of them.
+        if (!names.names.some((name) => heard.includes(name.toLowerCase()))) {
+          continue;
+        }
+        const { userId } = names.member;
         if (label && introduces(turn.text, names)) {
-          add(label, member.userId, INTRODUCED);
+          add(label, userId, INTRODUCED);
         } else if (label && signsOn(turn.text, names)) {
-          add(label, member.userId, SIGNED_ON);
-        } else if (
-          label &&
-          new RegExp(
-            `(?<![\\p{L}\\p{N}])${anyOf(names)}(?![\\p{L}\\p{N}])`,
-            'u',
-          ).test(turn.text)
-        ) {
-          add(label, member.userId, SPOKE_OF);
+          add(label, userId, SIGNED_ON);
+        } else if (label && names.mentioned.test(turn.text)) {
+          add(label, userId, SPOKE_OF);
         }
         if (next && next !== label && callsOn(turn.text, names)) {
-          add(next, member.userId, ANSWERED);
+          add(next, userId, ANSWERED);
         }
       }
     });
@@ -255,11 +283,12 @@ export function saidBy(
 
 /**
  * Whether the words take something on for the person saying them: "I'll get
- * the lock", "I can do that", "yeah, I got it", "on it". Two people named
- * together ("Marcus and I will") name no one owner.
+ * the lock", "I can do that", "yeah, I got it", "on it". "I can't" and "I
+ * should not" turn it down, and two people named together ("Marcus and I
+ * will") name no one owner.
  */
 const TAKES_IT_ON =
-  /\b(?:I['’]ll|I will|I can|I could|I['’]d be|I['’]m (?:going to|gonna|on it|happy to)|I got (?:it|that|this|you)|I['’]ve got (?:it|that|this|you)|I have to|I need to|I should|I was going to|let me|leave it (?:to|with) me|put me down|on it)\b/i;
+  /\b(?:I['’]ll|I will|I can|I could|I['’]d be|I['’]m (?:going to|gonna|on it|happy to)|I got (?:it|that|this|you)|I['’]ve got (?:it|that|this|you)|I have to|I need to|I should|I was going to|let me|leave it (?:to|with) me|put me down)\b(?!['’]t|\s+(?:not|never)\b)|(?:^|[.,!?:]\s*|\b(?:yeah|yep|yes|okay|already)\s+)on it\b(?=\s*(?:[.,!?]|$))/i;
 const WITH_ANOTHER =
   /(?<!\p{L})(?:\p{Lu}\p{L}+ and I(?!['’\p{L}])|[Mm]e and|and me(?!\p{L}))/u;
 

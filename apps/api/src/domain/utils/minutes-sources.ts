@@ -116,9 +116,12 @@ export function locate(
   return holders[chosen ?? 0];
 }
 
-/** "50 points", "5 pts", "give Jake points", "points for the cleanup". */
+/**
+ * "50 points", "5 pts", "give Jake points", "points for the cleanup".
+ * "Get the talking points to the council" awards none.
+ */
 export const AWARDS_POINTS =
-  /\b\d+\s*(?:points?|pts?)\b|\b(?:give|gives|gave|award|awards|awarded|dock|docked|deduct|earn|earns|earned|gets?|got)\b[^.\n]*\bpoints?\b/i;
+  /\b\d+\s*(?:points?|pts?)\b|\b(?:give|gives|gave|award|awards|awarded|dock|docked|deduct|earn|earns|earned|gets?|got)\b[^.\n]*(?<!\b(?:talking|bullet) )\bpoints?\b/i;
 
 /**
  * A due date is kept only when the quoted line says when: a number, a

@@ -1,4 +1,4 @@
-import { boundedEditDistance } from '@repo/validation';
+import { boundedEditDistance, escapeRegExp } from '@repo/validation';
 import type { MinutesRosterMember } from './minutes-sources';
 
 /**
@@ -301,7 +301,7 @@ function mentionsMember(
     return mentions(quote, handle);
   }
   const last = words[words.length - 1].toLowerCase();
-  const escaped = handle.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = escapeRegExp(handle.text);
   const pattern = new RegExp(
     `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])(?:\\s+(\\p{Lu}[\\p{L}'’-]*))?`,
     'giu',
@@ -318,7 +318,7 @@ function mentionsMember(
 
 /** Whether `quote` holds `handle` as a word of its own. */
 function mentions(quote: string, handle: Handle): boolean {
-  const escaped = handle.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = escapeRegExp(handle.text);
   const pattern = new RegExp(
     `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`,
     handle.exactCase ? 'u' : 'iu',

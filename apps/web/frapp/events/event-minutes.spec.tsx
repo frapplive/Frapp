@@ -1675,6 +1675,25 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     );
   });
 
+  it("greys the ⋯ rows that decide it while a press is on its way", async () => {
+    state.card = card({ busy: true, canAgenda: true });
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bring two folding tables" }),
+    );
+    for (const name of [
+      "Change before creating",
+      "Add to next meeting's agenda",
+      "Already done",
+      "Dismiss",
+    ]) {
+      expect(
+        screen.getByRole("menuitem", { name }).getAttribute("aria-disabled"),
+      ).toBe("true");
+    }
+  });
+
   it("keeps Everyone invited when Change before creating opens the form (#7533)", async () => {
     state.card = card({
       who: { kind: "invited" },

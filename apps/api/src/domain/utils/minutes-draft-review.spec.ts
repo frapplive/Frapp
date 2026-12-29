@@ -2,6 +2,7 @@ import type { MeetingDraftOutput } from '@repo/validation';
 import {
   applyReview,
   buildReviewPrompt,
+  withReminders,
   isProceduralDecision,
   type ReviewedMinutes,
 } from './minutes-draft-review';
@@ -34,7 +35,7 @@ const reviewedNothing: ReviewedMinutes = {
   discussion_log: '',
 };
 
-const NO_TASKS = { items: [], reminders: [] };
+const NO_TASKS = { items: [], reminders: [], finished: [] };
 
 const request: MinutesDraftRequest = {
   meetingName: 'Formal Chapter',
@@ -152,6 +153,7 @@ describe('the editor’s read over a draft', () => {
       buildReviewPrompt(request, parts, {
         items,
         reminders: ['Buy a formal ticket'],
+        finished: ['Tell the cleaners to skip this week'],
       }).messages[0].content,
     );
     expect(content).toContain(
@@ -163,11 +165,43 @@ describe('the editor’s read over a draft', () => {
     expect(content).toContain(
       'Reminders for the whole chapter:\n- Buy a formal ticket',
     );
+    expect(content).toContain(
+      'Finished during the meeting:\n- Tell the cleaners to skip this week',
+    );
     // The first pass's own list is not offered as a second one.
     expect(content).not.toContain('Collect the security deposit.');
     expect(applyReview(parts, reviewedNothing, items).action_items).toEqual(
       items,
     );
+  });
+
+  it('never tells the editor that unlisted work was finished', () => {
+    // Work the note-takers disagree on, or a template without action items,
+    // reaches the editor on no list, and is still to do.
+    const { system, messages } = buildReviewPrompt(request, parts, NO_TASKS);
+    expect(system).toContain('Whatever else an account calls open stays open');
+    expect(String(messages[0].content)).not.toContain('Finished during');
+  });
+
+  it('gives every reminder a place in the announcements, once', () => {
+    const drafted = applyReview(
+      parts,
+      { ...reviewedNothing, announcements: 'Formal tickets are due Friday.' },
+      [],
+    );
+    expect(
+      withReminders(drafted, [
+        'Buy a formal ticket',
+        'Turn in receipts within fourteen days',
+      ]).announcements,
+    ).toBe(
+      'Formal tickets are due Friday.\nTurn in receipts within fourteen days',
+    );
+    expect(withReminders(drafted, [])).toBe(drafted);
+    expect(
+      withReminders({ ...drafted, announcements: '' }, ['Buy a formal ticket'])
+        .announcements,
+    ).toBe('Buy a formal ticket');
   });
 
   it('passes every part’s tabled matters through untouched (#5522)', () => {

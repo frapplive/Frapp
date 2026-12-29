@@ -82,10 +82,12 @@ const left = (
   words: string | null = null,
 ) => ({ left_out: ids.map((id) => ({ id, why, words })) });
 
+const listed = (tasks: MinutesTasks) => tasks.items.map((item) => item.text);
+
 const everyId = TEXTS.map((_, at) => `A${at + 1}`);
 
 describe('the task list a meeting comes to', () => {
-  it('is its ten jobs, not its twenty follow-ups, each with who said they would do it', async () => {
+  it('is its ten jobs, not its twenty follow-ups, when the answer follows the rules', async () => {
     const { tasks } = await settleWith(COMPLIANT);
     expect(listOf(tasks)).toEqual([
       'Get the signed deck closure letter to Lorna Whitfield | Caleb Osei | 2026-11-20',
@@ -134,23 +136,50 @@ describe('what a misbehaving model cannot do to it', () => {
     expect(tasks.counts.task_settled_count).toBe(0);
   });
 
-  it.each(['settled', 'everyone', 'idea', 'quick'] as const)(
-    'calling the whole list %s loses no job someone took on or the meeting asked for',
+  /** The first pass's own items for each of the meeting's ten jobs. */
+  const JOBS = [
+    'Write the deck closure letter for the insurance broker',
+    'Put a lock on the deck door',
+    'Message the two members who have not answered about dues',
+    'Send the venue the final formal count',
+    'Pay the other half of the venue deposit',
+    'Book the cheapest formal bus',
+    'Find three more sober monitors for formal',
+    'Drive the recycling over on Saturday',
+    'Pick up the food drive boxes from the pantry',
+    'Create event: Food drive',
+  ];
+
+  it.each(['settled', 'everyone', 'idea'] as const)(
+    'calling the whole list %s loses none of its ten jobs',
     async (why) => {
       const { tasks } = await settleWith(left(everyId, why));
-      const kept = tasks.items.map((item) => item.text);
-      expect(kept).toEqual(
-        expect.arrayContaining([
-          'Put a lock on the deck door',
-          'Message the two members who have not answered about dues',
-          'Send the venue the final formal count',
-          'Book the cheapest formal bus',
-          'Pick up the food drive boxes from the pantry',
-          'Create event: Food drive',
-        ]),
+      expect(tasks.items.map((item) => item.text)).toEqual(
+        expect.arrayContaining(JOBS),
       );
     },
   );
+
+  it('calling the whole list quick, once officers taught it to, drops only the job for tomorrow', async () => {
+    const { tasks } = await settleWith(left(everyId, 'quick'), {
+      ...REQUEST,
+      background: {
+        meetings: [],
+        carried: [],
+        standingReports: [],
+        taskOutcomes: ['Text the DJ', 'Post the menu'].map((text) => ({
+          text,
+          outcome: 'already_done' as const,
+          reworded: false,
+          reassigned: false,
+        })),
+      },
+    });
+    expect(TEXTS.filter((text) => !listed(tasks).includes(text))).toEqual([
+      // "I'll message them both again tomorrow."
+      'Message the two members who have not answered about dues',
+    ]);
+  });
 
   it('one task made of everything keeps only what it says; the rest stands', async () => {
     const { tasks } = await settleWith({

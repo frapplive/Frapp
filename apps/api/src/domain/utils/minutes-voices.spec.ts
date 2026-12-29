@@ -114,6 +114,55 @@ describe('whose voice a speaker is', () => {
     ).toBeNull();
   });
 
+  it.each([
+    'Owen here. Is Caleb here? Caleb, house.',
+    'Owen here. This is Priya, our new treasurer. Caleb, house.',
+  ])('knows both speakers when the first asks after someone: %s', (chair) => {
+    const lines = [
+      `Speaker 1: ${chair}`,
+      "Speaker 2: Yeah, I'll get the lock tomorrow.",
+      "Speaker 1: I'll sign the letter.",
+    ];
+    const claims = [
+      { speaker: 'Speaker 1', member: 'Owen Price' },
+      { speaker: 'Speaker 2', member: 'Caleb Ruiz' },
+    ];
+    expect(whoSaid("I'll get the lock tomorrow", lines, claims)).toBe(
+      CALEB.userId,
+    );
+    expect(whoSaid("I'll sign the letter.", lines, claims)).toBe(OWEN.userId);
+  });
+
+  it('refuses a speaker who answered to two members’ names', () => {
+    const lines = [
+      'Speaker 1: Caleb, house.',
+      'Speaker 2: The deck is fine.',
+      'Speaker 1: Priya, dues.',
+      "Speaker 2: I'll get the lock tomorrow.",
+    ];
+    for (const name of ['Caleb Ruiz', 'Priya Nair']) {
+      expect(
+        whoSaid("I'll get the lock tomorrow", lines, [
+          { speaker: 'Speaker 2', member: name },
+        ]),
+      ).toBeNull();
+    }
+  });
+
+  it('reads a four-hour recording in well under a second', () => {
+    const roster = Array.from({ length: 150 }, (_, at) =>
+      member(`u-${at}`, `Name${at} Last${at}`),
+    );
+    const text = Array.from(
+      { length: 2_000 },
+      (_, at) =>
+        `Speaker ${at % 9}: So the next thing is the budget, and I think we are close. Name${at % 150}, what do you have?`,
+    ).join('\n');
+    const start = performance.now();
+    voicesOf([], [recording(text)], roster);
+    expect(performance.now() - start).toBeLessThan(1_000);
+  });
+
   it('does not take a thank you as calling on someone', () => {
     expect(
       whoSaid(
@@ -171,6 +220,8 @@ describe('takesItOn', () => {
     'Yeah, I got it.',
     'I can call them tomorrow.',
     'Let me text Howard.',
+    'Yep, on it.',
+    "I'm on it.",
   ])('takes "%s" as taking it on', (line) => {
     expect(takesItOn(line)).toBe(true);
   });
@@ -179,6 +230,9 @@ describe('takesItOn', () => {
     'Somebody should get a lock.',
     "Marcus and I will handle it, I'll drive.",
     'He said Wednesday.',
+    "I can't pick up the boxes on Thursday.",
+    'I should not be the one doing it.',
+    'There is a hole on it.',
   ])('does not take "%s" as one person taking it on', (line) => {
     expect(takesItOn(line)).toBe(false);
   });

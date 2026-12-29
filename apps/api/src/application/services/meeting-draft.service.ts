@@ -74,6 +74,7 @@ import {
   ReviewedMinutesSchema,
   applyReview,
   buildReviewPrompt,
+  withReminders,
   dropProcedure,
 } from '#domain/utils/minutes-draft-review';
 import { MeetingService } from './meeting.service';
@@ -110,6 +111,11 @@ import {
 const MINUTES_DRAFT_TASK = 'minutes.draft';
 const MINUTES_NOTES_TASK = 'minutes.notes';
 const MINUTES_TASKS_TASK = 'minutes.tasks';
+/**
+ * The longest the tasks step may hold a draft up. Past it the draft goes on
+ * with every item as first written, inside the try's own fifteen minutes.
+ */
+const TASKS_STEP_TIMEOUT_MS = 5 * 60 * 1000;
 /** The section the notes pass writes (`minutes-notes.ts`). */
 const NOTES_SECTION: MeetingSectionKey = 'discussion_log';
 
@@ -256,9 +262,10 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
   readonly runPermissions = [SystemPermissions.MEETINGS_RECORD];
   /**
    * An officer is waiting on the page: two tries. A try is the draft, the
-   * editor's read and the notes pass on the strongest model, which for a
-   * four-hour meeting writes for several minutes, so a try gets fifteen; the
-   * worker's heartbeat renews the lease (`AI_RUN_LEASE_MS`) while it runs.
+   * tasks step, the editor's read and the notes pass on the strongest model,
+   * which for a four-hour meeting write for several minutes, so a try gets
+   * fifteen; the worker's heartbeat renews the lease (`AI_RUN_LEASE_MS`)
+   * while it runs.
    */
   readonly maxAttempts = 2;
   readonly timeoutMs = 15 * 60 * 1000;
@@ -799,7 +806,16 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       }
     }
     const context = { chapterId, actingUserId: userId, runId: run.id };
-    const result = await this.drafted(request, signal, context);
+    const result = await this.drafted(request, signal, context, async () => {
+      const { sources } = request;
+      if (!sources) return true;
+      const still = await this.meetingNotes.stillContributing(
+        chapterId,
+        meeting,
+        sources,
+      );
+      return still.length === sources.length;
+    });
 
     if (result.status === 'unavailable') {
       if (result.reason === 'consent') {
@@ -1009,6 +1025,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
     request: MinutesDraftRequest,
     signal: AbortSignal | undefined,
     context: { chapterId: string; actingUserId: string; runId: string },
+    stillAllowed: () => Promise<boolean>,
   ): Promise<
     AiObjectResult<{ minutes: DraftedMinutes; taskCounts: MinutesTaskCounts }>
   > {
@@ -1055,7 +1072,13 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
 
       // Pass 2: the tasks, settled before the editor writes a TL;DR and
       // announcements that must agree with them.
-      const tasked = await this.taskAnswer(request, outputs, signal, context);
+      const tasked = await this.taskAnswer(
+        request,
+        outputs,
+        signal,
+        context,
+        stillAllowed,
+      );
       if (tasked?.status === 'ok') usages.push(tasked.usage);
       // Any other answer leaves every item as the first pass wrote it.
       const { counts: taskCounts, ...tasks } = checkMinutesTasks(
@@ -1115,10 +1138,13 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         return {
           status: 'ok',
           value: {
-            minutes: withNotes({
-              ...applyReview(outputs, reviewed.value, tasks.items),
-              follow_ups: followUps,
-            }),
+            minutes: withReminders(
+              withNotes({
+                ...applyReview(outputs, reviewed.value, tasks.items),
+                follow_ups: followUps,
+              }),
+              tasks.reminders,
+            ),
             taskCounts,
           },
           usage: usageOf(usages),
@@ -1131,12 +1157,15 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       return {
         status: 'ok',
         value: {
-          minutes: withNotes({
-            ...merged,
-            decisions: dropProcedure(merged.decisions),
-            action_items: tasks.items,
-            follow_ups: followUps,
-          }),
+          minutes: withReminders(
+            withNotes({
+              ...merged,
+              decisions: dropProcedure(merged.decisions),
+              action_items: tasks.items,
+              follow_ups: followUps,
+            }),
+            tasks.reminders,
+          ),
           taskCounts,
         },
         usage: usageOf(usages),
@@ -1158,6 +1187,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
     outputs: readonly MeetingDraftOutput[],
     signal: AbortSignal | undefined,
     context: { chapterId: string; actingUserId: string; runId: string },
+    stillAllowed: () => Promise<boolean>,
   ): Promise<AiObjectResult<MinutesTasksOutput> | null> {
     if (
       !request.sections.includes('action_items') ||
@@ -1165,13 +1195,17 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
     ) {
       return null;
     }
+    // This call sends every source again, minutes after the first: a
+    // note-taker who has said No or left since then is not sent twice.
+    if (!(await stillAllowed().catch(() => false))) return null;
+    const limit = AbortSignal.timeout(TASKS_STEP_TIMEOUT_MS);
     return this.gateway
       .generateObject(
         MINUTES_TASKS_TASK,
         {
           ...buildMinutesTasksPrompt(request, outputs),
           schema: MinutesTasksOutputSchema,
-          signal,
+          signal: signal ? AbortSignal.any([signal, limit]) : limit,
         },
         context,
       )

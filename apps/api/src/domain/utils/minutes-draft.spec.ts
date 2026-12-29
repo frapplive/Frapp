@@ -939,14 +939,18 @@ describe('verifyMinutesDraft', () => {
     expect(review.left_out).toBe(0);
   });
 
-  it('keeps an action item that only uses the word point', () => {
-    const notes = 'Caleb Osei to be point of contact for the venue';
+  it.each([
+    [
+      'Be the point of contact for the venue.',
+      'Caleb Osei to be point of contact for the venue',
+    ],
+    [
+      'Get the talking points to the council.',
+      'Caleb Osei gets the talking points to the council',
+    ],
+  ])('keeps an action item that only uses the word: %s', (text, notes) => {
     const { content } = verifyMinutesDraft(
-      output({
-        action_items: [
-          item('Be the point of contact for the venue.', 'Caleb Osei', notes),
-        ],
-      }),
+      output({ action_items: [item(text, 'Caleb Osei', notes)] }),
       request({ notes }),
     );
     expect(content.action_items).toHaveLength(1);

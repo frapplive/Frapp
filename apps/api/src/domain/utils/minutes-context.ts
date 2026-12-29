@@ -555,7 +555,7 @@ export function withFollowUpLines(
 const ECHO_WORDS = 6;
 
 /** Words too common to tell whether a topic was discussed. */
-const COMMON = new Set([
+export const COMMON = new Set([
   'about',
   'after',
   'again',
@@ -601,7 +601,7 @@ export function outcomeCopyChecker(
     [...shingles(words(text))].some((run) => claims.has(run) && !said.has(run));
 }
 
-function words(text: string): string[] {
+export function words(text: string): string[] {
   return text
     .normalize('NFKC')
     .toLowerCase()
@@ -618,8 +618,8 @@ function shingles(list: readonly string[]): Set<string> {
   return out;
 }
 
-/** The telling words of a topic or a task: four letters or more, and not common. */
-export function tellingWords(topic: string): string[] {
+/** A topic's telling words: four letters or more, and not common. */
+function tellingWords(topic: string): string[] {
   return [
     ...new Set(words(topic).filter((w) => w.length >= 4 && !COMMON.has(w))),
   ];

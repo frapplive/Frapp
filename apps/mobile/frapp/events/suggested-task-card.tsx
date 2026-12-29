@@ -413,6 +413,7 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
                 {
                   label: AI_SUGGESTION_COPY.change,
                   icon: "edit" as const,
+                  disabled: card.busy,
                   onSelect: onChange,
                 },
               ]
@@ -422,6 +423,7 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
                 {
                   label: AI_SUGGESTION_COPY.toAgenda,
                   icon: "addToAgenda" as const,
+                  disabled: card.busy,
                   onSelect: () =>
                     void card.toAgenda().then((outcome) => {
                       if (!outcome.ok) {
@@ -447,11 +449,13 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
           {
             label: AI_SUGGESTION_COPY.alreadyDone,
             icon: "done",
+            disabled: card.busy,
             onSelect: () => void card.alreadyDone().then((o) => say(o)),
           },
           {
             label: AI_SUGGESTION_COPY.dismiss,
             icon: "close",
+            disabled: card.busy,
             onSelect: () => void card.dismiss().then((o) => say(o)),
           },
           ...(mayReport

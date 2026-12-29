@@ -649,8 +649,11 @@ export function useSuggestedTaskCard(
     match,
     canAgenda:
       eventsOn && item.source.type === "meeting" && !item.task.last_year_on,
-    previous: at > 0 ? () => setIndex(at - 1) : null,
-    next: at < items.length - 1 ? () => setIndex(at + 1) : null,
+    // Held while a press is on its way: the list closes up under the card
+    // once it lands, so a page turned meanwhile would skip a suggestion.
+    previous: at > 0 && busyId === null ? () => setIndex(at - 1) : null,
+    next:
+      at < items.length - 1 && busyId === null ? () => setIndex(at + 1) : null,
     pickWho: (who) => {
       const picked: string[] | TaskWhoSet | null =
         who.kind === "invited"

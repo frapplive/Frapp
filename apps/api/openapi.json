@@ -63197,7 +63197,7 @@
         "type": "object",
         "properties": {
           "gaps": {
-            "description": "What the notes leave unsaid, for the officer to fill in.",
+            "description": "What Frapp could not check or settle in the draft, for the officer to look at.",
             "type": "array",
             "items": {
               "type": "string"

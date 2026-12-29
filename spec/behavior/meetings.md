@@ -62,6 +62,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - If one part of a long draft fails, the whole draft fails, so a missing hour never reads as a complete meeting.
 - Which follow-ups become action items is settled in its own step, which reads the whole meeting. The first pass reads a stretch at a time, so it can't see that a matter was finished later on, and it splits one job into its steps (Paul, 2026-12-28).
 - That step groups one person's steps in one matter into one item. It leaves out what the meeting itself finished, what nobody took on or was asked to do, and a reminder to the whole chapter, which becomes an announcement.
+- A job is finished only by a line said once it had come up, that says it is done or called off ("Done.", "never mind, we have two"). A promise, a vote, or a line about something else finishes nothing.
 - It never adds an item. When the sources don't bear out a reason to drop or group one, or the step fails, the item stays as first written.
 - The editor pass never writes a quote.
 - A finished draft never writes over words already in the minutes. They stay, and the drafted text goes under them, because a recording's draft lands with nobody there to choose. It never goes into minutes already posted.
@@ -133,7 +134,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - An officer makes every suggested task. Only the person doing the work is guessed, never someone the item is sent to or is about.
 - When two members share a first name, nobody is guessed and the officer picks.
 - One item makes one task, whichever path makes it. An accepted or dismissed item is never suggested again. Rewording an item makes a new one.
-- Already done dismisses a suggestion and keeps why. After two of them, a draft may leave out a quick job like those, due by the next day or with no day said (Paul, 2026-12-28).
+- Already done dismisses a suggestion and keeps why. After two of them, a draft may leave out a quick job like those, that someone said they would do by the next day (Paul, 2026-12-28).
 - A task carries the minutes' id and not the meeting's name, because meetings are renamed.
 - Everyone who can read the minutes sees who has an item's task and whether it is done (Paul, 2026-11-28). This is a deliberate exception to who can see a task. Only `tasks:manage` and a sole assignee get the task's id.
 

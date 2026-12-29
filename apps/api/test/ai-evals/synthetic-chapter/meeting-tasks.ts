@@ -3,9 +3,10 @@
  * pass pulls out of it, the input to the tasks step (`minutes.tasks`), and
  * the task list it should come to.
  *
- * The follow-ups are the shapes officers dismissed (#7877): one job written
- * as its steps, work finished before the meeting ended, reminders to the
- * whole chapter, and an idea nobody took on. Everyone speaks as "Speaker N",
+ * The follow-ups are the shapes Paul named (2026-12-28) and the ones a first
+ * pass makes of them: one job written as its steps, work finished before the
+ * meeting ended, reminders to the whole chapter, and an idea nobody took on.
+ * Which of them the dismissals of #7877 were is not known. Everyone speaks as "Speaker N",
  * as a transcript has them, so most owners can only be told by whose voice
  * said "I'll do it". All invented (see `roster.ts`).
  */

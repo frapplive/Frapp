@@ -12,6 +12,7 @@ import {
   type MinutesDraftRequest,
 } from './minutes-draft';
 import { decisionCandidates, namedCandidates } from './minutes-draft-parts';
+import { shareSaid } from './minutes-matter';
 import { AI_PERSON_WORDS_RULE } from './ai-chapter-words';
 
 /**
@@ -85,7 +86,7 @@ const REVIEW_RULES = [
   '- An election is one decision per office: who won it, and the count when a candidate gives it.',
   '- headline, on every decision: the outcome in at most ten plain words, read before text ("Officer installation on Saturday, November 28"). text then gives the full outcome with its conditions.',
   '- Keep every substantive decision the candidates hold. Never drop one because it is small; drop only procedure and duplicates.',
-  '- The action items are settled and listed on their own. Write no other, and never contradict one: when a part\u2019s account says something is still to do and no action item holds it, the meeting finished it.',
+  '- The action items are settled and listed on their own. Write no other, and never contradict one. Neither call what is listed as finished during the meeting still to do, whatever an earlier part\u2019s account says of it. Whatever else an account calls open stays open: say nothing was done that no list or account says was.',
   '- from: only ids from the candidate list. Every decision you write needs at least one.',
   '- Use only what the candidates, the action items and the part accounts say. Add no name, number, date or outcome of your own.',
   '- summary: the opening paragraph, two to four sentences on what the meeting was about and what it settled. Never mention parts, passes, drafts, transcripts or notes; write about the meeting.',
@@ -102,6 +103,8 @@ export interface SettledTasks {
   items: readonly DraftedActionItem[];
   /** Reminders to the whole chapter, not one person's to do. */
   reminders: readonly string[];
+  /** Follow-ups the meeting finished before it ended. */
+  finished: readonly string[];
 }
 
 /**
@@ -162,6 +165,13 @@ export function buildReviewPrompt(
       ? [
           'Reminders for the whole chapter:',
           ...tasks.reminders.map((reminder) => `- ${clean(reminder)}`),
+          '',
+        ]
+      : []),
+    ...(tasks.finished.length > 0
+      ? [
+          'Finished during the meeting:',
+          ...tasks.finished.map((text) => `- ${clean(text)}`),
           '',
         ]
       : []),
@@ -267,4 +277,35 @@ export function dropProcedure<T extends { text: string }>(
 
 function clean(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
+}
+
+/** How much of a reminder some line has to say for it to be said already. */
+const REMINDER_SAID = 0.6;
+
+/**
+ * The announcements with every reminder the tasks step took off the action
+ * items, one a line: the ones no part of the draft says yet are added. So a
+ * reminder has a place whether the editor wrote it in, left it out or never
+ * answered.
+ */
+export function withReminders(
+  draft: DraftedMinutes,
+  reminders: readonly string[],
+): DraftedMinutes {
+  const said = [
+    ...TEXT_SECTIONS.map((key) => draft[key]),
+    ...draft.decisions.map((decision) => decision.text),
+    ...draft.action_items.map((item) => item.text),
+  ].flatMap((text) => text.split('\n'));
+  const missing = reminders.filter(
+    (reminder) =>
+      !said.some((line) => (shareSaid(line, reminder) ?? 0) >= REMINDER_SAID),
+  );
+  if (missing.length === 0) return draft;
+  return {
+    ...draft,
+    announcements: [draft.announcements.trim(), ...missing]
+      .filter(Boolean)
+      .join('\n'),
+  };
 }

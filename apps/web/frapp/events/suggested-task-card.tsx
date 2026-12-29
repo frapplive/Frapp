@@ -444,6 +444,7 @@ function CardMenu({
           {
             label: COPY.change,
             icon: "edit",
+            disabled: card.busy,
             onSelect: () =>
               onOpen({
                 kind: "task",
@@ -465,6 +466,7 @@ function CardMenu({
           {
             label: COPY.toAgenda,
             icon: "addToAgenda",
+            disabled: card.busy,
             onSelect: async () => {
               const outcome = await card.toAgenda();
               if (!outcome.ok) return say(outcome);
@@ -485,11 +487,13 @@ function CardMenu({
     {
       label: COPY.alreadyDone,
       icon: "done",
+      disabled: card.busy,
       onSelect: async () => say(await card.alreadyDone()),
     },
     {
       label: COPY.dismiss,
       icon: "close",
+      disabled: card.busy,
       onSelect: async () => say(await card.dismiss()),
     },
     ...(can("ai:use", permissions) && !reported.has(id)

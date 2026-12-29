@@ -1111,6 +1111,33 @@ describe('MeetingDraftService', () => {
         expect(texts).toEqual(['Email the six members who have not paid.']);
       });
 
+      it('puts a reminder to everyone in the announcements even when the editor’s read fails', async () => {
+        const said = 'everybody buy a ticket by friday';
+        const drafted: MeetingDraftOutput = {
+          ...FOLLOW_UPS,
+          action_items: [
+            { text: 'Buy a ticket', owner: null, due_date: null, quote: said },
+          ],
+        };
+        const harness = setup({
+          reply: (request) =>
+            String(request.messages[0].content).includes(REVIEW_MARK)
+              ? { fail: 'timeout' }
+              : { text: JSON.stringify(drafted), object: drafted },
+          tasks: tasksAnswer({
+            left_out: [{ id: 'A1', why: 'everyone', words: null }],
+          }),
+        });
+        await harness.ask(said);
+        await harness.work();
+        const saved = harness.meetings.update.mock.calls[0][3].content as {
+          action_items?: unknown[];
+          announcements?: string;
+        };
+        expect(saved.action_items).toEqual([]);
+        expect(saved.announcements).toContain('Buy a ticket');
+      });
+
       it('makes no call when the meeting named no follow-up', async () => {
         const none = { ...FOLLOW_UPS, action_items: [] };
         const { seenTasks } = await run(undefined, {
@@ -1878,6 +1905,23 @@ describe('MeetingDraftService', () => {
       notes.droppedOut.add(SAM);
       await work();
       expect(seen[0].messages[0].content).not.toContain('Sam Abernathy');
+    });
+
+    it('never sends the notes of someone who dropped out while the draft was being written', async () => {
+      const reply = { ...CONFLICTED, action_items: DRAFTED.action_items };
+      const { ask, work, seenTasks, notes } = withSam(reply);
+      await ask();
+      const asked = notes.stillContributing.bind(notes);
+      let checks = 0;
+      jest.spyOn(notes, 'stillContributing').mockImplementation((...args) => {
+        checks += 1;
+        // Allowed as the draft starts, gone by the tasks step.
+        if (checks > 1) notes.droppedOut.add(SAM);
+        return asked(...args);
+      });
+      await work();
+      expect(checks).toBe(2);
+      expect(seenTasks).toHaveLength(0);
     });
 
     it('Use the draft shows the officer’s own notes, not every source', async () => {
