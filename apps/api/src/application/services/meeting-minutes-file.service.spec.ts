@@ -426,4 +426,10 @@ describe('MeetingMinutesFileService', () => {
     await deleted();
     expect(deletedPaths().sort()).toEqual([OTHER_PATH, PATH].sort());
   });
+
+  it('says so when it couldn’t delete them, so the sweep comes back', async () => {
+    const { deleted, storage } = setup({ stored: row() });
+    storage.listFolders.mockRejectedValue(new Error('storage down'));
+    await expect(deleted()).rejects.toThrow('storage down');
+  });
 });

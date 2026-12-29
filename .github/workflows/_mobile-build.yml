@@ -202,7 +202,7 @@ jobs:
       # passes `needs.validate.outputs.sha`; `deploy-production-mobile.test.mjs`
       # pins both ends, and that no step here moves the tree.
       - name: Check out the shipped commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
           # Nothing here talks to the remote after checkout, and this job
@@ -228,7 +228,7 @@ jobs:
       # version and `package-manager-cache: false` must match node-setup's
       # step (`node-setup-action.test.mjs`).
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -388,7 +388,7 @@ jobs:
       # commit from before the script has none (frapp-internal/releases/deploy-job-trust.mdx, #6628). The build step moves it out of the workspace
       # before `eas build --local` copies the project.
       - name: Check out the trusted build-number reader
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .trusted-ci
           sparse-checkout: scripts/ci
@@ -627,7 +627,7 @@ jobs:
       # passes `needs.validate.outputs.sha`; `deploy-production-mobile.test.mjs`
       # pins both ends, and that no step here moves the tree.
       - name: Check out the shipped commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
           # Nothing here talks to the remote after checkout, and this job
@@ -652,7 +652,7 @@ jobs:
       # version and `package-manager-cache: false` must match node-setup's
       # step (`node-setup-action.test.mjs`).
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -848,7 +848,7 @@ jobs:
       # commit from before the script has none (frapp-internal/releases/deploy-job-trust.mdx, #6628). The build step moves it out of the workspace
       # before `eas build --local` copies the project.
       - name: Check out the trusted build-number reader
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .trusted-ci
           sparse-checkout: scripts/ci
@@ -1019,7 +1019,7 @@ jobs:
       # script judges the build jobs' outputs, so it can't come from the tree
       # that was built.
       - name: Checkout (trusted ref)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1037,7 +1037,7 @@ jobs:
       - name: Mint the base-sync App token
         id: app-token
         if: ${{ needs.ios.outputs.upload == 'success' || needs.android.outputs.upload == 'success' }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.PR_BASE_SYNC_APP_CLIENT_ID }}
           private-key: ${{ secrets.PR_BASE_SYNC_APP_PRIVATE_KEY }}
@@ -1089,7 +1089,7 @@ jobs:
       # The dispatched `main`, as in `record`: the script holds EXPO_TOKEN, so
       # it must not come from the tree that was built.
       - name: Checkout (trusted ref)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1139,7 +1139,7 @@ jobs:
     steps:
       - name: Mint the base-sync App token
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.PR_BASE_SYNC_APP_CLIENT_ID }}
           private-key: ${{ secrets.PR_BASE_SYNC_APP_PRIVATE_KEY }}

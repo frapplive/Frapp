@@ -134,7 +134,7 @@ describe("shareDocumentFile", () => {
 
     expect(fs.downloadAsync).toHaveBeenCalledWith(
       PDF.forcedDownloadUrl,
-      "file:///cache/documents/doc-1/bylaws_2026.pdf",
+      expect.stringContaining("file:///cache/documents/doc-1/"),
       IN_FRONT,
     );
     expect(Share.share).toHaveBeenCalledWith(
@@ -218,6 +218,8 @@ describe("shareDocumentFile", () => {
 });
 
 describe("shareNamedFile (a meeting's uploaded minutes, #6313)", () => {
+  const shared = () => vi.mocked(Share.share).mock.lastCall?.[0];
+
   it("downloads the link and shares the file under its own name and type", async () => {
     await expect(
       shareNamedFile(
@@ -232,9 +234,12 @@ describe("shareNamedFile (a meeting's uploaded minutes, #6313)", () => {
     ).resolves.toBe(true);
     expect(fs.downloadAsync).toHaveBeenCalledWith(
       "https://example.test/signed/minutes?download=x",
-      "file:///cache/documents/minutes-m1/Chapter_minutes_Nov_24.pdf",
+      expect.stringContaining("file:///cache/documents/minutes-m1/"),
       IN_FRONT,
     );
+    expect(shared()).toEqual({
+      url: "file:///cache/documents/minutes-m1/Chapter_minutes_Nov_24.pdf",
+    });
   });
 
   it("names the file by its declared type when the name's extension disagrees", async () => {
@@ -247,11 +252,9 @@ describe("shareNamedFile (a meeting's uploaded minutes, #6313)", () => {
       },
       () => true,
     );
-    expect(fs.downloadAsync).toHaveBeenCalledWith(
-      "https://example.test/signed/minutes",
-      "file:///cache/documents/minutes-m1/minutes.pdf",
-      IN_FRONT,
-    );
+    expect(shared()).toEqual({
+      url: "file:///cache/documents/minutes-m1/minutes.pdf",
+    });
   });
 
   it("opens nothing for a type the library doesn't take", async () => {

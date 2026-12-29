@@ -115,14 +115,10 @@ export const NOTIFICATION_CATEGORIES = [
   },
   {
     key: "billing",
-    // `BillingService` sends URGENT "subscription status changed" alerts to
-    // the chapter president on this same key. Those used to be silenced along
-    // with everything else when a president switched billing off; since #1041
-    // URGENT bypasses the preference gate, so this switch now governs only the
-    // routine invoice and dues traffic it advertises. No second server-side
-    // category is needed.
-    // While dues is beta-off nothing this switch governs is sent, so
-    // `shownNotificationCategories` leaves the row out.
+    // The plan's reminders and the free months push go out on this key at
+    // NORMAL (`BillingReminderService`), so a stored `false` silences them.
+    // Known gap (#9017): `shownNotificationCategories` still leaves the row
+    // out along with dues, so nobody can see or change that choice.
     defaultEnabled: true,
   },
   {
@@ -194,9 +190,8 @@ const CATEGORY_KEYS: ReadonlySet<string> = new Set(
 
 /**
  * The categories a surface draws a switch for. `billing` is left out while
- * dues is beta-off (`spec/product/modules.md` § Beta-off modules): URGENT
- * subscription alerts bypass the preference gate, so the switch would govern
- * only invoice and dues pushes, and none are sent. The stored preference is
+ * dues is beta-off, though the plan's reminders go out under it (#9017;
+ * `spec/product/modules.md` § Beta-off modules). The stored preference is
  * kept and still saved; only the row is hidden. Read at render time, not at
  * import, so specs can empty the beta list.
  *

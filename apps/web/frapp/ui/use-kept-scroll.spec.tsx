@@ -37,9 +37,17 @@ vi.spyOn(Element.prototype, "scrollTop", "set").mockImplementation(function (
   tops.set(this, Math.min(value, endOf(this)));
 });
 
-function List({ keep, rows }: { keep?: string; rows: number }) {
+function List({
+  keep,
+  fresh,
+  rows,
+}: {
+  keep?: string;
+  fresh?: boolean;
+  rows: number;
+}) {
   return (
-    <PaneBody keep={keep} data-testid="box">
+    <PaneBody keep={keep} fresh={fresh} data-testid="box">
       <ul>
         {Array.from({ length: rows }, (_, at) => (
           <li key={at} />
@@ -116,6 +124,22 @@ describe("a list that keeps its place", () => {
     expect(box().scrollTop).toBe(0);
     list.rerender(<List keep="calendar:schedule" rows={50} />);
     expect(box().scrollTop).toBe(600);
+  });
+
+  it("goes to its top for a link to what is there, open or not", async () => {
+    const first = render(<List keep="directory" rows={50} />);
+    scrollTo(800);
+    first.rerender(<List keep="directory" fresh rows={50} />);
+    expect(box().scrollTop).toBe(0);
+    // The mark comes off the address.
+    first.rerender(<List keep="directory" rows={50} />);
+    expect(box().scrollTop).toBe(0);
+    scrollTo(800);
+    first.unmount();
+    const again = render(<List keep="directory" fresh rows={0} />);
+    again.rerender(<List keep="directory" rows={50} />);
+    await settle();
+    expect(box().scrollTop).toBe(0);
   });
 
   it("opens at the top with no name", () => {

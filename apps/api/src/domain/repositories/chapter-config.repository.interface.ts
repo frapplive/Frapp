@@ -18,10 +18,9 @@ export type ChapterWorkflowUpsert = Pick<
 >;
 
 /**
- * The per-chapter settings tables behind Settings → Workflows, Dues, Service
- * and Points: `chapter_workflows` and the three singleton rows keyed by
- * `chapter_id` (`chapter_dues_config`, `chapter_service_config`,
- * `chapter_points_config`).
+ * The per-chapter settings tables: `chapter_workflows` and the three singleton
+ * rows keyed by `chapter_id` (`chapter_dues_config`, which no screen edits
+ * since #7928, `chapter_service_config` and `chapter_points_config`).
  *
  * Every read throws on a query error rather than returning `null`, because
  * `null` already means "this chapter has no row yet". The callers decide what

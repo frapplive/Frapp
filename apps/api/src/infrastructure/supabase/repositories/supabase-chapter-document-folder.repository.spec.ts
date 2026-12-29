@@ -55,6 +55,45 @@ describe('SupabaseChapterDocumentFolderRepository — tenant scope', () => {
     repo = new SupabaseChapterDocumentFolderRepository(harness.client);
   });
 
+  describe('findAmong', () => {
+    it("answers one file's folder in one read, in the caller's chapter", async () => {
+      const found = await harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findAmong(CHAPTER_A, ['Bylaws', 'Bylaws'], []),
+      );
+      expect(found.map((folder) => folder.id)).toEqual([FOLDER_A]);
+      expect(harness.ops).toHaveLength(1);
+    });
+
+    it('finds a folder by its id, once it is named too', async () => {
+      const byId = await repo.findAmong(CHAPTER_A, [], [FOLDER_A]);
+      expect(byId.map((folder) => folder.id)).toEqual([FOLDER_A]);
+      const both = await repo.findAmong(CHAPTER_A, ['Bylaws'], [FOLDER_A]);
+      expect(new Set(both.map((folder) => folder.id))).toEqual(
+        new Set([FOLDER_A]),
+      );
+    });
+
+    it('never answers for a folder of another chapter by its id', async () => {
+      await expect(repo.findAmong(CHAPTER_A, [], [FOLDER_B])).resolves.toEqual(
+        [],
+      );
+    });
+
+    it('reads every folder when a name comes back with none, which would read as open', async () => {
+      const found = await repo.findAmong(CHAPTER_A, ['Gone'], []);
+      expect(found.map((folder) => folder.id)).toEqual([FOLDER_A]);
+    });
+
+    it('reads every folder when the names outgrow one request', async () => {
+      const names = Array.from(
+        { length: 200 },
+        (_, at) => `Semester ${at} minutes and forms`,
+      );
+      const found = await repo.findAmong(CHAPTER_A, names, []);
+      expect(found.map((folder) => folder.id)).toEqual([FOLDER_A]);
+    });
+  });
+
   // #3642 piece 1: both move documents by folder name in one transaction, in
   // SQL (`20261116185618`, exercised in `scripts/pglite`); here, that each
   // names its chapter.

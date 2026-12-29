@@ -244,3 +244,22 @@ export interface ChapterDocumentStars {
   folder_ids: string[];
   document_ids: string[];
 }
+
+/** A folder's files that have no rule of their own (`followsFolder`). */
+export interface DocumentFolderCount {
+  /** The folder's name, as `ChapterDocument.folder` holds it. */
+  folder: string;
+  files: number;
+  /** When one of them last changed. */
+  changed_at: string;
+}
+
+/**
+ * What Resources opens with (#7680): a count for each folder in place of its
+ * files, and as rows every file with a rule of its own and every one the page
+ * names (pinned, starred, in no folder, the last few under each folder of the first level).
+ */
+export interface DocumentsSummary {
+  files: ChapterDocument[];
+  counts: DocumentFolderCount[];
+}

@@ -25,6 +25,7 @@ import {
 } from "@repo/validation";
 import { COUNCIL_CHECK_IN_FLOW_PATH } from "../start/paths";
 import type { SymbolName } from "@repo/ui/phone/symbol";
+import type { FileFrom } from "@repo/hooks/file-opened";
 
 /**
  * The phone shell's one table of where things open (#6447), as web's
@@ -127,6 +128,8 @@ export const SHELL_PATHS = {
   channelSearch: "/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
   channelPinned: "/channel-pinned",
+  /** A message's PDF, pushed over its conversation: `chatFilePath`. */
+  chatFile: "/chat-file",
   /** A channel's Links, pushed over its details (#7871): `channelLinksPath`. */
   channelLinks: "/channel-links",
   /** A form a chat card opened, to answer or its Responses (#7590): `formPath`. */
@@ -487,11 +490,12 @@ export function albumPath(albumId: string, { add = false } = {}): string {
 export const DIRECTORY_LIST_PARAM = "list";
 
 /**
- * The Directory, `/directory`, or opened on Invited
- * (`/directory?list=invited`), as Members and invites' "Invited, not
- * joined yet" opens it, the way web's opens `/members?tab=invited`.
+ * The Directory, `/directory`, or opened on one of its lists: Invited
+ * (`/directory?list=invited`), as Members and invites' "Invited, not joined
+ * yet" opens it, and the members, as a council's ask to join does. Web's
+ * are `/members?tab=`.
  */
-export function directoryPath(list?: "invited"): string {
+export function directoryPath(list?: "invited" | "actives"): string {
   return list
     ? `${PLACE_PATHS.directory}?${DIRECTORY_LIST_PARAM}=${list}`
     : PLACE_PATHS.directory;
@@ -560,12 +564,16 @@ export function resourceAccessPath(id: string): string {
   return `${SHELL_PATHS.resourceAccess}?${RESOURCE_ACCESS_ID_PARAM}=${encodeURIComponent(id)}`;
 }
 
-/** Resources' file viewer's name for its file (3C8). */
+/**
+ * Resources' file viewer's names for its file (3C8), and where it was opened,
+ * which is no name `moveScreenFor` knows: its timings go by one name.
+ */
 export const RESOURCE_FILE_ID_PARAM = "id";
+export const RESOURCE_FILE_FROM_PARAM = "opened";
 
 /** A file opened in the phone's viewer, by its id. */
-export function resourceFilePath(id: string): string {
-  return `${SHELL_PATHS.resourceFile}?${RESOURCE_FILE_ID_PARAM}=${encodeURIComponent(id)}`;
+export function resourceFilePath(id: string, from: FileFrom): string {
+  return `${SHELL_PATHS.resourceFile}?${RESOURCE_FILE_ID_PARAM}=${encodeURIComponent(id)}&${RESOURCE_FILE_FROM_PARAM}=${from}`;
 }
 
 /** The event screen's names for its event, Ask to be excused, and tab. */
@@ -800,6 +808,18 @@ export function channelSearchPath(channelId: string): string {
 /** The path of one conversation's pinned messages (#6993). */
 export function channelPinnedPath(channelId: string): string {
   return `${SHELL_PATHS.channelPinned}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** The address's name for which of the message's files, beside `channel` and `message`. */
+export const CHAT_FILE_PARAM = "file";
+
+/** The path of one message's PDF, opened to read. */
+export function chatFilePath(file: {
+  channelId: string;
+  messageId: string;
+  fileId: string;
+}): string {
+  return `${SHELL_PATHS.chatFile}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(file.channelId)}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(file.messageId)}&${CHAT_FILE_PARAM}=${encodeURIComponent(file.fileId)}`;
 }
 
 /** The path of one channel's Links (#7871). */

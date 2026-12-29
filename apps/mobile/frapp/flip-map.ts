@@ -290,13 +290,14 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     const event = one(params, "eventId");
     return event ? eventPath(event, { tab: "people" }) : TABS.calendar.path;
   },
-  // The Directory, on Invited; one naming a member was their card, which is
-  // now their page.
+  // The Directory, on the list it names; one naming a member was their card,
+  // which is now their page.
   "/directory": (params) => {
     const member = one(params, MEMBER_PARAM);
     if (member) return memberPath(member);
+    const list = one(params, "list");
     return directoryPath(
-      one(params, "list") === "invited" ? "invited" : undefined,
+      list === "invited" || list === "actives" ? list : undefined,
     );
   },
   // Documents, bare or on its Minutes view (3C13, #7305).

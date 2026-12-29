@@ -127,6 +127,14 @@ vi.mock("expo-file-system", () => {
 
 vi.mock("expo-file-system/legacy", () => {
   const uploadAsync = vi.fn().mockResolvedValue({ status: 200, body: "" });
+  const downloadAsync = vi.fn(
+    async (...[, fileUri]: [string, string, unknown?]) => ({
+      uri: fileUri,
+      status: 200,
+      headers: {},
+      mimeType: null,
+    }),
+  );
   return {
     cacheDirectory: "file:///cache/",
     documentDirectory: "file:///document/",
@@ -151,12 +159,14 @@ vi.mock("expo-file-system/legacy", () => {
     // drops the cached copy (`lib/save-photos.ts`).
     moveAsync: vi.fn().mockResolvedValue(undefined),
     deleteAsync: vi.fn().mockResolvedValue(undefined),
-    downloadAsync: vi.fn(async (_url: string, fileUri: string) => ({
-      uri: fileUri,
-      status: 200,
-      headers: {},
-      mimeType: null,
-    })),
+    downloadAsync,
+    // The same request as a task, which a caller that may stop it asks for.
+    createDownloadResumable: vi.fn(
+      (url: string, uri: string, options: unknown) => ({
+        downloadAsync: () => downloadAsync(url, uri, options),
+        cancelAsync: vi.fn().mockResolvedValue(undefined),
+      }),
+    ),
     FileSystemUploadType: {
       BINARY_CONTENT: 0,
       MULTIPART: 1,
@@ -627,15 +637,6 @@ vi.mock("react-native-reanimated", () => {
     withDelay: vi.fn(<T>(_delay: number, value: T) => value),
     // A sequence lands on its last step, as the steps above land at once.
     withSequence: vi.fn(<T>(...steps: T[]) => steps[steps.length - 1]),
-    // There is one thread here: a call to the other one runs at once.
-    runOnJS:
-      <A extends unknown[], R>(fn: (...args: A) => R) =>
-      (...args: A) =>
-        fn(...args),
-    runOnUI:
-      <A extends unknown[], R>(fn: (...args: A) => R) =>
-      (...args: A) =>
-        fn(...args),
     cancelAnimation: vi.fn(),
     useReducedMotion: vi.fn(() => false),
     Easing: {
@@ -675,6 +676,14 @@ vi.mock("react-native-reanimated", () => {
     LinearTransition: entering({ animation: "LinearTransition" }),
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
   };
+});
+
+// There is one thread here: a call to the other one runs at once.
+vi.mock("react-native-worklets", () => {
+  const now = <A extends unknown[]>(fn: (...args: A) => void, ...args: A) => {
+    fn(...args);
+  };
+  return { scheduleOnRN: now, scheduleOnUI: now };
 });
 
 vi.mock("react-native-safe-area-context", () => ({

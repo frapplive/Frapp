@@ -81,3 +81,15 @@ export const photoSays = (
   video
     ? MESSAGE_WORDS.playVideo(name, length ?? null)
     : MESSAGE_WORDS.openPhoto(name);
+
+/**
+ * What a press on each is recorded as in PostHog, the same on both sides.
+ * Never the file's own name (`@repo/observability`'s `ui-events.ts`).
+ */
+export const MESSAGE_FILE_PRESS = {
+  photo: "Open photo",
+  video: "Open video",
+  gif: "Play GIF",
+  open: "Open file",
+  download: "Download file",
+} as const;

@@ -107,6 +107,7 @@ function scrollInside(list: ScrollView, content: View, target: number) {
  * may still be loading, so it holds the place as they arrive, until they
  * reach it, the member scrolls, or something else moves the list. Another
  * name on the same screen (Actives, then Alumni) opens at its own place.
+ * `fresh` is a screen a link opened on what is at its top: it opens there.
  *
  * `at` is where the content is now. `moved` is told each change of it, with
  * what it was; `letGo` is the start of the member's own drag.
@@ -115,6 +116,7 @@ function useKeptPlace(
   scroller: RefObject<ScrollView | null>,
   at: RefObject<ScreenScroll>,
   name: string | undefined,
+  fresh: boolean,
 ): { moved: (was: ScreenScroll) => void; letGo: () => void } {
   const { read, write } = useKeptMemory();
   const key = name === undefined ? null : `scroll:${name}`;
@@ -125,14 +127,16 @@ function useKeptPlace(
   const shown = useRef<string | null>(null);
   useLayoutEffect(() => {
     const switched = shown.current !== null && shown.current !== key;
+    const opened = shown.current === null;
     shown.current = key;
     if (key === null) return;
+    if (fresh && opened) write(key, 0);
     target.current = read<number>(key) ?? (switched ? 0 : null);
     if (target.current === null) return;
     // The size known here is still the last list's, so this isn't the end of
     // it: the new rows say their own size next.
     placed.current = scrollNear(scroller.current, at.current, target.current);
-  }, [key, read, scroller, at]);
+  }, [key, fresh, read, write, scroller, at]);
 
   return {
     moved: (was) => {
@@ -194,6 +198,8 @@ type ScreenProps = {
    * a record leaves it out.
    */
   keep?: string;
+  /** Opens at its top all the same: a link to what is there opened it. */
+  fresh?: boolean;
   /** Drawn over the content, outside its scroll view: it never moves a row. */
   overlay?: ReactNode;
   /**
@@ -230,6 +236,7 @@ export function Screen({
   scrollRef,
   onScroll,
   keep,
+  fresh = false,
   overlay,
   refreshable = false,
   children,
@@ -252,7 +259,7 @@ export function Screen({
   // Where the content is: kept whole, so a layout or a size change reports
   // as a scroll does, and a list that never scrolled still says its size.
   const at = useRef<ScreenScroll>({ y: 0, viewport: 0, content: 0 });
-  const kept = useKeptPlace(scroller, at, keep);
+  const kept = useKeptPlace(scroller, at, keep, fresh);
   const down = useSharedValue(0);
   const [away, setAway] = useState(false);
   const tell = (change: Partial<ScreenScroll>) => {

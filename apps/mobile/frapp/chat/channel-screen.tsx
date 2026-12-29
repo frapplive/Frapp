@@ -1003,7 +1003,7 @@ function Conversation({
               else if (kind === "event") {
                 router.push(asRoute(eventPath(recordId)));
               } else if (kind === "document") {
-                router.push(asRoute(resourceFilePath(recordId)));
+                router.push(asRoute(resourceFilePath(recordId, "chat")));
               } else if (kind === "minutes") {
                 router.push(asRoute(minutesArrivalRoute(recordId)));
               }

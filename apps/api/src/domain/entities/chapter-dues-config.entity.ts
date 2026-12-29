@@ -1,6 +1,7 @@
 /**
- * A chapter's dues plan (Settings → Dues), persisted to
- * `chapter_dues_config` (`20260523120000_chapter_customization.sql`).
+ * A chapter's stored dues plan, in `chapter_dues_config`
+ * (`20260523120000_chapter_customization.sql`). No screen edits it since dues
+ * was taken out (#7928).
  *
  * Keyed by `chapter_id` — the primary key is the chapter, so there is exactly
  * one row per chapter and no separate `id` column.

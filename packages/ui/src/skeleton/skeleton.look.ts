@@ -22,7 +22,7 @@ export const skeletonLook = look({
     ],
     centered: ["line"],
     face: ["small", "base", "large", "strip", "card"],
-    shape: ["thing"],
+    shape: ["thing", "file"],
     row: ["base", "compact"],
     ticket: ["next", "small", "meeting"],
     control: ["base", "small", "chip", "switch"],
@@ -79,7 +79,14 @@ export const skeletonLook = look({
           strip: { width: "faceStrip", height: "faceStrip" },
           card: { width: "faceCard", height: "faceCard" },
         },
-        shape: { thing: { borderRadius: "tile" } },
+        shape: {
+          thing: { borderRadius: "tile" },
+          file: {
+            width: "fileTile",
+            height: "fileTileTall",
+            borderRadius: "chip",
+          },
+        },
       },
     },
     /** A task's circle. */

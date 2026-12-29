@@ -84,8 +84,9 @@ export function notificationPath(
       return SHELL_PATHS.tasks;
     case "member":
       return memberPath(opens.userId);
-    case "invited":
-      return directoryPath("invited");
+    case "join-requests":
+      // Its members, not the list it was left on.
+      return directoryPath("actives");
     case "profile":
       return profilePath(opens.door);
     case "service-review":
@@ -140,7 +141,7 @@ export function screensOf(opens: NotificationDestination): readonly string[] {
       return ["tasks"];
     case "member":
       return ["member"];
-    case "invited":
+    case "join-requests":
       return ["directory/list"];
     case "profile":
       return ["profile/open"];

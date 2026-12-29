@@ -47,8 +47,11 @@ export type SkeletonFaceProps = {
 };
 
 export type SkeletonRowProps = {
-  /** `member` is a Directory row's bigger face, and `circle` a task's row. */
-  lead?: "person" | "member" | "thing" | "circle" | "none";
+  /**
+   * `member` is a Directory row's bigger face, `file` a file's own tile, and
+   * `circle` a task's row.
+   */
+  lead?: "person" | "member" | "thing" | "file" | "circle" | "none";
   /** Whether that row has a line under its title. */
   meta?: boolean;
   width?: SkeletonWidth;

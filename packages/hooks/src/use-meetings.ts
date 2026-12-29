@@ -535,18 +535,66 @@ export function useDeleteMeeting() {
       return id;
     },
     onSuccess: (id) => {
-      queryClient.removeQueries({ queryKey: meetingKey(chapterId, id) });
+      const list = {
+        queryKey: meetingsKey(chapterId),
+        predicate: isMeetingsList,
+      };
+      queryClient.setQueriesData<MeetingSummary[]>(list, (rows) =>
+        rows?.filter((row) => row.id !== id),
+      );
+      // The page may still be drawing them. Asked again, their own reads
+      // would only answer that they are gone.
+      const others = ({ queryKey }: { queryKey: readonly unknown[] }) =>
+        !queryKey.includes(id) && !queryKey.includes(`meeting:${id}`);
+      queryClient.removeQueries({
+        queryKey: meetingKey(chapterId, id),
+        type: "inactive",
+      });
+      void queryClient.invalidateQueries({
+        queryKey: meetingKey(chapterId, id),
+        refetchType: "none",
+      });
       // Its suggested tasks went with it (#4313).
       void queryClient.invalidateQueries({
         queryKey: aiSuggestionKeys.all(chapterId),
+        predicate: others,
       });
       // And its row in Documents (#5949).
       void queryClient.invalidateQueries({
         queryKey: ["documents", chapterId],
       });
-      return queryClient.invalidateQueries({
+      // Not waited for: the delete is done, and says so at once.
+      void queryClient.invalidateQueries({
         queryKey: meetingsKey(chapterId),
+        predicate: others,
       });
+    },
+  });
+}
+
+/** Undo deleting minutes, just after (`POST /v1/meetings/:id/restore`). */
+export function useRestoreMeeting() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["meetings", "restore"],
+    mutationFn: async (id: string) => {
+      const { error } = await client.POST("/v1/meetings/{id}/restore", {
+        params: { path: { id } },
+      });
+      if (error) throw error;
+      return id;
+    },
+    // Everything that went with them is back too.
+    onSuccess: () => {
+      for (const queryKey of [
+        meetingsKey(chapterId),
+        aiSuggestionKeys.all(chapterId),
+        ["documents", chapterId],
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 }

@@ -526,6 +526,33 @@ describe('AnthropicLanguageModel', () => {
 
       expect(result).toMatchObject({ truncated: true, toolCalls: [] });
     });
+
+    it('runs no call from a turn that never fit its schema', async () => {
+      const { model } = clientReturning(
+        message({
+          content: calling,
+          stop_reason: 'schema_enforcement_failed',
+        }),
+      );
+
+      await expect(model.generate(agent)).rejects.toMatchObject({
+        kind: 'invalid_output',
+      });
+    });
+  });
+
+  it('reads nothing from a reply that never fit its schema, and reports what it cost', async () => {
+    const { model } = clientReturning(
+      message({
+        stop_reason: 'schema_enforcement_failed',
+        // Whole JSON, and still not to be trusted.
+        content: [{ type: 'text', text: '{"title":"Chapter"}' }],
+      }),
+    );
+    await expect(model.generate(structured)).rejects.toMatchObject({
+      kind: 'invalid_output',
+      details: { usage: { inputTokens: 100, outputTokens: 20 } },
+    });
   });
 
   it('returns a refusal as a result, with what it cost', async () => {

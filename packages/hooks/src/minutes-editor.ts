@@ -168,6 +168,9 @@ export function useMinutesEditor(meetingId: string): MinutesEditorRead {
   const viewerId = useViewerUserId();
   const editable = read.data?.can_edit ? read.data : null;
   const editor = useMinutesEditorOver(editable, () => read.refetch());
+  // Minutes deleted since they were read are still in hand. Typing that isn't
+  // stored stays on screen.
+  if (statusOf(read.error) === 404 && !editor?.dirty) return { status: "gone" };
   if (read.data && !read.data.can_edit) {
     const meeting = read.data;
     const ownDraft =
@@ -184,9 +187,6 @@ export function useMinutesEditor(meetingId: string): MinutesEditorRead {
   }
   if (editor) return { status: "ready", ...editor };
   if (read.isError) {
-    if (statusOf(read.error) === 404) {
-      return { status: "gone" };
-    }
     return {
       status: "error",
       error: read.error,
@@ -425,7 +425,11 @@ export function useMinutesEditorOver(
       }
     },
     revert: () => {
-      if (baseRef.current) setDraft(baseRef.current);
+      if (baseRef.current) {
+        // Now, not at the next render: a page left at once sends nothing.
+        draftRef.current = baseRef.current;
+        setDraft(baseRef.current);
+      }
       setFailure(null);
     },
     loadTheirs: async () => {

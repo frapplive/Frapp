@@ -124,11 +124,10 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "council_review.no_school_email",
   // Matching a council's job (#8921) to a role deleted since the list loaded.
   "council_officer.role",
-  // Asking to join a council (#8757): one that isn't at the caller's school,
-  // an ask another officer answered first, or an invite email that didn't send.
+  // Asking to join a council (#8757): one that isn't at the caller's school, or
+  // an ask another officer answered first.
   "join_request.council_not_found",
   "join_request.gone",
-  "join_request.invite_not_sent",
   // Affiliations and PNM records (#5974): a link step the other side or a
   // race already took, a chapter whose school isn't confirmed, a council
   // with no recruitment, a season or record that isn't there (or isn't
@@ -293,6 +292,8 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // after its two minutes.
   "meeting.link_leaves_you_out",
   "meeting.link_settled",
+  // Undo pressed on deleted minutes after its two minutes.
+  "meeting.delete_settled",
   // Posting minutes started with no meeting before one is linked (Paul,
   // 2026-11-20). Current clients hold Post until then; an older phone build
   // that can open such minutes doesn't.

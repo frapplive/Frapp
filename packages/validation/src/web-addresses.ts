@@ -199,6 +199,9 @@ export const ONE_SHOT_ADDRESS_PARAMS = {
   // old link to one channel's settings (`/settings?channel=`, today's Chat
   // admin) lands on `/chat?channel=<id>&pane=details`.
   pane: "pane",
+  // The Directory on the list who asked to join a council is over, whole and
+  // at its top (`asks=actives`), however it was left (#9332).
+  asks: "asks",
 } as const;
 
 /** `pane=details` on `/chat`: the conversation opens with its details beside it. */
@@ -664,7 +667,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   },
   {
     path: "/members",
-    params: Object.values(P.members),
+    params: [...Object.values(P.members), ONE_SHOT_ADDRESS_PARAMS.asks],
     ids: [P.members.member],
     // A member's own page. Web's tab beside it is the Directory's list.
     frapp: [
@@ -672,6 +675,12 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.members.member],
         pathname: "/member",
         params: { [P.members.member]: "member" },
+        implied: [P.members.tab],
+      },
+      {
+        when: [ONE_SHOT_ADDRESS_PARAMS.asks],
+        pathname: "/directory",
+        params: { [ONE_SHOT_ADDRESS_PARAMS.asks]: "list" },
         implied: [P.members.tab],
       },
       // One of its lists (Alumni, New members, Invited): the same names on

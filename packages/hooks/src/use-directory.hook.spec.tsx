@@ -51,7 +51,13 @@ vi.mock("./standings", async (importOriginal) => ({
   useStandings: vi.fn(),
 }));
 
-type Read = { data: unknown; isError?: boolean };
+type Read = {
+  data: unknown;
+  isError?: boolean;
+  failureCount?: number;
+  errorUpdateCount?: number;
+  fetchStatus?: "fetching" | "paused" | "idle";
+};
 const read = (data: unknown, extra: Partial<Read> = {}) =>
   ({
     data,
@@ -818,10 +824,60 @@ describe("useDirectory", () => {
     });
   });
 
-  test("counts who asked to join a council with who was invited (#8757)", () => {
-    vi.mocked(useOpenJoinRequests).mockReturnValue(read([{ id: "ask-1" }]));
-    const { result } = renderHook(() => useDirectory(base));
-    expect(result.current.counts.invited).toBe(3);
+  describe("who asked to join a council (#8757)", () => {
+    const asks = [{ id: "ask-1" }, { id: "ask-2" }];
+    beforeEach(() => {
+      setUp({ permissions: ["members:view", "members:invite"] });
+      vi.mocked(useCurrentChapter).mockReturnValue(
+        read({ name: "Northfield IFC", kind: "council" }),
+      );
+      vi.mocked(useOpenJoinRequests).mockReturnValue(read(asks));
+    });
+
+    test("is over its members, not counted with who was invited", () => {
+      const { result } = renderHook(() => useDirectory(base));
+      expect(result.current.asked).toBe(2);
+      expect(result.current.counts.invited).toBe(2);
+    });
+
+    test("is over no other list, and not over a search", () => {
+      const invited = renderHook(() =>
+        useDirectory({ ...base, list: "invited" }),
+      );
+      expect(invited.result.current.list).toBe("invited");
+      expect(invited.result.current.asked).toBeNull();
+      const { result } = renderHook(() => useDirectory(base));
+      act(() => result.current.search.setQuery("cole"));
+      expect(result.current.asked).toBeNull();
+    });
+
+    test("is nothing to someone who can't answer, or in a chapter", () => {
+      setUp({ permissions: ["members:view"] });
+      vi.mocked(useCurrentChapter).mockReturnValue(
+        read({ name: "Northfield IFC", kind: "council" }),
+      );
+      expect(
+        renderHook(() => useDirectory(base)).result.current.asked,
+      ).toBeNull();
+      setUp({ permissions: ["members:view", "members:invite"] });
+      expect(
+        renderHook(() => useDirectory(base)).result.current.asked,
+      ).toBeNull();
+    });
+
+    test("is waited for before the list draws, and not once it failed", () => {
+      const comes = (extra: object) =>
+        vi
+          .mocked(useOpenJoinRequests)
+          .mockReturnValue(read(undefined, { failureCount: 0, ...extra }));
+      comes({ errorUpdateCount: 0, fetchStatus: "fetching" });
+      const { result, rerender } = renderHook(() => useDirectory(base));
+      expect(result.current.status).toBe("loading");
+      comes({ errorUpdateCount: 1, fetchStatus: "idle" });
+      rerender();
+      expect(result.current.status).toBe("ready");
+      expect(result.current.asked).toBe(0);
+    });
   });
 });
 

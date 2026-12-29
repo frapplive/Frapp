@@ -28,6 +28,7 @@ const ROSTER = [
   'GET channels/:id/open',
   'GET documents',
   'GET documents/folders',
+  'GET documents/summary',
   'POST channels/:id/messages',
   'POST channels/:id/read',
 ];

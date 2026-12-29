@@ -26,6 +26,7 @@ import {
   useRenameAskConversation,
   type AskConversationRow,
 } from "./use-ask-history";
+import { useAllAskThreads } from "./use-all-ask-threads";
 import { FrappClientProvider } from "./use-frapp-client";
 
 const v = ASK_STREAM_VERSION as 1;
@@ -581,6 +582,21 @@ describe("changing kept threads", () => {
     await waitFor(() => expect(app.titles()).toEqual([]));
   });
 
+  it("deleting one that is already gone is done, and drops it here", async () => {
+    const { server, app } = await withOne();
+    server.client.DELETE.mockImplementationOnce(() => {
+      server.state.listed = [];
+      return Promise.resolve({
+        data: undefined,
+        error: { code: "ai.ask.conversation.not_found" },
+        response: { ok: false },
+      } as never);
+    });
+    await act(() => app.result.current.remove.mutateAsync("c1"));
+    expect(app.result.current.thread.exchanges).toEqual([]);
+    await waitFor(() => expect(app.titles()).toEqual([]));
+  });
+
   it("deleting all of them drops every one, one not kept yet with them", async () => {
     const { app } = await withOne();
     app.start();
@@ -725,5 +741,69 @@ describe("a channel's thread (#8548)", () => {
       save_history: true,
     });
     expect(app.result.current.channel.store.get()).toHaveLength(1);
+  });
+});
+
+describe("a list that can't be read", () => {
+  /** All threads, each read of its list answered by the test. */
+  const all = async () => {
+    const server = api();
+    const answers: ((kept: AskConversationRow[] | null) => void)[] = [];
+    server.client.GET.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          answers.push((kept) =>
+            resolve({
+              data: kept ? { conversations: kept } : undefined,
+              error: kept ? undefined : { statusCode: 503 },
+              response: { ok: kept !== null },
+            } as never),
+          ),
+        ) as never,
+    );
+    const { result } = renderHook(
+      () => ({
+        ...useAllAskThreads({ enabled: true, errorToast: () => 1 }),
+        reread: useAskThreadRows({ enabled: true }).refetch,
+      }),
+      { wrapper: wrapperOf(server.client) },
+    );
+    const answer = async (kept: AskConversationRow[] | null) => {
+      await waitFor(() => expect(answers).toHaveLength(1));
+      await act(async () => answers.pop()!(kept));
+    };
+    return { result, answer };
+  };
+
+  it("keeps saying so while it is tried again, until it answers", async () => {
+    const { result, answer } = await all();
+    expect(result.current).toMatchObject({ shows: "loading", failed: null });
+    await answer(null);
+    await waitFor(() => expect(result.current.failed).not.toBeNull());
+    act(() => result.current.failed!.onRetry());
+    await waitFor(() => expect(result.current.failed?.retrying).toBe(true));
+    expect(result.current).toMatchObject({
+      shows: null,
+      failed: { error: { statusCode: 503 } },
+    });
+    await answer([]);
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ shows: "empty", failed: null }),
+    );
+  });
+
+  it("never says there are none on a list it couldn't read again", async () => {
+    const { result, answer } = await all();
+    await answer([]);
+    await waitFor(() => expect(result.current.shows).toBe("empty"));
+    act(() => result.current.reread());
+    await answer(null);
+    await waitFor(() => expect(result.current.failed).not.toBeNull());
+    expect(result.current.shows).toBeNull();
+    act(() => result.current.failed!.onRetry());
+    await answer([]);
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ shows: "empty", failed: null }),
+    );
   });
 });

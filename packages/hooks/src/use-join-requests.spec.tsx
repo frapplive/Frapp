@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAllKeptDrafts } from "./kept-drafts";
 import {
   joinRequestName,
   useJoinRequests,
@@ -9,7 +10,7 @@ import {
 } from "./use-join-requests";
 import { notificationKeys } from "./use-notifications";
 
-/** Who asked to join a council, over its Invited list (#8757). */
+/** Who asked to join a council, over its members (#8757). */
 const h = vi.hoisted(() => ({
   /** What the space's own read says. */
   current: {} as { data?: { kind: string }; isError?: boolean },
@@ -18,6 +19,7 @@ const h = vi.hoisted(() => ({
 vi.mock("./use-frapp-client", () => ({
   useFrappClient: () => h.api,
   useActiveChapterId: () => "council-1",
+  useClientScopeIfAny: () => ({ userId: "u-1", chapterId: "council-1" }),
 }));
 vi.mock("./use-chapters", () => ({
   useCurrentChapter: () => h.current,
@@ -46,6 +48,7 @@ function draw() {
 }
 
 beforeEach(() => {
+  dropAllKeptDrafts();
   vi.clearAllMocks();
   h.current = { data: { kind: "council" } };
   h.api.GET.mockResolvedValue({ data: [ROW] });
@@ -53,29 +56,37 @@ beforeEach(() => {
 });
 
 describe("useJoinRequests", () => {
-  it("invites someone, says so, and reads both lists again", async () => {
+  it("accepts someone, says they're in, and reads who asked, the members and the invited again", async () => {
     const { result, invalidate } = draw();
     expect(result.current.loading).toBe(true);
     await waitFor(() => expect(result.current.rows).toEqual([ROW]));
-    act(() => result.current.invite(ROW));
-    await waitFor(() =>
-      expect(tell).toHaveBeenCalledWith("Invite sent to Sam Reyes"),
-    );
+    act(() => result.current.accept(ROW));
+    await waitFor(() => expect(tell).toHaveBeenCalledWith("Sam Reyes is in"));
     expect(h.api.POST).toHaveBeenCalledWith(
       "/v1/council/join-requests/{requestId}/accept",
       { params: { path: { requestId: "ask-1" } } },
     );
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: ["invites", "council-1"],
-    });
+    for (const list of ["members", "invites"]) {
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: [list, "council-1"],
+      });
+    }
     expect(h.api.GET).toHaveBeenCalledTimes(2);
   });
 
-  it("puts one away without a word", async () => {
+  it("asks before it declines one, then says nothing", async () => {
     const { result } = draw();
     await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    act(() => result.current.decline(ROW));
+    expect(result.current.declining?.title).toBe("Decline Sam Reyes?");
+    act(() => result.current.declining!.cancel());
+    expect(result.current.declining).toBeNull();
+    expect(h.api.POST).not.toHaveBeenCalled();
+
     h.api.GET.mockResolvedValue({ data: [] });
-    act(() => result.current.dismiss(ROW));
+    act(() => result.current.decline(ROW));
+    act(() => result.current.declining!.confirm());
+    expect(result.current.declining).toBeNull();
     await waitFor(() => expect(result.current.rows).toEqual([]));
     expect(h.api.POST.mock.calls[0]![0]).toBe(
       "/v1/council/join-requests/{requestId}/dismiss",
@@ -87,11 +98,27 @@ describe("useJoinRequests", () => {
     h.api.POST.mockResolvedValue({ error: { statusCode: 500 } });
     const { result } = draw();
     await waitFor(() => expect(result.current.rows).toHaveLength(1));
-    act(() => result.current.invite(ROW));
+    act(() => result.current.accept(ROW));
     await waitFor(() => expect(tell).toHaveBeenCalled());
-    expect(tell.mock.calls[0]![0]).toContain("Couldn't send the invite.");
+    expect(tell.mock.calls[0]![0]).toContain("Couldn't accept that.");
     expect(tell.mock.calls[0]![1]).toBe("failed");
     await waitFor(() => expect(h.api.GET).toHaveBeenCalledTimes(2));
+    act(() => result.current.decline(ROW));
+    act(() => result.current.declining!.confirm());
+    await waitFor(() => expect(tell).toHaveBeenCalledTimes(2));
+    expect(tell.mock.calls[1]![0]).toContain("Couldn't decline that.");
+  });
+
+  it("shows the three longest waits, and the rest when asked", async () => {
+    const five = [1, 2, 3, 4, 5].map((n) => ({ ...ROW, id: `ask-${n}` }));
+    h.api.GET.mockResolvedValue({ data: five });
+    const { result } = draw();
+    await waitFor(() => expect(result.current.count).toBe(5));
+    expect(result.current.rows).toEqual(five.slice(0, 3));
+    expect(result.current.showAll?.label).toBe("Show all 5");
+    act(() => result.current.showAll!.open());
+    expect(result.current.rows).toEqual(five);
+    expect(result.current.showAll).toBeNull();
   });
 
   it("answers two rows at once, each saying how it went", async () => {
@@ -103,26 +130,37 @@ describe("useJoinRequests", () => {
     );
     const { result } = draw();
     await waitFor(() => expect(result.current.rows).toHaveLength(2));
-    act(() => result.current.invite(ROW));
-    act(() => result.current.invite(other));
-    // A second press on a row on its way does nothing.
-    act(() => result.current.invite(ROW));
-    expect(result.current.inviting(ROW)).toBe(true);
-    expect(result.current.inviting(other)).toBe(true);
+    act(() => result.current.accept(ROW));
+    act(() => result.current.accept(other));
+    // A second press on a row on its way does nothing, whichever it is.
+    act(() => result.current.decline(ROW));
+    expect(result.current.declining).toBeNull();
+    expect(result.current.answering(ROW)).toBe(true);
+    expect(result.current.answering(other)).toBe(true);
     await waitFor(() => expect(landed).toHaveLength(2));
     await act(async () => landed.forEach((land) => land()));
-    expect(tell.mock.calls.map(([line]) => line)).toEqual([
-      "Invite sent to Sam Reyes",
-      "Invite sent to Ada Park",
+    expect(tell.mock.calls.map(([line]) => line).sort()).toEqual([
+      "Ada Park is in",
+      "Sam Reyes is in",
     ]);
-    expect(result.current.inviting(ROW)).toBe(false);
+    expect(result.current.answering(ROW)).toBe(false);
   });
 
   it("says a read that failed, and reads it again", async () => {
     h.api.GET.mockResolvedValueOnce({ error: { statusCode: 500 } });
     const { result } = draw();
     await waitFor(() => expect(result.current.failed).toBe(true));
+    let land: (answer: unknown) => void = () => {};
+    h.api.GET.mockReturnValueOnce(new Promise((resolve) => (land = resolve)));
     act(() => result.current.retry());
+    // The card stays, with what it said, while it is tried again.
+    await waitFor(() => expect(result.current.retrying).toBe(true));
+    expect(result.current).toMatchObject({
+      failed: true,
+      loading: false,
+      error: { statusCode: 500 },
+    });
+    await act(async () => land({ data: [ROW] }));
     await waitFor(() => expect(result.current.rows).toEqual([ROW]));
     expect(result.current.failed).toBe(false);
   });
@@ -130,7 +168,7 @@ describe("useJoinRequests", () => {
   it("reads nothing in a chapter", () => {
     h.current = { data: { kind: "chapter" } };
     const { result } = draw();
-    expect(result.current).toMatchObject({ rows: [], loading: false });
+    expect(result.current).toMatchObject({ rows: [], failed: false });
     expect(h.api.GET).not.toHaveBeenCalled();
   });
 });
@@ -148,7 +186,7 @@ describe("the notices of who asked (#9332)", () => {
   const ADA = { ...ROW, id: "ask-2", name: "Ada Park" };
   const response = { ok: true, status: 200 };
 
-  /** The Invited list with its reader, `held` being who it last knew asked. */
+  /** The list of who asked with its reader, `held` being who it last knew. */
   function open(asks: () => Promise<unknown>, held?: unknown[]) {
     let notices = [askOf("n-1"), JOINED];
     const reads: string[][] = [];
@@ -175,8 +213,9 @@ describe("the notices of who asked (#9332)", () => {
       client.setQueryData(["council", "council-1", "join-requests"], held);
     const hook = renderHook(
       () => {
-        useMarkJoinRequestNoticesSeen();
-        return useJoinRequests(tell);
+        const asks = useJoinRequests(tell);
+        useMarkJoinRequestNoticesSeen({ shows: asks.shows });
+        return asks;
       },
       {
         wrapper: ({ children }: { children: ReactNode }) => (
@@ -227,6 +266,34 @@ describe("the notices of who asked (#9332)", () => {
     await arrive(askOf("n-2"));
     await waitFor(() => expect(reads).toEqual([["n-1"], ["n-2"]]));
     expect(result.current.rows).toEqual([ROW, ADA]);
+  });
+
+  it("wait for everyone who asked to be on it", async () => {
+    let asked = [ROW, ADA, { ...ROW, id: "ask-3" }];
+    const { result, reads, arrive, settled } = open(async () => ({
+      data: asked,
+    }));
+    await waitFor(() => expect(reads).toEqual([["n-1"]]));
+    // A fourth is under Show all, so nobody has seen them.
+    asked = [...asked, { ...ROW, id: "ask-4" }];
+    await arrive(askOf("n-2"));
+    await waitFor(() => expect(result.current.count).toBe(4));
+    await settled();
+    expect(result.current.rows).toHaveLength(3);
+    expect(reads).toHaveLength(1);
+    act(() => result.current.showAll!.open());
+    await waitFor(() => expect(reads).toEqual([["n-1"], ["n-2"]]));
+  });
+
+  it("are read once an answer brings the last of them up", async () => {
+    let asked = [1, 2, 3, 4].map((n) => ({ ...ROW, id: `ask-${n}` }));
+    const { result, reads, settled } = open(async () => ({ data: asked }));
+    await waitFor(() => expect(result.current.count).toBe(4));
+    await settled();
+    expect(reads).toEqual([]);
+    asked = asked.slice(1);
+    act(() => result.current.accept(ROW));
+    await waitFor(() => expect(reads).toEqual([["n-1"]]));
   });
 
   it("stay unread when the list couldn't be read again", async () => {

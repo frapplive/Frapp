@@ -33,17 +33,17 @@ let tree: ReactTestRenderer | undefined;
 const scrollTo = vi.fn();
 let onScroll: ((scroll: ScreenScroll) => void) | undefined;
 
-function page(keep?: string) {
+function page(keep?: string, fresh?: boolean) {
   return (
-    <Screen keep={keep} onScroll={onScroll}>
+    <Screen keep={keep} fresh={fresh} onScroll={onScroll}>
       {null}
     </Screen>
   );
 }
 
-function open(keep?: string) {
+function open(keep?: string, fresh?: boolean) {
   act(() => {
-    tree = create(page(keep), {
+    tree = create(page(keep, fresh), {
       createNodeMock: (element) =>
         (element.type as unknown) === "ScrollView" ? { scrollTo } : null,
     });
@@ -108,6 +108,18 @@ describe("Screen keep", () => {
     open("directory:actives");
     rows(3000);
     expect(putAt()).toEqual({ y: 900, animated: false });
+  });
+
+  it("opens a list at its top for a link to what is there", () => {
+    open("directory:actives");
+    rows(3000);
+    drag(900, 3000);
+    leave();
+
+    open("directory:actives", true);
+    rows(400);
+    rows(3000);
+    expect(putAt()?.y).toBe(0);
   });
 
   it("leaves a list opened for the first time at its top", () => {

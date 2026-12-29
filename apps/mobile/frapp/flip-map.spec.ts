@@ -119,7 +119,7 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
     { council: "e-1", t: "tok" },
   ],
   "/host-check-in": [{ eventId: "e-1" }],
-  "/directory": [{ sort: "points" }, { list: "invited" }],
+  "/directory": [{ sort: "points" }, { list: "invited" }, { list: "actives" }],
   "/documents": [{ type: "minutes" }, { type: "files" }],
   "/event-details": [{ id: "e-1" }, { id: "e-1", excuse: "1" }],
   "/events": [{ view: "tasks" }],
@@ -225,6 +225,9 @@ describe("every old route lands on a screen", () => {
     expect(at("/member", { member: "u-1" })).toBe("/member?member=u-1");
     expect(at("/directory")).toBe("/directory");
     expect(at("/invite")).toBe("/directory?list=invited");
+    expect(at("/directory", { list: "actives" })).toBe(
+      "/directory?list=actives",
+    );
     expect(at("/check-in", { event: "e-1", t: "tok" })).toBe("/event?id=e-1");
     // A council event's code checks its scanner in (#8909).
     expect(at("/check-in", { council: "e-1", t: "tok" })).toBe(

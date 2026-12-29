@@ -88,7 +88,7 @@ const SAY = {
 function recordPath(link: Exclude<FrappLink, { kind: "link" }>): string {
   switch (link.kind) {
     case "document":
-      return resourceFilePath(link.document_id);
+      return resourceFilePath(link.document_id, "event");
     case "event":
       return eventPath(link.event_id);
     case "message":
@@ -126,7 +126,7 @@ export function EventAttachments({
     row: AttachmentRow;
   } | null>(null);
   const fetchUrl = useDocumentDownloadUrl();
-  const share = useShareOneSheet(RESOURCES_WORDS.cantDownload);
+  const share = useShareOneSheet(RESOURCES_WORDS.cantDownload, "event");
   const { rows, uploads, canEdit, count } = attachments;
   if (!attachments.shown) return null;
 

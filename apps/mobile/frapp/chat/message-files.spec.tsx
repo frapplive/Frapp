@@ -16,13 +16,18 @@ const state = vi.hoisted(() => ({
   saved: [] as unknown[],
   copied: [] as unknown[],
   saveOutcome: { kind: "saved", saved: 1 } as { kind: string; saved?: number },
+  drawsPdf: true,
 }));
 
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("./open-link", () => ({ openBodyLink: vi.fn() }));
+vi.mock("./open-link", () => ({
+  openBodyLink: vi.fn(),
+  openLinkedPath: vi.fn(),
+}));
+vi.mock("../resources/pdf-file", () => ({ canDrawPdf: () => state.drawsPdf }));
 vi.mock("@/lib/save-photos", () => ({
   CAMERA_ROLL_NAME: "Photos",
   canSavePhotos: () => state.canSave,
@@ -84,6 +89,7 @@ import {
 import { opacity, size } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
+import { openLinkedPath } from "./open-link";
 import { OnBackground } from "@repo/ui/phone/message-words";
 import { bubblesOf } from "@/test/bubbles";
 import { flatStyle } from "@/test/flat-style";
@@ -134,6 +140,15 @@ function file(
     ...extra,
   } as MessageAttachment;
 }
+
+/** What a PDF's attachment has in place of a photo's. */
+const PDF: Partial<MessageAttachment> = {
+  content_type: "application/pdf",
+  width: null,
+  height: null,
+  thumbhash: null,
+  preview_url: null,
+};
 
 function kit(over: Partial<RowKit> = {}): RowKit {
   return {
@@ -214,8 +229,10 @@ beforeEach(() => {
   state.canSave = true;
   state.saved = [];
   state.saveOutcome = { kind: "saved", saved: 1 };
+  state.drawsPdf = true;
   clearLocalPhotosForTest();
   vi.mocked(WebBrowser.openBrowserAsync).mockClear();
+  vi.mocked(openLinkedPath).mockClear();
 });
 
 afterEach(() => {
@@ -404,24 +421,54 @@ describe("a message's photos and files on the phone (#7570)", () => {
     expect(saveButtons(drawn)).toHaveLength(0);
   });
 
-  it("draws a file as a row with its name and size, which opens its link", () => {
-    state.result = {
-      isPending: false,
-      data: [
-        file("d", "minutes.pdf", {
-          content_type: "application/pdf",
-          width: null,
-          height: null,
-          preview_url: null,
-        }),
-      ],
-    };
+  it("draws a file as a row with its name and size", () => {
+    state.result = { isPending: false, data: [file("d", "minutes.pdf", PDF)] };
     const drawn = draw(message({ content: "Notes", attachment_count: 1 }));
     expect(screenText(drawn)).toContain("minutes.pdf");
     expect(screenText(drawn)).toContain("2 KB");
     expect(rowOf(drawn).props.accessibilityLabel).toContain("minutes.pdf");
-    const [row] = byTestId(drawn, "message-files.file");
-    act(() => row!.props.onPress());
+  });
+
+  const press = (pressed: MessageAttachment) => {
+    state.result = { isPending: false, data: [pressed] };
+    const drawn = draw(message({ attachment_count: 1 }));
+    act(() => byTestId(drawn, "message-files.file")[0]!.props.onPress());
+  };
+
+  it.each([
+    ["a PDF", file("d", "minutes.pdf", PDF)],
+    [
+      "a PDF sent with no type",
+      file("d", "Minutes.PDF", { ...PDF, content_type: null }),
+    ],
+    ["a PDF of unknown size", file("d", "a.pdf", { ...PDF, byte_size: null })],
+  ])("opens %s in Frapp's own viewer, never the browser", (_, pdf) => {
+    press(pdf);
+    expect(openLinkedPath).toHaveBeenCalledWith(
+      "/chat-file?channel=ch1&message=m1&file=d",
+    );
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "a file the viewer doesn't draw",
+      true,
+      file("d", "budget.xlsx", {
+        content_type:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      }),
+    ],
+    [
+      "a PDF too large to draw",
+      true,
+      file("d", "a.pdf", { ...PDF, byte_size: 60 * 1024 * 1024 }),
+    ],
+    ["a PDF this build can't draw", false, file("d", "a.pdf", PDF)],
+  ])("opens the link of %s", (_, drawsPdf, other) => {
+    state.drawsPdf = drawsPdf;
+    press(other);
+    expect(openLinkedPath).not.toHaveBeenCalled();
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
       "https://files.example/d",
     );
@@ -627,7 +674,7 @@ describe("what review asked of the phone's files (#7570)", () => {
       .mockImplementationOnce(() => new Promise(() => undefined));
     state.result = {
       isPending: false,
-      data: [file("d", "minutes.pdf", { content_type: "application/pdf" })],
+      data: [file("d", "notes.txt", { content_type: "text/plain" })],
     };
     const drawn = draw(message({ attachment_count: 1 }));
     const row = () => byTestId(drawn, "message-files.file")[0]!;

@@ -38,7 +38,6 @@ const FLOORS = {
   "reactivecircus/android-emulator-runner": { floor: "v2.37.0", checked: "v2.37.0 and v2.38.0 node24 (#8066); older not read" },
 };
 
-const VERSION_RE = /^v\d+(?:\.\d+)*$/;
 const SHA_RE = /^[0-9a-f]{40}$/;
 
 /** `{ where, ref, comment }` for every external `uses:` (not `./` or `docker://`) in workflows and composite actions. */
@@ -55,14 +54,32 @@ function externalRefs() {
   );
 }
 
-/** `owner/repo`, lowercased (GitHub resolves it case-insensitively), and the version a ref pins. */
+/**
+ * `owner/repo`, lowercased (GitHub resolves it case-insensitively), the commit a
+ * ref pins, and that commit's version, which its trailing comment carries. Both
+ * are null for a ref in any other form: a tag, a branch, or a bare SHA.
+ */
 function parse({ ref, comment }) {
   const [path, pinned = ""] = ref.split("@");
   const action = path.split("/").slice(0, 2).join("/").toLowerCase();
-  if (VERSION_RE.test(pinned)) return { action, version: pinned };
-  // A commit pin carries its version as the trailing comment (#2647's form).
-  const commented = comment.match(/#\s*(v\d+(?:\.\d+)*)\b/)?.[1];
-  return { action, version: SHA_RE.test(pinned) && commented ? commented : null };
+  const version = comment.match(/#\s*(v\d+(?:\.\d+)*)\b/)?.[1];
+  return SHA_RE.test(pinned) && version ? { action, sha: pinned, version } : { action, sha: null, version: null };
+}
+
+/** The actions whose refs name more than one commit or version, each with where every pin is used. */
+function splitPins(refs) {
+  const byAction = new Map();
+  for (const u of refs) {
+    const { action, sha, version } = parse(u);
+    if (!sha) continue;
+    const pins = byAction.get(action) ?? new Map();
+    const pin = `${sha} # ${version}`;
+    pins.set(pin, [...(pins.get(pin) ?? []), u.where]);
+    byAction.set(action, pins);
+  }
+  return [...byAction]
+    .filter(([, pins]) => pins.size > 1)
+    .map(([action, pins]) => `${action}: ${[...pins].map(([pin, at]) => `${pin} (${at.join(", ")})`).join(" vs ")}`);
 }
 
 /** `a` is at or above `b`, comparing `v1.2.3` component-wise; a missing component is 0. */
@@ -81,11 +98,22 @@ describe("action runtime floor (#3108)", () => {
     assert.ok(externalRefs().length >= 50, `expected the repo's external action refs, saw ${externalRefs().length}`);
   });
 
-  it("every ref pins a version it can be checked by: a tag, or a commit with its version as a comment", () => {
+  it("every ref pins a commit, with the version it can be checked by as a comment", () => {
     const bad = externalRefs()
       .filter((u) => parse(u).version === null)
       .map((u) => `${u.where}: ${u.ref}`);
-    assert.deepEqual(bad, [], "pin `@vN` / `@vN.N.N`, or `@<40-hex sha> # vN.N.N`");
+    assert.deepEqual(bad, [], "pin `@<40-hex sha> # vN.N.N`");
+  });
+
+  // A tag was hard to get wrong. A SHA is 40 characters nobody reads, and one
+  // mistyped or left behind in a workflow that runs only on a rollback or a
+  // promotion would first fail there.
+  it("every ref to one action pins the same commit and version (#9347)", () => {
+    assert.deepEqual(
+      splitPins(externalRefs()),
+      [],
+      "refs to one action name different commits: copy the newer pin, comment included, to the others",
+    );
   });
 
   it("every action has a recorded floor", () => {
@@ -114,12 +142,34 @@ describe("action runtime floor (#3108)", () => {
     assert.ok(atLeast("v2", "v1.9.9"));
     assert.ok(atLeast("v1.0.16", "v1.0.16"));
     assert.ok(!atLeast("v1", "v1.0.16"));
-    assert.deepEqual(parse({ ref: "actions/cache/restore@v6", comment: "" }), { action: "actions/cache", version: "v6" });
-    assert.deepEqual(parse({ ref: `Owner/Repo@${"a".repeat(40)}`, comment: " # v1.2.3" }), {
+  });
+
+  it("reads a pin only from a commit with its version beside it", () => {
+    const a = "a".repeat(40);
+    assert.deepEqual(parse({ ref: `Owner/Repo/sub@${a}`, comment: " # v1.2.3" }), {
       action: "owner/repo",
+      sha: a,
       version: "v1.2.3",
     });
-    assert.equal(parse({ ref: `owner/repo@${"a".repeat(40)}`, comment: "" }).version, null);
-    assert.equal(parse({ ref: "owner/repo@main", comment: "" }).version, null);
+    for (const [ref, comment] of [
+      [`owner/repo@${a}`, ""],
+      ["owner/repo@v6", ""],
+      ["owner/repo@v6", " # v6.1.0"],
+      ["owner/repo@main", ""],
+      ["owner/repo", ""],
+    ]) {
+      assert.deepEqual(parse({ ref, comment }), { action: "owner/repo", sha: null, version: null }, `${ref}${comment}`);
+    }
+  });
+
+  it("finds an action pinned two ways, across its sub-paths", () => {
+    const [a, b] = ["a", "b"].map((c) => c.repeat(40));
+    const at = (where, ref, comment) => ({ where, ref, comment });
+    const same = [at("x:1", `o/cache@${a}`, " # v1.0.0"), at("y:2", `O/cache/save@${a}`, " # v1.0.0")];
+    assert.deepEqual(splitPins(same), []);
+    assert.deepEqual(splitPins([...same, at("z:3", `o/cache/restore@${b}`, " # v1.0.0")]), [
+      `o/cache: ${a} # v1.0.0 (x:1, y:2) vs ${b} # v1.0.0 (z:3)`,
+    ]);
+    assert.equal(splitPins([...same, at("z:3", `o/cache@${a}`, " # v1.0.1")]).length, 1, "same commit, two versions");
   });
 });

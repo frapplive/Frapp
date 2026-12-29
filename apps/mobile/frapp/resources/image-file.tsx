@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
 import { type Size, ZoomPhoto } from "@repo/ui/phone/zoom-photo";
+import {
+  type FileFrom,
+  type OpeningRecord,
+  recordOpening,
+} from "@repo/hooks/file-opened";
 import { FileFailed } from "./pdf-file";
 
 /**
@@ -17,14 +22,33 @@ import { FileFailed } from "./pdf-file";
 export function ImageFile({
   url,
   title,
+  from,
+  type,
+  bytes,
   onRetry,
 }: {
   url: string;
   title: string;
+  /** Where it was opened and its extension, for the record of how that went (`file-opened`). */
+  from: FileFrom;
+  type: string | undefined;
+  /** The photo's size, where its row says it. */
+  bytes: number | null;
   onRetry: () => void;
 }) {
   const [failed, setFailed] = useState(false);
   const [natural, setNatural] = useState<Size | null>(null);
+
+  const record = useRef<OpeningRecord | null>(null);
+  useEffect(() => {
+    const opening = recordOpening({ way: "viewer", from });
+    record.current = opening;
+    return () => opening.left();
+  }, [url, from]);
+  useEffect(() => {
+    record.current?.typed(type);
+    if (bytes !== null) record.current?.sized(bytes);
+  }, [url, from, type, bytes]);
 
   const room = useFloatingBarRoom();
 
@@ -44,13 +68,17 @@ export function ImageFile({
           accessibilityLabel={title}
           accessibilityIgnoresInvertColors
           style={styles.fill}
-          onLoad={(event) =>
+          onLoad={(event) => {
+            record.current?.shown();
             setNatural({
               width: event.source.width,
               height: event.source.height,
-            })
-          }
-          onError={() => setFailed(true)}
+            });
+          }}
+          onError={() => {
+            record.current?.failed("load");
+            setFailed(true);
+          }}
         />
       </ZoomPhoto>
     </View>

@@ -19,6 +19,7 @@ vi.mock("@radix-ui/react-dialog", () => {
     Overlay: "i",
     Content: "section",
     Title: "h2",
+    Description: "p",
   };
 });
 // The bar it grows out of is a phone's own, and is tested there.

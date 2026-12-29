@@ -7,7 +7,13 @@ const require = createRequire(import.meta.url);
 const MOBILE = path.resolve(__dirname, "../..");
 const { buildPdfViewerHtml, CSP } = require(
   path.join(MOBILE, "scripts/build-pdf-viewer.cjs"),
-) as { buildPdfViewerHtml: () => string; CSP: string };
+) as {
+  buildPdfViewerHtml: () => string;
+  CSP: string;
+};
+const { workerForPieces } = require(
+  path.join(MOBILE, "../../scripts/lib/pdfjs-worker.cjs"),
+) as { workerForPieces: (worker: string) => string };
 
 /**
  * The page the phone draws PDFs in (3C8, #7300), as
@@ -17,10 +23,15 @@ const { buildPdfViewerHtml, CSP } = require(
  */
 describe("the PDF viewer page", () => {
   const html = buildPdfViewerHtml();
-  const page = readFileSync(path.join(MOBILE, "scripts/pdf-viewer/page.js"), "utf8");
+  const page = readFileSync(
+    path.join(MOBILE, "scripts/pdf-viewer/page.js"),
+    "utf8",
+  );
 
   it("fetches nothing: its policy names no host and no self", () => {
-    expect(html).toContain(`<meta http-equiv="Content-Security-Policy" content="${CSP}">`);
+    expect(html).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="${CSP}">`,
+    );
     expect(CSP).toContain("default-src 'none'");
     expect(CSP).not.toMatch(/https?:|'self'|\*/);
     expect(CSP).not.toContain("connect-src");
@@ -42,11 +53,30 @@ describe("the PDF viewer page", () => {
       `<meta name="pdfjs-version" content="${web.dependencies["pdfjs-dist"]}">`,
     );
     // The legacy build, as web uses, for older WebViews.
-    const builder = readFileSync(path.join(MOBILE, "scripts/build-pdf-viewer.cjs"), "utf8");
+    const builder = readFileSync(
+      path.join(MOBILE, "scripts/build-pdf-viewer.cjs"),
+      "utf8",
+    );
     expect(builder).toContain('read("legacy/build/pdf.min.mjs")');
     expect(builder).toContain('read("legacy/build/pdf.worker.min.mjs")');
     expect(html).toContain('\\"openjpeg.wasm\\"');
     expect(html).toContain('\\"jbig2.wasm\\"');
+  });
+
+  it("opens a file in pieces without first reading all of it (#9236)", () => {
+    expect(html).toContain(
+      'if(!this.streamManager)await this.ensureDoc(\\"checkLastPage\\",',
+    );
+    expect(html).toContain(
+      "===this.toplevelPagesDict&&!this.pdfManager.streamManager&&",
+    );
+    // A pdf.js bump that moves a step fails here, not by slowing every large PDF down.
+    expect(() => workerForPieces("a worker without the first step")).toThrow(
+      /checkLastPage/,
+    );
+    expect(() =>
+      workerForPieces('await this.ensureDoc("checkLastPage",'),
+    ).toThrow(/toplevelPagesDict/);
   });
 
   it("closes no script early: every inlined source is escaped", () => {
