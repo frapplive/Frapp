@@ -257,6 +257,14 @@ export interface IChatCategoryRepository {
   ): Promise<string[]>;
 }
 
+/** One page of a channel's timeline: `IChatMessageRepository.findByChannel`. */
+export interface ChannelPageOptions {
+  limit?: number;
+  before?: string;
+  since?: string;
+  notBefore?: string;
+}
+
 export interface IChatMessageRepository {
   findById(id: string): Promise<ChatMessage | null>;
   /**
@@ -267,6 +275,12 @@ export interface IChatMessageRepository {
   findDeletedAmong(
     ids: string[],
   ): Promise<{ id: string; channel_id: string }[]>;
+  /**
+   * When each of these messages began (`messageBegan`), by id. Only a reader
+   * who can't see all of a channel needs it, to be refused what is older than
+   * their place there. An id that names no message has no entry.
+   */
+  findBegan(ids: readonly string[]): Promise<Map<string, string>>;
   /**
    * The chapter's live `kind:"event"` cards for any of `eventIds` (#8279):
    * the snapshots an edit that leaves people out turns into record
@@ -292,11 +306,12 @@ export interface IChatMessageRepository {
    * page is still the **newest** `limit` of them, not the ones right after it:
    * a full page may not reach back to the cursor (#2807). Throws
    * `ChatMessageCursorNotFoundError` when `since` names no message in this
-   * channel.
+   * channel. `notBefore` is the instant a reader's view begins: nothing older
+   * is answered, and a cursor older than it throws as a missing one does.
    */
   findByChannel(
     channelId: string,
-    options?: { limit?: number; before?: string; since?: string },
+    options?: ChannelPageOptions,
   ): Promise<ChatMessage[]>;
   findPinnedByChannel(channelId: string): Promise<ChatMessage[]>;
   countPinnedByChannel(channelId: string): Promise<number>;

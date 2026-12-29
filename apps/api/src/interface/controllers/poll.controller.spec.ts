@@ -67,12 +67,15 @@ describe('PollController', () => {
 
       pollService.close.mockResolvedValue(expectedMessage);
 
-      const result = await controller.close(messageId, chapterId, userId);
+      const result = await controller.close(messageId, chapterId, userId, {
+        polls: true,
+      });
 
       expect(pollService.close).toHaveBeenCalledWith(
         messageId,
         userId,
         chapterId,
+        { polls: true },
         expect.any(Function),
       );
       expect(result).toEqual(expectedMessage);
@@ -84,8 +87,8 @@ describe('PollController', () => {
       rbacService.memberHasAnyPermission.mockResolvedValue(true);
       pollService.close.mockResolvedValue({ id: 'msg-123' } as any);
 
-      await controller.close('msg-123', 'chapter-123', 'user-123');
-      const canModerate = pollService.close.mock.calls.at(0)?.[3];
+      await controller.close('msg-123', 'chapter-123', 'user-123', null);
+      const canModerate = pollService.close.mock.calls.at(0)?.[4];
 
       await expect(canModerate?.()).resolves.toBe(true);
       expect(rbacService.memberHasAnyPermission).toHaveBeenCalledWith(

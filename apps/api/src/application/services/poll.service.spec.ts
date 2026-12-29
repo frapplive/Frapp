@@ -120,6 +120,7 @@ describe('PollService', () => {
     mockMessageRepo = {
       findById: jest.fn(),
       findDeletedAmong: jest.fn().mockResolvedValue([]),
+      findBegan: jest.fn().mockResolvedValue(new Map()),
       findLiveEventCards: jest.fn().mockResolvedValue([]),
       findByChannel: jest.fn(),
       findPinnedByChannel: jest.fn(),
@@ -241,7 +242,10 @@ describe('PollService', () => {
           provide: CHAT_MUTE_REPOSITORY,
           useValue: { findApplying: jest.fn().mockResolvedValue(null) },
         },
-        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: {} },
+        {
+          provide: SHARED_CONVERSATION_REPOSITORY,
+          useValue: { findSeats: jest.fn().mockResolvedValue([]) },
+        },
       ],
     }).compile();
 
@@ -410,7 +414,7 @@ describe('PollService', () => {
         },
       });
 
-      await service.close('msg-1', 'user-1', 'ch-1');
+      await service.close('msg-1', 'user-1', 'ch-1', null);
 
       expect(mockMessageRepo.update).toHaveBeenCalledWith(
         'msg-1',
@@ -428,9 +432,19 @@ describe('PollService', () => {
       mockMessageRepo.findById.mockResolvedValue(basePollMessage);
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
-      await expect(service.close('msg-1', 'user-2', 'ch-1')).rejects.toThrow(
-        NotAllowedError,
-      );
+      await expect(
+        service.close('msg-1', 'user-2', 'ch-1', null),
+      ).rejects.toThrow(NotAllowedError);
+      expect(mockMessageRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses the close while the chapter has Polls off', async () => {
+      mockMessageRepo.findById.mockResolvedValue(basePollMessage);
+      mockChannelRepo.findById.mockResolvedValue(baseChannel);
+
+      await expect(
+        service.close('msg-1', 'user-1', 'ch-1', { polls: false }),
+      ).rejects.toMatchObject({ body: { code: 'chapter.module.disabled' } });
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -439,7 +453,7 @@ describe('PollService', () => {
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
       mockMessageRepo.update.mockResolvedValue(basePollMessage);
 
-      await service.close('msg-1', 'user-2', 'ch-1', async () => true);
+      await service.close('msg-1', 'user-2', 'ch-1', null, async () => true);
 
       expect(mockMessageRepo.update).toHaveBeenCalledWith(
         'msg-1',
@@ -463,9 +477,9 @@ describe('PollService', () => {
       });
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
-      await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        InvalidInputError,
-      );
+      await expect(
+        service.close('msg-1', 'user-1', 'ch-1', null),
+      ).rejects.toThrow(InvalidInputError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -480,9 +494,9 @@ describe('PollService', () => {
       });
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
-      await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        'Poll is already closed',
-      );
+      await expect(
+        service.close('msg-1', 'user-1', 'ch-1', null),
+      ).rejects.toThrow('Poll is already closed');
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -498,9 +512,9 @@ describe('PollService', () => {
       });
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
-      await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        InvalidInputError,
-      );
+      await expect(
+        service.close('msg-1', 'user-1', 'ch-1', null),
+      ).rejects.toThrow(InvalidInputError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -511,17 +525,17 @@ describe('PollService', () => {
       });
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
-      await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        InvalidInputError,
-      );
+      await expect(
+        service.close('msg-1', 'user-1', 'ch-1', null),
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('rejects when the poll message does not exist', async () => {
       mockMessageRepo.findById.mockResolvedValue(null);
 
-      await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(
+        service.close('msg-1', 'user-1', 'ch-1', null),
+      ).rejects.toThrow(NotFoundError);
     });
 
     // A chat-card poll (#3794): `kind: 'poll'`, a `TEXT` row whose poll lives
@@ -550,7 +564,7 @@ describe('PollService', () => {
         mockMessageRepo.findById.mockResolvedValue(cardPoll);
         mockMessageRepo.updateIfLive.mockResolvedValue(cardPoll);
 
-        await service.close('msg-1', 'user-1', 'ch-1');
+        await service.close('msg-1', 'user-1', 'ch-1', null);
 
         expect(mockMessageRepo.updateIfLive).toHaveBeenCalledTimes(1);
         const [id, patch] = mockMessageRepo.updateIfLive.mock.calls[0];
@@ -574,7 +588,7 @@ describe('PollService', () => {
         mockMessageRepo.findById.mockResolvedValue(openEnded);
         mockMessageRepo.updateIfLive.mockResolvedValue(openEnded);
 
-        await service.close('msg-1', 'user-1', 'ch-1');
+        await service.close('msg-1', 'user-1', 'ch-1', null);
 
         expect(mockMessageRepo.updateIfLive.mock.calls[0][1]).toEqual({
           payload: {
@@ -588,9 +602,9 @@ describe('PollService', () => {
       it('refuses anyone but the creator or a moderator with 403', async () => {
         mockMessageRepo.findById.mockResolvedValue(cardPoll);
 
-        await expect(service.close('msg-1', 'user-2', 'ch-1')).rejects.toThrow(
-          NotAllowedError,
-        );
+        await expect(
+          service.close('msg-1', 'user-2', 'ch-1', null),
+        ).rejects.toThrow(NotAllowedError);
         expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
       });
 
@@ -602,7 +616,7 @@ describe('PollService', () => {
         mockMessageRepo.findById.mockResolvedValue(openEnded);
         mockMessageRepo.updateIfLive.mockResolvedValue(openEnded);
 
-        await service.close('msg-1', 'user-2', 'ch-1', async () => true);
+        await service.close('msg-1', 'user-2', 'ch-1', null, async () => true);
 
         expect(mockMessageRepo.updateIfLive).toHaveBeenCalledWith('msg-1', {
           payload: {
@@ -623,9 +637,9 @@ describe('PollService', () => {
           },
         });
 
-        await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-          'Poll is already closed',
-        );
+        await expect(
+          service.close('msg-1', 'user-1', 'ch-1', null),
+        ).rejects.toThrow('Poll is already closed');
         expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
       });
 
@@ -635,9 +649,9 @@ describe('PollService', () => {
           payload: { ...cardPoll.payload, closes_at: '2020-01-01T00:00:00Z' },
         });
 
-        await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-          'Poll has expired',
-        );
+        await expect(
+          service.close('msg-1', 'user-1', 'ch-1', null),
+        ).rejects.toThrow('Poll has expired');
         expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
       });
 
@@ -647,9 +661,9 @@ describe('PollService', () => {
           is_deleted: true,
         });
 
-        await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-          'Cannot close a deleted poll',
-        );
+        await expect(
+          service.close('msg-1', 'user-1', 'ch-1', null),
+        ).rejects.toThrow('Cannot close a deleted poll');
         expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
       });
 
@@ -659,9 +673,9 @@ describe('PollService', () => {
         mockMessageRepo.findById.mockResolvedValue(cardPoll);
         mockMessageRepo.updateIfLive.mockResolvedValue(null);
 
-        await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-          'Cannot close a deleted poll',
-        );
+        await expect(
+          service.close('msg-1', 'user-1', 'ch-1', null),
+        ).rejects.toThrow('Cannot close a deleted poll');
         expect(mockMessageRepo.update).not.toHaveBeenCalled();
       });
 
@@ -671,9 +685,9 @@ describe('PollService', () => {
           payload: null,
         });
 
-        await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-          'Malformed poll card',
-        );
+        await expect(
+          service.close('msg-1', 'user-1', 'ch-1', null),
+        ).rejects.toThrow('Malformed poll card');
         expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
       });
 
@@ -690,9 +704,9 @@ describe('PollService', () => {
       mockMessageRepo.findById.mockResolvedValue(basePollMessage);
       mockChannelRepo.findById.mockResolvedValue(null);
 
-      await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(
+        service.close('msg-1', 'user-1', 'ch-1', null),
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
   });
@@ -1159,7 +1173,7 @@ describe('PollService', () => {
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
       mockMessageRepo.update.mockResolvedValue(ownPoll);
 
-      await service.close('msg-1', 'user-2', 'ch-1');
+      await service.close('msg-1', 'user-2', 'ch-1', null);
 
       expect(mockMessageRepo.update).toHaveBeenCalled();
     });
@@ -1178,7 +1192,7 @@ describe('PollService', () => {
         service.vote('msg-1', 'user-2', 'ch-1', [1]),
       ).rejects.toThrow(NotAllowedError);
       const canModerate = jest.fn(async () => false);
-      await service.close('msg-1', 'user-2', 'ch-1', canModerate);
+      await service.close('msg-1', 'user-2', 'ch-1', null, canModerate);
 
       expect(mockMessageRepo.update).toHaveBeenCalled();
       // The creator needs no permission, so none is looked up.
@@ -1193,9 +1207,9 @@ describe('PollService', () => {
         archived_at: '2026-01-01T00:00:00.000Z',
       });
 
-      await expect(service.close('msg-1', 'user-2', 'ch-1')).rejects.toThrow(
-        NotAllowedError,
-      );
+      await expect(
+        service.close('msg-1', 'user-2', 'ch-1', null),
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
   });

@@ -178,7 +178,7 @@ export const FEATURE_EVENTS = {
   // Polls (a poll is a chat message of kind `poll`)
   'poll-created': {
     feature: 'polls',
-    properties: ['choice_mode', 'option_count', 'has_expiry'],
+    properties: ['choice_mode', 'option_count', 'has_expiry', 'between'],
   },
   'poll-voted': {
     feature: 'polls',
@@ -218,7 +218,7 @@ export const FEATURE_EVENTS = {
   // Chat
   'message-sent': {
     feature: 'chat',
-    properties: ['kind', 'is_reply', 'attachment_count'],
+    properties: ['kind', 'is_reply', 'attachment_count', 'between'],
   },
   'announcement-posted': { feature: 'announcements', properties: [] },
   'message-forwarded': { feature: 'chat', properties: ['has_comment'] },

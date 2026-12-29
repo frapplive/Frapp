@@ -54,13 +54,20 @@ export class ChatMessageReadService {
     userId: string,
     options?: { limit?: number; before?: string; since?: string },
   ): Promise<MaskedChatMessage[]> {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    const channel = await this.channelAccess.assertChannelAccess(
+      channelId,
+      chapterId,
+      userId,
+      'read',
+      { between: true },
+    );
     instantOrThrow('before', options?.before);
     const [messages, blockedUserIds] = await Promise.all([
       this.messageRepo
         .findByChannel(channelId, {
           ...options,
           limit: clampListLimit(options?.limit),
+          ...(channel.seat?.since ? { notBefore: channel.seat.since } : {}),
         })
         .catch((error: unknown) => {
           // Coded, because "Channel not found" is a 404 on this route too and
@@ -73,7 +80,7 @@ export class ChatMessageReadService {
           }
           throw error;
         }),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      this.chatBlocks.blockedIn(channel, chapterId, userId),
     ]);
     return maskBlockedMessages(messages, blockedUserIds);
   }

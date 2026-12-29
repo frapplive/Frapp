@@ -89,6 +89,8 @@ export function createTableAwareSupabaseMock(options: {
   authUser?: SupabaseAuthUser | null;
   claims?: Record<string, unknown> | null;
   tables: SeededTables;
+  /** What a database function answers, by its name. */
+  rpcs?: Record<string, (args: Record<string, unknown>) => unknown>;
 }) {
   const tables = options.tables;
 
@@ -183,6 +185,13 @@ export function createTableAwareSupabaseMock(options: {
         rows = rows.filter((r) => r[col] !== val);
         return builder;
       }),
+      // `(A,B)` is how PostgREST writes a list.
+      not: jest.fn((col: string, operator: string, val: unknown) => {
+        const left =
+          operator === 'in' ? String(val).slice(1, -1).split(',') : [val];
+        rows = rows.filter((r) => !left.includes(r[col] ?? null));
+        return builder;
+      }),
       in: jest.fn((col: string, vals: unknown[]) => {
         rows = rows.filter((r) => vals.includes(r[col]));
         return builder;
@@ -270,10 +279,13 @@ export function createTableAwareSupabaseMock(options: {
     from: jest.fn().mockImplementation((table: string) => build(table)),
     // `task_read_details` (#5746) answers from the seeded tables, inside the
     // chapter it is given, like the per-table reads it replaced; every other
-    // function answers nothing.
+    // function answers nothing unless the test gives it an answer.
     rpc: jest.fn((fn: string, args: Record<string, unknown> = {}) =>
       Promise.resolve({
-        data: fn === 'task_read_details' ? taskReadDetails(args) : null,
+        data:
+          (fn === 'task_read_details'
+            ? taskReadDetails(args)
+            : options.rpcs?.[fn]?.(args)) ?? null,
         error: null,
       }),
     ),

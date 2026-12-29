@@ -7,6 +7,7 @@ import {
 } from '@repo/validation';
 import { SystemPermissions } from '../constants/permissions';
 import type {
+  ChannelSeat,
   ChannelType,
   OpenedChannel,
   SharedChannel,
@@ -417,6 +418,18 @@ export function sharedChannelRefusal(
 }
 
 /**
+ * Whether a permission the caller holds in the chapter they speak for counts
+ * in this channel. Between chapters it counts only for the council that owns
+ * the channel: a chapter's President holds `*`, and could otherwise remove
+ * every other chapter's messages.
+ */
+export function chapterRunsChannel(
+  channel: Pick<OpenedChannel, 'seat'>,
+): boolean {
+  return channel.seat?.council ?? true;
+}
+
+/**
  * When a message began for whoever reads it: a reply is read with its thread,
  * so it goes by the thread's first message. The database asks the same
  * (`can_read_chat_message`).
@@ -434,7 +447,7 @@ export function messageBegan(
  * in it did.
  */
 export function channelShows(
-  channel: Pick<OpenedChannel, 'seat'>,
+  channel: { seat?: Pick<ChannelSeat, 'since'> },
   began: string,
 ): boolean {
   const since = channel.seat?.since;

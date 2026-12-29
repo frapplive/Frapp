@@ -5,6 +5,7 @@ import type {
   ChapterGroup,
   ChapterGroupMembership,
 } from '#domain/entities/chapter-group.entity';
+import type { ISharedConversationRepository } from '#domain/repositories/shared-conversation.repository.interface';
 import { createChapterGroupRepoMock } from '#test/helpers/chapter-group-repo.mock';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import type { Role } from '#domain/entities/role.entity';
@@ -106,6 +107,11 @@ function noSets(): [IRoleTierRepository, IChapterGroupRepository] {
     } as unknown as IRoleTierRepository,
     createChapterGroupRepoMock(),
   ];
+}
+
+/** For the tests in a chapter's own channel, which never read who else is in it. */
+function noSharedChannels(): ISharedConversationRepository {
+  return {} as ISharedConversationRepository;
 }
 
 function userRepoFrom(
@@ -640,6 +646,7 @@ describe('ChatMentionService.listMentionRoles', () => {
       presenceOf().reader,
       ...noSets(),
       channelAccess,
+      noSharedChannels(),
     );
   }
 
@@ -786,6 +793,7 @@ describe('ChatMentionService.listMentionRoles', () => {
       presenceOf().reader,
       ...noSets(),
       channelAccess,
+      noSharedChannels(),
     );
 
     // 1. Standalone without channel_id: single joined query (1 trip), no roster/users split.
@@ -935,6 +943,7 @@ describe('ChatMentionService.listMentionRoles', () => {
       tierRepo,
       groupRepo,
       readersStub(),
+      noSharedChannels(),
     );
 
     const list = await runWithSharedReads(async () =>
@@ -981,6 +990,7 @@ describe('ChatMentionService.resolveForSend', () => {
         presence.reader,
         ...noSets(),
         readersStub(),
+        noSharedChannels(),
       ),
       getEffectivePermissions,
       onlineUserIds: presence.onlineUserIds,
@@ -1079,6 +1089,7 @@ describe('ChatMentionService.resolveForSend', () => {
         tierRepo,
         groupRepo,
         readersStub(),
+        noSharedChannels(),
       );
     }
     const tier = {
@@ -1493,6 +1504,7 @@ describe('ChatMentionService.resolveForSend', () => {
         presence.reader,
         ...noSets(),
         readersStub(),
+        noSharedChannels(),
       );
       await expect(
         mentions.resolveForSend('ch-1', 'u1', '@Ben @here', CHANNEL),
@@ -1517,6 +1529,7 @@ describe('ChatMentionService.resolveForSend', () => {
       presenceOf().reader,
       ...noSets(),
       readersStub(),
+      noSharedChannels(),
     );
 
     const reported = jest.spyOn(caughtFailure, 'reportCaughtFailure');
@@ -1551,6 +1564,7 @@ describe('ChatMentionService.resolveForSend', () => {
       presenceOf().reader,
       ...noSets(),
       readersStub(),
+      noSharedChannels(),
     );
     const reported = jest.spyOn(caughtFailure, 'reportCaughtFailure');
 
@@ -1589,6 +1603,7 @@ describe('ChatMentionService role picks (#7612)', () => {
       presenceOf(['u2']).reader,
       ...noSets(),
       readersStub(readers),
+      noSharedChannels(),
     );
   }
 
@@ -1693,6 +1708,7 @@ describe('ChatMentionService role picks (#7612)', () => {
         presenceOf().reader,
         ...noSets(),
         readersStub(),
+        noSharedChannels(),
       ).resolveForSend('ch-1', 'u2', '@Officers', CHANNEL),
     ).resolves.toEqual({ mentions: [], rolePicks: [] });
     reported.mockRestore();
@@ -1856,6 +1872,7 @@ describe('ChatMentionService shared chapter reads (#6795)', () => {
       tierRepo,
       groupRepo,
       channelAccess,
+      noSharedChannels(),
     );
 
     return {
@@ -2044,26 +2061,24 @@ describe('ChatMentionService shared chapter reads (#6795)', () => {
     expect(harness.rawFindByChapter).not.toHaveBeenCalled();
   });
 
-  it('resolveForEdit with a channel source function reads members and roles once and keeps previous mentions when quotedAuthorId is undefined', async () => {
+  it('resolveForEdit reads members and roles once and keeps previous mentions when quotedAuthorId is undefined', async () => {
     const roleGated: ChannelAccessFields = {
       ...CHANNEL,
       type: 'ROLE_GATED',
       who_can_see: ['role:officers'],
     };
     const harness = createSharedHarness({ channel: roleGated });
-    const channelSource = jest.fn().mockResolvedValue(roleGated);
 
     const result = await harness.mentions.resolveForEdit(
       'ch-1',
       'u1',
-      channelSource,
+      roleGated,
       'updated @Ann and @Ben',
       ['u3'],
       undefined,
       'earlier',
     );
 
-    expect(channelSource).toHaveBeenCalledTimes(1);
     expect(result.mentions).toEqual(['u1', 'u3']);
     expect(harness.rawIdentities).toHaveBeenCalledTimes(1);
     expect(harness.rawFindByChapter).not.toHaveBeenCalled();

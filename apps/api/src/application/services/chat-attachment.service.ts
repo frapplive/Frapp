@@ -28,6 +28,7 @@ import type {
 import type {
   ChatMessageAttachment,
   ChatMessageAttachmentWithUrl,
+  OpenedChannel,
 } from '#domain/entities/chat.entity';
 import {
   CHAT_SCHEDULED_MESSAGE_REPOSITORY,
@@ -44,7 +45,10 @@ import {
   chatPreviewPathFor,
 } from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
-import { channelAllowsThreads } from '#domain/utils/channel-access';
+import {
+  channelAllowsThreads,
+  channelShows,
+} from '#domain/utils/channel-access';
 import { MAX_ATTACHMENTS_PER_MESSAGE } from '#domain/constants/chat';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
@@ -341,13 +345,16 @@ export class ChatAttachmentService {
       chapterId,
       userId,
       forThread ? 'thread' : 'post',
+      { between: true },
     );
     if (forThread && !channelAllowsThreads(channel)) {
       throw new InvalidInputError('This channel does not take threads');
     }
     for (const file of files) assertChatUploadAllowed(file);
     return Promise.all(
-      files.map((file) => this.mintChatUpload(channelId, chapterId, file)),
+      files.map((file) =>
+        this.mintChatUpload(channelId, channel.chapter_id, file),
+      ),
     );
   }
 
@@ -730,11 +737,18 @@ export class ChatAttachmentService {
     userId: string,
     messageId: string,
   ): Promise<ChatMessageAttachmentWithUrl[]> {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    const channel = await this.channelAccess.assertChannelAccess(
+      channelId,
+      chapterId,
+      userId,
+      'read',
+      { between: true },
+    );
 
-    const [message, blockedUserIds] = await Promise.all([
+    const [message, blockedUserIds, [shown]] = await Promise.all([
       this.messageRepo.findById(messageId),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      this.chatBlocks.blockedIn(channel, chapterId, userId),
+      this.shownAmong(channel, [messageId]),
     ]);
     if (!message || message.channel_id !== channelId) {
       throw new NotFoundError('Message not found');
@@ -754,13 +768,33 @@ export class ChatAttachmentService {
     // withheld rather than served unchecked.
     if (
       message.is_deleted ||
+      !shown ||
       isFromBlockedSender(message.sender_id, new Set(blockedUserIds))
     ) {
       throw new NotFoundError('Message not found');
     }
 
-    const rows = await this.attachmentRepo.findByMessage(messageId, chapterId);
+    const rows = await this.attachmentRepo.findByMessage(
+      messageId,
+      channel.chapter_id,
+    );
     return this.withSignedUrls(rows, { messageId, channelId });
+  }
+
+  /**
+   * Those of `ids` that are in the reader's view (`channelShows`). A reader
+   * who sees all of the channel costs no read.
+   */
+  private async shownAmong(
+    channel: OpenedChannel,
+    ids: readonly string[],
+  ): Promise<readonly string[]> {
+    if (!channel.seat?.since) return ids;
+    const began = await this.messageRepo.findBegan(ids);
+    return ids.filter((id) => {
+      const at = began.get(id);
+      return at !== undefined && channelShows(channel, at);
+    });
   }
 
   /**
@@ -786,7 +820,13 @@ export class ChatAttachmentService {
     userId: string,
     messageIds: readonly string[],
   ): Promise<Record<string, ChatMessageAttachmentWithUrl[]>> {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    const channel = await this.channelAccess.assertChannelAccess(
+      channelId,
+      chapterId,
+      userId,
+      'read',
+      { between: true },
+    );
 
     const ids = [...new Set(messageIds)];
     const result: Record<string, ChatMessageAttachmentWithUrl[]> =
@@ -796,8 +836,14 @@ export class ChatAttachmentService {
     // A block list that cannot be read throws here, as on the single route:
     // files are withheld rather than served unchecked.
     const [rows, blockedUserIds] = await Promise.all([
-      this.attachmentRepo.findByMessages(channelId, ids, chapterId),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      this.shownAmong(channel, ids).then((shown) =>
+        this.attachmentRepo.findByMessages(
+          channelId,
+          shown,
+          channel.chapter_id,
+        ),
+      ),
+      this.chatBlocks.blockedIn(channel, chapterId, userId),
     ]);
     const blocked = new Set(blockedUserIds);
     const visible = rows

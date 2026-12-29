@@ -17,7 +17,16 @@ import type {
   IChatChannelRepository,
   IChatMessageRepository,
 } from '#domain/repositories/chat.repository.interface';
-import type { ChatMessage } from '#domain/entities/chat.entity';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
+import type { ChatMessage, OpenedChannel } from '#domain/entities/chat.entity';
+import {
+  channelShows,
+  chapterRunsChannel,
+  messageBegan,
+} from '#domain/utils/channel-access';
 import {
   ChannelAccessService,
   type ReportedMessageGrant,
@@ -34,7 +43,6 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { chatPushPreview } from './chat-push-preview';
 import { NotificationService } from './notification.service';
 import { LinkPreviewSweepService } from '../workers/link-preview-sweep.service';
-import { ChatChannelService } from './chat-channel.service';
 import {
   InvalidInputError,
   NotAllowedError,
@@ -101,7 +109,8 @@ export class ChatEditService {
     // An edited link's preview is read now, not at the next tick
     // (#6061 step 5).
     private readonly linkPreviews: LinkPreviewSweepService,
-    private readonly chatChannels: ChatChannelService,
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
   ) {}
 
   async editMessage(
@@ -123,16 +132,19 @@ export class ChatEditService {
     // `post`'s read-only gate would let them write a reply they can never
     // fix. Read first to learn which; the archive and audit-log rules
     // apply to both.
-    const seen = await this.channelAccess.assertMessageAccess(
+    const { message: seen } = await this.channelAccess.messageAndChannel(
       messageId,
       chapterId,
       senderId,
+      'read',
+      { between: true },
     );
-    const message = await this.channelAccess.assertMessageAccess(
+    const { message, channel } = await this.channelAccess.messageAndChannel(
       messageId,
       chapterId,
       senderId,
       seen.thread_root_id ? 'thread' : 'post',
+      { between: true },
     );
 
     if (message.sender_id !== senderId) {
@@ -199,22 +211,31 @@ export class ChatEditService {
     const storedPicks = readMentionPicks(message.metadata?.mention_picks);
     const mentionPicks = mentionPicksIn(content, [...picked, ...storedPicks]);
     const storedRolePicks = readRolePicks(message.metadata?.role_picks);
-    const edit = await this.mentions.resolveForEdit(
-      chapterId,
-      senderId,
-      // Who can read it now, which the new body's mentions are narrowed to
-      // (#6783): read only when the new body mentions someone.
-      () =>
-        this.chatChannels.requireChannelInChapter(
-          message.channel_id,
-          chapterId,
-        ),
-      content,
-      message.mentions ?? [],
-      await this.quotedAuthorId(message.reply_to_id ?? null),
-      message.content ?? '',
-      { previous: storedPicks, next: mentionPicks },
+    const previousMentions = message.mentions ?? [];
+    const quotedAuthorId = await this.quotedAuthorId(
+      message.reply_to_id ?? null,
     );
+    const edit = channel.seat
+      ? await this.mentions.resolveForSharedEdit(
+          channel,
+          content,
+          previousMentions,
+          quotedAuthorId,
+          mentionPicks,
+          () => this.beganAt(message),
+        )
+      : await this.mentions.resolveForEdit(
+          chapterId,
+          senderId,
+          // Who can read it now, which the new body's mentions are narrowed
+          // to (#6783).
+          channel,
+          content,
+          previousMentions,
+          quotedAuthorId,
+          message.content ?? '',
+          { previous: storedPicks, next: mentionPicks },
+        );
     const { mentions } = edit;
     // A stored role pick the new body still writes is kept when the new
     // resolve gave its label none (#7612): the role was renamed since, or a
@@ -237,11 +258,11 @@ export class ChatEditService {
       edited_at: new Date().toISOString(),
     });
     // An edit that changed a link has queued it again; one that kept them
-    // queued nothing, so it costs no read.
-    if (linksIn(edited.content) !== linksIn(message.content)) {
+    // queued nothing, so it costs no read. Nothing between chapters is queued.
+    if (!channel.seat && linksIn(edited.content) !== linksIn(message.content)) {
       this.linkPreviews.wake(edited.content);
     }
-    await this.rewriteNotificationsForEdit(edited, chapterId, senderId);
+    await this.rewriteNotificationsForEdit(edited, channel, senderId);
     return edited;
   }
 
@@ -276,20 +297,36 @@ export class ChatEditService {
    * it, and an edit must not hand them more. Best-effort, like the rewrite
    * itself: the edit has landed, so a failed reader lookup is reported and
    * leaves the old text.
+   *
+   * A notification is filed under the chapter its owner reads the channel for,
+   * so between chapters each chapter's readers are rewritten apart.
    */
   private async rewriteNotificationsForEdit(
     edited: ChatMessage,
-    chapterId: string,
+    channel: OpenedChannel,
     editorId: string,
   ): Promise<void> {
-    let readerIds: string[];
+    const readerIds = new Map<string, string[]>();
     try {
-      const readers = await this.channelAccess.listChannelMembers(
-        edited.channel_id,
-        chapterId,
-        editorId,
-      );
-      readerIds = readers.map((r) => r.user_id);
+      if (channel.seat) {
+        const began = await this.beganAt(edited);
+        for (const reader of await this.shared.findReaders(channel.id)) {
+          if (!channelShows({ seat: reader }, began)) continue;
+          const ids = readerIds.get(reader.chapter_id) ?? [];
+          ids.push(reader.user_id);
+          readerIds.set(reader.chapter_id, ids);
+        }
+      } else {
+        const readers = await this.channelAccess.listChannelMembers(
+          edited.channel_id,
+          channel.chapter_id,
+          editorId,
+        );
+        readerIds.set(
+          channel.chapter_id,
+          readers.map((r) => r.user_id),
+        );
+      }
     } catch (err) {
       reportCaughtFailure(this.logger, {
         level: 'warning',
@@ -299,12 +336,23 @@ export class ChatEditService {
       });
       return;
     }
-    await this.notifications.rewriteChatMessagePreview(
-      chapterId,
-      edited.id,
-      chatPushPreview(edited),
-      readerIds,
+    await Promise.all(
+      Array.from(readerIds, ([chapterId, ids]) =>
+        this.notifications.rewriteChatMessagePreview(
+          chapterId,
+          edited.id,
+          chatPushPreview(edited),
+          ids,
+        ),
+      ),
     );
+  }
+
+  private async beganAt(message: ChatMessage): Promise<string> {
+    const root = message.thread_root_id
+      ? await this.messageRepo.findById(message.thread_root_id)
+      : null;
+    return messageBegan(message, root);
   }
 
   /**
@@ -318,7 +366,8 @@ export class ChatEditService {
    * (an archived group DM stays readable, so its pushes are theirs): an id in
    * a channel they can't read, in another chapter, still live, or unknown is
    * simply not returned, so the answer says nothing about messages they
-   * couldn't open.
+   * couldn't open. A push from a conversation between chapters is in the tray
+   * too, so those are asked about by the caller's place in each.
    */
   async findDeletedMessageIds(
     chapterId: string,
@@ -335,9 +384,38 @@ export class ChatEditService {
       deleted.map((row) => row.channel_id),
       { includeArchived: true },
     );
+    const elsewhere = deleted.filter((row) => !readable.has(row.channel_id));
+    const shared = await this.inViewBetweenChapters(
+      chapterId,
+      userId,
+      elsewhere,
+    );
     return deleted
-      .filter((row) => readable.has(row.channel_id))
+      .filter((row) => readable.has(row.channel_id) || shared.has(row.id))
       .map((row) => row.id);
+  }
+
+  private async inViewBetweenChapters(
+    chapterId: string,
+    userId: string,
+    rows: readonly { id: string; channel_id: string }[],
+  ): Promise<Set<string>> {
+    if (rows.length === 0) return new Set();
+    const seats = await this.shared.findSeats(userId, chapterId, [
+      ...new Set(rows.map((row) => row.channel_id)),
+    ]);
+    if (seats.length === 0) return new Set();
+    const channels = new Map(seats.map(({ channel }) => [channel.id, channel]));
+    const began = await this.messageRepo.findBegan(rows.map((row) => row.id));
+    return new Set(
+      rows
+        .filter((row) => {
+          const channel = channels.get(row.channel_id);
+          const at = began.get(row.id);
+          return channel && at !== undefined && channelShows(channel, at);
+        })
+        .map((row) => row.id),
+    );
   }
 
   async deleteMessage(
@@ -350,16 +428,17 @@ export class ChatEditService {
     // log, which nobody removes, `channels:manage` and the President included
     // (#3909). A member's own post there, from before it was read-only, can
     // still go.
-    const message = await this.channelAccess.assertMessageAccess(
+    const { message, channel } = await this.channelAccess.messageAndChannel(
       messageId,
       chapterId,
       requesterId,
       'delete',
+      { between: true },
     );
 
     if (
       message.sender_id !== requesterId &&
-      !hasManagePermission &&
+      !(hasManagePermission && chapterRunsChannel(channel)) &&
       !isAskAnswerPostedBy(message, requesterId)
     ) {
       throw new NotAllowedError(
@@ -367,7 +446,8 @@ export class ChatEditService {
       );
     }
 
-    return this.softDeleteMessage(message, chapterId);
+    // The files are the channel's, so they go by the chapter that owns it.
+    return this.softDeleteMessage(message, channel.chapter_id);
   }
 
   /**

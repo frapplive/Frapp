@@ -9,7 +9,21 @@ import { join, relative } from 'node:path';
  * place in it, and takes the council's id from the channel, never from the
  * caller. Add yours with the spec that proves it.
  */
-const OPTED_IN = ['application/services/shared-conversation.service.ts'];
+const OPTED_IN = [
+  'application/services/chat-attachment.service.ts',
+  'application/services/chat-edit.service.ts',
+  'application/services/chat-message-read.service.ts',
+  'application/services/chat-notification-preference.service.ts',
+  'application/services/chat-reaction.service.ts',
+  'application/services/chat-read-state.service.ts',
+  'application/services/chat-thread.service.ts',
+  'application/services/gif.service.ts',
+  'application/services/poll.service.ts',
+  'application/services/shared-conversation.service.ts',
+  // The send itself (`ChatSendService`), which every other caller makes
+  // without it.
+  'interface/controllers/chat.controller.ts',
+];
 
 const SRC = join(__dirname, '../..');
 

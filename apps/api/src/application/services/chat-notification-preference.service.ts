@@ -188,7 +188,7 @@ export class ChatNotificationPreferenceService {
     userId: string,
     level: ChatNotificationLevel,
   ) {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.assertReads(channelId, chapterId, userId);
     const row = await this.chatNotificationPrefs.upsertChannelLevel(
       userId,
       chapterId,
@@ -210,7 +210,7 @@ export class ChatNotificationPreferenceService {
     chapterId: string,
     userId: string,
   ) {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.assertReads(channelId, chapterId, userId);
     await this.chatNotificationPrefs.deleteChannelLevel(
       userId,
       chapterId,
@@ -242,7 +242,7 @@ export class ChatNotificationPreferenceService {
       );
     }
     const at = Date.now() + length;
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.assertReads(channelId, chapterId, userId);
     const rows = await this.chatNotificationPrefs.findPreferencesForUser(
       userId,
       chapterId,
@@ -266,7 +266,7 @@ export class ChatNotificationPreferenceService {
    * succeeds.
    */
   async unmuteChannel(channelId: string, chapterId: string, userId: string) {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    await this.assertReads(channelId, chapterId, userId);
     const rows = await this.chatNotificationPrefs.findPreferencesForUser(
       userId,
       chapterId,
@@ -289,6 +289,25 @@ export class ChatNotificationPreferenceService {
       );
     }
     return { channel_id: channelId, muted_until: null };
+  }
+
+  /**
+   * Whose channel it is doesn't matter to a level or a mute: the row is the
+   * caller's own, under the chapter they read the channel for, and that is
+   * where the push worker looks for it.
+   */
+  private async assertReads(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.channelAccess.assertChannelAccess(
+      channelId,
+      chapterId,
+      userId,
+      'read',
+      { between: true },
+    );
   }
 }
 

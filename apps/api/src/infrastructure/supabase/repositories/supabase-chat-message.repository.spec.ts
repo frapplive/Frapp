@@ -428,6 +428,29 @@ describe('SupabaseChatMessageRepository — findByChannel since (#2807)', () => 
       }),
     ).rejects.toBeInstanceOf(ChatMessageCursorNotFoundError);
   });
+
+  describe('for a reader whose view begins partway', () => {
+    const notBefore = '2026-01-01T00:00:03.000Z';
+
+    it('answers nothing older, that instant included, even when the newest page is held', async () => {
+      await runWithRequestReads('GET', async () => {
+        await repo.findByChannel(SINCE_A);
+        const messages = await repo.findByChannel(SINCE_A, { notBefore });
+        expect(messages.map((m) => m.id)).toEqual([a(4), a(3)]);
+      });
+    });
+
+    it('refuses a cursor older than that, as it refuses one that is gone', async () => {
+      await expect(
+        repo.findByChannel(SINCE_A, { notBefore, since: a(2) }),
+      ).rejects.toBeInstanceOf(ChatMessageCursorNotFoundError);
+      const after = await repo.findByChannel(SINCE_A, {
+        notBefore,
+        since: a(3),
+      });
+      expect(after.map((m) => m.id)).toEqual([a(4)]);
+    });
+  });
 });
 
 /**
@@ -806,6 +829,42 @@ describe('SupabaseChatMessageRepository — a deleted message is no pin (2026-12
 
   it('counts only those toward the cap', async () => {
     await expect(repo.countPinnedByChannel(CHANNEL_A)).resolves.toBe(1);
+  });
+});
+
+describe('SupabaseChatMessageRepository — findBegan', () => {
+  it('dates a message by itself and a reply by its thread, and knows no other id', async () => {
+    const at = (day: number) => `2026-01-0${day}T00:00:00.000Z`;
+    const row = (id: string, day: number, root: string | null = null) => ({
+      ...message(id, CHANNEL_A, CHAPTER_A, null, 'TEXT'),
+      thread_root_id: root,
+      created_at: at(day),
+    });
+    const harness = createTenantHarness({
+      tables: {
+        chat_channels: [
+          inA({ id: CHANNEL_A, name: 'general', type: 'PUBLIC' }),
+          inB({ id: CHANNEL_B, name: 'general', type: 'PUBLIC' }),
+        ],
+        chat_messages: [
+          row('root', 1),
+          row('reply', 5, 'root'),
+          message(POLL_B, CHANNEL_B, CHAPTER_B),
+        ],
+      },
+      untenantedTables: ['chat_messages'],
+      parentTenant: {
+        chat_messages: { column: 'channel_id', table: 'chat_channels' },
+      },
+    });
+    const repo = new SupabaseChatMessageRepository(harness.client);
+
+    await expect(repo.findBegan(['reply', 'root', 'gone'])).resolves.toEqual(
+      new Map([
+        ['reply', at(1)],
+        ['root', at(1)],
+      ]),
+    );
   });
 });
 

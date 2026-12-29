@@ -481,7 +481,23 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
             message: { kind: null, reply_to_id: 'm0' },
           },
         },
-        { kind: 'text', is_reply: true, attachment_count: 2 },
+        {
+          kind: 'text',
+          is_reply: true,
+          attachment_count: 2,
+          between: false,
+        },
+      ],
+      [
+        'a message in a channel between chapters',
+        {
+          body: {},
+          result: {
+            deduplicated: false,
+            message: { kind: 'text', from_chapter_id: 'ch-1' },
+          },
+        },
+        { kind: 'text', is_reply: false, attachment_count: 0, between: true },
       ],
       [
         'a deduplicated retry',
@@ -504,7 +520,12 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
           },
           result: { deduplicated: false, message: { kind: 'poll' } },
         },
-        { choice_mode: 'single', option_count: 2, has_expiry: true },
+        {
+          choice_mode: 'single',
+          option_count: 2,
+          has_expiry: true,
+          between: false,
+        },
       ],
       [
         "a poll posted with Doesn't close (#3896)",
@@ -514,7 +535,12 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
           },
           result: { deduplicated: false, message: { kind: 'poll' } },
         },
-        { choice_mode: 'single', option_count: 2, has_expiry: false },
+        {
+          choice_mode: 'single',
+          option_count: 2,
+          has_expiry: false,
+          between: false,
+        },
       ],
       [
         'a multi-choice poll with no close time',
@@ -522,7 +548,12 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
           body: { payload: { options: 'x', choice_mode: 'multi' } },
           result: { deduplicated: false, message: { kind: 'poll' } },
         },
-        { choice_mode: 'multi', option_count: 0, has_expiry: false },
+        {
+          choice_mode: 'multi',
+          option_count: 0,
+          has_expiry: false,
+          between: false,
+        },
       ],
       [
         'a text message',
