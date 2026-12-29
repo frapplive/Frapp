@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import {
   minutesOpening,
   minutesOpeningWebHref,
@@ -17,6 +16,7 @@ import {
 import { MINUTES_PATH } from "../resources/resource-paths";
 import { Pane, PaneBody } from "../ui/pane";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** The transcript's part of a meeting's minutes, on its own page (3B4). */
 const TRANSCRIPT: MinutesPart = "transcript";

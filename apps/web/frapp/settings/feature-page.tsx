@@ -17,7 +17,7 @@ import {
 } from "@repo/hooks";
 import type { ModuleSettings } from "@repo/hooks/module-settings";
 import { moduleSettingId, settingMark } from "@repo/hooks/settings-search";
-import { useReplaceAddress } from "../shell/use-replace-address";
+import { useRouter } from "@repo/ui/web/page-move";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";
@@ -87,7 +87,7 @@ export function FeaturePage({
   opened?: FeatureView;
 }) {
   const page = featurePage(id);
-  const replace = useReplaceAddress();
+  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const tab = featureTabFrom(page, params.get("tab"));
@@ -135,7 +135,7 @@ export function FeaturePage({
         query.set("tab", next);
         // In place, as the window moves between its pages (#7605).
         const href = `${pathname}?${query.toString()}`;
-        replace(href);
+        router.replace(href);
       }}
       tabs={tabs.map((each) => ({
         value: each.id!,

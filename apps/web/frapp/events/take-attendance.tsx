@@ -25,7 +25,6 @@ import {
   takeAttendanceMarkOptions,
   useTakeAttendanceFind,
 } from "@repo/hooks/take-attendance-view";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
@@ -46,6 +45,7 @@ import {
   SkeletonWords,
 } from "@repo/ui/web/skeleton";
 import { tellAs } from "@repo/ui/web/toast";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const tell = tellAs("take-attendance: line");
 

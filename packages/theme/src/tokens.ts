@@ -1721,6 +1721,11 @@ export const timing = {
    */
   warmRest: 120,
   /**
+   * Web: how long fetching the next page's code ahead may wait for the app
+   * to go idle (#9423).
+   */
+  pageWarmIdle: 2_000,
+  /**
    * How long the pointer rests on a web photo viewer before its bar, side
    * arrows and thumbnails fade, leaving the photo (#8280). Any movement or
    * key brings them back.

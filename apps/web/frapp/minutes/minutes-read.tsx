@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { handEventFormPrefill } from "@repo/chat-core/event-form";
 import type {
   MinutesComingUpRow,
@@ -28,6 +27,7 @@ import { CutSection } from "./cut-section";
 import { MinutesColumns } from "./minutes-columns";
 import { PressedTask, TaskStack } from "@repo/ui/web/task-card";
 import { MeetingStack, PressedMeeting } from "@repo/ui/web/day-ticket";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const notify = tellNoticeAs("minutes: line");
 const LINES_CLASS = "fr:flex fr:flex-col fr:gap-4";

@@ -7,7 +7,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { useRouter } from "next/navigation";
 import {
   DIRECTORY_WORDS as WORDS,
   useMemberByUserId,
@@ -75,6 +74,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 import { copyText } from "@repo/ui/web/copy";
 import { FactRow } from "@repo/ui/web/fact";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** The way back from a step inside the card, for whoever holds its Escape. */
 export type MemberCardStepBack = RefObject<(() => void) | null>;

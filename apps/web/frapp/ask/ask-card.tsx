@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   useLayoutEffect,
   useMemo,
@@ -71,6 +70,7 @@ import { SOURCE_PRESS_CLASS } from "./ask-sources";
 import { ReportAnswerDialog } from "./report-answer-dialog";
 import { memberFace } from "@repo/hooks/member-face";
 import { AnswerPills } from "@repo/ui/web/answer-pills";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * What Frapp Intelligence offers to make: the thing itself, as it is drawn

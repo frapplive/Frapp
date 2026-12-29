@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import {
   RUSH_BOARD_WORDS,
   rushPipelineAccess,
@@ -44,6 +43,7 @@ import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { clearFailure, tellAs } from "@repo/ui/web/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteActionButton, BidVoteStage } from "./bid-vote-stage";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
 const FAILURE = "bid-vote-page: line";

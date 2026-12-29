@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   isMinutesOwnPart,
@@ -73,6 +73,7 @@ import {
   type SuggestionOpening,
 } from "./suggested-task-card";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;

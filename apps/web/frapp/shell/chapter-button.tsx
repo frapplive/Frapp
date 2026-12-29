@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import {
   chapterSettingsPages,
@@ -28,7 +27,7 @@ import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { START_COUNCIL_PATH } from "../routes";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
-import { usePrefetchPages } from "./use-prefetch-pages";
+import { useRouter, usePrefetchPages } from "@repo/ui/web/page-move";
 
 /** On a second line when it doesn't fit on one: most organizations' names don't. */
 const CHAPTER_NAME_CLASS =

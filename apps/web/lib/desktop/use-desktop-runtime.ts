@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
 import { hashKey, useQueryClient } from "@tanstack/react-query";
 import {
@@ -48,6 +47,7 @@ import {
   reportDesktopUpdateProblem,
 } from "@/lib/desktop/update-problem";
 import { isRealtimeTableLive } from "@/lib/realtime/use-realtime-table";
+import { useRouter } from "@repo/ui/web/page-move";
 
 type UnreadRow = {
   channel_id: string;

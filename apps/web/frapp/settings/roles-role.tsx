@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useIsPermissionHidden } from "@repo/hooks";
 import {
   ROLES_PAGE_WORDS,
@@ -54,6 +53,7 @@ import {
   menuEntries,
 } from "./roles-parts";
 import { rolesViewAddress } from "./roles-address";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * A role, opened (`?view=role&item=<id>`): its card (`role-plate.tsx`), what

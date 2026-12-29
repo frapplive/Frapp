@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { CALENDAR_WORDS } from "@repo/hooks";
 import {
@@ -33,6 +33,7 @@ import { ViewWord } from "@repo/ui/web/view-word";
 import { useCalendarMoves } from "./calendar-moves";
 import { openFromList, PANEL_LIST_MARK } from "./calendar-panel";
 import { TasksView } from "./tasks-view";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const NEW_TASK_PATH = newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT);
 

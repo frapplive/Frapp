@@ -33,7 +33,7 @@ import {
   OFFLINE_WORD,
   type BillingInterval,
 } from "@repo/validation";
-import { useReplaceAddress } from "../shell/use-replace-address";
+import { useRouter } from "@repo/ui/web/page-move";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "@repo/ui/web/button";
@@ -230,7 +230,7 @@ type Plan = ReturnType<typeof usePlanBilling>;
 function useStripeReturn(status: Plan["status"]) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const replace = useReplaceAddress();
+  const router = useRouter();
   const outcome = readCheckoutOutcome(params.get("checkout"));
   return {
     ...useCheckoutReturn(outcome, status),
@@ -239,7 +239,7 @@ function useStripeReturn(status: Plan["status"]) {
       query.delete("checkout");
       const search = query.toString();
       const href = search ? `${pathname}?${search}` : pathname;
-      replace(href);
+      router.replace(href);
     },
   };
 }

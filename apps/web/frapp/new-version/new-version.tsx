@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { carryOver } from "@repo/chat-core/carry-over";
 import { timing } from "@repo/theme/tokens";
 import {
@@ -21,6 +21,46 @@ import { RUNNING_VERSION, servedVersion } from "./version";
 import { webMoveTimer } from "../ui/content-ready";
 
 const reloadPage = () => window.location.reload();
+
+/** Loads `version` in place of this one, with the reason and what goes along. */
+function loadVersion(
+  version: string,
+  note: Parameters<typeof noteReload>[0],
+  reload = reloadPage,
+): void {
+  noteTriedVersion(version);
+  noteReload(note);
+  carryOver();
+  reload();
+}
+
+/**
+ * Loads the new version when it is what took a page's code away, and says
+ * whether it did. Not over something a reload would lose, and once for each
+ * version, so a browser that keeps being given the old one doesn't go round.
+ */
+export async function loadVersionForCode(
+  queryClient: QueryClient,
+  left: () => boolean,
+): Promise<boolean> {
+  const served = await servedVersion();
+  if (
+    left() ||
+    served === null ||
+    served === RUNNING_VERSION ||
+    served === triedVersion() ||
+    somethingToLose(queryClient)
+  ) {
+    return false;
+  }
+  const open = webMoveTimer.open();
+  loadVersion(served, {
+    how: "code",
+    at: open ? Date.now() - (performance.now() - open.pressedAt) : Date.now(),
+    from: open ? open.from : webMoveTimer.current(),
+  });
+  return true;
+}
 
 /** What says the member is here. */
 const TOUCHES = ["pointerdown", "pointermove", "keydown", "wheel", "scroll"];
@@ -47,15 +87,16 @@ export function NewVersionWhileAway({
       busy: () => somethingToLose(queryClient),
       now: () => Date.now(),
       reload: (version, awayMs) => {
-        noteTriedVersion(version);
-        noteReload({
-          how: "away",
-          at: Date.now(),
-          from: webMoveTimer.current(),
-          awayMs,
-        });
-        carryOver();
-        reload();
+        loadVersion(
+          version,
+          {
+            how: "away",
+            at: Date.now(),
+            from: webMoveTimer.current(),
+            awayMs,
+          },
+          reload,
+        );
       },
     });
     const seen = () => quiet.seen(document.visibilityState === "visible");
@@ -89,7 +130,9 @@ export function useReloadNotes(): void {
   useEffect(() => {
     if (!note || (note.how === "press" && !loadedByAMove(note))) return;
     const ms = Date.now() - note.at;
-    if (note.how === "press") webMoveTimer.resume(ms, note.from);
+    if (note.how === "press" || note.how === "code") {
+      webMoveTimer.resume(ms, note.from);
+    }
     whenCaptureOpens(() =>
       captureUiEvent("app-reloaded", {
         how: note.how,

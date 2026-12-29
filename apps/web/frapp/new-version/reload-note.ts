@@ -11,9 +11,10 @@ export type ReloadNote = {
   /**
    * `away`: the app loaded a new version by itself. `press`: a move loaded
    * the whole app again. `ring`: it moved to its member's release ring.
-   * `error`: Reload on the error page.
+   * `error`: Reload on the error page. `code`: a deploy had taken away the
+   * code of the page a press opened.
    */
-  how: "away" | "press" | "ring" | "error";
+  how: "away" | "press" | "ring" | "error" | "code";
   /** The build that was running. */
   version: string;
   /** Epoch ms: when it was pressed, or when the app reloaded itself. */

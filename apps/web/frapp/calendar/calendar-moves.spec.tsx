@@ -13,7 +13,13 @@ import { openFromList } from "./calendar-panel";
  * What the browser's Back and Forward find after something in Calendar is
  * opened and closed (#8673), on jsdom's own history.
  */
-const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+const router = vi.hoisted(() => ({
+  push: vi.fn(),
+  // Between the shell's pages the kit's router moves in place, marks kept.
+  replace: vi.fn((href: string) =>
+    window.history.replaceState(window.history.state, "", href),
+  ),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   useSearchParams: () => new URLSearchParams(window.location.search),

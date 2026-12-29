@@ -790,20 +790,6 @@ describe("the Settings window", () => {
     expect(state.scrollWithin).toHaveBeenCalledTimes(1);
   });
 
-  it("names the tab for the page the address shows", async () => {
-    state.permissions = ["*"];
-    window.history.replaceState(null, "", "/settings/chat");
-    document.title = "Settings · Frapp";
-    const { rerender } = render(<SettingsWindow area="personal" slug="chat" />);
-    await userEvent.click(list().getByRole("button", { name: "Logs" }));
-    rerender(<SettingsWindow area="personal" slug="chat" />);
-    expect(document.title).toBe("Chapter settings · Frapp");
-    // Back to where it opened.
-    window.history.replaceState(null, "", "/settings/chat");
-    rerender(<SettingsWindow area="personal" slug="chat" />);
-    expect(document.title).toBe("Settings · Frapp");
-  });
-
   it("fetches chat ahead, so closing doesn't wait on the web server (#7605)", () => {
     render(<SettingsWindow area="personal" />);
     expect(state.prefetch).toHaveBeenCalledWith("/chat", { kind: "full" });

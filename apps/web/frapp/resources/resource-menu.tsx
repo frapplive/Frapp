@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
 import { failureLine } from "@repo/hooks/error-copy";
@@ -50,6 +49,7 @@ import {
 } from "./resource-dialogs";
 import { MoveResourceDialog } from "./resource-move";
 import { accessPath, folderPath, uploadPath } from "./resource-paths";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** The shared rows as the kit's entries, a line between groups. */
 function menuEntries(

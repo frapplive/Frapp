@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { webLook } from "../look/web";
 import { ContextMenu, type MenuEntries } from "../menu/menu.web";
@@ -6,6 +5,7 @@ import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { RowLook } from "./row.look";
 import { rowPicks, type RowSaid } from "./row.model";
+import { Link } from "../page-move/page-move.web";
 
 export type { RowEmphasis, RowSaid, RowSize } from "./row.model";
 

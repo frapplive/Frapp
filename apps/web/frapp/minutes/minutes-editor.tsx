@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import {
   useMinutesEditor,
   type MinutesEditor,
@@ -36,6 +35,7 @@ import { MinutesProperties } from "./minutes-readers";
 import { MinutesTicket } from "./minutes-ticket";
 import { MinutesWriting } from "./minutes-writing";
 import { PostMinutes } from "./post-minutes";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const COPY = MINUTES_PAGE_EDITOR_COPY;
 

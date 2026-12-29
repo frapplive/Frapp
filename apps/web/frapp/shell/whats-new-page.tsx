@@ -1,7 +1,6 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useRecordWhatsNewSeen } from "@repo/hooks";
 import {
   FRESH_RELEASE_NOTE_CAPTION,
@@ -24,6 +23,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { CHAT_PATH } from "./pages";
 import { useReturnTo } from "./place-address";
 import { usePageSeen } from "../new-version/use-page-seen";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * What's new as a page (3H, #7693; board P3HWhatsNew, Paul's yes of

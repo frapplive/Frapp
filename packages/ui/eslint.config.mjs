@@ -69,6 +69,17 @@ export default [
     },
   },
   {
+    // The shared link and router: Next's own, wrapped.
+    files: ["src/page-move/page-move.web.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntaxExcept(["pageMove"]),
+      ],
+    },
+  },
+  {
     // A look needs none of this: its types take a token's name and no value.
     files: ["src/**/*.phone.tsx"],
     rules: {

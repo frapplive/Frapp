@@ -6,12 +6,12 @@ import {
   useLayoutEffect,
   useSyncExternalStore,
 } from "react";
-import { useRouter } from "next/navigation";
 import { BARE_ROOM } from "@repo/hooks/start-house";
 import { useListChapters } from "@repo/hooks/use-chapters";
 import { START_WORDS } from "@repo/validation";
 import { HOME_PATH } from "../../routes";
 import { Stage } from "../stage";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** Marks the history entries where a first chapter was looked for. */
 const FIRST = "frappFirstChapter";

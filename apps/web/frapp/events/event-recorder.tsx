@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { useRecorderPage } from "@repo/hooks/recorder-page";
 import type { RecorderPlace, RecorderQuestion } from "@repo/hooks/recorder-row";
@@ -26,6 +25,7 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { dismissToast, errorToast, toast } from "@repo/ui/web/toast";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const toasts = { toast, errorToast, dismissToast };
 

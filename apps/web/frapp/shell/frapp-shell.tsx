@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Suspense,
   useCallback,
@@ -31,6 +31,7 @@ import {
 import { NewPane } from "./new-pane";
 import { NewVersionWhileAway } from "../new-version/new-version";
 import { reloadFor } from "../new-version/reload-note";
+import { PageAtAddress } from "./page-views";
 import { drawsBeforeCheck, shellPageFor } from "./pages";
 import { RememberAddress } from "./place-address";
 import { AwayHostProvider } from "./away-host";
@@ -49,6 +50,7 @@ import { KeepFrame } from "./keep-frame";
 import { MAIN_ID, SkipLink } from "./skip-link";
 import { WarmAhead } from "./warm-ahead";
 import { WhatsNewLater } from "./whats-new-later";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const reloadForRing = () => reloadFor("ring");
 
@@ -184,7 +186,11 @@ function ShellBody({ children }: { children: ReactNode }) {
           {/* Always this wrapper, so opening the panel never remounts the page. */}
           <div className={over ? "fr:hidden" : "fr:contents"}>
             <PanelBesideContext.Provider value={view !== null && !over}>
-              {checked || drawsBeforeCheck(page) ? children : <FrappLoading />}
+              {checked || drawsBeforeCheck(page) ? (
+                <PageAtAddress>{children}</PageAtAddress>
+              ) : (
+                <FrappLoading />
+              )}
             </PanelBesideContext.Provider>
           </div>
           {over && closePanel ? (

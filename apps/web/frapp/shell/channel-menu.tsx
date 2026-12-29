@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   HIDE_CONVERSATION_FAILED_TITLE,
   useCategoryActions,
@@ -36,6 +35,7 @@ import { errorToast, tellAs } from "@repo/ui/web/toast";
 import { chatAddress, useOpenChannelDesk } from "./open-channel";
 import { albumAddress } from "./pages";
 import { copyText } from "@repo/ui/web/copy";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** Each row's symbol; `on` is a pinned channel or a running mute. */
 function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {

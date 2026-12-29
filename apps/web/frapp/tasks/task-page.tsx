@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { taskProofRefusal, useMemberDisplayNames, useNow } from "@repo/hooks";
 import { useTaskSteps } from "@repo/hooks/task-steps";
@@ -82,6 +81,7 @@ import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 import { BoxPress } from "@repo/ui/web/box";
 import { memberFace } from "@repo/hooks/member-face";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
+import { useRouter } from "@repo/ui/web/page-move";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 

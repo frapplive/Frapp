@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   RESOURCES_WORDS,
@@ -49,6 +48,7 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { BACKWORK_VIEW } from "./backwork/backwork-paths";
 import type { useResourceMenu } from "./resource-menu";
 import { folderPath } from "./resource-paths";
+import { useRouter } from "@repo/ui/web/page-move";
 
 type ResourceMenu = ReturnType<typeof useResourceMenu>;
 

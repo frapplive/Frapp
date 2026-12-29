@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { minutesComposerCard } from "@repo/chat-core/composer-card";
 import {
@@ -36,6 +35,7 @@ import type { SymbolName } from "@repo/ui/web/symbol";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
 import { copyText } from "@repo/ui/web/copy";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const ICONS: Record<MinutesMenuKey, SymbolName> = {
   details: "adjust",

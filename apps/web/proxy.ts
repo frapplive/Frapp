@@ -251,10 +251,9 @@ export async function proxy(request: NextRequest) {
  * second request. Next 16.5 sends that fetch without `next-router-prefetch`
  * (`segment-cache/cache.js`, "We omit the prefetch header from a legacy full
  * prefetch"), so the proxy still runs on it; the session check simply happens
- * when the fetch is made instead of at the click. The new app's Settings
- * doors and its close make full prefetches this way
- * (`frapp/shell/use-prefetch-pages.ts`, #7605): one each as a menu opens or
- * the window mounts, not one per row. If Next ever sends the header on a full
+ * when the fetch is made instead of at the click. `usePrefetchPages`
+ * (`packages/ui/src/page-move/page-move.web.tsx`, #7605) makes full
+ * prefetches this way for pages the shell doesn't draw itself. If Next ever sends the header on a full
  * prefetch, this skip would let a reused one past the proxy, so recheck it on
  * a Next upgrade.
  *

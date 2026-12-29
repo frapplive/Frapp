@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDeleteEvent, useMyPermissions, useViewerUserId } from "@repo/hooks";
 import { sharedEventCard } from "@repo/hooks/composer-form-cards";
@@ -26,6 +25,7 @@ import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { copyText } from "@repo/ui/web/copy";
+import { useRouter } from "@repo/ui/web/page-move";
 
 export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 
