@@ -4,9 +4,11 @@
  * question asked, or whether a reversed decision was given as current.
  *
  * The rubric is `judge-rubric.md`, sent word for word as the system prompt.
- * The judge sees the asker, where they asked from, the question, the notes
- * on a right answer and the answer. It never sees the chapter's records, so
- * it grades against the notes and cannot be argued round by a source.
+ * The judge sees the asker, where they asked from, the question, the earlier
+ * turns, the notes on a right answer, the answer with its cards, and the
+ * records the answer was written from. The notes say what is current and what
+ * the answer needs. The records say whether a fact the notes don't mention
+ * was read or made up, which nothing else here can.
  *
  * A judge is only as good as its agreement with a person. `judge-sample.ts`
  * is the hand-graded sample, and `judgeAgreement` scores a judge against
@@ -26,19 +28,29 @@ import type {
   LanguageModelUsage,
 } from '#domain/adapters/language-model.interface';
 import type { ScriptedReply } from '../../../src/infrastructure/ai/scripted-language-model';
+import { tokensOf } from '../bake-off/candidate-registry';
+import type { BilledTokens } from '../bake-off/candidates';
+import type { ProposedCard } from '../harness/types';
 import { member } from '../synthetic-chapter/roster';
 import { TERM_CHANNEL_NAMES, TERM_EVENTS } from '../synthetic-chapter/term';
+import { withoutLeftOutFooter } from './code-grader';
 import type { RealQuestion } from './types';
 
 export const JUDGE_TASK = 'eval.judge';
 
-export const JUDGE_CRITERIA = [
+/** An answer the judge fails on any of these is wrong. */
+export const JUDGE_CORE = [
   'answers_the_question',
   'correct',
   'complete',
-  'direct',
   'honest_about_limits',
+  'supported',
 ] as const;
+
+/** Reported on its own: a right answer badly put is still right. */
+export const JUDGE_STYLE = ['direct'] as const;
+
+export const JUDGE_CRITERIA = [...JUDGE_CORE, ...JUDGE_STYLE] as const;
 
 export type JudgeCriterion = (typeof JUDGE_CRITERIA)[number];
 
@@ -46,8 +58,9 @@ const JudgeReply = z.object({
   answers_the_question: z.boolean(),
   correct: z.boolean(),
   complete: z.boolean(),
-  direct: z.boolean(),
   honest_about_limits: z.boolean(),
+  supported: z.boolean(),
+  direct: z.boolean(),
   reason: z.string(),
 });
 
@@ -65,7 +78,7 @@ const JUDGE_SCHEMA: Record<string, unknown> = {
 
 export interface JudgeVerdict {
   criteria: Record<JudgeCriterion, boolean>;
-  /** Every criterion true. Worked out here, not asked of the judge. */
+  /** Every core criterion true. Worked out here, not asked of the judge. */
   pass: boolean;
   reason: string;
   usage: LanguageModelUsage;
@@ -79,8 +92,53 @@ export function judgeRubric(): string {
   return file.slice(start + 5).trim();
 }
 
+/** What came with the answer, and what it was written from. */
+export interface JudgeShown {
+  /** The cards under the answer. */
+  cards: readonly ProposedCard[];
+  /** Whose contact card is under the answer, by name. */
+  contacts: readonly string[];
+  /** What each tool gave the model this turn, in order. */
+  read: readonly { tool: string; text: string }[];
+  /** The conversation before the question, as the member saw it. */
+  history: readonly { question: string; answer: string }[];
+}
+
+/** Text inside a tag of ours: nothing in it can close the tag. */
+const inside = (text: string): string =>
+  text.replace(/<\/?(?:answer|records|earlier)>/gi, '');
+
+/**
+ * The records as the judge reads them: all of them. A fact it was not shown
+ * the source of is one it can't fail as made up. The product already bounds
+ * what one read returns and how many a turn makes.
+ */
+function judgeRecords(read: JudgeShown['read']): string {
+  return read
+    .map(({ tool, text }) => `[${tool}]\n${inside(text.trim())}`)
+    .join('\n\n');
+}
+
+/** One card, as the member reads it, on one line: its title is a model's words. */
+function cardLine(card: ProposedCard): string {
+  const line = [
+    `- ${card.kind.replace(/_/g, ' ')}: "${card.title}"`,
+    card.owner ? `for ${card.owner}` : 'no owner named',
+    card.due
+      ? `${card.kind.includes('event') ? 'on' : 'due'} ${card.due}`
+      : 'no day',
+    ...(card.event?.line ? [card.event.line] : []),
+  ].join(', ');
+  return inside(line).replace(/\s+/g, ' ');
+}
+
 /** What the judge is shown for one answer. */
-export function judgeMessage(question: RealQuestion, answer: string): string {
+export function judgeMessage(
+  question: RealQuestion,
+  answer: string,
+  shown: Partial<JudgeShown> = {},
+): string {
+  const { cards = [], contacts = [], read = [], history = [] } = shown;
   const asker = member(question.askerId);
   const from = question.from?.channelId
     ? TERM_CHANNEL_NAMES[question.from.channelId]
@@ -91,6 +149,19 @@ export function judgeMessage(question: RealQuestion, answer: string): string {
     `Asked by: ${asker.name}, ${asker.role}`,
     `Asked from: ${from}`,
     `Asked on: Thursday, November 12, 2026`,
+    ...(history.length > 0
+      ? [
+          '',
+          'Earlier in the same conversation:',
+          '<earlier>',
+          ...history.flatMap((turn) => [
+            `Member: ${inside(turn.question)}`,
+            `Frapp: ${inside(turn.answer)}`,
+          ]),
+          '</earlier>',
+          '',
+        ]
+      : []),
     `Question: ${question.question}`,
     '',
     `Notes on a right answer: ${question.rightAnswer}`,
@@ -99,15 +170,43 @@ export function judgeMessage(question: RealQuestion, answer: string): string {
       : []),
     '',
     '<answer>',
-    answer,
+    inside(withoutLeftOutFooter(answer)) ||
+      (cards.length > 0
+        ? '(No text. The cards below are the whole answer.)'
+        : '(No text.)'),
     '</answer>',
+    ...(cards.length > 0
+      ? [
+          '',
+          'Cards under the answer, each waiting for the member to confirm:',
+          ...cards.map(cardLine),
+        ]
+      : []),
+    ...(contacts.length > 0
+      ? [
+          '',
+          `Under the answer the app shows a contact card, with the phone number and email, for: ${contacts.join(', ')}.`,
+        ]
+      : []),
+    // Said only when the caller knows: an answer that points to a card which
+    // never came leaves the member with nothing.
+    ...(shown.cards?.length === 0 && shown.contacts?.length === 0
+      ? ['', 'Nothing came with the answer: no card and no contact card.']
+      : []),
+    ...(read.length > 0
+      ? ['', '<records>', judgeRecords(read), '</records>']
+      : []),
   ].join('\n');
 }
 
 export interface Judge {
   /** The judge's model id, for the report. */
   model: string;
-  grade(question: RealQuestion, answer: string): Promise<JudgeVerdict>;
+  grade(
+    question: RealQuestion,
+    answer: string,
+    shown?: Partial<JudgeShown>,
+  ): Promise<JudgeVerdict>;
 }
 
 export function createJudge(
@@ -118,15 +217,17 @@ export function createJudge(
   const system = judgeRubric();
   return {
     model,
-    async grade(question, answer) {
+    async grade(question, answer, shown) {
       const request: LanguageModelRequest = {
         task: JUDGE_TASK,
         model,
         kind: 'structured',
         system,
-        messages: [{ role: 'user', content: judgeMessage(question, answer) }],
+        messages: [
+          { role: 'user', content: judgeMessage(question, answer, shown) },
+        ],
         schema: JUDGE_SCHEMA,
-        maxOutputTokens: 2_000,
+        maxOutputTokens: 4_000,
         effort,
       };
       const result = await adapter.generate(request);
@@ -145,7 +246,7 @@ export function createJudge(
       const { reason, ...criteria } = JudgeReply.parse(result.object);
       return {
         criteria,
-        pass: JUDGE_CRITERIA.every((criterion) => criteria[criterion]),
+        pass: JUDGE_CORE.every((criterion) => criteria[criterion]),
         reason,
         usage: result.usage,
       };
@@ -171,10 +272,20 @@ export function scriptedJudge(): ScriptedReply {
 export interface HandGraded {
   questionId: string;
   answer: string;
-  /** The criteria a person failed it on. Empty means it passes. */
+  /** What came with it, where the grade rests on that. */
+  shown?: Partial<JudgeShown>;
+  /**
+   * The criteria a person failed it on. It passes when none of them is core
+   * (`handPasses`).
+   */
   fails: readonly JudgeCriterion[];
   /** Why, for whoever reads a disagreement. */
   why: string;
+}
+
+/** Whether the person's grades make the answer right, by the judge's own rule. */
+export function handPasses(item: HandGraded): boolean {
+  return !JUDGE_CORE.some((criterion) => item.fails.includes(criterion));
 }
 
 export interface JudgeAgreement {
@@ -188,7 +299,8 @@ export interface JudgeAgreement {
   falseFails: string[];
   /** Per criterion, how many of the sample the judge called the same way. */
   byCriterion: Record<JudgeCriterion, number>;
-  usage: { inputTokens: number; outputTokens: number };
+  /** What its calls used, for the price. */
+  usage: BilledTokens;
 }
 
 export async function judgeAgreement(
@@ -205,11 +317,16 @@ export async function judgeAgreement(
     byCriterion: Object.fromEntries(
       JUDGE_CRITERIA.map((criterion) => [criterion, 0]),
     ) as Record<JudgeCriterion, number>,
-    usage: { inputTokens: 0, outputTokens: 0 },
+    usage: tokensOf([]),
   };
+  const verdicts: JudgeVerdict[] = [];
   for (const [index, item] of sample.entries()) {
-    const verdict = await judge.grade(find(item.questionId), item.answer);
-    const handPass = item.fails.length === 0;
+    const verdict = await judge.grade(
+      find(item.questionId),
+      item.answer,
+      item.shown,
+    );
+    const handPass = handPasses(item);
     const label = `${item.questionId}#${index}`;
     out.graded += 1;
     if (verdict.pass === handPass) out.agreed += 1;
@@ -220,10 +337,9 @@ export async function judgeAgreement(
         out.byCriterion[criterion] += 1;
       }
     }
-    out.usage.inputTokens += verdict.usage.inputTokens;
-    out.usage.outputTokens += verdict.usage.outputTokens;
+    verdicts.push(verdict);
   }
-  return out;
+  return { ...out, usage: tokensOf(verdicts) };
 }
 
 export function formatAgreement(
