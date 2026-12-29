@@ -60,6 +60,15 @@ content_path = "./supabase/templates/confirmation.html"
 enabled = true
 uri = "pg-functions://postgres/public/custom_access_token_hook"
 
+# Lets someone's own AI app sign in to Frapp's `/mcp` as them (#8039). Auth sends
+# the browser to this path on `site_url`, where the member picks a chapter and
+# connects. Dynamic registration is how an AI app introduces itself; which ones
+# may connect is decided on that page and again by the token hook.
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/connect"
+allow_dynamic_registration = true
+
 [auth.external.google]
 enabled = false
 

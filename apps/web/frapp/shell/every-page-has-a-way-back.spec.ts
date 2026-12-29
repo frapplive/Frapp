@@ -52,6 +52,8 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // on to Messages; the sidebar beside it is the way anywhere else.
   "/[...missing]":
     "Any address no page answers: the not-found page, inside the shell.",
+  // An AI app sends a member here to say yes or no (#8039); both go back to it.
+  "/connect": "Connecting an AI app, with no shell around it.",
   // Starting a council (#8757): outside the shell, since a founder may have
   // no chapter yet. Back on its first step goes to Messages, or to joining
   // with no space.

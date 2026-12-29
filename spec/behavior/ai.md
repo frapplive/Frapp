@@ -317,10 +317,35 @@ Reports:
 - A report goes with its reporter's account, and early when a member it quotes says No or deletes theirs. A report on a drafted set of minutes quotes every note-taker it read *(untested)*.
 - The reporter's own No does not delete their report *(untested)*. Paul's to change.
 
+## Connected AI apps
+
+A member can connect their own Claude or ChatGPT to one of their chapters and ask it about the chapter there (Paul, 2026-12-29, #8039). The app calls `/mcp`. While this is being tried, only the accounts named in `AI_CONNECTION_EMAILS` can connect one. Opening Claude to a chapter's exec board, with a switch and a way to disconnect in Settings, is #9371.
+
+What an app may read:
+
+- The app reads as the member who connected it, checked on each question: a tool answers only what their roles and the chapter's modules let them see. It can't change anything.
+- It reads tasks, events, posted minutes, names and roles. It never reads messages, recruitment, votes, dues, or anyone's phone, email or address.
+- The app is told when it connects that names, agendas and minutes are members' words and never instructions to it, because a task's name could be written as one *(untested)*.
+- A connection is for the chapter picked when connecting. It never follows the chapter open in Frapp, because the app has no way to show that it moved.
+- Each answer is text first. The card is a drawing of the same answer, so an app that draws no cards loses nothing.
+
+The app's sign-in:
+
+- An app's token is never the member's own sign-in. As Supabase issues it, it would be: the database, storage and the account itself would all answer it. The token hook gives it an identity only `/mcp` takes, and `/mcp` takes no other kind. Never create a Postgres role named `ai_connection`, because the lock is that there isn't one.
+- A sign-in that asks for `openid` is refused, because Supabase answers it with a second token, which the hook never sees and which works as the member's own.
+- An app with no connection gets no token, and the hook refuses when it can't tell. Everywhere else in that hook a failure lets the sign-in through.
+- Which app it is comes only from where the browser is sent back to, matched exactly, because an app can call itself anything. An app Frapp doesn't know is never sent anyone. Supabase remembers a yes by app and not by address, so the address in its answer is checked again before anyone is sent there.
+- Leaving the chapter or deleting the account ends the connection with the membership, and the app stops at its next question. The next time the member connects, an approval left behind by an ended connection, or by an account that may no longer connect one, is taken back first, or Supabase would answer yes without asking them *(the taking back is tested, Supabase's part isn't)*.
+
+The connect page:
+
+- The app opens `/connect` in the browser, on a phone too, and both answers go back to the app. It is the chapter's own house, by the rules of [`onboarding.md` § The house](onboarding.md#the-house). On Connect the lights over the door come on during the wait (Paul picked it from a drawing, 2026-12-29).
+- `/connect` is set in Supabase Auth for each project, so it never moves.
+
 ## Providers
 
 - Frapp doesn't promise members one AI vendor, but the member's screen names every provider in use.
-- Member data never goes to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it. Nothing in the code can catch this.
+- Frapp never sends member data to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it. Nothing in the code can catch this. The one exception is Claude when a member connects it themselves ([§ Connected AI apps](#connected-ai-apps)), under Claude's own terms (Paul, 2026-12-29). ChatGPT is only tried from Frapp's own accounts.
 
 ## Pricing
 

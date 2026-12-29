@@ -1,0 +1,71 @@
+/**
+ * The AI apps a member can connect to Frapp (#8039; `spec/behavior/ai.md`
+ * § Connected AI apps). An app is known by where Frapp sends the member back
+ * to, never by the name it gives itself: anyone can register a client called
+ * "Claude".
+ */
+export const AI_APPS = {
+  claude: {
+    name: "Claude",
+    site: "claude.ai",
+    terms: "https://www.anthropic.com/legal/consumer-terms",
+    privacy: "https://www.anthropic.com/legal/privacy",
+  },
+  chatgpt: {
+    name: "ChatGPT",
+    site: "chatgpt.com",
+    terms: "https://openai.com/policies/terms-of-use/",
+    privacy: "https://openai.com/policies/privacy-policy/",
+  },
+} as const;
+
+export type AiApp = keyof typeof AI_APPS;
+
+export const AI_APP_KEYS = Object.keys(AI_APPS) as [AiApp, ...AiApp[]];
+
+const CALLBACKS: readonly { app: AiApp; hosts: string[]; path: RegExp }[] = [
+  {
+    app: "claude",
+    hosts: ["claude.ai", "claude.com"],
+    path: /^\/api\/mcp\/auth_callback$/,
+  },
+  {
+    app: "chatgpt",
+    hosts: ["chatgpt.com"],
+    path: /^\/(connector_platform_oauth_redirect|connector\/oauth\/[A-Za-z0-9_-]+)$/,
+  },
+];
+
+/** The app a sign-in returns to, or null for one Frapp doesn't connect. */
+export function aiAppForCallback(callback: string): AiApp | null {
+  let url: URL;
+  try {
+    url = new URL(callback);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.port || url.username || url.password) {
+    return null;
+  }
+  return (
+    CALLBACKS.find(
+      ({ hosts, path }) =>
+        hosts.includes(url.hostname) && path.test(url.pathname),
+    )?.app ?? null
+  );
+}
+
+/**
+ * Where a request to connect stands when its page opens:
+ * - `ask`: waiting for this member's answer.
+ * - `not_allowed`: their account can't connect one.
+ * - `unknown_app`: it returns somewhere Frapp doesn't connect.
+ * - `answered`: already connected; go to `redirect_url`.
+ */
+export const AI_CONNECT_STATUSES = [
+  "ask",
+  "not_allowed",
+  "unknown_app",
+  "answered",
+] as const;
+export type AiConnectStatus = (typeof AI_CONNECT_STATUSES)[number];

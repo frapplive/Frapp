@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useLayoutEffect,
-  useRef,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   useYourChapters,
   type YourChapter,
@@ -14,7 +8,6 @@ import {
 import { START_WORDS } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { JOIN_PATH } from "../../routes";
-import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
@@ -26,6 +19,7 @@ import { useLeaving } from "../leaving";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";
 import { useSeen } from "../use-seen";
+import { YourMark } from "../your-mark";
 import { useOwnEmail } from "./own-email";
 
 const OPEN_FAILED = "your-chapters: open failed";
@@ -123,7 +117,7 @@ function Fitted({ rows, children }: { rows: number; children: ReactNode }) {
 
 /** One chapter: its letters on its own colour, its name and its school. */
 function ChapterRow({
-  chapter: { name, school, letters, accent },
+  chapter,
   ruled,
   behind,
   onClick,
@@ -134,6 +128,7 @@ function ChapterRow({
   behind: boolean;
   onClick: () => void;
 }) {
+  const { name, school } = chapter;
   return (
     <div className={cn(behind && "fr:opacity-in-flight")}>
       <FindRow
@@ -142,14 +137,7 @@ function ChapterRow({
         ruled={ruled}
         onClick={onClick}
       >
-        <span
-          className="fr:flex"
-          style={
-            accent ? (chapterAccentVars(accent) as CSSProperties) : undefined
-          }
-        >
-          <ChapterMark name={name} text={letters} size="large" />
-        </span>
+        <YourMark chapter={chapter} />
         <FindWords title={name} detail={school} />
         <Opens />
       </FindRow>

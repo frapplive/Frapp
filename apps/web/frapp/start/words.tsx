@@ -121,8 +121,21 @@ export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
  * the keyboard too.
  */
 export function TermsLine() {
-  const { beside } = useAround();
   const { lead, terms, middle, privacy, tail } = START_WORDS.terms;
+  return (
+    <SmallPrint>
+      {lead}
+      <Document href={TERMS_URL}>{terms}</Document>
+      {middle}
+      <Document href={PRIVACY_URL}>{privacy}</Document>
+      {tail}
+    </SmallPrint>
+  );
+}
+
+/** What is true of a press on the button over it. */
+export function SmallPrint({ children }: { children: ReactNode }) {
+  const { beside } = useAround();
   return (
     <p
       className={cn(
@@ -130,16 +143,18 @@ export function TermsLine() {
         !beside && "fr:mx-auto fr:text-center",
       )}
     >
-      {lead}
-      <Document href={TERMS_URL}>{terms}</Document>
-      {middle}
-      <Document href={PRIVACY_URL}>{privacy}</Document>
-      {tail}
+      {children}
     </p>
   );
 }
 
-function Document({ href, children }: { href: string; children: string }) {
+export function Document({
+  href,
+  children,
+}: {
+  href: string;
+  children: string;
+}) {
   return (
     <a
       {...pressAttributes(children)}

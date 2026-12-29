@@ -14,6 +14,7 @@ import type {
   ActivityTaskReads,
   ActivityUnreadStart,
   AddPhotosOutcome,
+  AiConnection,
   AiReport,
   AiRun,
   AiSuggestion,
@@ -333,6 +334,7 @@ export interface Database {
       ai_ask_photos: TableDefinition<AskPhotoRow>;
       ai_ask_trace_steps: TableDefinition<AskTraceStepRow>;
       ai_ask_traces: TableDefinition<AskTraceRow>;
+      ai_connections: TableDefinition<AiConnection>;
       ai_reports: TableDefinition<AiReport>;
       ai_runs: TableDefinition<AiRun>;
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;

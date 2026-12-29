@@ -1,16 +1,8 @@
+import { emailList, validateEmailList } from './email-list';
+
 type Env = Record<string, unknown>;
 
 const TEAM_EMAILS = 'FRAPP_TEAM_EMAILS';
-const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
-
-function entries(env: Env, name: string): string[] {
-  const value = env[name];
-  if (typeof value !== 'string') return [];
-  return value
-    .split(',')
-    .map((entry) => entry.trim().toLowerCase())
-    .filter(Boolean);
-}
 
 /**
  * Who answers the suggestions board as Frapp (#8869;
@@ -19,7 +11,7 @@ function entries(env: Env, name: string): string[] {
  * the team and the board has no team view.
  */
 export function frappTeamEmails(env: Env = process.env): ReadonlySet<string> {
-  return new Set(entries(env, TEAM_EMAILS));
+  return new Set(emailList(env, TEAM_EMAILS));
 }
 
 /**
@@ -28,21 +20,10 @@ export function frappTeamEmails(env: Env = process.env): ReadonlySet<string> {
  * `frappTeamEmails`, which gives a right on the suggestions board.
  */
 export function teamAccountEmails(env: Env = process.env): string[] {
-  return entries(env, 'TEAM_ACCOUNT_EMAILS');
+  return emailList(env, 'TEAM_ACCOUNT_EMAILS');
 }
 
-/**
- * Boot-time check, called from `validateEnv`: an entry that isn't an address
- * would leave someone off the team with nothing to say so. Never echoes a
- * value.
- */
+/** Boot-time check, called from `validateEnv`. Never echoes a value. */
 export function validateFrappTeamEnv(env: Env): string[] {
-  const wrong = entries(env, TEAM_EMAILS).filter(
-    (entry) => !EMAIL.test(entry),
-  ).length;
-  return wrong === 0
-    ? []
-    : [
-        `${TEAM_EMAILS} has ${wrong} ${wrong === 1 ? 'entry that is not an email address' : 'entries that are not email addresses'}. Separate addresses with commas.`,
-      ];
+  return validateEmailList(env, TEAM_EMAILS);
 }

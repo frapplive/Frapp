@@ -9670,6 +9670,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai-connections/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An AI app asking to connect: which, and may it. */
+        get: operations["AiConnectionController_open_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections/requests/{requestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect the app to one of the caller’s chapters. */
+        post: operations["AiConnectionController_approve_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections/requests/{requestId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Not now: the app is told no. */
+        post: operations["AiConnectionController_decline_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/google-calendar": {
         parameters: {
             query?: never;
@@ -21867,6 +21918,30 @@ export interface components {
              * @example webcal://api.frapp.live/v1/calendar-feed/feed.ics?token=your-private-token
              */
             webcal_url: string;
+        };
+        AiConnectRequestDto: {
+            /**
+             * @description `ask`: waiting for this member. `not_allowed`: their account cannot connect one. `unknown_app`: an app Frapp does not connect. `answered`: already connected, go to `redirect_url`.
+             * @enum {string}
+             */
+            status: "ask" | "not_allowed" | "unknown_app" | "answered";
+            /**
+             * @description Told by where the app sends members back to, not its name.
+             * @enum {string|null}
+             */
+            app: "claude" | "chatgpt" | null;
+            redirect_url: string | null;
+        };
+        ApproveAiConnectDto: {
+            /**
+             * Format: uuid
+             * @description The chapter the app may read, one the caller is in.
+             */
+            chapter_id: string;
+        };
+        AiConnectAnswerDto: {
+            /** @description Where the member goes now: back to the app. */
+            redirect_url: string;
         };
         GoogleCalendarStatusDto: {
             /** @description Whether this server offers Google Calendar. False until its Google settings are set; clients then hide the option. */
@@ -43732,6 +43807,121 @@ export interface operations {
         responses: {
             /** @description No link has this token. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiConnectionController_open_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectRequestDto"];
+                };
+            };
+            /** @description It expired or was answered. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiConnectionController_approve_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveAiConnectDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectAnswerDto"];
+                };
+            };
+            /** @description It expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiConnectionController_decline_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectAnswerDto"];
+                };
+            };
+            /** @description It expired. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

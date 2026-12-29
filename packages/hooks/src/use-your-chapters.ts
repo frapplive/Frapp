@@ -92,7 +92,7 @@ export function useYourChapters({
             retry: () => void list.refetch(),
           }
         : null,
-    house: row ? houseOf(row) : FRAPP_HOUSE,
+    house: row ? yourHouse(row) : FRAPP_HOUSE,
     /** The one being opened, until it is open or wouldn't. */
     picked: picked?.id ?? null,
     /** It is this account's chapter now: go in. */
@@ -105,7 +105,8 @@ export function useYourChapters({
   };
 }
 
-function yourChapter({
+/** One of them, as its row and its mark say it. */
+export function yourChapter({
   chapter_id: id,
   chapter,
 }: ChapterMembershipSummary): YourChapter {
@@ -118,7 +119,8 @@ function yourChapter({
   };
 }
 
-function houseOf({ chapter }: ChapterMembershipSummary): HouseView {
+/** Its own house, across the street. */
+export function yourHouse({ chapter }: ChapterMembershipSummary): HouseView {
   return chapterOnTheStreet(
     { name: chapter.name, accent: chapter.accent_color },
     chapterMarkFor(chapter).text,

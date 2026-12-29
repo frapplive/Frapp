@@ -109,6 +109,7 @@ const PUBLIC: Readonly<Record<string, string>> = {
  */
 const OUTSIDE_THE_APP: Readonly<Record<string, string>> = {
   "/start-council": "Start a council (#7695).",
+  "/connect": "Connecting an AI app, opened by that app (#8039).",
   "/join": "Joining from an invite (#6560).",
   "/welcome": "The name step after a join (#6560).",
   "/found": "Founding a chapter (#6562).",
