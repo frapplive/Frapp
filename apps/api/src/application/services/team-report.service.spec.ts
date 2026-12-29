@@ -24,6 +24,8 @@ const report = (over: Partial<FrappReport> = {}): FrappReport => ({
   closed_at: null,
   message_id: 'message-1',
   channel_id: 'channel-1',
+  channel_type: 'COUNCIL_JOB',
+  messages: null,
   message_gone: false,
   council_id: 'council-1',
   council_name: 'State IFC',

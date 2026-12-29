@@ -9,6 +9,7 @@
  * message row but a foreign key.
  */
 import type { ReportReader } from '@repo/validation';
+import type { ChatMessageKind } from './chat.entity';
 
 /**
  * The reasons a member can pick from when filing a report.
@@ -157,6 +158,16 @@ export interface ChatMessageReportRow extends Omit<
   /** When its email to the team goes next. Null owes none. */
   mail_due_at: string | null;
   mail_attempts: number;
+  /** Set on a report on a whole conversation, which has no `message_id`. */
+  reported_messages: ReportedMessage[] | null;
+}
+
+/** One message as it read when its conversation was reported. */
+export interface ReportedMessage {
+  id: string;
+  content: string;
+  kind: ChatMessageKind;
+  created_at: string;
 }
 
 /**

@@ -68811,7 +68811,8 @@
         "type": "string",
         "enum": [
           "COUNCIL_JOB",
-          "COUNCIL_ANNOUNCEMENTS"
+          "COUNCIL_ANNOUNCEMENTS",
+          "SHARED_DM"
         ]
       },
       "SharedLatestMessageDto": {
@@ -69089,12 +69090,27 @@
           },
           "council": {
             "type": "boolean",
-            "description": "They are here for the council."
+            "description": "They are here for a council."
           },
           "title": {
             "type": "string",
             "nullable": true,
             "description": "Their role in that chapter or council, while they are here."
+          },
+          "chapter_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The chapter’s name as it was last known, which stays once the chapter is deleted."
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true,
+            "description": "Only in a conversation between two people, while they are here."
+          },
+          "bio": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only in a conversation between two people, while they are here."
           }
         },
         "required": [
@@ -69104,7 +69120,10 @@
           "chapter_id",
           "here",
           "council",
-          "title"
+          "title",
+          "chapter_name",
+          "class_year",
+          "bio"
         ]
       },
       "SharedConversationPeopleDto": {

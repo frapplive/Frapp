@@ -23409,7 +23409,7 @@ export interface components {
             until: string | null;
         };
         /** @enum {string} */
-        BetweenChapters: "COUNCIL_JOB" | "COUNCIL_ANNOUNCEMENTS";
+        BetweenChapters: "COUNCIL_JOB" | "COUNCIL_ANNOUNCEMENTS" | "SHARED_DM";
         SharedLatestMessageDto: {
             /** Format: uuid */
             channel_id: string;
@@ -23510,10 +23510,16 @@ export interface components {
             chapter_id: string | null;
             /** @description False for someone who left, whose earlier messages the caller can still see. */
             here: boolean;
-            /** @description They are here for the council. */
+            /** @description They are here for a council. */
             council: boolean;
             /** @description Their role in that chapter or council, while they are here. */
             title: string | null;
+            /** @description The chapter’s name as it was last known, which stays once the chapter is deleted. */
+            chapter_name: string | null;
+            /** @description Only in a conversation between two people, while they are here. */
+            class_year: number | null;
+            /** @description Only in a conversation between two people, while they are here. */
+            bio: string | null;
         };
         SharedConversationPeopleDto: {
             /** @description One row for each person and chapter, so someone who wrote for two has two. */

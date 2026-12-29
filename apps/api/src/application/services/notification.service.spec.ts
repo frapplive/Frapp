@@ -196,6 +196,7 @@ describe('NotificationService', () => {
     notifications_enabled: null,
     draws_chat_pushes: false,
     opens_shared_chats: false,
+    opens_shared_direct: false,
   };
   /** What `basePushToken` goes to the provider as. */
   const basePushTarget = {

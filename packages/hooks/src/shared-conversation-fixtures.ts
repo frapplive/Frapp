@@ -69,6 +69,9 @@ export function sharedPersonFixture(
     here: true,
     council: false,
     title: "President",
+    chapter_name: "Name of chapter-1",
+    class_year: null,
+    bio: null,
     ...over,
   };
 }

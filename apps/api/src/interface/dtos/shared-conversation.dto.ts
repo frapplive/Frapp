@@ -159,7 +159,7 @@ export class SharedConversationPersonDto implements SharedConversationPerson {
   })
   here: boolean;
 
-  @ApiProperty({ description: 'They are here for the council.' })
+  @ApiProperty({ description: 'They are here for a council.' })
   council: boolean;
 
   @ApiProperty({
@@ -168,6 +168,30 @@ export class SharedConversationPersonDto implements SharedConversationPerson {
     description: 'Their role in that chapter or council, while they are here.',
   })
   title: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The chapter’s name as it was last known, which stays once the chapter is deleted.',
+  })
+  chapter_name: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Only in a conversation between two people, while they are here.',
+  })
+  class_year: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Only in a conversation between two people, while they are here.',
+  })
+  bio: string | null;
 }
 
 /** `GET /v1/shared-conversations/{id}/people`. */
