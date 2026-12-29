@@ -21,23 +21,47 @@ import {
   type EmbeddingResult,
   type ILanguageModel,
   type ILanguageModelRegistry,
+  LanguageModelError,
   type LanguageModelEffort,
   type LanguageModelRequest,
   type LanguageModelResult,
   type LanguageModelStreamEvent,
+  type LanguageModelUsage,
 } from '#domain/adapters/language-model.interface';
 import { buildLanguageModelRegistry } from '../../../src/infrastructure/ai/language-model-registry';
 import {
   ScriptedLanguageModel,
   type ScriptedReplies,
 } from '../../../src/infrastructure/ai/scripted-language-model';
-import type { BakeOffCandidate } from './candidates';
+import type { BakeOffCandidate, BilledTokens } from './candidates';
 
 /** One provider call, measured. No text. */
 export interface MeteredCall {
   task: string;
   latencyMs: number;
   outcome: 'completed' | 'refused' | 'error';
+  /** What the adapter said it cost in tokens. Null when it never said. */
+  usage: LanguageModelUsage | null;
+}
+
+/** A finished reply, before anything of Frapp's checks it. */
+export type CandidateReply = Extract<
+  LanguageModelResult,
+  { outcome: 'completed' }
+>;
+
+/** Everything the calls used, for the price (`billedUsd`). */
+export function tokensOf(
+  calls: readonly Pick<MeteredCall, 'usage'>[],
+): BilledTokens {
+  const sum = (of: (usage: LanguageModelUsage) => number | undefined) =>
+    calls.reduce((total, { usage }) => total + ((usage && of(usage)) ?? 0), 0);
+  return {
+    inputTokens: sum((usage) => usage.inputTokens),
+    outputTokens: sum((usage) => usage.outputTokens),
+    cachedInputTokens: sum((usage) => usage.cachedInputTokens),
+    cacheWriteTokens: sum((usage) => usage.cacheCreationInputTokens),
+  };
 }
 
 export interface CandidateRegistry {
@@ -53,12 +77,18 @@ export interface CandidateOptions {
    */
   effort?: LanguageModelEffort;
   /**
+   * The output ceiling of every generation, instead of the catalog's. A
+   * model's thinking is spent from the same tokens as its answer, so a high
+   * effort can need a higher one. Left out, the catalog's stands.
+   */
+  maxOutputTokens?: number;
+  /**
    * Called with each request as it goes to the model, before the call. For a
    * check on what a model was shown; the caller must keep no text from it.
    */
   onRequest?: (request: LanguageModelRequest) => void;
-  /** Called with what the model wrote, before anything of Frapp's checks it. */
-  onReply?: (text: string) => void;
+  /** Called with what the model wrote and asked for, before anything of Frapp's checks it. */
+  onReply?: (reply: CandidateReply) => void;
 }
 
 export const ALLOW_PAID_ENV = 'AI_EVALS_ALLOW_PAID';
@@ -108,6 +138,7 @@ class MeteredModel implements ILanguageModel {
       task: request.task,
       latencyMs: 0,
       outcome: 'error',
+      usage: null,
     };
     try {
       const sent: LanguageModelRequest = {
@@ -116,12 +147,22 @@ class MeteredModel implements ILanguageModel {
         ...(this.options.effort === undefined
           ? {}
           : { effort: this.options.effort }),
+        ...(this.options.maxOutputTokens === undefined
+          ? {}
+          : { maxOutputTokens: this.options.maxOutputTokens }),
       };
       this.options.onRequest?.(sent);
       const result = await this.inner.generate(sent);
       call.outcome = result.outcome;
-      if (result.outcome === 'completed') this.options.onReply?.(result.text);
+      call.usage = result.usage;
+      if (result.outcome === 'completed') this.options.onReply?.(result);
       return result;
+    } catch (error) {
+      // A reply that could not be read was still written, and still billed.
+      if (error instanceof LanguageModelError) {
+        call.usage = error.details.usage ?? null;
+      }
+      throw error;
     } finally {
       call.latencyMs = performance.now() - startedAt;
       this.calls.push(call);

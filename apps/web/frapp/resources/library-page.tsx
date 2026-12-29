@@ -9,9 +9,10 @@ import {
   mayUploadDocuments,
   placeFromAddress,
   useBackworkLibrary,
-  useDocumentFolders,
   useMinutesList,
   useNowDate,
+  usePlaceFiles,
+  useResourceFile,
   useResourceSearchLibrary,
   useResourcesData,
   type BackworkViewer,
@@ -52,6 +53,7 @@ import { DriveStatusButton } from "./drive-status";
 import { FolderImportPane } from "./folder-import";
 import { NewMinutesPane } from "./new-minutes";
 import {
+  AccessFailedPane,
   AccessWaitingPane,
   FileAccessPane,
   FolderAccessPane,
@@ -125,19 +127,24 @@ export function LibraryPage({
     chatOnly: access.chatOnly,
   }).includes("newMinutes");
   const data = useResourcesData();
-  // The folders' own read, only to see it re-reading (it shares the cache):
-  // New folder pushes its access address before the list holds the folder.
-  const folderRead = useDocumentFolders({ enabled: false });
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
   const typeParam = params.get(WEB_ADDRESS_PARAMS.documents.type);
-  const place = data.index
-    ? placeFromAddress(data.index, folderParam, typeParam)
-    : undefined;
+  const files = usePlaceFiles(
+    data.index
+      ? placeFromAddress(data.index, folderParam, typeParam)
+      : undefined,
+  );
+  const { place } = files;
   const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
   const menu = useResourceMenu(data, place?.key ?? null, fileParam);
-  const library = useResourceSearchLibrary(data.index);
   const panelParam = params.get(WEB_ADDRESS_PARAMS.documents.panel);
   const accessParam = params.get(WEB_ADDRESS_PARAMS.documents.access);
+  const accessFolder = data.folderRows?.find((row) => row.id === accessParam);
+  // Its own read only for an id that is no folder's.
+  const accessFile = useResourceFile(
+    accessFolder ? "" : (accessParam ?? ""),
+    data.index,
+  );
   // Resources' own page: where the address leads once the library says, since
   // it may name a folder that isn't there yet (`?type=minutes`).
   const atTop = data.index
@@ -164,6 +171,14 @@ export function LibraryPage({
   // 3C1 timed a search at 40 to 75 ms over 4,172 documents: the field keeps
   // up with the keys, and the list follows a moment behind.
   const query = useDeferredValue(typed);
+  // A search matches the whole library, which is read from the moment the
+  // field is stood in. The meetings' search has all it needs already.
+  const [searchingAt, setSearchingAt] = useState<string | null>(null);
+  const library = useResourceSearchLibrary({
+    enabled:
+      (searchingAt === placeAddress || typed.trim() !== "") &&
+      !(place && isMinutesPlace(place) && selectingAt !== place.key),
+  });
   const now = useNowDate();
   // The Minutes folder's meetings, null anywhere else.
   const {
@@ -236,7 +251,6 @@ export function LibraryPage({
     return <DrivePane onBack={backToPlace} />;
   }
   if (accessParam && data.index) {
-    const accessFolder = data.folderRows?.find((row) => row.id === accessParam);
     if (accessFolder && accessFolder.my_level === "manage") {
       return (
         <FolderAccessPane
@@ -246,16 +260,18 @@ export function LibraryPage({
         />
       );
     }
-    const accessDoc = data.index.documents.find(
-      (doc) => doc.id === accessParam,
-    );
-    if (accessDoc) {
-      return <FileAccessPane doc={accessDoc} onBack={backToPlace} />;
+    if (accessFile.doc) {
+      return <FileAccessPane doc={accessFile.doc} onBack={backToPlace} />;
+    }
+    if (accessFile.failed) {
+      return (
+        <AccessFailedPane failed={accessFile.failed} onBack={backToPlace} />
+      );
     }
     // A folder just made (New folder opens its access straight away) isn't
     // in the list until the folders' re-read lands: wait for it, as the
     // phone's access screen does, rather than say there is no such folder.
-    if (folderRead.isFetching) {
+    if (accessFile.waiting || data.retrying) {
       return <AccessWaitingPane onBack={backToPlace} />;
     }
   }
@@ -333,6 +349,7 @@ export function LibraryPage({
       ) : place ? (
         <ResourcesPlaceList
           place={place}
+          files={files}
           data={data}
           menu={menu}
           selecting={selectingAt === place.key}
@@ -358,7 +375,10 @@ export function LibraryPage({
             onSelect={() => setSelectingAt(place.key)}
           />
         ) : null}
-        <div className="fr:shrink-0">
+        <div
+          className="fr:shrink-0"
+          onFocus={() => setSearchingAt(placeAddress)}
+        >
           <SearchField
             // The pane's body is a column that scrolls: it keeps its height.
             value={typed}

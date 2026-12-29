@@ -488,7 +488,7 @@ function createCorpusWorld(
     calls,
     cards,
     documentFor: (id: string, quote: string) => {
-      if (id.startsWith('message:')) return id.slice('message:'.length);
+      if (id.startsWith('message:')) return id.split(':')[1];
       if (id.startsWith('document:') || id.startsWith('meeting:')) {
         const parts = id.split(':');
         return corpus.documentFor(parts[2] ?? parts[1] ?? id, quote);
@@ -516,9 +516,23 @@ const ASKED_BACK = {
 // you". The author can carry their roles in brackets.
 const SAID =
   /^[^\n:]*? in #[\w-]+ on [^\n:]*? at \d{1,2}:\d{2}\s?(?:AM|PM)(?:, [^:\n]+)?: /;
-function saidIn(quote: string): string {
-  const first = quote.split('\n').find((line) => line.trim() !== '') ?? quote;
-  return SAID.test(first) ? first.replace(SAID, '') : quote;
+
+/**
+ * The tool's words before an item of the minutes: "Action item for Dante
+ * Reyes, due Sunday, November 8, 2026: ...". A quote may start partway
+ * through them. The officer's words, which the synthetic minutes hold, come
+ * after the colon.
+ */
+const ITEM_LEAD =
+  /^(?:Action item [^\n:]*|[^\n:]*\b(?:due \w+day, \w+ \d{1,2}, \d{4}|with no due day)|Decision(?: \(vote: [^)\n]*\))?|Tabled): /;
+
+/** What a quote says in somebody's own words, one entry per line the tool led. */
+export function saidIn(quote: string): string[] {
+  const lines = quote.split('\n').filter((line) => line.trim() !== '');
+  const first = lines[0] ?? quote;
+  if (SAID.test(first)) return [first.replace(SAID, '')];
+  if (!lines.some((line) => ITEM_LEAD.test(line))) return [quote];
+  return lines.map((line) => line.replace(ITEM_LEAD, ''));
 }
 
 export function createLoopAgent(
@@ -573,6 +587,7 @@ export function createLoopAgent(
             userId: world.userId,
             question: invocation.question,
             ...(invocation.history ? { history: invocation.history } : {}),
+            ...(invocation.more ? { effort: 'more' as const } : {}),
             enabledModules: null,
             timeZone: 'America/New_York',
             // A client that draws every card an answer comes with; passing this
@@ -611,8 +626,14 @@ export function createLoopAgent(
             text: askedBack ? ASKED_BACK[askedBack] : '',
             refused: false,
             citations: [],
+            keptCitations: 0,
             toolCalls: world.calls,
             proposals: inPlace,
+            status: 'answered',
+            ownWords: askedBack !== null,
+            truncated: false,
+            leftOut: false,
+            contacts: [],
           };
         }
         const sources = answer.sources;
@@ -625,13 +646,24 @@ export function createLoopAgent(
               citation.quote,
             );
             return documentId
-              ? [{ documentId, quotedText: saidIn(citation.quote) }]
+              ? saidIn(citation.quote).map((quotedText) => ({
+                  documentId,
+                  quotedText,
+                }))
               : [];
           }),
+          keptCitations: answer.citations.length,
           toolCalls: world.calls,
           proposals: (answer.proposals ?? []).flatMap(
             (id) => world.cards.get(id) ?? [],
           ),
+          status: answer.status,
+          ownWords: answer.own_words === true,
+          truncated: answer.truncated,
+          leftOut:
+            askLeftOutLines(answer.left_out_messages, answer.unlinked_messages)
+              .length > 0,
+          contacts: (answer.contacts ?? []).map((contact) => contact.name),
         };
       })();
     },

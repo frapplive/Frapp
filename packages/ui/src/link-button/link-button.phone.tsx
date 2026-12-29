@@ -79,7 +79,7 @@ export function LinkButton(
         </Text>
         {opens ? <Symbol name="open" size="small" tint={ink} /> : null}
       </Pressable>
-      {reason}
+      {unmet === null ? null : reason}
     </View>
   );
 }

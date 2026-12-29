@@ -4,7 +4,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFrappClient } from "@repo/hooks";
-import { useWarmPlace, useWarmRecord } from "@repo/hooks/place-reads";
+import {
+  useWarmPlace,
+  useWarmRecord,
+  type WarmRecord,
+} from "@repo/hooks/place-reads";
 import { useViewerUserId } from "@repo/hooks/use-user";
 import { timing } from "@repo/theme/tokens";
 import { WEB_ADDRESS_PARAMS, type ShellPlace } from "@repo/validation";
@@ -23,7 +27,7 @@ export type WarmTarget = {
   address: string;
   /** The place it belongs to, `null` for one with no reads of its own. */
   place: ShellPlace | null;
-  record: { kind: "event" | "task" | "album"; id: string } | null;
+  record: WarmRecord | null;
   channelId: string | null;
 };
 
@@ -43,7 +47,7 @@ export function warmTargetOf(address: string): WarmTarget | null {
   const place = PLACE_OF.get(url.pathname) ?? null;
   if (!place && url.pathname !== CHAT_PATH) return null;
   const id = (param: string) => url.searchParams.get(param);
-  const { events, photos, chat } = WEB_ADDRESS_PARAMS;
+  const { events, photos, chat, documents } = WEB_ADDRESS_PARAMS;
   let record: WarmTarget["record"] = null;
   if (place === "calendar") {
     const event = id(events.event);
@@ -53,6 +57,9 @@ export function warmTargetOf(address: string): WarmTarget | null {
   } else if (place === "photos") {
     const album = id(photos.album);
     if (album) record = { kind: "album", id: album };
+  } else if (place === "resources") {
+    const folder = id(documents.folder);
+    if (folder) record = { kind: "folder", id: folder };
   }
   const channelId =
     place === "messages" || url.pathname === CHAT_PATH

@@ -285,8 +285,8 @@ export type MinutesReadersPicker = {
  *
  * Who manages the folder is read from the folders and permissions on a
  * draft too (both small), so Edit folder doesn't hang on what Resources
- * happened to cache; the whole library is read only once posted, for the
- * row and Move.
+ * happened to cache; what Resources opens with is read only once posted, for
+ * the row and Move.
  */
 export function useMinutesReadersPicker(
   meeting: Pick<MeetingMinutes, "id" | "status">,

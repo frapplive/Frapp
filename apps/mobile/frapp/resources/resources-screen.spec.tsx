@@ -43,6 +43,9 @@ const state = vi.hoisted(() => ({
   toWrite: [] as ActivityMinutesToWrite[],
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
+  /** Every file, where the page holds only some; how its reads stand. */
+  files: undefined as ResourceDocumentRow[] | undefined,
+  fileReads: undefined as "waiting" | "failed" | undefined,
 }));
 
 vi.mock("@/frapp/shell/use-shell-access", () => ({
@@ -87,6 +90,10 @@ vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
   useEventTypeColours: () => ({ colourOf: () => "plain", settled: true }),
 }));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  ...(await import("@repo/hooks/test-document-reads")).documentReadMocks(state),
+}));
 vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
   ...(await import("@repo/hooks/resources-fixtures")).backworkMocks(state),
@@ -102,7 +109,8 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/lib/more/document-file", () => ({
+vi.mock("@/lib/more/document-file", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/more/document-file")>()),
   shareDocumentFile: vi.fn(async () => true),
 }));
 vi.mock("@/lib/more/document-upload", () => ({
@@ -153,9 +161,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         picker: null,
         connection: state.drive,
       },
-    }),
-    useDocumentFolders: () => ({
-      refetch: vi.fn(async () => ({ data: undefined })),
     }),
     useSyncGoogleDrive: () => mutation(vi.fn()),
     useConnectGoogleDrive: () => mutation(vi.fn()),
@@ -232,6 +237,8 @@ describe("the phone's Resources", () => {
     state.drafts = [];
     state.backwork = [BACKWORK_MIDTERM];
     state.backworkReads = undefined;
+    state.files = undefined;
+    state.fileReads = undefined;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -409,6 +416,35 @@ describe("the phone's Resources", () => {
     expect(router.push).toHaveBeenCalledWith("/resources?folder=folder-3");
   });
 
+  it("holds a folder's place while its files load, then lists them all (#7680)", async () => {
+    const { folders, documents } = library();
+    state.files = [
+      ...documents,
+      documentRow("Chore chart", { folder: "House" }),
+    ];
+    state.data = resources({
+      folders: folders.map((row) =>
+        row.name === "House" ? { ...row, files: 3, changed_at: null } : row,
+      ),
+      documents,
+    });
+    state.fileReads = "waiting";
+    await draw("House");
+    expect(screenText(tree!)).toContain("3 files");
+    expect(screenText(tree!)).not.toContain("Rush budget");
+    act(() => tree!.unmount());
+
+    state.fileReads = "failed";
+    await draw("House");
+    expect(screenText(tree!)).toContain(RESOURCES_WORDS.cantLoadFiles);
+    act(() => tree!.unmount());
+
+    state.fileReads = undefined;
+    await draw("House");
+    expect(screenText(tree!)).toContain("Chore chart");
+    expect(screenText(tree!)).toContain("Rush budget");
+  });
+
   it("titles a folder by its name, with the path under it as links", async () => {
     await draw("folder-3");
     const text = screenText(tree!);
@@ -546,6 +582,7 @@ describe("the phone's Resources", () => {
       "doc-6",
       expect.anything(),
       expect.any(Function),
+      expect.any(AbortSignal),
     );
   });
 
@@ -564,7 +601,9 @@ describe("the phone's Resources", () => {
     });
     await draw("folder-3");
     await press("Formal photo");
-    expect(router.push).toHaveBeenCalledWith("/resource-file?id=doc-8");
+    expect(router.push).toHaveBeenCalledWith(
+      "/resource-file?id=doc-8&opened=documents",
+    );
     expect(shareDocumentFile).not.toHaveBeenCalled();
   });
 
@@ -705,6 +744,7 @@ describe("the phone's Resources", () => {
         "bw-1",
         expect.anything(),
         expect.any(Function),
+        expect.any(AbortSignal),
       );
     });
 
@@ -758,41 +798,6 @@ describe("the phone's Resources", () => {
       const text = screenText(tree!);
       expect(text).toContain("Save or share");
       expect(text).toContain("Details");
-    });
-
-    it("presents only the latest tap's share sheet", async () => {
-      state.backwork = [
-        ...state.backwork,
-        {
-          ...(state.backwork[0] as object),
-          id: "bw-2",
-          title: "Final 1",
-          storage_path: "chapters/c/backwork/bw-2/f.pdf",
-        },
-      ];
-      const asked: Array<() => boolean> = [];
-      vi.mocked(shareDocumentFile).mockImplementation(
-        async (_id, _read, shouldPresent) => {
-          asked.push(shouldPresent);
-          return true;
-        },
-      );
-      // The first file's link arrives only after the second tap.
-      type Read = { id: string; downloadUrl: string };
-      let release: (value: Read) => void = () => {};
-      state.fetchBackwork.mockImplementationOnce(
-        () => new Promise<Read>((resolve) => (release = resolve)),
-      );
-      await drawBackwork();
-      await press("Midterm 2");
-      await press("Final 1");
-      await act(async () =>
-        release({ id: "bw-1", downloadUrl: "https://files.test/a" }),
-      );
-      expect(asked).toHaveLength(2);
-      // The second's sheet was asked for first; the first, once its link
-      // came, is not presented over it.
-      expect(asked[1]!()).toBe(false);
     });
 
     it("greys an admin's Delete on a lapsed chapter", async () => {

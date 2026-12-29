@@ -170,7 +170,7 @@ export function useResourceMenu(
   };
 
   // One share sheet at a time, the latest tap winning (`useShareOneSheet`).
-  const shareOne = useShareOneSheet(RESOURCES_WORDS.cantDownload);
+  const shareOne = useShareOneSheet(RESOURCES_WORDS.cantDownload, "documents");
   const shareFile = (doc: ResourceDocumentRow) =>
     shareOne(doc.id, () => fetchUrl.mutateAsync(doc.id));
 
@@ -182,10 +182,7 @@ export function useResourceMenu(
         }
         return;
       case "viewer":
-        // Opening a file drops a sheet still on its way from an earlier
-        // tap, so it never lands over the file now open.
-        shareOne.drop();
-        router.push(asRoute(resourceFilePath(doc.id)));
+        router.push(asRoute(resourceFilePath(doc.id, "documents")));
         return;
       case "share":
         shareFile(doc);

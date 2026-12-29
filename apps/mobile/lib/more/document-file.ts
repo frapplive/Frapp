@@ -61,6 +61,12 @@ export function documentFile(
   );
 }
 
+/** What kind of file it is, as the extension it gets: "pdf". */
+export function documentExtension(payload: unknown): string | undefined {
+  const file = documentFile(payload);
+  return file ? fileExtension(file.name) : undefined;
+}
+
 /** `documentFile`'s rule, from the three facts it reads. */
 function fileNameAndType(
   contentType: string | null | undefined,
@@ -94,12 +100,13 @@ function fileNameAndType(
  *
  * It downloads `forcedDownloadUrl`, falling back to the inline `downloadUrl`
  * on a server that predates it: a download writes the bytes to disk either
- * way, so neither is ever shown as a page here.
+ * way, so neither is ever shown as a page here. `signal` stops the download.
  */
 export async function shareDocumentFile(
   id: string,
   payload: unknown,
   shouldPresent: () => boolean,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   const url = selectForcedDownloadUrl(payload) ?? selectDownloadUrl(payload);
   const file = documentFile(payload);
@@ -111,6 +118,7 @@ export async function shareDocumentFile(
       folder: "documents",
       dialogTitle: title ?? "Open document",
       shouldPresent,
+      signal,
     },
   );
 }

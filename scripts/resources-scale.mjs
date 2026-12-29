@@ -39,9 +39,10 @@
 // `scale-`). Both refuse any database that is not on this machine, so neither
 // can reach staging or production whatever the environment holds.
 //
-// `measure` reads `GET /v1/documents?minutes=true` and
+// `measure` reads `GET /v1/documents/summary` (what Resources opens with),
+// `GET /v1/documents?minutes=true` (every file, for a search) and
 // `GET /v1/documents/folders` from the local API the way the screens do, and
-// prints how long each took and how large it was. `--dump` saves both answers
+// prints how long each took and how large it was. `--dump` saves the answers
 // as JSON, which `packages/hooks/src/resources-scale.spec.ts` times the shared
 // browse rules over (`RESOURCES_SCALE_DUMP=<file>`).
 
@@ -456,7 +457,16 @@ const BACKWORK_DEPARTMENTS = [
   ["ACCT", "Accounting"],
   ["COGS", null],
 ];
-const BACKWORK_TYPES = ["Exam", "Midterm", "Final Exam", "Quiz", "Homework", "Lab", "Study Guide", "Notes"];
+const BACKWORK_TYPES = [
+  "Exam",
+  "Midterm",
+  "Final Exam",
+  "Quiz",
+  "Homework",
+  "Lab",
+  "Study Guide",
+  "Notes",
+];
 const BACKWORK_VARIANTS = ["Student Copy", "Blank Copy", "Answer Key"];
 const BACKWORK_SEMESTERS = ["Spring", "Summer", "Fall", "Winter"];
 const BACKWORK_PROFESSORS = Array.from(
@@ -472,7 +482,8 @@ const BACKWORK_MARK = "/backwork/scale-";
 const BACKWORK_DEPARTMENT_MARK = " (scale seed)";
 
 async function seedBackwork({ chapter, user }) {
-  if (!chapter || !user) fail("seed-backwork needs --chapter <id> and --user <id>");
+  if (!chapter || !user)
+    fail("seed-backwork needs --chapter <id> and --user <id>");
   const next = random(7305);
   let seededDepartments = 0;
   const client = database();
@@ -483,7 +494,9 @@ async function seedBackwork({ chapter, user }) {
       [chapter, `%${BACKWORK_MARK}%`],
     );
     if (existing.rows[0].count > 0) {
-      fail("This chapter already holds a scale backwork library. Run clean-backwork first.");
+      fail(
+        "This chapter already holds a scale backwork library. Run clean-backwork first.",
+      );
     }
     await client.query("begin");
     // A code the chapter has already is left alone: the seed files only
@@ -504,7 +517,9 @@ async function seedBackwork({ chapter, user }) {
     }
     seededDepartments = departments.length;
     if (departments.length === 0) {
-      fail("Every department code the seed uses is already this chapter's. Nothing seeded.");
+      fail(
+        "Every department code the seed uses is already this chapter's. Nothing seeded.",
+      );
     }
     const professors = [];
     for (const name of BACKWORK_PROFESSORS) {
@@ -520,21 +535,28 @@ async function seedBackwork({ chapter, user }) {
       const department = departments[Math.floor(next() * departments.length)];
       const course = String(1000 + Math.floor(next() * 6) * 110 + (i % 9));
       const type = BACKWORK_TYPES[Math.floor(next() * BACKWORK_TYPES.length)];
-      const variant = BACKWORK_VARIANTS[Math.floor(next() * BACKWORK_VARIANTS.length)];
+      const variant =
+        BACKWORK_VARIANTS[Math.floor(next() * BACKWORK_VARIANTS.length)];
       files.push([
         chapter,
         department.id,
         course,
-        next() < 0.8 ? professors[Math.floor(next() * professors.length)] : null,
+        next() < 0.8
+          ? professors[Math.floor(next() * professors.length)]
+          : null,
         user,
-        next() < 0.25 ? null : `${department.code} ${course} ${type} ${1 + (i % 4)}`,
+        next() < 0.25
+          ? null
+          : `${department.code} ${course} ${type} ${1 + (i % 4)}`,
         next() < 0.1 ? null : 2010 + Math.floor(next() * 16),
         BACKWORK_SEMESTERS[Math.floor(next() * 4)],
         type,
         next() < 0.4 ? null : 1 + (i % 4),
         variant,
         `chapters/${chapter}${BACKWORK_MARK}${i}/file.pdf`,
-        createHash("sha256").update(`scale-backwork-${chapter}-${i}`).digest("hex"),
+        createHash("sha256")
+          .update(`scale-backwork-${chapter}-${i}`)
+          .digest("hex"),
         variant === "Student Copy",
         new Date(NOW - Math.floor(next() * 2000) * DAY).toISOString(),
       ]);
@@ -569,7 +591,13 @@ async function seedBackwork({ chapter, user }) {
         await client.query(
           `insert into backwork_courses (chapter_id, department_id, course_number, name, nicknames)
            values ($1, $2, $3, $4, $5) on conflict do nothing`,
-          [chapter, department.id, number, `${department.code} ${["I", "II", "III"][c / 2]}`, c === 0 ? [`${department.code.toLowerCase()} 1`] : []],
+          [
+            chapter,
+            department.id,
+            number,
+            `${department.code} ${["I", "II", "III"][c / 2]}`,
+            c === 0 ? [`${department.code.toLowerCase()} 1`] : [],
+          ],
         );
       }
     }
@@ -617,15 +645,12 @@ async function cleanBackwork({ chapter }) {
 async function measureBackwork({ chapter, token, dump, runs = "5" }) {
   if (!chapter || !token)
     fail("measure-backwork needs --chapter <id> and --token <jwt>");
-  await measureReads(
-    { chapter, token, dump, runs },
-    (api) => ({
-      resources: `${api}/v1/backwork`,
-      departments: `${api}/v1/backwork/departments`,
-      professors: `${api}/v1/backwork/professors`,
-      courses: `${api}/v1/backwork/courses`,
-    }),
-  );
+  await measureReads({ chapter, token, dump, runs }, (api) => ({
+    resources: `${api}/v1/backwork`,
+    departments: `${api}/v1/backwork/departments`,
+    professors: `${api}/v1/backwork/professors`,
+    courses: `${api}/v1/backwork/courses`,
+  }));
 }
 
 async function timed(url, headers) {
@@ -642,6 +667,7 @@ async function measure({ chapter, token, dump, runs = "5" }) {
   if (!chapter || !token)
     fail("measure needs --chapter <id> and --token <jwt>");
   await measureReads({ chapter, token, dump, runs }, (api) => ({
+    summary: `${api}/v1/documents/summary`,
     documents: `${api}/v1/documents?minutes=true`,
     folders: `${api}/v1/documents/folders`,
   }));
@@ -673,7 +699,7 @@ async function measureReads({ chapter, token, dump, runs }, readsFor) {
     answers[name] = last.body;
     const sorted = [...times].sort((a, b) => a - b);
     console.log(
-      `${name}: ${last.body.length} rows, ${(last.bytes / 1024).toFixed(0)} KB; first ${times[0].toFixed(0)} ms, median ${sorted[Math.floor(sorted.length / 2)].toFixed(0)} ms, slowest ${sorted.at(-1).toFixed(0)} ms over ${times.length} reads`,
+      `${name}: ${(last.body.documents ?? last.body).length} rows, ${(last.bytes / 1024).toFixed(0)} KB; first ${times[0].toFixed(0)} ms, median ${sorted[Math.floor(sorted.length / 2)].toFixed(0)} ms, slowest ${sorted.at(-1).toFixed(0)} ms over ${times.length} reads`,
     );
   }
   if (dump) {

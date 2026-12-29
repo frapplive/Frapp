@@ -66,11 +66,21 @@ vi.mock("@repo/hooks/resources-view", async (importOriginal) => {
   return {
     ...actual,
     useFindDocuments: (query: string, enabled: boolean) => {
-      const index = (state.resources as { index: never }).index;
+      const index = (
+        state.resources as {
+          index: ReturnType<
+            typeof import("@repo/hooks/resources-browse").buildResourceIndex
+          > | null;
+        }
+      ).index;
       return {
         documents:
           enabled && index
-            ? searchResources(index, prepareResourceSearch(index), query)
+            ? searchResources(
+                index,
+                prepareResourceSearch(index.documents),
+                query,
+              )
             : undefined,
         loading: false,
         failed: false,
@@ -541,7 +551,7 @@ describe("the bar's open panel", () => {
     await type("banquet");
     expect(screenText(tree!)).toContain("Banquet seating chart");
     await press("Banquet seating chart");
-    expect(onOpen.mock.calls).toEqual([["/resource-file?id=d1"]]);
+    expect(onOpen.mock.calls).toEqual([["/resource-file?id=d1&opened=find"]]);
   });
 
   it("narrows to one kind by its chip", async () => {

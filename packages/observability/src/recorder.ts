@@ -179,12 +179,16 @@ function rowsIn(text: string | null): ClientRow[] {
   }
 }
 
-/** How a photo pick ended, in the words a row uses. */
-const PICKED: Readonly<Record<string, Outcome>> = {
+/** How a photo pick or a file's opening ended, in the words a row uses. */
+const ENDED: Readonly<Record<string, Outcome>> = {
   picked: "ok",
   cancelled: "abandoned",
   refused: "refused",
   blocked: "refused",
+  shown: "ok",
+  failed: "failed",
+  left: "abandoned",
+  lost: "failed",
 };
 
 /** How a pressed notification ended, in the same words. */
@@ -214,7 +218,7 @@ function shown(event: UiEventName, picked: PickedProperties): Draft {
         ? "failed"
         : ok === true
           ? "ok"
-          : PICKED[String(outcome)],
+          : ENDED[String(outcome)],
     code: typeof code === "string" ? code : undefined,
     unanswered: event === "upload-failed" && facts.kind === "network",
     ms: typeof ms === "number" ? ms : undefined,

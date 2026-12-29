@@ -12,7 +12,7 @@ import {
   type useMinutesList,
 } from "./resources-minutes";
 import type { ResourceViewer } from "./resource-menu";
-import type { ResourcesData } from "./resources-view";
+import type { ResourceFolderRow, ResourcesData } from "./resources-view";
 
 /**
  * For specs only: rows for the Resources specs, typed from the API's own
@@ -20,7 +20,7 @@ import type { ResourcesData } from "./resources-view";
  * like `rush-fixtures.ts`, because the apps' Resources specs import it too
  * (`@repo/hooks/resources-fixtures`); no product code does.
  */
-export type FolderRow = components["schemas"]["DocumentFolderDto"];
+export type FolderRow = ResourceFolderRow;
 export type DocumentRow = components["schemas"]["ChapterDocumentDto"];
 
 let nextId = 0;

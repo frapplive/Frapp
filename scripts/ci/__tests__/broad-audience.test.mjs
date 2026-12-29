@@ -31,6 +31,10 @@ const NOT_OUR_WORDS = new Map([
     "reads the words members say in a meeting",
   ],
   [
+    "apps/api/src/domain/utils/minutes-tasks.ts",
+    "reads the words members say in a meeting",
+  ],
+  [
     "apps/api/src/domain/utils/ai-chapter-words.ts",
     "the rule that tells the model not to say it",
   ],

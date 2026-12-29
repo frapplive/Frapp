@@ -108,6 +108,7 @@ describe('DocumentChannelService', () => {
     };
     folderRepo = {
       findByChapter: jest.fn().mockResolvedValue([execFolder]),
+      findAmong: jest.fn().mockResolvedValue([execFolder]),
       setAccess: jest.fn(),
       update: jest.fn(),
     };

@@ -2,11 +2,12 @@ import type { MeetingDraftOutput } from '@repo/validation';
 import {
   applyReview,
   buildReviewPrompt,
-  candidatesOf,
+  withReminders,
   isProceduralDecision,
   type ReviewedMinutes,
 } from './minutes-draft-review';
-import type { MinutesDraftRequest } from './minutes-draft';
+import type { DraftedActionItem, MinutesDraftRequest } from './minutes-draft';
+import { decisionCandidates } from './minutes-draft-parts';
 
 const empty: MeetingDraftOutput = {
   tldr: '',
@@ -19,9 +20,22 @@ const empty: MeetingDraftOutput = {
   old_business: '',
   new_business: '',
   discussion_log: '',
-  open_questions: [],
   conflicts: [],
 };
+
+/** What an editor that kept nothing answers. */
+const reviewedNothing: ReviewedMinutes = {
+  tldr: '',
+  summary: '',
+  announcements: '',
+  decisions: [],
+  officer_reports: '',
+  old_business: '',
+  new_business: '',
+  discussion_log: '',
+};
+
+const NO_TASKS = { items: [], reminders: [], finished: [] };
 
 const request: MinutesDraftRequest = {
   meetingName: 'Formal Chapter',
@@ -74,14 +88,13 @@ const parts: MeetingDraftOutput[] = [
 ];
 
 describe('the editor’s read over a draft', () => {
-  it('numbers every candidate in meeting order and never shows the notes', () => {
-    expect(candidatesOf(parts).map((c) => c.id)).toEqual([
+  it('numbers every candidate decision in meeting order and never shows the notes', () => {
+    expect(decisionCandidates(parts).map((c) => c.id)).toEqual([
       'D1',
       'D2',
       'D3',
-      'A1',
     ]);
-    const prompt = buildReviewPrompt(request, parts);
+    const prompt = buildReviewPrompt(request, parts, NO_TASKS);
     const content = String(prompt.messages[0].content);
     expect(content).toContain(
       'D3 (part 2) The chapter approved hosting the Rusty Pipes afterparty with conditions.',
@@ -95,7 +108,7 @@ describe('the editor’s read over a draft', () => {
 
   it('keeps an outcome with the words of the line that settled it', () => {
     const reviewed: ReviewedMinutes = {
-      ...empty,
+      ...reviewedNothing,
       decisions: [
         {
           from: ['D3', 'D2'],
@@ -104,17 +117,8 @@ describe('the editor’s read over a draft', () => {
         },
         { from: ['D404'], text: 'Bought a boat.', vote: null },
       ],
-      action_items: [
-        {
-          from: ['A1'],
-          text: 'Collect the security deposit.',
-          owner: null,
-          due_date: 'next week',
-        },
-      ],
-      open_questions: [],
     };
-    const out = applyReview(parts, reviewed);
+    const out = applyReview(parts, reviewed, []);
     expect(out.decisions).toEqual([
       {
         text: 'Approved hosting the Rusty Pipes afterparty on December 5 with a security deposit.',
@@ -125,51 +129,79 @@ describe('the editor’s read over a draft', () => {
       // No words in the notes: verification leaves it out and counts it.
       { text: 'Bought a boat.', vote: null, quote: '' },
     ]);
-    expect(out.action_items[0]).toMatchObject({
-      quote: 'someone has to get the deposit from them',
-      due_date: null,
-    });
   });
 
-  it('shows a candidate’s context and keeps the reviewed item’s details (Paul, 2026-12-01)', () => {
-    const withContext: MeetingDraftOutput[] = [
+  it('is shown the settled action items and can’t change them (Paul, 2026-12-28)', () => {
+    const items: DraftedActionItem[] = [
       {
-        ...empty,
-        action_items: [
-          {
-            text: 'Collect the security deposit from Rusty Pipes.',
-            details:
-              'The afterparty was approved on the condition of a deposit.',
-            owner: null,
-            due_date: null,
-            quote: 'someone has to get the deposit from them',
-          },
-        ],
+        text: 'Collect the security deposit from Rusty Pipes',
+        details: 'A condition of approving their afterparty.',
+        owner: 'Maya Brandt',
+        due_date: '2026-11-20',
+        quote: 'Maya will get the deposit from them',
+        proved: { owner_user_id: 'u-maya' },
+      },
+      {
+        text: 'Book the van',
+        owner: 'Theo Park',
+        due_date: null,
+        quote: 'the van needs booking',
+        proved: { owner_user_id: null },
       },
     ];
-    const prompt = buildReviewPrompt(request, withContext);
-    expect(String(prompt.messages[0].content)).toContain(
-      'context: The afterparty was approved on the condition of a deposit.',
+    const content = String(
+      buildReviewPrompt(request, parts, {
+        items,
+        reminders: ['Buy a formal ticket'],
+        finished: ['Tell the cleaners to skip this week'],
+      }).messages[0].content,
     );
-    const reviewed: ReviewedMinutes = {
-      ...empty,
-      decisions: [],
-      action_items: [
-        {
-          from: ['A1'],
-          text: 'Collect the security deposit from Rusty Pipes.',
-          details: 'A condition of approving their afterparty.',
-          owner: null,
-          due_date: null,
-        },
-      ],
-      open_questions: [],
-    };
-    const out = applyReview(withContext, reviewed);
-    expect(out.action_items[0]).toMatchObject({
-      details: 'A condition of approving their afterparty.',
-      quote: 'someone has to get the deposit from them',
-    });
+    expect(content).toContain(
+      '- Collect the security deposit from Rusty Pipes [owner: Maya Brandt] [due 2026-11-20] A condition of approving their afterparty.',
+    );
+    // An owner the sources don't bear out is never written as said.
+    expect(content).toContain('- Book the van\n');
+    expect(content).not.toContain('Theo Park');
+    expect(content).toContain(
+      'Reminders for the whole chapter:\n- Buy a formal ticket',
+    );
+    expect(content).toContain(
+      'Finished during the meeting:\n- Tell the cleaners to skip this week',
+    );
+    // The first pass's own list is not offered as a second one.
+    expect(content).not.toContain('Collect the security deposit.');
+    expect(applyReview(parts, reviewedNothing, items).action_items).toEqual(
+      items,
+    );
+  });
+
+  it('never tells the editor that unlisted work was finished', () => {
+    // Work the note-takers disagree on, or a template without action items,
+    // reaches the editor on no list, and is still to do.
+    const { system, messages } = buildReviewPrompt(request, parts, NO_TASKS);
+    expect(system).toContain('Whatever else an account calls open stays open');
+    expect(String(messages[0].content)).not.toContain('Finished during');
+  });
+
+  it('gives every reminder a place in the announcements, once', () => {
+    const drafted = applyReview(
+      parts,
+      { ...reviewedNothing, announcements: 'Formal tickets are due Friday.' },
+      [],
+    );
+    expect(
+      withReminders(drafted, [
+        'Buy a formal ticket',
+        'Turn in receipts within fourteen days',
+      ]).announcements,
+    ).toBe(
+      'Formal tickets are due Friday.\nTurn in receipts within fourteen days',
+    );
+    expect(withReminders(drafted, [])).toBe(drafted);
+    expect(
+      withReminders({ ...drafted, announcements: '' }, ['Buy a formal ticket'])
+        .announcements,
+    ).toBe('Buy a formal ticket');
   });
 
   it('passes every part’s tabled matters through untouched (#5522)', () => {
@@ -179,7 +211,8 @@ describe('the editor’s read over a draft', () => {
         { ...empty, tabled },
         { ...empty, tabled: [] },
       ],
-      { ...empty, decisions: [], action_items: [], open_questions: [] },
+      reviewedNothing,
+      [],
     );
     expect(out.tabled).toEqual(tabled);
   });
@@ -188,19 +221,21 @@ describe('the editor’s read over a draft', () => {
     const dates = [
       { date: '2026-12-05', text: 'Afterparty', quote: 'December 5' },
     ];
-    const out = applyReview([{ ...parts[0], dates }, ...parts.slice(1)], {
-      ...empty,
-      decisions: [
-        {
-          from: ['D3'],
-          headline: 'Afterparty on December 5',
-          text: 'Approved hosting the Rusty Pipes afterparty on December 5 with a security deposit.',
-          vote: null,
-        },
-      ],
-      action_items: [],
-      open_questions: [],
-    });
+    const out = applyReview(
+      [{ ...parts[0], dates }, ...parts.slice(1)],
+      {
+        ...reviewedNothing,
+        decisions: [
+          {
+            from: ['D3'],
+            headline: 'Afterparty on December 5',
+            text: 'Approved hosting the Rusty Pipes afterparty on December 5 with a security deposit.',
+            vote: null,
+          },
+        ],
+      },
+      [],
+    );
     expect(out.decisions[0]).toMatchObject({
       headline: 'Afterparty on December 5',
     });
@@ -225,40 +260,44 @@ describe('the editor’s read over a draft', () => {
         ],
       },
     ];
-    const out = applyReview(counted, {
-      ...empty,
-      decisions: [
-        {
-          from: ['D1', 'D2'],
-          text: 'Approved the afterparty.',
-          vote: { for: 30, against: 2, abstain: 1 },
-        },
-      ],
-      action_items: [],
-      open_questions: [],
-    });
+    const out = applyReview(
+      counted,
+      {
+        ...reviewedNothing,
+        decisions: [
+          {
+            from: ['D1', 'D2'],
+            text: 'Approved the afterparty.',
+            vote: { for: 30, against: 2, abstain: 1 },
+          },
+        ],
+      },
+      [],
+    );
     expect(out.decisions[0].quote).toBe(
       'Thirty for, two against, one abstain, it passes',
     );
   });
 
   it('reads an id written loosely, and leaves an item naming none without words', () => {
-    const out = applyReview(parts, {
-      ...empty,
-      decisions: [
-        { from: ['d1.'], text: 'Kept.', vote: null },
-        { from: ['D99'], text: 'Made up.', vote: null },
-      ],
-      action_items: [],
-      open_questions: [],
-    });
+    const out = applyReview(
+      parts,
+      {
+        ...reviewedNothing,
+        decisions: [
+          { from: ['d1.'], text: 'Kept.', vote: null },
+          { from: ['D99'], text: 'Made up.', vote: null },
+        ],
+      },
+      [],
+    );
     expect(out.decisions[0].quote).not.toBe('');
     expect(out.decisions[1].quote).toBe('');
   });
 
   it('takes out a procedural step the review let through', () => {
     const reviewed: ReviewedMinutes = {
-      ...empty,
+      ...reviewedNothing,
       decisions: [
         {
           from: ['D1'],
@@ -266,10 +305,8 @@ describe('the editor’s read over a draft', () => {
           vote: null,
         },
       ],
-      action_items: [],
-      open_questions: [],
     };
-    expect(applyReview(parts, reviewed).decisions).toEqual([]);
+    expect(applyReview(parts, reviewed, []).decisions).toEqual([]);
   });
 
   it.each([

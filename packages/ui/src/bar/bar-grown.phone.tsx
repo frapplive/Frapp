@@ -22,7 +22,6 @@ import Animated, {
   Easing,
   type ExitAnimationsValues,
   ReduceMotion,
-  runOnJS,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
@@ -30,6 +29,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 import { curve, lifted, motion, radius, size, space } from "@repo/theme/phone";
 import { OverKeyboard, useKeyboardRoom } from "../keyboard/keyboard.phone";
 import { useFloatingBarBottom } from "../bar-foot/bar-foot.phone";
@@ -149,7 +149,7 @@ export function BarGrown({
     .onEnd((event) => {
       const far =
         event.translationY > CLOSE_DISTANCE || event.velocityY > CLOSE_VELOCITY;
-      if (far && onDragged) runOnJS(onDragged)();
+      if (far && onDragged) scheduleOnRN(onDragged);
       const back = withTiming(0, {
         duration: motion.standard.duration,
         reduceMotion: ReduceMotion.Never,

@@ -1,11 +1,13 @@
 import type { MeetingType } from '@repo/validation';
 import {
+  DeletedMinutes,
   Meeting,
   MeetingLiveRecording,
   MeetingNote,
   MeetingSummary,
   MeetingTemplate,
   MeetingWithoutTranscript,
+  RestoreMinutesOutcome,
 } from '../entities/meeting.entity';
 
 export const MEETING_REPOSITORY = 'MEETING_REPOSITORY';
@@ -188,7 +190,32 @@ export interface IMeetingRepository {
     expectedUpdatedAt: string,
     data: MeetingWrite,
   ): Promise<Meeting | null>;
-  delete(chapterId: string, id: string): Promise<void>;
+  /**
+   * Deletes minutes with everything that goes with them, held for
+   * `restoreDeleted` until `settleDeletedBefore`. `false` when there were
+   * none.
+   */
+  delete(chapterId: string, id: string, deletedBy: string): Promise<boolean>;
+  /**
+   * Puts back minutes `restoredBy` deleted after `deletedSince`, as they
+   * were.
+   */
+  restoreDeleted(
+    chapterId: string,
+    id: string,
+    restoredBy: string,
+    deletedSince: string,
+  ): Promise<RestoreMinutesOutcome>;
+  /**
+   * Ends Undo for everything deleted by `before`, in every chapter: nothing
+   * can be put back from here. Resolves to every one still to be dropped,
+   * those an earlier call ended included.
+   */
+  settleDeletedBefore(
+    before: string,
+  ): Promise<Pick<DeletedMinutes, 'chapter_id' | 'meeting_id'>[]>;
+  /** Forgets deleted minutes, once their stored files are gone. */
+  dropDeleted(chapterId: string, id: string): Promise<void>;
   findTemplate(chapterId: string): Promise<MeetingTemplate | null>;
   upsertTemplate(
     chapterId: string,

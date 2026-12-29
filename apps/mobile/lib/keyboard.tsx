@@ -17,7 +17,6 @@ import {
   type ViewProps,
 } from "react-native";
 import Animated, {
-  runOnUI,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
@@ -25,6 +24,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnUI } from "react-native-worklets";
 import { isExpoGo } from "./expo-go";
 import { useKeyboardUp } from "./use-keyboard-up";
 import { createIsolatedModule } from "./isolated-module";
@@ -337,7 +337,7 @@ function KeyboardSeat({
   );
   useEffect(() => {
     if (Platform.OS !== "ios") return;
-    const restsAt = runOnUI((at: number) => {
+    const restsAt = (at: number) => {
       "worklet";
       // Late, about a move before the one now under way.
       if (moving.get() && !samePlace(rest.get(), at)) return;
@@ -345,20 +345,20 @@ function KeyboardSeat({
       rest.set(at);
       if (at > 0) full.set(at);
       if (!samePlace(height.get(), at)) height.set(at);
-    });
+    };
     const subscriptions = [
       Keyboard.addListener("keyboardDidShow", (event) =>
-        restsAt(event.endCoordinates.height),
+        scheduleOnUI(restsAt, event.endCoordinates.height),
       ),
-      Keyboard.addListener("keyboardDidHide", () => restsAt(0)),
+      Keyboard.addListener("keyboardDidHide", () => scheduleOnUI(restsAt, 0)),
     ];
     return () => subscriptions.forEach((subscription) => subscription.remove());
   }, [height, rest, full, moving]);
   const settle = useCallback(() => {
-    runOnUI(() => {
+    scheduleOnUI(() => {
       "worklet";
       if (!moving.get()) height.set(rest.get());
-    })();
+    });
   }, [height, rest, moving]);
   const seat = useMemo(
     () => ({ height, open, dragging, settle }),

@@ -87,7 +87,7 @@ export function useBackworkMenu(
   const [details, setDetails] = useState<LibraryRow | null>(null);
   const [deleting, setDeleting] = useState<LibraryRow | null>(null);
   // One share sheet at a time, the latest tap winning (`useShareOneSheet`).
-  const shareOne = useShareOneSheet(BACKWORK_WORDS.cantDownload);
+  const shareOne = useShareOneSheet(BACKWORK_WORDS.cantDownload, "backwork");
   const share = (row: LibraryRow) =>
     shareOne(row.resource.id, () => fetchResource(row.resource.id));
 

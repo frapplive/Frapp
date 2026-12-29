@@ -190,7 +190,9 @@ describe("what a member sees", () => {
     expect(named("You don't have access, Document")).toBeUndefined();
     expect(words()).toContain("You don't have access");
     await press("Spring budget, PDF");
-    expect(state.push).toHaveBeenCalledWith("/resource-file?id=d1");
+    expect(state.push).toHaveBeenCalledWith(
+      "/resource-file?id=d1&opened=event",
+    );
     // Minutes go by their own screen, which reads them and hands them on.
     await press("Chapter meeting, Minutes · December 13");
     expect(state.push).toHaveBeenCalledWith("/meeting?id=m1");

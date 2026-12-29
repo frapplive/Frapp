@@ -10,14 +10,16 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatDayTime } from "@repo/formatting";
-import type { MessageAttachment } from "@repo/hooks";
+import { RESOURCES_WORDS, type MessageAttachment } from "@repo/hooks";
 import {
   CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   PHOTOS_COPY,
 } from "@repo/validation";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { MessageAttachments } from "./message-files";
+import { FileDidntArrive } from "../ui/pdf-pieces";
 import { fileAt } from "./photo-viewer";
 
 /**
@@ -28,16 +30,46 @@ import { fileAt } from "./photo-viewer";
  */
 const attachments = vi.hoisted(() => ({
   data: [] as MessageAttachment[],
+  /** What the next refetch brings. */
+  next: null as MessageAttachment[] | null,
   isError: false,
+}));
+const pdf = vi.hoisted(() => ({
+  openPdf: vi.fn<(url: string, options: object) => Promise<object>>(
+    async () => ({
+      doc: { numPages: 2 },
+      sizes: [
+        { width: 612, height: 792 },
+        { width: 612, height: 792 },
+      ],
+      rest: null,
+    }),
+  ),
+  drawPdfPage: () => ({ done: Promise.resolve(), cancel: () => undefined }),
+  destroyPdf: async () => undefined,
+  releaseCanvas: () => undefined,
+}));
+vi.mock("../ui/pdf", () => pdf);
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/observability/identified-posthog")
+  >()),
+  captureUiEvent: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMessageAttachments: () => ({
     isPending: false,
+    isFetching: false,
+    isPaused: false,
     isError: attachments.isError,
     data: attachments.data,
-    refetch: async () => ({ data: attachments.data }),
+    refetch: async () => {
+      attachments.data = attachments.next ?? attachments.data;
+      attachments.next = null;
+      return { data: attachments.data };
+    },
   }),
 }));
 
@@ -348,17 +380,175 @@ describe("MessageFiles' photo viewer", () => {
   it("leaves a file as a download row, not a photo", () => {
     attachments.data = [
       {
-        ...photo("f1", "dues.pdf"),
-        content_type: "application/pdf",
+        ...photo("f1", "dues.xlsx"),
+        content_type:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       },
     ];
     renderFiles();
-    expect(screen.getByRole("link", { name: /dues\.pdf/ })).toBeTruthy();
-    expect(
-      screen.queryByRole("button", {
-        name: MESSAGE_WORDS.openPhoto("dues.pdf"),
-      }),
-    ).toBeNull();
+    expect(screen.getByRole("link", { name: /dues\.xlsx/ })).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("opens a PDF over the window to read, with Download and Close", async () => {
+    pdf.openPdf.mockClear();
+    // A wide window, so Fit would fill it if nothing held the page's own size.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    const width = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(1900);
+    try {
+      const user = userEvent.setup();
+      attachments.data = [
+        { ...photo("f1", "dues.pdf"), content_type: "application/pdf" },
+      ];
+      renderFiles();
+      expect(screen.queryByRole("link")).toBeNull();
+      const row = screen.getByRole("button", { name: /dues\.pdf/ });
+      await user.click(row);
+
+      const dialog = screen.getByRole("dialog", { name: "dues.pdf" });
+      await within(dialog).findByText("Page 1 of 2");
+      // The arrows and Page Down read on at once: the pages have the focus.
+      const first = within(dialog).getAllByRole("img")[0]!;
+      expect(document.activeElement).not.toBe(dialog);
+      expect(document.activeElement!.contains(first)).toBe(true);
+      // A letter page at its own size, 612 points across.
+      expect(first.style.width).toBe("816px");
+      expect(pdf.openPdf).toHaveBeenCalledWith(
+        "https://signed.test/f1?token=abc",
+        expect.anything(),
+      );
+      const download = within(dialog).getByRole("link", {
+        name: PHOTOS_COPY.download,
+      });
+      expect(download.getAttribute("href")).toBe(
+        "https://signed.test/f1?token=abc",
+      );
+      // It has the window already.
+      expect(
+        within(dialog).queryByRole("button", {
+          name: RESOURCES_WORDS.fullWidth,
+        }),
+      ).toBeNull();
+
+      // Control and + zooms the pages: the viewer stops its keys at its edge.
+      fireEvent.keyDown(dialog, { key: "=", ctrlKey: true });
+      expect(
+        within(dialog).getByRole("button", { name: /Back to fit/ }),
+      ).toBeTruthy();
+      // A press on a page, or beside one, is part of reading it.
+      await user.click(within(dialog).getAllByRole("img")[0]!);
+      expect(screen.queryByRole("dialog")).toBeTruthy();
+
+      await user.click(
+        within(dialog).getByRole("button", { name: CONTROL_WORDS.close }),
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(row);
+    } finally {
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows a large PDF before all of it is here, each page at its own size, and records it", async () => {
+    vi.mocked(captureUiEvent).mockClear();
+    // A receipt first, then a letter page: known only once the rest is here.
+    const receipt = { width: 298, height: 420 };
+    let bring!: (all: object) => void;
+    const doc = { numPages: 2 };
+    pdf.openPdf.mockResolvedValueOnce({
+      doc,
+      sizes: [receipt, receipt],
+      rest: () => new Promise((done) => (bring = done)),
+    });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const width = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(1400);
+    try {
+      const user = userEvent.setup();
+      const dues = {
+        ...photo("f1", "dues.pdf"),
+        content_type: "application/pdf",
+      };
+      attachments.data = [dues];
+      renderFiles();
+      await user.click(screen.getByRole("button", { name: /dues\.pdf/ }));
+      const dialog = screen.getByRole("dialog", { name: "dues.pdf" });
+      await within(dialog).findByText("Page 1 of 2");
+      const pages = within(dialog).getAllByRole("img");
+      const first = pages[0]!.style.width;
+      await act(async () =>
+        bring({ doc, sizes: [receipt, { width: 612, height: 792 }] }),
+      );
+      expect(pages[1]!.style.width).toBe("816px");
+      expect(pages[0]!.style.width).toBe(first);
+
+      expect(
+        vi
+          .mocked(captureUiEvent)
+          .mock.calls.filter(([event]) => event === "file-opened"),
+      ).toEqual([
+        [
+          "file-opened",
+          expect.objectContaining({ outcome: "shown", from: "chat" }),
+        ],
+      ]);
+      attachments.next = [{ ...dues, download_url: "https://signed.test/new" }];
+      const { freshUrl } = pdf.openPdf.mock.lastCall![1] as {
+        freshUrl: () => Promise<string | null>;
+      };
+      expect(await freshUrl()).toBe("https://signed.test/new");
+    } finally {
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("says a PDF didn't load, and tries again from a fresh link", async () => {
+    pdf.openPdf.mockClear();
+    pdf.openPdf.mockRejectedValueOnce(new FileDidntArrive());
+    try {
+      const user = userEvent.setup();
+      const dues = {
+        ...photo("f1", "dues.pdf"),
+        content_type: "application/pdf",
+      };
+      attachments.data = [dues];
+      renderFiles();
+      await user.click(screen.getByRole("button", { name: /dues\.pdf/ }));
+      const dialog = screen.getByRole("dialog", { name: "dues.pdf" });
+      await within(dialog).findByText(RESOURCES_WORDS.cantShowFile);
+
+      attachments.next = [
+        { ...dues, download_url: "https://signed.test/f1?token=fresh" },
+      ];
+      await user.click(
+        within(dialog).getByRole("button", { name: "Try again" }),
+      );
+      await within(dialog).findByText("Page 1 of 2");
+      expect(pdf.openPdf.mock.calls.map(([url]) => url)).toEqual([
+        "https://signed.test/f1?token=abc",
+        "https://signed.test/f1?token=fresh",
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("draws a video as its first frame with Play and its length, and plays it in the viewer", async () => {
@@ -406,7 +596,7 @@ describe("MessageFiles' photo viewer", () => {
     ];
     renderFiles();
     const tiles = screen.getAllByRole("button");
-    expect(tiles.map((tile) => fileAt(tile))).toEqual(["p1", "v1"]);
+    expect(tiles.map((tile) => fileAt(tile))).toEqual(["p1", "v1", "f1"]);
     expect(fileAt(screen.getByText("dues.pdf"))).toBe("f1");
     expect(fileAt(document.body)).toBeNull();
   });

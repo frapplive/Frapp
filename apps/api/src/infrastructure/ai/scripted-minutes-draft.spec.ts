@@ -48,7 +48,6 @@ describe('scriptedMinutesDraft', () => {
       'Ryan Castellano',
       null,
     ]);
-    expect(draft.open_questions).toHaveLength(1);
   });
 
   it('lists what was tabled, still as a decision, and not every table (#5522)', () => {

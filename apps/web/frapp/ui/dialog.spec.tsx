@@ -109,6 +109,26 @@ function ChildForm() {
   );
 }
 
+describe("Dialog's line", () => {
+  it("is read out with the title, and a dialog without one has no description", () => {
+    const { rerender } = render(
+      <Dialog
+        open
+        onOpenChange={vi.fn()}
+        title="Delete these minutes?"
+        line="Chapter Meeting · Sunday, December 6"
+      />,
+    );
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+      "Chapter Meeting · Sunday, December 6",
+    );
+    rerender(
+      <Dialog open onOpenChange={vi.fn()} title="Delete these minutes?" />,
+    );
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-describedby");
+  });
+});
+
 describe("Dialog unsaved guard", () => {
   it("closes at once on Escape and click outside when changed is false", async () => {
     const onOpenChange = vi.fn();

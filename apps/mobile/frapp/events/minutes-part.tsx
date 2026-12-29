@@ -4,7 +4,6 @@ import { StyleSheet, Text, View } from "react-native";
 import { minutesOpening, useMemberDisplayNames } from "@repo/hooks";
 import {
   isMinutesOwnPart,
-  meetingPartLine,
   useEventMinutes,
   useMeetingMinutesPart,
   useMinutesPart,
@@ -21,6 +20,7 @@ import {
 import { EVENT_PAGE_TAB_WORDS } from "@repo/hooks/event-page-tabs";
 import {
   MINUTES_PAGE_COPY,
+  meetingPartLine,
   transcriptFind,
   type MinutesNoteLine,
   type MinutesPart,

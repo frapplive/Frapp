@@ -2,6 +2,7 @@ import { forwardRef, useImperativeHandle } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResourcesData } from "@repo/hooks";
+import type { PdfPiecesOptions } from "@/lib/pdf-viewer/read-file";
 
 const state = vi.hoisted(() => ({
   data: null as unknown,
@@ -10,10 +11,12 @@ const state = vi.hoisted(() => ({
     isError: false,
     error: null as unknown,
   },
-  refetch: vi.fn(async () => ({})),
+  refetch: vi.fn(async () => ({}) as { data?: unknown }),
   inject: vi.fn(),
   html: null as string | null,
-  base64: "JVBERi0xLjQ=" as string | null,
+  /** What each piece asked for comes back as. */
+  piece: vi.fn(),
+  opened: [] as PdfPiecesOptions[],
   documentOptions: [] as unknown[],
   props: null as Record<string, unknown> | null,
 }));
@@ -34,7 +37,8 @@ vi.mock("@repo/hooks/file-facts", () => ({
     ],
   }),
 }));
-vi.mock("@/lib/more/document-file", () => ({
+vi.mock("@/lib/more/document-file", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/more/document-file")>()),
   shareDocumentFile: vi.fn(async () => true),
 }));
 vi.mock("@/lib/pdf-viewer/viewer-html", async (importOriginal) => ({
@@ -43,7 +47,31 @@ vi.mock("@/lib/pdf-viewer/viewer-html", async (importOriginal) => ({
 }));
 vi.mock("@/lib/pdf-viewer/read-file", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/pdf-viewer/read-file")>()),
-  readPdfBase64: vi.fn(async () => state.base64),
+  pdfPieces: vi.fn((options: PdfPiecesOptions) => {
+    state.opened.push(options);
+    return {
+      first: async () => state.piece(0),
+      piece: async (begin: number) => state.piece(begin),
+    };
+  }),
+}));
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/observability/identified-posthog")
+  >()),
+  captureUiEvent: vi.fn(),
+}));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-documents")>()),
+  ...(await import("@repo/hooks/test-document-reads")).documentReadMocks(state),
+  useDocument: (_id: string, options?: unknown) => {
+    state.documentOptions.push(options);
+    return {
+      ...state.document,
+      isFetching: false,
+      refetch: state.refetch,
+    };
+  },
 }));
 vi.mock("@repo/hooks", async (importOriginal) => {
   const mutation = () => ({
@@ -66,14 +94,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       settled: true,
       refetch: () => {},
     }),
-    useDocument: (_id: string, options?: unknown) => {
-      state.documentOptions.push(options);
-      return {
-        ...state.document,
-        isFetching: false,
-        refetch: state.refetch,
-      };
-    },
     useDocumentDownloadUrl: mutation,
     useSetDocumentPin: mutation,
     useSetDocumentStar: mutation,
@@ -86,9 +106,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useReplaceDocumentFile: mutation,
     useMoveDocuments: mutation,
     useCreateDocumentFolder: mutation,
-    useDocumentFolders: () => ({
-      refetch: vi.fn(async () => ({ data: undefined })),
-    }),
   };
 });
 
@@ -100,10 +117,11 @@ import {
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
 import { shareDocumentFile } from "@/lib/more/document-file";
-import { readPdfBase64 } from "@/lib/pdf-viewer/read-file";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { VIEWER_BASE_URL } from "@/lib/pdf-viewer/viewer-html";
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
 import { ResourceFileScreen } from "@/frapp/resources/resource-file-screen";
+import { phoneMoveTimer } from "@/frapp/ui/content-ready";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -163,7 +181,12 @@ describe("the phone's file viewer", () => {
       error: null,
     };
     state.html = "<html>/*FRAPP_THEME*/</html>";
-    state.base64 = "JVBERi0xLjQ=";
+    state.piece.mockImplementation((begin: number) => ({
+      begin,
+      total: 3 * 1024 * 1024,
+      base64: "JVBERi0xLjQ=",
+    }));
+    state.opened = [];
     state.props = null;
     state.documentOptions = [];
     setWebViewLoaderForTests(() => ({ WebView: FakeWebView }));
@@ -174,16 +197,19 @@ describe("the phone's file viewer", () => {
     setWebViewLoaderForTests(null);
   });
 
+  const screen = (id: string) => (
+    <FrappUi>
+      <ResourceFileScreen id={id} from="find" onBack={onBack} />
+    </FrappUi>
+  );
   const draw = async (id: string) => {
     await act(async () => {
-      tree = create(
-        <FrappUi>
-          <ResourceFileScreen id={id} onBack={onBack} />
-        </FrappUi>,
-      );
+      tree = create(screen(id));
     });
     return tree!;
   };
+  /** Draws it again, as the app does when what it reads has changed. */
+  const redraw = (id: string) => act(async () => tree!.update(screen(id)));
   const named = (start: string) =>
     tree!.root
       .findAll((node) => (node.type as unknown) === "Pressable")
@@ -208,13 +234,20 @@ describe("the phone's file viewer", () => {
     );
   };
 
-  it("draws a PDF in the viewer page, handing it the bytes once it is ready", async () => {
+  const scripts = () => state.inject.mock.calls.map(([script]) => script);
+  /** How each opening was recorded to have gone. */
+  const openings = () =>
+    vi
+      .mocked(captureUiEvent)
+      .mock.calls.filter(([event]) => event === "file-opened")
+      .map(([, facts]) => facts);
+
+  it("draws a PDF in the viewer page, handing it each piece it asks for", async () => {
     await draw("bylaws");
     expect(screenText(tree!)).toContain("Chapter bylaws");
-    expect(readPdfBase64).toHaveBeenCalledWith({
-      key: "bylaws",
-      url: "https://signed/inline",
-    });
+    expect(state.opened).toMatchObject([
+      { key: "bylaws", url: "https://signed/inline" },
+    ]);
     const source = state.props!.source as { html: string; baseUrl: string };
     expect(source.baseUrl).toBe(VIEWER_BASE_URL);
     expect(source.html).toContain("--page-bg:#0b0a0d");
@@ -228,23 +261,111 @@ describe("the phone's file viewer", () => {
     expect(state.inject).not.toHaveBeenCalled();
 
     await say({ type: "ready" });
-    // The pieces go one at a time, a pause between each.
+    // A piece's parts go one at a time, a pause between each.
     await vi.waitFor(() =>
-      expect(state.inject.mock.calls.map(([script]) => script)).toEqual([
-        'window.frappPdf.chunk("JVBERi0xLjQ=");true;',
-        "window.frappPdf.end();true;",
+      expect(scripts()).toEqual([
+        'window.frappPdf.chunk(0,"JVBERi0xLjQ=");true;',
+        "window.frappPdf.end(0,3145728);true;",
       ]),
     );
+    state.inject.mockClear();
+    await say({ type: "range", begin: 1048576, end: 1310720 });
+    await vi.waitFor(() =>
+      expect(scripts()).toEqual([
+        'window.frappPdf.chunk(1048576,"JVBERi0xLjQ=");true;',
+        "window.frappPdf.end(1048576,3145728);true;",
+      ]),
+    );
+    expect(state.opened[0]!.showing()).toBe(false);
     await say({ type: "pages", pages: 40 });
+    expect(state.opened[0]!.showing()).toBe(true);
     expect(screenText(tree!)).toContain("Page 1 of 40");
     await say({ type: "page", page: 12 });
     expect(screenText(tree!)).toContain("Page 12 of 40");
+    expect(openings()).toMatchObject([
+      {
+        way: "viewer",
+        from: "find",
+        type: "pdf",
+        outcome: "shown",
+        mb: 3,
+      },
+    ]);
+  });
+
+  it("has its downloads counted by the stall alarm", async () => {
+    const fileRead = vi.spyOn(phoneMoveTimer, "fileRead");
+    await draw("bylaws");
+    state.opened[0]!.reading!();
+    expect(fileRead).toHaveBeenCalledTimes(1);
+    fileRead.mockRestore();
+  });
+
+  it("records a file the member left before its link came", async () => {
+    state.document = { ...state.document, data: undefined };
+    await draw("bylaws");
+    expect(state.opened).toEqual([]);
+    act(() => tree!.unmount());
+    expect(openings()).toMatchObject([
+      { way: "viewer", from: "find", type: "pdf", outcome: "left" },
+    ]);
+  });
+
+  it("records a link that couldn't be had, each time it is asked for", async () => {
+    const coming = { data: undefined, isError: false, error: null };
+    const failed = { ...coming, isError: true, error: new Error("offline") };
+    state.document = failed;
+    await draw("photo");
+    for (const next of [coming, failed, coming]) {
+      state.document = next;
+      await redraw("photo");
+    }
+    act(() => tree!.unmount());
+    expect(openings()).toMatchObject([
+      { type: "jpg", outcome: "failed", code: "link" },
+      { type: "jpg", outcome: "failed", code: "link" },
+      { type: "jpg", outcome: "left" },
+    ]);
+  });
+
+  it("stops the download when the member leaves, and records that they did", async () => {
+    await draw("bylaws");
+    await say({ type: "ready" });
+    const { signal } = state.opened[0]!;
+    expect(signal.aborted).toBe(false);
+    act(() => tree!.unmount());
+    expect(signal.aborted).toBe(true);
+    expect(openings()).toMatchObject([{ way: "viewer", outcome: "left" }]);
+  });
+
+  it("gets a fresh link for a piece that stopped coming, without starting over", async () => {
+    state.refetch.mockResolvedValueOnce({
+      data: { downloadUrl: "https://signed/fresh" },
+    });
+    await draw("bylaws");
+    await expect(state.opened[0]!.freshUrl!()).resolves.toBe(
+      "https://signed/fresh",
+    );
+    expect(state.opened).toHaveLength(1);
+  });
+
+  it("records a file whose rest stopped coming while it was being read", async () => {
+    await draw("bylaws");
+    await say({ type: "pages", pages: 40 });
+    act(() => state.opened[0]!.stuck!());
+    expect(openings()).toMatchObject([
+      { outcome: "shown" },
+      { outcome: "lost", code: "piece" },
+    ]);
+    // What has come stays to be read.
+    expect(screenText(tree!)).toContain("Page 1 of 40");
   });
 
   it("says the file didn't load when the page can't draw it, and tries again with fresh links", async () => {
     await draw("bylaws");
     await say({ type: "error", reason: "InvalidPDFException" });
     expect(screenText(tree!)).toContain("The file didn't load");
+    expect(state.opened[0]!.signal.aborted).toBe(true);
     state.document = {
       ...state.document,
       data: { downloadUrl: "https://signed/fresh" },
@@ -252,11 +373,14 @@ describe("the phone's file viewer", () => {
     await press("Try again");
     expect(state.refetch).toHaveBeenCalled();
     // A new viewer, on the fresh link, starting over.
-    expect(readPdfBase64).toHaveBeenLastCalledWith({
+    expect(state.opened.at(-1)).toMatchObject({
       key: "bylaws",
       url: "https://signed/fresh",
     });
     expect(screenText(tree!)).not.toContain("The file didn't load");
+    expect(openings()).toMatchObject([
+      { outcome: "failed", code: "InvalidPDFException" },
+    ]);
   });
 
   it("keeps the link it opened with when a newer one arrives, so it doesn't download again", async () => {
@@ -265,18 +389,12 @@ describe("the phone's file viewer", () => {
       ...state.document,
       data: { downloadUrl: "https://signed/refocus" },
     };
-    await act(async () => {
-      tree!.update(
-        <FrappUi>
-          <ResourceFileScreen id="bylaws" onBack={onBack} />
-        </FrappUi>,
-      );
-    });
-    expect(readPdfBase64).toHaveBeenCalledTimes(1);
+    await redraw("bylaws");
+    expect(state.opened).toHaveLength(1);
   });
 
   it("says a file too large to draw here is, with no Try again", async () => {
-    state.base64 = "too-large";
+    state.piece.mockReturnValue("too-large");
     await draw("bylaws");
     await say({ type: "ready" });
     expect(screenText(tree!)).toContain(
@@ -300,7 +418,7 @@ describe("the phone's file viewer", () => {
   });
 
   it("says so when the download fails", async () => {
-    state.base64 = null;
+    state.piece.mockReturnValue("download");
     await draw("bylaws");
     await say({ type: "ready" });
     expect(screenText(tree!)).toContain("The file didn't load");
@@ -321,6 +439,24 @@ describe("the phone's file viewer", () => {
     expect(state.props).toBeNull();
     const image = tree!.root.findAllByType("ExpoImage" as never)[0];
     expect(image?.props.source).toEqual({ uri: "https://signed/inline" });
+    await act(async () =>
+      image!.props.onLoad({ source: { width: 800, height: 600 } }),
+    );
+    expect(openings()).toMatchObject([
+      { way: "viewer", from: "find", type: "jpg", outcome: "shown" },
+    ]);
+    // A new version changes its row, not the photo being looked at.
+    state.data = resourcesDataFixture({
+      folders: [namedFolderRow("House")],
+      documents: DOCS.map((row) =>
+        row.id === "photo" ? { ...row, byte_size: 900_000 } : row,
+      ),
+      tiers: [],
+      over: { error: undefined },
+    });
+    await redraw("photo");
+    act(() => tree!.unmount());
+    expect(openings()).toHaveLength(1);
   });
 
   it("says a photo didn't load, with Try again", async () => {
@@ -328,6 +464,9 @@ describe("the phone's file viewer", () => {
     const image = tree!.root.findAllByType("ExpoImage" as never)[0]!;
     await act(async () => image.props.onError());
     expect(screenText(tree!)).toContain("The file didn't load");
+    expect(openings()).toMatchObject([
+      { type: "jpg", outcome: "failed", code: "load" },
+    ]);
     await press("Try again");
     expect(state.refetch).toHaveBeenCalled();
     expect(tree!.root.findAllByType("ExpoImage" as never)).toHaveLength(1);
@@ -348,7 +487,7 @@ describe("the phone's file viewer", () => {
   it("asks for no link for a file it doesn't draw", async () => {
     await draw("notes");
     expect(screenText(tree!)).toContain("Text files can't be previewed yet");
-    expect(readPdfBase64).not.toHaveBeenCalled();
+    expect(state.opened).toEqual([]);
     expect(state.documentOptions.at(-1)).toEqual({ enabled: false });
   });
 

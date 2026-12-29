@@ -206,6 +206,16 @@ export const UI_EVENTS = {
    */
   "upload-failed": ["kind", "status", "code"],
   /**
+   * How opening a chapter's file went (#9236). `way` is `viewer` (drawn in
+   * the app) or `share` (handed to the phone's share sheet), and `from`
+   * where it was opened. `outcome` is `shown`, `failed`, `left` (the member
+   * went on before it came) or `lost` (it was showing, and then its rest or
+   * its viewer failed). `type` is the file's extension, `mb` its size, and
+   * `code` what went wrong. `ms` is how long since its link was asked for, or,
+   * for a `viewer` that got its link, since then. Never the file's name or id.
+   */
+  "file-opened": ["way", "from", "outcome", "type", "mb", "ms", "code"],
+  /**
    * A search answered before it had looked everywhere (#8591). `sources` is
    * what ran out of time, comma-joined: `messages`, `members`, `events`,
    * `backwork`. Never what was searched for.

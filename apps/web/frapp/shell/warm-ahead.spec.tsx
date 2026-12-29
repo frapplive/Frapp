@@ -93,6 +93,10 @@ describe("WarmAhead", () => {
     rows();
     fireEvent.pointerDown(screen.getByText("Elsewhere"));
     expect(place).not.toHaveBeenCalled();
+    expect(warmTargetOf("/documents?folder=House")?.record).toEqual({
+      kind: "folder",
+      id: "House",
+    });
     expect(warmTargetOf("/settings")).toBeNull();
     // One no browser can read, as a message may hold.
     expect(warmTargetOf("https://[bad")).toBeNull();

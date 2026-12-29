@@ -141,6 +141,24 @@ export function minutesListsAdmit(
   );
 }
 
+/**
+ * Whether a file has no rule of its own, so whoever sees its folder sees it
+ * (and its uploader). `read_resources_summary` counts files by the same rule.
+ */
+export function followsFolder(
+  document: Pick<
+    ChapterDocument,
+    'who_can_see' | 'also_seen_by' | 'event_id' | 'meeting_id'
+  >,
+): boolean {
+  return (
+    document.who_can_see === null &&
+    document.also_seen_by === null &&
+    document.event_id === null &&
+    document.meeting_id === null
+  );
+}
+
 /** Each folder's list by its name, the key `ChapterDocument.folder` holds. */
 export function folderListsByName(
   folders: readonly Pick<ChapterDocumentFolder, 'name' | 'who_can_see'>[],
