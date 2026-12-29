@@ -77,7 +77,7 @@ describe("savePhotos", () => {
 
     await Promise.all([savePhotos([CHAT], lib), savePhotos([CHAT], lib)]);
 
-    const files = fs.downloadAsync.mock.calls.map(([, fileUri]) => fileUri);
+    const files = fs.moveAsync.mock.calls.map(([{ to }]) => to);
     expect(files).toHaveLength(2);
     expect(new Set(files).size).toBe(2);
   });

@@ -16,8 +16,10 @@ import {
   driveLink,
   isDriveCopy,
 } from "@repo/hooks/document-library";
+import { useHeldLink } from "@repo/hooks/held-link";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
+import { documentExtension } from "@/lib/more/document-file";
 import { color, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
@@ -29,6 +31,7 @@ import { Symbol } from "@repo/ui/phone/symbol";
 import { FILE_NAME_LINES, FileFrame } from "./file-frame";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
+import { type FileFrom, useLinkRecord } from "./opening-record";
 import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
 import { useResourceMenu } from "./resource-menu";
 
@@ -49,9 +52,12 @@ import { useResourceMenu } from "./resource-menu";
  */
 export function ResourceFileScreen({
   id,
+  from,
   onBack,
 }: {
   id: string;
+  /** Where it was opened, for the record of how that went (`file-opened`). */
+  from: FileFrom;
   onBack: () => void;
 }) {
   const data = useResourcesData();
@@ -91,7 +97,9 @@ export function ResourceFileScreen({
     body = <EmptyLine line={RESOURCES_WORDS.noSuchFile} />;
   } else {
     // Keyed by the file, so opening another starts its own viewer.
-    body = <FilePreview key={doc.id} doc={doc} onPage={setReading} />;
+    body = (
+      <FilePreview key={doc.id} doc={doc} from={from} onPage={setReading} />
+    );
   }
 
   const file = doc && index && !minutes ? doc : null;
@@ -164,9 +172,11 @@ function fileActions(
  */
 function FilePreview({
   doc,
+  from,
   onPage,
 }: {
   doc: ResourceDocumentRow;
+  from: FileFrom;
   onPage: (at: Reading) => void;
 }) {
   const kind = previewKind(doc);
@@ -175,24 +185,22 @@ function FilePreview({
   const draws = viewerDraws(doc, { drawsPdf: canDrawPdf() });
   const query = useDocument(doc.id, { enabled: draws });
   const fresh = selectDownloadUrl(query.data);
-  // Bumped once a retry's refetch has landed, so the remounted file reads
-  // the fresh link rather than the one that failed.
-  const [attempt, setAttempt] = useState(0);
-  // The link each attempt opened with, held until Try again: `useDocument`
-  // mints a new one on refocus, which would otherwise download the whole
-  // file again while it is being read.
-  const [held, setHeld] = useState<{ attempt: number; url: string } | null>(
-    null,
-  );
-  if (fresh && held?.attempt !== attempt) setHeld({ attempt, url: fresh });
-  const url = held?.attempt === attempt ? held.url : fresh;
+  const { url, attempt, retry } = useHeldLink(query, fresh);
+  const failed = query.isError && !fresh;
   const { refetch } = query;
-  const retry = useCallback(() => {
-    void refetch().then(() => setAttempt((n) => n + 1));
-  }, [refetch]);
+  const freshUrl = useCallback(
+    async () => selectDownloadUrl((await refetch()).data) ?? null,
+    [refetch],
+  );
+
+  const type = documentExtension(doc);
+  useLinkRecord(url || !draws ? "here" : failed ? "failed" : "coming", {
+    from,
+    type,
+  });
 
   if (!draws) return <NoPreview doc={doc} />;
-  if (query.isError && !url) {
+  if (failed && !url) {
     return (
       <View style={styles.failed}>
         <ErrorCard
@@ -207,14 +215,24 @@ function FilePreview({
   if (!url) return <FileSkeleton />;
   if (kind === "image") {
     return (
-      <ImageFile key={attempt} url={url} title={doc.title} onRetry={retry} />
+      <ImageFile
+        key={attempt}
+        url={url}
+        title={doc.title}
+        from={from}
+        type={type}
+        bytes={doc.byte_size ?? null}
+        onRetry={retry}
+      />
     );
   }
   return (
     <PdfFile
       key={attempt}
       docId={doc.id}
+      from={from}
       url={url}
+      freshUrl={freshUrl}
       onPage={onPage}
       onRetry={retry}
     />

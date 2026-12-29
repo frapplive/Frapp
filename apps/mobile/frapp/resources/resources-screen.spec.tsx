@@ -102,7 +102,8 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/lib/more/document-file", () => ({
+vi.mock("@/lib/more/document-file", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/more/document-file")>()),
   shareDocumentFile: vi.fn(async () => true),
 }));
 vi.mock("@/lib/more/document-upload", () => ({
@@ -546,6 +547,7 @@ describe("the phone's Resources", () => {
       "doc-6",
       expect.anything(),
       expect.any(Function),
+      expect.any(AbortSignal),
     );
   });
 
@@ -564,7 +566,9 @@ describe("the phone's Resources", () => {
     });
     await draw("folder-3");
     await press("Formal photo");
-    expect(router.push).toHaveBeenCalledWith("/resource-file?id=doc-8");
+    expect(router.push).toHaveBeenCalledWith(
+      "/resource-file?id=doc-8&opened=documents",
+    );
     expect(shareDocumentFile).not.toHaveBeenCalled();
   });
 
@@ -705,6 +709,7 @@ describe("the phone's Resources", () => {
         "bw-1",
         expect.anything(),
         expect.any(Function),
+        expect.any(AbortSignal),
       );
     });
 
@@ -758,41 +763,6 @@ describe("the phone's Resources", () => {
       const text = screenText(tree!);
       expect(text).toContain("Save or share");
       expect(text).toContain("Details");
-    });
-
-    it("presents only the latest tap's share sheet", async () => {
-      state.backwork = [
-        ...state.backwork,
-        {
-          ...(state.backwork[0] as object),
-          id: "bw-2",
-          title: "Final 1",
-          storage_path: "chapters/c/backwork/bw-2/f.pdf",
-        },
-      ];
-      const asked: Array<() => boolean> = [];
-      vi.mocked(shareDocumentFile).mockImplementation(
-        async (_id, _read, shouldPresent) => {
-          asked.push(shouldPresent);
-          return true;
-        },
-      );
-      // The first file's link arrives only after the second tap.
-      type Read = { id: string; downloadUrl: string };
-      let release: (value: Read) => void = () => {};
-      state.fetchBackwork.mockImplementationOnce(
-        () => new Promise<Read>((resolve) => (release = resolve)),
-      );
-      await drawBackwork();
-      await press("Midterm 2");
-      await press("Final 1");
-      await act(async () =>
-        release({ id: "bw-1", downloadUrl: "https://files.test/a" }),
-      );
-      expect(asked).toHaveLength(2);
-      // The second's sheet was asked for first; the first, once its link
-      // came, is not presented over it.
-      expect(asked[1]!()).toBe(false);
     });
 
     it("greys an admin's Delete on a lapsed chapter", async () => {

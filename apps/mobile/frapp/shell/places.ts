@@ -25,6 +25,7 @@ import {
 } from "@repo/validation";
 import { COUNCIL_CHECK_IN_FLOW_PATH } from "../start/paths";
 import type { SymbolName } from "@repo/ui/phone/symbol";
+import type { FileFrom } from "../resources/opening-record";
 
 /**
  * The phone shell's one table of where things open (#6447), as web's
@@ -563,12 +564,16 @@ export function resourceAccessPath(id: string): string {
   return `${SHELL_PATHS.resourceAccess}?${RESOURCE_ACCESS_ID_PARAM}=${encodeURIComponent(id)}`;
 }
 
-/** Resources' file viewer's name for its file (3C8). */
+/**
+ * Resources' file viewer's names for its file (3C8), and where it was opened,
+ * which is no name `moveScreenFor` knows: its timings go by one name.
+ */
 export const RESOURCE_FILE_ID_PARAM = "id";
+export const RESOURCE_FILE_FROM_PARAM = "opened";
 
 /** A file opened in the phone's viewer, by its id. */
-export function resourceFilePath(id: string): string {
-  return `${SHELL_PATHS.resourceFile}?${RESOURCE_FILE_ID_PARAM}=${encodeURIComponent(id)}`;
+export function resourceFilePath(id: string, from: FileFrom): string {
+  return `${SHELL_PATHS.resourceFile}?${RESOURCE_FILE_ID_PARAM}=${encodeURIComponent(id)}&${RESOURCE_FILE_FROM_PARAM}=${from}`;
 }
 
 /** The event screen's names for its event, Ask to be excused, and tab. */

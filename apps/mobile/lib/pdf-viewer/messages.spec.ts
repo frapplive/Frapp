@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { VIEWER_LOADING, readViewerMessage, viewerReducer } from "./messages";
 
 describe("the PDF viewer page's messages (#7300)", () => {
-  it("reads the four the page sends, and nothing else", () => {
+  it("reads the five the page sends, and nothing else", () => {
     expect(readViewerMessage('{"type":"ready"}')).toEqual({ type: "ready" });
     expect(readViewerMessage('{"type":"pages","pages":40}')).toEqual({
       type: "pages",
@@ -20,6 +20,16 @@ describe("the PDF viewer page's messages (#7300)", () => {
       type: "error",
       reason: "unknown",
     });
+    expect(readViewerMessage('{"type":"range","begin":0,"end":10}')).toEqual({
+      type: "range",
+      begin: 0,
+      end: 10,
+    });
+    for (const [begin, end] of [[-1, 10], [10, 10], [10, 4], [1.5, 4], ['"0"', 4]]) {
+      expect(
+        readViewerMessage(`{"type":"range","begin":${begin},"end":${end}}`),
+      ).toBeNull();
+    }
     expect(readViewerMessage("not json")).toBeNull();
     expect(readViewerMessage('{"type":"navigate","url":"https://x"}')).toBeNull();
     expect(readViewerMessage('{"type":"pages","pages":0}')).toBeNull();

@@ -9,6 +9,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { useDeleteAccount, useFrappClient } from "@repo/hooks";
 import { clientRow, type ClientRow } from "@repo/observability";
 import {
+  captureUiEvent,
   getRecorder,
   setRecorder,
 } from "@repo/observability/identified-posthog";
@@ -293,6 +294,23 @@ describe("one row each, from the app's own code", () => {
       { name: "photos-picked", outcome: "abandoned" },
     ]);
     expect(rows[0]!.ms).toBeGreaterThanOrEqual(25);
+  });
+
+  it.each([
+    ["shown", "ok"],
+    ["failed", "failed"],
+    ["left", "abandoned"],
+    ["lost", "failed"],
+  ])("a file whose opening ended %s", async (outcome, recorded) => {
+    await draw();
+    captureUiEvent("file-opened", { way: "viewer", type: "pdf", outcome });
+    expect(shown(await sent())).toMatchObject([
+      {
+        name: "file-opened",
+        outcome: recorded,
+        facts: { way: "viewer", type: "pdf" },
+      },
+    ]);
   });
 
   it("a photo that didn't upload, once", async () => {
