@@ -23,7 +23,7 @@ import {
 } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
-import type { MeetingSummary } from '#domain/entities/meeting.entity';
+import type { MeetingWithoutTranscript } from '#domain/entities/meeting.entity';
 import { localDateIn } from '#domain/utils/zoned-time';
 import {
   dayArg,
@@ -53,7 +53,7 @@ import {
   type AppAnswerItem,
 } from '../app-answer';
 import type { AppTool, AppToolContext } from '../app-tool';
-import { covers, inFull, meetingName } from './minutes-lines';
+import { covers, inFull, meetingName, minutesLines } from './minutes-lines';
 import { cardDay, today } from './when';
 
 /** How many other meetings are named beside an answer, or in place of one. */
@@ -68,19 +68,25 @@ const input = z.object({
     'A word or two the meeting must have covered, such as formal. Empty for any.',
   ),
   on: dayArg('The day of the meeting, YYYY-MM-DD. Empty for the latest.'),
+  whole: z
+    .boolean()
+    .default(false)
+    .describe(
+      'true for every part of the minutes as written, the notes, reports and summary included. false for only what was decided and who does what next.',
+    ),
 });
 type Args = z.infer<typeof input>;
 
 /**
  * One meeting's posted minutes, by the rule for reading them in Frapp
- * (`MeetingService.list` and `get`): what was decided and who does what next.
+ * (`MeetingService.listAllPosted` and `get`): what was decided and who does what next.
  */
 @Injectable()
 export class MinutesAppTool implements AppTool<Args> {
   readonly name = 'meeting_minutes';
   readonly title = 'What was decided';
   readonly description =
-    "What a meeting decided and who is doing what next, from its posted minutes: the decisions with their votes, and the next steps with who owns them and when they're due. Finds the latest meeting that fits, or the one on a day.";
+    "What a meeting decided and who is doing what next, from its posted minutes: the decisions with their votes, and the next steps with who owns them and when they're due. Set whole to read all of the minutes, notes and reports included. Finds the latest meeting that fits, or the one on a day.";
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = 'meetings';
   readonly input = input;
@@ -93,11 +99,9 @@ export class MinutesAppTool implements AppTool<Args> {
 
   async run(args: Args, context: AppToolContext): Promise<AppAnswer> {
     const { chapterId, userId, timeZone } = context;
-    const posted = (await this.meetings.list(chapterId, userId))
-      .filter((row) => row.status === 'posted')
-      .sort((a, b) => b.event_start_time.localeCompare(a.event_start_time));
+    const posted = await this.meetings.listAllPosted(chapterId, userId);
     const fits = this.fitting(posted, args, context);
-    const dayOf = (row: MeetingSummary) =>
+    const dayOf = (row: MeetingWithoutTranscript) =>
       localDateIn(new Date(row.event_start_time), timeZone);
     const [meeting, ...others] = fits;
     if (!meeting) return this.choices(posted, 'none', context);
@@ -116,7 +120,9 @@ export class MinutesAppTool implements AppTool<Args> {
       roster.map((entry) => [entry.user_id, nameInLine(entry.display_name)]),
     );
     const taskOf = new Map(tasks.map((task) => [task.index, task]));
-    const decisions = capped(
+    const list = <T>(rows: readonly T[]) =>
+      args.whole ? { shown: [...rows], more: 0 } : capped(rows);
+    const decisions = list(
       matchesFirst(
         content.decisions,
         (row) => `${row.headline ?? ''} ${row.text}`,
@@ -125,7 +131,7 @@ export class MinutesAppTool implements AppTool<Args> {
     );
     // An item that only tells someone something is that person's message,
     // not a next step.
-    const steps = capped(
+    const steps = list(
       matchesFirst(
         content.action_items
           .map((row, index) => ({ row, task: taskOf.get(index) }))
@@ -165,6 +171,7 @@ export class MinutesAppTool implements AppTool<Args> {
       groups: [
         { heading: 'Decisions', items: decisions.shown },
         { heading: 'Next steps', items: steps.shown },
+        ...(args.whole ? otherParts(content, context) : []),
       ].filter((group) => group.items.length > 0),
       more: decisions.more + steps.more,
       note:
@@ -172,8 +179,11 @@ export class MinutesAppTool implements AppTool<Args> {
           `Kind of meeting: ${meetingTypeLabel(meeting.meeting_type, meeting.other_label)}.`,
           empty ? 'These minutes list no decisions or next steps.' : null,
           inShort.length > 0 ? `In short: ${inShort.join(' ')}` : null,
-          unread.length > 0
+          !args.whole && unread.length > 0
             ? `Not in this answer, but in the minutes: ${unread.map(meetingSectionLabel).join(', ')}.`
+            : null,
+          !args.whole && unread.length + decisions.more + steps.more > 0
+            ? `Ask again for meeting:${meeting.id} with whole set to true to read all of it.`
             : null,
           beside.length > 0
             ? `Other posted minutes fit too: ${this.named(beside, context)}. Ask again with one of those if the person meant it.`
@@ -190,10 +200,10 @@ export class MinutesAppTool implements AppTool<Args> {
 
   /** The posted minutes that fit all of what was asked, newest first. */
   private fitting(
-    posted: readonly MeetingSummary[],
+    posted: readonly MeetingWithoutTranscript[],
     args: Args,
     { timeZone }: AppToolContext,
-  ): MeetingSummary[] {
+  ): MeetingWithoutTranscript[] {
     const id = recordId(args.meeting, 'meeting');
     if (id) return posted.filter((row) => row.id === id);
     const onDay = args.on
@@ -211,7 +221,7 @@ export class MinutesAppTool implements AppTool<Args> {
 
   /** `"Cabinet", 2026-12-14 (meeting:<id>); ...`, the first few. */
   private named(
-    rows: readonly MeetingSummary[],
+    rows: readonly MeetingWithoutTranscript[],
     { timeZone }: AppToolContext,
   ): string {
     const named = rows
@@ -226,7 +236,7 @@ export class MinutesAppTool implements AppTool<Args> {
 
   /** Several were on the day that was named, or none fits. */
   private choices(
-    rows: readonly MeetingSummary[],
+    rows: readonly MeetingWithoutTranscript[],
     why: 'several' | 'none',
     context: AppToolContext,
   ): AppAnswer {
@@ -281,9 +291,9 @@ const KIND_WORDS: ReadonlySet<string> = new Set(
  * committee", is one meeting's own and never stands for its kind.
  */
 function byName(
-  rows: readonly MeetingSummary[],
+  rows: readonly MeetingWithoutTranscript[],
   asked: string,
-): MeetingSummary[] {
+): MeetingWithoutTranscript[] {
   const core = nameCore(asked);
   // Nothing was named, or only "the last meeting".
   if (!core) return [...rows];
@@ -316,7 +326,7 @@ function byName(
  * The kind of meeting it was. Filed as Other, the label an officer gave it
  * says, or its event's name when it has none.
  */
-function kindOf(row: MeetingSummary): MeetingType {
+function kindOf(row: MeetingWithoutTranscript): MeetingType {
   return row.meeting_type === 'other'
     ? guessMeetingType(row.other_label?.trim() || row.event_name)
     : row.meeting_type;
@@ -328,6 +338,26 @@ const READ_HERE: ReadonlySet<MeetingSectionKey> = new Set([
   'decisions',
   'action_items',
 ]);
+
+/** The rest of the minutes as written, each part under its heading. */
+function otherParts(
+  content: MeetingContent,
+  context: AppToolContext,
+): AppAnswer['groups'] {
+  const parts = new Map<string, AppAnswerItem[]>();
+  for (const { heading, text } of minutesLines(
+    { ...content, decisions: [], action_items: [] },
+    context,
+  )) {
+    const name = oneLine(text);
+    const items = parts.get(heading) ?? [];
+    items.push(
+      item('step', name, { full: inFull(name, text, MEETING_TEXT_MAX_LENGTH) }),
+    );
+    parts.set(heading, items);
+  }
+  return [...parts].map(([heading, items]) => ({ heading, items }));
+}
 
 /** The words of the minutes a person would name a meeting's subject by. */
 function coveredWords(content: MeetingContent): string {

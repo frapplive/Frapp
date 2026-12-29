@@ -3,25 +3,28 @@ import {
   EVENT_LINK_PATH,
   meetingSectionLabel,
   minutesTldrLines,
-  minutesTopics,
-  type MeetingContent,
   minutesWebHref,
   readMeetingContent,
 } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
-import type { MeetingSummary } from '#domain/entities/meeting.entity';
+import type { MeetingWithoutTranscript } from '#domain/entities/meeting.entity';
 import { localDateIn } from '#domain/utils/zoned-time';
 import {
   dayArg,
   plainName,
 } from '../../ask/agent/tools-chapter/chapter-tool-kit';
 import { oneLine } from '../../ask/ask-lines';
-import { minutesSections } from '../../corpus/meeting-minutes-corpus-source';
 import { MeetingService } from '../../meeting.service';
 import { item, type AppAnswer } from '../app-answer';
 import type { AppTool, AppToolContext } from '../app-tool';
-import { covers, inFull, meetingName } from './minutes-lines';
+import {
+  covers,
+  inFull,
+  meetingName,
+  minutesLines,
+  type MinutesLine,
+} from './minutes-lines';
 import { cardDay } from './when';
 
 /** The meetings one answer holds, and the lines of each. */
@@ -44,21 +47,14 @@ const input = z.object({
 });
 type Args = z.infer<typeof input>;
 
-interface Line {
-  heading: string;
-  text: string;
-  /** What the notes were about there. */
-  topic?: string;
-}
-
 interface Hit {
-  row: MeetingSummary;
-  lines: Line[];
+  row: MeetingWithoutTranscript;
+  lines: MinutesLine[];
 }
 
 /**
  * Words looked for in every posted set of minutes the member can open
- * (`MeetingService.list`). It matches words and asks no model, so it works
+ * (`MeetingService.listAllPosted`). It matches words and asks no model, so it works
  * where Frapp Intelligence is off.
  */
 @Injectable()
@@ -75,17 +71,16 @@ export class SearchMinutesAppTool implements AppTool<Args> {
 
   async run(args: Args, context: AppToolContext): Promise<AppAnswer> {
     const { chapterId, userId } = context;
-    const dayOf = (row: MeetingSummary) =>
+    const dayOf = (row: MeetingWithoutTranscript) =>
       localDateIn(new Date(row.event_start_time), context.timeZone);
-    const looked = (await this.meetings.list(chapterId, userId)).filter(
+    const looked = (
+      await this.meetings.listAllPosted(chapterId, userId)
+    ).filter(
       (row) =>
-        row.status === 'posted' &&
         (!args.from || dayOf(row) >= args.from) &&
         (!args.to || dayOf(row) <= args.to),
     );
-    const hits = looked
-      .sort((a, b) => b.event_start_time.localeCompare(a.event_start_time))
-      .flatMap((row) => hitIn(row, args.words, context) ?? []);
+    const hits = looked.flatMap((row) => hitIn(row, args.words, context) ?? []);
     const shown = hits.slice(0, MEETINGS);
     const cut = shown.reduce(
       (sum, { lines }) => sum + Math.max(0, lines.length - LINES),
@@ -111,7 +106,7 @@ export class SearchMinutesAppTool implements AppTool<Args> {
       note: [
         `Looked through ${looked.length} posted ${looked.length === 1 ? 'set' : 'sets'} of minutes this person can read.`,
         shown.length > 0
-          ? `Read any of them whole with meeting_minutes, in the same order: ${shown.map(({ row }) => `meeting:${row.id} on ${dayOf(row)}`).join(', ')}.`
+          ? `To read all of one, ask meeting_minutes for it with whole set to true. In the same order: ${shown.map(({ row }) => `meeting:${row.id} on ${dayOf(row)}`).join(', ')}.`
           : null,
         hits.length > shown.length
           ? `${hits.length - shown.length} older ones fit too. Ask again up to ${dayOf(hits[MEETINGS].row)} for those.`
@@ -130,46 +125,13 @@ export class SearchMinutesAppTool implements AppTool<Args> {
   }
 }
 
-/** The lines of one set of minutes, each with the part it is in. */
-function linesOf(content: MeetingContent, context: AppToolContext): Line[] {
-  return [
-    ...content.dates.map(({ date, text }) => ({
-      heading: meetingSectionLabel('dates'),
-      text: `${text} (${cardDay(date, context)})`,
-    })),
-    ...minutesSections({
-      ...content,
-      // One that only tells someone something is that person's message.
-      action_items: content.action_items.filter((entry) => !entry.tell),
-      // By topic, below.
-      discussion_log: '',
-    }).flatMap(({ heading, text }) =>
-      text
-        .split('\n')
-        .map((line) => line.replace(/^\s*[-•*]\s+/, '').trim())
-        .filter(Boolean)
-        .map((line) => ({ heading: heading ?? '', text: line })),
-    ),
-    // A topic's name is what a note under it is about: "Budget" finds them all.
-    ...minutesTopics(content.discussion_log).flatMap(({ title, lines }) =>
-      (lines.length > 0 ? lines : [{ text: title ?? '' }]).map(({ text }) => ({
-        heading: [meetingSectionLabel('discussion_log'), oneLine(title)]
-          .filter(Boolean)
-          .join(': '),
-        text,
-        topic: title ?? '',
-      })),
-    ),
-  ];
-}
-
 /**
  * The lines to show of minutes that have every word: the ones with all of
  * them, or with any when no one line does. The TL;DR says the rest over again,
  * so its lines show only when nothing else fits.
  */
 function hitIn(
-  row: MeetingSummary,
+  row: MeetingWithoutTranscript,
   words: string,
   context: AppToolContext,
 ): Hit | null {
@@ -179,7 +141,7 @@ function hitIn(
     text,
   }));
   const each = plainName(words).split(' ');
-  for (const lines of [linesOf(content, context), inShort]) {
+  for (const lines of [minutesLines(content, context), inShort]) {
     const all = lines.filter((line) => covers(about(line), words));
     if (all.length > 0) return { row, lines: all };
     const whole = [meetingName(row), ...lines.map(about)].join(' ');
@@ -192,6 +154,6 @@ function hitIn(
   return null;
 }
 
-function about({ topic, text }: Line): string {
+function about({ topic, text }: MinutesLine): string {
   return `${topic ?? ''} ${text}`;
 }

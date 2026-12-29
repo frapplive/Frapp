@@ -1,6 +1,6 @@
 import { eventIsDated, eventTiming } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
-import { localDateIn } from '#domain/utils/zoned-time';
+import { localDateIn, parseLocalDate } from '#domain/utils/zoned-time';
 import { clockTime } from '../../ask/agent/tools-chapter/chapter-tool-kit';
 import { oneLine } from '../../ask/ask-lines';
 import { memberAttendance } from '../../event-role-targeting';
@@ -107,7 +107,7 @@ const YEAR_SAID_DAYS = 180;
 /** "Sunday, December 6", with its year when that is a long way off. */
 export function cardDay(date: string, context: AppToolContext): string {
   // Minutes keep a day as it was written, real or not.
-  if (Number.isNaN(Date.parse(date))) return date;
+  if (!parseLocalDate(date)) return date;
   const far = Math.abs(daysBetween(today(context), date)) > YEAR_SAID_DAYS;
   return new Intl.DateTimeFormat('en-US', {
     ...(far ? { year: 'numeric' as const } : {}),

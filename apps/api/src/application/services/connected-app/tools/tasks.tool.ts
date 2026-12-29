@@ -180,6 +180,9 @@ export class TasksAppTool implements AppTool<Args> {
           undated > 0
             ? `${undated} of them ${undated === 1 ? 'has' : 'have'} no due date.`
             : null,
+          more > 0
+            ? `The first ${shown.length} are here. Ask again ${ids.size === 1 ? '' : "for one person's, or "}by due day, for the others.`
+            : null,
           done && all.length >= DONE_READ
             ? `Only the ${DONE_READ} newest finished tasks were looked at, so an older one may be missing.`
             : null,

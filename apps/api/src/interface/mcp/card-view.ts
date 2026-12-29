@@ -57,7 +57,7 @@ i.wait{width:28px;height:28px}
 
 /**
  * `soon`: this week's days are read by their weekday, and any other by its
- * month. `late` says so in words unless the whole card is late things.
+ * month.
  */
 const SCRIPT = `
 (function(){
@@ -73,12 +73,12 @@ function soon(iso){var t=new Date(),n=(Date.parse(iso)-Date.UTC(t.getFullYear(),
 function day(iso){var d=new Date(iso+'T00:00:00Z'),f=function(o){o.timeZone='UTC';return new Intl.DateTimeFormat('en-US',o).format(d)};
 var t=el('time','',[f(soon(iso)?{weekday:'short'}:{month:'short'}),el('b','',f({day:'numeric'}))]);t.dateTime=iso;t.setAttribute('aria-label',f({weekday:'long',month:'long',day:'numeric'}));return t}
 function who(name){var w=name.split(' ').filter(Boolean),n=el('i','who',(w[0]||'').charAt(0)+(w.length>1?w[w.length-1].charAt(0):''));n.setAttribute('aria-hidden','true');return n}
-function late(n,owned){var days=n+(n===1?' day':' days');return el('i','late',owned?(n===0?'Today':days):(n===0?'Late':days+' late'))}
+function late(n){return el('i','late',n===0?'Late':n+(n===1?' day late':' days late'))}
 function row(x,i,owned){var lead=null,end=null;
 if(x.kind==='agenda')lead=el('i','no',String(i+1));
 else if(x.person)lead=who(x.person);
 else if(x.kind==='event'||(x.kind==='task'&&!owned))lead=x.date?day(x.date):null;
-if(x.days_late!==null)end=late(x.days_late,owned);
+if(x.days_late!==null)end=late(x.days_late);
 else if(x.kind==='event')end=icon('event',20,'Event');
 else if(x.kind==='task')end=owned?(x.date?day(x.date):null):icon('task',20,'Task');
 return el('li','',[lead,el('div','',[el('b','',x.name),x.detail?el('p','',x.detail):null]),end])}
@@ -88,7 +88,7 @@ function draw(a){var take=share(a.groups),more=a.more,first=a.groups[0],kids=[],
 var one=a.groups.length===1&&first.items.length===1&&first.items[0].kind==='person';
 main.className=one?'one':'';
 if(!one)kids.push(el('header','',[el('h1','',a.title),a.detail?el('p','',a.detail):null]));
-a.groups.forEach(function(g,i){more+=g.items.length-take[i];if(g.heading)kids.push(el('h2','',g.heading));
+a.groups.forEach(function(g,i){more+=g.items.length-take[i];if(!take[i])return;if(g.heading)kids.push(el('h2','',g.heading));
 var list=el('ul','',g.items.slice(0,take[i]).map(function(x,n){return row(x,n,owned)}));list.setAttribute('role','list');kids.push(list)});
 var b=el('button','',[a.open.label,icon('open',16)]);b.type='button';b.onclick=function(){ask('ui/open-link',{url:a.open.url}).catch(function(){window.open(a.open.url,'_blank','noopener')})};
 kids.push(el('footer','',[b,more>0?el('p','',more+' more'):null]));

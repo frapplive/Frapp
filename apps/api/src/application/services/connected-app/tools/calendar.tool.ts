@@ -1,16 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { EVENT_LINK_PATH } from '@repo/validation';
+import { addEventDays, EVENT_LINK_PATH } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { parseLocalDate } from '#domain/utils/zoned-time';
 import {
-  DAY_MS,
   dayArg,
   readWindow,
   windowWords,
   wordsArg,
 } from '../../ask/agent/tools-chapter/chapter-tool-kit';
-import { eventsWithWords } from '../../ask/agent/tools-chapter/event-lines';
+import {
+  eventsWithin,
+  eventsWithWords,
+} from '../../ask/agent/tools-chapter/event-lines';
 import { oneLine } from '../../ask/ask-lines';
 import { EventService } from '../../event.service';
 import { capped, type AppAnswer } from '../app-answer';
@@ -45,18 +47,25 @@ export class CalendarAppTool implements AppTool<Args> {
   constructor(private readonly events: EventService) {}
 
   async run(args: Args, context: AppToolContext): Promise<AppAnswer> {
-    const asked = parseLocalDate(args.from) ? args.from : '';
-    const from = asked || (args.to ? '' : today(context));
+    // A day that isn't on the calendar is no day.
+    const [asked, to] = [args.from, args.to].map((day) =>
+      parseLocalDate(day) ? day : '',
+    );
+    // Only a last day, and one gone by, asks for what came before it.
+    const past = to !== '' && to < today(context);
+    const from = asked || (past ? '' : today(context));
     const window = readWindow(
-      { from, to: args.to || daysAfter(from, AHEAD_DAYS) },
+      { from, to: to || (addEventDays(from, AHEAD_DAYS) ?? '') },
       context,
       { backDays: 0, aheadDays: AHEAD_DAYS, maxDays: MAX_DAYS },
     );
-    const calendar = (
+    const calendar = eventsWithin(
       await this.events.findByChapter(context.chapterId, context.userId, {
         endsAfter: window.start.toISOString(),
         startsBefore: window.end.toISOString(),
-      })
+      }),
+      window,
+      context.timeZone,
     ).sort((a, b) => a.start_time.localeCompare(b.start_time));
     const fits = eventsWithWords(calendar, args.words);
     const { shown, more } = capped(fits);
@@ -93,9 +102,4 @@ export class CalendarAppTool implements AppTool<Args> {
       open: { label: 'Open in Frapp', url: EVENT_LINK_PATH },
     };
   }
-}
-
-/** `date` moved on by `days`, both `YYYY-MM-DD`. */
-function daysAfter(date: string, days: number): string {
-  return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
 }

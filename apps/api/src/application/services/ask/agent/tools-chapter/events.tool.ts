@@ -27,6 +27,7 @@ import {
 import {
   eventHeadline,
   eventsPermission,
+  eventsWithin,
   eventsWithWords,
 } from './event-lines';
 
@@ -72,13 +73,14 @@ export class EventsAgentTool implements AgentReadTool<Args> {
       aheadDays: AHEAD_DAYS,
       maxDays: MAX_DAYS,
     });
-    const [calendar, member] = await Promise.all([
+    const [read, member] = await Promise.all([
       this.events.findByChapter(chapterId, userId, {
         endsAfter: window.start.toISOString(),
         startsBefore: window.end.toISOString(),
       }),
       this.members.findByUserAndChapter(userId, chapterId),
     ]);
+    const calendar = eventsWithin(read, window, context.timeZone);
     const byWords = eventsWithWords(calendar, args.words);
     const notes = window.shortened
       ? [`A read covers at most ${MAX_DAYS} days, so the range was shortened.`]

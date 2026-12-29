@@ -220,6 +220,29 @@ describe('tasks', () => {
     const all = await run(tasks);
     expect(names(all)).toEqual(['Order the banner', 'January', 'Undated']);
     expect(all.note).toContain('1 of them has no due date');
+    expect(names(await run(tasks, { due_from: '2026-12-30' }))).toEqual([
+      'January',
+    ]);
+  });
+
+  it('says how many it leaves out, and how to ask for them', async () => {
+    const many = (count: number, over = {}) =>
+      Array.from({ length: count }, (_, n) =>
+        task({ id: `t${n}`, title: `Task ${n}`, ...over }),
+      );
+    const all = await run(many(61));
+    expect([all.title, all.more]).toEqual(['61 open tasks', 1]);
+    expect(all.note).toContain(
+      "The first 60 are here. Ask again for one person's, or by due day",
+    );
+    expect((await run(many(61), { whose: 'me' })).note).toContain(
+      'Ask again by due day',
+    );
+    const finished = await run(
+      many(500, { confirmed_at: '2026-12-01T12:00:00.000Z' }),
+      { state: 'done' },
+    );
+    expect(finished.note).toContain('Only the 500 newest finished tasks');
   });
 
   it('tells marked done from confirmed', async () => {
@@ -280,6 +303,11 @@ describe('calendar', () => {
       context,
     );
     const read = findByChapter.mock.calls[0][2] as Record<string, string>;
+    // Without the member, the read gives every event in the chapter.
+    expect(findByChapter.mock.calls[0].slice(0, 2)).toEqual([
+      context.chapterId,
+      context.userId,
+    ]);
     return { ...answer, read: [read.endsAfter, read.startsBefore] };
   };
 
@@ -296,6 +324,41 @@ describe('calendar', () => {
     expect((await run([], { from: '2026-02-30' })).read[0]).toBe(
       '2026-12-28T05:00:00.000Z',
     );
+    // Only a last day still starts with today's midnight, or before one past.
+    expect((await run([], { to: '2026-12-31' })).read).toEqual([
+      '2026-12-28T05:00:00.000Z',
+      '2027-01-01T05:00:00.000Z',
+    ]);
+    expect((await run([], { to: '2026-12-01' })).read[1]).toBe(
+      '2026-12-02T05:00:00.000Z',
+    );
+  });
+
+  it('leaves out the all-day events either side of the days asked for', async () => {
+    // Stored midnight to midnight, which the read takes in at both ends.
+    const allDay = (day: string, next: string) =>
+      event({
+        name: day,
+        timing: 'all_day',
+        start_date: day,
+        end_date: day,
+        start_time: `${day}T05:00:00.000Z`,
+        end_time: `${next}T05:00:00.000Z`,
+      });
+    const answer = await run(
+      [
+        allDay('2027-01-08', '2027-01-09'),
+        allDay('2027-01-09', '2027-01-10'),
+        allDay('2027-01-10', '2027-01-11'),
+        event({
+          name: 'Ended at midnight',
+          start_time: '2027-01-09T02:00:00.000Z',
+          end_time: '2027-01-09T05:00:00.000Z',
+        }),
+      ],
+      { from: '2027-01-09', to: '2027-01-09' },
+    );
+    expect(names(answer)).toEqual(['2027-01-09']);
   });
 
   it('lists what is on in order, with what each asks of the person', async () => {
@@ -522,14 +585,14 @@ describe('meeting_minutes', () => {
   });
   const run = (
     rows: unknown[],
-    args: Record<string, string>,
+    args: { meeting?: string; about?: string; on?: string; whole?: boolean },
     sections = ['decisions', 'action_items'],
     read: unknown = content,
     tasks: unknown[] = [],
   ) =>
     new MinutesAppTool(
       {
-        list: async () => rows,
+        listAllPosted: async () => rows,
         get: async () => ({
           content: { ...EMPTY_MEETING_CONTENT, ...(read as object) },
           sections,
@@ -537,7 +600,7 @@ describe('meeting_minutes', () => {
       } as never,
       members as never,
       { actionItemTasks: async () => tasks } as never,
-    ).run({ meeting: '', about: '', on: '', ...args }, context);
+    ).run({ meeting: '', about: '', on: '', whole: false, ...args }, context);
 
   it('puts what was asked about first, with its vote', async () => {
     const answer = await run([row()], { about: 'formal' });
@@ -642,15 +705,15 @@ describe('meeting_minutes', () => {
       other_label: 'Alumni',
       event_start_time: '2026-12-14T23:00:00.000Z',
     });
-    const answer = await run([housing, cabinet], { on: '2026-12-14' });
+    const answer = await run([cabinet, housing], { on: '2026-12-14' });
     expect(answer.title).toBe('Which meeting?');
     expect(names(answer)).toEqual(['Cabinet', 'Housing']);
     expect(answer.note).toContain(`meeting:${housing.id}`);
     expect(
-      await run([housing, cabinet], { meeting: `meeting:${housing.id}` }),
+      await run([cabinet, housing], { meeting: `meeting:${housing.id}` }),
     ).toMatchObject({ title: 'Housing minutes' });
     // With no day named, the latest answers and the other is mentioned.
-    const latest = await run([housing, cabinet], {});
+    const latest = await run([cabinet, housing], {});
     expect(latest.title).toBe('Cabinet minutes');
     expect(latest.note).toContain('Alumni: Housing');
   });
@@ -803,11 +866,39 @@ describe('meeting_minutes', () => {
     ]);
   });
 
-  it('never answers from a draft', async () => {
-    expect(await run([row({ status: 'draft' })], {})).toMatchObject({
-      title: 'No posted minutes yet',
-      groups: [],
-    });
+  it('gives all of the minutes when asked for them whole', async () => {
+    const summary = `It ${'went on and '.repeat(120)}ended.`;
+    const read = {
+      ...content,
+      summary,
+      decisions: Array.from({ length: 61 }, (_, n) => ({
+        text: `Motion ${n}`,
+        vote: null,
+      })),
+      discussion_log: 'Budget\n- Shirts wait.\nTreasurer: collected $1,200',
+    };
+    const short = await run([row()], {}, [], read);
+    expect(short.more).toBe(1);
+    expect(short.note).toContain('in the minutes: Summary, Notes.');
+    expect(short.note).toContain(
+      'Ask again for meeting:meeting-1 with whole set to true',
+    );
+    const whole = await run([row()], { whole: true }, [], read);
+    expect(whole.more).toBe(0);
+    expect(whole.note).not.toContain('whole');
+    expect(
+      whole.groups.map(({ heading, items }) => [heading, items.length]),
+    ).toEqual([
+      ['Decisions', 61],
+      ['Next steps', 1],
+      ['Summary', 1],
+      ['Notes: Budget', 2],
+    ]);
+    expect(whole.groups[2].items[0].full).toBe(summary);
+    expect(names(whole).slice(-2)).toEqual([
+      'Shirts wait.',
+      'Treasurer: collected $1,200',
+    ]);
   });
 });
 
@@ -828,7 +919,7 @@ describe('search_minutes', () => {
     ...over,
   });
   const run = (rows: unknown[], args: Record<string, string>) =>
-    new SearchMinutesAppTool({ list: async () => rows } as never).run(
+    new SearchMinutesAppTool({ listAllPosted: async () => rows } as never).run(
       { words: '', from: '', to: '', ...args },
       context,
     );
@@ -854,13 +945,7 @@ describe('search_minutes', () => {
         { text: 'Formal venue news', tell: { message: 'Hi' }, due_date: null },
       ],
     }),
-    minutes(
-      'm5',
-      '2026-12-20',
-      { summary: 'Formal venue' },
-      { status: 'draft' },
-    ),
-  ];
+  ].reverse();
 
   it('gives each meeting that has the words, newest first, with its lines', async () => {
     const answer = await run(rows, { words: 'formal venue' });
@@ -883,7 +968,7 @@ describe('search_minutes', () => {
       ],
       ['Chapter, Sunday, October 4', ['Summary: The formal venue is booked.']],
     ]);
-    // Neither the draft nor another member's message.
+    // Not another member's message.
     expect(answer.note).toContain('Looked through 4 posted sets');
     expect(answer.note).toContain('meeting:m2 on 2026-11-08');
   });
@@ -904,6 +989,29 @@ describe('search_minutes', () => {
     });
   });
 
+  it('finds a decision by its bold line, and keeps a day that isn’t one', async () => {
+    const answer = await run(
+      [
+        minutes('d', '2026-12-06', {
+          decisions: [
+            {
+              headline: 'Formal venue booked',
+              text: 'Approved the $4,000 deposit.',
+              vote: null,
+            },
+          ],
+          dates: [{ date: '2027-02-30', text: 'Formal venue walk' }],
+        }),
+      ],
+      { words: 'formal venue' },
+    );
+    expect(names(answer)).toEqual([
+      'Formal venue walk (2027-02-30)',
+      'Formal venue booked: Approved the $4,000 deposit.',
+    ]);
+    expect(answer.note).toContain('whole set to true');
+  });
+
   it('finds the notes under a topic by its name', async () => {
     const notes = minutes('n', '2026-12-06', {
       discussion_log:
@@ -920,6 +1028,13 @@ describe('search_minutes', () => {
     expect(await lines('formal bus')).toEqual([
       'Notes: Formal: The bus is booked.',
     ]);
+    // A line that leads with what it is about has no topic of its own.
+    const old = minutes('o', '2026-12-06', {
+      discussion_log: 'Rusty Pipes afterparty: approved for December 5',
+    });
+    expect(names(await run([old], { words: 'rusty pipes' }))).toEqual([
+      'Rusty Pipes afterparty: approved for December 5',
+    ]);
   });
 
   it('says how many more there are', async () => {
@@ -927,7 +1042,7 @@ describe('search_minutes', () => {
       minutes(`x${n}`, `2026-11-${String(n + 1).padStart(2, '0')}`, {
         summary: Array(6).fill('Formal').join('\n'),
       }),
-    );
+    ).reverse();
     const answer = await run(many, { words: 'formal' });
     expect([answer.title, answer.groups.length, answer.more]).toEqual([
       '17 meetings',
