@@ -89,6 +89,15 @@ export class SupabaseAiConnectionRepository implements IAiConnectionRepository {
     return saved;
   }
 
+  async releaseRequest(userId: string, requestId: string): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc(
+      'release_app_sign_in_request',
+      { p_user_id: userId, p_request_id: requestId },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data === true;
+  }
+
   async putBack(
     connection: AiConnection,
     replacement: AiConnection,

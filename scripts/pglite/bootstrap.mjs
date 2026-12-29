@@ -26,6 +26,14 @@ export const AUTH_STUBS_SQL = `
     not_after timestamptz,
     user_agent text
   );
+  -- An app's sign-in request, as far as \`release_app_sign_in_request\`
+  -- reads one (#9416). GoTrue's \`status\` is an enum.
+  create table if not exists auth.oauth_authorizations (
+    authorization_id text primary key,
+    user_id uuid,
+    status text not null default 'pending',
+    expires_at timestamptz not null
+  );
 `;
 
 // Supabase's four roles, created BEFORE the migrations apply. Migrations wrap

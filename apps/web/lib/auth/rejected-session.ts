@@ -50,12 +50,18 @@ let leaving = false;
 
 /**
  * Whether the page in this tab may stay open signed out: sign-in, the pages
- * that open that way, and joining, which draws an invite before any account
- * and asks for the sign-in itself.
+ * that open that way, and the two that ask for the sign-in themselves:
+ * joining, which draws an invite before any account, and connecting an app,
+ * whose request has to come through it (#9416).
  */
 function mayStaySignedOut(): boolean {
   const path = window.location.pathname;
-  return path === "/sign-in" || path === "/join" || isOpenPage(path);
+  return (
+    path === "/sign-in" ||
+    path === "/join" ||
+    path === "/connect" ||
+    isOpenPage(path)
+  );
 }
 
 /**

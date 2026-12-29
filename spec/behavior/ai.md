@@ -350,7 +350,8 @@ The app's sign-in:
 
 The connect page:
 
-- The app opens `/connect` in the browser, on a phone too, and both answers go back to the app. It is the chapter's own house, by the rules of [`onboarding.md` § The house](onboarding.md#the-house). On Connect the lights over the door come on during the wait (Paul picked it from a drawing, 2026-12-29).
+- The app opens `/connect` in the browser, on a phone too, and both answers go back to the app. It is the chapter's own house, by the rules of [`onboarding.md` § The house](onboarding.md#the-house). On Connect the lights over the door come on during the wait. Then it says that the app is connected and the tab can be closed, because some apps leave the tab where it is (Paul picked both from drawings, 2026-12-29).
+- It says whose account it is, and Switch account signs this browser out and brings the next account back to the same request. Supabase ties a request to the first account that opens it, so the page has it let go of first. Only that account can do it, and only before the request is answered.
 - `/connect` is set in Supabase Auth for each project, so it never moves.
 
 ## Providers
