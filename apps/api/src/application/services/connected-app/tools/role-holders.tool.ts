@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { MEMBERS_LINK_PATH, memberWebHref } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
@@ -10,7 +11,6 @@ import { oneLine } from '../../ask/ask-lines';
 import { MemberService } from '../../member.service';
 import { RbacService } from '../../rbac.service';
 import { capped, item, type AppAnswer } from '../app-answer';
-import { MEMBERS_HREF, memberHref } from '../app-links';
 import type { AppTool, AppToolContext } from '../app-tool';
 
 const input = z.object({
@@ -52,7 +52,7 @@ export class RoleHoldersAppTool implements AppTool<Args> {
         groups: [],
         more: 0,
         note: `The chapter's roles are: ${[...names.values()].join(', ')}.`,
-        open: { label: 'Open in Frapp', url: MEMBERS_HREF },
+        open: { label: 'Open in Frapp', url: MEMBERS_LINK_PATH },
       };
     }
     const holders = (
@@ -92,8 +92,8 @@ export class RoleHoldersAppTool implements AppTool<Args> {
         label: 'Open in Frapp',
         url:
           holders.length === 1
-            ? memberHref(holders[0].profile.user_id)
-            : MEMBERS_HREF,
+            ? memberWebHref(holders[0].profile.user_id)
+            : MEMBERS_LINK_PATH,
       },
     };
   }

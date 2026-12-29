@@ -102,8 +102,8 @@ export function Stage({
   label: string;
   /** What the house shows. Null leaves it as it is, or away if it isn't up. */
   view: HouseView | null;
-  /** Frapp's mark and name, outside the house. */
-  brand?: boolean;
+  /** Frapp's mark and name, outside the house. `stays`: also once the words are put away. */
+  brand?: boolean | "stays";
   back?: (() => void) | null;
   /** Where the browser's own Back leads, where that isn't the arrow's. */
   browserBack?: BrowserBack;
@@ -137,6 +137,7 @@ export function Stage({
     free,
   );
   const shown = away === "no" && !outside && (!inside || arrived);
+  const nameShown = shown || (brand === "stays" && away !== "no" && !outside);
   // Its content is its words: a house with none yet is still loading.
   useHoldContent(!shown || Children.toArray(children).length === 0);
   const fadeClass = useWordsBefore(shown) ? FADE_CLASS : FIRST_FADE_CLASS;
@@ -189,6 +190,18 @@ export function Stage({
             </div>
           )}
           <div className="fr:relative fr:size-full fr:overflow-y-auto">
+            {brand && !beside ? (
+              // It scrolls with words taller than the window, never over them.
+              <div
+                className={cn(
+                  "fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-4 fr:flex fr:justify-center",
+                  fadeClass,
+                  nameShown ? "fr:opacity-shown" : "fr:opacity-hidden",
+                )}
+              >
+                <FrappLockup />
+              </div>
+            ) : null}
             <div
               className={cn(
                 "fr:flex fr:min-h-full fr:flex-col fr:pt-14",
@@ -203,37 +216,51 @@ export function Stage({
             >
               <div
                 ref={panel}
-                // Out of sight, and out of the keyboard's and a reader's way.
-                inert={!shown}
                 data-toast-clears={beside ? undefined : ""}
                 className={cn(
                   "fr:relative fr:flex fr:flex-col",
                   beside
-                    ? "fr:w-start-column fr:gap-4"
-                    : "fr:mx-auto fr:w-full fr:max-w-start-words fr:gap-3.5 fr:px-4 fr:pb-4",
+                    ? "fr:w-start-column fr:gap-7"
+                    : "fr:mx-auto fr:w-full fr:max-w-start-words fr:px-4 fr:pb-4",
                   !beside && !tight && "fr:pt-2",
-                  fadeClass,
-                  shown ? SHOWN_CLASS : HIDDEN_CLASS,
                 )}
               >
-                <AroundContext value={around}>
-                  {brand && beside ? (
-                    <div className="fr:mb-3">
-                      <FrappLockup size="large" />
-                    </div>
-                  ) : null}
-                  {beside || !above ? (
-                    above
-                  ) : (
-                    <div
-                      className="fr:absolute fr:inset-x-4 fr:bottom-full fr:flex fr:flex-col fr:justify-end"
-                      style={{ maxHeight: seen.height - (height ?? 0) - BAR }}
-                    >
-                      {above}
-                    </div>
+                {brand && beside ? (
+                  <div
+                    className={cn(
+                      fadeClass,
+                      nameShown ? "fr:opacity-shown" : "fr:opacity-hidden",
+                    )}
+                  >
+                    <FrappLockup size="large" />
+                  </div>
+                ) : null}
+                <div
+                  // Out of sight, and out of the keyboard's and a reader's way.
+                  inert={!shown}
+                  className={cn(
+                    "fr:flex fr:flex-col",
+                    beside ? "fr:gap-4" : "fr:gap-3.5",
+                    fadeClass,
+                    shown ? SHOWN_CLASS : HIDDEN_CLASS,
                   )}
-                  {children}
-                </AroundContext>
+                >
+                  <AroundContext value={around}>
+                    {beside || !above ? (
+                      above
+                    ) : (
+                      <div
+                        className="fr:absolute fr:inset-x-4 fr:bottom-full fr:flex fr:flex-col fr:justify-end"
+                        style={{
+                          maxHeight: seen.height - (height ?? 0) - BAR,
+                        }}
+                      >
+                        {above}
+                      </div>
+                    )}
+                    {children}
+                  </AroundContext>
+                </div>
               </div>
             </div>
           </div>
@@ -255,11 +282,6 @@ export function Stage({
                   onClick={back}
                 />
               </span>
-            ) : null}
-            {brand && !beside ? (
-              <div className="fr:absolute fr:inset-x-0 fr:top-4 fr:flex fr:justify-center">
-                <FrappLockup />
-              </div>
             ) : null}
             {menu ? (
               <span

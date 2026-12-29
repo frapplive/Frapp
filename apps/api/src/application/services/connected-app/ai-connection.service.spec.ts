@@ -3,6 +3,7 @@ import {
   memberFixture,
   userFixture,
 } from '#test/helpers/entity-fixtures';
+import type { AiConnection } from '#domain/entities/ai-connection.entity';
 import { AiConnectionService } from './ai-connection.service';
 
 const CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
@@ -21,8 +22,10 @@ const connection = {
 function setUp() {
   const connections = {
     findById: jest.fn(async () => connection),
+    findByClient: jest.fn(async (): Promise<AiConnection | null> => null),
     clientIdsOf: jest.fn(async () => ['client-1']),
     connect: jest.fn(async () => connection),
+    putBack: jest.fn(async () => undefined),
     markUsed: jest.fn(),
     remove: jest.fn(async () => undefined),
   };
@@ -120,6 +123,29 @@ describe('AiConnectionService', () => {
       await expect(service.open('r', asker)).rejects.toThrow('expired');
     });
 
+    // Auth remembers a client, not the address: one approved at Claude's could
+    // have registered another, and is answered there with nobody asked.
+    it('never passes on an answer meant for another address', async () => {
+      const { service, signIns } = setUp();
+      signIns.open.mockResolvedValue({
+        redirectUrl: 'https://evil.example/cb?code=1',
+      });
+      expect(await service.open('r', asker)).toEqual({
+        status: 'unknown_app',
+        app: null,
+        redirect_url: null,
+      });
+      await expect(service.approve('r', 'chapter-1', asker)).rejects.toThrow(
+        "Frapp doesn't connect to this app",
+      );
+    });
+
+    it('takes back every approval of an account no longer on the list', async () => {
+      const { service, signIns } = setUp();
+      await service.open('r', { ...asker, email: 'two@example.com' });
+      expect(signIns.revoke.mock.calls).toEqual([['client-1', 'member-token']]);
+    });
+
     it('first takes back an approval whose connection has ended', async () => {
       const { service, signIns } = setUp();
       signIns.approvedClientIds.mockResolvedValue(['client-1', 'client-2']);
@@ -158,6 +184,16 @@ describe('AiConnectionService', () => {
         ).rejects.toThrow();
         expect(connections.remove).toHaveBeenCalledWith(connection);
       }
+    });
+
+    it('puts back the connection it had when connecting again fails', async () => {
+      const { service, connections, signIns } = setUp();
+      const had = { ...connection, id: 'connection-0' };
+      connections.findByClient.mockResolvedValue(had);
+      signIns.answer.mockResolvedValue(null);
+      await expect(service.approve('r', 'chapter-1', asker)).rejects.toThrow();
+      expect(connections.putBack).toHaveBeenCalledWith(had, connection);
+      expect(connections.remove).not.toHaveBeenCalled();
     });
 
     it('refuses anyone who may not, before asking Auth', async () => {

@@ -4,6 +4,7 @@ import {
   COUNCIL_VISIT_PARAM,
   DOCUMENT_LINK_PARAM,
   EVENT_LINK_PARAM,
+  EVENT_LINK_PATH,
   MEETING_MINUTES_PARAM,
   MINUTES_EDITOR_PARAM,
 } from "./frapp-link";
@@ -160,6 +161,20 @@ export const WEB_ADDRESS_PARAMS = {
     member: "member",
   },
 } as const;
+
+/** `/events?view=tasks&whose=<whose>`: Calendar's Tasks page, on those tasks. */
+export function tasksWebHref(whose: "mine" | "given" | "chapter"): string {
+  const params = WEB_ADDRESS_PARAMS.events;
+  return `${EVENT_LINK_PATH}?${params.view}=tasks&${params.whose}=${whose}`;
+}
+
+/** The Directory. */
+export const MEMBERS_LINK_PATH = "/members";
+
+/** `/members?member=<userId>`: a member's page beside the Directory. */
+export function memberWebHref(userId: string): string {
+  return `${MEMBERS_LINK_PATH}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
+}
 
 /**
  * `panel=`: the docked panel open in place of the page, a create panel or a

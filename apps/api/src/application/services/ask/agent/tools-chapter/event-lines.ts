@@ -160,11 +160,12 @@ function candidateLine(event: Event, timeZone: string): string {
   return `${quoted(event.name)} on ${longDay(event.start_time, timeZone)} (event:${event.id})`;
 }
 
-/** The candidates a note names, and how many more it leaves out. */
-function candidateList(events: readonly Event[], timeZone: string): string {
-  // Each different event once, nearest first, before more days of any one:
-  // a weekly dinner's next six dates must not push a one-off dinner out of
-  // the list.
+/**
+ * Each different event once, nearest first, before more days of any one: a
+ * weekly dinner's next six dates must not push a one-off dinner out of the
+ * list.
+ */
+export function eachEventFirst(events: readonly Event[]): Event[] {
   const seen = new Set<string>();
   const firstOfEach: Event[] = [];
   const later: Event[] = [];
@@ -176,7 +177,12 @@ function candidateList(events: readonly Event[], timeZone: string): string {
       firstOfEach.push(event);
     }
   }
-  const named = [...firstOfEach, ...later]
+  return [...firstOfEach, ...later];
+}
+
+/** The candidates a note names, and how many more it leaves out. */
+function candidateList(events: readonly Event[], timeZone: string): string {
+  const named = eachEventFirst(events)
     .slice(0, NAMED_CANDIDATES)
     .map((event) => candidateLine(event, timeZone));
   const more = events.length - named.length;

@@ -24,7 +24,7 @@ import { useStartSession } from "../use-start-session";
 
 /** The lights over the door. */
 const LIGHTS = 6;
-/** By this one the words have faded, and the house has their room too. */
+/** By this one the words have faded, and on a phone the house has their room. */
 const WORDS_GONE = 2;
 
 /**
@@ -90,7 +90,9 @@ export function useConnect(requestId: string | null) {
         ...actionFailure(
           error,
           toastLine(
-            START_WORDS.connectFailed(app?.name ?? ""),
+            (reply === "no"
+              ? START_WORDS.goBackFailed
+              : START_WORDS.connectFailed)(app?.name ?? ""),
             errorCopy(error),
           ),
         ),
@@ -149,12 +151,17 @@ export function useConnect(requestId: string | null) {
     step,
     house,
     away: step === "answered" ? ("leaving" as const) : away,
+    connecting,
     /** The words are off the page, and what they stood on is the house's. */
     wordsGone: connecting && lights >= WORDS_GONE,
     app,
     chapter: row ? yourChapter(row) : null,
     chapters: rows?.map(yourChapter) ?? [],
-    pick: setPickedId,
+    pick: (id: string) => {
+      setPickedId(id);
+      // Its Try again was for the chapter before this one.
+      setFailure(null);
+    },
     connect: () => {
       if (row) void say({ chapterId: row.chapter_id });
     },

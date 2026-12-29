@@ -75,6 +75,24 @@ describe('SupabaseAiConnectionRepository — tenant scope', () => {
     expect(saved).toMatchObject({ chapter_id: CHAPTER_B, user_id: USER_A });
   });
 
+  it('findByClient reads the member it is asked about', async () => {
+    expect((await repo.findByClient(USER_SHARED, CLIENT_A))?.id).toBe(ID_A);
+    expect(await repo.findByClient(USER_A, CLIENT_A)).toBeNull();
+  });
+
+  it('putBack undoes one connect, and nothing done since', async () => {
+    const was = byId(ID_A) as unknown as AiConnection;
+    const now = await repo.connect({ ...was, chapter_id: CHAPTER_B });
+    expect(byId(ID_A)).toBeUndefined();
+    await repo.putBack(was, now);
+    expect(byId(ID_A)).toEqual(was);
+    // A later connect has taken its place.
+    const later = await repo.connect({ ...was, chapter_id: CHAPTER_B });
+    await repo.putBack(was, now);
+    expect(byId(later.id)).toBeDefined();
+    expect(byId(ID_A)).toBeUndefined();
+  });
+
   it('markUsed and remove touch only that connection', async () => {
     const mine = byId(ID_A) as unknown as AiConnection;
     await harness.expectTenantScoped(CHAPTER_A, () =>

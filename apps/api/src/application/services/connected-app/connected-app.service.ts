@@ -9,6 +9,7 @@ import {
   USER_SETTINGS_REPOSITORY,
   type IUserSettingsRepository,
 } from '#domain/repositories/notification.repository.interface';
+import { InvalidInputError } from '#domain/errors/domain-error';
 import { resolveAppOrigin } from '../../../infrastructure/email/invite-link.util';
 import { logThrowable } from '../../../infrastructure/observability/log-throwable';
 import { AnalyticsService } from '../analytics.service';
@@ -70,15 +71,26 @@ export class ConnectedAppService {
     );
   }
 
-  /** One question answered: the facts for the card, and the same in words. */
-  async ask<Args>(
-    tool: AppTool<Args>,
-    args: Args,
+  /**
+   * One question answered: the facts for the card, and the same in words. What
+   * the app sent is checked here, so a question it got wrong is recorded too.
+   */
+  async ask(
+    tool: AppTool,
+    args: unknown,
     { connection, chapter, member }: LiveConnection,
   ): Promise<{ answer: AppAnswer; text: string }> {
     const now = new Date();
     let ok = false;
     try {
+      const asked = tool.input.safeParse(args);
+      if (!asked.success) {
+        throw new InvalidInputError(
+          asked.error.issues
+            .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+            .join(' '),
+        );
+      }
       const context: AppToolContext = {
         chapterId: connection.chapter_id,
         userId: connection.user_id,
@@ -90,7 +102,7 @@ export class ConnectedAppService {
             await this.settings.findByUser(connection.user_id),
           ) ?? DEFAULT_PUSH_TIME_ZONE,
       };
-      const answer = await tool.run(args, context);
+      const answer = await tool.run(asked.data, context);
       answer.open.url = new URL(answer.open.url, this.appOrigin).toString();
       ok = true;
       return { answer, text: answerText(answer, context) };
@@ -106,9 +118,8 @@ export class ConnectedAppService {
     at: Date,
   ): void {
     const took = Date.now() - at.getTime();
-    // The row the id names says who and which chapter.
     this.logger.log(
-      `connected-app: ${connection.app} asked ${tool} on ${connection.id}: ${ok ? 'answered' : 'failed'} in ${took} ms`,
+      `connected-app: ${connection.app} asked ${tool} for member ${connection.user_id} in chapter ${connection.chapter_id} on connection ${connection.id}: ${ok ? 'answered' : 'failed'} in ${took} ms`,
     );
     void this.analytics.track('ai-app-tool-called', connection.user_id, {
       chapterId: connection.chapter_id,

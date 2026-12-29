@@ -212,14 +212,14 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 ## Connected AI app events
 
-Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None carries a question, an answer or a tool's arguments. `client` is `claude`, `chatgpt`, or `unknown` for an app Frapp doesn't connect.
+Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None carries a question, an answer or a tool's arguments. `client` is `claude`, `chatgpt`, or `unknown` for an app Frapp doesn't connect. Which connection asked is in the API's log line, beside the member and the chapter, because a property holds only values from a fixed list.
 
 | Event                    | Recorded when                                                                                                                                   | Properties                           |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `ai-app-connect-opened`  | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                                       | `client`, `status`                   |
 | `ai-app-connected`       | A member connects an app to a chapter                                                                                                           | `client`                             |
 | `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                            | `client`                             |
-| `ai-app-tool-called`     | A connected app asks something. `ok` is false when it failed on Frapp's side                                                                   | `client`, `tool`, `ok`, `latency_ms` |
+| `ai-app-tool-called`     | A connected app asks something. `ok` is false when it got no answer, whichever side was wrong                                                                   | `client`, `tool`, `ok`, `latency_ms` |
 
 ## Away summary telemetry
 

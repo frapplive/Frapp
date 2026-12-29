@@ -334,8 +334,8 @@ The app's sign-in:
 - An app's token is never the member's own sign-in. As Supabase issues it, it would be: the database, storage and the account itself would all answer it. The token hook gives it an identity only `/mcp` takes, and `/mcp` takes no other kind. Never create a Postgres role named `ai_connection`, because the lock is that there isn't one.
 - A sign-in that asks for `openid` is refused, because Supabase answers it with a second token, which the hook never sees and which works as the member's own.
 - An app with no connection gets no token, and the hook refuses when it can't tell. Everywhere else in that hook a failure lets the sign-in through.
-- Which app it is comes only from where the browser is sent back to, matched exactly, because an app can call itself anything. An app Frapp doesn't know is never sent anyone.
-- Leaving the chapter or deleting the account ends the connection with the membership, and the app stops at its next question. The next time the member connects, an approval left behind by an ended connection is taken back first, or Supabase would answer yes without asking them *(the taking back is tested, Supabase's part isn't)*.
+- Which app it is comes only from where the browser is sent back to, matched exactly, because an app can call itself anything. An app Frapp doesn't know is never sent anyone. Supabase remembers a yes by app and not by address, so the address in its answer is checked again before anyone is sent there.
+- Leaving the chapter or deleting the account ends the connection with the membership, and the app stops at its next question. The next time the member connects, an approval left behind by an ended connection, or by an account that may no longer connect one, is taken back first, or Supabase would answer yes without asking them *(the taking back is tested, Supabase's part isn't)*.
 
 The connect page:
 

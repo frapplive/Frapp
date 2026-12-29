@@ -34,6 +34,8 @@ import {
  */
 const CONNECTED_APP: TokenHolder = { aud: 'frapp-mcp', role: 'ai_connection' };
 
+const COULD_NOT_CHECK = 'Could not check this connection right now';
+
 export interface McpRequest extends RequestContext {
   aiConnection?: LiveConnection;
 }
@@ -75,6 +77,12 @@ export class McpAuthGuard implements CanActivate {
 
     const claims = request.throttlerVerifiedClaims as
       Record<string, unknown> | undefined;
+    if (request.throttlerCouldNotVerify) {
+      throw lookupUnavailable(
+        COULD_NOT_CHECK,
+        new Error('the signing keys could not be read'),
+      );
+    }
     if (!claims) throw refuse('claims_rejected', 'bad_jwt');
     const failed = failedClaimCheck(
       { alg: tokenAlg(header.slice('Bearer '.length)) },
@@ -95,10 +103,7 @@ export class McpAuthGuard implements CanActivate {
       ]);
       live = alive ? connection : null;
     } catch (error) {
-      throw lookupUnavailable(
-        'Could not check this connection right now',
-        error as Error,
-      );
+      throw lookupUnavailable(COULD_NOT_CHECK, error as Error);
     }
     if (!live) throw refuse('claims_rejected', 'connection_ended');
     request.aiConnection = live;

@@ -1629,6 +1629,8 @@ export const timing = {
    * come on while it is being connected.
    */
   doorLightBeat: 110,
+  /** Connecting an AI app: how long it may take before the page says so. */
+  connectSlow: 3000,
   /** How long "Copied" is read before the app opens. */
   copiedThenIn: 900,
   /**

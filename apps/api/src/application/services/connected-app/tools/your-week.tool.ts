@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { isModuleEnabled } from '@repo/validation';
+import { EVENT_LINK_PATH, isModuleEnabled } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { Event } from '#domain/entities/event.entity';
@@ -26,7 +26,6 @@ import {
   type AppAnswer,
   type AppAnswerItem,
 } from '../app-answer';
-import { CALENDAR_HREF } from '../app-links';
 import type { AppTool, AppToolContext } from '../app-tool';
 import { daysLate, eventDay, eventLine, today } from './when';
 
@@ -118,18 +117,20 @@ export class YourWeekAppTool implements AppTool<z.infer<typeof input>> {
     return {
       title: quiet ? 'Nothing this week' : 'This week',
       detail: oneLine(chapter.name),
-      groups: shown.length > 0 ? [{ heading: null, items: shown }] : [],
+      groups:
+        shown.length > 0
+          ? [{ heading: quiet ? 'Coming up' : null, items: shown }]
+          : [],
       more,
       note:
         [
-          quiet && next ? 'The one listed comes after this week.' : null,
           undated > 0
             ? `They also have ${undated} open ${undated === 1 ? 'task' : 'tasks'} with no due date.`
             : null,
         ]
           .filter(Boolean)
           .join(' ') || null,
-      open: { label: 'Open in Frapp', url: CALENDAR_HREF },
+      open: { label: 'Open in Frapp', url: EVENT_LINK_PATH },
     };
   }
 

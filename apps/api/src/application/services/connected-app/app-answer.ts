@@ -3,7 +3,9 @@ import { localDateIn } from '#domain/utils/zoned-time';
 import {
   clockTime,
   longDay,
+  quoted,
 } from '../ask/agent/tools-chapter/chapter-tool-kit';
+import { nameInLine } from '../ask/ask-lines';
 
 /**
  * What every tool answers a connected app with (#8039). One shape, so one card
@@ -101,9 +103,10 @@ export function answerText(
         entry.detail,
         entry.days_late === null ? null : lateWords(entry.days_late),
       ].filter(Boolean);
-      lines.push(
-        `- ${entry.name}${facts.length > 0 ? `: ${facts.join(', ')}` : ''}`,
-      );
+      // Members typed these, so none can read as a fact beside it.
+      const name =
+        entry.kind === 'person' ? nameInLine(entry.name) : quoted(entry.name);
+      lines.push(`- ${name}${facts.length > 0 ? `: ${facts.join(', ')}` : ''}`);
       if (entry.full) lines.push(`  In full: ${entry.full}`);
     }
   }

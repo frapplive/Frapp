@@ -2,15 +2,16 @@
 
 import { Suspense, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { FindLine, FindRow, FindWords } from "@repo/ui/web/find-card";
 import { Menu } from "@repo/ui/web/menu";
+import { dismissToast, toast } from "@repo/ui/web/toast";
 import { Symbol } from "@repo/ui/web/symbol";
 import { signInPath } from "@/lib/auth/redirect";
 import { HOME_PATH } from "../../routes";
-import { cn } from "../../ui/cn";
 import { AwayProvider } from "../away";
 import { Failed } from "../failed";
 import { Card } from "../find/cards";
@@ -66,15 +67,51 @@ function Connecting() {
   }[step];
   return (
     <AwayProvider value={connect.away}>
-      <Stage step={step} label={title} view={connect.house} brand>
-        {connect.wordsGone ? null : <Words title={title} connect={connect} />}
+      <Stage
+        step={step}
+        label={title}
+        view={connect.house}
+        brand="stays"
+        layers={<Progress connect={connect} />}
+      >
+        <Words title={title} connect={connect} />
       </Stage>
     </AwayProvider>
   );
 }
 
+/**
+ * The house shows that it is connecting. This says it: to a screen reader at
+ * once, and on the page when a slow network leaves the lights waiting.
+ */
+function Progress({ connect: { app, connecting } }: { connect: Connect }) {
+  const words = connecting && app ? START_WORDS.connecting(app.name) : null;
+  useEffect(() => {
+    if (!words) return;
+    let id: number | undefined;
+    const timer = setTimeout(() => {
+      id = toast({
+        line: words,
+        track: "connect-app: still connecting",
+        lasting: true,
+      });
+    }, timing.connectSlow);
+    return () => {
+      clearTimeout(timer);
+      if (id !== undefined) dismissToast(id);
+    };
+  }, [words]);
+  return (
+    <p role="status" className="fr:sr-only">
+      {words}
+    </p>
+  );
+}
+
 function Words({ title, connect }: { title: string; connect: Connect }) {
-  const { step, app, chapter, unread, decline } = connect;
+  const { step, app, chapter, unread, decline, wordsGone } = connect;
+  const { beside } = useAround();
+  if (wordsGone && !beside) return null;
   switch (step) {
     case "opening":
     case "answered":
@@ -197,14 +234,8 @@ function Chapter({
 
 /** What the app can read of the chapter, and what it never can. */
 function Reads() {
-  const { beside } = useAround();
   return (
-    <ul
-      className={cn(
-        "fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1.5 fr:p-0 fr:text-body",
-        !beside && "fr:self-center",
-      )}
-    >
+    <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1.5 fr:px-1 fr:py-0 fr:text-body">
       {START_WORDS.connectReads.map((line) => (
         <li key={line} className="fr:flex fr:items-center fr:gap-2.5">
           <span className="fr:flex fr:text-ok">

@@ -92,14 +92,14 @@ export class AiConnectionService {
     await this.dropEndedApprovals(member);
     const request = await this.signIns.open(requestId, member.token);
     if (!request) throw new GoneError(OVER);
-    if ('redirectUrl' in request) {
-      return {
-        status: 'answered',
-        app: aiAppForCallback(request.redirectUrl),
-        redirect_url: request.redirectUrl,
-      };
+    const answered = 'redirectUrl' in request ? request.redirectUrl : null;
+    const app =
+      'redirectUrl' in request
+        ? aiAppForCallback(request.redirectUrl)
+        : this.appOf(request);
+    if (answered && app) {
+      return { status: 'answered', app, redirect_url: answered };
     }
-    const app = this.appOf(request);
     const status = !app
       ? 'unknown_app'
       : this.mayConnect(member.email)
@@ -123,12 +123,16 @@ export class AiConnectionService {
     const request = await this.signIns.open(requestId, member.token);
     if (!request) throw new GoneError(OVER);
     // Pressed twice, or answered in another tab.
-    if ('redirectUrl' in request) return request.redirectUrl;
+    if ('redirectUrl' in request) return this.wayBack(request.redirectUrl);
     const app = this.appOf(request);
     if (!app) throw new InvalidInputError(UNKNOWN_APP);
 
     // The row first: Auth refuses the app a token until there is one, so a
-    // failure between the two leaves nothing connected.
+    // failure between the two leaves things as they were.
+    const before = await this.connections.findByClient(
+      member.userId,
+      request.clientId,
+    );
     const connection = await this.connections.connect({
       chapter_id: chapterId,
       user_id: member.userId,
@@ -140,7 +144,9 @@ export class AiConnectionService {
       redirectUrl = await this.signIns.answer(requestId, member.token, true);
       if (!redirectUrl) throw new GoneError(OVER);
     } catch (error) {
-      await this.connections.remove(connection);
+      await (before
+        ? this.connections.putBack(before, connection)
+        : this.connections.remove(connection));
       throw error;
     }
     this.track('ai-app-connected', member.userId, chapterId, { client: app });
@@ -158,7 +164,7 @@ export class AiConnectionService {
     this.track('ai-app-connect-declined', member.userId, null, {
       client: aiAppForCallback(redirectUrl) ?? 'unknown',
     });
-    return redirectUrl;
+    return this.wayBack(redirectUrl);
   }
 
   /**
@@ -184,15 +190,17 @@ export class AiConnectionService {
   }
 
   /**
-   * Takes back approvals with no connection behind them. Auth remembers an
+   * Takes back approvals with no live connection behind them. Auth remembers an
    * approval and answers that client by itself next time, so a member who left
-   * a chapter would never see the page again, and the app would get a sign-in
-   * that ends in a refusal.
+   * a chapter, or who may no longer connect one, would never see the page
+   * again, and the app would get a sign-in that ends in a refusal.
    */
   private async dropEndedApprovals(member: ConnectingMember): Promise<void> {
     const [approved, connected] = await Promise.all([
       this.signIns.approvedClientIds(member.token),
-      this.connections.clientIdsOf(member.userId),
+      this.mayConnect(member.email)
+        ? this.connections.clientIdsOf(member.userId)
+        : ([] as string[]),
     ]);
     const ended = approved.filter((id) => !connected.includes(id));
     await Promise.all(ended.map((id) => this.signIns.revoke(id, member.token)));
@@ -211,6 +219,19 @@ export class AiConnectionService {
       `${AI_APPS[app].name} asked for openid, which Frapp never gives an app`,
     );
     return null;
+  }
+
+  /**
+   * An address Auth answered with, code and all, or a refusal when it isn't an
+   * app Frapp connects. Checked on every one: Auth remembers an approval by
+   * client, not by address, so one approved for Claude's address is answered
+   * to any other it registered, with nobody asked.
+   */
+  private wayBack(redirectUrl: string): string {
+    if (!aiAppForCallback(redirectUrl)) {
+      throw new InvalidInputError(UNKNOWN_APP);
+    }
+    return redirectUrl;
   }
 
   private mayConnect(email: string | null): boolean {

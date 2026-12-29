@@ -12,22 +12,41 @@ export function today(context: AppToolContext): string {
   return localDateIn(context.now, context.timeZone);
 }
 
+function firstDay(event: Event, context: AppToolContext): string {
+  return eventIsDated(event) && event.start_date
+    ? event.start_date
+    : localDateIn(new Date(event.start_time), context.timeZone);
+}
+
+/** It began on an earlier day and is still going. */
+function runsFromBefore(event: Event, context: AppToolContext): boolean {
+  return firstDay(event, context) < today(context) && !isOver(event, context);
+}
+
+function isOver(event: Event, context: AppToolContext): boolean {
+  return Date.parse(event.end_time) < context.now.getTime();
+}
+
 /** The day an event is on: its first, or today while it is still running. */
 export function eventDay(event: Event, context: AppToolContext): string {
-  const starts =
-    eventIsDated(event) && event.start_date
-      ? event.start_date
-      : localDateIn(new Date(event.start_time), context.timeZone);
-  const now = today(context);
-  return starts < now && Date.parse(event.end_time) >= context.now.getTime()
-    ? now
-    : starts;
+  return runsFromBefore(event, context)
+    ? today(context)
+    : firstDay(event, context);
 }
 
 /** "8:00 PM", or what a day with no time says. */
 function eventTime(event: Event, context: AppToolContext): string {
-  if (!eventIsDated(event))
-    return clockTime(event.start_time, context.timeZone);
+  if (!eventIsDated(event)) {
+    if (!runsFromBefore(event, context)) {
+      return clockTime(event.start_time, context.timeZone);
+    }
+    const last = localDateIn(new Date(event.end_time), context.timeZone);
+    return `On now, until ${
+      last === today(context)
+        ? clockTime(event.end_time, context.timeZone)
+        : cardDay(last)
+    }`;
+  }
   return eventTiming(event) === 'time_tbd' ? 'Time not set' : 'All day';
 }
 
@@ -40,6 +59,7 @@ export function eventLine(
   return [
     eventTime(event, context),
     oneLine(event.location),
+    isOver(event, context) ? 'already happened' : '',
     event.is_tentative ? 'might not happen' : '',
     required ? 'required' : '',
   ]
@@ -49,7 +69,7 @@ export function eventLine(
 
 /** "Sunday, December 6 at 7:00 PM", for the head of a card about one event. */
 export function eventHeading(event: Event, context: AppToolContext): string {
-  const day = cardDay(eventDay(event, context));
+  const day = cardDay(firstDay(event, context));
   if (!eventIsDated(event)) {
     return `${day} at ${clockTime(event.start_time, context.timeZone)}`;
   }

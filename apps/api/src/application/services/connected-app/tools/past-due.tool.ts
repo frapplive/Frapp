@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { tasksWebHref } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { TaskView } from '#domain/entities/task.entity';
@@ -7,11 +8,10 @@ import {
   dueFirst,
   isPastDue,
 } from '../../ask/agent/tools-chapter/task-lines';
-import { oneLine } from '../../ask/ask-lines';
+import { nameInLine, oneLine } from '../../ask/ask-lines';
 import { MemberService } from '../../member.service';
 import { TaskReadService } from '../../task-read.service';
 import { capped, item, type AppAnswer } from '../app-answer';
-import { CHAPTER_TASKS_HREF } from '../app-links';
 import type { AppTool, AppToolContext } from '../app-tool';
 import { daysLate } from './when';
 
@@ -60,7 +60,7 @@ export class PastDueAppTool implements AppTool<z.infer<typeof input>> {
           : [],
       more,
       note: null,
-      open: { label: 'Open tasks', url: CHAPTER_TASKS_HREF },
+      open: { label: 'Open tasks', url: tasksWebHref('chapter') },
     };
   }
 
@@ -72,7 +72,7 @@ export class PastDueAppTool implements AppTool<z.infer<typeof input>> {
     const person = names.get(task.assignee_id) || null;
     const day = dueDay(task, context.timeZone);
     return item('task', oneLine(task.title), {
-      detail: person ?? 'A former member',
+      detail: nameInLine(person) || 'A former member',
       person,
       date: day,
       days_late: daysLate(day, true, context),

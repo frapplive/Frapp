@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HouseView } from "@repo/house-scene/view";
+import { timing } from "@repo/theme/tokens";
 import { AI_APPS, START_WORDS } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ const state = vi.hoisted(() => ({
   goTo: vi.fn(),
   replace: vi.fn(),
   toast: vi.fn(),
+  dismiss: vi.fn(),
   view: null as HouseView | null,
 }));
 
@@ -54,6 +56,8 @@ vi.mock("@repo/hooks/ai-connections", async (importOriginal) => ({
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   errorToast: state.toast,
+  toast: state.toast,
+  dismissToast: state.dismiss,
 }));
 vi.mock("../../house/house", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -145,10 +149,36 @@ describe("connecting an AI app, on the web", () => {
     await waitFor(() =>
       expect(state.view).toMatchObject({ place: "porch", digits: 6 }),
     );
-    expect(screen.queryByText("Connect Claude")).toBeNull();
+    expect(
+      screen.getByText("Connect Claude").closest("[inert]"),
+    ).not.toBeNull();
     expect(state.assign).not.toHaveBeenCalled();
     await act(async () => done(BACK));
     expect(state.assign).toHaveBeenCalledWith(BACK);
+  });
+
+  it("says it is connecting, on the page too once that is slow", async () => {
+    vi.useFakeTimers();
+    try {
+      let done: (url: string) => void = () => undefined;
+      state.answer.mockReturnValue(new Promise((resolve) => (done = resolve)));
+      state.toast.mockReturnValue(7);
+      render(<ConnectPage />);
+      fireEvent.click(
+        screen.getByRole("button", { name: START_WORDS.connect }),
+      );
+      expect(screen.getByRole("status")).toHaveTextContent("Connecting Claude");
+      expect(state.toast).not.toHaveBeenCalled();
+      act(() => void vi.advanceTimersByTime(timing.connectSlow));
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Connecting Claude" }),
+      );
+      await act(async () => done(BACK));
+      cleanup();
+      expect(state.dismiss).toHaveBeenCalledWith(7);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("goes back to it on Not now, with no lights", async () => {
@@ -187,6 +217,30 @@ describe("connecting an AI app, on the web", () => {
     expect(state.assign).not.toHaveBeenCalled();
     await press(START_WORDS.connect);
     expect(state.assign).toHaveBeenCalledWith(BACK);
+  });
+
+  it("drops the Try again of a chapter no longer picked", async () => {
+    state.chapters = { data: [KTG, OCD] };
+    state.toast.mockReturnValue(7);
+    state.answer.mockRejectedValueOnce(refusedWith(500));
+    render(<ConnectPage />);
+    await press(START_WORDS.connect);
+    await waitFor(() => expect(state.toast).toHaveBeenCalledTimes(1));
+    await press(/Change chapter: Kappa Tau Gamma/);
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: /Omega Chi Delta/ }),
+    );
+    expect(state.dismiss).toHaveBeenCalledWith(7);
+  });
+
+  it("says a no that failed is about going back", async () => {
+    state.answer.mockRejectedValueOnce(refusedWith(500));
+    render(<ConnectPage />);
+    await press(START_WORDS.notNow);
+    await waitFor(() => expect(state.toast).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(state.toast.mock.calls[0])).toContain(
+      "Couldn't go back to Claude.",
+    );
   });
 
   it("sends a member who can't connect one back to the app", async () => {

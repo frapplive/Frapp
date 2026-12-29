@@ -10,6 +10,8 @@ export interface IAiConnectionRepository {
   findById(id: string): Promise<AiConnection | null>;
   /** The clients this member has a connection for, in every chapter. */
   clientIdsOf(userId: string): Promise<string[]>;
+  /** This member's connection for that client, whichever chapter it is for. */
+  findByClient(userId: string, clientId: string): Promise<AiConnection | null>;
   /**
    * Connect an app to a chapter. Connecting the same client again replaces the
    * connection under a new id, so a token made for the old chapter is refused.
@@ -20,6 +22,8 @@ export interface IAiConnectionRepository {
     client_id: string;
     app: AiConnection['app'];
   }): Promise<AiConnection>;
+  /** Undoes the `connect` that put `replacement` in this one's place. */
+  putBack(connection: AiConnection, replacement: AiConnection): Promise<void>;
   markUsed(connection: AiConnection, at: string): Promise<void>;
   remove(connection: AiConnection): Promise<void>;
 }

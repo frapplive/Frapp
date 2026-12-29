@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  EVENT_LINK_PATH,
+  MEETING_ITEM_TEXT_MAX_LENGTH,
   meetingTypeLabel,
   minutesInShort,
   minutesWebHref,
@@ -19,7 +21,8 @@ import {
   plainName,
   wordsArg,
 } from '../../ask/agent/tools-chapter/chapter-tool-kit';
-import { oneLine } from '../../ask/ask-lines';
+import { flat } from '../../ask/agent/tools-conversations/conversation-lines';
+import { nameInLine, oneLine } from '../../ask/ask-lines';
 import { MeetingService } from '../../meeting.service';
 import { MemberService } from '../../member.service';
 import {
@@ -28,7 +31,6 @@ import {
   type AppAnswer,
   type AppAnswerItem,
 } from '../app-answer';
-import { CALENDAR_HREF } from '../app-links';
 import type { AppTool, AppToolContext } from '../app-tool';
 import { cardDay, dueWords } from './when';
 
@@ -92,7 +94,7 @@ export class MinutesAppTool implements AppTool<Args> {
       this.members.findRosterByChapter(chapterId),
     ]);
     const names = new Map(
-      roster.map((entry) => [entry.user_id, oneLine(entry.display_name)]),
+      roster.map((entry) => [entry.user_id, nameInLine(entry.display_name)]),
     );
     const decisions = capped(
       sections.includes('decisions')
@@ -159,7 +161,7 @@ export class MinutesAppTool implements AppTool<Args> {
         recent.length > 0
           ? `No posted minutes this person can read fit that. The latest are: ${recent.join('; ')}.`
           : null,
-      open: { label: 'Open in Frapp', url: CALENDAR_HREF },
+      open: { label: 'Open in Frapp', url: EVENT_LINK_PATH },
     };
   }
 }
@@ -197,14 +199,19 @@ function matchesFirst<T>(
   return [...rows.filter(hit), ...rows.filter((row) => !hit(row))];
 }
 
+/** An item's whole text, when `name` isn't all of it. */
+function inFull(name: string, text: string): string | null {
+  const whole = flat(text, MEETING_ITEM_TEXT_MAX_LENGTH);
+  return whole === name ? null : whole;
+}
+
 function decisionItem(row: MeetingDecision): AppAnswerItem {
-  const headline = oneLine(row.headline);
-  const text = oneLine(row.text);
-  return item('decision', headline || text, {
+  const name = oneLine(row.headline) || oneLine(row.text);
+  return item('decision', name, {
     detail: row.vote
       ? `${row.vote.for} to ${row.vote.against}${row.vote.abstain > 0 ? `, ${row.vote.abstain} abstained` : ''}`
       : null,
-    full: headline ? text : null,
+    full: inFull(name, row.text),
   });
 }
 
@@ -214,23 +221,36 @@ function stepItem(
   context: AppToolContext,
 ): AppAnswerItem {
   const who = actionItemWho(row);
+  // Anyone who has left comes last, so the first is a name while there is one.
+  const ids = who?.kind === 'members' ? who.userIds : [];
+  const named = ids.flatMap((id) => names.get(id) || []);
   const people =
     who?.kind === 'invited'
       ? ['Everyone invited']
-      : (who?.userIds ?? []).map((id) => names.get(id)).filter(Boolean);
+      : [
+          ...named,
+          ...Array<string>(ids.length - named.length).fill('A former member'),
+        ];
   const [first, ...others] = people;
   const owner = first
     ? others.length > 0
       ? `${first} and ${others.length} more`
       : first
     : null;
-  return item('step', oneLine(row.text), {
-    person: who?.kind === 'invited' ? null : (first ?? null),
+  const name = oneLine(row.text);
+  return item('step', name, {
+    person: named[0] ?? null,
     date: row.due_date,
     detail:
       [owner, row.due_date ? dueWords(row.due_date, context) : null]
         .filter(Boolean)
         .join(', ') || null,
-    full: people.length > 1 ? `For ${people.join(', ')}` : null,
+    full:
+      [
+        inFull(name, row.text),
+        others.length > 0 ? `For: ${people.join(', ')}.` : null,
+      ]
+        .filter(Boolean)
+        .join(' ') || null,
   });
 }

@@ -7,6 +7,7 @@ import {
   SUGGESTION_WORDS,
   SUGGESTIONS_PATH,
   WEB_ADDRESS_PARAMS,
+  memberWebHref,
   type ShellPlace,
 } from "@repo/validation";
 
@@ -149,7 +150,7 @@ export const JOIN_REQUESTS_PATH = `${PLACE_PATHS.directory}?${ONE_SHOT_ADDRESS_P
  * Directory draws it (`directory-page.tsx`).
  */
 export function memberAddress(userId: string): string {
-  return `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
+  return memberWebHref(userId);
 }
 
 /** An album on Photos, `/photos?album=<id>`: a channel's menu, chat's offer. */

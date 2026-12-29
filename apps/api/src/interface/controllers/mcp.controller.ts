@@ -65,7 +65,7 @@ export class McpController {
         ),
       // The questions never change while an app is connected, so there is
       // nothing for it to stay on the line for.
-      { maxSubscriptions: 1, onerror: report },
+      { maxSubscriptions: 0, onerror: report },
     );
     await toNodeHandler(handler, { onerror: report })(
       request,

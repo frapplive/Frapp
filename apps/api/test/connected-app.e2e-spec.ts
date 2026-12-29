@@ -6,7 +6,10 @@ import request from 'supertest';
 import { AiConnectionService } from '../src/application/services/connected-app/ai-connection.service';
 import { ConnectedAppService } from '../src/application/services/connected-app/connected-app.service';
 import { configureApp } from '../src/bootstrap';
-import { NotFoundError } from '../src/domain/errors/domain-error';
+import {
+  InvalidInputError,
+  NotFoundError,
+} from '../src/domain/errors/domain-error';
 import { SUPABASE_CLIENT } from '../src/infrastructure/supabase/supabase.provider';
 import { forgetAllSessions } from '../src/infrastructure/supabase/session-alive';
 import { McpController } from '../src/interface/controllers/mcp.controller';
@@ -57,6 +60,7 @@ const tool = {
 describe('/mcp (e2e, #8039)', () => {
   let app: INestApplication;
   let claims: Record<string, unknown> | undefined;
+  let keysAway = false;
   const connections = { live: jest.fn() };
   const apps = { toolsFor: jest.fn(), ask: jest.fn() };
   const rpc = jest.fn();
@@ -93,6 +97,7 @@ describe('/mcp (e2e, #8039)', () => {
     app = fixture.createNestApplication();
     app.use((req: Request, _res: Response, next: NextFunction) => {
       if (claims) Object.assign(req, { throttlerVerifiedClaims: claims });
+      if (keysAway) Object.assign(req, { throttlerCouldNotVerify: true });
       next();
     });
     configureApp(app);
@@ -104,6 +109,7 @@ describe('/mcp (e2e, #8039)', () => {
     jest.resetAllMocks();
     forgetAllSessions();
     claims = appClaims();
+    keysAway = false;
     rpc.mockResolvedValue({ data: true, error: null });
     connections.live.mockResolvedValue({
       connection: { id: SUB },
@@ -173,6 +179,10 @@ describe('/mcp (e2e, #8039)', () => {
   it('lets nobody in when it can’t check', async () => {
     connections.live.mockRejectedValue(new Error('database is away'));
     await post('tools/list').expect(503);
+    // Told 401, an app would sign the member out for our own trouble.
+    claims = undefined;
+    keysAway = true;
+    await post('tools/list').expect(503);
     expect(apps.toolsFor).not.toHaveBeenCalled();
   });
 
@@ -206,6 +216,32 @@ describe('/mcp (e2e, #8039)', () => {
     });
   });
 
+  it('says what a question takes, and leaves the checking to the answer', async () => {
+    apps.toolsFor.mockResolvedValue([
+      { ...tool, input: z.object({ on: z.string().max(3).default('') }) },
+    ]);
+    const { result } = messageOf(await post('tools/list'));
+    expect(result.tools[0].inputSchema.properties.on).toMatchObject({
+      type: 'string',
+      maxLength: 3,
+    });
+    apps.ask.mockRejectedValue(new InvalidInputError('on: Use YYYY-MM-DD.'));
+    const args = { on: 'Sunday' };
+    const wrong = messageOf(
+      await post('tools/call', { name: 'past_due_tasks', arguments: args }),
+    );
+    expect(wrong.result).toMatchObject({
+      isError: true,
+      content: [{ text: 'on: Use YYYY-MM-DD.' }],
+    });
+    expect(apps.ask.mock.calls[0][1]).toEqual(args);
+  });
+
+  it('keeps no line open', async () => {
+    const response = await post('subscriptions/listen', {});
+    expect(messageOf(response).error).toBeDefined();
+  });
+
   it("passes on words written for a member, and never an error's own", async () => {
     const call = () =>
       post('tools/call', { name: 'past_due_tasks', arguments: {} });
@@ -214,8 +250,14 @@ describe('/mcp (e2e, #8039)', () => {
       isError: true,
       content: [{ text: 'Meeting not found' }],
     });
+    const said = jest.spyOn(process.stdout, 'write');
     apps.ask.mockRejectedValueOnce(new Error('relation "tasks" is missing'));
     const { result } = messageOf(await call());
+    // Reported under a name the report takes, though the app got an answer.
+    expect(said.mock.calls.join()).toContain(
+      'connected-app-tool:past-due-tasks',
+    );
+    said.mockRestore();
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result)).not.toContain('relation');
   });

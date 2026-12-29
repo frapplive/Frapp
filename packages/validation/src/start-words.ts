@@ -290,7 +290,11 @@ export const START_WORDS = {
   },
   connectReturn: (site: string) => `You'll go back to ${site}.`,
   changeChapter: "Change chapter",
+  /** Said to a screen reader at once, and on the page once it takes long. */
+  connecting: (app: string) => `Connecting ${app}`,
   connectFailed: (app: string) => `${app} didn't connect.`,
+  /** Saying no failed, or going back after being refused. */
+  goBackFailed: (app: string) => `Couldn't go back to ${app}.`,
   connectRefused: (app: string) => `You can't connect ${app} here`,
   backTo: (app: string) => `Back to ${app}`,
   connectOver: "This link has expired",

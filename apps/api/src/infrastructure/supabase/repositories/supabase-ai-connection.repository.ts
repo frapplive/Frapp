@@ -8,9 +8,9 @@ import { SupabaseQueryError } from '../supabase-query-error';
 
 /**
  * Members' connected AI apps (#8039). RLS is on with no client policy, so only
- * the API reaches the table. Every query names the chapter but two: `findById`,
- * where the app's token is the boundary, and `clientIdsOf`, which reads one
- * member's own rows and answers only client ids.
+ * the API reaches the table. Every query names the chapter but three:
+ * `findById`, where the app's token is the boundary, and `findByClient` and
+ * `clientIdsOf`, which read only one member's own rows.
  */
 @Injectable()
 export class SupabaseAiConnectionRepository implements IAiConnectionRepository {
@@ -24,6 +24,20 @@ export class SupabaseAiConnectionRepository implements IAiConnectionRepository {
       .from('ai_connections')
       .select('*')
       .eq('id', id)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async findByClient(
+    userId: string,
+    clientId: string,
+  ): Promise<AiConnection | null> {
+    const { data, error } = await this.supabase
+      .from('ai_connections')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('client_id', clientId)
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
@@ -60,6 +74,18 @@ export class SupabaseAiConnectionRepository implements IAiConnectionRepository {
       .single();
     if (error) throw new SupabaseQueryError(error);
     return saved;
+  }
+
+  async putBack(
+    connection: AiConnection,
+    replacement: AiConnection,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('ai_connections')
+      .update(connection)
+      .eq('id', replacement.id)
+      .eq('chapter_id', replacement.chapter_id);
+    if (error) throw new SupabaseQueryError(error);
   }
 
   async markUsed(connection: AiConnection, at: string): Promise<void> {

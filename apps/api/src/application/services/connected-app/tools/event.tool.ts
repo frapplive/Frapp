@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { eventWebHref } from '@repo/validation';
+import { EVENT_LINK_PATH, eventWebHref } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { Event } from '#domain/entities/event.entity';
@@ -8,6 +8,7 @@ import {
   wordsArg,
 } from '../../ask/agent/tools-chapter/chapter-tool-kit';
 import {
+  eachEventFirst,
   eventWhenWords,
   findEvent,
 } from '../../ask/agent/tools-chapter/event-lines';
@@ -15,7 +16,6 @@ import { oneLine } from '../../ask/ask-lines';
 import { memberAttendance } from '../../event-role-targeting';
 import { EventService } from '../../event.service';
 import { capped, item, type AppAnswer } from '../app-answer';
-import { CALENDAR_HREF } from '../app-links';
 import type { AppTool, AppToolContext } from '../app-tool';
 import { eventDay, eventHeading, eventLine } from './when';
 
@@ -104,7 +104,7 @@ export class EventAppTool implements AppTool<z.infer<typeof input>> {
     others: readonly Event[],
     context: AppToolContext,
   ): AppAnswer {
-    const listed = others.slice(0, CHOICES);
+    const listed = eachEventFirst(others).slice(0, CHOICES);
     return {
       title: listed.length > 0 ? 'Which event?' : 'No event found',
       detail: oneLine(context.chapter.name),
@@ -127,7 +127,7 @@ export class EventAppTool implements AppTool<z.infer<typeof input>> {
         listed.length > 0
           ? `Ask the person which one, or call again with one of these, in the same order: ${listed.map((event) => `event:${event.id}`).join(', ')}.`
           : 'Nothing on this person’s calendar fits. Try part of the name, or a day.',
-      open: { label: 'Open in Frapp', url: CALENDAR_HREF },
+      open: { label: 'Open in Frapp', url: EVENT_LINK_PATH },
     };
   }
 }

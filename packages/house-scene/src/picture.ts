@@ -135,7 +135,8 @@ function shade({ stage, state }: Parts, inside: boolean): void {
       [(lead + LETTERS) / deep, fade(ground, DIMS.words)],
       [1, fade(ground, 0.97)],
     );
-    ctx.fillRect(0, from, width, height);
+    // To the foot of the screen, also when the words are taller than it.
+    ctx.fillRect(0, from, width, height - from);
   }
   ctx.restore();
 }

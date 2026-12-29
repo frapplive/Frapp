@@ -119,7 +119,22 @@ describe('your_week', () => {
       ],
     );
     expect(answer.title).toBe('Nothing this week');
-    expect(names(answer)).toEqual(['Cabinet']);
+    expect(answer.groups).toMatchObject([
+      { heading: 'Coming up', items: [{ name: 'Cabinet' }] },
+    ]);
+  });
+
+  it('says one that began on an earlier day is on now', async () => {
+    const weekend = event({
+      name: 'Retreat',
+      start_time: '2026-12-27T01:00:00.000Z',
+      end_time: '2026-12-30T17:00:00.000Z',
+    });
+    const answer = await run([], [weekend]);
+    expect(answer.groups[0].items[0]).toMatchObject({
+      date: '2026-12-28',
+      detail: 'On now, until Wednesday, December 30, Chapter house, required',
+    });
   });
 
   it('reads nothing from a part of Frapp the chapter turned off', async () => {
@@ -196,6 +211,31 @@ describe('event', () => {
     expect(answer.note).toContain('has to be there');
   });
 
+  it('offers each different event before more days of one', async () => {
+    const dinners = [0, 1, 2, 3, 4, 5].map((week) =>
+      event({
+        id: `e0000000-0000-4000-8000-00000000001${week}`,
+        name: 'Formal dinner',
+        parent_event_id: 'dinners',
+        start_time: `2027-01-0${week + 1}T01:00:00.000Z`,
+        end_time: `2027-01-0${week + 1}T02:00:00.000Z`,
+      }),
+    );
+    const past = event({
+      name: 'Spring formal',
+      start_time: '2026-10-04T00:00:00.000Z',
+      end_time: '2026-10-04T03:00:00.000Z',
+    });
+    const answer = await run([...dinners, past], { event: 'formal', on: '' });
+    expect(answer.title).toBe('Which event?');
+    expect(names(answer).slice(0, 2)).toEqual([
+      'Formal dinner',
+      'Spring formal',
+    ]);
+    expect(answer.groups[0].items[1].detail).toContain('already happened');
+    expect(answer.more).toBe(1);
+  });
+
   it('finds nothing without making something up', async () => {
     expect(await run([event()], { event: 'formal', on: '' })).toMatchObject({
       title: 'No event found',
@@ -239,11 +279,12 @@ describe('meeting_minutes', () => {
     rows: unknown[],
     args: Record<string, string>,
     sections = ['decisions', 'action_items'],
+    read: unknown = content,
   ) =>
     new MinutesAppTool(
       {
         list: async () => rows,
-        get: async () => ({ content, sections }),
+        get: async () => ({ content: read, sections }),
       } as never,
       members as never,
     ).run({ meeting: '', about: '', on: '', ...args }, context);
@@ -269,6 +310,24 @@ describe('meeting_minutes', () => {
     expect(answer.groups[1].items).toMatchObject([
       { name: 'Send the deposit' },
     ]);
+  });
+
+  it('says who it is for when some have left, and all of a long one', async () => {
+    const text = `Call ${'the caterer and '.repeat(30)}the hall`;
+    const answer = await run([row()], {}, ['action_items'], {
+      ...content,
+      action_items: [
+        { text, assignee_ids: ['gone', 'user-2'], due_date: null },
+        { text: 'Pay', owner_user_id: 'gone', due_date: null },
+      ],
+    });
+    const [several, one] = answer.groups[0].items;
+    expect(several).toMatchObject({
+      person: 'Avery Lin',
+      detail: 'Avery Lin and 1 more',
+      full: `${text} For: Avery Lin, A former member.`,
+    });
+    expect(one).toMatchObject({ person: null, detail: 'A former member' });
   });
 
   it('leaves out a section the minutes don’t have', async () => {
@@ -338,6 +397,7 @@ describe('an answer in words', () => {
       context,
     );
     expect(text).toContain('Monday, December 28, 2026');
+    expect(text).toContain('- "Order the banner": ');
     expect(text).toContain('Dana Reyes, 6 days late');
     expect(text).toContain('And 2 more in Frapp.');
     expect(text).toContain('Open tasks: https://app.example/tasks');
