@@ -4,7 +4,7 @@ import { formatTimeOfDay } from "@repo/formatting";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import {
   councilEventDay,
-  councilEventOver,
+  councilEventDone,
   councilEventWhen,
   councilPersonLine,
 } from "@repo/hooks/council-events";
@@ -30,8 +30,7 @@ import {
 import { useNowDate } from "@repo/hooks/use-now";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
-import { EventHead, Headline } from "../council/event-rows";
-import { MemberMark } from "../council/recruitment-rows";
+import { Headline } from "../council/event-rows";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Popover, openBeside, type Box } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
@@ -44,6 +43,7 @@ import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
+import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { tellAs } from "@repo/ui/phone/toast";
@@ -95,7 +95,7 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
   const actions = useCouncilVisitActions(visit.id, tellAs("council-visit"));
   const { nameFor } = useMemberDisplayNames();
   const phase = visitPhase(visit, now);
-  const over = councilEventOver(visit, now) && !visit.check_in_open;
+  const over = councilEventDone(visit, now);
   const headline = visitHeadline(visit, now);
   const mine = visitMine(visit, viewerId, now, formatTimeOfDay);
   const answer = mine?.answer;
@@ -104,17 +104,19 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
     <View style={styles.body}>
       <View style={styles.top}>
         <View style={[styles.council, styles.inset]}>
-          <MemberMark chapter={visit.council} />
+          <ChapterMark {...markOf(visit.council)} size="wide" />
           <Text style={styles.councilName}>{visit.council.name}</Text>
         </View>
-        <EventHead
-          when={
-            over
+        <View style={[styles.head, styles.inset]}>
+          <Text style={styles.when}>
+            {over
               ? councilEventDay(visit.starts_at, now)
-              : councilEventWhen(visit.starts_at, now)
-          }
-          facts={visit.location?.trim() || null}
-        />
+              : councilEventWhen(visit.starts_at, now)}
+          </Text>
+          {visit.location?.trim() ? (
+            <Text style={styles.facts}>{visit.location.trim()}</Text>
+          ) : null}
+        </View>
       </View>
       {mine ? (
         <Group>
@@ -443,6 +445,9 @@ function NotHere({
 }
 
 const styles = StyleSheet.create({
+  head: { gap: space[1] },
+  when: { ...text("body", "semibold"), color: color.text },
+  facts: { ...text("label"), color: color.textMuted },
   body: { gap: space[5] },
   top: { gap: space[3] },
   inset: { paddingHorizontal: size.screenInset },

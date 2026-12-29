@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import {
+  AFFILIATION_NOT_FOUND_CODE,
   assertContentFreeProperties,
   type AnalyticsProperties,
   COUNCIL_EVENT_REFUSAL,
@@ -136,7 +137,12 @@ function setup(
     {
       findByIds: jest.fn((ids: string[]) =>
         Promise.resolve(
-          ids.map((id) => ({ id, name: `Chapter ${id}`, branding: null })),
+          ids.map((id) => ({
+            id,
+            name: `Chapter ${id}`,
+            branding:
+              id === 'lambda' ? { colors: { accent: '#3E7BD6' } } : null,
+          })),
         ),
       ),
     } as unknown as IChapterRepository,
@@ -299,6 +305,9 @@ describe('who came', () => {
     });
     const detail = await service.get(COUNCIL, 'event-1');
     expect(detail.people).toBe(12);
+    expect(detail.chapters.find(({ id }) => id === 'lambda')?.color).toBe(
+      '#3E7BD6',
+    );
     expect(detail.chapters.map((chapter) => chapter.id)).toEqual([
       'lambda',
       'sigma',
@@ -367,6 +376,12 @@ describe('who came', () => {
     expect(repo.counts).toHaveBeenCalledWith(['full'], 'lambda');
     expect(semester).toMatchObject([{ id: 'full', needed: 8, here: 8 }]);
 
+    // The chapter's own page reads the same, with no event to stand on.
+    await expect(service.chapterSemester(COUNCIL, 'lambda')).resolves.toEqual(
+      semester,
+    );
+    expect(repo.counts).toHaveBeenLastCalledWith(['full'], 'lambda');
+
     // Looked at from an event last semester, none of this one's count.
     const earlier = setup({
       events,
@@ -377,6 +392,14 @@ describe('who came', () => {
       ['last-semester'],
       'lambda',
     );
+  });
+
+  it("reads no semester of a chapter that isn't the council's", async () => {
+    const { service, repo } = setup({ joined: false });
+    await expect(
+      service.chapterSemester(COUNCIL, 'lambda'),
+    ).rejects.toMatchObject({ body: { code: AFFILIATION_NOT_FOUND_CODE } });
+    expect(repo.counts).not.toHaveBeenCalled();
   });
 
   it('says so when a typed name is already gone', async () => {

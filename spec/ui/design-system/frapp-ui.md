@@ -343,13 +343,13 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 An event as a ticket: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
 
 - The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`). Opened, it is the [`EventTicket`](#eventticket).
-- One ticket on Calendar, never two, is bigger, in its own colour like the rest: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
+- One ticket on Calendar, never two, is bigger, in its own colour like the rest (a council's page on the phone leads with the same one, saying who is here): the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
 - The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
 - One that is over is dark all through, its picture faded.
 - What a row said with a symbol is a small label on it: Required, or how a required event went (Attended, Missed, Excused). A label's color is never the only thing that says it.
 - The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the label (`eventTicketLabel`).
 - An event posted in a conversation, and one Frapp Intelligence offers to make, is the same ticket on its own (`eventOwnTicket` in `@repo/hooks`): with its day, whoever it is for, and an officer's count of who has checked in. All of a posted one opens the event. One the reader can't open says so on it, with nothing to press, and never that it was deleted.
-- `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next. A council's says whose it is by the letters on its mark ("IFC").
+- `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next. On a chapter's, a council's event says whose it is by the letters on its mark ("IFC").
 - The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
 ### TaskCard
@@ -467,6 +467,18 @@ A word printed on a ticket or a task's card: `Label` and `Labels` in [`packages/
 
 A pick made on a colored card: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too. A [`NameCard`](#namecard)'s roles are the `small` one.
 
+### ChapterTile
+
+A chapter as a council counts it, on a ticket of its own color: `ChapterTile` in [`packages/ui/src/chapter-tile`](../../../packages/ui/src/chapter-tile), laid out by `ChapterTiles`, drawn from one look on web and the phone ([#9148](https://github.com/frapplive/Frapp/issues/9148)). A council's open event is a wall of them.
+
+- Its letters, its name, and how many of its people are here out of how many it was asked for. The line along the foot fills as they come.
+- Full, it lights up whole in its color, so the chapters still short are the dark ones. Where nothing was asked there is only a count, and nothing to fill.
+- A chapter is never shown to a council by its picture, only by the letters and the color it picked ([`council-officers.md`](../../behavior/council-officers.md) says what else a council sees).
+
+### SeasonCard
+
+A council's season at the top of its Recruitment: `SeasonCard` in [`packages/ui/src/season-card`](../../../packages/ui/src/season-card), drawn from one look on web and the phone ([#9148](https://github.com/frapplive/Frapp/issues/9148)). It has the term, its numbers, and a line from the first day to the last with today on it and the days for bids marked. A season that is over has no line.
+
 ### Wall
 
 The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/ui/src/wall), a month in coral with the lights down, under a bright band with its name ([#9143](https://github.com/frapplive/Frapp/issues/9143)). It is on top of Calendar, and there is no Month view beside it. What a page of it holds is `useWallCalendar`, for both apps.
@@ -566,7 +578,7 @@ The lines between messages and under them, and what floats over them, each one l
 
 Whose something is and how it stands, each one look on web and the phone:
 
-- [`ChapterMark`](../../../packages/ui/src/chapter-mark) is a chapter's picture, or its letters on its color. It is `wide` for another chapter's in a list, where its letters are never cut, and `neutral` there too, because the space's own color marks only its own mark.
+- [`ChapterMark`](../../../packages/ui/src/chapter-mark) is a chapter's picture, or its letters on its color. In a list of other chapters it is `wide`, where its letters are never cut, and on that chapter's own `color` where the reader is told it, as a council is (`markOf`); otherwise it is `neutral`, because the space's own color marks only its own mark. `MarkRow` ([`packages/ui/src/mark-row`](../../../packages/ui/src/mark-row)) is several in a row, and a count of the rest.
 - [`WarnStrip`](../../../packages/ui/src/warn-strip) is an amber strip on top of a page that says what waits, with the one button that answers it: a sign-up form that is closed. On web the button drops under the words where both don't fit.
 - [`SaidCard`](../../../packages/ui/src/said-card) is what someone said about something, in their own words on a group's surface: a task sent back, a task handed in, an excuse and how it stands.
 - [`UpvoteTile`](../../../packages/ui/src/upvote) is a suggestion's upvote before its row's words, an arrow over the count, in the chapter's color once yours is one of them. `UpvoteButton` is the same on the suggestion's own page.

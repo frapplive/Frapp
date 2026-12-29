@@ -6,14 +6,23 @@ import {
 } from "@repo/validation";
 import type { CouncilCheckInStart } from "./council-check-in";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
-import { useCouncilCheckInForm, useCouncilScan } from "./use-council-check-in";
+import {
+  useCouncilCheckInForm,
+  useCouncilScan,
+  useCouncilScreen,
+} from "./use-council-check-in";
 
 /** A scan and the short form (#8909), with the API a stand-in at the client. */
 const START: CouncilCheckInStart = {
   pass: "pass-1",
   event: { id: "event-1", name: "Hazing prevention" },
-  council: { id: "c", name: "Interfraternity Council", mark_text: "IFC" },
-  chapters: [{ id: "chi", name: "Chi Phi", mark_text: null }],
+  council: {
+    id: "c",
+    name: "Interfraternity Council",
+    mark_text: "IFC",
+    color: "#3E7BD6",
+  },
+  chapters: [{ id: "chi", name: "Chi Phi", mark_text: null, color: "#C2473D" }],
   roles: [],
 };
 const DONE = {
@@ -204,5 +213,49 @@ describe("the short form", () => {
     answers({ typed: refusal(COUNCIL_CHECK_IN_REFUSAL.closed) });
     act(() => result.current.submit());
     await waitFor(() => expect(result.current.refused).toBe("closed"));
+  });
+});
+
+describe("the code on a screen", () => {
+  const screenOf = (url: string) => ({
+    data: {
+      open: true,
+      code: { url, rotates_in_ms: 20_000, window_ms: 30_000 },
+      people: 1,
+      chapters: [],
+    },
+  });
+
+  it("is read again each time it is put up, never the last one shown", async () => {
+    const get = vi.fn().mockResolvedValueOnce(screenOf("first"));
+    const shown = {
+      wrapper: createHookWrapper({
+        client: { GET: get },
+        queryClient: createTestQueryClient(),
+      }),
+    };
+    const once = renderHook(() => useCouncilScreen("key"), shown);
+    await waitFor(() => expect(once.result.current.state).toBe("code"));
+    once.unmount();
+    await new Promise((done) => setTimeout(done, 5));
+    get.mockResolvedValueOnce(screenOf("second"));
+    const again = renderHook(() => useCouncilScreen("key"), shown);
+    expect(again.result.current.data).toBeUndefined();
+    await waitFor(() =>
+      expect(again.result.current.data?.code?.url).toBe("second"),
+    );
+    expect(get.mock.calls.at(-1)![1].params.query).toEqual({ opening: "true" });
+  });
+
+  it("waits for its key", () => {
+    const get = vi.fn();
+    const { result } = renderHook(() => useCouncilScreen(null), {
+      wrapper: createHookWrapper({
+        client: { GET: get },
+        queryClient: createTestQueryClient(),
+      }),
+    });
+    expect(result.current.state).toBeNull();
+    expect(get).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { SymbolName } from "@repo/theme/symbols";
 import { COUNCIL_CHAPTERS_COPY } from "@repo/validation";
 import {
   useCancelChapterInvite,
@@ -11,6 +12,8 @@ import {
 import { useAffiliationStepRunner } from "./council-joining";
 import {
   COUNCIL_CHAPTER_ASKS,
+  COUNCIL_MEMBER_STEP_WORDS,
+  councilMemberSteps,
   useDecideCouncilChapter,
   useInviteChapter,
   type CouncilChapterAsk,
@@ -18,6 +21,17 @@ import {
   type CouncilChapterRow,
 } from "./use-council-chapters";
 import type { Tell } from "./use-failure-line";
+
+/** A row of a member's menu, as each app's `MenuEntry`. */
+type StepEntry =
+  | "separator"
+  | {
+      label: string;
+      icon: SymbolName;
+      danger?: true;
+      disabled?: true;
+      onSelect: () => void;
+    };
 
 /** A step on the council's Chapters waiting on the officer's answer. */
 type Asking =
@@ -36,10 +50,13 @@ type Asking =
 export function useCouncilChapterSteps({
   held,
   tell,
+  onEnded,
 }: {
   /** Pending approval: its invites wait to go out (`councilPending`). */
   held: boolean;
   tell: Tell;
+  /** A step took this chapter off the list: its page has nothing left. */
+  onEnded?: (chapterId: string) => void;
 }) {
   const decide = useDecideCouncilChapter();
   const invite = useInviteChapter();
@@ -54,7 +71,11 @@ export function useCouncilChapterSteps({
   ) =>
     void run(
       row.link.id,
-      () => decide.mutateAsync({ linkId: row.link.id, status }),
+      async () => {
+        await decide.mutateAsync({ linkId: row.link.id, status });
+        if (status === "declined" || status === "ended")
+          onEnded?.(row.chapter.id);
+      },
       COUNCIL_CHAPTERS_COPY.actionFailed,
     );
 
@@ -72,14 +93,32 @@ export function useCouncilChapterSteps({
       COUNCIL_CHAPTERS_COPY.inviteFailed,
     );
 
+  const busy = (row: CouncilChapterRow) => isBusy(row.link.id);
+  const member = (row: CouncilChapterRow, step: CouncilMemberStep) =>
+    step === "reinstate"
+      ? answer(row, "accepted")
+      : setAsking({ kind: "link", row, step });
+
   return {
     /** Whether this row's step is on its way. */
-    busy: (row: CouncilChapterRow) => isBusy(row.link.id),
-    /** A member's step from its menu (`councilMemberSteps`). */
-    member: (row: CouncilChapterRow, step: CouncilMemberStep) =>
-      step === "reinstate"
-        ? answer(row, "accepted")
-        : setAsking({ kind: "link", row, step }),
+    busy,
+    /**
+     * A member's menu, on its row and on its own page, by `councilMemberSteps`.
+     * While its step runs the entries stay, held, so the "..." keeps its place
+     * and the focus.
+     */
+    menu: (row: CouncilChapterRow, canManage: boolean): StepEntry[] =>
+      councilMemberSteps(row, canManage).flatMap((step) => {
+        const { danger } = COUNCIL_MEMBER_STEP_WORDS[step];
+        const entry = {
+          label: COUNCIL_MEMBER_STEP_WORDS[step].label,
+          icon: COUNCIL_MEMBER_STEP_WORDS[step].icon,
+          danger: danger || undefined,
+          disabled: busy(row) || undefined,
+          onSelect: () => member(row, step),
+        };
+        return danger ? (["separator", entry] as const) : [entry];
+      }),
     /** The step waiting on the officer's answer: whose, and its words. */
     asking: asking
       ? asking.kind === "link"

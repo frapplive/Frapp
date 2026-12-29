@@ -5,14 +5,16 @@ import { COUNCIL_FORM_WORDS } from "@repo/hooks/council-form";
 import {
   COUNCIL_RECRUITMENT_VIEWS as VIEWS,
   COUNCIL_RECRUITMENT_WORDS as WORDS,
+  councilDayGroups,
   councilDuplicatesLine,
   councilSeasonOpen,
-  councilSeasonStanding,
   councilStats,
   type CouncilSeason,
 } from "@repo/hooks/council-recruitment";
 import { isCouncilRecruitmentOff } from "@repo/hooks/use-council-recruitment";
 import { useCouncilRecruitmentList } from "@repo/hooks/use-council-recruitment-page";
+import { useNowDate } from "@repo/hooks/use-now";
+import { AtInset } from "@repo/ui/phone/edge";
 import { WarnStrip } from "@repo/ui/phone/warn-strip";
 import {
   councilCandidatePath,
@@ -29,21 +31,26 @@ import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";
-
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
+import { Group } from "@repo/ui/phone/group";
+import { SeasonCard, SeasonCardComing } from "@repo/ui/phone/season-card";
+import {
+  Skeleton,
+  SkeletonHeading,
+  SkeletonRow,
+} from "@repo/ui/phone/skeleton";
 import { CouncilNotice } from "./council-notice";
 import { useDrawnRows } from "./drawn-rows";
-import { CandidateRows, ChapterRows, Stats } from "./recruitment-rows";
+import { CandidateDays, ChapterRows } from "./recruitment-rows";
 import { ViewWord } from "@repo/ui/phone/view-word";
 import { CouncilCompareSheet, SeasonSheet } from "./recruitment-sheets";
 
 /**
- * A council's Recruitment on the phone (#8788; boards rp-1 and rp-2), web's
- * `recruitment-page.tsx` on the same page state (`useCouncilRecruitmentList`),
- * pushed from the council's page: everyone who filled out a form with the
- * form they came in on, or the same people by chapter. A row pushes its own
+ * A council's Recruitment on the phone (#8788), web's `recruitment-page.tsx`
+ * on the same page state (`useCouncilRecruitmentList`), pushed from the
+ * council's page: the season on a card, then everyone who filled out a form
+ * under the day they did, or the same people by chapter. A row pushes its own
  * screen.
  *
  * Several hundred rows are drawn a screenful or so at a time as the member
@@ -58,6 +65,7 @@ export function CouncilRecruitmentScreen() {
   const [editing, setEditing] = useState<CouncilSeason | "new" | null>(null);
   const [comparing, setComparing] = useState(false);
   const rows = useDrawnRows("council-recruitment");
+  const now = useNowDate();
 
   const people = data !== undefined && data.candidates.length > 0;
   const open = season !== null && councilSeasonOpen(season);
@@ -131,10 +139,22 @@ export function CouncilRecruitmentScreen() {
       />
     ) : (
       <Skeleton label={WORDS.loading}>
-        <SkeletonRow lead="person" />
-        <SkeletonRow lead="person" />
-        <SkeletonRow lead="person" />
-        <SkeletonRow lead="person" />
+        <View style={styles.body}>
+          <AtInset>
+            <SeasonCardComing />
+          </AtInset>
+          <View>
+            {view === "candidates" ? <SkeletonHeading /> : null}
+            <Group>
+              {Array.from({ length: 5 }, (_, row) => (
+                <SkeletonRow
+                  key={row}
+                  lead={view === "candidates" ? "person" : "thing"}
+                />
+              ))}
+            </Group>
+          </View>
+        </View>
       </Skeleton>
     );
   } else if (view === "candidates") {
@@ -147,8 +167,12 @@ export function CouncilRecruitmentScreen() {
     ) : page.shown.length === 0 ? (
       nothingFound(WORDS.noMatch)
     ) : (
-      <CandidateRows
-        candidates={page.shown.slice(0, rows.drawn)}
+      <CandidateDays
+        groups={councilDayGroups(page.shown, {
+          sort: page.sort,
+          drawn: rows.drawn,
+          now,
+        })}
         chapters={page.chapters}
         onOpen={(id) => nav(councilCandidatePath(id))}
       />
@@ -231,14 +255,19 @@ export function CouncilRecruitmentScreen() {
       <CouncilNotice />
       <View style={styles.body}>
         <ReadOnlyRow />
-        {data ? (
-          <Text style={[styles.standing, styles.inset]}>
-            {season
-              ? `${season.term} · ${councilSeasonStanding(season)}`
-              : WORDS.noSeason}
-          </Text>
+        {data && season ? (
+          <AtInset>
+            <SeasonCard
+              season={season}
+              stats={councilStats(data, now)}
+              now={now}
+            />
+          </AtInset>
         ) : null}
-        {data && people ? <Stats stats={councilStats(data)} /> : null}
+        {data && !season && !manage ? (
+          // Whoever can start one is offered that instead.
+          <Text style={[styles.standing, styles.inset]}>{WORDS.noSeason}</Text>
+        ) : null}
         {view === "candidates" && people ? (
           <ActiveFilterChips filters={page.filters} />
         ) : null}

@@ -11,7 +11,10 @@ import {
   type CouncilType,
   type SchoolLinkDecision,
 } from '@repo/validation';
-import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
+import {
+  chapterCardColor,
+  chapterCardMarkText,
+} from '#domain/utils/chapter-card-mark';
 import {
   AFFILIATION_REPOSITORY,
   type IAffiliationRepository,
@@ -95,6 +98,8 @@ export interface ChapterListingView {
   university: string;
   /** Its short name, else the Greek letters it shows, else null. */
   mark_text: string | null;
+  /** What its mark is cut from. */
+  color: string;
 }
 
 export interface InviteCandidateView {
@@ -469,10 +474,10 @@ function linkView(
 }
 
 /**
- * A chapter's public listing: its name, kind and school, and its text mark
+ * A chapter's public listing: its name, kind and school, its text mark
  * (#6071: its short name, else the Greek letters it shows, the same a
- * pre-sign-in invite card shows), never its branding, its logo or any
- * chapter data.
+ * pre-sign-in invite card shows) and its color (#9148), never the rest of its
+ * branding, its logo or any chapter data.
  */
 function chapterListing(row: TenantListing): ChapterListingView {
   return {
@@ -484,6 +489,7 @@ function chapterListing(row: TenantListing): ChapterListingView {
       name: row.name,
       branding: row.branding ?? undefined,
     }),
+    color: chapterCardColor(row),
   };
 }
 

@@ -65,6 +65,13 @@ export function councilScreenState(
   return failedAt - readAt > left + window ? "offline" : "code";
 }
 
+/** What stands over the code, or in its place. */
+export const COUNCIL_SCREEN_LINES: Record<CouncilScreenState, string> = {
+  code: COUNCIL_CHECK_IN_WORDS.scan,
+  closed: COUNCIL_CHECK_IN_WORDS.closed,
+  offline: COUNCIL_CHECK_IN_WORDS.offline,
+};
+
 const SCREEN_POLL_MS = 4_000;
 const CLOSED_POLL_MS = 10_000;
 

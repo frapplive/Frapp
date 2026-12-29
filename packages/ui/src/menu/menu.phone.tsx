@@ -337,7 +337,7 @@ type MoreMenuProps = {
 export function MoreMenu({
   label,
   entries,
-  surface = "plain",
+  surface,
   size: step = "large",
   symbol = "more",
   track = "More",

@@ -10,8 +10,7 @@ import {
   councilEventAsk,
   councilEventChapterGroups,
   councilEventDraftOf,
-  councilEventFacts,
-  councilEventMonths,
+  councilEventEnd,
   councilEventTotal,
   councilEventUnmet,
   councilRoleOffers,
@@ -47,6 +46,7 @@ const chapter = (name: string, here: number, needed = 8) => ({
   id: name,
   name,
   mark_text: null,
+  color: "#3E7BD6",
   needed,
   here,
   people: here,
@@ -62,57 +62,37 @@ const detail = (
   }) as CouncilEventDetail;
 
 describe("what a council event asks (#8909)", () => {
-  it("says each kind at the end of its row and on its page", () => {
-    expect(councilEventAsk(row())).toBe("8 each");
-    expect(councilEventFacts(row())).toBe("Union 214 · 8 from each chapter");
-    const percent = row({ need_kind: "percent", need_value: 80 });
-    expect(councilEventAsk(percent)).toBe("80%");
-    expect(councilEventFacts(percent)).toBe("Union 214 · 80% of each chapter");
-    const roles = row({
-      need_kind: "roles",
-      need_value: null,
-      need_roles: ["President", "Risk manager", "Social chair"],
-      location: null,
-    });
-    expect(councilEventAsk(roles)).toBe("3 roles");
-    expect(councilEventFacts(roles)).toBe(
-      "President, Risk manager and Social chair",
+  it("says each kind, and counts several roles until it is asked for them", () => {
+    expect(councilEventAsk(row())).toBe("8 from each chapter");
+    expect(councilEventAsk(row({ need_kind: "percent", need_value: 80 }))).toBe(
+      "80% of each chapter",
+    );
+    const roles = (...need_roles: string[]) =>
+      row({ need_kind: "roles", need_value: null, need_roles });
+    expect(councilEventAsk(roles("President"))).toBe(
+      "Each chapter's president",
+    );
+    expect(councilEventAsk(roles("VP Recruitment"))).toBe(
+      "Each chapter's VP Recruitment",
+    );
+    const three = roles("President", "Risk manager", "Social chair");
+    expect(councilEventAsk(three)).toBe("3 roles from each chapter");
+    expect(councilEventAsk(three, { named: true })).toBe(
+      "Each chapter's president, risk manager and social chair",
     );
     expect(councilEventAsk(row({ need_kind: "anyone" }))).toBeNull();
     expect(councilEventAsk(row({ chapter_ids: [] }))).toBe("Council only");
   });
-});
 
-describe("the council's calendar by month", () => {
-  const events = [
-    row({ id: "apr", starts_at: at(4, 9), ends_at: at(4, 9, 20) }),
-    row({ id: "now" }),
-    row({ id: "feb", starts_at: at(2, 20), ends_at: at(2, 20, 20) }),
-    row({ id: "jan", starts_at: at(1, 9), ends_at: at(1, 9, 20) }),
-    row({
-      id: "dec",
-      starts_at: at(12, 9, 19, 2026),
-      ends_at: at(12, 9, 20, 2026),
-    }),
-  ];
-  const drawn = (view: "upcoming" | "past") =>
-    councilEventMonths(events, view, NOW).map((month) => [
-      month.title,
-      month.events.map((event) => event.id),
-    ]);
-
-  it("puts what is under way with what is ahead, soonest first", () => {
-    expect(drawn("upcoming")).toEqual([
-      ["February", ["now", "feb"]],
-      ["April", ["apr"]],
-    ]);
-  });
-
-  it("puts the past newest first, with another year's month saying its year", () => {
-    expect(drawn("past")).toEqual([
-      ["January", ["jan"]],
-      ["December 2026", ["dec"]],
-    ]);
+  it("gives its ticket a color by the kind of thing its name says", () => {
+    expect(councilEventEnd("Presidents' meeting")).toEqual({
+      picture: "gavel",
+      color: "sand",
+    });
+    expect(councilEventEnd("Risk management training")).toEqual({
+      picture: "star",
+      color: "amber",
+    });
   });
 });
 
@@ -178,11 +158,11 @@ describe("how a chapter stands", () => {
       { id: "b", name: "B", starts_at: at(1, 2), needed: 8, here: 3 },
       { id: "c", name: "C", starts_at: at(1, 3), needed: 0, here: 3 },
     ];
-    expect(councilSemester({ people: [], semester: events })).toMatchObject({
+    expect(councilSemester({ semester: events })).toMatchObject({
       full: 1,
       events: [{ id: "a" }, { id: "b" }],
     });
-    expect(councilSemester({ people: [], semester: [] })).toBeNull();
+    expect(councilSemester({ semester: [] })).toBeNull();
   });
 
   it("reads an open page often while people check in, and in time for the start", () => {

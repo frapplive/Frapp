@@ -190,6 +190,8 @@ describe("a card under the pointer or a finger", () => {
     const at = onWeb({ href: "/events", current: true }).findByType("a").props;
     expect(at).toMatchObject({ href: "/events", "aria-current": true });
     expect(at.className).toContain("--ring-current");
+    const page = onWeb({ onOpen: vi.fn(), current: "page" });
+    expect(page.findByType("button").props["aria-current"]).toBe("page");
     expect(
       onPhone({ onOpen: vi.fn(), current: true }).findByType(Pressable).props
         .accessibilityState.selected,

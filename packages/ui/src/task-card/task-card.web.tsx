@@ -235,6 +235,7 @@ export function PressedTask({
     corners: small ? "control" : undefined,
     ring: current ? "current" : undefined,
   } as const;
+  const page = current === "page" ? "page" : undefined;
   const drawn = (
     <TaskCard
       title={<EmojiText text={title} />}
@@ -252,12 +253,7 @@ export function PressedTask({
   const card = (
     <div className="fr:relative fr:min-w-0">
       {href ? (
-        <CardPress
-          {...worn}
-          track={track}
-          href={href}
-          aria-current={current || undefined}
-        >
+        <CardPress {...worn} track={track} href={href} aria-current={page}>
           {drawn}
         </CardPress>
       ) : onOpen || menu ? (
@@ -266,7 +262,7 @@ export function PressedTask({
           track={track}
           // Its menu's, where it opens nothing: a keyboard finds it here.
           aria-disabled={onOpen ? undefined : true}
-          aria-current={current || undefined}
+          aria-current={page}
           {...warm}
           onClick={onOpen}
         >

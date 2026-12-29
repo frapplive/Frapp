@@ -1,9 +1,11 @@
 import type { components } from "@repo/api-sdk";
 import {
+  COUNCIL_EXEC_BOARD,
   COUNCIL_OFFICERS_WORDS as WORDS,
   HIDDEN_BY_APPLE,
   joinNames,
   type CouncilJob,
+  type CouncilJobState,
   type OfficerEmailState,
 } from "@repo/validation";
 import { emailsToCopy, type EmailsToCopy } from "./copy-emails";
@@ -35,6 +37,7 @@ export const COUNCIL_CHAPTERS_LISTS: readonly {
 /** One officer, as their row shows them. */
 export interface CouncilOfficerRow {
   key: string;
+  userId: string;
   chapter: Chapter;
   name: string;
   /** "Alpha Beta · Recruitment Chair", the role in the chapter's own words. */
@@ -58,6 +61,28 @@ const NO_ADDRESS: Record<Exclude<OfficerEmailState, "shared">, string> = {
   off: WORDS.emailOff,
 };
 
+type Officer = CouncilChapterOfficers["jobs"][number]["people"][number];
+
+/** Their address, or why there is none. */
+const officerEmail = (person: Officer) => ({
+  email:
+    person.email_state === "shared"
+      ? (person.email ?? WORDS.noEmail)
+      : NO_ADDRESS[person.email_state],
+  shared: person.email_state === "shared" && person.email !== null,
+});
+
+/** Why nobody can be written to for a job. */
+const gapLine = (state: CouncilJobState): string =>
+  state === "none" || state === "open"
+    ? WORDS.states[state]
+    : WORDS.states.empty;
+
+const reachOf = (people: readonly Officer[]) =>
+  emailsToCopy(
+    people.map(({ email, email_state: state }) => ({ email, state })),
+  );
+
 /** One job across the council's chapters: who does it, and who has nobody. */
 export function officersOfJob(
   chapters: readonly CouncilChapterOfficers[],
@@ -69,38 +94,104 @@ export function officersOfJob(
 } {
   const people: CouncilOfficerRow[] = [];
   const gaps: CouncilGapRow[] = [];
-  const found: { email: string | null; state: OfficerEmailState }[] = [];
+  const found: Officer[] = [];
   for (const { chapter, jobs } of chapters) {
     const row = jobs.find((entry) => entry.job === job);
     if (!row) continue;
     if (row.people.length === 0) {
-      const { states } = WORDS;
-      gaps.push({
-        key: chapter.id,
-        chapter,
-        line:
-          row.state === "none" || row.state === "open"
-            ? states[row.state]
-            : states.empty,
-      });
+      gaps.push({ key: chapter.id, chapter, line: gapLine(row.state) });
     }
     for (const person of row.people) {
-      found.push({ email: person.email, state: person.email_state });
+      found.push(person);
       people.push({
         key: `${chapter.id}:${person.user_id}`,
+        userId: person.user_id,
         chapter,
         name: person.name,
         meta: `${chapter.name} · ${person.title}`,
-        email:
-          person.email_state === "shared"
-            ? (person.email ?? WORDS.noEmail)
-            : NO_ADDRESS[person.email_state],
-        shared: person.email_state === "shared",
+        ...officerEmail(person),
       });
     }
   }
-  return { people, gaps, emails: emailsToCopy(found) };
+  return { people, gaps, emails: reachOf(found) };
 }
+
+const PRESIDENT = "President" satisfies CouncilJob;
+
+/** Each chapter's president, by the chapter's id, for those with one. */
+export function councilPresidents(
+  chapters: readonly CouncilChapterOfficers[],
+): ReadonlyMap<string, string> {
+  return new Map(
+    chapters.flatMap(({ chapter, jobs }) => {
+      const people = jobs.find(({ job }) => job === PRESIDENT)?.people ?? [];
+      return people.length > 0
+        ? [[chapter.id, joinNames(people.map(({ name }) => name))] as const]
+        : [];
+    }),
+  );
+}
+
+/** One officer on their chapter's page. */
+export interface ChapterOfficerRow {
+  userId: string;
+  name: string;
+  /** What they do, by the council's names for it: "President and Treasurer". */
+  jobs: string;
+  /** The address, or why there is none. */
+  email: string;
+  /** Whether `email` is an address. */
+  shared: boolean;
+}
+
+/**
+ * One chapter's officers, once each, in the order the jobs are listed, then
+ * the jobs with nobody to write to, a line for each reason. Someone only on
+ * its exec board goes by the chapter's own name for their role.
+ */
+export function officersOfChapter({ jobs }: CouncilChapterOfficers): {
+  people: ChapterOfficerRow[];
+  gaps: { line: string; jobs: string }[];
+  emails: EmailsToCopy;
+} {
+  const found = new Map<string, { person: Officer; does: string[] }>();
+  const missing = new Map<string, string[]>();
+  // The exec board is everyone again, so its people come after the rest.
+  const named = jobs.filter(({ job }) => job !== COUNCIL_EXEC_BOARD);
+  const board = jobs.filter(({ job }) => job === COUNCIL_EXEC_BOARD);
+  for (const { job, state, people } of [...named, ...board]) {
+    if (people.length === 0) {
+      // The board is those same people again, so it is missing only with them.
+      if (job === COUNCIL_EXEC_BOARD && found.size > 0) continue;
+      const line = gapLine(state);
+      missing.set(line, [...(missing.get(line) ?? []), job]);
+    }
+    for (const person of people) {
+      const known = found.get(person.user_id);
+      if (!known) {
+        const does = job === COUNCIL_EXEC_BOARD ? person.title : job;
+        found.set(person.user_id, { person, does: [does] });
+      } else if (job !== COUNCIL_EXEC_BOARD) known.does.push(job);
+    }
+  }
+  const officers = [...found.values()];
+  return {
+    people: officers.map(({ person, does }) => ({
+      userId: person.user_id,
+      name: person.name,
+      jobs: joinNames(does),
+      ...officerEmail(person),
+    })),
+    gaps: [...missing].map(([line, each]) => ({ line, jobs: joinNames(each) })),
+    emails: reachOf(officers.map(({ person }) => person)),
+  };
+}
+
+/** Opens a new email to them, in whichever app writes this device's email. */
+export const emailHref = (addresses: readonly string[]): `mailto:${string}` =>
+  `mailto:${addresses
+    .map((each) => each.split("@").map(encodeURIComponent).join("@"))
+    .join(",")}`;
 
 /** What "We don't have this" is called among a job's roles. */
 export const NOBODY = "none";

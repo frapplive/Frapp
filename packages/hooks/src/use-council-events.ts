@@ -177,10 +177,13 @@ export function useCouncilEventLinks(id: string, enabled: boolean) {
  */
 export function useCouncilEventForm({
   editing,
+  day,
   onClose,
   onSaved,
 }: {
   editing: CouncilEventRow | null;
+  /** The day picked on the calendar a new one was opened from. */
+  day?: string;
   onClose: () => void;
   onSaved: (event: CouncilEventDetail) => void;
 }) {
@@ -190,7 +193,9 @@ export function useCouncilEventForm({
   const drafts = useKeptDraftKeys();
   const form = editing ? `council-event-edit:${editing.id}` : "council-event";
   const [start] = useState<CouncilEventDraft>(() =>
-    editing ? councilEventDraftOf(editing) : newCouncilEventDraft(),
+    editing
+      ? councilEventDraftOf(editing)
+      : newCouncilEventDraft(new Date(), day),
   );
   const [opening] = useState(() =>
     readKeptDraft<CouncilEventDraft>(drafts.draft(form)),

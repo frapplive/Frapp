@@ -28,6 +28,7 @@ const candidate = (
     org_archetype,
     university: SCHOOL,
     mark_text: null,
+    color: "#3E7BD6",
   },
   offered,
 });
@@ -37,6 +38,7 @@ const listed = (name: string): DirectoryChapter => ({
   org_archetype: "ifc",
   university: SCHOOL,
   mark_text: null,
+  color: "#3E7BD6",
 });
 
 const shown = (groups: ReturnType<typeof inviteOptionGroups>) =>

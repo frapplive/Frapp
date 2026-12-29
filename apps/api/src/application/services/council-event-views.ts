@@ -5,7 +5,10 @@ import {
 } from '@repo/validation';
 import type { CouncilEvent } from '#domain/entities/council-event.entity';
 import { NotFoundError } from '#domain/errors/domain-error';
-import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
+import {
+  chapterCardColor,
+  chapterCardMarkText,
+} from '#domain/utils/chapter-card-mark';
 
 /** A council or chapter as another tenant, or a public page, names it. */
 export interface CouncilEventTenant {
@@ -13,6 +16,8 @@ export interface CouncilEventTenant {
   name: string;
   /** What its mark shows; null for its initials. */
   mark_text: string | null;
+  /** What its mark is cut from. */
+  color: string;
 }
 
 /** What both sides read of an event. */
@@ -43,6 +48,7 @@ export function tenantView(tenant: {
       name: tenant.name,
       branding: tenant.branding ?? undefined,
     }),
+    color: chapterCardColor(tenant),
   };
 }
 

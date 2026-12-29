@@ -168,10 +168,11 @@ export class CouncilCheckInService {
       pass: mintCouncilPass(event.id, secret, now),
       event: { id: event.id, name: event.name },
       council,
-      chapters: chapters.map(({ id, name, mark_text }) => ({
+      chapters: chapters.map(({ id, name, mark_text, color }) => ({
         id,
         name,
         mark_text,
+        color,
       })),
       roles: event.need_roles,
     };

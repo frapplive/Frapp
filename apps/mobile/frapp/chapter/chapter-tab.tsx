@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useChapterTiles } from "@repo/hooks";
+import { useCouncilNext } from "@repo/hooks/council-calendar";
+import { useCouncilTiles } from "@repo/hooks/council-tiles";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
   CHAPTER_TAB_WORDS,
   LOADING_WORDS,
+  hasCouncilCalendar,
   NEW_ACTION_LABELS,
   PHOTOS_COPY,
   SHELL_PLACE_NAMES,
@@ -17,6 +20,7 @@ import type { PictureName } from "@repo/theme/pictures";
 import { size, space } from "@repo/theme/phone";
 import { tenantRowBody } from "@/lib/tenant-kind";
 import { CouncilNotice } from "../council/council-notice";
+import { CouncilNextTicket } from "../council/next-ticket";
 import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { useChapterDoors } from "../shell/chapter-doors";
 import {
@@ -35,7 +39,11 @@ import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { Skeleton, SkeletonTasks } from "@repo/ui/phone/skeleton";
+import {
+  Skeleton,
+  SkeletonTasks,
+  SkeletonTicket,
+} from "@repo/ui/phone/skeleton";
 import { useFirstStepsCard } from "./first-steps";
 import { useNeedsCards } from "./needs-cards";
 import { SwitchChapterSheet, useSwitchChapter } from "./switch-chapter";
@@ -47,8 +55,9 @@ const SHOWN = 2;
 
 /**
  * The Chapter tab (#9142): every part of the chapter, each a tile that shows
- * what is in it now, then what needs the member, as cards, then its settings. The name switches chapters for someone in several. A council's
- * is the same page with its own places.
+ * what is in it now, then what needs the member, as cards, then its settings. The name switches chapters for
+ * someone in several. A council's is the same page with its own places, under
+ * its event that is on or next.
  *
  * The bar's button is Invite for someone who can, else Add photos.
  */
@@ -58,6 +67,11 @@ export function ChapterTab() {
   const council = access.kind === "council";
   const doors = useChapterDoors();
   const tiles = useChapterTiles({ places, access });
+  const councilTiles = useCouncilTiles(access);
+  const next = useCouncilNext({
+    enabled: hasCouncilCalendar(access),
+    counted: true,
+  });
   const chapters = useSwitchChapter();
   const [switching, setSwitching] = useState(false);
   const needs = useNeedsCards(open);
@@ -125,73 +139,88 @@ export function ChapterTab() {
     >
       <CouncilNotice />
       <View style={styles.page}>
-        <ChapterTiles doors={doors.places} tiles={tiles} onOpenPath={open} />
-        {coming ? (
+        {next.state === "coming" ? (
           <Skeleton label={LOADING_WORDS.page(name)}>
+            <SkeletonTicket next />
             <SkeletonTasks />
           </Skeleton>
         ) : (
           <>
-            {needs.state === "missing" ? (
-              <ErrorCard
-                title={CHANNELS_HOME_WORDS.needsYouFailed}
-                error={needs.missing.error}
-                retrying={needs.missing.retrying}
-                onRetry={needs.missing.retry}
-              />
-            ) : null}
-            {shown.length > 0 || more ? (
-              <View style={styles.needs}>
-                {shown.length > 0 ? <TaskStack>{shown}</TaskStack> : null}
-                {more ? (
-                  <View style={styles.more}>
-                    <Button
-                      wide
-                      track="See all that needs you"
-                      label={more}
-                      onPress={() => open(SHELL_PATHS.needsYou)}
-                    />
+            <CouncilNextTicket row={next.row} here={next.here} />
+            <ChapterTiles
+              doors={doors.places}
+              tiles={tiles}
+              council={council ? councilTiles : undefined}
+              onOpenPath={open}
+            />
+            {coming ? (
+              <Skeleton label={LOADING_WORDS.page(name)}>
+                <SkeletonTasks />
+              </Skeleton>
+            ) : (
+              <>
+                {needs.state === "missing" ? (
+                  <ErrorCard
+                    title={CHANNELS_HOME_WORDS.needsYouFailed}
+                    error={needs.missing.error}
+                    retrying={needs.missing.retrying}
+                    onRetry={needs.missing.retry}
+                  />
+                ) : null}
+                {shown.length > 0 || more ? (
+                  <View style={styles.needs}>
+                    {shown.length > 0 ? <TaskStack>{shown}</TaskStack> : null}
+                    {more ? (
+                      <View style={styles.more}>
+                        <Button
+                          wide
+                          track="See all that needs you"
+                          label={more}
+                          onPress={() => open(SHELL_PATHS.needsYou)}
+                        />
+                      </View>
+                    ) : null}
                   </View>
                 ) : null}
-              </View>
-            ) : null}
-            {councils.length > 0 ? (
-              <Group>
-                {councils.map((one) => (
-                  <Row
-                    key={one.chapter_id}
-                    size="large"
-                    track="Chapter tab council"
-                    lead={
-                      <ChapterMark
-                        name={one.chapter.name}
-                        branding={one.chapter.branding}
+                {councils.length > 0 ? (
+                  <Group>
+                    {councils.map((one) => (
+                      <Row
+                        key={one.chapter_id}
+                        size="large"
+                        track="Chapter tab council"
+                        lead={
+                          <ChapterMark
+                            name={one.chapter.name}
+                            branding={one.chapter.branding}
+                          />
+                        }
+                        title={one.chapter.name}
+                        meta={tenantRowBody(one) || undefined}
+                        trailing={<RowArrow />}
+                        onOpen={() => void chapters.to(one.chapter_id)}
                       />
-                    }
-                    title={one.chapter.name}
-                    meta={tenantRowBody(one) || undefined}
-                    trailing={<RowArrow />}
-                    onOpen={() => void chapters.to(one.chapter_id)}
+                    ))}
+                  </Group>
+                ) : null}
+                <Group>
+                  {doors.settings ? (
+                    <DoorRow
+                      key="settings"
+                      picture="house"
+                      title={SHELL_PLACE_NAMES.chapterSettings}
+                      onOpen={() => open(doors.settings!.path)}
+                    />
+                  ) : null}
+                  <DoorRow
+                    key="start-council"
+                    picture="columns"
+                    title={START_WORDS.startCouncil}
+                    onOpen={() => open(START_COUNCIL_FLOW_PATH)}
                   />
-                ))}
-              </Group>
-            ) : null}
-            <Group>
-              {doors.settings ? (
-                <DoorRow
-                  key="settings"
-                  picture="house"
-                  title={SHELL_PLACE_NAMES.chapterSettings}
-                  onOpen={() => open(doors.settings!.path)}
-                />
-              ) : null}
-              <DoorRow
-                key="start-council"
-                picture="columns"
-                title={START_WORDS.startCouncil}
-                onOpen={() => open(START_COUNCIL_FLOW_PATH)}
-              />
-            </Group>
+                </Group>
+              </>
+            )}
           </>
         )}
       </View>

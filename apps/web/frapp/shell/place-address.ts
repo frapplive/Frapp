@@ -39,6 +39,7 @@ const {
   photos,
   rush,
   councilRecruitment,
+  councilChapters,
   councilEvents,
 } = WEB_ADDRESS_PARAMS;
 
@@ -81,6 +82,7 @@ const BESIDE_PARAMS: readonly string[] = [
   rush.prospect,
   councilRecruitment.candidate,
   councilRecruitment.chapter,
+  councilChapters.chapter,
   councilEvents.chapter,
 ];
 

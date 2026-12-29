@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { TicketColour } from "@repo/theme/paper";
 import type { Around } from "../look/slot";
+import { plateCut } from "../plate/plate.model";
 import type { RatingProps } from "../rating/rating.model";
 
 /** Somebody the chapter is getting to know, in the color of their stage. */
@@ -34,7 +35,11 @@ export const prospectCardPicks = ({ color, late, small }: ProspectCardProps) =>
     line: late ? "late" : undefined,
   }) as const;
 
-export type OpenedProspectProps = Who & {
+export type OpenedProspectProps = Pick<Who, "initials"> & {
+  /** Their stage's. */
+  color?: TicketColour;
+  /** Where they have no stage: their own, the one of the letters in their face. */
+  tint?: string;
   name: string;
   /** Whose they are, and their class: "Your prospect · Class of 2029". */
   by?: string | null;
@@ -60,11 +65,14 @@ export type OpenedProspectProps = Who & {
 
 export const openedProspectPicks = ({
   color,
+  tint,
   menu,
   narrow,
-}: Pick<OpenedProspectProps, "color" | "menu" | "narrow">) =>
+}: Pick<OpenedProspectProps, "color" | "tint" | "menu" | "narrow">) =>
   ({
-    color,
+    color: tint ? undefined : color,
+    /** What it is cut from in a color no token names. */
+    cut: tint ? plateCut(tint) : null,
     size: narrow ? "small" : undefined,
     corner: menu ? "menu" : undefined,
   }) as const;

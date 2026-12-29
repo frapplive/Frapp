@@ -18,7 +18,9 @@ import {
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   WEB_ADDRESS_PARAMS,
+  hasCouncilCalendar,
   type NewActionKey,
+  type ShellAccess,
   type ShellPlace,
 } from "@repo/validation";
 import { COUNCIL_CHECK_IN_FLOW_PATH } from "../start/paths";
@@ -68,6 +70,18 @@ export const TABS: Record<
 /** A tab's name: a council's own is Council, not Chapter. */
 export const tabLabel = (tab: TabKey, council: boolean) =>
   tab === "chapter" && council ? CHAPTER_TAB_WORDS.council : TABS[tab].label;
+
+/** Whether this member has the tab: a council's Calendar is its own events. */
+export function hasTab(
+  tab: TabKey,
+  { places, access }: { places: readonly ShellPlace[]; access: ShellAccess },
+): boolean {
+  const { place } = TABS[tab];
+  if (tab === "calendar" && access.kind === "council") {
+    return hasCouncilCalendar(access);
+  }
+  return place === null || places.includes(place);
+}
 
 /** The tab the new Frapp opens on, and goes back to: Chat. */
 export const HOME_TAB = "chat" satisfies TabKey;
@@ -180,6 +194,8 @@ export const SHELL_PATHS = {
    * your chapters (`(auth)/chapters`).
    */
   councilChapters: "/council-chapters",
+  /** One of them, pushed over that list: `councilChapterPath`. */
+  councilChapter: "/council-chapter",
   /**
    * A council's Recruitment (#8788), pushed from the council's page, as web's
    * sidebar opens `/recruitment`: that path is a chapter's own here.
@@ -189,12 +205,7 @@ export const SHELL_PATHS = {
   councilCandidate: "/council-candidate",
   /** One chapter's candidates, pushed over it: `councilRecruitmentChapterPath`. */
   councilRecruitmentChapter: "/council-recruitment-chapter",
-  /**
-   * A council's Calendar (#8909), pushed from the council's page, as web's
-   * sidebar opens `/council-events`. The Calendar tab is a chapter's.
-   */
-  councilCalendar: "/council-calendar",
-  /** One event on it, pushed over the list: `councilEventPath`. */
+  /** One event of a council's, pushed over its Calendar: `councilEventPath`. */
   councilEvent: "/council-event",
   /** One chapter at an event, pushed over it: `councilEventChapterPath`. */
   councilEventChapter: "/council-event-chapter",
@@ -432,10 +443,21 @@ export function councilCheckInPath(eventId: string, token: string): string {
   return `${COUNCIL_CHECK_IN_FLOW_PATH}?${COUNCIL_CHECK_IN_PARAM}=${encodeURIComponent(eventId)}&${CHECK_IN_LINK_TOKEN_PARAM}=${encodeURIComponent(token)}`;
 }
 
+/** One of a council's chapters (#9148), as web's `/chapters?chapter=`. */
+export function councilChapterPath(chapterId: string): string {
+  return `${SHELL_PATHS.councilChapter}?${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
+}
+
 /** One event on a council's calendar (#8909), as web's `?council-event=`. */
 export const COUNCIL_EVENT_PARAM = WEB_ADDRESS_PARAMS.councilEvents.event;
 export function councilEventPath(eventId: string): string {
   return `${SHELL_PATHS.councilEvent}?${COUNCIL_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
+}
+/** A council's New event, on a day where it was opened from one. */
+export function newCouncilEventPath(day?: string): string {
+  return day
+    ? `${SHELL_PATHS.councilEventNew}?${EVENT_DAY_PARAM}=${encodeURIComponent(day)}`
+    : SHELL_PATHS.councilEventNew;
 }
 export function councilEventEditPath(eventId: string): string {
   return `${SHELL_PATHS.councilEventNew}?${COUNCIL_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
@@ -822,7 +844,6 @@ export function isTabPath(path: string): boolean {
  * account that lands on one to the app's first page.
  */
 export const CHAPTER_ONLY_PATHS: readonly string[] = [
-  PLACE_PATHS.calendar,
   SHELL_PATHS.tasks,
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
@@ -842,11 +863,11 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
  */
 export const COUNCIL_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.councilChapters,
+  SHELL_PATHS.councilChapter,
   SHELL_PATHS.councilRecruitment,
   SHELL_PATHS.councilCandidate,
   SHELL_PATHS.councilRecruitmentChapter,
   SHELL_PATHS.councilForm,
-  SHELL_PATHS.councilCalendar,
   SHELL_PATHS.councilEvent,
   SHELL_PATHS.councilEventChapter,
   SHELL_PATHS.councilEventNew,

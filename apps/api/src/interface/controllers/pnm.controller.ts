@@ -36,6 +36,7 @@ import {
   DuplicatePairDto,
   MasterListDto,
   MasterListQueryDto,
+  RecruitmentCountsDto,
   MergedPnmsDto,
   MergePnmsDto,
   PnmPhoneDto,
@@ -107,6 +108,20 @@ export class CouncilRecruitmentController {
     @Query() query: MasterListQueryDto,
   ): Promise<MasterListDto> {
     return this.pnms.masterList(councilId, userId, query.term ?? null);
+  }
+
+  @Get('counts')
+  @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_VIEW)
+  @ApiOperation({
+    summary: 'What the season adds up to',
+    description: `How many signed up and each member chapter's counts, for the open season, else the next, else the last; \`season\` is null when there is none. It names nobody, so nothing is logged. ${RECRUITMENT_OFF}`,
+  })
+  @ApiOkResponse({ type: RecruitmentCountsDto })
+  counts(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<RecruitmentCountsDto> {
+    return this.pnms.recruitmentCounts(councilId, userId);
   }
 
   @Get('pnms/:pnmId/phone')

@@ -7,4 +7,6 @@ export type PersonProps = {
   name: string;
   /** What they do: "Vice president". */
   line?: string;
+  /** Why a press on them does nothing, among others it opens: "No email". */
+  note?: string;
 };

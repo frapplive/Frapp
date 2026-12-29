@@ -31,7 +31,7 @@ import {
 } from "@repo/hooks/use-council-school";
 import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "@repo/ui/phone/checkbox";
 import { Dialog } from "@repo/ui/phone/dialog";
@@ -54,7 +54,6 @@ import {
 } from "@repo/ui/phone/skeleton";
 import { tellAs } from "@repo/ui/phone/toast";
 import { ViewWord } from "@repo/ui/phone/view-word";
-import { Stats } from "./recruitment-rows";
 
 /**
  * "The school" on a council's People, on the phone (#8827, boards sc-p1 and
@@ -332,7 +331,20 @@ function Preview({ page }: { page: SchoolPage }) {
   }
   return (
     <View style={styles.form}>
-      {stats.length > 0 ? <Stats stats={stats} /> : null}
+      {stats.length > 0 ? (
+        <View style={styles.stats}>
+          {stats.map((stat) => (
+            <View
+              key={stat.key}
+              accessible
+              accessibilityLabel={`${stat.value} ${stat.label}`}
+            >
+              <Text style={styles.number}>{stat.value.toLocaleString()}</Text>
+              <Text style={styles.rest}>{stat.label}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {view && views.length > 1 ? (
         <ViewWord
           label={SCHOOL_PAGE_WORDS.views}
@@ -345,10 +357,10 @@ function Preview({ page }: { page: SchoolPage }) {
         <EmptyLine
           line={
             view === "candidates"
-              ? RECRUITMENT.noneYet
+              ? SCHOOL_PAGE_WORDS.nobodyYet
               : view === "chapters"
                 ? RECRUITMENT.noChapters
-                : RECRUITMENT.nonePicked
+                : SCHOOL_PAGE_WORDS.noOfficers
           }
         />
       ) : null}
@@ -414,4 +426,14 @@ const styles = StyleSheet.create({
   tick: { paddingHorizontal: space[3.5] },
   column: { paddingLeft: space[10] },
   rest: { ...text("meta"), color: color.textMuted },
+  stats: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: size.screenInset,
+  },
+  number: {
+    ...text("title"),
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
 });

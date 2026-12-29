@@ -19,13 +19,23 @@ const h = vi.hoisted(() => ({
   retryPairs: vi.fn(),
   terms: [] as (string | null)[],
   push: vi.fn(),
+  openURL: vi.fn(async () => true),
+  errorToast: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingFlatList } =
     await import("@/test/react-native-stub");
-  return { ...reactNativeStub, FlatList: RenderingFlatList };
+  return {
+    ...reactNativeStub,
+    FlatList: RenderingFlatList,
+    Linking: { openURL: h.openURL },
+  };
 });
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/phone/toast")>()),
+  errorToast: h.errorToast,
+}));
 vi.mock("@/frapp/shell/use-shell-nav", () => ({
   useShellNav: () => h.push,
 }));
@@ -87,13 +97,16 @@ vi.mock("@repo/hooks/use-council-recruitment", async (importOriginal) => ({
   }),
 }));
 
+import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { COUNCIL_RECRUITMENT_WORDS as WORDS } from "@repo/hooks/council-recruitment";
 import {
   CouncilCandidateScreen,
   CouncilRecruitmentChapterScreen,
 } from "@/frapp/council/recruitment-record-screens";
 import { CouncilRecruitmentScreen } from "@/frapp/council/recruitment-screen";
+import { plateOf } from "@repo/theme/paper";
 import { FrappUi } from "@/frapp/ui/provider";
+import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
 import { viewWord } from "@/test/view-word";
 
@@ -125,7 +138,8 @@ const person = (id: string, first: string, over = {}) => ({
 const chapter = (id: string, name: string, joined = 0) => ({
   chapter_id: id,
   name,
-  mark_text: null,
+  mark_text: null as string | null,
+  color: "#1e3a8a",
   invited: false,
   interested: 2,
   bids: joined,
@@ -178,12 +192,86 @@ afterEach(() => {
 });
 
 describe("a council's Recruitment on the phone", () => {
-  it("lists everyone with the form that brought them in", async () => {
+  it("puts the season and its numbers on a card, over both views", async () => {
     const said = await draw(<CouncilRecruitmentScreen />);
-    expect(said).toContain("Owen Example");
-    expect(said).toContain("Council's form");
-    expect(said).toContain("Delta Rho's form");
-    expect(said).toContain("Spring 2027 · Ends");
+    expect(said).toContain("Spring 2027");
+    expect(said).toMatch(/Ends /);
+    expect(said).toContain("signed up");
+    await viewWord(() => tree!).pick("Chapters");
+    expect(screenText(tree!)).toContain("signed up");
+  });
+
+  it("lists everyone under the day they signed up", async () => {
+    h.list = {
+      ...LIST,
+      candidates: [
+        person("ada", "Ada", { registered_at: from(0) }),
+        person("owen", "Owen"),
+        person("sam", "Sam"),
+        person("old", "Olden", { registered_at: from(-40) }),
+      ],
+    };
+    const said = await draw(<CouncilRecruitmentScreen />);
+    const order = [
+      WORDS.today,
+      "Ada Example",
+      WORDS.yesterday,
+      "Owen Example",
+      "Sam Example",
+      WORDS.earlier,
+      "Olden Example",
+    ].map((words) => said.indexOf(words));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(-1);
+    expect(said).not.toContain(WORDS.thisWeek);
+  });
+
+  it("says a row's class and chapters, and draws three marks", async () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      chapter(`c${i}`, `Chapter ${i}`),
+    );
+    h.list = {
+      ...LIST,
+      chapters: many,
+      candidates: [
+        person("owen", "Owen", { chapter_ids: ["c0", "c1", "c2", "c3", "c4"] }),
+        person("sam", "Sam", {
+          chapter_ids: ["c0", "c1"],
+          joined_chapter_ids: ["c1"],
+        }),
+      ],
+    };
+    const said = await draw(<CouncilRecruitmentScreen />);
+    expect(said).toContain("+2");
+    expect(
+      labelled(
+        /^Owen Example, Class of 2030, Chapter 0, Chapter 1, Chapter 2, Chapter 3, Chapter 4$/,
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      labelled(/^Sam Example, Class of 2030, Joined: Chapter 1$/),
+    ).not.toHaveLength(0);
+  });
+
+  it("says when someone picked a chapter that has left", async () => {
+    h.list = {
+      ...LIST,
+      candidates: [person("owen", "Owen", { chapter_ids: ["gone"] })],
+    };
+    await draw(<CouncilRecruitmentScreen />);
+    expect(labelled(/^Owen Example, .*Former chapter$/)).not.toHaveLength(0);
+  });
+
+  it("draws a council of one chapter, and says when nobody signed up", async () => {
+    h.list = {
+      ...LIST,
+      chapters: [chapter("dr", "Delta Rho")],
+      candidates: [],
+    };
+    const said = await draw(<CouncilRecruitmentScreen />);
+    expect(said).not.toContain(WORDS.today);
+    await viewWord(() => tree!).pick("Chapters");
+    expect(screenText(tree!)).toContain("Delta Rho");
   });
 
   it("opens a candidate on their own screen", async () => {
@@ -224,8 +312,8 @@ describe("a council's Recruitment on the phone", () => {
     const said = screenText(tree!);
     expect(said).toContain("Omega Chi");
     expect(said).toContain(WORDS.invited);
-    expect(said).toContain("2 interested");
-    expect(said).not.toContain("bid");
+    // The season's card counts everyone's bids; the chapter's row has none.
+    expect(said).toMatch(/2 interested(?! ·)/);
   });
 
   it("offers New season to whoever runs recruitment when there is none", async () => {
@@ -270,7 +358,10 @@ describe("one candidate on the phone", () => {
     expect(said).toContain("Council's form");
     expect(said).toContain("Quad table");
     expect(said).toContain("Lambda Mu");
-    expect(said).toContain(WORDS.notYet);
+    expect(said).toContain("Class of 2030");
+    expect(said).toContain("Signed up yesterday");
+    // Nothing about joining until they have.
+    expect(said).not.toContain(WORDS.joined);
     expect(labelled(/phone number/).length).toBeGreaterThan(0);
   });
 
@@ -282,7 +373,62 @@ describe("one candidate on the phone", () => {
   });
 });
 
+describe("one candidate's chapters and email on the phone", () => {
+  it("says where they joined", async () => {
+    const said = await draw(<CouncilCandidateScreen candidateId="sam" />);
+    expect(said).toContain("Signed up yesterday · Joined");
+    expect(said).toContain(WORDS.picks);
+    expect(said.split("Delta Rho").length).toBeGreaterThan(3);
+  });
+
+  it("says so of someone with no picks and no form", async () => {
+    h.list = {
+      ...LIST,
+      candidates: [person("owen", "Owen", { chapter_ids: [], forms: [] })],
+    };
+    const said = await draw(<CouncilCandidateScreen candidateId="owen" />);
+    expect(said).toContain(WORDS.nonePicked);
+    expect(said).toContain(WORDS.noForm);
+  });
+
+  it("opens an email to them, and says when it couldn't", async () => {
+    await draw(<CouncilCandidateScreen candidateId="owen" />);
+    await act(async () => labelled(/^Email$/)[0]!.props.onPress());
+    expect(h.openURL).toHaveBeenCalledWith("mailto:owen@example.edu");
+    expect(h.errorToast).not.toHaveBeenCalled();
+    h.openURL.mockRejectedValueOnce(new Error("no mail app"));
+    await act(async () => labelled(/^Email$/)[0]!.props.onPress());
+    expect(h.errorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: MEMBER_CONTACT_COPY.emailFailed }),
+    );
+  });
+});
+
 describe("one chapter on the phone", () => {
+  it("has its counts on its own card, and no bids while only invited", async () => {
+    const said = await draw(<CouncilRecruitmentChapterScreen chapterId="dr" />);
+    expect(said).toContain("Delta Rho");
+    expect(said).toContain(WORDS.interested);
+    expect(said).toContain(WORDS.bidsOut);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          flatStyle(node.props.style).backgroundColor ===
+          plateOf(LIST.chapters[0]!.color).stub,
+      ).length,
+    ).toBeGreaterThan(0);
+    act(() => tree?.unmount());
+    h.list = {
+      ...LIST,
+      chapters: [{ ...chapter("dr", "Delta Rho"), invited: true }],
+    };
+    const invited = await draw(
+      <CouncilRecruitmentChapterScreen chapterId="dr" />,
+    );
+    expect(invited).toContain(WORDS.interested);
+    expect(invited).not.toContain(WORDS.bidsOut);
+  });
+
   it("draws a chapter everyone picked a part at a time", async () => {
     h.list = {
       ...LIST,

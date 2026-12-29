@@ -1,7 +1,7 @@
 "use client";
 
 import type { useCouncilAnswer } from "@repo/hooks";
-import { ChapterMark } from "@repo/ui/web/chapter-mark";
+import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
@@ -27,10 +27,10 @@ export function CouncilAnswerDialog({
       onOpenChange={(next) => (next ? undefined : close())}
       track={invite ? "Council invite" : "Council request"}
       lead={
-        invite ? (
-          <Face name={null} shape="thing" size="large" symbol="council" />
+        asking?.mark ? (
+          <ChapterMark {...markOf(asking.mark)} size="wide" />
         ) : (
-          <ChapterMark name={asking?.name} size="wide" tone="neutral" />
+          <Face name={null} shape="thing" size="large" symbol="council" />
         )
       }
       title={asking?.title ?? ""}

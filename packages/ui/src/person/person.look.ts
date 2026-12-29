@@ -18,6 +18,9 @@ export const personLook = look({
     line: {
       base: { text: "meta", textAlign: "center", color: "textMuted" },
     },
+    note: {
+      base: { text: "meta", textAlign: "center", color: "textFaint" },
+    },
   },
 });
 export type PersonLook = typeof personLook;

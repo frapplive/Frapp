@@ -16,13 +16,21 @@ vi.mock("../../start/use-start-session", () => ({
 const { CodeScreen } = await import("./code-screen");
 const { CheckInPage } = await import("./check-in-page");
 
-const COUNCIL = { id: "c", name: "Interfraternity Council", mark_text: "IFC" };
-const CHI = { id: "chi", name: "Chi Phi", mark_text: null };
+const COUNCIL = {
+  id: "c",
+  name: "Interfraternity Council",
+  mark_text: "IFC",
+  color: "#6C2D7E",
+};
+const CHI = { id: "chi", name: "Chi Phi", mark_text: null, color: "#C2473D" };
 const START = {
   pass: "pass-1",
   event: { id: "e1", name: "Hazing prevention" },
   council: COUNCIL,
-  chapters: [CHI, { id: "beta", name: "Beta Theta Pi", mark_text: null }],
+  chapters: [
+    CHI,
+    { id: "beta", name: "Beta Theta Pi", mark_text: null, color: "#C2473D" },
+  ],
   roles: [],
 };
 const DONE = {
@@ -44,7 +52,13 @@ const SCREEN = {
   people: 11,
   chapters: [
     { ...CHI, lit: false },
-    { id: "beta", name: "Beta Theta Pi", mark_text: null, lit: true },
+    {
+      id: "beta",
+      name: "Beta Theta Pi",
+      mark_text: null,
+      color: "#3E7BD6",
+      lit: true,
+    },
   ],
 };
 
@@ -122,8 +136,9 @@ describe("a scan in a browser", () => {
       },
     });
     scan();
+    expect(await screen.findByText(WORDS.youreHere)).toBeVisible();
     expect(
-      await screen.findByRole("heading", { name: WORDS.youreHere }),
+      screen.getByRole("heading", { name: START.event.name }),
     ).toBeVisible();
     expect(screen.getByText("3 of 8")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -137,9 +152,8 @@ describe("a scan in a browser", () => {
     await user.click(screen.getByText(WORDS.pickChapter));
     await user.click(await screen.findByRole("option", { name: /Chi Phi/ }));
     await user.click(screen.getByRole("button", { name: WORDS.submit }));
-    expect(
-      await screen.findByRole("heading", { name: WORDS.youreHere }),
-    ).toBeVisible();
+    expect(await screen.findByText(WORDS.youreHere)).toBeVisible();
+    expect(screen.getByText(/^Sam Ortiz · /)).toBeInTheDocument();
     expect(
       api.POST.mock.calls.find(([path]) => path.endsWith("/typed"))![1].body,
     ).toMatchObject({ pass: "pass-1", name: "Sam Ortiz", chapter_id: "chi" });
@@ -183,8 +197,9 @@ describe("a scan in a browser", () => {
     ).toBeVisible();
     answers({ start: { data: START } });
     await userEvent.click(screen.getByRole("button", { name: WORDS.tryAgain }));
+    expect(await screen.findByLabelText(WORDS.name)).toBeVisible();
     expect(
-      await screen.findByRole("heading", { name: WORDS.title }),
+      screen.getByRole("heading", { name: START.event.name }),
     ).toBeVisible();
   });
 

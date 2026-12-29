@@ -48,4 +48,17 @@
     text-align: center;
     color: var(--fr-color-text-muted);
   }
+  .ui-person-note {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-person-note {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    text-align: center;
+    color: var(--fr-color-text-faint);
+  }
 }

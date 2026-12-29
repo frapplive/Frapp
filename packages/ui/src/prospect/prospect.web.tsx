@@ -63,13 +63,20 @@ export function OpenedProspect({
   stands,
   ...props
 }: OpenedProspectProps) {
-  const { color, size, corner } = openedProspectPicks(props);
+  const { color, cut, size, corner } = openedProspectPicks(props);
   return (
     <div className={uiClass("sheet")}>
-      <div aria-hidden="true" className={uiClass("side", { color, size })}>
+      <div
+        aria-hidden="true"
+        className={uiClass("side", { color, size })}
+        style={cut ? { backgroundColor: cut.stub } : undefined}
+      >
         <span className={uiClass("sideWords", { size })}>{initials}</span>
       </div>
-      <div className={uiClass("main", { color })}>
+      <div
+        className={uiClass("main", { color })}
+        style={cut ? { backgroundImage: cut.light } : undefined}
+      >
         <div className={uiClass("head", { corner })}>
           <h2 className={uiClass("title")}>{name}</h2>
           {by ? <p className={uiClass("by")}>{by}</p> : null}

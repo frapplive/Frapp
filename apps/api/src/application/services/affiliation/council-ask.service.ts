@@ -18,6 +18,10 @@ import {
   USER_REPOSITORY,
   type IUserRepository,
 } from '#domain/repositories/user.repository.interface';
+import {
+  chapterCardColor,
+  chapterCardMarkText,
+} from '#domain/utils/chapter-card-mark';
 import { displayNamesById } from '../display-names';
 import { mapWithConcurrency } from '../email-send-pool';
 import { RbacService } from '../rbac.service';
@@ -45,6 +49,10 @@ export interface CouncilInvite {
 export interface CouncilRequest {
   link_id: string;
   chapter_name: string;
+  /** What its mark shows; null for its initials. */
+  mark_text: string | null;
+  /** What its mark is cut from. */
+  color: string;
   asked_by: CouncilAsker | null;
   created_at: string;
 }
@@ -135,7 +143,15 @@ export class CouncilAskService {
           recruits: seesSignUps(council, chapter),
         });
       } else {
-        requests.push({ ...ask, chapter_name: chapter.name });
+        requests.push({
+          ...ask,
+          chapter_name: chapter.name,
+          mark_text: chapterCardMarkText({
+            name: chapter.name,
+            branding: chapter.branding ?? undefined,
+          }),
+          color: chapterCardColor(chapter),
+        });
       }
     }
     return { invites, requests };

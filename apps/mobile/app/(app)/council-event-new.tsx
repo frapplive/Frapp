@@ -6,7 +6,8 @@ import { CouncilEventFormScreen } from "@/frapp/council/event-form-screen";
 import {
   COUNCIL_EVENT_PARAM,
   councilEventPath,
-  SHELL_PATHS,
+  EVENT_DAY_PARAM,
+  PLACE_PATHS,
 } from "@/frapp/shell/places";
 import { asRoute } from "@/lib/href";
 import { firstParam } from "@/lib/route-params";
@@ -19,10 +20,11 @@ export default function NewFrappCouncilEventForm() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     [COUNCIL_EVENT_PARAM]?: string | string[];
+    [EVENT_DAY_PARAM]?: string | string[];
   }>();
   const id = firstParam(params[COUNCIL_EVENT_PARAM]) || null;
   const event = useCouncilEvent(id).data;
-  const under = id ? councilEventPath(id) : SHELL_PATHS.councilCalendar;
+  const under = id ? councilEventPath(id) : PLACE_PATHS.calendar;
   const back = () => {
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(under));
@@ -39,6 +41,7 @@ export default function NewFrappCouncilEventForm() {
       <CouncilEventFormScreen
         key={id ?? "new"}
         editing={event ?? null}
+        day={firstParam(params[EVENT_DAY_PARAM]) ?? undefined}
         onClose={back}
         onSaved={(saved) =>
           id ? back() : router.replace(asRoute(councilEventPath(saved.id)))

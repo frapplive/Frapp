@@ -20,7 +20,14 @@ import { BAR_TALL } from "@repo/ui/phone/bar-foot";
 import type { DrawnBar } from "@repo/ui/phone/bar-host";
 import { Face } from "@repo/ui/phone/face";
 import { useUi } from "@repo/ui/phone/around";
-import { isTabPath, TAB_KEYS, tabLabel, TABS, type TabKey } from "./places";
+import {
+  hasTab,
+  isTabPath,
+  TAB_KEYS,
+  tabLabel,
+  TABS,
+  type TabKey,
+} from "./places";
 import { ShellPanel } from "./shell-panel";
 import { useHomeReads } from "./use-home-reads";
 import { useBarNav } from "./use-shell-nav";
@@ -37,9 +44,9 @@ import { useBarNav } from "./use-shell-nav";
  * opens the bar into its panel (`ShellPanel`). What someone typed there and
  * left waits on the line, as a message half written does.
  *
- * A place is drawn only for someone who has it (`shellPlaces`): a chapter
- * with events off, or a council's space, has no Calendar, and a council's
- * first place is named Council. Profile shows the member's own face.
+ * A place is drawn only for someone who has it (`hasTab`): a chapter with
+ * events off has no Calendar, and a council's first place is named Council.
+ * Profile shows the member's own face.
  *
  * Counts (#8300, #9142): Chapter wears what needs the member, their own late
  * tasks among it, Chat the pings in channels and the conversations with
@@ -97,10 +104,9 @@ export function ShellBar({
     profile: { value: unread, spoken: TAB_COUNT_WORDS.unread(unread) },
   };
 
-  const tabs: BarPlace<TabKey>[] = TAB_KEYS.filter((key) => {
-    const place = TABS[key].place;
-    return place === null || places.includes(place);
-  }).map((key) => ({
+  const tabs: BarPlace<TabKey>[] = TAB_KEYS.filter((key) =>
+    hasTab(key, { places, access }),
+  ).map((key) => ({
     key,
     label: tabLabel(key, access.kind === "council"),
     symbol: TABS[key].symbol,

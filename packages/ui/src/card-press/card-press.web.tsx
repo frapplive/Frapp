@@ -40,6 +40,8 @@ export function CardPress({
   const worn = {
     ...(track ? pressAttributes(track) : undefined),
     "aria-label": label,
+    // A row that is the page itself says "page" over this.
+    "aria-current": rest["aria-current"] ?? (ring === "current" || undefined),
     className: uiClass("frame", picks, fills ? FILLS_CLASS : PLACE_CLASS),
   };
   return href === undefined ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { councilEventWebHref, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useSearchParams } from "next/navigation";
 import {
   createContext,
@@ -153,23 +153,38 @@ function itemOfLink(link: Element): PanelItem | null {
 }
 
 /**
- * Opens what a pressed link in Calendar's list names:
- * in place, marked as opened over what is showing, so closing it goes Back
- * and the browser's Back doesn't open it again (#8673). For the list's
- * `onClickCapture`: a link the member opens in a new tab, or one that leads
- * out of Calendar, is left to itself.
+ * The link a plain press landed on, where it leads somewhere on this page.
+ * One opened in a new tab, or that leads off the page, is left to itself.
  */
-export function openFromList(event: ReactMouseEvent<HTMLElement>): void {
-  if (event.button !== 0) return;
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+export function pressedLink(
+  event: ReactMouseEvent<HTMLElement>,
+): HTMLAnchorElement | null {
+  if (event.button !== 0) return null;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return null;
+  }
   const link =
     event.target instanceof Element
       ? event.target.closest<HTMLAnchorElement>("a[href]")
       : null;
+  if (!link) return null;
+  const to = new URL(link.href, window.location.href);
+  return to.origin === window.location.origin &&
+    to.pathname === window.location.pathname
+    ? link
+    : null;
+}
+
+/**
+ * Opens what a pressed link in Calendar's list names:
+ * in place, marked as opened over what is showing, so closing it goes Back
+ * and the browser's Back doesn't open it again (#8673). For the list's
+ * `onClickCapture`.
+ */
+export function openFromList(event: ReactMouseEvent<HTMLElement>): void {
+  const link = pressedLink(event);
   if (!link || window.location.pathname !== PLACE_PATHS.calendar) return;
   const to = new URL(link.href, window.location.href);
-  if (to.origin !== window.location.origin) return;
-  if (to.pathname !== PLACE_PATHS.calendar) return;
   if (!itemOfLink(link)) return;
   // The link's own handler leaves a prevented press alone.
   event.preventDefault();
@@ -354,15 +369,21 @@ export function usePostingPanelHref(): (postingId: string) => string {
   );
 }
 
-/** Where a row in the list opens its event: beside the list, as a task. */
+/**
+ * Where a row in the list opens its event: beside the list, as a task, or, on
+ * a council's own Calendar, in the list's place.
+ */
 export function useEventPanelHref(): (event: {
   id: string;
   council?: unknown;
+  own?: unknown;
 }) => string {
   const params = useSearchParams();
   return useCallback(
-    ({ id, council }) =>
-      panelAddress(params, { kind: council ? "council" : "event", id }),
+    ({ id, council, own }) =>
+      own
+        ? councilEventWebHref(id)
+        : panelAddress(params, { kind: council ? "council" : "event", id }),
     [params],
   );
 }
