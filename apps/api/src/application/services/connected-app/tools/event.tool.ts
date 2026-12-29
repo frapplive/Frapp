@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { EVENT_LINK_PATH, eventWebHref } from '@repo/validation';
+import {
+  EVENT_DESCRIPTION_MAX_LENGTH,
+  EVENT_LINK_PATH,
+  eventWebHref,
+} from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { Event } from '#domain/entities/event.entity';
@@ -8,6 +12,7 @@ import {
   wordsArg,
 } from '../../ask/agent/tools-chapter/chapter-tool-kit';
 import {
+  ambiguityNote,
   eachEventFirst,
   eventWhenWords,
   findEvent,
@@ -24,7 +29,7 @@ const CHOICES = 6;
 
 const input = z.object({
   event: wordsArg(
-    "The event's name or part of it, such as chapter or formal. Or event:<id> from an earlier answer. Empty to find it by day alone.",
+    "The event's name or part of it, such as chapter or formal. Say next or last to choose the side of today, as in last chapter. Or event:<id> from an earlier answer. Empty to find it by day alone.",
     120,
   ),
   on: dayArg(
@@ -88,10 +93,10 @@ export class EventAppTool implements AppTool<z.infer<typeof input>> {
             ? 'The person asking has to be there.'
             : 'The person asking is not invited.',
         event.is_tentative ? 'It might not happen.' : null,
-        event.description ? `About: ${oneLine(event.description)}` : null,
-        found.others.length > 0
-          ? `${found.others.length} more ${found.others.length === 1 ? 'event has' : 'events have'} that name; this is the nearest. Ask again with a day for another.`
+        event.description
+          ? `About: ${oneLine(event.description, EVENT_DESCRIPTION_MAX_LENGTH)}`
           : null,
+        ambiguityNote(found, context.timeZone),
       ]
         .filter(Boolean)
         .join(' '),

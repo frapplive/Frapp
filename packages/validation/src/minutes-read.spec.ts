@@ -211,17 +211,27 @@ describe("an action item's own Create task (#6051)", () => {
 
   it("says who the task went to once it is one, else who the minutes named", () => {
     expect(
-      minutesActionOwner({ ownerId: null, task: null, group: null, nameOf }),
+      minutesActionOwner({
+        item: { owner_user_id: null },
+        task: null,
+        group: null,
+        nameOf,
+      }),
     ).toBe("Unassigned");
     expect(
-      minutesActionOwner({ ownerId: "u1", task: null, group: null, nameOf }),
+      minutesActionOwner({
+        item: { owner_user_id: "u1" },
+        task: null,
+        group: null,
+        nameOf,
+      }),
     ).toBe("Jake");
     const who = (patch: object) => ({
       who: { audience: null, audience_name: null, assignee_ids: [], ...patch },
     });
     expect(
       minutesActionOwner({
-        ownerId: null,
+        item: { owner_user_id: null },
         task: who({ assignee_ids: ["u2"] }),
         group: null,
         nameOf,
@@ -229,7 +239,7 @@ describe("an action item's own Create task (#6051)", () => {
     ).toBe("Sam");
     expect(
       minutesActionOwner({
-        ownerId: "u1",
+        item: { owner_user_id: "u1" },
         task: who({ audience: "people", assignee_ids: ["u2", "u3"] }),
         group: { total: 2 },
         nameOf,
@@ -237,7 +247,7 @@ describe("an action item's own Create task (#6051)", () => {
     ).toBe("Sam and Alex");
     expect(
       minutesActionOwner({
-        ownerId: null,
+        item: { owner_user_id: null },
         task: who({ audience: "role", audience_name: "Cabinet" }),
         group: { total: 6 },
         nameOf,
@@ -245,12 +255,24 @@ describe("an action item's own Create task (#6051)", () => {
     ).toBe("Everyone in Cabinet");
     expect(
       minutesActionOwner({
-        ownerId: null,
+        item: { owner_user_id: null },
         task: who({ audience: "everyone" }),
         group: { total: 40 },
         nameOf,
       }),
     ).toBe("Everyone");
+  });
+
+  it("names whom the minutes named while it is no task", () => {
+    const owner = (item: { assignee_ids?: string[]; audience?: "invited" }) =>
+      minutesActionOwner({
+        item: { owner_user_id: null, ...item },
+        task: null,
+        group: null,
+        nameOf,
+      });
+    expect(owner({ assignee_ids: ["u1", "u2"] })).toBe("Jake and Sam");
+    expect(owner({ audience: "invited" })).toBe("Everyone");
   });
 });
 
