@@ -35,9 +35,9 @@ const WORDS_GONE = 2;
  * Connecting an AI app (#8039), a yes or a no: what is asked, which chapter it
  * is for, and the way back to the app. On a yes the lights over the chapter's
  * door come up one by one while it is being connected. The house moves during
- * that wait and never adds to it. Then the page says that it worked, for as
- * long as it is up: the app needs this browser back to finish, and what it does
- * with the tab after that is its own.
+ * that wait and never adds to it. Then the page says that it worked. The app
+ * needs this browser back to finish, so only a page still up a while later says
+ * that the tab can be closed.
  *
  * `here` is this page's own address, which another account comes back to.
  */
@@ -56,9 +56,9 @@ export function useConnect(requestId: string | null, here: string) {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [away, setAway] = useState<Away>("no");
   const [connecting, setConnecting] = useState(false);
-  const [done, setDone] = useState(false);
+  const [told, setTold] = useState<"yes" | "no" | null>(null);
   const [failure, setFailure] = useState<
-    (ActionFailure & { again: () => void }) | null
+    (ActionFailure & { track: string; again: () => void }) | null
   >(null);
   const answering = useRef(false);
   const lights = useLights(connecting);
@@ -73,28 +73,35 @@ export function useConnect(requestId: string | null, here: string) {
           kind !== "council" && (!mayPick || mayPick.includes(chapter_id)),
       )
     : null;
-  const row =
-    rows?.find(({ chapter_id }) => chapter_id === pickedId) ??
-    rows?.find(({ chapter_id }) => chapter_id === activeId) ??
-    rows?.[0] ??
-    null;
-  const termsDue = request.data?.terms_due ?? false;
   const over =
     requestId === null ||
     connectRequestIsOver(request.error) ||
     connectRequestIsOver(answer.error) ||
     connectRequestIsOver(release.error);
-  // It worked: just now, before this page opened, or before a Back to it.
-  const wasDone = over ? connectedHere.read(requestId) : null;
-  const finished = done || status === "answered" || wasDone !== null;
-  const asking = request.data?.app ?? wasDone;
+  const kept = connectedHere.read(requestId);
+  const row =
+    rows?.find(({ chapter_id }) => chapter_id === kept?.chapterId) ??
+    rows?.find(({ chapter_id }) => chapter_id === pickedId) ??
+    rows?.find(({ chapter_id }) => chapter_id === activeId) ??
+    rows?.[0] ??
+    null;
+  const termsDue = request.data?.terms_due ?? false;
+  // Back to this page, or a reload of it, once it was connected.
+  const cameBack = over && kept !== null;
+  const finished = told === "yes" || status === "answered" || cameBack;
+  const asking = request.data?.app ?? kept?.app ?? null;
   const app = asking ? AI_APPS[asking] : null;
+  const tabStays = useTabStays(finished || told === "no") || cameBack;
 
   // It was connected before this page opened: straight back to the app.
   const goesTo = request.data?.redirect_url ?? null;
   useEffect(() => {
-    if (goesTo) window.location.replace(goesTo);
-  }, [goesTo]);
+    if (!goesTo) return;
+    if (asking && !connectedHere.read(requestId)) {
+      connectedHere.write(requestId, { app: asking, chapterId: null });
+    }
+    window.location.replace(goesTo);
+  }, [goesTo, asking, requestId]);
 
   async function say(reply: Parameters<typeof answer.mutateAsync>[0]) {
     if (answering.current) return;
@@ -105,11 +112,14 @@ export function useConnect(requestId: string | null, here: string) {
     try {
       const url = await answer.mutateAsync(reply);
       if (reply !== "no") {
-        if (asking) connectedHere.write(requestId, asking);
-        setDone(true);
+        if (asking) {
+          const { chapterId } = reply;
+          connectedHere.write(requestId, { app: asking, chapterId });
+        }
         setAway("no");
         setConnecting(false);
       }
+      setTold(reply === "no" ? "no" : "yes");
       window.location.assign(url);
     } catch (error) {
       answering.current = false;
@@ -126,6 +136,7 @@ export function useConnect(requestId: string | null, here: string) {
             errorCopy(error),
           ),
         ),
+        track: "connect-app: answer failed",
         again: () => void say(reply),
       });
     }
@@ -137,6 +148,7 @@ export function useConnect(requestId: string | null, here: string) {
     answering.current = true;
     setFailure(null);
     setSwitching(true);
+    setAway("leaving");
     try {
       await release.mutateAsync();
       // This browser only: their phone stays signed in.
@@ -146,12 +158,14 @@ export function useConnect(requestId: string | null, here: string) {
     } catch (error) {
       answering.current = false;
       setSwitching(false);
+      setAway("no");
       if (connectRequestIsOver(error)) return;
       setFailure({
         ...actionFailure(
           error,
           toastLine(START_WORDS.switchFailed, errorCopy(error)),
         ),
+        track: "connect-app: switch failed",
         again: () => void switchAccount(),
       });
     }
@@ -176,17 +190,19 @@ export function useConnect(requestId: string | null, here: string) {
 
   const step = finished
     ? "done"
-    : unread
-      ? "unread"
-      : over
-        ? "over"
-        : !status || !rows
-          ? "opening"
-          : status === "unknown_app" || !app
-            ? "unknown"
-            : status === "not_allowed" || !row
-              ? "refused"
-              : "ask";
+    : told === "no" && tabStays
+      ? "declined"
+      : unread
+        ? "unread"
+        : over
+          ? "over"
+          : !status || !rows
+            ? "opening"
+            : status === "unknown_app" || !app
+              ? "unknown"
+              : status === "not_allowed" || !row
+                ? "refused"
+                : "ask";
 
   const own = row ? yourHouse(row) : FRAPP_HOUSE;
   const views: Record<typeof step, HouseView | null> = {
@@ -194,6 +210,7 @@ export function useConnect(requestId: string | null, here: string) {
     ask: connecting ? { ...own, place: "porch", digits: lights } : own,
     // Its flag goes up with the chapter's name, not after Frapp's.
     done: rows ? { ...own, place: "porch", digits: LIGHTS } : null,
+    declined: own,
     refused: { ...own, lit: false },
     unread: { ...FRAPP_HOUSE, lit: false },
     over: { ...FRAPP_HOUSE, lit: false },
@@ -201,11 +218,14 @@ export function useConnect(requestId: string | null, here: string) {
   };
 
   return {
-    signedOut: session.state === "signed-out",
+    // Switching goes to sign-in by itself.
+    signedOut: session.state === "signed-out" && !switching,
     step,
     house: views[step],
-    away,
+    away: step === "declined" ? "no" : away,
     connecting,
+    /** The browser had its chance to leave for the app, and didn't. */
+    tabStays,
     termsDue,
     email: session.email,
     /** The words are off the page, and what they stood on is the house's. */
@@ -222,7 +242,6 @@ export function useConnect(requestId: string | null, here: string) {
       if (row) void say({ chapterId: row.chapter_id, agrees: termsDue });
     },
     decline: () => void say("no"),
-    switching,
     switchAccount: () => void switchAccount(),
     failure,
     unread: unread && { title: ERROR_CARD_WORDS.title, ...unread },
@@ -246,6 +265,17 @@ function useLights(on: boolean): number {
     };
   }, [on]);
   return lights;
+}
+
+/** Whether the page is still up a while after the browser was sent to the app. */
+function useTabStays(sent: boolean): boolean {
+  const [stays, setStays] = useState(false);
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => setStays(true), timing.tabStays);
+    return () => clearTimeout(timer);
+  }, [sent]);
+  return stays;
 }
 
 /** The browser's Back can bring the page up as it was left, its question gone. */

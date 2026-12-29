@@ -47,7 +47,7 @@ function Connecting() {
   const connect = useConnect(params.get(REQUEST_PARAM), here);
   const { step, app, signedOut, failure } = connect;
   useFailureToast(failure, {
-    track: "connect-app: answer failed",
+    track: failure?.track ?? "connect-app: answer failed",
     retry: () => failure?.again(),
   });
 
@@ -65,6 +65,7 @@ function Connecting() {
     refused: START_WORDS.connectRefused(app?.name ?? ""),
     ask: START_WORDS.connectTitle(app?.name ?? ""),
     done: START_WORDS.connected(app?.name ?? ""),
+    declined: START_WORDS.closeTabTitle,
   }[step];
   return (
     <AwayProvider value={connect.away}>
@@ -136,9 +137,29 @@ function Words({ title, connect }: { title: string; connect: Connect }) {
         </>
       );
     case "done":
-      return <Says title={title} line={START_WORDS.closeTab} stays />;
-    case "refused":
       return (
+        <Says
+          title={title}
+          line={connect.tabStays ? START_WORDS.closeTab : null}
+          stays
+        />
+      );
+    case "declined":
+      return <Says title={title} stays />;
+    case "refused":
+      // No account can connect an app Frapp doesn't offer yet.
+      return app?.offered === false ? (
+        <>
+          <Says title={title} />
+          <Button
+            label={START_WORDS.backTo(app.name)}
+            track="connect-app: back to the app"
+            variant="main"
+            wide
+            onClick={decline}
+          />
+        </>
+      ) : (
         <>
           <Says
             title={title}
@@ -149,7 +170,6 @@ function Words({ title, connect }: { title: string; connect: Connect }) {
             label={START_WORDS.switchAccount}
             variant="main"
             wide
-            pending={connect.switching}
             onClick={connect.switchAccount}
           />
           <Later
@@ -193,11 +213,7 @@ function Words({ title, connect }: { title: string; connect: Connect }) {
 }
 
 /** Whose account it is, and the way to another. */
-function Account({
-  connect: { email, switching, switchAccount },
-}: {
-  connect: Connect;
-}) {
+function Account({ connect: { email, switchAccount } }: { connect: Connect }) {
   if (!email) return null;
   return (
     <p className="fr:m-0 fr:flex fr:flex-wrap fr:gap-x-2 fr:px-1 fr:text-meta fr:text-text-muted">
@@ -207,7 +223,6 @@ function Account({
         underlined
         size="meta"
         label={START_WORDS.switchAccount}
-        pending={switching}
         onClick={switchAccount}
       />
     </p>

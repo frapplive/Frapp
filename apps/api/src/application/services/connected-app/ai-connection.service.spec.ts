@@ -314,7 +314,18 @@ describe('AiConnectionService', () => {
       `${CLAUDE}?error=access_denied`,
     );
     expect(signIns.answer).toHaveBeenCalledWith('r', 'member-token', false);
+    // Tied to this account again, in case it was let go of and they stayed.
+    expect(signIns.open.mock.invocationCallOrder[0]).toBeLessThan(
+      signIns.answer.mock.invocationCallOrder[0],
+    );
     expect(connections.connect).not.toHaveBeenCalled();
+  });
+
+  it('declines nothing that was answered already', async () => {
+    const { service, signIns } = setUp();
+    signIns.open.mockResolvedValue({ redirectUrl: `${CLAUDE}?code=c` });
+    await expect(service.decline('r', asker)).rejects.toThrow('expired');
+    expect(signIns.answer).not.toHaveBeenCalled();
   });
 
   it('lets go of a request for another account, and says so when it is over', async () => {
@@ -324,14 +335,18 @@ describe('AiConnectionService', () => {
     // Opening it would tie it to this account again.
     expect(signIns.open).not.toHaveBeenCalled();
     expect(analytics.track).toHaveBeenCalledWith(
-      'ai-app-connect-account-switched',
+      'ai-app-connect-released',
       'user-1',
-      expect.objectContaining({ app: 'api' }),
+      expect.objectContaining({ properties: { outcome: 'released' } }),
     );
     analytics.track.mockClear();
     connections.releaseRequest.mockResolvedValue(false);
     await expect(service.release('r', 'user-1')).rejects.toThrow('expired');
-    expect(analytics.track).not.toHaveBeenCalled();
+    expect(analytics.track).toHaveBeenCalledWith(
+      'ai-app-connect-released',
+      'user-1',
+      expect.objectContaining({ properties: { outcome: 'expired' } }),
+    );
   });
 
   it('lists each connected app once, since its first connection', async () => {

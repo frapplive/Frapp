@@ -294,6 +294,7 @@ export const START_WORDS = {
   connecting: (app: string) => `Connecting ${app}`,
   connected: (app: string) => `${app} is connected`,
   closeTab: "You can close this tab.",
+  closeTabTitle: "You can close this tab",
   connectFailed: (app: string) => `${app} didn't connect.`,
   /** Saying no failed, or going back after being refused. */
   goBackFailed: (app: string) => `Couldn't go back to ${app}.`,

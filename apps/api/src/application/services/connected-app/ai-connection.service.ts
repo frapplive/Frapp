@@ -180,6 +180,9 @@ export class AiConnectionService {
 
   /** Not now: the app is told no, and the member goes back to it. */
   async decline(requestId: string, member: ConnectingMember): Promise<string> {
+    // Opened first: Auth takes no answer to one that was let go of (`release`).
+    const request = await this.signIns.open(requestId, member.token);
+    if (!request || 'redirectUrl' in request) throw new GoneError(OVER);
     const redirectUrl = await this.signIns.answer(
       requestId,
       member.token,
@@ -197,10 +200,11 @@ export class AiConnectionService {
    * next can open it. Auth ties one to the first account that opens it.
    */
   async release(requestId: string, userId: string): Promise<void> {
-    if (!(await this.connections.releaseRequest(userId, requestId))) {
-      throw new GoneError(OVER);
-    }
-    this.track('ai-app-connect-account-switched', userId, null, {});
+    const released = await this.connections.releaseRequest(userId, requestId);
+    this.track('ai-app-connect-released', userId, null, {
+      outcome: released ? 'released' : 'expired',
+    });
+    if (!released) throw new GoneError(OVER);
   }
 
   /** The apps this member has connected to one chapter, each once. */

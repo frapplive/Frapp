@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   params: "authorization_id=req",
   session: { state: "signed-in" } as Record<string, unknown>,
   request: {} as Record<string, unknown>,
+  reads: null as boolean | null,
   chapters: {} as Record<string, unknown>,
   activeId: null as string | null,
   answer: vi.fn<(reply: unknown) => Promise<string>>(),
@@ -51,7 +52,10 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/ai-connections", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useConnectRequest: () => state.request,
+  useConnectRequest: (_id: unknown, { enabled }: { enabled: boolean }) => {
+    state.reads = enabled;
+    return state.request;
+  },
   useAnswerConnect: () => ({
     mutateAsync: state.answer,
     error: state.answerError,
@@ -122,6 +126,12 @@ const asks = (
 const heading = (name: string) => screen.getByRole("heading", { name });
 const press = (name: string | RegExp) =>
   userEvent.click(screen.getByRole("button", { name }));
+/** The ones drawn as the step's main button. */
+const mainButtons = () =>
+  screen
+    .getAllByRole("button")
+    .filter(({ className }) => /button[^ ]*main/.test(className))
+    .map(({ textContent }) => textContent);
 const refusedWith = (statusCode: number) =>
   Object.assign(new Error("no"), { statusCode, message: "no" });
 
@@ -188,7 +198,6 @@ describe("connecting an AI app, on the web", () => {
     expect(state.assign).toHaveBeenCalledWith(BACK);
     // The app may leave this tab as it is, so the page ends on what is true.
     expect(heading("Claude is connected").closest("[inert]")).toBeNull();
-    expect(screen.getByText(START_WORDS.closeTab)).toBeInTheDocument();
     expect(state.view).toMatchObject({
       place: "porch",
       digits: 6,
@@ -197,13 +206,61 @@ describe("connecting an AI app, on the web", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("still says so on a Back to it, when the link is over", async () => {
+  it("says the tab can be closed only once the browser had its chance to leave", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<ConnectPage />);
+      await act(async () =>
+        fireEvent.click(
+          screen.getByRole("button", { name: START_WORDS.connect }),
+        ),
+      );
+      expect(heading("Claude is connected")).toBeInTheDocument();
+      // Closed now, the app would never hear of it.
+      expect(screen.queryByText(START_WORDS.closeTab)).toBeNull();
+      act(() => void vi.advanceTimersByTime(timing.tabStays));
+      expect(screen.getByText(START_WORDS.closeTab)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends a Not now the same way, when the app leaves the tab here", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<ConnectPage />);
+      await act(async () =>
+        fireEvent.click(
+          screen.getByRole("button", { name: START_WORDS.notNow }),
+        ),
+      );
+      expect(
+        screen.getByText("Connect Claude").closest("[inert]"),
+      ).not.toBeNull();
+      act(() => void vi.advanceTimersByTime(timing.tabStays));
+      expect(heading(START_WORDS.closeTabTitle).closest("[inert]")).toBeNull();
+      expect(screen.queryByText("Claude is connected")).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still says so on a Back to it, at the chapter it was connected to", async () => {
+    state.chapters = { data: [KTG, OCD] };
+    state.activeId = "ktg";
     render(<ConnectPage />);
+    await press(/Change chapter: Kappa Tau Gamma/);
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: /Omega Chi Delta/ }),
+    );
     await press(START_WORDS.connect);
     cleanup();
     state.request = { isError: true, error: refusedWith(410) };
     render(<ConnectPage />);
     expect(heading("Claude is connected")).toBeInTheDocument();
+    expect(screen.getByText(START_WORDS.closeTab)).toBeInTheDocument();
+    expect(state.view).toMatchObject({ letters: "OC" });
     cleanup();
     state.params = "authorization_id=another";
     render(<ConnectPage />);
@@ -223,6 +280,25 @@ describe("connecting an AI app, on the web", () => {
     expect(state.answer).not.toHaveBeenCalled();
   });
 
+  it("puts the page away while it switches, and goes to sign-in once", async () => {
+    let gone: () => void = () => undefined;
+    state.signOut.mockReturnValue(new Promise((resolve) => (gone = resolve)));
+    const { rerender } = render(<ConnectPage />);
+    expect(state.reads).toBe(true);
+    await press(START_WORDS.switchAccount);
+    // Read now, it would be this account's again.
+    expect(state.reads).toBe(false);
+    expect(
+      screen.getByText(START_WORDS.connect).closest("[inert]"),
+    ).not.toBeNull();
+    // The session ends before Auth has answered the sign-out.
+    state.session = { state: "signed-out" };
+    rerender(<ConnectPage />);
+    expect(state.replace).not.toHaveBeenCalled();
+    await act(async () => gone());
+    expect(state.assign).toHaveBeenCalledExactlyOnceWith(SIGN_IN);
+  });
+
   it("offers another account first to one that can't connect it", async () => {
     asks("not_allowed");
     state.chapters = { data: [COUNCIL] };
@@ -231,8 +307,30 @@ describe("connecting an AI app, on the web", () => {
     expect(
       screen.getAllByRole("button").map(({ textContent }) => textContent),
     ).toEqual([START_WORDS.switchAccount, "Back to Claude"]);
+    expect(mainButtons()).toEqual([START_WORDS.switchAccount]);
     await press(START_WORDS.switchAccount);
     await waitFor(() => expect(state.assign).toHaveBeenCalledWith(SIGN_IN));
+  });
+
+  it("offers no other account for an app Frapp doesn't offer", async () => {
+    asks("not_allowed", "chatgpt");
+    render(<ConnectPage />);
+    expect(
+      screen.getAllByRole("button").map(({ textContent }) => textContent),
+    ).toEqual(["Back to ChatGPT"]);
+    expect(mainButtons()).toEqual(["Back to ChatGPT"]);
+    expect(screen.queryByText(START_WORDS.signedInAs(EMAIL))).toBeNull();
+    await press("Back to ChatGPT");
+    expect(state.answer).toHaveBeenCalledWith("no");
+  });
+
+  it("says nothing more than that the link is over, when it is as they switch", async () => {
+    state.release.mockRejectedValue(refusedWith(410));
+    render(<ConnectPage />);
+    await press(START_WORDS.switchAccount);
+    await waitFor(() => expect(state.reads).toBe(true));
+    expect(state.toast).not.toHaveBeenCalled();
+    expect(state.signOut).not.toHaveBeenCalled();
   });
 
   it.each([["release"], ["signOut"]] as const)(
@@ -245,8 +343,12 @@ describe("connecting an AI app, on the web", () => {
       expect(JSON.stringify(state.toast.mock.calls[0])).toContain(
         START_WORDS.switchFailed.replace(/\.$/, ""),
       );
+      const [said] = state.toast.mock.calls[0] as [
+        { track: string; retry: () => void },
+      ];
+      expect(said.track).toBe("connect-app: switch failed");
       expect(state.assign).not.toHaveBeenCalled();
-      await press(START_WORDS.switchAccount);
+      await act(async () => said.retry());
       await waitFor(() => expect(state.assign).toHaveBeenCalledWith(SIGN_IN));
     },
   );
@@ -420,6 +522,11 @@ describe("connecting an AI app, on the web", () => {
     asks("answered");
     render(<ConnectPage />);
     expect(state.goTo).toHaveBeenCalledWith(BACK);
+    expect(heading("Claude is connected")).toBeInTheDocument();
+    cleanup();
+    // Auth forgets it once answered, and a reload still says so.
+    state.request = { isError: true, error: refusedWith(410) };
+    render(<ConnectPage />);
     expect(heading("Claude is connected")).toBeInTheDocument();
   });
 
