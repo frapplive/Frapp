@@ -26,10 +26,8 @@ import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
 import { meetingRetentionCutoff } from '#domain/constants/meeting-retention';
 import { OUTSIDE_TIERS_RANK } from '#domain/utils/role-rank';
-import {
-  readableSources,
-  type MinutesSource,
-} from '#domain/utils/minutes-draft';
+import { readableSources } from '#domain/utils/minutes-draft';
+import type { MinutesSource } from '#domain/utils/minutes-sources';
 import { MeetingService } from './meeting.service';
 import { RbacService } from './rbac.service';
 import { NotificationService } from './notification.service';

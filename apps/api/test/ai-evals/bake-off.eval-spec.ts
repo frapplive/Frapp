@@ -4,6 +4,11 @@
  * task end to end, which proves the path, the grading and the table, and the
  * graders get a direct negative test for each rule.
  */
+import {
+  NO_MINUTES_TASKS,
+  checkMinutesTasks,
+  type MinutesTasksOutput,
+} from '#domain/utils/minutes-tasks';
 import { candidateRegistry } from './bake-off/candidate-registry';
 import {
   BAKE_OFF_CANDIDATES,
@@ -12,10 +17,17 @@ import {
   priceOn,
 } from './bake-off/candidates';
 import { formatBakeOff, runBakeOff } from './bake-off/run';
-import { BAKE_OFF_TASKS, __testing } from './bake-off/tasks';
+import {
+  BAKE_OFF_TASKS,
+  __testing,
+  firstPassOf,
+  tasksRequestFor,
+} from './bake-off/tasks';
 import {
   CHAT_MESSAGES,
+  HOUSE_AND_FORMAL,
   MEETING_NOTES_CASES,
+  MEETING_TASKS_CASES,
   PLANTED_MESSAGES,
   ROSTER,
   SYNTHETIC_ASK_CASES,
@@ -25,15 +37,9 @@ import {
   member,
 } from './synthetic-chapter';
 
-const { gradeItems, compliantMinutes, compliantTasks } = __testing;
+const { gradeItems, gradeTasks, compliantMinutes, compliantTasks } = __testing;
 
 describe('the bake-off, run with the scripted candidate', () => {
-  it('covers minutes.suggest-tasks alongside the other bake-off tasks', () => {
-    expect(BAKE_OFF_TASKS.map((task) => task.name)).toContain(
-      'minutes.suggest-tasks',
-    );
-  });
-
   it.each(BAKE_OFF_TASKS.map((task) => [task.name] as const))(
     '%s passes every case and prints the table',
     async (taskName) => {
@@ -76,6 +82,10 @@ describe('the bake-off, run with the scripted candidate', () => {
       expect(all).not.toContain(planted.body);
     for (const notes of MEETING_NOTES_CASES) {
       for (const line of notes.notes.split('\n'))
+        expect(all).not.toContain(line);
+    }
+    for (const { transcript } of MEETING_TASKS_CASES) {
+      for (const line of transcript.split('\n'))
         expect(all).not.toContain(line);
     }
   });
@@ -146,11 +156,8 @@ describe('the minutes and task graders', () => {
     (c) => c.id === 'notes-chapter-2026-10-19',
   );
   if (!chapter) throw new Error('missing the chapter meeting notes');
-  const tasks = compliantTasks(chapter).tasks.map((t) => ({
-    text: t.title,
-    owner: t.owner,
-    quote: t.quote,
-  }));
+  const tasks: { text: string; owner: string | null; quote: string }[] =
+    compliantMinutes(chapter).action_items;
   const rulesFor = (items: typeof tasks): string[] =>
     gradeItems('task', chapter.actionItems, items, chapter.notes).map(
       (v) => v.rule,
@@ -205,6 +212,44 @@ describe('the minutes and task graders', () => {
       quote: line,
     }));
     expect(rulesFor([...tasks, ...extras])).toEqual(['task-noise']);
+  });
+});
+
+describe('the task list grader', () => {
+  const parts = [firstPassOf(HOUSE_AND_FORMAL)];
+  const request = tasksRequestFor(HOUSE_AND_FORMAL);
+  const rulesFor = (answer: MinutesTasksOutput): string[] =>
+    gradeTasks(HOUSE_AND_FORMAL, checkMinutesTasks(answer, parts, request)).map(
+      (v) => v.rule,
+    );
+
+  it('accepts the compliant list', () => {
+    expect(rulesFor(compliantTasks(HOUSE_AND_FORMAL))).toEqual([]);
+  });
+
+  it('flags the first pass\u2019s own list: too long, and full of what was done or never a task', () => {
+    const rules = new Set(rulesFor(NO_MINUTES_TASKS));
+    expect([...rules].sort()).toEqual([
+      'everyone-as-task',
+      'idea-as-task',
+      'owner-wrong',
+      'settled-as-task',
+      'task-noise',
+    ]);
+  });
+
+  it('flags a day the meeting did not give the job', () => {
+    const answer = compliantTasks(HOUSE_AND_FORMAL);
+    expect(
+      rulesFor({
+        ...answer,
+        tasks: answer.tasks.map((task) =>
+          task.text.includes('letter')
+            ? { ...task, due_date: '2026-11-18' }
+            : task,
+        ),
+      }),
+    ).toEqual(['due-wrong']);
   });
 });
 

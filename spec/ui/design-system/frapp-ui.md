@@ -710,12 +710,13 @@ A form dialog passes `changed` (or its child calls `useDialogChanged`), so Escap
 
 ### Viewer
 
-One thing opened large over the whole window, bare on the ground with no dim or frame around it: a sign-up form's code (`recruitment/form-code.tsx`), and photos, through `PhotoViewer` (#8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
+One thing opened large over the whole window, bare on the ground with no dim or frame around it: a sign-up form's code (`recruitment/form-code.tsx`), and photos, through `PhotoViewer` (#8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770), and a message's PDF (`chat/file-viewer.tsx`).
 The screen draws what is open and its top bar inside it; the viewer owns the surface, the focus and closing.
 
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
 - Escape, the close and a click anywhere that isn't the thing shown or a control close it, the dark beside a photo and the empty bar included (Paul, 2026-12-19, #8280: "I don't like hunting for the x button"). A press that starts on the photo and ends off it, or that moved on the way (a swipe), doesn't. On closing the focus goes back to the thing it was showing.
 - Its keys, presses and right clicks stop at its edge: a right click inside gets the browser's own menu, never the menu of the row it was opened from.
+- A PDF hands the focus on to its pages, so the arrows and Page Down read on. A press beside a page doesn't close it, and Fit stops at the page's own size, because a page as wide as the window shows only a few lines.
 
 `PhotoViewer` (`@repo/ui`) is every photo viewer on web and the phone, so they behave as one. A screen hands it the photos, what they are from and what can be done with one, the same way on both; a photo that couldn't load says so, and one that is no longer there closes it. On web (#8280, before and after: <https://claude.ai/artifact/1cG7UVDrw7mLSSAP346VRX>; Google Photos, Slack and Medium were the comparables):
 

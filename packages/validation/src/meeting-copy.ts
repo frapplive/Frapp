@@ -439,12 +439,6 @@ export const MEETING_NOTES_COPY = {
   waiting:
     "The minutes changed while the draft was being written, so it wasn't put in.",
   idle: "Your notes go to an AI provider to write the draft. Nothing is posted until you post it.",
-  toFillIn: "To fill in",
-  answerPlaceholder: "Your answer",
-  updateDraft: "Update the draft",
-  /** The block a set of answers adds to the officer's notes. */
-  answersHeading:
-    "Answers from the minutes author to the draft's open questions (these correct anything above):",
   hide: "Hide",
   leftOut: (count: number) =>
     count === 1

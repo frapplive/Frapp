@@ -780,7 +780,7 @@ describe("the row's actions for a screen reader", () => {
     draw({ attachment_count: 2 });
     send(() => only("MessageAttachments").props.onRead([PHOTO, PDF]));
     fire(row(), "open-file:1");
-    expect(openChatFile).toHaveBeenCalledWith(PDF.download_url);
+    expect(openChatFile).toHaveBeenCalledWith(PDF, "ch1");
     expect(only("MessagePhotoViewer").props.openId).toBeNull();
     fire(row(), "open-file:0");
     expect(only("MessagePhotoViewer").props.openId).toBe(PHOTO.id);

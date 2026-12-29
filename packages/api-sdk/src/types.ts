@@ -21614,7 +21614,7 @@ export interface components {
             from: string | null;
         };
         MeetingDraftReviewDto: {
-            /** @description What the notes leave unsaid, for the officer to fill in. */
+            /** @description What Frapp could not check or settle in the draft, for the officer to look at. */
             gaps: string[];
             sources: components["schemas"]["MeetingDraftSourceDto"][];
             /** @description Drafted lines left out because the line they named is not in the notes. */

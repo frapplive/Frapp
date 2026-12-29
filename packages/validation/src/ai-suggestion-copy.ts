@@ -30,10 +30,11 @@ export const AI_SUGGESTION_COPY = {
    */
   accept: "Create task",
   dismiss: "Dismiss",
+  alreadyDone: "Already done",
   change: "Change before creating",
   /**
    * The card's ⋯ menu: Change before creating, Add to next meeting's agenda,
-   * Dismiss, Report this.
+   * Already done, Dismiss, Report this.
    */
   more: "More",
   /**
@@ -229,9 +230,10 @@ export function nextAgendaOutcomeLines(
  * Why a suggestion was dismissed, when the member says (2026-12-01): kept as
  * a code in the change log so Frapp can learn what it gets wrong
  * (`spec/behavior/ai.md` § Stored AI text). `already_doing` is "We already
- * do this" on a suggestion from last year (#3930); the rest are for a card
- * that asks why, which no screen has yet (#6500). Leaving it out is a plain
- * dismissal.
+ * do this" on a suggestion from last year (#3930), and `already_done` is
+ * "Already done" on a suggested task, which the next draft of minutes reads.
+ * The rest are for a card that asks why, which no screen has yet (#6500).
+ * Leaving it out is a plain dismissal.
  */
 export const AI_SUGGESTION_DISMISS_REASONS = [
   "already_doing",

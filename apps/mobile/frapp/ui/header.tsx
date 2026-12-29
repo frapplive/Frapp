@@ -24,6 +24,11 @@ type HeaderProps = {
   /** The page's name: a place's, or a record's own (an event, a task). */
   title?: string;
   /**
+   * The most lines the name is drawn on, where the top stays put over what
+   * scrolls (an open file) and a long name would leave little room for it.
+   */
+  titleLines?: number;
+  /**
    * What the page is, which names its menu in the title's place: "this
    * event" reads "More for this event".
    */
@@ -70,6 +75,7 @@ type HeaderProps = {
  */
 export function Header({
   title,
+  titleLines,
   thing,
   onTitle,
   titleOpens = "page",
@@ -125,6 +131,7 @@ export function Header({
             {title ? (
               <Name
                 title={title}
+                lines={titleLines}
                 label={titleLabel}
                 opens={titleOpens}
                 onPress={onTitle}
@@ -196,11 +203,13 @@ const NAME = "pageName";
 
 function Name({
   title,
+  lines,
   label,
   opens,
   onPress,
 }: {
   title: string;
+  lines?: number;
   label?: string;
   opens: "page" | "pick";
   onPress?: () => void;
@@ -212,6 +221,7 @@ function Name({
     <Text
       accessibilityRole="header"
       accessibilityLabel={title}
+      numberOfLines={lines}
       style={styles.name}
     >
       {emojiText(title, NAME)}

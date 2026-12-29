@@ -79,6 +79,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Ask Frapp Intelligence for a file by name, even one only posted in a channel.",
       "Press a channel in a Frapp Intelligence answer to jump to the message.",
       "Accept or decline who asks to join your council, at the top of its Directory.",
+      "Files in Resources open faster.",
+      "Tasks suggested from minutes leave out work that was finished during the meeting.",
+      "You can mark a suggested task as already done.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",
@@ -96,6 +99,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Messages brought over from Discord now show their reactions.",
       "Pressing and holding a message opens its menu sooner.",
       "Links to an older chat message now take you all the way back to it.",
+      "Renaming a Frapp Intelligence thread tells you why when it can't save.",
     ],
   },
   {
