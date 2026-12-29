@@ -3,10 +3,7 @@ import { documentFileKind, isModuleEnabled } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
-import {
-  unlinkedCount,
-  type WithheldMessage,
-} from '#domain/utils/chat-catch-up';
+import { type WithheldMessage } from '#domain/utils/chat-catch-up';
 import { wordStems } from '#domain/utils/word-stems';
 import { ChapterDocumentService } from '../../../chapter-document.service';
 import { ChatCatchUpService } from '../../../chat-catch-up/chat-catch-up.service';
@@ -21,10 +18,12 @@ import type {
 import {
   CHAT_OFF_NOTE,
   FILE_NAME_MAX,
+  cutMessagesNote,
   distinctEntities,
   fitSources,
   flat,
   longDay,
+  leftOutOf,
   messageSource,
   nothing,
   withheldNote,
@@ -214,8 +213,8 @@ function noFile(
 
 /**
  * Which words of the name each file listed lacks, by its id. In the note and
- * not beside the file, because a source keeps its first text for the whole
- * turn and the next lookup asks for another name.
+ * not beside the file, because a source keeps what each lookup said of it for
+ * the whole turn, and the next lookup asks for another name.
  */
 function lackNote(
   files: readonly { id: string; missing: readonly string[] }[],
@@ -294,16 +293,13 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
     const unread =
       chat.unread === null || answered ? null : UNREAD[chat.unread];
     const hidden = withheldNote(chat.withheld, timeZone);
-    const leftOut = {
-      leftOutMessages: chat.withheld.length,
-      unlinkedMessages: unlinkedCount(chat.withheld),
-    };
+    const leftOut = leftOutOf(chat.withheld);
     const ranked = matching.slice(0, LISTED);
     if (ranked.length === 0) {
       const none = noFile(args.kind, words.length > 0, where, chatOff);
       return {
         ...nothing(chapterId, [none, unread, hidden].filter(Boolean).join(' ')),
-        ...leftOut,
+        leftOut,
       };
     }
 
@@ -333,6 +329,7 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
         ? 'More files matched than are listed here: the closest names first, then the newest. Add words from the name to narrow it.'
         : null,
       unread,
+      cutMessagesNote(fitted.sources),
       hidden,
     ].filter((line) => line !== null);
     return {
@@ -344,7 +341,7 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
         ),
       ),
       note: notes.length > 0 ? notes.join(' ') : null,
-      ...leftOut,
+      leftOut,
     };
   }
 

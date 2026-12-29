@@ -23,7 +23,10 @@ import {
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
 import type { ChapterDriveLink } from '#domain/entities/chapter-drive-link.entity';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
-import { DOCUMENTS_BUCKET } from '#domain/constants/storage';
+import {
+  DOCUMENTS_BUCKET,
+  documentObjectPaths,
+} from '#domain/constants/storage';
 import {
   ChapterDocumentService,
   normalizeFolderName,
@@ -475,7 +478,7 @@ export class GoogleDriveLinkService {
 
   private async dropObject(path: string): Promise<void> {
     await this.storage
-      .deleteFile(DOCUMENTS_BUCKET, path)
+      .deleteFiles(DOCUMENTS_BUCKET, documentObjectPaths(path))
       .catch((error: unknown) =>
         this.logger.warn(
           `Could not remove a Drive link copy's file: ${toReportableError(error).message}`,

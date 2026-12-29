@@ -1,8 +1,10 @@
+import { sortRolesByRank, type TierPositions } from '@repo/validation';
 import { SystemRoleKeys } from '#domain/constants/permissions';
 import type { Role } from '#domain/entities/role.entity';
 import type { ChapterGroupView } from '../../../chapter-group.service';
 import type { MemberProfile } from '../../../member.service';
 import { nameInLine } from '../../ask-lines';
+import { holdsPermissionOf, type AgentToolSpec } from '../../ask-tool';
 
 /**
  * What a people tool says about one member (#4901): their roles, their
@@ -44,6 +46,28 @@ export function rolesHeld(
   return [...new Set([...profile.role_ids, ...(profile.custom_role_ids ?? [])])]
     .map((id) => names.get(id))
     .filter((name): name is string => Boolean(name));
+}
+
+/** Roles named as able to open or do something, at most. */
+const WHO_CAN_MAX = 4;
+
+/**
+ * The roles that pass a tool's permission, highest first, or '' when none
+ * does. A list cut in silence would say a role left off it can't.
+ */
+export function whoCan(
+  tool: Pick<AgentToolSpec, 'permission' | 'alsoPermittedBy'>,
+  roles: readonly Role[],
+  positions: TierPositions,
+): string {
+  const names = roleNames(roles);
+  const can = sortRolesByRank(roles, positions)
+    .filter((role) => holdsPermissionOf(tool, new Set(role.permissions)))
+    .flatMap((role) => names.get(role.id) || []);
+  const all = [...new Set(can)];
+  return `${all.slice(0, WHO_CAN_MAX).join(', ')}${
+    all.length > WHO_CAN_MAX ? ', and others' : ''
+  }`;
 }
 
 const GROUP_KIND_WORDS: Record<ChapterGroupView['kind'], string> = {

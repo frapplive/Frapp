@@ -43,6 +43,7 @@ import { localDateIn } from '#domain/utils/zoned-time';
 import { placeCitations } from '#domain/utils/citation-placement';
 import { aiStoredTextKeyRing } from '../../../config/ai-stored-text-config';
 import { reportCaughtFailure } from '../../../infrastructure/observability/report-caught-failure';
+import { runWithSharedReads } from '../../../infrastructure/supabase/request-reads';
 import type {
   AiAgentRoundResult,
   AiUnavailable,
@@ -71,6 +72,7 @@ import {
 } from './agent/agent-tool';
 import {
   ASK_AGENT_PROMPT_VERSION,
+  ASK_CHAPTER_SOURCE_TITLE,
   ASK_FROM_SOURCE_TITLE,
   askAgentSystem,
   type AskNearDays,
@@ -84,6 +86,10 @@ import {
   askEditsKindsFor,
   askEditsSource,
 } from './agent/ask-edits-lessons';
+import {
+  ASK_CHAPTER_SOURCE_ID,
+  AskChapterService,
+} from './agent/ask-chapter.service';
 import { AskFromService, type AskFromPart } from './agent/ask-from.service';
 import { AskLinksService, citedTask } from './ask-links.service';
 import { ownWords } from './agent/own-words';
@@ -100,6 +106,7 @@ import { nameInLine } from './ask-lines';
 import {
   UNKNOWN_READ,
   channelRead,
+  readOfOfficerSource,
   readOfSource,
   uniqueReads,
   type AskHistoryRead,
@@ -248,7 +255,8 @@ interface AskSourceEntry {
   ref: AskGivenRef;
   /**
    * The record it is, for Ask History's check on each open (#7425). Null
-   * for a live read, which History keeps by its tool's name instead.
+   * for a live read, which History keeps by its tool's name instead, unless
+   * it needed an officer's permission.
    */
   read: AskHistoryRead | null;
   /** The asker's open tasks its lines are, on a list of them. */
@@ -382,11 +390,13 @@ function agentSourceTitle(
           ]
             .filter(Boolean)
             .join(', ');
-  // Only the server's own blocks say who is asking, where from, or how
-  // members changed recent cards, and only Frapp's own pages say they are.
+  // Only the server's own blocks say who is asking, where from, what is open
+  // to them, or how members changed recent cards, and only Frapp's own pages
+  // say they are.
   return looksLikeAskerSourceTitle(title) ||
     (source.kind !== 'help' && titleStartsLike(title, ASK_HELP_SOURCE_TITLE)) ||
     titleStartsLike(title, ASK_FROM_SOURCE_TITLE) ||
+    titleStartsLike(title, ASK_CHAPTER_SOURCE_TITLE) ||
     titleStartsLike(title, ASK_EDITS_SOURCE_TITLE)
     ? `Chapter source: ${title}`
     : title;
@@ -427,7 +437,7 @@ function agentSourceEntry(source: AgentSource, title: string): AskSourceEntry {
     ref: agentSourceRef(source),
     read: source.chat
       ? (readOfSource(source) ?? UNKNOWN_READ)
-      : readOfSource(source),
+      : (readOfOfficerSource(source) ?? readOfSource(source)),
     model: { id: source.id, title, text: source.text },
     ...(source.tasks ? { tasks: source.tasks } : {}),
     view: {
@@ -554,6 +564,7 @@ export class AskService {
     private readonly agentTools: readonly AgentReadTool[],
     private readonly trace: AskTraceService,
     private readonly from: AskFromService,
+    private readonly chapter: AskChapterService,
     @Inject(AGENT_PROPOSE_TOOLS)
     private readonly proposeTools: readonly AgentProposeTool[],
     private readonly links: AskLinksService,
@@ -651,10 +662,6 @@ export class AskService {
           input.enabledModules,
         )
       : [];
-    const asker = await this.asker(input, held);
-    // No tool has run and no model has been asked for a member who has left.
-    if (input.signal?.aborted) return;
-
     // Set as each read comes back, before the next round can propose a card.
     let readChat = false;
     const toolContext: AgentToolContext = {
@@ -670,16 +677,28 @@ export class AskService {
       readChat: () => readChat,
       ...(input.cardShapes === true ? { cardShapes: true } : {}),
     };
-    // What the member had open, each looked up as them (`AskFromService`),
-    // and, when they may get cards, how members changed this chapter's
-    // recent ones (2026-12-01, `ask-edits-lessons.ts`).
-    const [openAt, edits] = await Promise.all([
-      this.from.read(input.from, toolContext, input.attached),
-      proposable.length > 0 ? this.editsSource(input, now, proposable) : null,
-    ]);
+    // Who is asking, what they had open, each looked up as them
+    // (`AskFromService`), what is open and closed to them
+    // (`AskChapterService`), and, when they may get cards, how members changed
+    // this chapter's recent ones (2026-12-01, `ask-edits-lessons.ts`).
+    const [asker, openAt, open, edits] = await runWithSharedReads(() =>
+      Promise.all([
+        this.asker(input, held),
+        this.from.read(input.from, toolContext, input.attached),
+        this.chapter.read(
+          toolContext,
+          this.agentTools.filter((tool) => tool.effect === 'read'),
+          offered,
+          this.proposeTools,
+        ),
+        proposable.length > 0 ? this.editsSource(input, now, proposable) : null,
+      ]),
+    );
+    // No tool has run and no model has been asked for a member who has left.
     if (input.signal?.aborted) return;
     const context = [
       ...(asker ? [asker] : []),
+      ...(open ? [open.source] : []),
       ...openAt.map(({ source }) => source),
       ...(edits ? [edits] : []),
     ];
@@ -721,6 +740,7 @@ export class AskService {
         {
           asker: asker !== null,
           from: openAt.length > 0,
+          chapter: open !== null,
           cards: proposable.length > 0,
           edits: edits !== null,
           photos: (input.images?.length ?? 0) > 0,
@@ -783,8 +803,9 @@ export class AskService {
             pending = '';
           }
         } else if (part.type === 'discard') {
-          // Words before a call were not the answer. Any that already went out
-          // are replaced by the final answer, as every streamed word is.
+          // The words were not the answer: they came before a call, or the
+          // answer was sent back. Any that already went out come off.
+          if (writing) yield event({ type: 'discard' });
           pending = '';
           writing = false;
         } else if (part.type === 'tool' && part.effect === 'propose') {
@@ -970,7 +991,10 @@ export class AskService {
       }));
     }
     if (answer.status === 'answered') {
-      answer.entities = namedIn(answer.text, outcome.entities);
+      answer.entities = namedIn(answer.text, [
+        ...outcome.entities,
+        ...(open?.entities ?? []),
+      ]);
       // Which addresses in it are links (#8555): the ones a cited source
       // holds word for word, never one only the model wrote.
       const given = entries.map(({ model, tasks }) => ({
@@ -988,7 +1012,21 @@ export class AskService {
       }
     }
     const written = outcome.result.status === 'ok' ? outcome.result.text : '';
-    this.tellSourcesRead(input, entries, run);
+    // The channels the answer names from the block of what is open to them.
+    // Only those are kept as read: the block lists every channel they are
+    // in, and a saved answer is taken out once its member can't open one of
+    // the channels kept with it (`AskHistoryAccessService`).
+    const channelsNamed = namedIn(
+      `${answer.text}\n${written}`,
+      (open?.entities ?? []).filter((entity) => entity.type === 'channel'),
+    );
+    this.tellSourcesRead(input, entries, {
+      ...run,
+      contextReads: [
+        ...(run.contextReads ?? []),
+        ...channelsNamed.map((channel) => channelRead(channel.id)),
+      ],
+    });
     answer.report_receipt = this.receipt(
       askId,
       input,
@@ -999,6 +1037,7 @@ export class AskService {
       now,
       [...context, ...entries.map((entry) => entry.model)],
       openAt,
+      channelsNamed.length > 0,
     );
     // An answer can be rated only when its trace was kept, so the id the
     // thumbs name goes out only then (`AskFeedbackService`).
@@ -1218,6 +1257,8 @@ export class AskService {
     given: readonly LanguageModelSource[] = [],
     /** What the member had open, which is in `given` beside the asker. */
     openAt: readonly AskFromPart[] = [],
+    /** The answer names a channel the model knew from the asker's own list. */
+    namesOwnChannel = false,
   ): string | null {
     if (answer.status === 'unavailable') return null;
     try {
@@ -1271,6 +1312,21 @@ export class AskService {
             // The asker's own words and the chapter's counts: theirs alone.
             if (id === ASK_EDITS_SOURCE_ID) {
               return { title, text, ref: EDITS_REF, label: title };
+            }
+            if (id === ASK_CHAPTER_SOURCE_ID) {
+              // The offices are the roster's, open to the chapter. The
+              // channels are the asker's own list, so an answer that names
+              // one warns before it is posted.
+              return {
+                title,
+                text,
+                ref: {
+                  type: 'tool',
+                  name: ASK_CHAPTER_SOURCE_ID,
+                  reach: namesOwnChannel ? 'asker' : 'chapter',
+                },
+                label: 'The channels you are in',
+              };
             }
             return {
               title,

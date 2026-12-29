@@ -5,6 +5,7 @@ import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory'
 import { ChapterDocumentController } from './chapter-document.controller';
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../application/services/chapter-document-type.service';
+import { DocumentPreviewService } from '../../application/services/document-preview.service';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
 import { ChatCardService } from '../../application/services/chat-card.service';
 import { RequestDocumentUploadUrlDto } from '../dtos/chapter-document.dto';
@@ -38,6 +39,7 @@ describe('ChapterDocumentController', () => {
         },
         { provide: ChapterDocumentTypeService, useValue: {} },
         { provide: DocumentChannelService, useValue: mockDocumentChannels },
+        { provide: DocumentPreviewService, useValue: {} },
         { provide: ChatCardService, useValue: mockChat },
       ],
     }).compile();
@@ -319,6 +321,7 @@ describe('ChapterDocumentController', () => {
       'listFolders',
       'listStars',
       'getOne',
+      'getPreview',
       'starFolder',
       'unstarFolder',
       'starDocument',

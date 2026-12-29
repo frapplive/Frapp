@@ -1277,20 +1277,23 @@ describe('ChapterDocumentService', () => {
 
     it('should delete document and storage file', async () => {
       mockDocumentRepo.findById.mockResolvedValue(baseDocument);
-      mockStorageProvider.deleteFile.mockResolvedValue();
+      mockStorageProvider.deleteFiles.mockResolvedValue();
       mockDocumentRepo.delete.mockResolvedValue();
 
       await service.delete('doc-1', 'ch-1', 'user-1');
 
-      expect(mockStorageProvider.deleteFile).toHaveBeenCalledWith(
+      expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith(
         'documents',
-        baseDocument.storage_path,
+        [
+          'chapters/ch-1/documents/doc-1/bylaws.pdf',
+          'chapters/ch-1/documents/doc-1/preview/bylaws.pdf.pdf',
+        ],
       );
       expect(mockDocumentRepo.delete).toHaveBeenCalledWith('doc-1', 'ch-1');
       // #3526: the row goes before its file, so a failed row delete never
       // leaves a listed document pointing at a deleted object.
       expect(mockDocumentRepo.delete.mock.invocationCallOrder[0]).toBeLessThan(
-        mockStorageProvider.deleteFile.mock.invocationCallOrder[0],
+        mockStorageProvider.deleteFiles.mock.invocationCallOrder[0],
       );
     });
 
@@ -1301,14 +1304,14 @@ describe('ChapterDocumentService', () => {
       await expect(service.delete('doc-1', 'ch-1', 'user-1')).rejects.toThrow(
         'PostgREST down',
       );
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it('still succeeds, and reports, when storage refuses the file delete', async () => {
       captureException.mockClear();
       mockDocumentRepo.findById.mockResolvedValue(baseDocument);
       mockDocumentRepo.delete.mockResolvedValue();
-      mockStorageProvider.deleteFile.mockRejectedValue(new Error('down'));
+      mockStorageProvider.deleteFiles.mockRejectedValue(new Error('down'));
       const warn = jest
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
@@ -1341,7 +1344,7 @@ describe('ChapterDocumentService', () => {
         body: { code: 'document.not_found' },
       });
       expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it('refuses a copy of a Google Drive file, which Drive owns (#5157)', async () => {
@@ -1353,7 +1356,7 @@ describe('ChapterDocumentService', () => {
       await expect(service.delete('doc-1', 'ch-1', 'user-1')).rejects.toThrow(
         'Remove it in Google Drive',
       );
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
       expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
     });
   });
@@ -1371,7 +1374,7 @@ describe('ChapterDocumentService', () => {
         drive_file_id: 'drive-1',
         drive_link_status: 'active',
       });
-      mockStorageProvider.deleteFile.mockResolvedValue();
+      mockStorageProvider.deleteFiles.mockResolvedValue();
       mockDocumentRepo.delete.mockResolvedValue();
 
       await service.delete('doc-1', 'ch-1', 'user-1');
@@ -1682,7 +1685,7 @@ describe('ChapterDocumentService', () => {
         'ch-1',
       );
       // Spec: no cascading delete of the files themselves.
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
       expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
     });
 
@@ -2742,7 +2745,7 @@ describe('ChapterDocumentService', () => {
       await expect(
         service.delete('doc-minutes', 'ch-1', 'user-1'),
       ).rejects.toBeInstanceOf(ConflictError);
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
       expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
       await expect(
         service.updateDocument('doc-minutes', 'ch-1', 'user-1', {
@@ -3471,7 +3474,7 @@ describe('ChapterDocumentService', () => {
       mockDocumentRepo.replaceFile.mockImplementation(
         async (_id, _chapter, _current, file) => ({ ...baseDocument, ...file }),
       );
-      mockStorageProvider.deleteFile.mockResolvedValue(undefined);
+      mockStorageProvider.deleteFiles.mockResolvedValue(undefined);
       mockStorageProvider.listFiles.mockResolvedValue([NEW_PATH]);
     });
 
@@ -3498,9 +3501,12 @@ describe('ChapterDocumentService', () => {
         content_type: DOCX,
       });
       expect(mockDocumentRepo.create).not.toHaveBeenCalled();
-      expect(mockStorageProvider.deleteFile).toHaveBeenCalledWith(
+      expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith(
         'documents',
-        baseDocument.storage_path,
+        [
+          'chapters/ch-1/documents/doc-1/bylaws.pdf',
+          'chapters/ch-1/documents/doc-1/preview/bylaws.pdf.pdf',
+        ],
       );
     });
 
@@ -3519,7 +3525,7 @@ describe('ChapterDocumentService', () => {
       ).rejects.toThrow(NotAllowedError);
       expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
       expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -3608,7 +3614,7 @@ describe('ChapterDocumentService', () => {
       );
       expect(result.storage_path).toBe(NEW_PATH);
       expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it('refuses a path another row files, which would put two rows on one object', async () => {
@@ -3670,7 +3676,7 @@ describe('ChapterDocumentService', () => {
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
       ).rejects.toThrow('uploaded a new version first');
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it('refuses a minted path nothing was uploaded to, and keeps the old file', async () => {
@@ -3683,7 +3689,7 @@ describe('ChapterDocumentService', () => {
         NEW_PATH.slice(0, NEW_PATH.lastIndexOf('/')),
       );
       expect(mockDocumentRepo.replaceFile).not.toHaveBeenCalled();
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it('answers 404 when the document was deleted while the version uploaded', async () => {
@@ -3694,11 +3700,11 @@ describe('ChapterDocumentService', () => {
       await expect(
         service.replaceFile('doc-1', 'ch-1', 'user-1', version),
       ).rejects.toThrow(NotFoundError);
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it('still answers with the new version when the old file will not delete', async () => {
-      mockStorageProvider.deleteFile.mockRejectedValue(
+      mockStorageProvider.deleteFiles.mockRejectedValue(
         new Error('storage down'),
       );
       await expect(
@@ -3818,7 +3824,7 @@ describe('ChapterDocumentService', () => {
         'https://signed',
       );
       mockStorageProvider.listFiles.mockResolvedValue([PATH]);
-      mockStorageProvider.deleteFile.mockResolvedValue(undefined);
+      mockStorageProvider.deleteFiles.mockResolvedValue(undefined);
     });
 
     describe('what the folder list says of the caller', () => {
@@ -3995,7 +4001,7 @@ describe('ChapterDocumentService', () => {
           expect(write).not.toHaveBeenCalled();
         }
         expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
-        expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+        expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
       });
 
       // Deleting and pinning were never a file's uploader's own, and a level

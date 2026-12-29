@@ -18,12 +18,16 @@ import {
   inBatches,
   listSourceId,
   liveSource,
+  matchedNote,
+  matchMembers,
+  NO_SUCH_MEMBER_NOTE,
   nothing,
   People,
   percent,
   readWindow,
   todayLine,
   windowWords,
+  wordsArg,
 } from './chapter-tool-kit';
 
 const BACK_DAYS = 60;
@@ -36,6 +40,9 @@ const MEMBERS_LIMIT = 150;
 const input = z.object({
   from: dayArg('First day to read, YYYY-MM-DD. Empty for two months back.'),
   to: dayArg('Last day to read, YYYY-MM-DD. Empty for today.'),
+  member: wordsArg(
+    "Only this member's attendance, by name. Empty for every member marked.",
+  ),
 });
 type Args = z.infer<typeof input>;
 
@@ -55,7 +62,7 @@ interface Tally {
 export class AttendanceSummaryAgentTool implements AgentReadTool<Args> {
   readonly name = 'attendance_summary';
   readonly description =
-    'Attendance across the events of a range of days, member by member, for a member who runs events: how many each member attended, missed and was excused from, and their rate, with the members missing the most first. Use it for who is slipping on attendance. Defaults to the last two months.';
+    "Attendance across the events of a range of days, member by member, for a member who runs events: how many each member attended, missed and was excused from, and their rate, with the members missing the most first. Can give one member's attendance alone, by name. Use it for who is slipping on attendance. Defaults to the last two months.";
   readonly permission = SystemPermissions.EVENTS_UPDATE;
   readonly module = 'events';
   readonly effect = 'read' as const;
@@ -85,6 +92,10 @@ export class AttendanceSummaryAgentTool implements AgentReadTool<Args> {
       }),
       this.members.findRosterByChapter(chapterId),
     ]);
+    const named = args.member ? matchMembers(roster, args.member) : null;
+    if (named && named.matches.length === 0) {
+      return nothing(context, NO_SUCH_MEMBER_NOTE);
+    }
     const nowIso = now.toISOString();
     const ended = calendar
       .filter((event) => event.end_time < nowIso)
@@ -114,9 +125,11 @@ export class AttendanceSummaryAgentTool implements AgentReadTool<Args> {
     }
 
     const people = new People(roster);
+    const wanted = new Set(named?.matches.map((member) => member.user_id));
     const tallies = new Map<string, Tally>();
     for (const row of marked.flat()) {
       if (!people.has(row.user_id)) continue;
+      if (named && !wanted.has(row.user_id)) continue;
       const tally = tallies.get(row.user_id) ?? {
         came: 0,
         absent: 0,
@@ -138,15 +151,25 @@ export class AttendanceSummaryAgentTool implements AgentReadTool<Args> {
     const rows = ranked.map((member) => {
       const counted = member.came + member.absent;
       const rate = percent(member.came, counted);
-      return `${member.name}: attended ${member.came} of ${counted}${rate ? ` (${rate})` : ''}, absent ${member.absent}, excused ${member.excused}.`;
+      return `${member.name}: missed ${member.absent} of ${counted}, attended ${member.came}${rate ? ` (${rate})` : ''}, excused from ${member.excused}.`;
     });
+    for (const member of named?.matches ?? []) {
+      if (tallies.has(member.user_id)) continue;
+      rows.push(
+        `${people.name(member.user_id)}: not marked at any of these events.`,
+      );
+    }
     const missedAny = ranked.filter((member) => member.absent > 0).length;
     const summary = [
       todayLine(context),
       `Events with attendance marked ${windowWords(window, timeZone)}: ${marked.length}.`,
-      `Members marked at one or more of them: ${ranked.length}.`,
-      `Members with one or more absences: ${missedAny}.`,
-      'Each line counts the events that member was marked at, leaving out the ones they were excused from. The members who missed the most come first.',
+      ...(named
+        ? []
+        : [
+            `Members marked at one or more of them: ${ranked.length}.`,
+            `Members with one or more absences: ${missedAny}.`,
+          ]),
+      `Each line counts the events that member was marked at, leaving out the ones they were excused from.${named ? '' : ' The members who missed the most come first.'}`,
     ];
     const shown = fitRows(summary, rows, MEMBERS_LIMIT);
     const cut = rows.length - shown.length;
@@ -154,12 +177,14 @@ export class AttendanceSummaryAgentTool implements AgentReadTool<Args> {
       cut > 0
         ? `${count(cut, 'more member')} not listed here, none with more absences than the last one listed.`
         : null;
+    const matched = named ? matchedNote(named, people) : null;
+    if (matched) notes.unshift(matched);
     if (cutLine)
       notes.push(`Showing ${shown.length} of ${rows.length} members.`);
     return found(
       context,
       liveSource({
-        id: listSourceId(this.name, args.from, args.to),
+        id: listSourceId(this.name, args.from, args.to, args.member),
         kind: 'events',
         title: 'Attendance',
         page: 'events',

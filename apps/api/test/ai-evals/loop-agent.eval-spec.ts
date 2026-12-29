@@ -715,7 +715,7 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
           ],
           entities: [],
           note: null,
-          leftOutMessages: 0,
+          leftOut: [],
         }),
       ),
     ];
@@ -826,7 +826,7 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
         ],
         entities: [],
         note: null,
-        leftOutMessages: 0,
+        leftOut: [],
       }),
     );
 
@@ -891,7 +891,7 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
             sources: [],
             entities: [],
             note: null,
-            leftOutMessages: 0,
+            leftOut: [],
           });
         }),
       ],
@@ -928,7 +928,7 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
           sources: [],
           entities: [],
           note: null,
-          leftOutMessages: 0,
+          leftOut: [],
         });
       },
     };
@@ -1001,7 +1001,7 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
         ],
         entities: [],
         note: null,
-        leftOutMessages: 0,
+        leftOut: [],
       }),
     );
 

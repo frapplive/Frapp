@@ -7466,6 +7466,23 @@ export interface paths {
         patch: operations["ChapterDocumentController_update_v1"];
         trace?: never;
     };
+    "/v1/documents/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a Word, Excel or PowerPoint file as a PDF to show in place */
+        get: operations["ChapterDocumentController_getPreview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{id}/send": {
         parameters: {
             query?: never;
@@ -19128,6 +19145,15 @@ export interface components {
             downloadUrl: string | null;
             /** @description Signed link that saves the file; null on a row that files minutes */
             forcedDownloadUrl: string | null;
+        };
+        DocumentPreviewDto: {
+            /**
+             * @description `ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over.
+             * @enum {string}
+             */
+            state: "ready" | "converting" | "none" | "failed";
+            /** @description Signed link to the PDF copy; null unless `ready` */
+            url: string | null;
         };
         SendDocumentDto: {
             /** @description The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do. */
@@ -39247,6 +39273,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterDocumentDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterDocumentController_getPreview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPreviewDto"];
                 };
             };
             /** @description Error */

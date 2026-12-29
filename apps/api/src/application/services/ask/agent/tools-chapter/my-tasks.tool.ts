@@ -23,9 +23,11 @@ import {
 } from './chapter-tool-kit';
 import {
   aboutPart,
+  ASSIGNED_ONLY_NOTE,
   assignedByPart,
   awaitsConfirm,
   dueFirst,
+  fitTasks,
   isPastDue,
   latestFinishFirst,
   dueWords,
@@ -41,7 +43,7 @@ const input = z.object({
     .enum(['unfinished', 'done'])
     .default('unfinished')
     .describe(
-      'unfinished: what the member still has to do, plus what they marked done that an officer has not confirmed yet. done: their most recently finished tasks.',
+      'unfinished: what the member still has to do, plus what they marked done that an officer has not confirmed yet. done: tasks they finished, the latest finish first, out of their twenty newest.',
     ),
 });
 type Args = z.infer<typeof input>;
@@ -83,7 +85,7 @@ export class MyTasksAgentTool implements AgentReadTool<Args> {
         context,
         done
           ? 'This member has no finished tasks.'
-          : 'This member has no unfinished tasks.',
+          : `This member has no unfinished tasks. ${ASSIGNED_ONLY_NOTE}`,
       );
     }
     const people = new People(roster);
@@ -93,7 +95,7 @@ export class MyTasksAgentTool implements AgentReadTool<Args> {
       const rows = [...mine].sort(latestFinishFirst).map((task) => {
         const parts = [
           `${quoted(task.title)}: finished${task.confirmed_at ? ` on ${longDay(task.confirmed_at, timeZone)}` : ''}`,
-          assignedByPart(task, people),
+          assignedByPart(task, people, 'you'),
           task.point_reward ? `Worth ${task.point_reward} points` : null,
         ];
         return `${parts.filter(Boolean).join('. ')}.`;
@@ -126,29 +128,30 @@ export class MyTasksAgentTool implements AgentReadTool<Args> {
       .sort(dueFirst(timeZone));
     const waiting = mine.filter(awaitsConfirm);
     const pastDue = open.filter(isPastDue).length;
-    const rows = [...open, ...waiting].map((task) => {
-      const steps = task.subtasks ?? [];
-      const parts = [
-        `${quoted(task.title)}: ${dueWords(task, timeZone)}`,
-        awaitsConfirm(task)
-          ? 'You marked it done and it is waiting for an officer to confirm'
-          : isPastDue(task)
-            ? 'It is past due'
-            : task.stored_status === TaskStatus.IN_PROGRESS
-              ? 'You have started it'
-              : 'Not started',
-        !awaitsConfirm(task) && task.sent_back_at
-          ? `An officer sent it back${task.sent_back_reason ? `, saying ${quoted(task.sent_back_reason)}` : ''}`
-          : null,
-        assignedByPart(task, people),
-        steps.length > 0
-          ? `${steps.filter((step) => step.done_at).length} of ${steps.length} steps checked off`
-          : null,
-        task.point_reward ? `Worth ${task.point_reward} points` : null,
-        aboutPart(task),
-      ];
-      return `${parts.filter(Boolean).join('. ')}.`;
-    });
+    const rowsWith = (aboutMax: number) =>
+      [...open, ...waiting].map((task) => {
+        const steps = task.subtasks ?? [];
+        const parts = [
+          `${quoted(task.title)}: ${dueWords(task, timeZone)}`,
+          awaitsConfirm(task)
+            ? 'You marked it done and it is waiting for an officer to confirm'
+            : isPastDue(task)
+              ? 'It is past due'
+              : task.stored_status === TaskStatus.IN_PROGRESS
+                ? 'You have started it'
+                : 'Not started',
+          !awaitsConfirm(task) && task.sent_back_at
+            ? `An officer sent it back${task.sent_back_reason ? `, saying ${quoted(task.sent_back_reason)}` : ''}`
+            : null,
+          assignedByPart(task, people, 'you'),
+          steps.length > 0
+            ? `${steps.filter((step) => step.done_at).length} of ${steps.length} steps checked off`
+            : null,
+          task.point_reward ? `Worth ${task.point_reward} points` : null,
+          aboutPart(task, aboutMax),
+        ];
+        return `${parts.filter(Boolean).join('. ')}.`;
+      });
     const summary = [
       todayLine(context),
       `You have ${count(open.length, 'open task')}.`,
@@ -162,7 +165,7 @@ export class MyTasksAgentTool implements AgentReadTool<Args> {
           ]
         : []),
     ];
-    const shown = fitRows(summary, rows, SHOWN_LIMIT);
+    const { rows, shown } = fitTasks(rowsWith, summary, SHOWN_LIMIT);
     const cut = rows.length - shown.length;
     const cutLine =
       cut > 0
@@ -173,6 +176,7 @@ export class MyTasksAgentTool implements AgentReadTool<Args> {
       mine.length >= READ_LIMIT
         ? `Only the newest ${READ_LIMIT} unfinished tasks are read, so the counts may be short.`
         : null,
+      ASSIGNED_ONLY_NOTE,
     ].filter(Boolean);
     return found(
       context,
@@ -192,7 +196,7 @@ export class MyTasksAgentTool implements AgentReadTool<Args> {
         })),
       }),
       people,
-      notes.length > 0 ? notes.join(' ') : null,
+      notes.join(' '),
     );
   }
 }

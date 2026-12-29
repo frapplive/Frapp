@@ -85,8 +85,9 @@ type Found = ReadonlyMap<string, string | null> | null;
  *   tasks module on;
  * - backwork: still published in the chapter, and the owner may still use
  *   the backwork read (`find_backwork`'s permission and module);
- * - a live read: the owner may still use that tool (`toolsMemberMayUse`). A
- *   name no tool has fails;
+ * - a live read: the owner may still use that tool (`toolsMemberMayUse`),
+ *   and still holds the officer permission it needed, if any. A name no tool
+ *   has fails;
  * - and nobody whose messages it read is someone the owner has blocked.
  *
  * One call per kind for the whole chat, never one per turn, each split into
@@ -277,6 +278,8 @@ export class AskHistoryAccessService {
         : toolsMemberMayUse([rule], new Set(held.keys()), enabledModules)
             .length === 1;
     };
+    const holds = (permission: string): boolean | undefined =>
+      held === null ? undefined : held.has(WILDCARD) || held.has(permission);
     /** False wins over unknown, and unknown over true. */
     const all = (...results: Array<boolean | undefined>) =>
       results.includes(false)
@@ -310,8 +313,7 @@ export class AskHistoryAccessService {
           if (tasks === null) return undefined;
           if (!tasks.has(read.task_id)) return false;
           if (tasks.get(read.task_id) === READS_TASK) return true;
-          if (held === null) return undefined;
-          return held.has(WILDCARD) || held.has(SystemPermissions.TASKS_MANAGE);
+          return holds(SystemPermissions.TASKS_MANAGE);
         }
         case 'backwork':
           return all(
@@ -319,7 +321,10 @@ export class AskHistoryAccessService {
             mayUse(this.toolsByName.get(BACKWORK_TOOL)),
           );
         case 'tool':
-          return mayUse(this.toolsByName.get(read.name));
+          return all(
+            mayUse(this.toolsByName.get(read.name)),
+            read.permission ? holds(read.permission) : true,
+          );
         default:
           // A kind this server does not know can't be checked, so it fails.
           return false;

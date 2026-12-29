@@ -333,7 +333,7 @@ export function applyAskEvent(
 
 /**
  * The thinking ends when the answer's words, or its card, begin; a read
- * after that means those words were thinking too (#6287).
+ * after that, or taking the words back, means they were thinking too (#6287).
  */
 function timed(
   exchange: AskExchange,
@@ -351,7 +351,10 @@ function timed(
     }
     return { ...exchange, thoughtMs: Math.max(0, now - exchange.startedAt) };
   }
-  if (event.type === "status" && exchange.thoughtMs !== undefined) {
+  if (
+    (event.type === "status" || event.type === "discard") &&
+    exchange.thoughtMs !== undefined
+  ) {
     return { ...exchange, thoughtMs: undefined };
   }
   return exchange;
@@ -375,6 +378,8 @@ function applyToTurn(
       return { ...exchange, step: event.step };
     case "text":
       return { ...exchange, preview: exchange.preview + event.delta };
+    case "discard":
+      return { ...exchange, preview: "" };
     case "done":
       return {
         ...exchange,
@@ -408,10 +413,7 @@ function applyToTurn(
 }
 
 /** A turn that ended without an answer, and can be asked again. */
-function askTurnFailed(
-  exchange: AskExchange,
-  message: string,
-): AskExchange {
+function askTurnFailed(exchange: AskExchange, message: string): AskExchange {
   return {
     ...exchange,
     phase: "failed",

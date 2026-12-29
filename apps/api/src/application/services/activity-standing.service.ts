@@ -119,6 +119,19 @@ export function defaultWeekStart(now: Date): Date {
 }
 
 /**
+ * The first day service counts toward this semester, from
+ * `PointsService.getActiveSemesterSince`: the archived semester owns its
+ * whole last day, so it is the day after
+ * (`spec/behavior/semester-rollover.md`). Undefined for no archived semester,
+ * when all of it counts.
+ */
+export function semesterFirstDay(since: Date | null): string | undefined {
+  return since
+    ? new Date(since.getTime() + 1).toISOString().slice(0, 10)
+    : undefined;
+}
+
+/**
  * Whether a client's week start is one this read accepts: no later than now
  * plus a day (time zones run ahead of UTC by up to 14 hours) and no earlier
  * than eight days back, so it names this week and nothing wider.
@@ -383,11 +396,7 @@ export class ActivityStandingService {
     userId: string,
     since: Date | null,
   ): Promise<Omit<StandingService, 'goal_minutes'>> {
-    // The archived semester owns its whole last day, so this semester's
-    // service starts the day after (`spec/behavior/semester-rollover.md`).
-    const startDate = since
-      ? new Date(since.getTime() + 1).toISOString().slice(0, 10)
-      : undefined;
+    const startDate = semesterFirstDay(since);
     const entries = await this.serviceEntryService.findByChapterFiltered(
       chapterId,
       { userId, startDate },

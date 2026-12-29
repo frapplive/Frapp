@@ -5,12 +5,16 @@
 
 const FREE_TEXT_LIMIT = 300;
 
-/** One line of member-written text: no line breaks, cut to a sane length. */
-export function oneLine(text: string | null | undefined): string {
+/**
+ * One line of member-written text: no line breaks, cut to a sane length, or
+ * to the `max` a tool that gives one record whole asks for.
+ */
+export function oneLine(
+  text: string | null | undefined,
+  max = FREE_TEXT_LIMIT,
+): string {
   const flat = (text ?? '').replace(/\s+/g, ' ').trim();
-  return flat.length > FREE_TEXT_LIMIT
-    ? `${flat.slice(0, FREE_TEXT_LIMIT).trimEnd()}...`
-    : flat;
+  return flat.length > max ? `${flat.slice(0, max).trimEnd()}...` : flat;
 }
 
 /**

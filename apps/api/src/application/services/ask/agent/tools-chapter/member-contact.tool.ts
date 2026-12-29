@@ -10,16 +10,18 @@ import type {
   AgentToolResult,
 } from '../agent-tool';
 import {
-  matchPerson,
+  matchMembers,
+  NICKNAME_MATCH,
   nothing,
   People,
   plainName,
+  withNicknames,
   wordsArg,
 } from './chapter-tool-kit';
 
 const input = z.object({
   name: wordsArg(
-    "The person's name, part of it, or a nickname. For example: Jordan, Lee, Jordan Lee.",
+    "The person's name, part of it, or the nickname the chapter shows for them. For example: Jordan, Lee, Jordan Lee.",
   ),
 });
 type Args = z.infer<typeof input>;
@@ -46,7 +48,7 @@ type Args = z.infer<typeof input>;
 export class MemberContactAgentTool implements AgentReadTool<Args> {
   readonly name = 'member_contact';
   readonly description =
-    "Shows the member asking a contact card with one person's email address and phone number, under your answer, when they ask how to reach someone or for someone's email or phone. You never see the address or the number, and you never write one: say in one short sentence that their contact card is below.";
+    "Shows the member asking a contact card with one person's email address and phone number, under your answer, when they ask how to reach someone or for someone's email or phone. You never see the address or the number, and you never write one: after it, your answer is one short sentence that says how to reach them, by name, on the card below, and nothing else about them.";
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = null;
   readonly effect = 'read' as const;
@@ -59,14 +61,14 @@ export class MemberContactAgentTool implements AgentReadTool<Args> {
     if (!plainName(args.name)) {
       return nothing(context, 'Give a name to look up.');
     }
-    // Matched on the name alone, as `find_member` matches: the directory's
-    // own search also matches emails.
-    const profiles = await this.members.findProfilesByChapter(
-      context.chapterId,
-    );
-    const matches = matchPerson(
-      profiles,
-      (profile) => profile.display_name,
+    // Matched on names alone, as `find_member` matches: the directory's own
+    // search also matches emails.
+    const [profiles, roster] = await Promise.all([
+      this.members.findProfilesByChapter(context.chapterId),
+      this.members.findRosterByChapter(context.chapterId),
+    ]);
+    const { matches, byNickname } = matchMembers(
+      withNicknames(profiles, roster),
       args.name,
     );
     if (matches.length === 0) {
@@ -84,11 +86,14 @@ export class MemberContactAgentTool implements AgentReadTool<Args> {
         sources: [],
         entities: people.entities(names.join('\n')),
         note: `${matches.length} members match that name, so no contact card is shown: ${names.join('; ')}. Ask the member which one they mean, naming them, and call again with the full name.`,
-        leftOutMessages: 0,
+        leftOut: [],
       };
     }
     const [profile] = matches;
     const name = people.name(profile.user_id);
+    const matched = byNickname.has(profile.user_id)
+      ? ` ${NICKNAME_MATCH}.`
+      : '';
     const contact = {
       userId: profile.user_id,
       name: profile.display_name,
@@ -100,7 +105,7 @@ export class MemberContactAgentTool implements AgentReadTool<Args> {
       return {
         ...nothing(
           context,
-          `${name} has no email or phone number on Frapp that others can use, so no contact card is shown.`,
+          `${name} has no email or phone number on Frapp that others can use, so no contact card is shown.${matched}`,
         ),
         entities: people.entities(name),
       };
@@ -110,8 +115,8 @@ export class MemberContactAgentTool implements AgentReadTool<Args> {
       sources: [],
       entities: people.entities(name),
       contacts: [contact],
-      note: contactNote(name, contact),
-      leftOutMessages: 0,
+      note: `${contactNote(name, contact)}${matched}`,
+      leftOut: [],
     };
   }
 }

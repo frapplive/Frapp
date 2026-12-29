@@ -19,6 +19,7 @@ import {
 } from '../../../act/act-audience';
 import { EventService } from '../../../event.service';
 import { EventTypeService } from '../../../event-type.service';
+import { MemberService } from '../../../member.service';
 import type {
   AgentReadTool,
   AgentToolContext,
@@ -34,6 +35,7 @@ import {
   longDay,
   quoted,
 } from './chapter-tool-kit';
+import { eventsPermission } from './event-lines';
 
 /** How far back an event's invite list is read, for "like last time". */
 const RECENT_BACK_DAYS = 365;
@@ -79,6 +81,7 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
     private readonly audience: ActAudienceResolver,
     private readonly eventTypes: EventTypeService,
     private readonly events: EventService,
+    private readonly members: MemberService,
   ) {}
 
   async run(args: Args, context: AgentToolContext): Promise<AgentToolResult> {
@@ -87,7 +90,7 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
     const forEvent =
       args.for_card === 'event' &&
       isModuleEnabled(context.enabledModules, 'events');
-    const [options, types, around] = await Promise.all([
+    const [options, types, around, asker] = await Promise.all([
       this.audience.options(context.chapterId, {
         groups: args.for_card === 'task',
         holders: true,
@@ -96,6 +99,9 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
         ? this.eventTypes.list(context.chapterId)
         : Promise.resolve([] as EventType[]),
       forEvent ? this.eventsAround(context) : Promise.resolve([] as Event[]),
+      forEvent
+        ? this.members.findByUserAndChapter(context.userId, context.chapterId)
+        : null,
     ]);
     const recent = setApart(around, options.leftOut.events);
 
@@ -195,6 +201,10 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
             type: 'events',
             limited: recent.filter(eventLimitsAudience).map(({ id }) => id),
           },
+          ...eventsPermission(recent, {
+            role_ids: asker?.role_ids ?? [],
+            user_id: context.userId,
+          }),
           title: 'Recent invite lists',
           page: 'events',
           lines: eventRows,

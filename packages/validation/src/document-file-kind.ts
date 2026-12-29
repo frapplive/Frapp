@@ -101,3 +101,27 @@ export function documentFileKind(doc: {
   const { groupBy } = documentFileType(doc);
   return groupBy ? documentKindOfType(groupBy) : "other";
 }
+
+/** The Office formats Frapp turns into a PDF to show in place (#3889). */
+export const OFFICE_FILE_TYPES = [
+  "docx",
+  "xlsx",
+  "pptx",
+  "doc",
+  "xls",
+  "ppt",
+] as const;
+export type OfficeFileType = (typeof OFFICE_FILE_TYPES)[number];
+
+/**
+ * Which Office format a document file is, or null for anything else. By its
+ * declared type like every preview, never by the group it falls back to.
+ */
+export function officeFileType(
+  doc: Parameters<typeof documentFileType>[0],
+): OfficeFileType | null {
+  const { type } = documentFileType(doc);
+  return (
+    OFFICE_FILE_TYPES.find((office) => EXTENSION_TYPE[office] === type) ?? null
+  );
+}

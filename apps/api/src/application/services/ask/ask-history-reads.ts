@@ -16,7 +16,8 @@ import type {
  *   with a null channel, which no check passes.
  * - `document`, `meeting`, `event`, `task`, `backwork`: a record by id.
  * - `tool`: a live read, by the tool's name; its rule is the permission and
- *   module of the route it mirrors (`toolsMemberMayUse`).
+ *   module of the route it mirrors (`toolsMemberMayUse`), and `permission`
+ *   too when the read gave an officer more than the tool gives everyone.
  */
 export type AskHistoryRead =
   | {
@@ -29,7 +30,7 @@ export type AskHistoryRead =
   | { type: 'event'; event_id: string }
   | { type: 'task'; task_id: string }
   | { type: 'backwork'; backwork_id: string }
-  | { type: 'tool'; name: string };
+  | { type: 'tool'; name: string; permission?: string };
 
 /** What an answer read, as `AskInput.onSourcesRead` hands it to History. */
 export interface AskSourcesRead {
@@ -100,6 +101,22 @@ export function readOfSource(source: SourceLike): AskHistoryRead | null {
   }
   const event = /^event:([^:]+)/.exec(source.id);
   return event ? { type: 'event', event_id: event[1] } : null;
+}
+
+/**
+ * A live read that gave an officer more than its tool gives everyone, with
+ * the permission that did (`AgentSource.permission`). A server from before
+ * it checks the tool alone.
+ */
+export function readOfOfficerSource(source: {
+  id: string;
+  permission?: string;
+}): AskHistoryRead | null {
+  if (!source.permission) return null;
+  const tool = /^tool:([^:]+)/.exec(source.id);
+  return tool
+    ? { type: 'tool', name: tool[1], permission: source.permission }
+    : UNKNOWN_READ;
 }
 
 /** The same read once, in the order first seen. */

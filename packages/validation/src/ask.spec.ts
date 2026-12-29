@@ -103,6 +103,12 @@ describe("the Ask stream format", () => {
     ).toEqual({ v, type: "status", step: "thinking" });
   });
 
+  it("says that the words so far were taken back", () => {
+    expect(parseAskStreamEvent(JSON.stringify({ v, type: "discard" }))).toEqual(
+      { v, type: "discard" },
+    );
+  });
+
   it("carries what a reading step says is being read", () => {
     const event = {
       v,

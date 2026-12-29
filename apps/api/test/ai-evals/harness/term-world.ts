@@ -77,6 +77,7 @@ import {
 } from '../../../src/application/services/act/act-tools';
 import type { ActivityStanding } from '../../../src/application/services/activity-standing.service';
 import type { AiGatewayService } from '../../../src/application/services/ai/ai-gateway.service';
+import { AskChapterService } from '../../../src/application/services/ask/agent/ask-chapter.service';
 import { AskFromService } from '../../../src/application/services/ask/agent/ask-from.service';
 import type {
   AgentProposeTool,
@@ -166,6 +167,7 @@ export interface TermWorld {
   cards: ReadonlyMap<string, ProposedCard>;
   retrieval: CorpusRetrievalService;
   from: AskFromService;
+  chapter: AskChapterService;
   /** What `AskService` reads beside its tools. */
   rbac: {
     getEffectivePermissions(): Promise<string[]>;
@@ -1668,6 +1670,12 @@ export function createTermWorld(
       events as never,
       tasks as never,
       tasks as never,
+    ),
+    chapter: new AskChapterService(
+      scope,
+      members as never,
+      rbac as never,
+      roleTiers as never,
     ),
     rbac: {
       getEffectivePermissions: rbac.getEffectivePermissions,
