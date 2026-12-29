@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,11 +33,16 @@ exit 0
 `;
 
 // Google's three APIs. `sees` is the verification attempt that finds the
-// record; `owner` answers as an account that already owns the property.
+// record; `has` answers as an account that has the property already, and `level`
+// is what it may do there. Like curl, a refusal fails only when asked to.
 const CURL = `#!/usr/bin/env bash
 token="$(cat)"
 printf '%s | %s\\n' "\${token##* }" "$*" >> "$STUB_DIR/curl.log"
-refuse() { printf '{"error":{"code":%s,"message":"%s"}}' "$1" "$2"; exit 22; }
+args="$*"
+refuse() {
+  printf '{"error":{"code":%s,"message":"%s"}}' "$1" "$2"
+  [[ "$args" == *--fail-with-body* ]] && exit 22 || exit 0
+}
 case "$*" in
   *:generateAccessToken*) echo '{"accessToken":"account-token"}' ;;
   *siteVerification/v1/token*) echo '{"method":"DNS_TXT","token":"google-site-verification=for-frapp-search"}' ;;
@@ -47,12 +52,12 @@ case "$*" in
     echo '{"id":"dns://frapp.live"}' ;;
   *"-X PUT "*) touch "$STUB_DIR/added" ;;
   *"-X GET "*)
-    [[ -n "$STUB_OWNER" || -e "$STUB_DIR/added" ]] || refuse 403 "User does not have sufficient permission for site."
-    echo '{"siteUrl":"sc-domain:frapp.live","permissionLevel":"siteOwner"}' ;;
+    [[ -n "$STUB_HAS" || -e "$STUB_DIR/added" ]] || refuse 403 "User does not have sufficient permission for site."
+    printf '{"siteUrl":"sc-domain:frapp.live","permissionLevel":"%s"}' "$STUB_LEVEL" ;;
 esac
 `;
 
-function run(args, { made = "", owner = "", sees = 1 } = {}) {
+function run(args, { made = "", has = "", level = "siteOwner", sees = 1 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "gcp-search-console-"));
   try {
     for (const [name, stub] of Object.entries({ gcloud: GCLOUD, curl: CURL, sleep: "#!/usr/bin/env bash\n" })) {
@@ -64,7 +69,15 @@ function run(args, { made = "", owner = "", sees = 1 } = {}) {
     const { status, stdout, stderr } = spawnSync("bash", [SCRIPT, ...args], {
       encoding: "utf8",
       input: "\n",
-      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, STUB_DIR: dir, STUB_MADE: made, STUB_OWNER: owner, STUB_SEES: sees },
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        STUB_DIR: dir,
+        STUB_MADE: made,
+        STUB_HAS: has,
+        STUB_LEVEL: level,
+        STUB_SEES: sees,
+      },
     });
     const [calls, asked] = logs.map((log) => readFileSync(log, "utf8").split("\n").filter(Boolean));
     return { status, stdout, stderr, calls, asked };
@@ -77,14 +90,18 @@ const args = ["production", "prod-456"];
 const ACCOUNT = "frapp-search@prod-456.iam.gserviceaccount.com";
 const verifications = (asked) => asked.filter((call) => call.includes("/webResource?"));
 
-test("the sign-in admits the automation environment alone, through a provider of its own", () => {
+test("the sign-in admits the check's own workflow alone, through a provider of its own", () => {
   const { status, stderr, calls } = run(args);
   assert.equal(status, 0, stderr);
   const [provider, ...others] = calls.filter((call) => call.includes("providers create-oidc"));
   assert.deepEqual(others, []);
   assert.match(provider, /create-oidc frapplive-frapp-automation /);
   assert.match(provider, /assertion\.repository_id == '1157424895' && assertion\.repository_owner_id == '356693519'/);
-  assert.match(provider, /assertion\.environment == 'automation'$/);
+  assert.match(
+    provider,
+    /assertion\.environment == 'automation' && assertion\.workflow_ref\.endsWith\('\/\.github\/workflows\/search-console\.yml@refs\/heads\/main'\)$/,
+  );
+  assert.ok(existsSync(join(ROOT, ".github", "workflows", "search-console.yml")));
 });
 
 test("a job may act as frapp-search and nothing else, which holds no role and no key", () => {
@@ -97,6 +114,8 @@ test("a job may act as frapp-search and nothing else, which holds no role and no
   assert.match(grants[0], /attribute\.environment\/automation --role=roles\/iam\.workloadIdentityUser$/);
   assert.match(grants[1], /--member=user:owner@example\.com --role=roles\/iam\.serviceAccountTokenCreator$/);
   assert.ok(!calls.some((call) => call.includes("keys create")));
+  // Whoever ran it may act as the account only while it runs.
+  assert.equal(calls.at(-1).replace("remove-iam", "add-iam"), grants[1]);
 });
 
 test("the account proves the domain with a DNS record of its own, then takes the property", () => {
@@ -106,7 +125,9 @@ test("the account proves the domain with a DNS record of its own, then takes the
   assert.match(stdout, new RegExp(`Done: ${ACCOUNT.replaceAll(".", "\\.")} is an owner of frapp\\.live`));
   assert.match(stderr, /Google: The token could not be found\./);
 
-  const [signIn, ...rest] = asked;
+  const signIns = asked.filter((call) => call.includes(":generateAccessToken"));
+  const [signIn] = signIns;
+  const rest = asked.filter((call) => !signIns.includes(call));
   assert.match(signIn, new RegExp(`^operator-token \\| .*${ACCOUNT.replaceAll(".", "\\.")}:generateAccessToken$`));
   assert.match(signIn, /siteverification\.verify_only","https:\/\/www\.googleapis\.com\/auth\/webmasters"\]/);
   assert.ok(rest.every((call) => call.startsWith("account-token | ")));
@@ -114,18 +135,33 @@ test("the account proves the domain with a DNS record of its own, then takes the
   assert.match(verifications(asked)[0], /"type":"INET_DOMAIN","identifier":"frapp\.live".*verificationMethod=DNS_TXT$/);
   const added = rest.findIndex((call) => /-X PUT .*\/sites\/sc-domain%3Afrapp\.live$/.test(call));
   assert.ok(added > rest.indexOf(verifications(asked)[2]));
+  // The wait for the record can outlast a sign-in, so there is a new one after it.
+  assert.equal(signIns.length, 2);
+  assert.equal(asked.lastIndexOf(signIns[1]) + 1, asked.indexOf(verifications(asked)[0]));
+  // A token on a command line is there for anyone on the machine to read.
+  assert.ok(asked.every((call) => !/Bearer|-token/.test(call.slice(call.indexOf(" | ")))));
+});
+
+test("an account with the property but not as its owner isn't done", () => {
+  for (const level of ["siteFullUser", "siteUnverifiedUser"]) {
+    const { status, stdout, calls } = run(args, { has: "yes", level });
+    assert.equal(status, 1);
+    assert.match(stdout, /Data: google-site-verification=for-frapp-search/);
+    assert.doesNotMatch(stdout, /Done:/);
+    assert.ok(!calls.some((call) => call.includes("remove-iam-policy-binding")));
+  }
 });
 
 test("a record Google never sees fails, and says how to go on", () => {
   const { status, stdout, stderr, asked } = run(args, { sees: 1000 });
   assert.equal(status, 1);
-  assert.match(stderr, /Check the record is saved as shown above, then run this again/);
+  assert.match(stderr, /Google: The token could not be found\.\nIf Google can't find the record, check it is saved/);
   assert.doesNotMatch(stdout, /Done:/);
   assert.equal(verifications(asked).length, 40);
 });
 
 test("an account that already owns the property is asked for nothing", () => {
-  const { status, stdout, stderr, asked } = run(args, { made: "yes", owner: "yes" });
+  const { status, stdout, stderr, asked } = run(args, { made: "yes", has: "yes" });
   assert.equal(status, 0, stderr);
   assert.match(stdout, /Done:/);
   assert.doesNotMatch(stdout, /Squarespace/);

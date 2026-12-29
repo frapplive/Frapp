@@ -14,9 +14,9 @@
 # from being an owner of the Search Console property, which it proves with a DNS
 # record of its own: the script shows the record and waits for it. Search
 # Console's "Add user" form isn't used, because it refuses a new service account
-# with "email not found". A job signs in as it from GitHub's `automation`
-# environment, through a provider of its own, so the deploy's sign-in still
-# admits `production` alone.
+# with "email not found". An owner can add other owners, so only that workflow,
+# as it is on main, can sign in as it. It has a provider of its own, so the
+# deploy's sign-in still admits `production` alone.
 
 set -euo pipefail
 
@@ -92,7 +92,7 @@ wait_for_record() {
     fi
     sleep 15
   done
-  refused || echo "Check the record is saved as shown above, then run this again. It asks for the same one." >&2
+  refused || echo "If Google can't find the record, check it is saved as shown above. Then run this again: it asks for the same one." >&2
   return 1
 }
 
@@ -114,16 +114,17 @@ gc services enable searchconsole.googleapis.com siteverification.googleapis.com 
 step "The account the check asks as: $SEARCH_SA"
 ensure_sa "$SEARCH_SA_NAME" "Frapp Google Search check"
 
-step "GitHub keyless sign-in for the automation environment"
-ensure_github_sign_in automation "$GITHUB_AUTOMATION_PROVIDER_ID"
+step "GitHub keyless sign-in for the weekly check"
+ensure_github_sign_in automation "$GITHUB_AUTOMATION_PROVIDER_ID" search-console.yml
 retry gc iam service-accounts add-iam-policy-binding "$SEARCH_SA" \
   --member="$GITHUB_POOL_PRINCIPAL" --role=roles/iam.workloadIdentityUser >/dev/null
 
-# Proving the domain has to be done as the account itself. An owner of the
-# project could give themselves this at any time, so it stays.
+# Proving the domain has to be done as the account itself. A run that stops
+# early leaves this for the next one, because Google can take minutes to apply it.
 step "Letting you act as the account, to make it an owner of $DOMAIN in Search Console"
+OPERATOR="user:$(gcloud config get-value account 2>/dev/null)"
 retry gc iam service-accounts add-iam-policy-binding "$SEARCH_SA" \
-  --member="user:$(gcloud config get-value account 2>/dev/null)" --role=roles/iam.serviceAccountTokenCreator >/dev/null
+  --member="$OPERATOR" --role=roles/iam.serviceAccountTokenCreator >/dev/null
 retry sign_in_as_account
 
 if ! is_owner; then
@@ -136,14 +137,20 @@ In Squarespace: Domains > $DOMAIN > DNS > DNS Settings > Custom Records > Add re
   Host: @
   Data: $RECORD
 
-A google-site-verification record is already there. That one is yours, so leave
-it as it is and add this as a second. Keep both: Google goes on checking them.
+Your own google-site-verification record is there too. Leave it as it is, and
+keep both: Google goes on checking them. If this one is there already, from an
+earlier run, go straight on.
 
 ADD
   read -r -p "Press Enter once it is saved. " || true
   echo
+  # The wait has no limit, and a sign-in lasts an hour.
+  retry sign_in_as_account
   wait_for_record
   retry add_property
 fi
+
+retry gc iam service-accounts remove-iam-policy-binding "$SEARCH_SA" \
+  --member="$OPERATOR" --role=roles/iam.serviceAccountTokenCreator >/dev/null
 
 step "Done: $SEARCH_SA is an owner of $DOMAIN in Search Console"
