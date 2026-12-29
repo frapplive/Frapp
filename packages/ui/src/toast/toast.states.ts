@@ -21,6 +21,15 @@ export const toastStates: Record<
     draws: ["box", "line"],
     words: ["Deleted", "Undo"],
   },
+  "one that stays longer for its Undo": {
+    said: {
+      line: "Minutes deleted",
+      long: true,
+      action: { label: "Undo", onAction: () => {} },
+    },
+    draws: ["box", "line"],
+    words: ["Minutes deleted", "Undo"],
+  },
   "one that waits to be closed": {
     said: { line: "Couldn't confirm the event was created", lasting: true },
     draws: ["box", "line"],

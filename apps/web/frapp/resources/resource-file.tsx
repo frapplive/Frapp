@@ -9,6 +9,7 @@ import {
   resourcePlaceOf,
   selectDownloadUrl,
   useDocument,
+  useResourceFile,
   type ResourceDocumentRow,
   type ResourcesData,
   type ResourcesIndex,
@@ -89,15 +90,9 @@ export function ResourceFile({
   const router = useRouter();
   const page = shellPage(PLACE_PATHS.resources);
   const index = data.index;
-  const listed = index?.documents.find((row) => row.id === id) ?? null;
-  // A link can land here with no list yet, or with one from before the file
-  // was added: the file's own read names and draws it meanwhile. Never a
-  // meeting's minutes, whose way on needs the list. An answer that has since
-  // become a refusal (the file was deleted) counts for nothing.
-  const own = useDocument(id, { enabled: !listed });
-  const found =
-    own.data && !own.isError && own.data.meeting_id === null ? own.data : null;
-  const doc = listed ?? found;
+  const { doc, waiting, failed } = useResourceFile(id, index, {
+    opening: true,
+  });
   const minutes = doc?.meeting_id ?? null;
   // Minutes are no file: their address opens them where Resources' rows
   // do, once the minutes read says where that is.
@@ -156,8 +151,19 @@ export function ResourceFile({
     );
   } else if (listFailed) {
     body = listFailed;
-  } else if (!index || minutes || own.isLoading) {
+  } else if (!index || minutes || waiting) {
     body = <FileSkeleton />;
+  } else if (failed) {
+    body = (
+      <div className="fr:px-pane-pad fr:pt-4">
+        <ErrorCard
+          title={RESOURCES_WORDS.cantShowFile}
+          error={failed.error}
+          retrying={failed.retrying}
+          onRetry={failed.retry}
+        />
+      </div>
+    );
   } else {
     body = (
       <div className="fr:px-pane-pad">

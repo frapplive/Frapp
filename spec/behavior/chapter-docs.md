@@ -41,6 +41,7 @@ What someone changing Documents has to know and cannot get from the code or the 
 - Folders are one flat list, drawn as a tree from " / " in the name. This was picked over real nesting because nesting would change who sees what.
 - A folder is drawn under another only when the member has the parent. No parent is ever invented, because its name would reveal a folder they can't see.
 - The "…" in a shortened Google Drive path stands for the levels left out. It is not a folder.
+- Resources opens from `GET /v1/documents/summary`: every folder with how many files it holds, and only the files that page shows. A folder's own files are read when it is opened. Only a search and Import a folder read every file. A chapter's Google Drive can hold thousands, and the Chapter tab once read them all to show one name.
 
 ## Folder management
 

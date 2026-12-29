@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
@@ -14,6 +15,7 @@ import {
 } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { DateField } from "@repo/ui/phone/date-field";
 import { TimeField } from "@repo/ui/phone/time-field";
 import { Dialog } from "@repo/ui/phone/dialog";
@@ -187,12 +189,17 @@ export function AskMoreTimeSheet({
   );
 }
 
-/** One destructive step, asked once: the way out first, the red commit last. */
+/**
+ * One destructive step, asked once: the way out first, the red commit last.
+ * With `agree`, a box to tick comes before the commit, for a loss one slip
+ * should never cause (deleting minutes).
+ */
 export function ConfirmStep({
   open,
   onClose,
   title,
   line,
+  agree,
   commit,
   pending,
   onConfirm,
@@ -201,10 +208,15 @@ export function ConfirmStep({
   onClose: () => void;
   title: string;
   line: string;
+  /** What is ticked first, and what the greyed commit says until it is. */
+  agree?: { label: string; unmet: string };
   commit: string;
   pending: boolean;
   onConfirm: () => void;
 }) {
+  const [agreed, setAgreed] = useState(false);
+  // Asked again, it is ticked again.
+  if (!open && agreed) setAgreed(false);
   return (
     <Dialog
       track="task-sheets: title"
@@ -223,12 +235,24 @@ export function ConfirmStep({
             track="task-sheets: commit"
             variant="danger"
             label={commit}
+            unmet={agree && !agreed ? agree.unmet : null}
             pending={pending}
             onPress={onConfirm}
           />
         </>
       }
-    />
+    >
+      {agree ? (
+        <Checkbox
+          checked={agreed}
+          disabled={pending}
+          track="task-sheets: agree"
+          onCheckedChange={setAgreed}
+        >
+          {agree.label}
+        </Checkbox>
+      ) : null}
+    </Dialog>
   );
 }
 

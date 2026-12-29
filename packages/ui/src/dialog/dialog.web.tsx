@@ -190,7 +190,8 @@ function DialogFrame({
       <RadixDialog.Portal container={host}>
         <RadixDialog.Overlay className={SCRIM_CLASS} />
         <RadixDialog.Content
-          aria-describedby={undefined}
+          // The line is what a screen reader says after the title.
+          {...(line ? null : { "aria-describedby": undefined })}
           onEscapeKeyDown={onEscapeKeyDown}
           onPointerDownOutside={onPointerDownOutside}
           onOpenAutoFocus={() => {
@@ -214,7 +215,11 @@ function DialogFrame({
               </RadixDialog.Title>
               {mark}
             </div>
-            {line ? <p className={uiClass("line")}>{line}</p> : null}
+            {line ? (
+              <RadixDialog.Description className={uiClass("line")}>
+                {line}
+              </RadixDialog.Description>
+            ) : null}
             {children ? (
               <div className={uiClass("field")}>{children}</div>
             ) : null}

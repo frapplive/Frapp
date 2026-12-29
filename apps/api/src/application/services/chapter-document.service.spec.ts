@@ -144,6 +144,7 @@ describe('ChapterDocumentService', () => {
       findById: jest.fn(),
       findByIds: jest.fn().mockResolvedValue([]),
       findByChapter: jest.fn(),
+      findSummary: jest.fn(),
       findByStoragePath: jest.fn().mockResolvedValue(null),
       create: jest.fn(),
       delete: jest.fn(),

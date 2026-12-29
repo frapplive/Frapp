@@ -3,7 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { minutesComposerCard } from "@repo/chat-core/composer-card";
-import { useDeleteMeeting, useMyPermissions } from "@repo/hooks";
+import {
+  useDeleteMeeting,
+  useMyPermissions,
+  useRestoreMeeting,
+} from "@repo/hooks";
 import {
   MINUTES_MENU_WORDS,
   minutesDeleteLine,
@@ -29,7 +33,7 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { tellAs } from "@repo/ui/web/toast";
+import { tellNoticeAs } from "@repo/ui/web/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
 import { copyText } from "@repo/ui/web/copy";
 
@@ -44,7 +48,7 @@ const ICONS: Record<MinutesMenuKey, SymbolName> = {
   delete: "delete",
 };
 
-const tell = tellAs("minutes-menu: line");
+const tell = tellNoticeAs("minutes-menu: line");
 
 /**
  * The minutes' ⋯ on web (#7897 row 11): the rows `minutesMenuKeys` lists
@@ -65,7 +69,7 @@ export function useMinutesMenu({
   onEdit,
   saveType,
   leave,
-  beforeDelete,
+  dropTyping,
 }: {
   view: MinutesMenuView;
   /** After a delete lands. */
@@ -79,8 +83,8 @@ export function useMinutesMenu({
    * Open event never drops typing it would have asked about.
    */
   leave?: (go: () => void) => void;
-  /** Before Delete minutes sends (an open editor drops what waits to save). */
-  beforeDelete?: () => void;
+  /** Once the minutes are deleted: an open editor drops what waits to save. */
+  dropTyping?: () => void;
 }) {
   const router = useRouter();
   // Send in chat's picker, mounted only while it asks.
@@ -141,7 +145,7 @@ export function useMinutesMenu({
         />
       ) : null}
       {menu.deleting ? (
-        <DeleteMinutes menu={menu} beforeDelete={beforeDelete} />
+        <DeleteMinutes menu={menu} dropTyping={dropTyping} />
       ) : null}
     </>
   );
@@ -152,24 +156,33 @@ export function useMinutesMenu({
 /** Delete minutes' question, mounted only while it is asked. */
 function DeleteMinutes({
   menu,
-  beforeDelete,
+  dropTyping,
 }: {
   menu: ReturnType<typeof useMinutesMenuModel<MenuEntry>>;
-  beforeDelete?: () => void;
+  dropTyping?: () => void;
 }) {
   const meeting = menu.deleting!;
   const onDeleted = menu.deleted;
   const remove = useDeleteMeeting();
+  const restore = useRestoreMeeting();
   return (
     <ConfirmDialog
       open
       onOpenChange={(next) => (next ? null : menu.closeDeleting())}
       title={MINUTES_MENU_WORDS.deleteTitle}
       line={minutesDeleteLine(meeting)}
+      agree={{
+        label: MINUTES_MENU_WORDS.deleteAgree,
+        unmet: MINUTES_MENU_WORDS.deleteUnmet,
+      }}
       commit={MINUTES_MENU_WORDS.deleteCommit}
       pending={remove.isPending}
       onConfirm={() =>
-        deleteMinutes(remove, meeting, { tell, beforeDelete, onDeleted })
+        void deleteMinutes({ remove, restore }, meeting, {
+          tell,
+          dropTyping,
+          onDeleted,
+        })
       }
     />
   );

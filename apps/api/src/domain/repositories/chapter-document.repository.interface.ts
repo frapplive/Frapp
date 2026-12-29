@@ -1,5 +1,6 @@
 import type {
   ChapterDocument,
+  DocumentsSummary,
   MinutesRowLists,
 } from '../entities/chapter-document.entity';
 
@@ -42,6 +43,11 @@ export interface IChapterDocumentRepository {
     chapterId: string,
     filter?: ChapterDocumentFilter,
   ): Promise<ChapterDocument[]>;
+  /**
+   * What Resources opens with for `userId`, unjudged: the caller keeps the
+   * rows and counts the member may see.
+   */
+  findSummary(chapterId: string, userId: string): Promise<DocumentsSummary>;
   /**
    * One page of the chapter's files (no minutes rows), in id order after
    * `after`, carrying only what visibility reads (#7112).

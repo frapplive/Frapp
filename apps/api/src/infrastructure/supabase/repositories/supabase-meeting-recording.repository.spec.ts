@@ -128,11 +128,23 @@ describe('SupabaseMeetingRecordingRepository — tenant scope', () => {
     );
   });
 
-  it('answers which paths a row still names', async () => {
+  it('asks the database which paths are still named, and nothing for none', async () => {
+    harness = createTenantHarness({
+      tables: {},
+      rpc: { meeting_audio_still_named: { data: [PATH] } },
+    });
+    repo = new SupabaseMeetingRecordingRepository(harness.client);
+    await expect(repo.pathsStillNamed([])).resolves.toEqual([]);
+    expect(harness.rpcCalls).toEqual([]);
     await expect(
       repo.pathsStillNamed([PATH, 'shared/gone.m4a']),
-    ).resolves.toEqual([PATH, PATH]);
-    await expect(repo.pathsStillNamed([])).resolves.toEqual([]);
+    ).resolves.toEqual([PATH]);
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'meeting_audio_still_named',
+        args: { p_paths: [PATH, 'shared/gone.m4a'] },
+      },
+    ]);
   });
 
   it('the retention sweep deletes by age, in every chapter', async () => {

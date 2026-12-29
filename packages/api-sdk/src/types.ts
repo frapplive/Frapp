@@ -3354,7 +3354,7 @@ export interface paths {
         get: operations["MeetingController_getOne_v1"];
         put?: never;
         post?: never;
-        /** Delete minutes: someone who can delete minutes, or the author of an unposted draft */
+        /** Delete minutes: someone who can delete minutes, or the author of an unposted draft. Whoever deleted them can bring them back just after (`POST /meetings/{id}/restore`) */
         delete: operations["MeetingController_delete_v1"];
         options?: never;
         head?: never;
@@ -3444,6 +3444,23 @@ export interface paths {
         post?: never;
         /** The caller’s phone stopped recording these minutes */
         delete: operations["MeetingController_clearLiveRecording_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo deleting minutes, just after deleting them: they come back as they were, with their recording, notes and file. 409 `meeting.delete_settled` once it is too late, `meeting.already_started` when their meeting has new minutes */
+        post: operations["MeetingController_restore_v1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7231,6 +7248,23 @@ export interface paths {
         put?: never;
         /** Move up to 200 documents into one folder; if one may not move, none does (not copies from the Google Drive folder) */
         post: operations["ChapterDocumentController_move_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What Resources opens with: the folders with what each holds, and the files its first page names */
+        get: operations["ChapterDocumentController_summary_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18871,6 +18905,44 @@ export interface components {
             /** @description Folder name to move them into; null for no folder. */
             folder: string | null;
         };
+        CountedDocumentFolderDto: {
+            id: string;
+            chapter_id: string;
+            name: string;
+            sort_order: number;
+            created_at: string;
+            /** @description When an officer pinned it for the whole chapter, or null */
+            pinned_at: string | null;
+            /** @description Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents */
+            who_can_see: string[] | null;
+            /** @description The tiers and roles that can edit in the folder (#6449): add, rename, move and delete files, and upload new versions */
+            can_edit: string[];
+            /** @description The tiers and roles that can manage the folder (#6449): also pin, and change its lists */
+            can_manage: string[];
+            /**
+             * @description The caller's own level in the folder (#6449): `manage` for chapter_docs:manage and the President wherever they see
+             * @enum {string}
+             */
+            my_level: "view" | "edit" | "manage";
+            /** @description Whether the caller may add a file here: Can edit, or chapter_docs:upload, which adds wherever its holder sees */
+            my_can_add: boolean;
+            /** @description The Google Drive folder it mirrors, or null (#5220). Its name follows Drive, so it is renamed and deleted there, not here. */
+            drive_folder_id: string | null;
+            /** @description Set on a folder the minutes flow files into (#5949): `root` for the chapter's Minutes folder, or a repeating meeting's series for that series' folder. */
+            minutes_series_key: string | null;
+            /** @description How many files directly in it the caller sees, the rows that file minutes among them */
+            files: number;
+            /**
+             * Format: date-time
+             * @description When one of those files last changed; null when it has none
+             */
+            changed_at: string | null;
+        };
+        DocumentsSummaryDto: {
+            folders: components["schemas"]["CountedDocumentFolderDto"][];
+            /** @description Not every file: those in no folder, pinned, starred by the caller, that file a meeting's minutes, or that have a who-can-see list of their own, and the last few to change under each folder of the first level. `GET /v1/documents?folder=` has all of a folder's. */
+            documents: components["schemas"]["ChapterDocumentDto"][];
+        };
         DocumentsAnyDto: {
             /** @description True when the caller sees at least one file, as `GET /v1/documents` with no folder, search or minutes would list */
             any: boolean;
@@ -30442,6 +30514,34 @@ export interface operations {
             };
         };
     };
+    MeetingController_restore_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     AttendanceController_checkIn_v1: {
         parameters: {
             query?: never;
@@ -38498,6 +38598,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterDocumentDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterDocumentController_summary_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentsSummaryDto"];
                 };
             };
             /** @description Error */

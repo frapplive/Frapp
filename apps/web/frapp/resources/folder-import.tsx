@@ -18,8 +18,10 @@ import {
   putSignedUpload,
   useConfirmDocumentUploads,
   useDocumentTypes,
+  useDocuments,
   useInvalidateDocuments,
   useRequestDocumentUploadUrls,
+  type ResourceDocumentRow,
   type ResourcesData,
 } from "@repo/hooks";
 import { MAX_UPLOAD_LABEL, acceptAttribute } from "@repo/validation";
@@ -55,6 +57,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "@repo/ui/web/picker";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -146,6 +149,79 @@ export function FolderImportPane({
   data: ResourcesData;
   onBack: () => void;
 }) {
+  // It looks for copies among every file, so it opens once they are all here.
+  const every = useDocuments({ minutes: true });
+  if (every.data) {
+    return (
+      <FolderImportForm data={data} library={every.data} onBack={onBack} />
+    );
+  }
+  return (
+    <Pane
+      aria-label={W.title}
+      // A folder dropped this soon isn't taken, nor opened by the browser.
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => event.preventDefault()}
+    >
+      <PaneHeader
+        title={W.title}
+        back={{ to: RESOURCES_WORDS.resources, onBack }}
+        compact
+      />
+      <PaneBody>
+        {every.isError ? (
+          <ErrorCard
+            title={RESOURCES_WORDS.cantLoadFiles}
+            error={every.error}
+            retrying={every.isFetching}
+            onRetry={() => void every.refetch()}
+          />
+        ) : (
+          <DropArea unmet={RESOURCES_WORDS.loading} />
+        )}
+      </PaneBody>
+    </Pane>
+  );
+}
+
+/** Where a folder is dropped or picked, `unmet` until one can be. */
+function DropArea({
+  unmet,
+  onFolder,
+  onFiles,
+}: {
+  unmet: string | null;
+  onFolder?: () => void;
+  onFiles?: () => void;
+}) {
+  return (
+    <div className="fr:flex fr:flex-col fr:items-center fr:gap-3 fr:pt-16 fr:text-center">
+      <h2 className="fr:m-0 fr:text-display">{W.dropHere}</h2>
+      <p className="fr:m-0 fr:text-label fr:text-text-muted">{W.dropLine}</p>
+      <div className="fr:flex fr:gap-2">
+        <Button
+          label={W.chooseFolder}
+          symbol="upFolder"
+          variant="main"
+          unmet={unmet}
+          onClick={onFolder}
+        />
+        <Button label={W.chooseFiles} unmet={unmet} onClick={onFiles} />
+      </div>
+    </div>
+  );
+}
+
+function FolderImportForm({
+  data,
+  library,
+  onBack,
+}: {
+  data: ResourcesData;
+  /** Every file, to find the likely copies by. */
+  library: readonly ResourceDocumentRow[];
+  onBack: () => void;
+}) {
   const { hold } = usePaidWriteHold();
   const requestUrls = useRequestDocumentUploadUrls();
   const confirmUploads = useConfirmDocumentUploads();
@@ -168,11 +244,9 @@ export function FolderImportPane({
       // Documents does (chapter-docs.md § Document types).
       typeOptions: typesQuery.isSuccess
         ? documentTypeRows(typesQuery.data).map((type) => type.name)
-        : documentTypeOptions(
-            (data.index?.documents ?? []).map((doc) => doc.document_type),
-          ),
+        : documentTypeOptions(library.map((doc) => doc.document_type)),
       folders: (data.folderRows ?? []).map((row) => row.name),
-      documents: (data.index?.documents ?? []).flatMap((doc) =>
+      documents: library.flatMap((doc) =>
         typeof doc.storage_path === "string"
           ? [
               {
@@ -186,7 +260,7 @@ export function FolderImportPane({
           : [],
       ),
     }),
-    [typesQuery.isSuccess, typesQuery.data, data.folderRows, data.index],
+    [typesQuery.isSuccess, typesQuery.data, data.folderRows, library],
   );
 
   const run = useSyncExternalStore(
@@ -311,26 +385,11 @@ export function FolderImportPane({
       />
       <PaneBody className="fr:gap-4">
         {empty ? (
-          <div className="fr:flex fr:flex-col fr:items-center fr:gap-3 fr:pt-16 fr:text-center">
-            <h2 className="fr:m-0 fr:text-display">{W.dropHere}</h2>
-            <p className="fr:m-0 fr:text-label fr:text-text-muted">
-              {W.dropLine}
-            </p>
-            <div className="fr:flex fr:gap-2">
-              <Button
-                label={W.chooseFolder}
-                symbol="upFolder"
-                variant="main"
-                unmet={hold}
-                onClick={() => pickFolder.current?.click()}
-              />
-              <Button
-                label={W.chooseFiles}
-                unmet={hold}
-                onClick={() => pickFiles.current?.click()}
-              />
-            </div>
-          </div>
+          <DropArea
+            unmet={hold}
+            onFolder={() => pickFolder.current?.click()}
+            onFiles={() => pickFiles.current?.click()}
+          />
         ) : view.applied && run ? (
           <ImportProgress view={view} run={run} />
         ) : run ? (

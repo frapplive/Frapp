@@ -75,8 +75,9 @@ export interface IMeetingRecordingRepository {
    */
   listWithAudio(limit: number): Promise<MeetingRecording[]>;
   /**
-   * Of these storage paths, the ones a row still names as its file. The
-   * audio sweep deletes every object that is not among them.
+   * Of these storage paths, the ones a row still names as its file, or
+   * that Undo could still bring back with deleted minutes. The audio sweep
+   * deletes every object that is not among them.
    */
   pathsStillNamed(paths: readonly string[]): Promise<string[]>;
   /**

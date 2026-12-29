@@ -292,6 +292,8 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // after its two minutes.
   "meeting.link_leaves_you_out",
   "meeting.link_settled",
+  // Undo pressed on deleted minutes after its two minutes.
+  "meeting.delete_settled",
   // Posting minutes started with no meeting before one is linked (Paul,
   // 2026-11-20). Current clients hold Post until then; an older phone build
   // that can open such minutes doesn't.

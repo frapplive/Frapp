@@ -21,6 +21,7 @@ import {
   entriesOutranking,
   eventIdsOf,
   folderListsByName,
+  followsFolder,
   isDriveFolderCopy,
   isOwnUpload,
   levelAtLeast,
@@ -182,6 +183,14 @@ export interface DocumentAccessOptions {
 export type LeveledFolder = ChapterDocumentFolder & {
   my_level: FolderLevel;
   my_can_add: boolean;
+};
+
+/** A folder as Resources opens with it: what is in it, in place of its files. */
+export type CountedFolder = LeveledFolder & {
+  /** The files directly in it that the caller sees. */
+  files: number;
+  /** When one of them last changed, or null when it holds none. */
+  changed_at: string | null;
 };
 
 /** What saving a folder's lists answers (`PUT /documents/folders/:id/access`). */
@@ -1987,6 +1996,58 @@ export class ChapterDocumentService {
     chapterId: string,
     userId: string,
   ): Promise<LeveledFolder[]> {
+    return (await this.leveledFolders(chapterId, userId)).folders;
+  }
+
+  /**
+   * What Resources opens with (#7680): the folders the member sees, each with
+   * how many files it holds for them, and the rows the page names. A folder's
+   * own files are `findByChapter`'s, read when it is opened.
+   */
+  async summary(
+    chapterId: string,
+    userId: string,
+  ): Promise<{ folders: CountedFolder[]; documents: ListedDocument[] }> {
+    const [{ files, counts }, { folders, findOnly }] = await Promise.all([
+      this.documentRepo.findSummary(chapterId, userId),
+      this.leveledFolders(chapterId, userId),
+    ]);
+    const { documents, minutes } = await this.seen(chapterId, userId, files);
+    const byFolder = new Map(counts.map((count) => [count.folder, count]));
+    const rows = new Map<string, ChapterDocument[]>();
+    for (const doc of documents) {
+      if (doc.folder === null) continue;
+      const inFolder = rows.get(doc.folder);
+      if (inFolder) inFolder.push(doc);
+      else rows.set(doc.folder, [doc]);
+    }
+    return {
+      folders: folders.map((folder) => {
+        // A folder shown only to find a file in it keeps what else it holds
+        // to itself, its number included.
+        const hidden = findOnly.has(folder.name);
+        const counted = hidden ? undefined : byFolder.get(folder.name);
+        const own = (rows.get(folder.name) ?? []).filter(
+          (doc) => hidden || !followsFolder(doc),
+        );
+        return {
+          ...folder,
+          files: (counted?.files ?? 0) + own.length,
+          changed_at: latest([
+            ...(counted ? [counted.changed_at] : []),
+            ...own.map((doc) => doc.drive_modified_at ?? doc.created_at),
+          ]),
+        };
+      }),
+      documents: documents.map((doc) => listed(doc, minutes)),
+    };
+  }
+
+  /** `listFolders`, with the ones shown only to find a file in them. */
+  private async leveledFolders(
+    chapterId: string,
+    userId: string,
+  ): Promise<{ folders: LeveledFolder[]; findOnly: ReadonlySet<string> }> {
     const [{ folders: seen, findOnly }, held] = await Promise.all([
       this.foldersSeen(chapterId, userId),
       this.held(chapterId, userId),
@@ -2001,7 +2062,7 @@ export class ChapterDocumentService {
       )
         ? (await this.viewerFor(chapterId, userId, false)).holder
         : null;
-    return seen.map((folder) => {
+    const folders = seen.map((folder): LeveledFolder => {
       // Shown only through a file's added readers (#7890): there to find
       // that file, so Can view and nothing added to it.
       if (findOnly.has(folder.name)) {
@@ -2014,6 +2075,7 @@ export class ChapterDocumentService {
           : 'view';
       return { ...folder, my_level: level, my_can_add: mayAddAt(level, held) };
     });
+    return { folders, findOnly };
   }
 
   /**
@@ -2683,6 +2745,15 @@ function listed(
   return facts
     ? { ...document, title: facts.event_name, minutes: facts }
     : { ...document, minutes: null };
+}
+
+/** The latest of `times`, or null for none. */
+function latest(times: readonly string[]): string | null {
+  return times.reduce<string | null>(
+    (last, time) =>
+      last === null || Date.parse(time) > Date.parse(last) ? time : last,
+    null,
+  );
 }
 
 /**
