@@ -14,6 +14,7 @@ import { FrappClientProvider } from "@repo/hooks";
 import type { TeamReport } from "@repo/hooks";
 import {
   FRAPP_TEAM_ONLY_CODE,
+  moreLabel,
   NOT_FOUND_WORDS,
   TEAM_REPORT_WORDS as WORDS,
 } from "@repo/validation";
@@ -120,6 +121,39 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Frapp's own reports", () => {
+  it("shows a reported conversation as what they wrote there, with no message to remove", async () => {
+    const said = ["hey", "why won't you answer", "last chance"];
+    shows(
+      report({
+        kind: "conversation",
+        words: null,
+        message_gone: true,
+        messages: said.map((words, index) => ({
+          words,
+          created_at: ago(said.length - index),
+        })),
+        where: { council_name: null, job: null, direct: true },
+      }),
+    );
+    open();
+    const list = (await screen.findByText(said[0]!)).closest("ol")!;
+    // Oldest first, as they were written.
+    expect([...list.children].map((line) => line.textContent)).toEqual(said);
+    expect(
+      screen.getByText(
+        WORDS.where({ council_name: null, job: null, direct: true })!,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(WORDS.messageGone)).toBeNull();
+    await menu(moreLabel("Jordan Ellis"));
+    expect(
+      screen.queryByRole("menuitem", { name: WORDS.removeMessage }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: WORDS.stop.week }),
+    ).toBeInTheDocument();
+  });
+
   it("shows who wrote it, their chapter, the words and the facts", async () => {
     shows(report({ note: "third time this week" }));
     open();
