@@ -8,6 +8,10 @@ import { abortable, throwIfAborted } from "@repo/api-sdk/abort";
  */
 export const RATE_LIMIT_WAITS_MS: readonly number[] = [15_000, 30_000, 45_000];
 
+/** The API's own rate limit refused it, and not a busy server (`isServerBusy`). */
+export const isRateLimited = (error: unknown): boolean =>
+  statusOf(error) === 429 && !isServerBusy(error);
+
 const realSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -41,7 +45,7 @@ export async function waitOutRateLimit<T>(
     try {
       return await call();
     } catch (error) {
-      if (statusOf(error) !== 429 || isServerBusy(error)) throw error;
+      if (!isRateLimited(error)) throw error;
       const wait = RATE_LIMIT_WAITS_MS[attempt];
       if (wait === undefined) {
         options.onGaveUp?.(error);

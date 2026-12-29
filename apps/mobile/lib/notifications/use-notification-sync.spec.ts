@@ -33,7 +33,8 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => state.queryClient,
 }));
 vi.mock("@repo/hooks", () => ({
-  invalidateNotificationLists: (client: unknown) => state.invalidate(client),
+  invalidateNotificationLists: (client: unknown, options: unknown) =>
+    state.invalidate(client, options),
   useMarkNotificationScreensSeen: (
     screens: readonly string[],
     options: { enabled?: boolean },
@@ -93,7 +94,16 @@ describe("useNotificationSyncRuntime: the change ping (#3929)", () => {
     (configure as (c: typeof channel) => unknown)(channel);
     handlers[0]!();
 
-    expect(state.invalidate).toHaveBeenCalledWith(state.queryClient);
+    expect(state.invalidate).toHaveBeenLastCalledWith(state.queryClient, {
+      later: false,
+    });
+
+    // Closed, the read waits for the app's return.
+    state.appState = "background";
+    handlers[0]!();
+    expect(state.invalidate).toHaveBeenLastCalledWith(state.queryClient, {
+      later: true,
+    });
   });
 
   it("joins nothing until a member is known, and leaves the topic on sign-out", () => {

@@ -10,8 +10,11 @@ export interface IAiConnectionRepository {
   findById(id: string): Promise<AiConnection | null>;
   /** This member's connections to one chapter. */
   findByMember(chapterId: string, userId: string): Promise<AiConnection[]>;
-  /** The clients this member has a connection for, in every chapter. */
-  clientIdsOf(userId: string): Promise<string[]>;
+  /**
+   * This member's connections in every chapter whose app still has a sign-in in
+   * Auth, or was connected just now and is about to have one.
+   */
+  findLive(userId: string): Promise<AiConnection[]>;
   /** This member's connection for that client, whichever chapter it is for. */
   findByClient(userId: string, clientId: string): Promise<AiConnection | null>;
   /**
@@ -24,6 +27,11 @@ export interface IAiConnectionRepository {
     client_id: string;
     app: AiConnection['app'];
   }): Promise<AiConnection>;
+  /**
+   * Unties an unanswered sign-in request from this member's account, so another
+   * account can open it. False when it is over, or is another account's.
+   */
+  releaseRequest(userId: string, requestId: string): Promise<boolean>;
   /** Undoes the `connect` that put `replacement` in this one's place. */
   putBack(connection: AiConnection, replacement: AiConnection): Promise<void>;
   markUsed(connection: AiConnection, at: string): Promise<void>;

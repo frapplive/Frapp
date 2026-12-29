@@ -397,29 +397,9 @@ describe("AuthSessionProvider — the API client's token", () => {
     // failed remote revoke must not leave the previous member's rows behind.
     expect(queryClient.getQueryData(ACCOUNT_AGNOSTIC_KEY)).toBeUndefined();
     expect(resetObservabilityOnLogout).toHaveBeenCalledTimes(1);
-    // And the session supabase-js kept is ended on this device (#5935).
-    expect(client!.auth.signOut).toHaveBeenLastCalledWith({ scope: "local" });
   });
 
-  it("ends the session on this device when the global sign-out returns an error (#5935)", async () => {
-    mockState.initialSession = SESSION;
-    const { result } = renderHook(() => useAuthSession(), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe("authenticated"));
-
-    const client = vi.mocked(getSupabaseClient)();
-    vi.mocked(client!.auth.signOut).mockResolvedValueOnce({
-      error: new AuthRetryableFetchError("Failed to fetch", 0),
-    } as never);
-
-    await act(async () => {
-      await result.current.signOut();
-    });
-
-    expect(client!.auth.signOut).toHaveBeenCalledTimes(2);
-    expect(client!.auth.signOut).toHaveBeenLastCalledWith({ scope: "local" });
-  });
-
-  it("signs out once when the global sign-out succeeds", async () => {
+  it("signs out this phone alone, never the member's other devices", async () => {
     mockState.initialSession = SESSION;
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("authenticated"));
@@ -429,7 +409,46 @@ describe("AuthSessionProvider — the API client's token", () => {
     });
 
     const client = vi.mocked(getSupabaseClient)();
-    expect(client!.auth.signOut).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(client!.auth.signOut).mock.calls).toEqual([
+      [{ scope: "local" }],
+    ]);
+  });
+
+  it("leaves alone whoever signs in before Auth has answered", async () => {
+    mockState.initialSession = SESSION;
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    // The stored session goes at once; the request to end it hangs.
+    let answer = () => {};
+    const client = vi.mocked(getSupabaseClient)();
+    vi.mocked(client!.auth.signOut).mockImplementationOnce(async () => {
+      emitAuthChange(null);
+      await new Promise<void>((resolve) => (answer = resolve));
+      return { error: null };
+    });
+    let signedOut = Promise.resolve();
+    await act(async () => {
+      signedOut = result.current.signOut();
+    });
+    expect(result.current.status).toBe("unauthenticated");
+    expect(resetObservabilityOnLogout).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      emitAuthChange({ ...SESSION, access_token: "next-member" });
+    });
+    queryClient.setQueryData(ACCOUNT_AGNOSTIC_KEY, ["next-member-row"]);
+    await act(async () => {
+      answer();
+      await signedOut;
+    });
+
+    expect(result.current.status).toBe("authenticated");
+    expect(await readAuthToken()).toBe("next-member");
+    expect(queryClient.getQueryData(ACCOUNT_AGNOSTIC_KEY)).toEqual([
+      "next-member-row",
+    ]);
+    expect(resetObservabilityOnLogout).toHaveBeenCalledTimes(1);
   });
 });
 

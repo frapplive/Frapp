@@ -752,6 +752,35 @@ describe("createFrappClient onCall", () => {
     expect(heard[0].call.requestId).toMatch(/^req_/);
   });
 
+  it.each([
+    ["before its answer starts", () => new Promise<Response>(() => undefined)],
+    [
+      "while its answer downloads",
+      async () =>
+        new Response(new ReadableStream({ start: () => undefined }), {
+          headers: { "Content-Type": "application/json" },
+        }),
+    ],
+  ])(
+    "lets go at once of a read cancelled %s, though the phone never settles it",
+    async (_name, respond) => {
+      vi.useFakeTimers();
+      const { client, heard } = setup(respond);
+      const stop = new AbortController();
+      const read = client
+        .GET("/v1/events", { signal: stop.signal })
+        .catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(heard[0].ended).toEqual([]);
+      stop.abort();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(heard[0].ended).toMatchObject([{ outcome: "abandoned" }]);
+      expect(((await read) as Error).name).toBe("AbortError");
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS.read);
+      expect(heard[0].ended).toHaveLength(1);
+    },
+  );
+
   it("names the chapter a call names itself, through the generic request() too", async () => {
     const { client, heard } = setup(async () => Response.json([]), {
       getChapterId: () => "c1",

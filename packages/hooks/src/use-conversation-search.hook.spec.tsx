@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SIDE_PANE_WORDS } from "@repo/validation";
+import { SEARCH_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { useConversationSearch } from "./use-conversation-search";
 import type { SearchFilters } from "./use-search";
 
@@ -47,7 +47,11 @@ vi.mock("./use-members", async (importOriginal) => ({
   useMemberDisplayNames: () => named(people.here ?? people.chapter),
   useChapterDisplayNames: () => named(people.chapter),
 }));
-const wait = vi.hoisted(() => ({ held: null as string | null }));
+const wait = vi.hoisted(() => ({
+  held: null as string | null,
+  tooMany: false,
+}));
+vi.mock("./search-pace", () => ({ useSearchHeld: () => wait.tooMany }));
 vi.mock("./use-debounced-value", () => ({
   useDebouncedValue: <T,>(value: T) => (wait.held ?? value) as T,
 }));
@@ -81,6 +85,7 @@ const typed = (words = "dues") => {
 beforeEach(() => {
   vi.clearAllMocks();
   wait.held = null;
+  wait.tooMany = false;
   search.asked = [];
   search.answer = answered([]);
 });
@@ -102,6 +107,20 @@ describe("what stands under the filters", () => {
     search.answer = { ...answered([]), data: undefined, isFetching: true };
     const first = typed().current;
     expect([first.shows, first.counted]).toEqual(["searching", ""]);
+  });
+
+  it("says that it asks again after too many searches, and is no failure", () => {
+    wait.tooMany = true;
+    search.answer = { ...answered([]), data: undefined, isFetching: true };
+    const { current } = typed();
+    expect([current.shows, current.line, current.counted]).toEqual([
+      "held",
+      SEARCH_WORDS.tooMany,
+      // Told to a screen reader too, which nothing else would.
+      SEARCH_WORDS.tooMany,
+    ]);
+    search.answer = answered([message("m1", "c1", "u2")]);
+    expect(typed().current.shows).toBe("found");
   });
 
   it("keeps the list while the same search is asked again", () => {

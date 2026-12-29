@@ -19,6 +19,7 @@ type Answer = {
 const search = vi.hoisted(() => ({
   asked: [] as { query: string; filters: SearchFilters | undefined }[],
   answer: {} as Answer,
+  held: false,
 }));
 
 vi.mock("react-native", async () => {
@@ -36,6 +37,10 @@ vi.mock("@repo/hooks/use-search", async (importOriginal) => ({
     search.asked.push({ query, filters });
     return search.answer;
   },
+}));
+vi.mock("@repo/hooks/search-pace", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/search-pace")>()),
+  useSearchHeld: () => search.held,
 }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
@@ -87,7 +92,8 @@ vi.mock("@repo/hooks/use-debounced-value", () => ({
 
 import { useRouter } from "expo-router";
 import { SEARCH_MIN_QUERY_LENGTH } from "@repo/hooks/use-search";
-import { SIDE_PANE_WORDS } from "@repo/validation";
+import { AccessibilityInfo } from "react-native";
+import { SEARCH_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { resetJumpRequests, useJumpRequests } from "@/frapp/chat/jump-request";
 import { SearchScreen } from "@/frapp/chat/search-screen";
 import { channelPath } from "@/frapp/shell/places";
@@ -127,6 +133,7 @@ describe("a search inside a conversation on the phone", () => {
     vi.clearAllMocks();
     search.asked = [];
     search.answer = answer([]);
+    search.held = false;
     resetJumpRequests();
   });
   afterEach(() => {
@@ -320,5 +327,20 @@ describe("a search inside a conversation on the phone", () => {
     expect(retry).toBeDefined();
     await act(async () => retry!.props.onPress());
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that it asks again after too many searches, to a screen reader too", async () => {
+    const announce = vi.spyOn(AccessibilityInfo, "announceForAccessibility");
+    search.held = true;
+    search.answer = {
+      isFetching: true,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    };
+    await draw();
+    await type("dues");
+    expect(screenText(tree!)).toContain(SEARCH_WORDS.tooMany);
+    expect(announce).toHaveBeenCalledWith(SEARCH_WORDS.tooMany);
   });
 });

@@ -180,6 +180,9 @@ export class AiConnectionService {
 
   /** Not now: the app is told no, and the member goes back to it. */
   async decline(requestId: string, member: ConnectingMember): Promise<string> {
+    // Opened first: Auth takes no answer to one that was let go of (`release`).
+    const request = await this.signIns.open(requestId, member.token);
+    if (!request || 'redirectUrl' in request) throw new GoneError(OVER);
     const redirectUrl = await this.signIns.answer(
       requestId,
       member.token,
@@ -192,10 +195,26 @@ export class AiConnectionService {
     return this.wayBack(redirectUrl);
   }
 
-  /** The apps this member has connected to one chapter, each once. */
+  /**
+   * Switch account: the request is let go of, so the account they sign in to
+   * next can open it. Auth ties one to the first account that opens it.
+   */
+  async release(requestId: string, userId: string): Promise<void> {
+    const released = await this.connections.releaseRequest(userId, requestId);
+    this.track('ai-app-connect-released', userId, null, {
+      outcome: released ? 'released' : 'expired',
+    });
+    if (!released) throw new GoneError(OVER);
+  }
+
+  /**
+   * The apps this member has connected to one chapter, each once. One whose
+   * sign-in has ended in Auth can't ask anything, so it isn't one of them.
+   */
   async connected(chapterId: string, userId: string): Promise<ConnectedApp[]> {
     const apps = new Map<AiApp, string>();
-    for (const row of await this.connections.findByMember(chapterId, userId)) {
+    for (const row of await this.connections.findLive(userId)) {
+      if (row.chapter_id !== chapterId) continue;
       const since = apps.get(row.app);
       if (!since || row.created_at < since) apps.set(row.app, row.created_at);
     }
@@ -256,14 +275,16 @@ export class AiConnectionService {
    * Takes back approvals with no live connection behind them. Auth remembers an
    * approval and answers that client by itself next time, so a member who left
    * a chapter would never see the page again, and the app would get a sign-in
-   * that ends in a refusal.
+   * that ends in a refusal. One whose sign-in ended would go back to the old
+   * chapter without being asked which.
    */
   private async dropEndedApprovals(member: ConnectingMember): Promise<void> {
-    const [approved, connected] = await Promise.all([
+    const [approved, live] = await Promise.all([
       this.signIns.approvedClientIds(member.token),
-      this.connections.clientIdsOf(member.userId),
+      this.connections.findLive(member.userId),
     ]);
-    const ended = approved.filter((id) => !connected.includes(id));
+    const connected = new Set(live.map((row) => row.client_id));
+    const ended = approved.filter((id) => !connected.has(id));
     await Promise.all(ended.map((id) => this.signIns.revoke(id, member.token)));
   }
 

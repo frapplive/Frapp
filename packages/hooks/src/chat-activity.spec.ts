@@ -856,6 +856,59 @@ describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
     expect(markRead).toHaveBeenCalledTimes(2);
   });
 
+  test("a phone's app that closes sends its held stamp and reads nothing, nor for a message it was still waiting on", async () => {
+    let closed = false;
+    const { handle, flushStamps } = createChatActivityHandler({
+      queryClient,
+      viewerId: () => VIEWER,
+      viewing: () => viewing,
+      claimed: () => claimed,
+      closed: () => closed,
+      markRead,
+    });
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    invalidate.mockClear();
+    handle(message("c1", OTHER));
+    handle(message("c2", OTHER));
+    closed = true;
+    viewing = null;
+
+    flushStamps();
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).toHaveBeenCalledTimes(2);
+    expect(invalidate).not.toHaveBeenCalled();
+
+    // Its return is told to it as a resync, which reads.
+    closed = false;
+    handle({ type: "resync" });
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      exact: true,
+    });
+  });
+
+  test("a channel refused while the phone's app is closed is forgotten now, and the list read later", () => {
+    const { handle } = createChatActivityHandler({
+      queryClient,
+      viewerId: () => VIEWER,
+      viewing: () => null,
+      closed: () => true,
+      markRead,
+    });
+    handle({ type: "unavailable", channelId: "gone" });
+    expect(isChannelGone("gone")).toBe(true);
+    expect(invalidate.mock.calls.map(([filters]) => filters)).toEqual([
+      expect.objectContaining({
+        queryKey: CHANNEL_LIST_KEY,
+        refetchType: "none",
+      }),
+      expect.objectContaining({ refetchType: "none" }),
+    ]);
+    markChannelBack("gone");
+  });
+
   test("flushStamps drops a held stamp for a channel the member already left", async () => {
     const { handle, flushStamps } = handler();
     handle(message("c1", OTHER));

@@ -230,15 +230,20 @@ function invalidateChannelSet(
   options?: {
     /** Reads to pass over, a deleted channel's own (`forgetChannel`). */
     except?: GoneQuery;
+    /** Only marks them old, for the app's return to the front to read. */
+    later?: boolean;
   },
 ): void {
   const except = options?.except;
+  const when = options?.later ? ({ refetchType: "none" } as const) : {};
   void queryClient.invalidateQueries({
     queryKey: ["channels"],
+    ...when,
     ...(except ? { predicate: (query) => !except(query) } : {}),
   });
   void queryClient.invalidateQueries({
     queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
+    ...when,
   });
 }
 
@@ -249,11 +254,15 @@ function invalidateChannelSet(
  * rail drops it without one more request for the channel itself. Read stamps
  * skip it from now on (`isChannelGone`).
  */
-export function forgetChannel(queryClient: QueryClient, channelId: string) {
+export function forgetChannel(
+  queryClient: QueryClient,
+  channelId: string,
+  { later = false }: { later?: boolean } = {},
+) {
   markChannelGone(channelId);
   const own = channelOwnQuery(channelId);
   forgetGoneQueries(queryClient, own);
-  invalidateChannelSet(queryClient, { except: own });
+  invalidateChannelSet(queryClient, { except: own, later });
 }
 
 export function usePinnedMessages(channelId: string) {

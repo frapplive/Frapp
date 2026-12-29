@@ -86,18 +86,6 @@ export function cardDay(date: string): string {
   }).format(new Date(date));
 }
 
-/** "due Tuesday" this coming week, "due December 11" otherwise. */
-export function dueWords(date: string, context: AppToolContext): string {
-  const ahead = daysBetween(today(context), date);
-  if (ahead === 0) return 'due today';
-  return `due ${new Intl.DateTimeFormat('en-US', {
-    ...(ahead > 0 && ahead < 7
-      ? { weekday: 'long' }
-      : { month: 'long', day: 'numeric' }),
-    timeZone: 'UTC',
-  }).format(new Date(date))}`;
-}
-
 /** Whole days a late task is past its day, or null when it isn't late. */
 export function daysLate(
   dueOn: string | null,

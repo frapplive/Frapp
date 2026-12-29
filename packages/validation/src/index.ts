@@ -400,6 +400,8 @@ export * from "./rush-pipeline";
 export * from "./rush-signups-card";
 // School-email verification (#5929): limits, refusal codes and the step's words.
 export * from "./school-verification";
+// Shared by the API's search limit and the apps' own pace under it (#9399).
+export * from "./search-pace";
 // The names of the app's places and of what New starts, one list for web and
 // the phone (#5943).
 export * from "./sections";

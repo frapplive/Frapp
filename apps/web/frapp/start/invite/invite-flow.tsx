@@ -89,7 +89,7 @@ export function InviteFlow({ token }: { token: string }) {
       opened: () => wentIn(token),
       open: () => rememberDoor(token),
     },
-    signOut: () => signOutCurrentSession({ scope: "local" }),
+    signOut: () => signOutCurrentSession(),
     // Switching chapter ends this tab's bulk upload.
     confirmSwitch: () => confirmDrop("switch"),
     selectChapter,

@@ -6,6 +6,7 @@ The old text is in Git history at `d12b766`.
 
 - Reconnecting goes on underneath polling, so polling stops by itself on the next join.
 - An effect that keeps a subscription open must not depend on what it refreshes. Change pings are never replayed, so a needless leave and rejoin loses any that land in between. A rejoin after a drop reads again what a ping would have refreshed.
+- On the phone, nothing is read for a chat or notification ping heard in the background, because the phone cuts a closed app off from the network without telling it. The return reads all of it at once, so until then the number on the app icon can be behind.
 
 ## A refused join is not a drop
 

@@ -31165,6 +31165,48 @@
         ]
       }
     },
+    "/v1/ai-connections/requests/{requestId}/release": {
+      "post": {
+        "operationId": "AiConnectionController_release_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "410": {
+            "description": "It expired or was answered."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Let another account answer it. Safe to repeat.",
+        "tags": [
+          "AI connections"
+        ]
+      }
+    },
     "/v1/ai-connections": {
       "get": {
         "operationId": "ConnectedAiAppsController_list_v1",

@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useSearchHeld } from "./search-pace";
 import { isSearchRunnable, useSearch } from "./use-search";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -120,6 +121,46 @@ describe("useSearch", () => {
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
     } finally {
       onlineManager.setOnline(true);
+    }
+  });
+
+  it("asks again by itself once the API's limit lets go, and is no failure meanwhile", async () => {
+    vi.useFakeTimers();
+    try {
+      const mockClient = {
+        GET: vi
+          .fn()
+          .mockResolvedValueOnce({
+            error: { statusCode: 429, message: "Too many requests" },
+            response: mockResponse({ "retry-after": "40" }),
+          })
+          .mockResolvedValue({ data: {}, response: mockResponse() }),
+      };
+      const { result, rerender } = renderHook(
+        ({ words }) => ({ search: useSearch(words), held: useSearchHeld() }),
+        {
+          wrapper: createWrapper(queryClient, mockClient),
+          initialProps: { words: "ali" },
+        },
+      );
+      const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+      await after(0);
+      expect(mockClient.GET).toHaveBeenCalledTimes(1);
+      expect(result.current.held).toBe(true);
+      expect(result.current.search.isError).toBe(false);
+      // What is typed meanwhile waits too, and is what goes.
+      rerender({ words: "alice" });
+      await after(39_000);
+      expect(mockClient.GET).toHaveBeenCalledTimes(1);
+      expect(result.current.search.isFetching).toBe(true);
+      await after(1_000);
+      expect(mockClient.GET).toHaveBeenCalledTimes(2);
+      expect(mockClient.GET.mock.lastCall?.[1].params.query.q).toBe("alice");
+      await after(1);
+      expect(result.current.held).toBe(false);
+      expect(result.current.search.isSuccess).toBe(true);
+    } finally {
+      vi.useRealTimers();
     }
   });
 

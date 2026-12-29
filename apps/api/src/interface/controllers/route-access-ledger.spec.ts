@@ -122,6 +122,8 @@ const USER_ROUTES: Record<string, string> = {
   'AiConnectionController.approve':
     'Connects it to a chapter named in the body; the service checks the caller is in it and holds ai:connect there.',
   'AiConnectionController.decline': "The caller's own no.",
+  'AiConnectionController.release':
+    "Lets another account answer it (#9416); only the caller's own open request is let go of.",
   'AiConsentController.getConsent': "The caller's own AI consent.",
   'AiConsentController.answerConsent': "The caller's own AI consent.",
   'AnalyticsController.getIdentity':
@@ -300,6 +302,8 @@ const NON_UUID_ID_PARAMS: Record<string, string> = {
   'AiConnectionController.approve:requestId':
     "Supabase Auth's own id for the request, not a Frapp row",
   'AiConnectionController.decline:requestId':
+    "Supabase Auth's own id for the request, not a Frapp row",
+  'AiConnectionController.release:requestId':
     "Supabase Auth's own id for the request, not a Frapp row",
   'GifController.removeFavorite:gifId':
     "the GIF provider's own id, not a Frapp row",

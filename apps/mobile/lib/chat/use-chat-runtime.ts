@@ -104,6 +104,11 @@ function isForeground(): boolean {
   return AppState.currentState === "active";
 }
 
+/** Behind another app, or the screen off. `inactive` is still on screen. */
+function isClosed(): boolean {
+  return AppState.currentState === "background";
+}
+
 /**
  * Binds the chat realtime manager to the app's clients, once, for the life of
  * the process (#3698). Mounted from `components/app-runtime.tsx`, above the
@@ -125,6 +130,8 @@ function isForeground(): boolean {
  *   back from the background calls `chatRealtime.resume()`, which probes the
  *   socket, reads every open thread since its cursor, and re-reads the
  *   summaries at once.
+ * - **Nothing read while closed.** That one catch-up covers it, and the reads a
+ *   closed app sent were cut off by the phone (22 in one day, 2026-12-28).
  */
 export function useChatRealtimeBinding(): void {
   const queryClient = useQueryClient();
@@ -135,7 +142,11 @@ export function useChatRealtimeBinding(): void {
   // token (the hazard `lib/notifications/use-badge-sync.ts` gates against).
   const signedIn = useIsApiAuthenticated();
   const viewerId = useViewerUserId({ enabled: signedIn });
-  const handleActivity = useChatActivityHandler(viewerId, isForeground);
+  const handleActivity = useChatActivityHandler(
+    viewerId,
+    isForeground,
+    isClosed,
+  );
   // A delete seen live takes its push out of the tray at once (#4470); one
   // made while the app was closed is caught by `use-badge-sync.ts`.
   const onMessageActivity = useCallback(
@@ -186,11 +197,19 @@ export function useChatRealtimeBinding(): void {
 
   useEffect(() => {
     let previous: AppStateStatus | null = AppState.currentState;
+    // Held from `background` to `active`, whatever comes between them, so
+    // every pause gets its resume. A push can also start the app closed.
+    let closed = isClosed();
+    if (closed) chatRealtime.pause();
     const subscription = AppState.addEventListener("change", (next) => {
       // `background`, not `inactive`: a permission prompt or the notification
       // shade passes through `inactive` with the socket still up. The same
       // line `lib/connection/monitor.ts` draws.
-      if (next === "active" && previous === "background") {
+      if (next === "background") {
+        closed = true;
+        chatRealtime.pause();
+      } else if (next === "active" && closed) {
+        closed = false;
         chatRealtime.resume();
       }
       // Leaving the foreground (`inactive` included: the open thread stops

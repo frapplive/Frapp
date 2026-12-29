@@ -29,6 +29,10 @@ const apiClient = vi.hoisted(() => ({ GET: vi.fn() }));
 const viewer = vi.hoisted(() => ({ id: null as string | null }));
 
 const onMessageActivity = vi.hoisted(() => vi.fn());
+/** What the binding told the activity handler counts as closed. */
+const closedCheck = vi.hoisted(() => ({
+  current: undefined as (() => boolean) | undefined,
+}));
 const auth = vi.hoisted(() => ({ signedIn: true }));
 /** The `enabled` each `useViewerUserId` call was made with. */
 const viewerReads = vi.hoisted(() => [] as (boolean | undefined)[]);
@@ -38,7 +42,14 @@ vi.mock("@repo/hooks", () => ({
     viewerReads.push(options?.enabled);
     return viewer.id;
   },
-  useChatActivityHandler: () => onMessageActivity,
+  useChatActivityHandler: (
+    _viewer: string | null,
+    _isForeground: () => boolean,
+    isClosed?: () => boolean,
+  ) => {
+    closedCheck.current = isClosed;
+    return onMessageActivity;
+  },
   flushChatReadStamps: () => flushChatReadStamps(),
 }));
 const flushChatReadStamps = vi.fn();
@@ -73,7 +84,7 @@ vi.mock("@/lib/analytics-provider", () => {
   return { AnalyticsContext: analytics.context };
 });
 vi.mock("@repo/chat-core/realtime-manager", () => ({
-  chatRealtime: { configure: vi.fn(), resume: vi.fn() },
+  chatRealtime: { configure: vi.fn(), pause: vi.fn(), resume: vi.fn() },
   createBackfillFetcher: vi.fn((client: unknown) => ({ readsWith: client })),
 }));
 vi.mock("@repo/chat-core/chat-client", () => ({ flushOutbox: vi.fn() }));
@@ -116,7 +127,9 @@ describe("useChatRealtimeBinding", () => {
     auth.signedIn = true;
     viewerReads.length = 0;
     vi.mocked(chatRealtime.configure).mockClear();
+    vi.mocked(chatRealtime.pause).mockClear();
     vi.mocked(chatRealtime.resume).mockClear();
+    closedCheck.current = undefined;
     onMessageActivity.mockClear();
     dismissDeletedMessagePushes.mockClear();
   });
@@ -216,7 +229,7 @@ describe("useChatRealtimeBinding", () => {
     expect(onMessageActivity).toHaveBeenCalledTimes(2);
   });
 
-  it("resumes the manager on the way back from the background, not from inactive (#3698)", () => {
+  it("pauses the manager in the background and resumes it on the way back, not for inactive (#3698)", () => {
     const { unmount } = renderHook(() => useChatRealtimeBinding(), {
       wrapper: queryWrapper(),
     });
@@ -224,17 +237,49 @@ describe("useChatRealtimeBinding", () => {
     // A permission prompt or the notification shade: the socket never left.
     setAppState("inactive");
     setAppState("active");
+    expect(chatRealtime.pause).not.toHaveBeenCalled();
     expect(chatRealtime.resume).not.toHaveBeenCalled();
 
     setAppState("background");
+    expect(chatRealtime.pause).toHaveBeenCalledTimes(1);
+    expect(chatRealtime.resume).not.toHaveBeenCalled();
     setAppState("active");
     expect(chatRealtime.resume).toHaveBeenCalledTimes(1);
 
     unmount();
     setAppState("background");
     setAppState("active");
+    expect(chatRealtime.pause).toHaveBeenCalledTimes(1);
     expect(chatRealtime.resume).toHaveBeenCalledTimes(1);
   });
+
+  it("resumes after every pause, by whatever way the phone comes back", () => {
+    appState.currentState = "background";
+    const { unmount } = renderHook(() => useChatRealtimeBinding(), {
+      wrapper: queryWrapper(),
+    });
+    // Started closed, by a push.
+    expect(chatRealtime.pause).toHaveBeenCalledTimes(1);
+    setAppState("inactive");
+    expect(chatRealtime.resume).not.toHaveBeenCalled();
+    setAppState("active");
+    expect(chatRealtime.resume).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  it("tells the activity handler the app is closed in the background only", () => {
+    const { unmount } = renderHook(() => useChatRealtimeBinding(), {
+      wrapper: queryWrapper(),
+    });
+    expect(closedCheck.current?.()).toBe(false);
+    setAppState("inactive");
+    expect(closedCheck.current?.()).toBe(false);
+    setAppState("background");
+    expect(closedCheck.current?.()).toBe(true);
+    setAppState("active");
+    unmount();
+  });
+
   it("sends the held read stamps when the app leaves the foreground, inactive included (#5937)", () => {
     flushChatReadStamps.mockClear();
     const { unmount } = renderHook(() => useChatRealtimeBinding(), {

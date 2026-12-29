@@ -27,6 +27,8 @@ describe("signingOutHere (#4440)", () => {
     const start = Date.now();
     await signOutCurrentSession();
     expect(seenDuring).toBe(true);
+    // This browser alone: never the member's phone or their connected Claude.
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(signingOutHere(start + 29_000)).toBe(true);
     expect(signingOutHere(start + 31_000)).toBe(false);
   });

@@ -9779,6 +9779,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai-connections/requests/{requestId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let another account answer it. Safe to repeat. */
+        post: operations["AiConnectionController_release_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai-connections": {
         parameters: {
             query?: never;
@@ -44550,6 +44567,41 @@ export interface operations {
                 };
             };
             /** @description It expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiConnectionController_release_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It expired or was answered. */
             410: {
                 headers: {
                     [name: string]: unknown;

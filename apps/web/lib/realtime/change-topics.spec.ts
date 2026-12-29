@@ -86,7 +86,8 @@ const SUBSTRATE = `
     created_at timestamptz,
     updated_at timestamptz,
     not_after timestamptz,
-    user_agent text
+    user_agent text,
+    oauth_client_id uuid
   );
   create role authenticated nologin;
   create role anon nologin;
