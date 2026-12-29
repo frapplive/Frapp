@@ -916,7 +916,7 @@ export interface Database {
         Returns: string[];
       };
       /**
-       * `20261229014736` (#9340). Everyone who may read a channel of any type, the
+       * `20261229180738` (#9340). Everyone who may read a channel of any type, the
        * chapter each speaks for in it, and from when (null is all of it).
        * `p_user_id` asks about one person. Left out or null it is everyone,
        * so never pass an id that may be missing.
@@ -977,7 +977,7 @@ export interface Database {
         Returns: ChatMessage[];
       };
       /**
-       * `20261229014736` (#9340). One person's seats between chapters that speak for
+       * `20261229180738` (#9340). One person's seats between chapters that speak for
        * `p_chapter_id`, among these channels or in all of them. No row is a
        * 404. `since` null is all of it, which only the council's side has.
        */
@@ -1105,7 +1105,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261229014736` (#9340). The reports to Frapp whose email is due, once a try.
+       * `20261229180738` (#9340). The reports to Frapp whose email is due, once a try.
        * With `p_id`, the first try of the one just filed.
        */
       claim_shared_report_mail: {
@@ -1570,7 +1570,7 @@ export interface Database {
         Returns: boolean;
       };
       /**
-       * `20261229014736` (#9340). Reports to Frapp, newest first, or the one named by
+       * `20261229180738` (#9340). Reports to Frapp, newest first, or the one named by
        * `p_id` in any state. Leaves out what is about the reviewer and what is
        * on a message they reported.
        */
@@ -1978,7 +1978,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261229014736` (#9340). Everyone this person blocked, in any chapter or
+       * `20261229180738` (#9340). Everyone this person blocked, in any chapter or
        * between them, one row a person, newest first.
        */
       my_blocks: {
@@ -2984,20 +2984,20 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261229014736` (#9340). Everyone this person blocked, between chapters or
+       * `20261229180738` (#9340). Everyone this person blocked, between chapters or
        * inside any: the mask for a conversation between chapters.
        */
       shared_blocked_user_ids: {
         Args: { p_user_id: string };
         Returns: string[];
       };
-      /** `20261229014736` (#9340). The other way round: who of these blocked the sender. */
+      /** `20261229180738` (#9340). The other way round: who of these blocked the sender. */
       shared_blockers_among: {
         Args: { p_blocked_user_id: string; p_candidates: string[] };
         Returns: string[];
       };
       /**
-       * `20261229014736` (#9340). Who is in a conversation between chapters, and whose
+       * `20261229180738` (#9340). Who is in a conversation between chapters, and whose
        * words the viewer can still see (`here` false). Null for a viewer who
        * isn't in it. `branding` never goes out raw: `tenantView`.
        */
@@ -3006,7 +3006,7 @@ export interface Database {
         Returns: SharedConversationPeopleRead | null;
       };
       /**
-       * `20261229014736` (#9340). The council channels in one chapter's or council's
+       * `20261229180738` (#9340). The council channels in one chapter's or council's
        * Chat for one person, unread and last words included. Nothing for a
        * chapter they have no seat for.
        */
@@ -3250,7 +3250,7 @@ export interface Database {
         Returns: Member[];
       };
       /**
-       * `20261229014736` (#9340). Ends every block one person made on another, those
+       * `20261229180738` (#9340). Ends every block one person made on another, those
        * inside chapters too. Not the suggestions board's.
        */
       unblock_person: {
