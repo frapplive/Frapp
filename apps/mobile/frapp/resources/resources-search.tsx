@@ -5,22 +5,22 @@ import {
   useNowDate,
   useResourcesSearch,
   type BackworkLibrary,
-  type ResourceDocumentRow,
+  type ResourceSearchLibrary,
   type ResourcesIndex,
   type ResourcesPlace,
   type SearchedKind,
 } from "@repo/hooks";
-import type { LibraryDocument } from "@repo/hooks/document-library";
 import { space } from "@repo/theme/phone";
 import { NothingFound } from "@repo/ui/phone/empty-place";
 import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { BackworkRows, type BackworkMenu } from "./backwork-rows";
 import { BackworkFailed } from "./backwork-failed";
 import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
 import { ResourceFileRow } from "./resource-rows";
+import { ResourcesFoundBars } from "./resources-bars";
 import { Section } from "./section";
 import { MeetingStack } from "@repo/ui/phone/day-ticket";
 
@@ -39,7 +39,7 @@ export function ResourcesSearch({
   onClear,
 }: {
   index: ResourcesIndex;
-  library: readonly LibraryDocument<ResourceDocumentRow>[] | null;
+  library: ResourceSearchLibrary;
   place: ResourcesPlace | null;
   query: string;
   menu: ReturnType<typeof useResourceMenu>;
@@ -57,7 +57,7 @@ export function ResourcesSearch({
     now: useNowDate(),
   });
   const { files, meetings } = found;
-  if (found.empty === "waiting") return <EmptyLine line={null} />;
+  if (found.empty === "waiting") return <ResourcesFoundBars />;
   if (found.empty) return <NothingFound query={query} onClear={onClear} />;
   const allLink = ({ count, showAll }: SearchedKind<unknown>) =>
     showAll ? (
@@ -69,6 +69,14 @@ export function ResourcesSearch({
     ) : undefined;
   return (
     <View style={styles.page}>
+      {found.failed ? (
+        <ErrorCard
+          title={WORDS.cantLoadFiles}
+          error={found.failed.error}
+          retrying={found.failed.retrying}
+          onRetry={found.failed.retry}
+        />
+      ) : null}
       {files.count > 0 ? (
         <Section
           title={WORDS.files}

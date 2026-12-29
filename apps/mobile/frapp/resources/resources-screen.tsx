@@ -14,6 +14,7 @@ import {
   useBackworkLibrary,
   useMinutesList,
   useNowDate,
+  usePlaceFiles,
   useResourceSearchLibrary,
   useResourcesData,
   type MinutesListFilter,
@@ -107,11 +108,11 @@ function LibraryScreen({
   const { access } = useShellAccess();
   const { hold, chatOnly } = usePaidWriteHold();
   const data = useResourcesData();
-  const library = useResourceSearchLibrary(data.index);
   const now = useNowDate();
-  const place = data.index
-    ? placeFromAddress(data.index, folder, type)
-    : undefined;
+  const files = usePlaceFiles(
+    data.index ? placeFromAddress(data.index, folder, type) : undefined,
+  );
+  const { place } = files;
   // Resources' own page: where the address leads once the library says, since
   // it may name a folder that isn't there yet (`?type=minutes`).
   const atTop = data.index
@@ -128,6 +129,14 @@ function LibraryScreen({
   const placeAddress = `${folder ?? ""}\u0000${type ?? ""}`;
   const [typed, setTyped] = useKeptView(`resources:${placeAddress}:search`, "");
   const query = useDeferredValue(typed);
+  // A search matches the whole library, which is read from the moment the
+  // field is stood in. The meetings' search has all it needs already.
+  const [searchingAt, setSearchingAt] = useState<string | null>(null);
+  const library = useResourceSearchLibrary({
+    enabled:
+      (searchingAt === placeAddress || typed.trim() !== "") &&
+      !(place && isMinutesPlace(place)),
+  });
   const menu = useResourceMenu(data, place?.key ?? null);
   // Select mode in this place, for a Move of several files.
   const [selecting, setSelecting] = useState(false);
@@ -180,6 +189,7 @@ function LibraryScreen({
     search = {
       value: typed,
       onChange: setTyped,
+      onFocus: () => setSearchingAt(placeAddress),
       placeholder: !place
         ? RESOURCES_WORDS.search
         : meetings
@@ -224,6 +234,7 @@ function LibraryScreen({
         ) : place ? (
           <ResourcesPlaceList
             place={place}
+            files={files}
             data={data}
             menu={menu}
             selecting={selecting}

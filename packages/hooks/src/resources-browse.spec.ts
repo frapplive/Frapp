@@ -328,7 +328,9 @@ describe("resourceAudienceLabel", () => {
   ];
 
   it("says Everyone in the chapter for a folder with no list", () => {
-    expect(resourceAudienceLabel(null, options)).toBe("Everyone in the chapter");
+    expect(resourceAudienceLabel(null, options)).toBe(
+      "Everyone in the chapter",
+    );
     expect(resourceAudienceLabel(undefined)).toBe("Everyone in the chapter");
     expect(resourceAudienceOpen(null)).toBe(true);
     expect(resourceAudienceOpen(["role:actives"])).toBe(false);
@@ -346,9 +348,9 @@ describe("resourceAudienceLabel", () => {
       ),
     ).toBe("Actives");
     // A tier below a gap isn't the top run: it is named.
-    expect(
-      resourceAudienceLabel(["role:actives", "tier:exec"], options),
-    ).toBe("Actives and Exec");
+    expect(resourceAudienceLabel(["role:actives", "tier:exec"], options)).toBe(
+      "Actives and Exec",
+    );
     // A list of the top tiers alone still names them.
     expect(resourceAudienceLabel(["tier:officers"], options)).toBe("Officers");
   });
@@ -398,7 +400,11 @@ describe("documentChangedAt", () => {
 describe("searchResources", () => {
   it("finds by title, newest change first, each saying where it lives", () => {
     const { index } = library();
-    const rows = searchResources(index, prepareResourceSearch(index), "budget");
+    const rows = searchResources(
+      index,
+      prepareResourceSearch(index.documents),
+      "budget",
+    );
     expect(
       rows.map((row) => [row.doc.title, row.where, row.changedAt]),
     ).toEqual([
@@ -412,7 +418,7 @@ describe("searchResources", () => {
     const { index } = library();
     const rows = searchResources(
       index,
-      prepareResourceSearch(index),
+      prepareResourceSearch(index.documents),
       "final exam",
     );
     expect(rows.map((row) => row.doc.title)).toEqual([
@@ -423,7 +429,7 @@ describe("searchResources", () => {
 
   it("narrows to one place and everything inside it", () => {
     const { index } = library();
-    const prepared = prepareResourceSearch(index);
+    const prepared = prepareResourceSearch(index.documents);
     const committees = index.folders[1]!;
     expect(
       searchResources(index, prepared, "budget", committees).map(
@@ -440,7 +446,7 @@ describe("searchResources", () => {
 
   it("forgives a typo and matches a folder's name, as Documents does", () => {
     const { index } = library();
-    const prepared = prepareResourceSearch(index);
+    const prepared = prepareResourceSearch(index.documents);
     expect(
       searchResources(index, prepared, "stewardshp").map(
         (row) => row.doc.title,
@@ -450,14 +456,14 @@ describe("searchResources", () => {
 
   it("finds nothing until something is typed", () => {
     const { index } = library();
-    expect(searchResources(index, prepareResourceSearch(index), "  ")).toEqual(
-      [],
-    );
+    expect(
+      searchResources(index, prepareResourceSearch(index.documents), "  "),
+    ).toEqual([]);
   });
 
   it("matches an uploader by name when the roster is passed", () => {
     const { index } = library();
-    const prepared = prepareResourceSearch(index, (id) =>
+    const prepared = prepareResourceSearch(index.documents, (id) =>
       id === "user-uploader" ? "Ryan Castellano" : null,
     );
     expect(
@@ -465,5 +471,52 @@ describe("searchResources", () => {
         (row) => row.doc.title,
       ),
     ).toEqual(["My old notes", "Chapter bylaws"]);
+  });
+});
+
+describe("a library that holds only some of its files", () => {
+  const partly = () =>
+    buildResourceIndex(
+      [
+        folderRow("House", { files: 5, changed_at: "2026-11-20T10:00:00Z" }),
+        folderRow("House / Keys", {
+          files: 1,
+          changed_at: "2026-11-02T10:00:00Z",
+        }),
+        folderRow("Rush", { files: 0, changed_at: null }),
+      ],
+      [
+        documentRow("Loose"),
+        documentRow("Chore chart", { folder: "House" }),
+        documentRow("Front door", { folder: "House / Keys" }),
+      ],
+    );
+
+  it("says what each folder holds from its count, the folders inside included", () => {
+    const { byFolderName, count } = partly();
+    expect(byFolderName.get("House")!.facts).toMatchObject({
+      files: 6,
+      changedAt: "2026-11-20T10:00:00Z",
+    });
+    expect(byFolderName.get("Rush")!.facts.files).toBe(0);
+    expect(count).toBe(7);
+  });
+
+  it("knows which folders it holds every file of", () => {
+    const { byFolderName } = partly();
+    expect(byFolderName.get("House")!.whole).toBe(false);
+    expect(byFolderName.get("House / Keys")!.whole).toBe(true);
+    expect(byFolderName.get("Rush")!.whole).toBe(true);
+  });
+
+  it("counts the files themselves where a folder has no count", () => {
+    const index = buildResourceIndex(
+      [folderRow("House")],
+      [documentRow("Chore chart", { folder: "House" })],
+    );
+    expect(index.byFolderName.get("House")).toMatchObject({
+      whole: true,
+      facts: { files: 1 },
+    });
   });
 });

@@ -64,7 +64,7 @@ export function SkeletonRow({
 }) {
   const frame = ui("row", { row: size === "large" ? undefined : size });
   const face = lead === "member" ? "large" : undefined;
-  const shape = lead === "thing" ? lead : undefined;
+  const shape = lead === "thing" || lead === "file" ? lead : undefined;
   return (
     <View {...frame} style={[frame.style, styles.row]}>
       {lead === "none" ? null : (

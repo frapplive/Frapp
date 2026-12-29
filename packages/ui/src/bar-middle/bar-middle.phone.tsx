@@ -56,6 +56,8 @@ export type BarSearch = {
   onChange: (value: string) => void;
   /** What it searches: "Search 26 members". */
   placeholder: string;
+  /** Someone is about to type: a search with something to read starts it. */
+  onFocus?: () => void;
   /** A screen that is only a search opens with the keyboard up. */
   autoFocus?: boolean;
 };
@@ -205,7 +207,10 @@ export function Search({
             autoCapitalize="none"
             returnKeyType="search"
             maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              setFocused(true);
+              search.onFocus?.();
+            }}
             onBlur={() => setFocused(false)}
             style={styles.input}
           />

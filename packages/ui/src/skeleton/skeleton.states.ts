@@ -69,6 +69,10 @@ export const skeletonRowStates: States<SkeletonRowProps> = {
     props: { lead: "member", meta: true },
     draws: ["row", "face", "about", "words", "line", "words", "line"],
   },
+  "a file": {
+    props: { lead: "file", meta: true },
+    draws: ["row", "face", "about", "words", "line", "words", "line"],
+  },
   "a thing, on one line": {
     props: { lead: "thing", meta: false },
     draws: ["row", "face", "about", "words", "line"],

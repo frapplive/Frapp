@@ -117,6 +117,7 @@ import type {
   DecideCouncilReviewResult,
   DiscordAuthorLink,
   DiscordOAuthState,
+  DocumentFolderCount,
   Event,
   EventAgendaSuggestion,
   EventAgendaSuggestionRun,
@@ -2162,6 +2163,20 @@ export interface Database {
           minutes: MeetingSummary[];
           events: Event[];
         } | null;
+      };
+      /**
+       * `20261229025539` (#7680). What Resources opens with; `counts` are of
+       * the files that follow their folder. Null as in `read_resources`.
+       */
+      read_resources_summary: {
+        Args: { p_auth_id: string; p_chapter_id: string };
+        Returns:
+          | (NonNullable<
+              Database['public']['Functions']['read_resources']['Returns']
+            > & {
+              counts: DocumentFolderCount[];
+            })
+          | null;
       };
       /** `20261224071727` (#8877). */
       record_chapter_referral: {
