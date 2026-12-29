@@ -25,7 +25,8 @@
     "./symbol-paths": "./src/symbol-paths.ts",
     "./drawing": "./src/art/draw.ts",
     "./empty-art": "./src/art/empty/index.ts",
-    "./pictures": "./src/art/pictures/index.ts"
+    "./pictures": "./src/art/pictures/index.ts",
+    "./string-lights": "./src/art/string-lights.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

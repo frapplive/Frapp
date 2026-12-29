@@ -208,6 +208,29 @@ describe('UserService', () => {
     });
   });
 
+  describe("the team's own accounts (#9409)", () => {
+    afterEach(() => {
+      delete process.env.TEAM_ACCOUNT_EMAILS;
+    });
+
+    it('says on the own profile whether the account is one', async () => {
+      process.env.TEAM_ACCOUNT_EMAILS = 'Team@Example.com';
+      mockRepo.findById.mockResolvedValue(
+        userFixture({ email: 'team@example.com' }),
+      );
+      expect((await service.findProfile('user-1')).team_account).toBe(true);
+      mockRepo.findById.mockResolvedValue(
+        userFixture({ email: 'member@example.com' }),
+      );
+      expect((await service.findProfile('user-1')).team_account).toBe(false);
+    });
+
+    it('says none is while the setting is empty', async () => {
+      mockRepo.findById.mockResolvedValue(userFixture());
+      expect((await service.findProfile('user-1')).team_account).toBe(false);
+    });
+  });
+
   describe('first and last name (2026-12-07)', () => {
     const existing = userFixture({
       display_name: 'Martin Van Buren',

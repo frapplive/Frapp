@@ -13,11 +13,11 @@ const PHOTO = doc("image/jpeg");
 const BUDGET = doc("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
 describe("previewKind", () => {
-  it("previews PDFs and chat's raster images, and nothing else", () => {
+  it("previews PDFs, chat's raster images and Office files, and nothing else", () => {
     expect(previewKind(BYLAWS)).toBe("pdf");
     expect(previewKind(PHOTO)).toBe("image");
     expect(previewKind(doc("image/png; charset=binary"))).toBe("image");
-    expect(previewKind(BUDGET)).toBe("none");
+    expect(previewKind(BUDGET)).toBe("office");
     expect(previewKind(doc("text/plain"))).toBe("none");
     // SVG isn't uploadable, and wouldn't preview if it were: chat's list.
     expect(previewKind(doc("image/svg+xml"))).toBe("none");
@@ -25,7 +25,7 @@ describe("previewKind", () => {
 
   it("falls back to the stored extension only when no useful type was recorded", () => {
     expect(previewKind(doc(null, "c/documents/x/minutes.pdf"))).toBe("pdf");
-    expect(previewKind(doc(null, "c/documents/x/minutes.docx"))).toBe("none");
+    expect(previewKind(doc(null, "c/documents/x/minutes.docx"))).toBe("office");
     // The declared type wins over the name, even an unrecognised one the
     // filter groups by its extension.
     expect(previewKind(doc("text/plain", "c/documents/x/minutes.pdf"))).toBe("none");
@@ -49,8 +49,9 @@ describe("previewKind", () => {
 });
 
 describe("previewLabel", () => {
-  it("names a kind by the library's word, and an undrawn image as a file", () => {
-    expect(previewLabel(BUDGET)).toBe("Excel spreadsheet");
+  it("names a kind by the library's word, and one whose like is drawn as a file", () => {
+    expect(previewLabel(doc("text/plain"))).toBe("Text file");
+    expect(previewLabel(BUDGET)).toBe("File");
     expect(previewLabel(doc(null, "c/documents/x/logo.svg"))).toBe("File");
   });
 });

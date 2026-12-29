@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { spaceLink } from '@repo/validation';
+import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import type { AiConnection } from '#domain/entities/ai-connection.entity';
 import {
   AI_CONNECTION_REPOSITORY,
@@ -9,10 +11,14 @@ import {
   USER_SETTINGS_REPOSITORY,
   type IUserSettingsRepository,
 } from '#domain/repositories/notification.repository.interface';
-import { InvalidInputError } from '#domain/errors/domain-error';
+import {
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 import { resolveAppOrigin } from '../../../infrastructure/email/invite-link.util';
 import { logThrowable } from '../../../infrastructure/observability/log-throwable';
 import { AnalyticsService } from '../analytics.service';
+import { oneLine } from '../ask/ask-lines';
 import { toolsMemberMayUse } from '../ask/ask-tool';
 import { recipientTimeZone } from '../notification.service';
 import { DEFAULT_PUSH_TIME_ZONE } from '../push-copy';
@@ -25,6 +31,21 @@ import { MinutesAppTool } from './tools/minutes.tool';
 import { PastDueAppTool } from './tools/past-due.tool';
 import { RoleHoldersAppTool } from './tools/role-holders.tool';
 import { YourWeekAppTool } from './tools/your-week.tool';
+
+/** How a question ended, as it is recorded. */
+type Outcome = 'answered' | 'failed' | 'switched_off';
+
+/** One request from a connected app: what it may ask, and the asking. */
+export interface ServedApp {
+  tools: AppTool[];
+  ask: (
+    tool: AppTool,
+    args: unknown,
+  ) => Promise<{ answer: AppAnswer; text: string }>;
+}
+
+const switchedOff = (chapter: string) =>
+  `This member's role in ${chapter} can't use connected AI apps right now. An officer can turn on "Connect AI apps" for it in Frapp.`;
 
 /** A connection used again this soon keeps the time already written. */
 const USED_AGAIN_MS = 60_000;
@@ -58,31 +79,47 @@ export class ConnectedAppService {
     this.appOrigin = resolveAppOrigin(config);
   }
 
-  /** The questions this member's roles and their chapter's modules allow. */
-  async toolsFor(live: LiveConnection): Promise<AppTool[]> {
-    const held = await this.rbac.getEffectivePermissions(
-      live.connection.chapter_id,
-      live.connection.user_id,
+  /**
+   * What one request may ask: the questions this member's roles and their
+   * chapter's modules allow, and the way to ask them. While their roles can't
+   * use a connected app, the questions stay listed and each is answered with
+   * why, because an app shows a refused connection as broken and an empty one
+   * as having nothing to say.
+   */
+  async serve(live: LiveConnection): Promise<ServedApp> {
+    const held = new Set(
+      await this.rbac.getEffectivePermissions(
+        live.connection.chapter_id,
+        live.connection.user_id,
+      ),
     );
-    return toolsMemberMayUse(
-      this.tools,
-      new Set(held),
-      live.chapter.enabled_modules ?? null,
-    );
+    const on = held.has(WILDCARD) || held.has(SystemPermissions.AI_CONNECT);
+    return {
+      tools: toolsMemberMayUse(
+        this.tools,
+        held,
+        live.chapter.enabled_modules ?? null,
+      ),
+      ask: (tool, args) => this.ask(tool, args, live, on),
+    };
   }
 
   /**
    * One question answered: the facts for the card, and the same in words. What
    * the app sent is checked here, so a question it got wrong is recorded too.
    */
-  async ask(
+  private async ask(
     tool: AppTool,
     args: unknown,
     { connection, chapter, member }: LiveConnection,
+    on: boolean,
   ): Promise<{ answer: AppAnswer; text: string }> {
     const now = new Date();
-    let ok = false;
+    let outcome: Outcome = on ? 'failed' : 'switched_off';
     try {
+      if (!on) {
+        throw new NotAllowedError(switchedOff(oneLine(chapter.name)));
+      }
       const asked = tool.input.safeParse(args);
       if (!asked.success) {
         throw new InvalidInputError(
@@ -103,28 +140,33 @@ export class ConnectedAppService {
           ) ?? DEFAULT_PUSH_TIME_ZONE,
       };
       const answer = await tool.run(asked.data, context);
-      answer.open.url = new URL(answer.open.url, this.appOrigin).toString();
-      ok = true;
+      // Whatever chapter is open in Frapp, the link is for this one.
+      answer.open.url = spaceLink(
+        this.appOrigin,
+        answer.open.url,
+        connection.chapter_id,
+      );
+      outcome = 'answered';
       return { answer, text: answerText(answer, context) };
     } finally {
-      this.record(connection, tool.name, ok, now);
+      this.record(connection, tool.name, outcome, now);
     }
   }
 
   private record(
     connection: AiConnection,
     tool: string,
-    ok: boolean,
+    outcome: Outcome,
     at: Date,
   ): void {
     const took = Date.now() - at.getTime();
     this.logger.log(
-      `connected-app: ${connection.app} asked ${tool} for member ${connection.user_id} in chapter ${connection.chapter_id} on connection ${connection.id}: ${ok ? 'answered' : 'failed'} in ${took} ms`,
+      `connected-app: ${connection.app} asked ${tool} for member ${connection.user_id} in chapter ${connection.chapter_id} on connection ${connection.id}: ${outcome} in ${took} ms`,
     );
     void this.analytics.track('ai-app-tool-called', connection.user_id, {
       chapterId: connection.chapter_id,
       app: 'api',
-      properties: { client: connection.app, tool, ok, latency_ms: took },
+      properties: { client: connection.app, tool, outcome, latency_ms: took },
     });
     const last = connection.last_used_at;
     if (last && at.getTime() - Date.parse(last) < USED_AGAIN_MS) return;

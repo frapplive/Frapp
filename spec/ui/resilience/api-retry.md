@@ -8,7 +8,7 @@ The old text is in Git history at `d12b766`.
 
 - One predicate, `isRetryableFailure`, decides what is worth sending again, for both apps and for reads and writes. Never write a second one.
 - It relies on honest statuses. A guard that couldn't finish its lookup must answer 503, never 401 or 403, or the app treats a passing fault as a refusal and gives up.
-- The throttler's 429 is not retried, reads included, because every try inside the block is refused again.
+- The throttler's 429 is not retried, reads included, because every try inside the block is refused again. Search is the exception: it waits the block out and asks once more, and says so meanwhile, because nobody types a search again to find out whether it works now.
 
 ### Server busy
 

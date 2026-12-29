@@ -53,18 +53,33 @@ export function canStep(zoom: Zoom, fit: number, direction: 1 | -1): boolean {
 }
 
 /**
- * The page under the top third of the view: the one being read. `tops` are
- * each page's offset from the top of the column, in order.
+ * The page being read: the one under a line a third of the way down the view.
+ * The line starts at the top and ends at the foot, so the first page and the
+ * last are both counted where several fit at once, as slides do. The phone's
+ * viewer page counts the same way (`readingLine` in
+ * `apps/mobile/scripts/pdf-viewer/page.js`). `tops` are each page's offset
+ * from the top of the column, in order.
  */
 export function pageInView(
   tops: readonly number[],
   scrollTop: number,
   viewHeight: number,
+  columnHeight: number,
 ): number {
-  const line = scrollTop + viewHeight / 3;
+  const line =
+    scrollTop + readingLine(scrollTop, viewHeight, columnHeight - viewHeight);
   let page = 1;
   tops.forEach((top, at) => {
     if (top <= line) page = at + 1;
   });
   return page;
+}
+
+/** How far down the view that line is, with `most` the furthest it scrolls. */
+function readingLine(scrolled: number, height: number, most: number): number {
+  const ramp = Math.min(most, height) / 3;
+  if (ramp <= 0) return 0;
+  const down = Math.min(1, Math.max(0, scrolled) / ramp);
+  const toFoot = 1 - Math.min(1, Math.max(0, most - scrolled) / (2 * ramp));
+  return (height / 3) * (down + 2 * toFoot);
 }

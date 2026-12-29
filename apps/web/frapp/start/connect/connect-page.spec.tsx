@@ -11,15 +11,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HouseView } from "@repo/house-scene/view";
 import { timing } from "@repo/theme/tokens";
 import { AI_APPS, START_WORDS } from "@repo/validation";
+import { PRIVACY_URL, TERMS_URL } from "../../legal-links";
 
 const state = vi.hoisted(() => ({
   params: "authorization_id=req",
   session: { state: "signed-in" } as Record<string, unknown>,
   request: {} as Record<string, unknown>,
+  reads: null as boolean | null,
   chapters: {} as Record<string, unknown>,
   activeId: null as string | null,
   answer: vi.fn<(reply: unknown) => Promise<string>>(),
   answerError: null as unknown,
+  release: vi.fn<() => Promise<void>>(),
+  releaseError: null as unknown,
+  signOut: vi.fn<(options: unknown) => Promise<void>>(),
   assign: vi.fn(),
   goTo: vi.fn(),
   replace: vi.fn(),
@@ -47,11 +52,21 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/ai-connections", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useConnectRequest: () => state.request,
+  useConnectRequest: (_id: unknown, { enabled }: { enabled: boolean }) => {
+    state.reads = enabled;
+    return state.request;
+  },
   useAnswerConnect: () => ({
     mutateAsync: state.answer,
     error: state.answerError,
   }),
+  useReleaseConnect: () => ({
+    mutateAsync: state.release,
+    error: state.releaseError,
+  }),
+}));
+vi.mock("@/lib/auth/session", () => ({
+  signOutCurrentSession: state.signOut,
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -88,16 +103,35 @@ const COUNCIL = member(
   "Westfield University",
   "council",
 );
+const EMAIL = "jordan@example.com";
+const SIGN_IN = `/sign-in?redirectTo=${encodeURIComponent("/connect?authorization_id=req")}`;
 const BACK = "https://claude.ai/api/mcp/auth_callback?code=c";
 
-const asks = (status: string, app: string | null = "claude") => {
+const asks = (
+  status: string,
+  app: string | null = "claude",
+  rest: object = {},
+) => {
   state.request = {
-    data: { status, app, redirect_url: status === "answered" ? BACK : null },
+    data: {
+      status,
+      app,
+      redirect_url: status === "answered" ? BACK : null,
+      chapter_ids: ["ktg", "ocd"],
+      terms_due: false,
+      ...rest,
+    },
   };
 };
 const heading = (name: string) => screen.getByRole("heading", { name });
 const press = (name: string | RegExp) =>
   userEvent.click(screen.getByRole("button", { name }));
+/** The ones drawn as the step's main button. */
+const mainButtons = () =>
+  screen
+    .getAllByRole("button")
+    .filter(({ className }) => /button[^ ]*main/.test(className))
+    .map(({ textContent }) => textContent);
 const refusedWith = (statusCode: number) =>
   Object.assign(new Error("no"), { statusCode, message: "no" });
 
@@ -110,10 +144,14 @@ describe("connecting an AI app, on the web", () => {
       replace: state.goTo,
     });
     state.params = "authorization_id=req";
-    state.session = { state: "signed-in" };
+    window.sessionStorage.clear();
+    state.session = { state: "signed-in", email: EMAIL };
     state.chapters = { data: [KTG] };
     state.activeId = null;
     state.answerError = null;
+    state.releaseError = null;
+    state.release.mockReset().mockResolvedValue();
+    state.signOut.mockReset().mockResolvedValue();
     state.answer.mockReset().mockResolvedValue(BACK);
     asks("ask");
   });
@@ -140,12 +178,15 @@ describe("connecting an AI app, on the web", () => {
     expect(screen.queryByRole("button", { name: /Change chapter/ })).toBeNull();
   });
 
-  it("connects it, lights over the door while it does, and goes back to it", async () => {
+  it("connects it, lights over the door while it does, says so and goes back to it", async () => {
     let done: (url: string) => void = () => undefined;
     state.answer.mockReturnValue(new Promise((resolve) => (done = resolve)));
     render(<ConnectPage />);
     await press(START_WORDS.connect);
-    expect(state.answer).toHaveBeenCalledWith({ chapterId: "ktg" });
+    expect(state.answer).toHaveBeenCalledWith({
+      chapterId: "ktg",
+      agrees: false,
+    });
     await waitFor(() =>
       expect(state.view).toMatchObject({ place: "porch", digits: 6 }),
     );
@@ -155,7 +196,162 @@ describe("connecting an AI app, on the web", () => {
     expect(state.assign).not.toHaveBeenCalled();
     await act(async () => done(BACK));
     expect(state.assign).toHaveBeenCalledWith(BACK);
+    // The app may leave this tab as it is, so the page ends on what is true.
+    expect(heading("Claude is connected").closest("[inert]")).toBeNull();
+    expect(state.view).toMatchObject({
+      place: "porch",
+      digits: 6,
+      letters: "KT",
+    });
+    expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("says the tab can be closed only once the browser had its chance to leave", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<ConnectPage />);
+      await act(async () =>
+        fireEvent.click(
+          screen.getByRole("button", { name: START_WORDS.connect }),
+        ),
+      );
+      expect(heading("Claude is connected")).toBeInTheDocument();
+      // Closed now, the app would never hear of it.
+      expect(screen.queryByText(START_WORDS.closeTab)).toBeNull();
+      act(() => void vi.advanceTimersByTime(timing.tabStays));
+      expect(screen.getByText(START_WORDS.closeTab)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends a Not now the same way, when the app leaves the tab here", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<ConnectPage />);
+      await act(async () =>
+        fireEvent.click(
+          screen.getByRole("button", { name: START_WORDS.notNow }),
+        ),
+      );
+      expect(
+        screen.getByText("Connect Claude").closest("[inert]"),
+      ).not.toBeNull();
+      act(() => void vi.advanceTimersByTime(timing.tabStays));
+      expect(heading(START_WORDS.closeTabTitle).closest("[inert]")).toBeNull();
+      expect(screen.queryByText("Claude is connected")).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still says so on a Back to it, at the chapter it was connected to", async () => {
+    state.chapters = { data: [KTG, OCD] };
+    state.activeId = "ktg";
+    render(<ConnectPage />);
+    await press(/Change chapter: Kappa Tau Gamma/);
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: /Omega Chi Delta/ }),
+    );
+    await press(START_WORDS.connect);
+    cleanup();
+    state.request = { isError: true, error: refusedWith(410) };
+    render(<ConnectPage />);
+    expect(heading("Claude is connected")).toBeInTheDocument();
+    expect(screen.getByText(START_WORDS.closeTab)).toBeInTheDocument();
+    expect(state.view).toMatchObject({ letters: "OC" });
+    cleanup();
+    state.params = "authorization_id=another";
+    render(<ConnectPage />);
+    expect(heading(START_WORDS.connectOver)).toBeInTheDocument();
+  });
+
+  it("says whose account it is, and switches it for the same request", async () => {
+    render(<ConnectPage />);
+    expect(screen.getByText(EMAIL)).toBeInTheDocument();
+    await press(START_WORDS.switchAccount);
+    await waitFor(() => expect(state.assign).toHaveBeenCalledWith(SIGN_IN));
+    // Signed out first, nobody could let go of it.
+    expect(state.release.mock.invocationCallOrder[0]).toBeLessThan(
+      state.signOut.mock.invocationCallOrder[0]!,
+    );
+    expect(state.signOut).toHaveBeenCalled();
+    expect(state.answer).not.toHaveBeenCalled();
+  });
+
+  it("puts the page away while it switches, and goes to sign-in once", async () => {
+    let gone: () => void = () => undefined;
+    state.signOut.mockReturnValue(new Promise((resolve) => (gone = resolve)));
+    const { rerender } = render(<ConnectPage />);
+    expect(state.reads).toBe(true);
+    await press(START_WORDS.switchAccount);
+    // Read now, it would be this account's again.
+    expect(state.reads).toBe(false);
+    expect(
+      screen.getByText(START_WORDS.connect).closest("[inert]"),
+    ).not.toBeNull();
+    // The session ends before Auth has answered the sign-out.
+    state.session = { state: "signed-out" };
+    rerender(<ConnectPage />);
+    expect(state.replace).not.toHaveBeenCalled();
+    await act(async () => gone());
+    expect(state.assign).toHaveBeenCalledExactlyOnceWith(SIGN_IN);
+  });
+
+  it("offers another account first to one that can't connect it", async () => {
+    asks("not_allowed");
+    state.chapters = { data: [COUNCIL] };
+    render(<ConnectPage />);
+    expect(screen.getByText(START_WORDS.signedInAs(EMAIL))).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button").map(({ textContent }) => textContent),
+    ).toEqual([START_WORDS.switchAccount, "Back to Claude"]);
+    expect(mainButtons()).toEqual([START_WORDS.switchAccount]);
+    await press(START_WORDS.switchAccount);
+    await waitFor(() => expect(state.assign).toHaveBeenCalledWith(SIGN_IN));
+  });
+
+  it("offers no other account for an app Frapp doesn't offer", async () => {
+    asks("not_allowed", "chatgpt");
+    render(<ConnectPage />);
+    expect(
+      screen.getAllByRole("button").map(({ textContent }) => textContent),
+    ).toEqual(["Back to ChatGPT"]);
+    expect(mainButtons()).toEqual(["Back to ChatGPT"]);
+    expect(screen.queryByText(START_WORDS.signedInAs(EMAIL))).toBeNull();
+    await press("Back to ChatGPT");
+    expect(state.answer).toHaveBeenCalledWith("no");
+  });
+
+  it("says nothing more than that the link is over, when it is as they switch", async () => {
+    state.release.mockRejectedValue(refusedWith(410));
+    render(<ConnectPage />);
+    await press(START_WORDS.switchAccount);
+    await waitFor(() => expect(state.reads).toBe(true));
+    expect(state.toast).not.toHaveBeenCalled();
+    expect(state.signOut).not.toHaveBeenCalled();
+  });
+
+  it.each([["release"], ["signOut"]] as const)(
+    "stays signed in here when %s fails, and tries again",
+    async (part) => {
+      state[part].mockRejectedValueOnce(refusedWith(500));
+      render(<ConnectPage />);
+      await press(START_WORDS.switchAccount);
+      await waitFor(() => expect(state.toast).toHaveBeenCalledTimes(1));
+      expect(JSON.stringify(state.toast.mock.calls[0])).toContain(
+        START_WORDS.switchFailed.replace(/\.$/, ""),
+      );
+      const [said] = state.toast.mock.calls[0] as [
+        { track: string; retry: () => void },
+      ];
+      expect(said.track).toBe("connect-app: switch failed");
+      expect(state.assign).not.toHaveBeenCalled();
+      await act(async () => said.retry());
+      await waitFor(() => expect(state.assign).toHaveBeenCalledWith(SIGN_IN));
+    },
+  );
 
   it("says it is connecting, on the page too once that is slow", async () => {
     vi.useFakeTimers();
@@ -202,7 +398,40 @@ describe("connecting an AI app, on the web", () => {
     );
     expect(state.view).toMatchObject({ letters: "KT" });
     await press(START_WORDS.connect);
-    expect(state.answer).toHaveBeenCalledWith({ chapterId: "ktg" });
+    expect(state.answer).toHaveBeenCalledWith({
+      chapterId: "ktg",
+      agrees: false,
+    });
+  });
+
+  it("offers only the chapters that let them connect one", () => {
+    state.chapters = { data: [KTG, OCD] };
+    state.activeId = "ktg";
+    asks("ask", "claude", { chapter_ids: ["ocd"] });
+    render(<ConnectPage />);
+    expect(state.view).toMatchObject({ letters: "OC" });
+    expect(screen.queryByRole("button", { name: /Change chapter/ })).toBeNull();
+  });
+
+  it("agrees to the current Terms only under the line that says so", async () => {
+    render(<ConnectPage />);
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    cleanup();
+    asks("ask", "claude", { terms_due: true });
+    render(<ConnectPage />);
+    expect(
+      screen.getAllByRole("link").map((link) => link.getAttribute("href")),
+    ).toEqual([
+      AI_APPS.claude.terms,
+      AI_APPS.claude.privacy,
+      TERMS_URL,
+      PRIVACY_URL,
+    ]);
+    await press(START_WORDS.connect);
+    expect(state.answer).toHaveBeenCalledWith({
+      chapterId: "ktg",
+      agrees: true,
+    });
   });
 
   it("asks again when it didn't connect, and says so", async () => {
@@ -279,6 +508,10 @@ describe("connecting an AI app, on the web", () => {
       "was answered in another tab",
       () => (state.answerError = refusedWith(410)),
     ],
+    [
+      "expired before the account was switched",
+      () => (state.releaseError = refusedWith(410)),
+    ],
   ])("says so when the link %s", (_why, given) => {
     given();
     render(<ConnectPage />);
@@ -289,7 +522,12 @@ describe("connecting an AI app, on the web", () => {
     asks("answered");
     render(<ConnectPage />);
     expect(state.goTo).toHaveBeenCalledWith(BACK);
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(heading("Claude is connected")).toBeInTheDocument();
+    cleanup();
+    // Auth forgets it once answered, and a reload still says so.
+    state.request = { isError: true, error: refusedWith(410) };
+    render(<ConnectPage />);
+    expect(heading("Claude is connected")).toBeInTheDocument();
   });
 
   it("offers to read it again when it didn't load", async () => {
@@ -303,9 +541,7 @@ describe("connecting an AI app, on the web", () => {
   it("signs back in someone whose session ended, and keeps the link", () => {
     state.session = { state: "signed-out" };
     render(<ConnectPage />);
-    expect(state.replace).toHaveBeenCalledWith(
-      `/sign-in?redirectTo=${encodeURIComponent("/connect?authorization_id=req")}`,
-    );
+    expect(state.replace).toHaveBeenCalledWith(SIGN_IN);
   });
 
   it("starts over when the browser's Back brings it up as it was left", () => {

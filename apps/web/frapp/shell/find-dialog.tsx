@@ -32,7 +32,7 @@ import { cn } from "../ui/cn";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { useLayerHost } from "@repo/ui/web/layer";
 import { menuRowClass } from "@repo/ui/web/menu-row";
-import { Option, OptionGroup } from "@repo/ui/web/option-list";
+import { Option, OptionGroup, OptionNote } from "@repo/ui/web/option-list";
 import { FLOAT_ENTER_CLASS } from "@repo/ui/web/float";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -272,6 +272,16 @@ export function FindDialog({
                 </OptionGroup>
               ) : null}
               {/* Over what was found, so a long list can't hide it. */}
+              {find.waiting && find.overRows ? (
+                <OptionNote line={find.waiting} />
+              ) : find.waiting ? (
+                <p
+                  role="status"
+                  className="fr:m-0 fr:px-2.5 fr:py-6 fr:text-center fr:text-label fr:text-text-muted"
+                >
+                  {find.waiting}
+                </p>
+              ) : null}
               {find.failure ? (
                 <div className="fr:m-2">
                   <ErrorCard
@@ -319,14 +329,6 @@ export function FindDialog({
                   </OptionGroup>
                 ),
               )}
-              {find.waiting ? (
-                <p
-                  role="status"
-                  className="fr:m-0 fr:px-2.5 fr:py-6 fr:text-center fr:text-label fr:text-text-muted"
-                >
-                  {SEARCH_WORDS.searching}
-                </p>
-              ) : null}
               {find.lookedIn !== null ? (
                 <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8 fr:text-center">
                   <p className="fr:m-0 fr:text-body fr:font-semibold">

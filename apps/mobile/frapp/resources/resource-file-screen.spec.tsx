@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   opened: [] as PdfPiecesOptions[],
   documentOptions: [] as unknown[],
   props: null as Record<string, unknown> | null,
+  preview: undefined as { state: string; url: string | null } | undefined,
+  rereadPreview: vi.fn(),
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -189,6 +191,7 @@ describe("the phone's file viewer", () => {
     state.opened = [];
     state.props = null;
     state.documentOptions = [];
+    state.preview = undefined;
     setWebViewLoaderForTests(() => ({ WebView: FakeWebView }));
   });
   afterEach(() => {
@@ -412,7 +415,7 @@ describe("the phone's file viewer", () => {
     big.byte_size = 60 * 1024 * 1024;
     await draw("bylaws");
     expect(state.props).toBeNull();
-    expect(screenText(tree!)).toContain("PDFs can't be previewed yet");
+    expect(screenText(tree!)).toContain("PDFs can't be previewed");
     expect(state.documentOptions.at(-1)).toEqual({ enabled: false });
     big.byte_size = 1024;
   });
@@ -429,7 +432,7 @@ describe("the phone's file viewer", () => {
     setWebViewLoaderForTests(() => null);
     await draw("bylaws");
     expect(state.props).toBeNull();
-    expect(screenText(tree!)).toContain("PDFs can't be previewed yet");
+    expect(screenText(tree!)).toContain("PDFs can't be previewed");
     await press("Save or share");
     expect(shareDocumentFile).toHaveBeenCalled();
   });
@@ -472,10 +475,65 @@ describe("the phone's file viewer", () => {
     expect(tree!.root.findAllByType("ExpoImage" as never)).toHaveLength(1);
   });
 
+  it("draws an Office file from its PDF copy, once that is made", async () => {
+    state.preview = { state: "converting", url: null };
+    await draw("budget");
+    expect(state.opened).toEqual([]);
+    expect(screenText(tree!)).not.toContain("can't be previewed");
+    // The bar is the same before and after, so nothing moves under the thumb.
+    const bar = () =>
+      ["Open in Google Drive", "Save or share"].map(
+        (name) => named(name)?.props.accessibilityLabel,
+      );
+    const before = bar();
+    expect(before).toEqual(["Open in Google Drive", "Save or share"]);
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 4_000);
+
+    state.preview = { state: "ready", url: "https://signed/copy" };
+    await redraw("budget");
+    expect(state.opened).toMatchObject([
+      { key: "budget", url: "https://signed/copy" },
+    ]);
+    await say({ type: "ready" });
+    await say({ type: "pages", pages: 2 });
+    expect(screenText(tree!)).toContain("Page 1 of 2");
+    expect(bar()).toEqual(before);
+    expect(openings()).toMatchObject([{ type: "xlsx", outcome: "shown" }]);
+    expect(openings()[0]!.ms).toBeGreaterThanOrEqual(4_000);
+    now.mockRestore();
+    expect(state.documentOptions.at(-1)).toEqual({ enabled: false });
+  });
+
+  it("draws a new version of an open file, not the one it replaced", async () => {
+    state.preview = { state: "ready", url: "https://signed/copy" };
+    await draw("budget");
+    state.preview = { state: "converting", url: null };
+    await redraw("budget");
+    expect(state.opened[0]!.signal.aborted).toBe(true);
+    state.preview = { state: "ready", url: "https://signed/new-copy" };
+    await redraw("budget");
+    expect(state.opened.at(-1)).toMatchObject({
+      url: "https://signed/new-copy",
+    });
+  });
+
+  it("says an Office file didn't load when its copy couldn't be made, with Try again", async () => {
+    state.preview = { state: "failed", url: null };
+    state.rereadPreview.mockImplementation(() => {
+      state.preview = { state: "ready", url: "https://signed/copy" };
+    });
+    await draw("budget");
+    expect(screenText(tree!)).toContain("The file didn't load");
+    await press("Try again");
+    expect(state.opened).toMatchObject([{ url: "https://signed/copy" }]);
+    expect(openings()).toMatchObject([{ type: "xlsx", code: "link" }]);
+  });
+
   it("offers Open in Google Drive first on a Drive copy it can't preview", async () => {
     await draw("budget");
+    expect(openings()).toMatchObject([{ type: "xlsx", code: "no-copy" }]);
     const text = screenText(tree!);
-    expect(text).toContain("can't be previewed yet");
+    expect(text).toContain("can't be previewed");
     expect(text).toContain(", from Google Drive");
     expect(named("Save or share")).toBeDefined();
     await press("Open in Google Drive");
@@ -486,7 +544,7 @@ describe("the phone's file viewer", () => {
 
   it("asks for no link for a file it doesn't draw", async () => {
     await draw("notes");
-    expect(screenText(tree!)).toContain("Text files can't be previewed yet");
+    expect(screenText(tree!)).toContain("Text files can't be previewed");
     expect(state.opened).toEqual([]);
     expect(state.documentOptions.at(-1)).toEqual({ enabled: false });
   });

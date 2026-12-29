@@ -124,6 +124,9 @@ export const SystemPermissions = {
   // the server switch is off (`RbacService.getPermissionsCatalog`).
   AI_USE: 'ai:use',
   AI_ACT: 'ai:act',
+  // Connecting a member's own AI app (#9371; `ai.md` § Connected AI apps). Not
+  // Frapp's AI, so its switch is there whether this server has AI or not.
+  AI_CONNECT: 'ai:connect',
 
   REPORTS_EXPORT: 'reports:export',
 
@@ -151,12 +154,6 @@ export const SystemPermissions = {
   COUNCIL_COUNSELORS_MANAGE: 'council:counselors_manage',
   COUNCIL_PNM_GROUP_VIEW: 'council:pnm_group_view',
 } as const;
-
-/** Shown in the catalog only on a server with AI (`isAiEnabled`). */
-export const AI_PERMISSIONS: ReadonlySet<string> = new Set([
-  SystemPermissions.AI_USE,
-  SystemPermissions.AI_ACT,
-]);
 
 /** One row of `GET /v1/roles/permissions-catalog`. */
 export interface PermissionCatalogEntry extends PermissionDefinition {
@@ -313,6 +310,8 @@ export const STARTING_ROLE_TIERS = [
       SystemPermissions.CHAPTER_CONFIG_MANAGE,
       SystemPermissions.PREDICTIONS_MANAGE,
       SystemPermissions.AI_USE,
+      // Migration `20261229164836_ai_connect_exec_board.sql` gave existing chapters the same.
+      SystemPermissions.AI_CONNECT,
       // The exec board writes minutes (`meetings.md` § Permissions); migration
       // `20261112165010_meetings.sql` gives existing chapters' top tier the same.
       SystemPermissions.MEETINGS_RECORD,

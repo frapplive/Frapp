@@ -55,6 +55,18 @@ describe("the link an open file is drawn from", () => {
     expect(seen).toEqual([null, "one", null, "three"]);
   });
 
+  it("lets go of a link that is taken back, as a new version's is", async () => {
+    const links = ["one", "two"];
+    const { result, client, seen } = open(async () => {
+      await new Promise((done) => setTimeout(done, 20));
+      return links.shift()!;
+    });
+    await waitFor(() => expect(result.current.url).toBe("one"));
+    await act(() => client.resetQueries({ queryKey: ["file"] }));
+    await waitFor(() => expect(result.current.url).toBe("two"));
+    expect(seen).toEqual([null, "one", null, "two"]);
+  });
+
   it("answers Try again offline with the link at hand, and holds it", async () => {
     const read = vi.fn(async () => "one");
     const { result } = open(read);

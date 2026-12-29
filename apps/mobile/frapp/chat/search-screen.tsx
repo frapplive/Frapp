@@ -64,7 +64,7 @@ export function SearchScreen({ channelId }: { channelId: string }) {
   };
 
   let results: ReactNode;
-  if (search.shows === "hint") {
+  if (search.shows === "hint" || search.shows === "held") {
     results = <EmptyLine line={search.line} />;
   } else if (search.shows === "none") {
     results = <EmptyPlace place="search" line={search.line} />;

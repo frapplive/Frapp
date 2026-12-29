@@ -26,6 +26,7 @@ import {
   LANDING_THEN_PARAM,
   RESOURCES_FOLDER_PARAM,
 } from "@/frapp/shell/places";
+import { RatingHost } from "@/frapp/shell/rating-host";
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import {
   NEW_FRAPP_SCREEN,
@@ -73,7 +74,8 @@ function resourcesScreenId({ params }: { params?: Record<string, unknown> }) {
  * draws them (`frapp/shell/status-marks.tsx`). `AppGate` holds every screen
  * until the account may see it (`resolveAppGate`, the rule web's gate reads
  * too). What's new opens by itself inside the gate (`WhatsNewHost`, #6697),
- * so it decides nothing while the gate is still deciding. A name pressed on
+ * so it decides nothing while the gate is still deciding, and the store's
+ * rating prompt waits for its moment there too (`RatingHost`, #9409). A name pressed on
  * any screen opens that member's page (`useOpenMember`).
  */
 export default function AppLayout() {
@@ -133,6 +135,7 @@ export default function AppLayout() {
               <Stack.Screen name="resources" getId={resourcesScreenId} />
             </Stack>
             <WhatsNewHost />
+            <RatingHost />
           </AppGate>
         </FrappShell>
         {/* Frapp's own dialog for questions (#7947), over every screen. */}

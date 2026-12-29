@@ -2,10 +2,8 @@ import { Logger } from '@nestjs/common';
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { LiveConnection } from '../../application/services/connected-app/ai-connection.service';
-import {
-  appAnswerSchema,
-  type AppAnswer,
-} from '../../application/services/connected-app/app-answer';
+import { appAnswerSchema } from '../../application/services/connected-app/app-answer';
+import type { ServedApp } from '../../application/services/connected-app/connected-app.service';
 import type { AppTool } from '../../application/services/connected-app/app-tool';
 import { DomainError } from '#domain/errors/domain-error';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -16,12 +14,6 @@ const COULD_NOT = "Frapp couldn't answer that just now. Try again in a minute.";
 
 const logger = new Logger('McpServer');
 
-/** Answers one question, as `ConnectedAppService.ask` does. */
-type Ask = (
-  tool: AppTool,
-  args: unknown,
-) => Promise<{ answer: AppAnswer; text: string }>;
-
 /**
  * The server one request talks to, made for one connection: it lists only the
  * questions that member can ask, and every answer is theirs. All of it reads.
@@ -29,7 +21,7 @@ type Ask = (
 export function buildMcpServer(
   live: LiveConnection,
   tools: readonly AppTool[],
-  ask: Ask,
+  ask: ServedApp['ask'],
 ): McpServer {
   const server = new McpServer(
     { name: 'frapp', title: 'Frapp', version: '1.0.0' },

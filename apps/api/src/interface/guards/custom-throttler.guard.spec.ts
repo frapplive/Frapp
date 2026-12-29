@@ -23,7 +23,7 @@ import {
   AuthRejectedException,
   INVALID_TOKEN_MESSAGE,
 } from './auth-rejected.exception';
-import { READ_METHODS } from '@repo/validation';
+import { READ_METHODS, SEARCH_MINUTE_MAX } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { WebhookController } from '../controllers/webhook.controller';
 import { ReportController } from '../controllers/report.controller';
@@ -1400,7 +1400,7 @@ describe('CustomThrottlerGuard', () => {
         AttendanceController.prototype.setMark,
         240,
       ),
-      route('GET /search', SearchController, SR.search, 20),
+      route('GET /search', SearchController, SR.search, SEARCH_MINUTE_MAX),
     ];
 
     let overrideGuard: TestableGuard;

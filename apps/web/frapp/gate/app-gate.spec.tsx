@@ -71,6 +71,8 @@ vi.mock("@/lib/shell-cache/use-kept-copy", () => ({
   useKeptCopy: () =>
     (keptCopy.value ??= { keepOpen: state.keepOpen, forget: state.forget }),
 }));
+const signingOutHere = vi.hoisted(() => vi.fn(() => false));
+vi.mock("@/lib/auth/session", () => ({ signingOutHere }));
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => state.selectChapter,
 }));
@@ -431,6 +433,20 @@ describe("AppGate", () => {
     expect(frameShows()).toBe(true);
     screen.getByRole("button", { name: "Try again" }).click();
     expect((state.legal as Read<unknown>).refetch).toHaveBeenCalled();
+  });
+
+  it("holds, with nothing said to have failed, while this tab signs out", () => {
+    // The local session goes first, so the reads fail before the page leaves.
+    signingOutHere.mockReturnValue(true);
+    state.legal = read(undefined, true);
+    const view = drawGate();
+    expect(frameShows()).toBe(true);
+    expect(screen.queryByText("Frapp didn't load")).toBeNull();
+    // Until the session goes, the app stays as it was.
+    state.legal = read({ required: false });
+    view.rerender(gate());
+    expect(pageShows()).toBe(true);
+    signingOutHere.mockReturnValue(false);
   });
 
   it("keeps saying it while the read is asked again, and opens once it answers", () => {

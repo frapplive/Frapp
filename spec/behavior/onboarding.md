@@ -127,5 +127,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - A device row shows no location, and no IP address is stored, unless Paul says yes.
 - The phone sends its model and never the name its owner gave it, because that often holds the owner's name.
 - Every device route touches only the caller's own sessions.
+- Sign out ends only the device it is pressed on. The member's other devices and their connected AI app stay signed in (Paul, 2026-12-29, #9419).
+- A connected AI app is not a device: it isn't listed here, and signing out the others leaves it connected. Linked apps is where it is ended.
 - Signing a device out deletes its session on the server. If the check that a session is alive fails, the read is let through, because refusing would lock out every member at once.
 - A signed-out device left open can still receive chat straight from Supabase until its token expires, up to an hour. This is a known gap (#8081).

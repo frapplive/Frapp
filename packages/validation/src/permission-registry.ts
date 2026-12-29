@@ -130,7 +130,7 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Start a new semester",
     "Close the current semester and start the next one.",
   ),
-  // The two AI permissions. The API leaves them out of the catalog it serves
+  // Frapp Intelligence's two (`FRAPP_AI_PERMISSIONS`). The API leaves them out of the catalog it serves
   // while its AI switch is off, and the web role and tier pages, which draw
   // from this registry, leave them out the same way (`isPermissionHidden` in
   // `@repo/hooks`, which web and the phone share).
@@ -145,6 +145,13 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "chapter",
     "Let AI take actions",
     "Have AI carry out things the member could do themselves, after they confirm each one.",
+  ),
+  // Off for everyone but the top tier to start (owner, 2026-12-29, #9371).
+  chapterPermission(
+    "ai:connect",
+    "chapter",
+    "Connect AI apps",
+    "Connect their own Claude, so it can answer from what they can see in Frapp.",
   ),
 
   chapterPermission(
@@ -563,6 +570,15 @@ export const COUNCIL_RECRUITMENT_PERMISSIONS: ReadonlySet<string> = new Set(
 export const RETIRED_PERMISSIONS: ReadonlySet<string> = new Set([
   "alumni:post",
   "announcements:post",
+]);
+
+/**
+ * Frapp Intelligence's own permissions, offered only where the server has AI.
+ * `ai:connect` isn't one: a member's own AI app doesn't use Frapp's.
+ */
+export const FRAPP_AI_PERMISSIONS: ReadonlySet<string> = new Set([
+  "ai:use",
+  "ai:act",
 ]);
 
 const BY_PERMISSION: ReadonlyMap<string, PermissionDefinition> = new Map(

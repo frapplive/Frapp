@@ -121,7 +121,7 @@ export function SearchPane({
           edgeClass,
         )}
       >
-        {search.shows === "hint" ? (
+        {search.shows === "hint" || search.shows === "held" ? (
           <EmptyLine line={search.line} />
         ) : search.shows === "none" ? (
           <EmptyPlace place="search" line={search.line} />

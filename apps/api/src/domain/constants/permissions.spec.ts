@@ -42,6 +42,7 @@ const MEMBER = [
 ];
 const EXEC_BOARD = [
   ...MEMBER,
+  'ai:connect',
   'albums:manage',
   'announcements:post',
   'channels:create',
@@ -153,6 +154,15 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
       (role) => role.system_key === 'ALUMNI',
     );
     expect(alumni?.permissions).not.toContain(SystemPermissions.AI_USE);
+  });
+
+  // #9371: connecting a personal AI app starts with the Exec board alone.
+  it('gives ai:connect to the Exec board tier only', () => {
+    expect(
+      STARTING_ROLE_TIERS.map((tier) =>
+        new Set<string>(tier.permissions).has(SystemPermissions.AI_CONNECT),
+      ),
+    ).toEqual([true, false, false, false, false]);
   });
 
   // #3709: every member can create an event and upload backwork, whatever

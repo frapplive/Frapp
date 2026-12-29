@@ -30,6 +30,7 @@ import {
   owesRealName,
 } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
+import { signingOutHere } from "@/lib/auth/session";
 import { goOnTo } from "@/lib/go-on";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
@@ -169,8 +170,14 @@ export function AppGate({ children }: { children: ReactNode }) {
       failed: me.isError,
     },
   });
-  // Nothing of the space being left shows on the way to the one a link names.
-  const verdict = followingLink && answer !== "failed" ? "hold" : answer;
+  const verdict =
+    // Nothing of the space being left shows on the way to the one a link names.
+    (followingLink && answer !== "failed") ||
+    // Signing out drops what these reads stood on a moment before the page
+    // leaves, and that is not a check that failed.
+    (signingOutHere() && answer !== "open")
+      ? "hold"
+      : answer;
 
   const kept = useKeptShell();
   const keptKind = isTenantKind(kept?.chapter?.kind)

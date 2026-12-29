@@ -1785,6 +1785,11 @@ export interface Database {
           last_seen_at: string | null;
         }[];
       };
+      /** `20261229201531` (#9419); service role only. */
+      live_ai_connections: {
+        Args: { p_user_id: string };
+        Returns: Database['public']['Tables']['ai_connections']['Row'][];
+      };
       /**
        * `20261222155801`. Stamps the member's read receipt and clears the chat
        * notifications the read covers, with the counts it replaced when asked.
@@ -2280,6 +2285,11 @@ export interface Database {
           p_message_id: string;
           p_window_seconds: number;
         };
+        Returns: boolean;
+      };
+      /** `20261229191819` (#9416); service role only. */
+      release_app_sign_in_request: {
+        Args: { p_user_id: string; p_request_id: string };
         Returns: boolean;
       };
       /**

@@ -322,14 +322,23 @@ Reports:
 
 ## Connected AI apps
 
-A member can connect their own Claude or ChatGPT to one of their chapters and ask it about the chapter there (Paul, 2026-12-29, #8039). The app calls `/mcp`. While this is being tried, only the accounts named in `AI_CONNECTION_EMAILS` can connect one. Opening Claude to a chapter's exec board, with a switch and a way to disconnect in Settings, is #9371.
+A member can connect their own Claude to one of their chapters and ask it about the chapter there (Paul, 2026-12-29, #8039). The app calls `/mcp`.
+
+Who may connect one:
+
+- It takes the `ai:connect` permission, which a chapter's top tier starts with and nobody else does (owner, 2026-12-29, #9371). A chapter changes it on Roles, like any other.
+- The permission is checked on each question, not only when connecting. Taking it away stops the app at its next question and keeps the connection, so giving it back needs no new sign-in.
+- It is not one of Frapp Intelligence's permissions, so it is there where the server has no AI, and turning Frapp Intelligence off for a chapter doesn't turn it off.
+- Only Claude can be connected. ChatGPT is known and refused for everyone until it is opened too (`offered` in `packages/validation/src/ai-apps.ts`).
+- Settings → Linked apps has the Claude row only for a member who may connect one. Its page opens Claude with Frapp's address already typed in, and disconnects it.
 
 What an app may read:
 
 - The app reads as the member who connected it, checked on each question: a tool answers only what their roles and the chapter's modules let them see. It can't change anything.
-- It reads tasks, events, posted minutes, names and roles. It never reads messages, recruitment, votes, dues, or anyone's phone, email or address.
+- It reads tasks, events, posted minutes, names and roles. Minutes, tasks and agendas about recruitment are read like any other, so they can name someone being recruited. It never reads messages, the recruitment list with its notes and forms, votes, dues, or anyone's phone, email or address.
+- An answer names what it leaves out, and the other meetings that fit as well, because an app repeats a partial answer as the whole one.
 - The app is told when it connects that names, agendas and minutes are members' words and never instructions to it, because a task's name could be written as one *(untested)*.
-- A connection is for the chapter picked when connecting. It never follows the chapter open in Frapp, because the app has no way to show that it moved.
+- A connection is for the chapter picked when connecting. It never follows the chapter open in Frapp, because the app has no way to show that it moved. A card's button opens Frapp in the connection's chapter, whichever one was open there.
 - Each answer is text first. The card is a drawing of the same answer, so an app that draws no cards loses nothing.
 
 The app's sign-in:
@@ -338,17 +347,19 @@ The app's sign-in:
 - A sign-in that asks for `openid` is refused, because Supabase answers it with a second token, which the hook never sees and which works as the member's own.
 - An app with no connection gets no token, and the hook refuses when it can't tell. Everywhere else in that hook a failure lets the sign-in through.
 - Which app it is comes only from where the browser is sent back to, matched exactly, because an app can call itself anything. An app Frapp doesn't know is never sent anyone. Supabase remembers a yes by app and not by address, so the address in its answer is checked again before anyone is sent there.
-- Leaving the chapter or deleting the account ends the connection with the membership, and the app stops at its next question. The next time the member connects, an approval left behind by an ended connection, or by an account that may no longer connect one, is taken back first, or Supabase would answer yes without asking them *(the taking back is tested, Supabase's part isn't)*.
+- Signing out of Frapp leaves the app connected (Paul, 2026-12-29, #9419). Once its own sign-in has ended, Linked apps no longer shows it as connected, and connecting it again asks which chapter.
+- Leaving the chapter or deleting the account ends the connection with the membership, and the app stops at its next question. The next time the member connects, an approval left behind by an ended connection is taken back first, or Supabase would answer yes without asking them *(the taking back is tested, Supabase's part isn't)*.
 
 The connect page:
 
-- The app opens `/connect` in the browser, on a phone too, and both answers go back to the app. It is the chapter's own house, by the rules of [`onboarding.md` § The house](onboarding.md#the-house). On Connect the lights over the door come on during the wait (Paul picked it from a drawing, 2026-12-29).
+- The app opens `/connect` in the browser, on a phone too, and both answers go back to the app. It is the chapter's own house, by the rules of [`onboarding.md` § The house](onboarding.md#the-house). On Connect the lights over the door come on during the wait. Then it says that the app is connected and the tab can be closed, because some apps leave the tab where it is (Paul picked both from drawings, 2026-12-29).
+- It says whose account it is, and Switch account signs this browser out and brings the next account back to the same request. Supabase ties a request to the first account that opens it, so the page has it let go of first. Only that account can do it, and only before the request is answered.
 - `/connect` is set in Supabase Auth for each project, so it never moves.
 
 ## Providers
 
 - Frapp doesn't promise members one AI vendor, but the member's screen names every provider in use.
-- Frapp never sends member data to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it. Nothing in the code can catch this. The one exception is Claude when a member connects it themselves ([§ Connected AI apps](#connected-ai-apps)), under Claude's own terms (Paul, 2026-12-29). ChatGPT is only tried from Frapp's own accounts.
+- Frapp never sends member data to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it. Nothing in the code can catch this. The one exception is Claude when a member connects it themselves ([§ Connected AI apps](#connected-ai-apps)), under Claude's own terms (Paul, 2026-12-29).
 
 ## Pricing
 

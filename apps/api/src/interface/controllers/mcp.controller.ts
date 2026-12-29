@@ -55,14 +55,11 @@ export class McpController {
   })
   async serve(@Req() request: McpRequest, @Res() response: Response) {
     const live = request.aiConnection!;
-    const tools = await this.apps.toolsFor(live);
+    const { tools, ask } = await this.apps.serve(live);
     const report = (error: Error) =>
       logThrowable(this.logger, 'warn', 'mcp: a request was not served', error);
     const handler = createMcpHandler(
-      () =>
-        buildMcpServer(live, tools, (tool, args) =>
-          this.apps.ask(tool, args, live),
-        ),
+      () => buildMcpServer(live, tools, ask),
       // The questions never change while an app is connected, so there is
       // nothing for it to stay on the line for.
       { maxSubscriptions: 0, onerror: report },

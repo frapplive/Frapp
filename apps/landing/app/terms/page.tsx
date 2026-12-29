@@ -43,6 +43,7 @@ const sections = [
     paragraphs: [
       "Chapters are responsible for maintaining accurate member access, role assignments, and acceptable use inside their workspace.",
       "Chapters retain ownership of chapter-generated data. Frapp receives a limited license to host, process, and secure that data to provide the service.",
+      "If you connect another company's AI app to Frapp, you choose to share with that company what you can open in Frapp, which can include information about other members. Its terms and privacy policy apply to what it receives, and we aren't responsible for what it does with it or for what it tells you. Connect one only if your chapter allows it, and use it only for chapter business.",
     ],
   },
   {

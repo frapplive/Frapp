@@ -59,7 +59,8 @@
   margin-top: 24px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+/* On a phone they're there at once, like the house on its own. */
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
   .houses {
     transition: opacity 0.6s;
   }
