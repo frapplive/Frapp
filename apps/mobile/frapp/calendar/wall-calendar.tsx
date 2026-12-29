@@ -223,6 +223,7 @@ export function WallCalendar({
                   {weeks.map(({ shown, days }) => (
                     <View
                       key={days[0]!.day}
+                      collapsable={false}
                       onLayout={
                         shown
                           ? ({ nativeEvent }) =>

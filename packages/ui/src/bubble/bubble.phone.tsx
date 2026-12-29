@@ -11,9 +11,9 @@ export function Bubble({
   children,
   ...props
 }: BubbleProps & { children: ReactNode }) {
-  const { testID, style } = useLook()("frame", bubblePicks(props));
+  const frame = useLook()("frame", bubblePicks(props));
   return (
-    <View testID={testID} style={[style, styles.measure]}>
+    <View {...frame} style={[frame.style, styles.measure]}>
       {children}
     </View>
   );

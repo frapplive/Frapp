@@ -22,6 +22,7 @@ export function AudienceLine({
   return (
     <View
       {...line}
+      collapsable={false}
       accessibilityLiveRegion="polite"
       accessibilityElementsHidden={unsaid}
       importantForAccessibility={unsaid ? "no-hide-descendants" : "auto"}

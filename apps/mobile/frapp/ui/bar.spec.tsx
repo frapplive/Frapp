@@ -303,6 +303,16 @@ describe("the bar", () => {
     expect(translateY).toBeGreaterThan(BAR_TALL);
     expect(hidden("Calendar")).toBe(true);
     expect(hidden("New event")).toBe(true);
+    // By itself, not by a box around it: that would move it to another native
+    // parent as the app's screens go, and Android closes the app (#7504).
+    expect(
+      tree!.root.find(
+        (node) => typeof node.type === "string" && node.props.testID === "bar",
+      ).props,
+    ).toMatchObject({
+      pointerEvents: "none",
+      importantForAccessibility: "no-hide-descendants",
+    });
   });
 
   it("writes the line shorter where the whole of it doesn't fit, never cut", async () => {

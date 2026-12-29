@@ -70,6 +70,7 @@ export function Says({
   return (
     <Aside>
       <View
+        collapsable={false}
         style={[styles.says, said && styles.said]}
         accessibilityElementsHidden={said}
         importantForAccessibility={said ? "no-hide-descendants" : "auto"}

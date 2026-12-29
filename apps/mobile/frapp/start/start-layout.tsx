@@ -99,6 +99,10 @@ export function StartLayout({
     <FrappUi>
       <View
         style={styles.fill}
+        // Covering it comes with the redirect that takes these screens down.
+        // Without this Android moves the house to a new parent just then, while
+        // the old one still holds it for the way out, and the app closes (#7504).
+        collapsable={false}
         accessibilityElementsHidden={covered}
         importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
         aria-hidden={covered}

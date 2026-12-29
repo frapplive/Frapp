@@ -27,6 +27,7 @@ function AskGreeting({
   const [now] = useState(() => new Date());
   return (
     <View
+      collapsable={false}
       style={[styles.greeting, hidden && styles.hidden]}
       accessibilityElementsHidden={hidden}
       importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}

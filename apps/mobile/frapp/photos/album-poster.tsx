@@ -57,6 +57,7 @@ export function AlbumPoster({
     <Poster
       over={
         <View
+          collapsable={false}
           pointerEvents={inHand ? "none" : "box-none"}
           style={[styles.words, inHand && styles.back]}
         >
