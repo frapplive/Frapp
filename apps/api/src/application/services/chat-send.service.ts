@@ -493,6 +493,17 @@ export class ChatSendService {
     // and a preview copy it drops is neither stripped nor stored.
     attachments = await this.attachments.checkStoredFiles(attachments);
     await this.attachments.stripPhotoMetadata(attachments);
+    // Those can take seconds, and other chapters read what is stored here: a
+    // place lost or a stop made meanwhile still refuses it.
+    if (channel.seat && attachments.length > 0) {
+      await this.channelAccess.assertChannelAccess(
+        input.channel_id,
+        input.chapter_id,
+        input.sender_id,
+        threadRootId ? 'thread' : 'post',
+        { between: input.between },
+      );
+    }
 
     // A link between chapters is never queued, so there is none to wake for.
     const wakeLinkPreview = (content: string) => {

@@ -71,7 +71,8 @@ try {
   // ── The channels ──────────────────────────────────────────────────────────
 
   const COUNCIL = id("c0");
-  const [A, B, Z] = ["a1", "a2", "a3"].map(id);
+  // Against the order the ids sort in: "both" joined Alpha first, not the lower id.
+  const [B, A, Z] = ["a1", "a2", "a3"].map(id);
   await q(
     `insert into schools (id, name, short_name, status) values ($1, 'CC', 'CC', 'verified')`,
     [id("50")],
@@ -257,6 +258,44 @@ try {
     "presA@A",
   ]);
 
+  const list = async (chapter, name) =>
+    (
+      await q(
+        `select * from shared_conversations($1, $2) order by council_job`,
+        [chapter, U[name]],
+      )
+    ).map((r) => ({
+      name: r.name,
+      from: r.council_name,
+      counts: [r.officers, r.council_officers, r.chapters],
+      unread: Number(r.unread_count),
+      latest: r.latest?.sender_name ?? null,
+    }));
+  const listed = async (chapter, name) =>
+    (await list(chapter, name)).map((r) => r.name);
+  check(
+    "with one chapter and nothing said, a job isn't listed for either side",
+    [await listed(A, "presA"), await listed(COUNCIL, "officer")],
+    [["announcements"], ["announcements"]],
+  );
+  /** Runs `fn` and takes back everything it wrote. */
+  const undone = async (fn) => {
+    await db.exec("savepoint undone");
+    try {
+      return await fn();
+    } finally {
+      await db.exec("rollback to savepoint undone");
+    }
+  };
+  check(
+    "a chapter's officer whose role can't see members has no seat",
+    await undone(async () => {
+      await q(`update roles set permissions = '{}' where chapter_id = $1`, [A]);
+      return people(PRES);
+    }),
+    ["officer@C"],
+  );
+
   // ── What each person reads and hears ──────────────────────────────────────
 
   await q(
@@ -357,6 +396,60 @@ try {
     noview: [],
   });
 
+  // ── An election, and someone removed ──────────────────────────────────────
+
+  const place = async (name) => {
+    const words = await readsNow(U[name]);
+    const { reads: topic } = await one(
+      `select can_read_chat_channel($1) as reads`,
+      [PRES],
+    );
+    return { words, topic, list: await listed(A, name) };
+  };
+  const IN = {
+    words: ["92"],
+    topic: true,
+    list: ["presidents", "announcements"],
+  };
+  const OUT = { words: [], topic: false, list: [] };
+  const give = (name, role) =>
+    q(
+      `update members set role_ids = array[$3] where user_id = $1 and chapter_id = $2`,
+      [U[name], A, role],
+    );
+  await undone(async () => {
+    check(
+      "before the election: the president is in, the member is not",
+      [await place("presA"), await place("member")],
+      [IN, OUT],
+    );
+    await give("presA", MEMBER_A);
+    await give("member", PRES_A);
+    check(
+      "an election swaps who is in it, reads it and has it listed",
+      [await people(PRES), await place("presA"), await place("member")],
+      [["both@A", "member@A", "officer@C"], OUT, IN],
+    );
+    check(
+      "and who a new message signals",
+      await say("9a", PRES, "officer", "2026-06-06", COUNCIL),
+      ["both", "member", "officer"],
+    );
+    await q(`delete from members where user_id = $1 and chapter_id = $2`, [
+      U.member,
+      A,
+    ]);
+    check(
+      "someone removed from the chapter is out at once",
+      [
+        await people(PRES),
+        await place("member"),
+        await say("9b", PRES, "officer", "2026-06-07", COUNCIL),
+      ],
+      [["both@A", "officer@C"], OUT, ["both", "officer"]],
+    );
+  });
+
   // The seat function reads "no person" as "everyone", so an id that turned
   // out null must not be handed somebody's seat.
   await q(
@@ -427,19 +520,6 @@ try {
 
   // ── The list ──────────────────────────────────────────────────────────────
 
-  const list = async (chapter, name) =>
-    (
-      await q(
-        `select * from shared_conversations($1, $2) order by council_job`,
-        [chapter, U[name]],
-      )
-    ).map((r) => ({
-      name: r.name,
-      from: r.council_name,
-      counts: [r.officers, r.council_officers, r.chapters],
-      unread: Number(r.unread_count),
-      latest: r.latest?.sender_name ?? null,
-    }));
   check(
     "a chapter the person has no seat for lists nothing",
     [
@@ -837,6 +917,38 @@ try {
     await readsNow(U.presA),
     [],
   );
+  await undone(async () => {
+    await say("9c", PRES, "officer", "2027-01-01", COUNCIL, "92");
+    await q(`update chat_messages set mentions = array[$2::uuid] where id = $1`, [
+      id("9c"),
+      U.presA,
+    ]);
+    const mentions = async (chapter, name) =>
+      (
+        await one(
+          `select mention_count::int as n from shared_conversations($1, $2) where channel_id = $3`,
+          [chapter, U[name], PRES],
+        )
+      ).n;
+    check(
+      "a mention in a thread from before counts nothing",
+      await mentions(A, "presA"),
+      0,
+    );
+    await q(
+      `update council_chapters set chat_since = '2026-06-01' where chapter_id = $1`,
+      [A],
+    );
+    check("and one in a thread they can open counts", await mentions(A, "presA"), 1);
+  });
+  await undone(async () => {
+    await link(B, "suspended");
+    check(
+      "nor does what was said before keep a job listed",
+      [await listed(A, "presA"), await listed(COUNCIL, "officer")],
+      [["announcements"], ["presidents", "announcements"]],
+    );
+  });
 
   // ── Which roles do a job ──────────────────────────────────────────────────
 

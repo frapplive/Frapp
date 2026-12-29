@@ -147,19 +147,34 @@ describe('a conversation between chapters', () => {
       expect(f.mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
+    const file = (chapter: string) => ({
+      attachments: [
+        {
+          storage_path: `chapters/${chapter}/chat/job/00000000-0000-4000-8000-000000000001/notes.pdf`,
+          filename: 'notes.pdf',
+          content_type: 'application/pdf',
+          size_bytes: 10,
+        },
+      ],
+    });
+
     it('takes a file from the council’s folder and refuses one from the chapter’s', async () => {
-      const file = (chapter: string) => ({
-        attachments: [
-          {
-            storage_path: `chapters/${chapter}/chat/job/00000000-0000-4000-8000-000000000001/notes.pdf`,
-            filename: 'notes.pdf',
-            content_type: 'application/pdf',
-            size_bytes: 10,
-          },
-        ],
-      });
       await expect(send(file(CHAPTER))).rejects.toThrow(InvalidInputError);
       await expect(send(file(COUNCIL))).resolves.toBeDefined();
+    });
+
+    it('is refused when the place is lost or a stop made while its files are read', async () => {
+      const seat = seated();
+      for (const [after, refusal] of [
+        [[], NotFoundError],
+        [[{ channel: seat, stopped: true }], NotAllowedError],
+      ] as const) {
+        f.mockSharedRepo.findSeats
+          .mockResolvedValueOnce([{ channel: seat, stopped: false }])
+          .mockResolvedValueOnce([...after]);
+        await expect(send(file(COUNCIL))).rejects.toThrow(refusal);
+      }
+      expect(f.mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
     it('takes a poll while the sender’s own chapter has Polls off, and no other card', async () => {

@@ -88,7 +88,7 @@ What someone changing a push, the notification list or a notification setting ha
 - In a direct message, a setting for a kind of message can only make it louder. Otherwise turning down `#general` would silence every direct message.
 - The push worker is the only thing that sends chat pushes. A second sender once pushed announcements twice and ignored muted direct messages.
 - The announcements channel decides an announcement push, its title, its priority and its category together. Neither the message's kind nor a thread reply under an announcement makes one.
-- Presence quiets a push for whoever has the channel open, but never an announcement, because presence comes from the reader's own app and could be forged to silence one.
+- Presence quiets a push for whoever has the channel open, but never an announcement, a council's to its chapters included, because presence comes from the reader's own app and could be forged to silence one.
 
 ### Write paths
 - Each kind of preference row needs its own plain unique index, because PostgREST can't target the shared index, which is on an expression. Without it every save fails at runtime while the build stays green.
