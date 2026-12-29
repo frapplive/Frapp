@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   DRIVE_STATUS_WORDS,
@@ -12,6 +11,7 @@ import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { ConnectDriveDialog } from "./drive-connect";
 import { uploadPath } from "./resource-paths";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * Resources with nothing in it yet: its empty place, with Upload for whoever

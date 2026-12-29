@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   NEW_MINUTES_WORDS as WORDS,
@@ -24,6 +23,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
 import { MeetingPicks, PressedMeeting } from "@repo/ui/web/day-ticket";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * New minutes over Resources (#7713), at

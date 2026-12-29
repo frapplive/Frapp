@@ -22,8 +22,8 @@ import { errorToast } from "@repo/ui/web/toast";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { ownStatusEntries, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
-import { usePrefetchPages } from "./use-prefetch-pages";
 import { useShellAccess } from "./use-shell-access";
+import { usePrefetchPages } from "@repo/ui/web/page-move";
 
 const ACCOUNT_MENU_WORDS = {
   /** Under What's new while an entry waits to be read. */

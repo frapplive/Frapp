@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useContext, useRef, useState } from "react";
 import {
   askLinkLines,
@@ -37,6 +36,7 @@ import { LinkFilingPanel } from "./link-filing-panel";
 import { SourceOpened } from "./ask-sources";
 import { askSourceHref } from "./source-href";
 import { copyText } from "@repo/ui/web/copy";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** Two buttons and the dots on one line; narrower, the second is in the dots. */
 const TWO_BUTTONS_WIDTH = 392;

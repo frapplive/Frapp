@@ -7,6 +7,8 @@ import {
   closeToAddress,
   consumeAddressParam,
   goWithinPage,
+  heldPage,
+  keepOwnPagesOnBack,
   pushAddress,
   pushAddressHref,
   replaceAddress,
@@ -322,5 +324,51 @@ describe("going Back to another page's entry (#9011)", () => {
 
   it("leaves it to the caller in a browser with no Navigation API", () => {
     expect(backToPage(chat)).toBe(false);
+  });
+});
+
+describe("keepOwnPagesOnBack", () => {
+  const entry = (page: string, address: string, marks = {}) =>
+    window.history.pushState(
+      { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: page, ...marks },
+      "",
+      address,
+    );
+  const back = async () => {
+    const heard: unknown[] = [];
+    // Next's own listener: it asks the server for a page it doesn't hold.
+    const next = (event: PopStateEvent) =>
+      heard.push(event.state.__PRIVATE_NEXTJS_INTERNALS_TREE);
+    window.addEventListener("popstate", next);
+    window.history.back();
+    await vi.waitFor(() => expect(heard.length).toBeGreaterThan(0));
+    window.removeEventListener("popstate", next);
+    return heard;
+  };
+
+  it("gives an entry from before a reload the page Next holds now, and tells Next once", async () => {
+    entry("before the reload", "/chat", { kept: 1 });
+    entry("held now", "/events");
+    const held = heldPage();
+    const stop = keepOwnPagesOnBack(
+      () => true,
+      () => held,
+    );
+    expect(await back()).toEqual(["held now"]);
+    stop();
+    expect(here()).toBe("/chat");
+    expect(window.history.state).toMatchObject({ kept: 1 });
+    expect(heldPage()).toBe("held now");
+  });
+
+  it("leaves an address the shell doesn't draw to Next", async () => {
+    entry("a dead address", "/nowhere");
+    entry("held now", "/events");
+    const stop = keepOwnPagesOnBack(
+      (pathname) => pathname !== "/nowhere",
+      () => "held now",
+    );
+    expect(await back()).toEqual(["a dead address"]);
+    stop();
   });
 });

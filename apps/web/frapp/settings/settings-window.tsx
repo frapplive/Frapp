@@ -2,7 +2,7 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { matchWords } from "@repo/hooks/lit-words";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Fragment,
   useCallback,
@@ -50,9 +50,8 @@ import {
 } from "@repo/validation";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { LitWords } from "@repo/ui/web/lit";
-import { CHAT_PATH, shellPageFor } from "../shell/pages";
+import { CHAT_PATH } from "../shell/pages";
 import { useOpenedOver, useReturnTo } from "../shell/place-address";
-import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
 import { TwoColumns } from "../ui/two-columns";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
@@ -92,6 +91,7 @@ import { RolesPage } from "./roles-page";
 import { SemesterPage } from "./semester-page";
 import { useOneColumn } from "./use-one-column";
 import { VersionLine } from "./version-line";
+import { useRouter, usePrefetchPages } from "@repo/ui/web/page-move";
 
 /**
  * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
@@ -193,28 +193,6 @@ function usePointerRest<T>(onRest: (row: T) => void) {
   return { enter, leave };
 }
 
-/**
- * Keeps the tab's title on the page the address names. A move inside the
- * window doesn't run the route's metadata, so the title the server set for
- * the first page would stay (#7605). Each route's title is the shell's name
- * for it (`shellPageFor`) in the root layout's template; the name part is
- * swapped and the template's own part kept, so the product name is spelled
- * only there.
- */
-function useTitleFollowsAddress(pathname: string) {
-  const shown = useRef<string | null>(null);
-  useEffect(() => {
-    const name = shellPageFor(pathname)?.title;
-    if (!name) return;
-    const before = shown.current;
-    shown.current = name;
-    if (before === null || before === name) return;
-    if (document.title.startsWith(before)) {
-      document.title = name + document.title.slice(before.length);
-    }
-  }, [pathname]);
-}
-
 const LIST_ROW_CLASSES = {
   current: "fr:bg-held fr:text-accent-text",
   rest: "fr:bg-transparent fr:text-text fr:hover:bg-fill-hover",
@@ -245,15 +223,13 @@ export function SettingsWindow(props: {
 }) {
   const host = useLayerHost();
   const router = useRouter();
-  // Where the window is, read from the address (#7605): it moves between its
-  // pages with the History API (`open`), so the server page's props stay at
-  // the page it first opened on. They stand in only where the address can't
-  // be read as Settings'.
+  // Where the window is, read from the address (#7605), which moves without
+  // it being drawn again. The props stand in only where the address can't be
+  // read as Settings'.
   const pathname = usePathname() ?? "";
   const params = useSearchParams();
   const { area, slug, view, item } =
     settingsAddress(pathname, params ?? "") ?? props;
-  useTitleFollowsAddress(pathname);
   const { pages, context, ready, failed, retry, retrying } =
     useSettingsPages("web");
   const [typed, setTyped] = useState("");
@@ -328,8 +304,7 @@ export function SettingsWindow(props: {
   const over = useOpenedOver();
   const returnTo = useReturnTo();
   const close = () => router.push(returnTo(CHAT_PATH));
-  // Closing is a move to another page, which the History API can't make:
-  // fetched ahead, so the press doesn't wait on the web server (#7605).
+  // The page under the window, got ready so closing waits on nothing (#7605).
   const prefetch = usePrefetchPages();
   useEffect(() => prefetch([over ?? CHAT_PATH]), [prefetch, over]);
   const found = useMemo(

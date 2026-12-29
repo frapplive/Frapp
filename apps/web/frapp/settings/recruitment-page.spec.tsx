@@ -36,9 +36,6 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/settings/chapter/recruitment",
   useSearchParams: () => new URLSearchParams(state.search),
 }));
-vi.mock("../shell/use-replace-address", () => ({
-  useReplaceAddress: () => vi.fn(),
-}));
 vi.mock("@/lib/address/address", async (original) => ({
   ...(await original<typeof import("@/lib/address/address")>()),
   consumeAddressParam: state.consumed,

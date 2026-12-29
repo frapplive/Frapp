@@ -26,7 +26,10 @@ vi.mock("../chat/prefetch-conversation", () => ({
   isCandidateChannelId: (id: string | null) => !!id,
   prefetchConversationMessages: channel,
 }));
-vi.mock("./use-prefetch-pages", () => ({ usePrefetchPages: () => page }));
+vi.mock("@repo/ui/web/page-move", async (actual) => ({
+  ...(await actual<typeof import("@repo/ui/web/page-move")>()),
+  usePrefetchPages: () => page,
+}));
 
 beforeEach(() => {
   vi.useFakeTimers();

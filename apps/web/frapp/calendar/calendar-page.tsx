@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { localIsoDate } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
@@ -43,6 +43,7 @@ import {
 } from "./calendar-panel";
 import { ShownMenu } from "./shown-menu";
 import { WallCalendar } from "./wall-calendar";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * Calendar on web (#9143), at `/events`, the phone's

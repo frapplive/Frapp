@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { failureLine } from "@repo/hooks/error-copy";
 import type { TaskRowModel } from "@repo/hooks/task-page";
@@ -26,6 +25,7 @@ import {
   taskReassignPath,
 } from "./task-paths";
 import { copyText } from "@repo/ui/web/copy";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const TELL_DONE = tellNoticeAs("task-menu: mark done");
 const TELL_MOVED = tellNoticeAs("task-menu: due moved");

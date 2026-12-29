@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   askLinkMark,
   askLinkName,
@@ -14,6 +13,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
+import { Link } from "@repo/ui/web/page-move";
 
 /** What a link goes to, by its address: Drive's own mark, or a symbol. */
 export function AskLinkSymbol({

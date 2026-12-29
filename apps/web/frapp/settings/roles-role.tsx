@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useIsPermissionHidden } from "@repo/hooks";
 import {
   ROLES_PAGE_WORDS,
@@ -56,6 +55,7 @@ import {
   menuEntries,
 } from "./roles-parts";
 import { rolesViewAddress } from "./roles-address";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** Its card, Included in, Channels and View as, on most roles. */
 const ABOUT_ROWS = 15;

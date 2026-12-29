@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useDeferredValue, type ReactNode } from "react";
 import {
   BACKWORK_SHOWN,
@@ -55,6 +54,7 @@ import {
   type BackworkZipping,
 } from "./backwork-zip";
 import { ClassLink } from "./class-link";
+import { useRouter } from "@repo/ui/web/page-move";
 
 type Backwork = {
   library: BackworkLibrary;

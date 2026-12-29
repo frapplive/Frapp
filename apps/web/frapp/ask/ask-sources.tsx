@@ -1,7 +1,6 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import Link from "next/link";
 import {
   createContext,
   useContext,
@@ -34,6 +33,7 @@ import { saveBackworkFile } from "../resources/backwork/backwork-file";
 import { askSourceHref } from "./source-href";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { Symbol } from "@repo/ui/web/symbol";
+import { Link } from "@repo/ui/web/page-move";
 /**
  * An answer's sources: the numbered marker after each cited sentence, and the
  * sources folded into a count under the words (Paul, 2026-12-15), each opening

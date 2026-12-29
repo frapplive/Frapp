@@ -3,7 +3,6 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
-import { useRouter } from "next/navigation";
 import { channelWriting } from "@repo/chat-core/channel-writing";
 import {
   reactionChipsComing,
@@ -141,6 +140,7 @@ import { useConversationMenu } from "./use-conversation-menu";
 import { useConversationPanes } from "./use-conversation-panes";
 import { useComposerPlus } from "./use-composer-plus";
 import { TypingRow } from "./typing-row";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * One conversation (R6Chat, R6DMs): its header, its messages and the

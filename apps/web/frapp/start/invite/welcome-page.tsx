@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useContext, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { isNameOnlyVisit, NAME_ONLY_PARAM } from "@repo/hooks";
 import { yourFrame } from "@repo/hooks/start-house";
 import { useOwnRoom, useWelcomeFlow } from "@repo/hooks/use-welcome-flow";
@@ -14,6 +14,7 @@ import { useLeaving } from "../leaving";
 import { NameStep } from "../name-step";
 import { Stage } from "../stage";
 import { FinishStep } from "./finish-step";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * `/welcome`: what is left to do for a member who hasn't finished joining, in

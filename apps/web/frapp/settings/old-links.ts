@@ -25,14 +25,18 @@ export function followOldSettingsLink(
       return one === undefined ? [] : [[key, one]];
     }),
   ) as Record<string, string>;
+  const to = oldLinkTarget(query);
+  if (to !== null) redirect(to);
+}
+
+/** Where a query on `/settings` goes on to, `null` for one naming nothing old. */
+export function oldLinkTarget(
+  query: Readonly<Record<string, string>>,
+): string | null {
   const old = oldSettingsWebLink(query);
-  if (!old) return;
-  if (old.to === "today") {
-    redirect(
-      oldSettingsWebRoute(query) === "/preferences"
-        ? "/settings"
-        : "/settings/chapter",
-    );
-  }
-  redirect(oldSettingsWebPath(old));
+  if (!old) return null;
+  if (old.to !== "today") return oldSettingsWebPath(old);
+  return oldSettingsWebRoute(query) === "/preferences"
+    ? "/settings"
+    : "/settings/chapter";
 }

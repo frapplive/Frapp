@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   failureLine,
   needsYouBox,
@@ -42,6 +41,7 @@ import { useGoToConversation } from "./open-channel";
 import { bidVoteAddress } from "./pages";
 import { warmsAddress } from "./warms-address";
 import { PressedTask } from "@repo/ui/web/task-card";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** Each kind of row's symbol, and the name its press is recorded under. */
 const KIND: Record<NeedsYouRow["kind"], { icon: SymbolName; track: string }> = {

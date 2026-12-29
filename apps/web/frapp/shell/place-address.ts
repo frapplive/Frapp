@@ -1,11 +1,12 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useKeptMemory, useKeptView } from "@repo/hooks/kept-view";
 import { backToPage } from "@/lib/address/address";
 import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "./pages";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * Going back finds things where they were (Paul, 2026-12-22, #8644).

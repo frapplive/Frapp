@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import {
   minutesOpening,
   minutesOpeningWebHref,
@@ -55,6 +54,7 @@ import { AgendaTabPanel, useEventAgendaHere } from "./event-agenda";
 import { EventPeople } from "./event-people";
 import { MinutesPeople } from "./minutes-people";
 import { AttendanceMarking } from "./take-attendance";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 

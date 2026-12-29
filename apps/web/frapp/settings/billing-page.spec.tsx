@@ -53,7 +53,6 @@ const state = vi.hoisted(() => ({
   search: "",
   invalidate: vi.fn(),
   replace: vi.fn(),
-  goWithinPage: vi.fn(() => true),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -75,9 +74,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQueryClient: () => ({ invalidateQueries: state.invalidate }),
-}));
-vi.mock("@/lib/address/address", () => ({
-  goWithinPage: state.goWithinPage,
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
@@ -168,7 +164,6 @@ describe("Plan and billing", () => {
     for (const fn of [
       state.invalidate,
       state.replace,
-      state.goWithinPage,
       state.checkout,
       state.portal,
       state.interval,
@@ -793,10 +788,7 @@ describe("Plan and billing", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "I haven't paid yet" }),
       );
-      expect(state.goWithinPage).toHaveBeenCalledWith(
-        "/settings/chapter/billing",
-        "replace",
-      );
+      expect(state.replace).toHaveBeenCalledWith("/settings/chapter/billing");
     });
 
     it("shows no wait for a stale success while the chapter is already active", () => {

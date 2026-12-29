@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import {
   DIRECTORY_WORDS as WORDS,
   directoryRowMenu,
@@ -28,6 +27,7 @@ import { chatAddress } from "../shell/open-channel";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { errorToast } from "@repo/ui/web/toast";
 import { MemberRolesDialog } from "./member-roles";
+import { useRouter } from "@repo/ui/web/page-move";
 
 type Asked = {
   action: Exclude<DirectoryRowAction, "message">;

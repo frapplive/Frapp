@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   CHANNEL_MEETING_WORDS,
   channelMeetingLine,
@@ -21,6 +20,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * A channel's next meeting beside its conversation (#7689): what it is,

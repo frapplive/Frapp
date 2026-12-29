@@ -657,6 +657,8 @@ describe("a large PDF, open before all of it is here", () => {
     }));
     openLarge();
     await screen.findByText(`Page 1 of ${PAGES}`);
+    // The page is drawn just after its words are.
+    await waitFor(() => expect(pdf.drawPdfPage).toHaveBeenCalled());
     expect(pdf.drawPdfPage.mock.calls.map((call) => call[1])).toEqual([1]);
     expect(recorded()).toEqual([]);
     await act(async () => drawn());

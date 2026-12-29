@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
 import {
   FILE_KIND_WORD,
@@ -39,6 +37,7 @@ import {
   ResourceFolderRow,
 } from "./resource-rows";
 import { fileBars, ResourcesFileBars } from "./resources-bars";
+import { Link, useRouter } from "@repo/ui/web/page-move";
 
 /**
  * Where a page inside Resources is: "Resources / Finance / Receipts", each
