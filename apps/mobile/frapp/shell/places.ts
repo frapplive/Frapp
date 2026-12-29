@@ -25,7 +25,7 @@ import {
 } from "@repo/validation";
 import { COUNCIL_CHECK_IN_FLOW_PATH } from "../start/paths";
 import type { SymbolName } from "@repo/ui/phone/symbol";
-import type { FileFrom } from "../resources/opening-record";
+import type { FileFrom } from "@repo/hooks/file-opened";
 
 /**
  * The phone shell's one table of where things open (#6447), as web's

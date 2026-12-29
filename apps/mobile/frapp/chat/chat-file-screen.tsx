@@ -21,7 +21,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { errorToast } from "@repo/ui/phone/toast";
 import { shareNamedFile } from "@/lib/more/document-file";
 import { FILE_NAME_LINES, FileFrame } from "../resources/file-frame";
-import { useLinkRecord } from "../resources/opening-record";
+import { useLinkRecord } from "@repo/hooks/file-opened";
 import { FileSkeleton, PdfFile } from "../resources/pdf-file";
 import { Header } from "../ui/header";
 

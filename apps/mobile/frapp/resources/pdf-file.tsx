@@ -29,7 +29,7 @@ import {
   type FileFrom,
   type OpeningRecord,
   recordOpening,
-} from "./opening-record";
+} from "@repo/hooks/file-opened";
 
 /**
  * True when this build can draw a PDF: it has the WebView (Expo Go and every

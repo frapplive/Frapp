@@ -17,6 +17,7 @@ import {
   type FindKind,
   type FindResult,
 } from "@repo/hooks";
+import { useKeptMemory } from "@repo/hooks/kept-view";
 import {
   SEARCH_WORDS,
   askAboutLabel,
@@ -39,6 +40,7 @@ import { useAskHost } from "../ask/ask-host";
 import { WithMark } from "@repo/ui/web/intelligence-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { PLACE_PATHS, memberAddress } from "./pages";
+import { FOUND_FILE_KEY } from "./place-address";
 import { useShellPanel } from "./shell-panel";
 import { RowArrow } from "@repo/ui/web/row";
 import { useShellAccess } from "./use-shell-access";
@@ -147,6 +149,7 @@ export function FindDialog({
     debounceMs: timing.searchDebounce,
   });
 
+  const { write } = useKeptMemory();
   const close = () => onOpenChange(false);
   const openChannel = (channelId: string | null, messageId?: string | null) => {
     close();
@@ -180,6 +183,7 @@ export function FindDialog({
         target.eventId ? eventWebHref(target.eventId) : PLACE_PATHS.calendar,
       );
     } else if (target.type === "document") {
+      write(FOUND_FILE_KEY, target.documentId);
       onNavigate(documentWebHref(target.documentId));
     }
   };

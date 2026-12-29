@@ -15,15 +15,22 @@ import {
   type ResourcesIndex,
 } from "@repo/hooks";
 import { driveLink, isDriveCopy } from "@repo/hooks/document-library";
+import { useLinkRecord, type FileFrom } from "@repo/hooks/file-opened";
 import {
   CONTROL_WORDS,
   WEB_ADDRESS_PARAMS,
   backLabel,
   closeLabel,
   moreLabel,
+  fileExtension,
 } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useLeadOn, useOpenedFrom } from "../shell/place-address";
+import {
+  FOUND_FILE_KEY,
+  useLeadOn,
+  useOpenedFrom,
+} from "../shell/place-address";
+import { useKeptMemory } from "@repo/hooks/kept-view";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { loadPdfJs } from "../ui/pdf";
@@ -267,6 +274,22 @@ function FileTitle({
   );
 }
 
+/** Where the open file was opened from, for the record of how that went. */
+function useFileFrom(fileId: string): FileFrom {
+  const from = useOpenedFrom();
+  const { read, write } = useKeptMemory();
+  const [found] = useState(() => read(FOUND_FILE_KEY) === fileId);
+  useEffect(() => write(FOUND_FILE_KEY, null), [write]);
+  if (found) return "find";
+  if (from?.path === CHAT_PATH) return "chat";
+  if (from?.path === PLACE_PATHS.calendar) return "event";
+  if (from?.path !== PLACE_PATHS.resources) return "link";
+  const params = new URLSearchParams(from.address.split("?")[1] ?? "");
+  return params.get(WEB_ADDRESS_PARAMS.documents.view) === BACKWORK_VIEW
+    ? "backwork"
+    : "documents";
+}
+
 /**
  * The file itself: drawn, or the notice for a kind the viewer doesn't draw.
  * Only a file that previews asks for its links; one that doesn't asks for
@@ -298,6 +321,15 @@ function FilePreview({
   const retry = () => {
     void refetch().then(restart);
   };
+  const freshUrl = async () =>
+    selectDownloadUrl((await refetch()).data) ?? null;
+
+  const from = useFileFrom(doc.id);
+  const type = kind === "pdf" ? "pdf" : fileExtension(doc.storage_path ?? "");
+  useLinkRecord(
+    url || kind === "none" ? "here" : query.isError ? "failed" : "coming",
+    { from, type },
+  );
 
   if (kind === "none") {
     const drive = driveLink(doc);
@@ -367,6 +399,8 @@ function FilePreview({
         title={doc.title}
         onStale={restart}
         onRetry={retry}
+        from={from}
+        type={type}
       />
     );
   }
@@ -379,6 +413,8 @@ function FilePreview({
       // load fails and a newer one has arrived since, try that one.
       onStale={restart}
       onRetry={retry}
+      freshUrl={freshUrl}
+      from={from}
     />
   );
 }
