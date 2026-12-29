@@ -38,7 +38,7 @@ export interface RatingRecord {
 export type RatingHold =
   | "no-store"
   | "team"
-  | "asked"
+  | "asked-lately"
   | "new-account"
   | "few-days"
   | "few-messages"
@@ -81,7 +81,7 @@ export function ratingHold({
   if (!listed) return "no-store";
   if (team) return "team";
   if (record.askedAt && now < monthsAfter(record.askedAt, RATING_RULE.months)) {
-    return "asked";
+    return "asked-lately";
   }
   if (joinedAt === null || now - joinedAt < RATING_RULE.joinedDays * DAY_MS) {
     return "new-account";

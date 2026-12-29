@@ -59,7 +59,7 @@ describe("ratingHold (#9409)", () => {
   });
 
   it("asks again after six months, not before", () => {
-    expect(hold({ askedAt: at("2026-07-20T18:01:00") })).toBe("asked");
+    expect(hold({ askedAt: at("2026-07-20T18:01:00") })).toBe("asked-lately");
     expect(hold({ askedAt: at("2026-07-20T17:59:00") })).toBeNull();
   });
 
