@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { File } from "expo-file-system";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -54,7 +55,10 @@ function storage(total: number, { ranges = true, etag = '"v1"' } = {}) {
     open,
     download,
     forget: vi.fn(async () => undefined),
-    wait: async (ms) => void waits.push(ms),
+    wait: (ms) => {
+      waits.push(ms);
+      return new Promise((done) => setTimeout(done));
+    },
   };
   return { place, download, open, cached, closing, waits, settings };
 }
@@ -71,7 +75,10 @@ describe("reading a PDF for the viewer a piece at a time (#7300, #9236)", () => 
     expect(download).toHaveBeenCalledWith(
       expect.objectContaining({ url: "https://signed", name: "0.pdf" }),
       "documents-view",
-      { signal: settings.signal, range: { begin: 0, end: FIRST_BYTES } },
+      expect.objectContaining({
+        signal: settings.signal,
+        range: { begin: 0, end: FIRST_BYTES },
+      }),
     );
     expect(cached[0]!.delete).toHaveBeenCalledTimes(1);
   });
@@ -143,17 +150,76 @@ describe("reading a PDF for the viewer a piece at a time (#7300, #9236)", () => 
   });
 
   describe("when a piece doesn't come", () => {
-    it("tries once more on a fresh link, then says so, while nothing is showing", async () => {
-      const { settings, download } = storage(20 * MB);
+    /** Storage turns the link down, as it does one an hour old. */
+    const refuse: NonNullable<PdfPiecesOptions["download"]> = async (
+      _file,
+      _folder,
+      options,
+    ) => {
+      options!.refused!();
+      return null;
+    };
+    const urls = (download: ReturnType<typeof storage>["download"]) =>
+      download.mock.calls.map(([file]) => file.url);
+
+    it("tries once more, then says so, while nothing is showing", async () => {
+      const { settings, download, waits } = storage(20 * MB);
       download.mockResolvedValue(null);
       const freshUrl = vi.fn(async () => "https://signed/fresh");
-      await expect(
-        pdfPieces({ ...settings, freshUrl }).first(),
-      ).resolves.toBe("download");
-      expect(download.mock.calls.map(([file]) => file.url)).toEqual([
+      await expect(pdfPieces({ ...settings, freshUrl }).first()).resolves.toBe(
+        "download",
+      );
+      // The connection dropped: the link is as good as it was.
+      expect(freshUrl).not.toHaveBeenCalled();
+      expect(urls(download)).toEqual(["https://signed", "https://signed"]);
+      expect(waits).toEqual([1_000]);
+    });
+
+    it("tries a fresh link when storage refuses the one it has", async () => {
+      const { settings, download } = storage(20 * MB);
+      download.mockImplementationOnce(refuse);
+      const freshUrl = vi.fn(async () => "https://signed/fresh");
+      const pieces = pdfPieces({ ...settings, freshUrl });
+      await expect(pieces.first()).resolves.toMatchObject({ begin: 0 });
+      await pieces.piece(MB, 2 * MB);
+      expect(urls(download)).toEqual([
         "https://signed",
         "https://signed/fresh",
+        "https://signed/fresh",
       ]);
+      expect(freshUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it("doesn't wait for a fresh link that never comes", async () => {
+      const { settings, download } = storage(20 * MB);
+      download.mockImplementation(refuse);
+      // The app's own read, which waits while the phone is offline.
+      const freshUrl = () => new Promise<never>(() => {});
+      await expect(pdfPieces({ ...settings, freshUrl }).first()).resolves.toBe(
+        "download",
+      );
+      expect(urls(download)).toEqual(["https://signed", "https://signed"]);
+    });
+
+    it("tries again as soon as the connection is back", async () => {
+      vi.useFakeTimers();
+      try {
+        const { settings, download, place } = storage(20 * MB);
+        place.showing = true;
+        download.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+        onlineManager.setOnline(false);
+        const piece = pdfPieces({ ...settings, wait: undefined }).piece(0, MB);
+        await vi.advanceTimersByTimeAsync(1_000);
+        // Two seconds until the next try, if nothing changes.
+        await vi.advanceTimersByTimeAsync(100);
+        expect(download).toHaveBeenCalledTimes(2);
+        onlineManager.setOnline(true);
+        await expect(piece).resolves.toMatchObject({ begin: 0 });
+        expect(download).toHaveBeenCalledTimes(3);
+      } finally {
+        onlineManager.setOnline(true);
+        vi.useRealTimers();
+      }
     });
 
     it("keeps trying once the file is showing, waiting longer each time, and says it is stuck once", async () => {
@@ -172,7 +238,7 @@ describe("reading a PDF for the viewer a piece at a time (#7300, #9236)", () => 
 
     it("keeps the link it has when no fresh one can be had", async () => {
       const { settings, download } = storage(20 * MB);
-      download.mockResolvedValueOnce(null);
+      download.mockImplementationOnce(refuse);
       const freshUrl = vi.fn(async () => {
         throw new Error("offline");
       });
@@ -224,9 +290,38 @@ describe("reading a PDF for the viewer a piece at a time (#7300, #9236)", () => 
     place.etag = '"v2"';
     await expect(pieces.piece(MB, 2 * MB)).resolves.toBe("changed");
     place.etag = 'W/"v1"'; // the same one, as a cache on the way may name it
-    await expect(pieces.piece(MB, 2 * MB)).resolves.toMatchObject({ begin: MB });
+    await expect(pieces.piece(MB, 2 * MB)).resolves.toMatchObject({
+      begin: MB,
+    });
     place.total = 19 * MB;
     await expect(pieces.piece(MB, 2 * MB)).resolves.toBe("changed");
+  });
+
+  it("has three on their way at once, and never starts the rest for a reader who left", async () => {
+    const { settings, download, closing } = storage(20 * MB);
+    const arrive: (() => void)[] = [];
+    const answer = download.getMockImplementation()!;
+    download.mockImplementation(async (...asked) => {
+      await new Promise<void>((come) => arrive.push(come));
+      return answer(...asked);
+    });
+    const pieces = pdfPieces(settings);
+    const asked = [0, 1, 2, 3, 4].map((at) =>
+      pieces.piece(at * MB, (at + 1) * MB),
+    );
+    await vi.waitFor(() => expect(arrive).toHaveLength(3));
+    arrive[1]!();
+    await vi.waitFor(() => expect(arrive).toHaveLength(4));
+    closing.abort();
+    arrive.forEach((come) => come());
+    await expect(Promise.all(asked)).resolves.toEqual([
+      "closed",
+      expect.objectContaining({ begin: MB }),
+      "closed",
+      "closed",
+      "closed",
+    ]);
+    expect(download).toHaveBeenCalledTimes(4);
   });
 
   it("stops trying when the reader leaves, and says each download is over", async () => {

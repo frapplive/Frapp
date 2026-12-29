@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 
 /** Where a file was opened from. */
@@ -5,7 +6,7 @@ export type FileFrom = "documents" | "backwork" | "event" | "chat";
 
 export interface OpeningRecord {
   /** What kind of file it is, by its extension, once that is known. */
-  typed: (extension: string) => void;
+  typed: (extension: string | undefined) => void;
   /** How large the file is, once that is known. */
   sized: (bytes: number) => void;
   /** It is on screen, or in the share sheet. */
@@ -61,6 +62,27 @@ export function recordOpening(
       record("left");
     },
   };
+}
+
+/**
+ * Records a file whose viewer never opened, because its link didn't come or
+ * the member left first. Once the link is `here`, the viewer's own record says
+ * the rest.
+ */
+export function useLinkRecord(
+  link: "coming" | "failed" | "here",
+  { from, type }: { from: FileFrom; type?: string },
+): void {
+  const waiting = useRef<OpeningRecord | null>(null);
+  useEffect(() => {
+    if (link === "here") {
+      waiting.current = null;
+      return;
+    }
+    waiting.current ??= recordOpening({ way: "viewer", from, type });
+    if (link === "failed") waiting.current.failed("link");
+  }, [link, from, type]);
+  useEffect(() => () => waiting.current?.left(), []);
 }
 
 /** A code as one word. A sentence from a library could hold anything. */

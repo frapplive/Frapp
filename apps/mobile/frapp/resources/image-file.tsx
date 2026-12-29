@@ -18,11 +18,14 @@ import { FileFailed } from "./pdf-file";
 export function ImageFile({
   url,
   title,
+  type,
   bytes,
   onRetry,
 }: {
   url: string;
   title: string;
+  /** Its extension, for the record of how it opened (`file-opened`). */
+  type: string | undefined;
   /** The photo's size, where its row says it. */
   bytes: number | null;
   onRetry: () => void;
@@ -35,12 +38,12 @@ export function ImageFile({
     const opening = recordOpening({
       way: "viewer",
       from: "documents",
-      type: "photo",
+      type,
     });
     if (bytes !== null) opening.sized(bytes);
     record.current = opening;
     return () => opening.left();
-  }, [url, bytes]);
+  }, [url, type, bytes]);
 
   const room = useFloatingBarRoom();
 

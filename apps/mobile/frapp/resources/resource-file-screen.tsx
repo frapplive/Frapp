@@ -19,6 +19,7 @@ import {
 } from "@repo/hooks/document-library";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
+import { documentExtension } from "@/lib/more/document-file";
 import { color, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
@@ -30,8 +31,10 @@ import { Symbol } from "@repo/ui/phone/symbol";
 import { type WayBack, WayBackPlace } from "@repo/ui/phone/way-back";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
+import { useLinkRecord } from "./opening-record";
 import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
 import { useResourceMenu } from "./resource-menu";
+import { dropComingShare } from "./share-one-sheet";
 import { Wash } from "@repo/ui/phone/wash";
 
 /**
@@ -56,6 +59,9 @@ export function ResourceFileScreen({
   id: string;
   onBack: () => void;
 }) {
+  // An open file drops a sheet still on its way from an earlier tap, wherever
+  // that was, so it never lands over this one.
+  useEffect(() => dropComingShare(), [id]);
   const data = useResourcesData();
   const menu = useResourceMenu(data, null);
   const index = data.index;
@@ -228,6 +234,12 @@ function FilePreview({
     void refetch().then(() => setAttempt((n) => n + 1));
   }, [refetch]);
 
+  const type = documentExtension(doc);
+  useLinkRecord(url || !draws ? "here" : query.isError ? "failed" : "coming", {
+    from: "documents",
+    type,
+  });
+
   if (!draws) return <NoPreview doc={doc} />;
   if (query.isError && !url) {
     return (
@@ -248,6 +260,7 @@ function FilePreview({
         key={attempt}
         url={url}
         title={doc.title}
+        type={type}
         bytes={doc.byte_size ?? null}
         onRetry={retry}
       />

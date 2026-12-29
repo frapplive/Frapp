@@ -81,7 +81,9 @@ export function PdfFile({
   const opened = useRef<{
     pieces: PdfPieces;
     first: ReturnType<PdfPieces["first"]>;
-    closed: AbortSignal;
+    closing: AbortController;
+    /** The pieces going over to the page, one after another. */
+    sending: Promise<unknown>;
     record: OpeningRecord;
   } | null>(null);
   const latest = useRef({ showing: false, freshUrl });
@@ -107,7 +109,8 @@ export function PdfFile({
     opened.current = {
       pieces,
       first: pieces.first(),
-      closed: closing.signal,
+      closing,
+      sending: Promise.resolve(),
       record,
     };
     return () => {
@@ -119,7 +122,10 @@ export function PdfFile({
   const failure = state.status === "failed" ? state.reason : null;
   useEffect(() => {
     if (state.status === "shown") opened.current?.record.shown();
-    if (failure !== null) opened.current?.record.failed(failure);
+    if (failure === null) return;
+    opened.current?.record.failed(failure);
+    // Nothing is left to draw what is still on its way.
+    opened.current?.closing.abort();
   }, [state.status, failure]);
 
   const page = state.status === "shown" ? state.page : null;
@@ -148,21 +154,23 @@ export function PdfFile({
     const file = opened.current;
     if (!file) return;
     const piece = await asked;
-    if (file.closed.aborted || piece === "closed") return;
+    const { signal } = file.closing;
+    if (signal.aborted || piece === "closed") return;
     if (typeof piece === "string") {
       dispatch({ type: "failed", reason: piece });
       return;
     }
     file.record.sized(piece.total);
-    try {
-      await sendBytes(
+    const sent = file.sending.then(() =>
+      sendBytes(
         piece,
         (script) => frame.current?.injectJavaScript(script),
-        () => !file.closed.aborted,
-      );
-    } catch {
-      if (!file.closed.aborted) dispatch({ type: "failed", reason: "bytes" });
-    }
+        () => !signal.aborted,
+      ),
+    );
+    file.sending = sent.catch(() => {
+      if (!signal.aborted) dispatch({ type: "failed", reason: "bytes" });
+    });
   };
 
   return (

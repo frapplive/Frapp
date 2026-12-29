@@ -57,20 +57,27 @@ function scriptString(text) {
 }
 
 /**
- * pdf.js's worker, but for one step it takes before it opens any file: going
- * through every page's entry to see that the last one is there. In a scan
- * those entries lie between the pictures, so a file that comes in pieces
- * (#9236) would have to arrive almost whole before its first page showed. A
- * file already here in full is still checked. pdf.js has no setting for it.
+ * pdf.js's worker, but for two steps it takes on its way to a file's first
+ * page: going through every page's entry to see that the last one is there,
+ * and fetching the entry of every page at the top of the list. In a scan those
+ * entries lie between the pictures, so a file that comes in pieces (#9236)
+ * would have to arrive almost whole before its first page showed. A file
+ * opened from all of its bytes still takes both, and the first is how pdf.js
+ * mends a broken list of pages. pdf.js has no setting for either.
  */
 function workerForPieces(worker) {
-  const check = 'await this.ensureDoc("checkLastPage",';
-  if (worker.split(check).length !== 2) {
-    throw new Error(
-      "pdf.js's worker changed: find where it calls checkLastPage, and update workerForPieces in build-pdf-viewer.cjs.",
-    );
-  }
-  return worker.replace(check, `if(!this.streamManager)${check}`);
+  const steps = [
+    ['await this.ensureDoc("checkLastPage",', (step) => `if(!this.streamManager)${step}`],
+    ["===this.toplevelPagesDict&&", (step) => `${step}!this.pdfManager.streamManager&&`],
+  ];
+  return steps.reduce((source, [step, held]) => {
+    if (source.split(step).length !== 2) {
+      throw new Error(
+        `pdf.js's worker changed: find where it now has \`${step}\`, and update workerForPieces in build-pdf-viewer.cjs.`,
+      );
+    }
+    return source.replace(step, () => held(step));
+  }, worker);
 }
 
 function pdfjsDir() {
@@ -107,7 +114,11 @@ function buildPdfViewerHtml() {
     "html,body{margin:0;padding:0;background:var(--page-bg);-webkit-text-size-adjust:100%;}",
     "#pages{display:flex;flex-direction:column;gap:12px;padding:12px 12px var(--pad-bottom);}",
     ".page{position:relative;width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);}",
-    ".page canvas{position:absolute;inset:0;width:100%;height:100%;}",
+    ".page canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}",
+    // The app's own loading shape (`FileSkeleton`), once a page has kept the reader waiting.
+    ".page.waiting canvas{visibility:hidden;}",
+    ".page.waiting::before{content:\"\";position:absolute;inset:16px;animation:waiting .15s .3s both;background:linear-gradient(#0001 0 0) 0 0/60% 10px,linear-gradient(#0001 0 0) 0 22px/100% 10px,linear-gradient(#0001 0 0) 0 44px/40% 10px;background-repeat:no-repeat;}",
+    "@keyframes waiting{from{opacity:0;}}",
     "</style></head><body>",
     '<main id="pages"></main>',
     `<script>window.__FRAPP_PDF_SOURCES__={pdf:${scriptString(sources.pdf)},worker:${scriptString(sources.worker)},wasm:${scriptString(JSON.stringify(sources.wasm))}};`,

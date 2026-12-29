@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { File } from "expo-file-system";
 import {
   downloadRemoteFile,
@@ -32,6 +33,13 @@ const TRIES = 2;
 const STUCK_TRIES = 3;
 /** The longest wait between tries for a piece of a file already being read. */
 const LONGEST_WAIT_MS = 15_000;
+/** How long a fresh link is waited for before the old one is tried again. */
+const FRESH_LINK_WITHIN_MS = 4_000;
+/**
+ * Pieces on their way at once. The rest wait their turn: a reader who jumps
+ * down a long file asks for dozens, and each is a download of its own.
+ */
+const AT_ONCE = 3;
 const FOLDER = "documents-view";
 
 /** Some of the file, as base64, from byte `begin` of its `total`. */
@@ -73,7 +81,7 @@ export interface PdfPiecesOptions {
    * is open, because a failure would take away what they are reading.
    */
   showing: () => boolean;
-  /** A newly signed link for the next try: a link works for an hour. */
+  /** A newly signed link, for when the server refuses this one: it works for an hour. */
   freshUrl?: () => Promise<string | null>;
   /** Told once a piece of a file being read has failed `STUCK_TRIES` times. */
   stuck?: () => void;
@@ -99,11 +107,14 @@ export function pdfPieces({
   open = (uri) => new File(uri),
   download = downloadRemoteFile,
   forget = forgetRemoteFiles,
-  wait = (ms) => new Promise((done) => setTimeout(done, ms)),
+  wait = waitOrReconnect,
 }: PdfPiecesOptions): PdfPieces {
   openings += 1;
   const place = `${key}-${openings}`;
+  const turn = turns(AT_ONCE);
   let link = url;
+  /** The server won't give the file for `link` any more. */
+  let refused = false;
   /** What the first piece said the file is. */
   let whole: { total: number; tag: string | undefined } | null = null;
   signal.addEventListener("abort", () => void forget(FOLDER, place));
@@ -112,11 +123,12 @@ export function pdfPieces({
     begin: number,
     end: number,
   ): Promise<PdfPiece | NoPiece> => {
+    if (signal.aborted) return "closed";
     const ended = reading();
     const saved = await download(
       { key: place, url: link, name: `${begin}.pdf` },
       FOLDER,
-      { signal, range: { begin, end } },
+      { signal, range: { begin, end }, refused: () => (refused = true) },
     );
     // One the reader left behind didn't fail.
     ended(saved !== null || signal.aborted);
@@ -157,18 +169,58 @@ export function pdfPieces({
     end: number,
   ): Promise<PdfPiece | NoPiece> => {
     for (let tries = 1; ; tries += 1) {
-      const answer = await once(begin, end);
+      const answer = await turn(() => once(begin, end));
       if (answer !== "download") return answer;
       if (tries >= TRIES && !showing()) return answer;
       if (tries === STUCK_TRIES) stuck?.();
       await wait(Math.min(1_000 * 2 ** (tries - 1), LONGEST_WAIT_MS));
       if (signal.aborted) return "closed";
-      link = (await freshUrl?.().catch(() => null)) ?? link;
-      if (signal.aborted) return "closed";
+      if (!refused || !freshUrl) continue;
+      // Not waited for without end: with the connection gone it never comes.
+      const fresh = await Promise.race([
+        freshUrl().catch(() => null),
+        wait(FRESH_LINK_WITHIN_MS),
+      ]);
+      if (fresh) {
+        link = fresh;
+        refused = false;
+      }
     }
   };
 
   return { first: () => piece(0, FIRST_BYTES), piece };
+}
+
+/** Runs what it is given, at most `most` at once, in the order asked. */
+function turns(most: number) {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(run: () => Promise<T>): Promise<T> => {
+    if (running < most) running += 1;
+    else await new Promise<void>((next) => waiting.push(next));
+    try {
+      return await run();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else running -= 1;
+    }
+  };
+}
+
+/** Waits `ms`, or less when the connection comes back first. */
+function waitOrReconnect(ms: number): Promise<void> {
+  return new Promise((done) => {
+    const over = () => {
+      clearTimeout(timer);
+      stop();
+      done();
+    };
+    const timer = setTimeout(over, ms);
+    const stop = onlineManager.subscribe((online) => {
+      if (online) over();
+    });
+  });
 }
 
 /** The whole file's size, from `bytes 0-9/2048`. */

@@ -120,6 +120,8 @@ import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { VIEWER_BASE_URL } from "@/lib/pdf-viewer/viewer-html";
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
 import { ResourceFileScreen } from "@/frapp/resources/resource-file-screen";
+import { useShareOneSheet } from "@/frapp/resources/share-one-sheet";
+import { phoneMoveTimer } from "@/frapp/ui/content-ready";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -288,6 +290,57 @@ describe("the phone's file viewer", () => {
     ]);
   });
 
+  it("has its downloads counted by the stall alarm", async () => {
+    const fileRead = vi.spyOn(phoneMoveTimer, "fileRead");
+    await draw("bylaws");
+    state.opened[0]!.reading!();
+    expect(fileRead).toHaveBeenCalledTimes(1);
+    fileRead.mockRestore();
+  });
+
+  it("drops a file still on its way to the share sheet, wherever it was tapped", async () => {
+    vi.mocked(shareDocumentFile).mockReturnValueOnce(new Promise(() => {}));
+    let share!: ReturnType<typeof useShareOneSheet>;
+    function Backwork() {
+      share = useShareOneSheet("Couldn't get that file", "backwork");
+      return null;
+    }
+    let behind!: ReactTestRenderer;
+    act(() => {
+      behind = create(<Backwork />);
+    });
+    await act(async () => share("exam", async () => ({})));
+    const [, , wanted, signal] = vi.mocked(shareDocumentFile).mock.lastCall!;
+    expect(signal!.aborted).toBe(false);
+    await draw("bylaws");
+    expect(signal!.aborted).toBe(true);
+    expect(wanted()).toBe(false);
+    act(() => behind.unmount());
+  });
+
+  it("records a file the member left before its link came", async () => {
+    state.document = { ...state.document, data: undefined };
+    await draw("bylaws");
+    expect(state.opened).toEqual([]);
+    act(() => tree!.unmount());
+    expect(openings()).toMatchObject([
+      { way: "viewer", from: "documents", type: "pdf", outcome: "left" },
+    ]);
+  });
+
+  it("records a link that couldn't be had, once", async () => {
+    state.document = {
+      data: undefined,
+      isError: true,
+      error: new Error("offline"),
+    };
+    await draw("photo");
+    act(() => tree!.unmount());
+    expect(openings()).toMatchObject([
+      { type: "jpg", outcome: "failed", code: "link" },
+    ]);
+  });
+
   it("stops the download when the member leaves, and records that they did", async () => {
     await draw("bylaws");
     await say({ type: "ready" });
@@ -325,6 +378,7 @@ describe("the phone's file viewer", () => {
     await draw("bylaws");
     await say({ type: "error", reason: "InvalidPDFException" });
     expect(screenText(tree!)).toContain("The file didn't load");
+    expect(state.opened[0]!.signal.aborted).toBe(true);
     state.document = {
       ...state.document,
       data: { downloadUrl: "https://signed/fresh" },
@@ -408,7 +462,7 @@ describe("the phone's file viewer", () => {
       image!.props.onLoad({ source: { width: 800, height: 600 } }),
     );
     expect(openings()).toMatchObject([
-      { way: "viewer", type: "photo", outcome: "shown" },
+      { way: "viewer", type: "jpg", outcome: "shown" },
     ]);
   });
 
@@ -418,7 +472,7 @@ describe("the phone's file viewer", () => {
     await act(async () => image.props.onError());
     expect(screenText(tree!)).toContain("The file didn't load");
     expect(openings()).toMatchObject([
-      { type: "photo", outcome: "failed", code: "load" },
+      { type: "jpg", outcome: "failed", code: "load" },
     ]);
     await press("Try again");
     expect(state.refetch).toHaveBeenCalled();

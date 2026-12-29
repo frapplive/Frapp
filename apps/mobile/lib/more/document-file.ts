@@ -61,6 +61,12 @@ export function documentFile(
   );
 }
 
+/** What kind of file it is, as the extension it gets: "pdf". */
+export function documentExtension(payload: unknown): string | undefined {
+  const file = documentFile(payload);
+  return file ? fileExtension(file.name) : undefined;
+}
+
 /** `documentFile`'s rule, from the three facts it reads. */
 function fileNameAndType(
   contentType: string | null | undefined,

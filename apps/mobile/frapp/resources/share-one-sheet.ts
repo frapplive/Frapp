@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { failureLine } from "@repo/hooks/error-copy";
-import { fileExtension } from "@repo/validation";
-import { documentFile, shareDocumentFile } from "@/lib/more/document-file";
+import { documentExtension, shareDocumentFile } from "@/lib/more/document-file";
 import { errorToast } from "@repo/ui/phone/toast";
 import {
   type FileFrom,
@@ -9,19 +8,29 @@ import {
   recordOpening,
 } from "./opening-record";
 
+type ShareFile = (id: string, read: () => Promise<unknown>) => void;
+
 /** A file on its way to the share sheet. */
 interface OnItsWay {
   id: string;
+  /** Whose it is: the `useShareOneSheet` that was asked for it. */
+  by: ShareFile;
   download: AbortController;
   record: OpeningRecord;
   /** Its sheet is up, so there is nothing left to stop. */
   presented: boolean;
 }
 
-interface OneSheet {
-  (id: string, read: () => Promise<unknown>): void;
-  /** Drops a file on its way, so its sheet never lands over what opened next. */
-  drop: () => void;
+/** The one file on its way, whichever screen it was tapped on. */
+let coming: OnItsWay | null = null;
+
+/** Drops the file on its way, so its sheet never lands over what opened next. */
+export function dropComingShare(): void {
+  const was = coming;
+  coming = null;
+  if (!was || was.presented) return;
+  was.record.left();
+  was.download.abort();
 }
 
 /**
@@ -39,29 +48,25 @@ interface OneSheet {
  * couldn't be had, and `from` where it was opened, for `file-opened`. Both
  * are the screen's own and never change.
  */
-export function useShareOneSheet(cantLine: string, from: FileFrom): OneSheet {
+export function useShareOneSheet(cantLine: string, from: FileFrom): ShareFile {
   const [share] = useState(() => oneSheet(cantLine, from));
   // Nor does a sheet land over the screen the member left this one for.
-  useEffect(() => share.drop, [share]);
+  useEffect(
+    () => () => {
+      if (coming?.by === share) dropComingShare();
+    },
+    [share],
+  );
   return share;
 }
 
-function oneSheet(cantLine: string, from: FileFrom): OneSheet {
-  let coming: OnItsWay | null = null;
-
-  const drop = () => {
-    const was = coming;
-    coming = null;
-    if (!was || was.presented) return;
-    was.record.left();
-    was.download.abort();
-  };
-
+function oneSheet(cantLine: string, from: FileFrom): ShareFile {
   const start = async (id: string, read: () => Promise<unknown>) => {
     if (coming?.id === id && !coming.presented) return;
-    drop();
+    dropComingShare();
     const mine: OnItsWay = {
       id,
+      by: share,
       download: new AbortController(),
       record: recordOpening({ way: "share", from }),
       presented: false,
@@ -71,8 +76,7 @@ function oneSheet(cantLine: string, from: FileFrom): OneSheet {
     try {
       const payload = await read();
       if (!wanted()) return;
-      const name = documentFile(payload)?.name;
-      if (name) mine.record.typed(fileExtension(name));
+      mine.record.typed(documentExtension(payload));
       const shared = await shareDocumentFile(
         id,
         payload,
@@ -99,8 +103,6 @@ function oneSheet(cantLine: string, from: FileFrom): OneSheet {
     }
   };
 
-  return Object.assign(
-    (id: string, read: () => Promise<unknown>) => void start(id, read),
-    { drop },
-  );
+  const share: ShareFile = (id, read) => void start(id, read);
+  return share;
 }

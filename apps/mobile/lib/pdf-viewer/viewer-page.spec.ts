@@ -55,8 +55,12 @@ describe("the PDF viewer page", () => {
 
   it("opens a file in pieces without first reading all of it (#9236)", () => {
     expect(html).toContain('if(!this.streamManager)await this.ensureDoc(\\"checkLastPage\\",');
-    // A pdf.js bump that moves the step fails here, not by slowing every large PDF down.
-    expect(() => workerForPieces("a worker without that step")).toThrow(/checkLastPage/);
+    expect(html).toContain("===this.toplevelPagesDict&&!this.pdfManager.streamManager&&");
+    // A pdf.js bump that moves a step fails here, not by slowing every large PDF down.
+    expect(() => workerForPieces("a worker without the first step")).toThrow(/checkLastPage/);
+    expect(() => workerForPieces('await this.ensureDoc("checkLastPage",')).toThrow(
+      /toplevelPagesDict/,
+    );
   });
 
   it("closes no script early: every inlined source is escaped", () => {

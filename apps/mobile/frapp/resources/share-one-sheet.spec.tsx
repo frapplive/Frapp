@@ -16,7 +16,7 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { errorToast } from "@repo/ui/phone/toast";
 import { shareDocumentFile } from "@/lib/more/document-file";
-import { useShareOneSheet } from "./share-one-sheet";
+import { dropComingShare, useShareOneSheet } from "./share-one-sheet";
 
 interface Asked {
   id: string;
@@ -88,7 +88,11 @@ describe("one file at a time on its way to the share sheet", () => {
     ]);
     expect(captureUiEvent).toHaveBeenLastCalledWith(
       "file-opened",
-      expect.objectContaining({ way: "share", from: "documents", type: "docx" }),
+      expect.objectContaining({
+        way: "share",
+        from: "documents",
+        type: "docx",
+      }),
     );
   });
 
@@ -118,12 +122,34 @@ describe("one file at a time on its way to the share sheet", () => {
 
   it("stops when another file opens, or its screen goes", async () => {
     await tap("one");
-    act(() => share.drop());
+    act(() => dropComingShare());
     expect(asked[0]!.signal.aborted).toBe(true);
     await tap("two");
     act(() => tree!.unmount());
     expect(asked[1]!.signal.aborted).toBe(true);
     expect(asked[1]!.present()).toBe(false);
+  });
+
+  it("is one file across every screen, and another screen going leaves it alone", async () => {
+    let backwork!: typeof share;
+    function Backwork() {
+      backwork = useShareOneSheet("Couldn't get that file", "backwork");
+      return null;
+    }
+    let other!: ReactTestRenderer;
+    act(() => {
+      other = create(<Backwork />);
+    });
+    await tap("one");
+    await act(async () => backwork("two", read("two")));
+    expect(asked.map((file) => file.signal.aborted)).toEqual([true, false]);
+    await tap("three");
+    act(() => other.unmount());
+    expect(asked.map((file) => file.signal.aborted)).toEqual([
+      true,
+      true,
+      false,
+    ]);
   });
 
   it("says a file couldn't be had, and what went wrong", async () => {
