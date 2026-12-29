@@ -17,8 +17,11 @@ export function ReadNotices({ screen }: { screen: string }) {
   return null;
 }
 
-/** The same for who asked to join a council, on the list that shows them. */
-export function ReadJoinRequestNotices() {
-  useMarkJoinRequestNoticesSeen({ enabled: usePageVisible() });
+/**
+ * The same for who asked to join a council, on the list of them, which draws
+ * as many as it `shows`.
+ */
+export function ReadJoinRequestNotices({ shows }: { shows: number }) {
+  useMarkJoinRequestNoticesSeen({ enabled: usePageVisible(), shows });
   return null;
 }

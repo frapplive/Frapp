@@ -15,14 +15,14 @@ export interface IJoinRequestRepository {
   /** Everyone still asking, the longest wait first. */
   findOpen(councilId: string): Promise<OpenJoinRequest[]>;
   /**
-   * Answers an open ask. False when it wasn't open: another officer
-   * answered first.
+   * Answers an open ask, and says whose it was. Null when it wasn't open:
+   * another officer answered first.
    */
   decide(
     councilId: string,
     requestId: string,
     answer: { status: Exclude<JoinRequestStatus, 'open'>; decidedBy: string },
-  ): Promise<boolean>;
-  /** Puts an ask back: its invite couldn't be made. */
+  ): Promise<string | null>;
+  /** Puts an ask back: whoever asked couldn't be let in. */
   reopen(councilId: string, requestId: string): Promise<void>;
 }

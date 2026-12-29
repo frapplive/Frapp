@@ -62,6 +62,11 @@ vi.mock("@/frapp/directory/invite-sheet", () => ({
   InviteSheet: (props: { open: boolean }) =>
     props.open ? "invite stand-in" : null,
 }));
+// Who asked to join a council, whose own spec has it.
+vi.mock("@/frapp/directory/asked-to-join", async () => {
+  const { Text } = await import("react-native");
+  return { AskedToJoin: () => <Text>Asked stand-in</Text> };
+});
 vi.mock("@repo/ui/phone/toast", async () => ({
   ...(await vi.importActual<typeof import("@repo/ui/phone/toast")>(
     "@repo/ui/phone/toast",
@@ -139,6 +144,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { DirectoryScreen } from "@/frapp/directory/directory-screen";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { androidBack } from "@/test/android-back";
 import { keptList } from "@/test/kept-list";
@@ -271,6 +277,35 @@ describe("the Directory on the phone", () => {
     state.dir = directory({ list: "alumni" });
     await draw();
     expect(keptList(tree!)).toBe("directory:alumni");
+  });
+
+  it("has who asked to join a council over its members, which are named under them", async () => {
+    const under = async (asked: number | null) => {
+      act(() => tree?.unmount());
+      state.dir = directory({ asked });
+      await draw();
+      const [, after] = text().split("Asked stand-in\n");
+      return after?.split("\n") ?? null;
+    };
+    expect(await under(1)).toContain("Members");
+    // Nobody asks now: the members are the only list, and need no name.
+    expect(await under(0)).not.toContain("Members");
+    // Someone who can't answer.
+    expect(await under(null)).toBeNull();
+  });
+
+  it("goes back to who asked to join when their notice is tapped again (#9332)", async () => {
+    await draw(<DirectoryScreen opensOn="actives" />);
+    await chooseList("Alumni");
+    expect(state.asked?.list).toBe("alumni");
+    await act(async () => tellOpenedAgain());
+    expect(state.asked?.list).toBe("actives");
+    const { search, clearFilters } = state.dir as {
+      search: { setQuery: unknown };
+      clearFilters: unknown;
+    };
+    expect(search.setQuery).toHaveBeenCalledWith("");
+    expect(clearFilters).toHaveBeenCalled();
   });
 
   it("lets a member who can't invite copy their own link (#6560), its own button when it's all there is", async () => {

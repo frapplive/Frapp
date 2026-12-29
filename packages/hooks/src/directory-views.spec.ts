@@ -99,6 +99,12 @@ describe("directorySearchWords", () => {
       "Search 3 alumni",
     );
   });
+
+  test("is plain Search over a list of one", () => {
+    const alone = { counts: { actives: 1, all: 1 } };
+    expect(directorySearchWords(dir(alone))).toBe("Search");
+    expect(directorySearchWords(dir({ ...alone, list: "all" }))).toBe("Search");
+  });
 });
 
 describe("directoryRowFacts", () => {

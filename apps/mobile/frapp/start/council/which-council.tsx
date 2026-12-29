@@ -11,10 +11,12 @@ import {
   FindWords,
   Opens,
 } from "@repo/ui/phone/find-card";
+import { TermsLine } from "../words";
 
 /**
  * The councils a school can have: the ones on Frapp already, each asked to
- * join from its row, and the ones there are to start.
+ * join from its row, over the Terms that asking agrees to, and the ones there
+ * are to start.
  */
 export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
   const { existing, types } = flow;
@@ -72,6 +74,9 @@ export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
             );
           })}
         </FindCard>
+        {existing.some(({ standing }) => standing !== "member") ? (
+          <TermsLine />
+        ) : null}
       </Named>
       <Named title={START_WORDS.councilsNew}>{start}</Named>
     </>
