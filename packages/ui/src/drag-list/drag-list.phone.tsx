@@ -9,11 +9,11 @@ import {
 import { AccessibilityInfo, type LayoutChangeEvent } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import {
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useUi } from "../around/around.phone";
 import { pressHaptic, selectionHaptic } from "../haptics/haptics.phone";
 import { useScrollLock } from "../scroll-lock/scroll-lock.phone";
@@ -161,14 +161,14 @@ export function useDragRow(
         .onBegin(() => {
           heldIndex.set(index);
           dragY.set(0);
-          runOnJS(onLift)();
+          scheduleOnRN(onLift);
         })
         .onUpdate((event) => {
           dragY.set(event.translationY);
         })
         .onFinalize(() => {
           const to = dropIndex(boxes.get(), index, dragY.get());
-          runOnJS(onDrop)(index, to);
+          scheduleOnRN(onDrop, index, to);
         }),
     [index, movable, enabled, boxes, heldIndex, dragY, onLift, onDrop],
   );

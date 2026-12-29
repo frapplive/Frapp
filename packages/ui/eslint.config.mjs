@@ -6,6 +6,7 @@ import {
   newTreeMobileSyntax,
   newTreeWebSyntax,
   newTreeWebSyntaxExcept,
+  oldThreadCalls,
   webUiSyntaxExcept,
 } from "@repo/eslint-config/ui-rules";
 import betterTailwind from "eslint-plugin-better-tailwindcss";
@@ -18,6 +19,12 @@ import betterTailwind from "eslint-plugin-better-tailwindcss";
  */
 export default [
   ...reactInternalConfig,
+  {
+    // A gesture's helpers sit in plain files too (`drag-list.model.ts`). First,
+    // so each drawing's own rules below replace it.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", ...oldThreadCalls] },
+  },
   {
     files: ["src/**/*.web.tsx"],
     plugins: { "better-tailwindcss": betterTailwind },

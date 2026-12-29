@@ -153,6 +153,13 @@ export class AnthropicLanguageModel implements ILanguageModel {
         usage,
       };
     }
+    // Output that never fit its schema, billed all the same: what came back
+    // can parse and still be cut short, so none of it is read and none of its
+    // calls run. A resend can fit, which `invalid_output` lets a caller try.
+    // The SDK's types don't list this reason yet.
+    if ((message.stop_reason as string) === 'schema_enforcement_failed') {
+      throw new LanguageModelError('invalid_output', 'anthropic', { usage });
+    }
 
     let text = '';
     const citations: LanguageModelCitation[] = [];
