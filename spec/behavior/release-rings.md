@@ -24,7 +24,7 @@ The first line that fits decides:
 - An app that loaded while hidden marks nothing as read until somebody looks at it.
 - What only the page remembers and nobody typed goes with it: a suggestion card's picks, "While you were away", when they were last active, and which notifications were raised.
 - The app asks which version is out at `/frapp-version`. It can't live under `/.well-known/`, because Vercel never rewrites that path and a beta browser would be told of the released build.
-- Every load the app caused is recorded: `app-reloaded` in PostHog, and `move.reloaded` on the press that caused one ([`observability.md` § Click to content](observability.md#click-to-content)).
+- A load the app caused is recorded (not the one that crosses to or from a legacy page): `app-reloaded` in PostHog, and `move.reloaded` on the press that caused one ([`observability.md` § Click to content](observability.md#click-to-content)).
 - Sign-in and the public pages come from whichever build the browser was last given.
 - Errors in Sentry carry the tag `ring`, and usage events in PostHog the property `release_ring`: which ring's build sent them.
 
