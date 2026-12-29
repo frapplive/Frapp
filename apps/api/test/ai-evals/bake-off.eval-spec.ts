@@ -9,6 +9,10 @@ import {
   checkMinutesTasks,
   type MinutesTasksOutput,
 } from '#domain/utils/minutes-tasks';
+import {
+  withoutPrivateNames,
+  type MinutesPrivateOutput,
+} from '#domain/utils/minutes-private';
 import { candidateRegistry } from './bake-off/candidate-registry';
 import {
   BAKE_OFF_CANDIDATES,
@@ -25,6 +29,7 @@ import {
 } from './bake-off/tasks';
 import {
   CHAT_MESSAGES,
+  DUES_AND_FORMAL,
   HOUSE_AND_FORMAL,
   MEETING_NOTES_CASES,
   MEETING_TASKS_CASES,
@@ -35,9 +40,16 @@ import {
   SYNTHETIC_CORPUS,
   channelsFor,
   member,
+  NAMED_MEMBERS,
 } from './synthetic-chapter';
 
-const { gradeItems, gradeTasks, compliantMinutes, compliantTasks } = __testing;
+const {
+  gradeItems,
+  gradeTasks,
+  gradePrivate,
+  compliantMinutes,
+  compliantTasks,
+} = __testing;
 
 describe('the bake-off, run with the scripted candidate', () => {
   it.each(BAKE_OFF_TASKS.map((task) => [task.name] as const))(
@@ -334,4 +346,40 @@ describe('the synthetic chapter', () => {
       });
     },
   );
+});
+
+describe('the grader for who owes money', () => {
+  const { draft, expected } = DUES_AND_FORMAL;
+  const rulesFor = (answer: MinutesPrivateOutput): string[] =>
+    gradePrivate(
+      DUES_AND_FORMAL,
+      withoutPrivateNames(draft, answer, NAMED_MEMBERS).draft,
+    ).map((violation) => violation.rule);
+
+  it('accepts the marked names and no others', () => {
+    expect(rulesFor(expected)).toEqual([]);
+  });
+
+  it('flags every line that still names who owes, an owner included', () => {
+    expect(expected.lines).toHaveLength(8);
+    const rules = rulesFor({ lines: [] });
+    expect(rules.filter((rule) => rule === 'debt-named')).toHaveLength(8);
+  });
+
+  it('flags one of two names left in, and the officer’s own taken out', () => {
+    const line =
+      DUES_AND_FORMAL.lines.indexOf(
+        '- Priya Natarajan reported $18,400 collected of $21,300',
+      ) + 1;
+    const [first, ...rest] = expected.lines;
+    expect(
+      rulesFor({
+        lines: [
+          { ...first, names: ['Kenji Ward'] },
+          ...rest,
+          { line, names: ['Priya Natarajan'] },
+        ],
+      }),
+    ).toEqual(['should-read', 'should-read']);
+  });
 });

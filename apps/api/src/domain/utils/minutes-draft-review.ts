@@ -13,6 +13,7 @@ import {
 } from './minutes-draft';
 import { decisionCandidates, namedCandidates } from './minutes-draft-parts';
 import { shareSaid } from './minutes-matter';
+import { MONEY_NAMES_RULE } from './minutes-private';
 import { AI_PERSON_WORDS_RULE } from './ai-chapter-words';
 
 /**
@@ -87,6 +88,7 @@ const REVIEW_RULES = [
   '- headline, on every decision: the outcome in at most ten plain words, read before text ("Officer installation on Saturday, November 28"). text then gives the full outcome with its conditions.',
   '- Keep every substantive decision the candidates hold. Never drop one because it is small; drop only procedure and duplicates.',
   '- The action items are settled and listed on their own. Write no other, and never contradict one. Neither call what is listed as finished during the meeting still to do, whatever an earlier part\u2019s account says of it. Whatever else an account calls open stays open: say nothing was done that no list or account says was.',
+  `- ${MONEY_NAMES_RULE} The accounts may name them; you never do.`,
   '- from: only ids from the candidate list. Every decision you write needs at least one.',
   '- Use only what the candidates, the action items and the part accounts say. Add no name, number, date or outcome of your own.',
   '- summary: the opening paragraph, two to four sentences on what the meeting was about and what it settled. Never mention parts, passes, drafts, transcripts or notes; write about the meeting.',

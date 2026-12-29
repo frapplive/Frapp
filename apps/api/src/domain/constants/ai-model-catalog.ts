@@ -155,6 +155,18 @@ export const AI_MODEL_CATALOG = {
     effort: 'high',
   },
   /**
+   * Which lines of a finished draft say who owes the chapter money (#9375,
+   * `minutes-private.ts`). The finished text in, line numbers and names out,
+   * so it writes little; it takes reading, not reasoning.
+   */
+  'minutes.private': {
+    ...CLAUDE_OPUS,
+    family: 'meetings',
+    kind: 'structured',
+    maxOutputTokens: 16_000,
+    effort: 'medium',
+  },
+  /**
    * Suggested agenda items (#5534): an upcoming meeting, who it invites and
    * what their roles do, recent minutes of meetings with the same audience,
    * and what the chapter added and dismissed before, in; a few short items

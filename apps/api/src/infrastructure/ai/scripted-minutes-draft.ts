@@ -418,3 +418,9 @@ export const scriptedMinutesNotes: ScriptedHandler = (request) => {
   };
   return { text: JSON.stringify(notes), object: notes };
 };
+
+/** The scripted reply for `minutes.private` (#9375): no line names anyone. */
+export const scriptedMinutesPrivate: ScriptedHandler = () => {
+  const answer = { lines: [] };
+  return { text: JSON.stringify(answer), object: answer };
+};

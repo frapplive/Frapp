@@ -23,6 +23,7 @@ const TASK_EVAL_SPECS: Readonly<Record<GenerationTaskName, readonly string[]>> =
   {
     'minutes.draft': ['minutes-draft.eval-spec.ts'],
     'minutes.notes': ['minutes-notes.eval-spec.ts'],
+    'minutes.private': ['minutes-private.eval-spec.ts'],
     'minutes.tasks': ['minutes-tasks.eval-spec.ts'],
     'agenda.suggest': ['agenda-suggest.eval-spec.ts'],
     'ask.agent': ['adversarial.eval-spec.ts', 'loop-agent.eval-spec.ts'],

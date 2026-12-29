@@ -72,6 +72,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - Consent is checked when the draft is asked for and again when it runs, because someone can withdraw it in between. A refusal comes before any text is stored.
 - The "Minutes drafted" push has no switch, because it answers a job the officer started. It never holds words from the minutes.
 - Insults and noise are left out of the draft and the transcript stays whole. Paul picked this over hiding lines after posting.
+- A draft says how many members are on payment plans or behind on dues, never who (Paul, 2026-12-28). Every pass is told so. The finished draft is then read once more for this alone: the reader names the lines and code puts a count where the names stood, so nothing else in the draft can change. A task about someone's own debt isn't given to them and sends them nothing. When that read fails twice, the draft fails like any other: nothing goes in the minutes unread. The officer handling it stays named.
 
 ## Several note-takers
 
