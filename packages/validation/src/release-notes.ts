@@ -71,6 +71,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In Settings, your exec board can connect Claude and ask it about your chapter.",
       "Word, Excel and PowerPoint files open in Resources.",
       "Claude finds the right meeting when you ask about chapter or exec, and its next steps name who has each one.",
+      "Search no longer stops when you type fast.",
     ],
     web: [
       "You can switch accounts while connecting Claude to Frapp.",
