@@ -85,11 +85,11 @@ Counted by person, not by chapter, in the same step as the write.
 - One channel for each job, holding every officer who does it in a chapter the council has now, plus the council's officers. Who is in it is worked out on every read and never stored, so an election changes it with nothing to update.
 - Someone in two of those chapters is in it once: for the council if they are one of its officers, otherwise for the chapter they joined first.
 - A new officer sees what was said before. A chapter that joins or comes back sees nothing from before that day, because the others may have been talking about it.
-- It shows once two chapters have someone for the job, because a council would otherwise start with a list of empty channels.
+- It shows once two chapters have someone for the job, because a council would otherwise start with a list of empty channels. It also shows while something you can read was said in it, because a chapter leaving would otherwise hide the others' messages.
 - Nobody can rename, move or delete one, officers of the council included. It would take every chapter's messages with it.
 - A message can be removed by its sender, by a council officer with `channels:manage`, and by Frapp.
 - A chapter's timeouts don't reach here. It isn't that chapter's channel.
-- The council also has one announcements channel for its chapters' officers, where only the council posts. It is a new channel. The council's own channels stay private, because opening one would hand chapters its history.
+- The council also has one announcements channel for its chapters' officers, where only the council posts. It shows once one chapter has an officer. It is a new channel. The council's own channels stay private, because opening one would hand chapters its history.
 
 ## Blocking and reporting
 

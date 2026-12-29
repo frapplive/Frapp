@@ -12,10 +12,6 @@ import type {
 } from '#domain/entities/shared-conversation.entity';
 import { NotFoundError } from '#domain/errors/domain-error';
 import {
-  AFFILIATION_REPOSITORY,
-  type IAffiliationRepository,
-} from '#domain/repositories/affiliation.repository.interface';
-import {
   CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
   type IChatNotificationPreferenceRepository,
 } from '#domain/repositories/chat-notification-preference.repository.interface';
@@ -77,8 +73,6 @@ export class SharedConversationService {
     @Inject(SHARED_CONVERSATION_REPOSITORY)
     private readonly shared: ISharedConversationRepository,
     private readonly channelAccess: ChannelAccessService,
-    @Inject(AFFILIATION_REPOSITORY)
-    private readonly affiliations: IAffiliationRepository,
     @Inject(CHAT_NOTIFICATION_PREFERENCE_REPOSITORY)
     private readonly preferences: IChatNotificationPreferenceRepository,
     private readonly rbac: RbacService,
@@ -94,20 +88,15 @@ export class SharedConversationService {
     // nowhere to show.
     if (rows.length === 0) return { stopped: null, councils: [] };
 
-    const [stopped, councils, preferences, managesChannels] = await Promise.all(
-      [
-        this.shared.findStop(userId),
-        this.affiliations.findListings([
-          ...new Set(rows.map((row) => row.council_id)),
-        ]),
-        this.preferences.findPreferencesForUser(userId, chapterId),
-        rows.some((row) => row.speaks_for_council)
-          ? this.rbac.memberHasAnyPermission(chapterId, userId, [
-              SystemPermissions.CHANNELS_MANAGE,
-            ])
-          : false,
-      ],
-    );
+    const [stopped, preferences, managesChannels] = await Promise.all([
+      this.shared.findStop(userId),
+      this.preferences.findPreferencesForUser(userId, chapterId),
+      rows.some((row) => row.speaks_for_council)
+        ? this.rbac.memberHasAnyPermission(chapterId, userId, [
+            SystemPermissions.CHANNELS_MANAGE,
+          ])
+        : false,
+    ]);
 
     const now = Date.now();
     const view = (row: SharedConversationRow): SharedConversationView => {
@@ -152,15 +141,28 @@ export class SharedConversationService {
       };
     };
 
+    const councils = new Map<
+      string,
+      SharedConversationListView['councils'][0]
+    >();
+    for (const row of rows) {
+      const council = councils.get(row.council_id) ?? {
+        ...tenantView({
+          id: row.council_id,
+          name: row.council_name,
+          branding: row.council_branding,
+        }),
+        channels: [],
+      };
+      council.channels.push(view(row));
+      councils.set(row.council_id, council);
+    }
     return {
       stopped,
-      councils: councils
+      councils: [...councils.values()]
         .map((council) => ({
-          ...tenantView(council),
-          channels: rows
-            .filter((row) => row.council_id === council.id)
-            .map(view)
-            .sort((a, b) => place(a) - place(b)),
+          ...council,
+          channels: council.channels.sort((a, b) => place(a) - place(b)),
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     };

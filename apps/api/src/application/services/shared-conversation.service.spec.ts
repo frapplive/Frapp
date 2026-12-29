@@ -24,6 +24,8 @@ const row = (
   last_read_at: '2026-12-20T00:00:00Z',
   first_unread_at: '2026-12-21T00:00:00Z',
   latest: null,
+  council_name: `The ${over.council_id ?? COUNCIL}`,
+  council_branding: { primary: '#112233', secret: 'raw branding' },
   ...over,
 });
 const announcements = row({
@@ -31,11 +33,6 @@ const announcements = row({
   type: 'COUNCIL_ANNOUNCEMENTS',
   council_job: null,
   name: 'announcements',
-});
-const branded = (id: string, name: string) => ({
-  id,
-  name,
-  branding: { primary: '#112233', secret: 'raw branding' },
 });
 
 function setup(rows: SharedConversationRow[]) {
@@ -45,11 +42,6 @@ function setup(rows: SharedConversationRow[]) {
     findPeople: jest.fn(),
   };
   const access = { assertChannelAccess: jest.fn() };
-  const affiliations = {
-    findListings: jest.fn((ids: string[]) =>
-      Promise.resolve(ids.map((id) => branded(id, `The ${id}`))),
-    ),
-  };
   const preferences = {
     findPreferencesForUser: jest.fn().mockResolvedValue([]),
   };
@@ -64,25 +56,23 @@ function setup(rows: SharedConversationRow[]) {
   const service = new SharedConversationService(
     shared as never,
     access as never,
-    affiliations as never,
     preferences as never,
     rbac as never,
     photos as never,
   );
-  return { service, shared, access, affiliations, preferences, rbac, photos };
+  return { service, shared, access, preferences, rbac, photos };
 }
 
 describe('SharedConversationService', () => {
   describe('list', () => {
     it('is empty for someone with no place in one, and reads nothing else', async () => {
-      const { service, shared, affiliations, preferences } = setup([]);
+      const { service, shared, preferences } = setup([]);
 
       await expect(service.list(CHAPTER, ME)).resolves.toEqual({
         stopped: null,
         councils: [],
       });
       expect(shared.findStop).not.toHaveBeenCalled();
-      expect(affiliations.findListings).not.toHaveBeenCalled();
       expect(preferences.findPreferencesForUser).not.toHaveBeenCalled();
     });
 
@@ -243,7 +233,13 @@ describe('SharedConversationService', () => {
       access.assertChannelAccess.mockResolvedValue({ seat: {} });
       shared.findPeople.mockResolvedValue({
         people: [person],
-        chapters: [branded('chapter-2', 'Beta')],
+        chapters: [
+          {
+            id: 'chapter-2',
+            name: 'Beta',
+            branding: { primary: '#112233', secret: 'raw branding' },
+          },
+        ],
       });
 
       const view = await service.people('presidents', CHAPTER, ME);

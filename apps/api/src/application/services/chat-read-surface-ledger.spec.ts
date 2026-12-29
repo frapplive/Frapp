@@ -683,7 +683,12 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     // `bid-vote-count:<vote>`, how many have voted on a name, read by that
     // vote's voters and whoever runs votes. No answer and no member is in
     // either, which `scripts/pglite/tiers/rush-bid-votes.mjs` proves.
-    creates: 5,
+    //
+    // The sixth (council_channels, #9340) asks `can_see_chat_presence` for who
+    // has a chat open, which is never told in a council's channel.
+    // `apps/web/lib/realtime/change-topics.spec.ts` proves the arm and
+    // `scripts/pglite/tiers/council-channels.mjs` the answer.
+    creates: 6,
     status: 'open',
     issues: [2725],
     why: "Authorizes a member's own `inbox:<user>`, which carries no message text and no blocked member's reaction, and Broadcast and Presence on `chat:channel:<id>`. Neither of those carries message content, and no client renders chat-topic presence (the push worker reads it). The one thing drawn is the typing indicator, which names the typist from that `userId` (#4325), and both clients drop a blocked member's `typing` from it (`visibleTypingUsers`, #2496). Open because that rule trusts the payload's client-written `userId`, which the insert policy does not check: a modified client can put another id in it, and so another member's name on the line (#2725).",

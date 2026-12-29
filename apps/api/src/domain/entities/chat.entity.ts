@@ -78,6 +78,11 @@ export interface ChatChannel {
    */
   type: ChannelType;
   /**
+   * The job a council's job channel is for, in lower case as `council_jobs()`
+   * has it (#9340). Null on every other channel.
+   */
+  council_job?: string | null;
+  /**
    * The gate before #3722. Read by nothing in the API for access; kept
    * because shipped clients receive it. Dropped in #4286.
    */
@@ -284,6 +289,12 @@ export interface ChatMessage {
    * `sender_id` directly — it encodes the author_name → roster → id fallback once.
    */
   sender_id: string | null;
+  /**
+   * The chapter or council on the sender's tag, in a channel between chapters
+   * (#9340). Null in every other channel, and once the account or the chapter
+   * is deleted. Set by the API from the sender's seat, never by a client.
+   */
+  from_chapter_id?: string | null;
   /**
    * Author display name as the source system recorded it, for messages with no
    * `sender_id`. Denormalised on purpose: there is no row to join to, and a

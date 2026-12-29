@@ -319,13 +319,22 @@ async function checkPingTriggers(db: PGlite) {
  * admit, through the same scope check: none on a change-ping topic, which
  * only the database's triggers send; `track()` on Directory presence; and
  * `track()` plus the typing broadcast on a chat channel.
+ *
+ * `seesPresence` is the scope function for reading who is there, where it isn't
+ * `authorise`: a chat between chapters never tells a client who has it open.
  */
-const TOPIC_FAMILIES = [
+const TOPIC_FAMILIES: {
+  label: string;
+  topic: (id: string) => string;
+  authorise: string;
+  seesPresence?: string;
+  writes: string[];
+}[] = [
   ...TABLES.map((table) => ({
     label: table,
     topic: (id: string) => changeTopic(table, id),
     authorise: SCOPES[table].authorise,
-    writes: [] as string[],
+    writes: [],
   })),
   {
     label: "chat inbox",
@@ -355,6 +364,7 @@ const TOPIC_FAMILIES = [
     label: "chat channel",
     topic: (id: string) => `chat:channel:${id}`,
     authorise: "can_read_chat_channel",
+    seesPresence: "can_see_chat_presence",
     writes: ["presence", "broadcast"],
   },
 ];
@@ -398,7 +408,10 @@ async function checkChangePolicy(db: PGlite) {
   ]);
 
   const stubs = new Map<string, string>();
-  for (const { authorise } of TOPIC_FAMILIES) {
+  for (const authorise of TOPIC_FAMILIES.flatMap((family) => [
+    family.authorise,
+    family.seesPresence ?? family.authorise,
+  ])) {
     const arg = await db.query<{ name: string }>(
       `select (proargnames)[1] as name from pg_proc
        where oid = to_regprocedure('public.' || $1 || '(uuid)')`,
@@ -435,7 +448,7 @@ async function checkChangePolicy(db: PGlite) {
     role: "signed_in_probe" | "anon_probe",
     topic: string,
     answer: boolean,
-    probe: "read" | "broadcast" | "presence",
+    probe: "read" | "read presence" | "broadcast" | "presence",
   ): Promise<Outcome> => {
     await db.exec("savepoint probe; delete from scope_calls");
     try {
@@ -443,8 +456,11 @@ async function checkChangePolicy(db: PGlite) {
       await db.query(`select set_config('test.scope_answer', $1, true)`, [
         String(answer),
       ]);
+      if (probe === "read presence") {
+        await db.exec(`update realtime.messages set extension = 'presence'`);
+      }
       await db.exec(`set local role ${role}`);
-      if (probe !== "read") {
+      if (probe === "broadcast" || probe === "presence") {
         try {
           await db.query(
             `insert into realtime.messages (topic, extension) values ($1, $2)`,
@@ -492,6 +508,15 @@ async function checkChangePolicy(db: PGlite) {
       await as("anon_probe", topic, true, "read"),
       `${topic} for anon`,
     ).toEqual(denied);
+    const presenceCall = [{ fn: family.seesPresence ?? family.authorise, id }];
+    expect(
+      await as("signed_in_probe", topic, true, "read presence"),
+      `who is on ${topic} when its scope allows`,
+    ).toEqual({ visible: 1, calls: presenceCall });
+    expect(
+      await as("signed_in_probe", topic, false, "read presence"),
+      `who is on ${topic} when its scope denies`,
+    ).toEqual({ visible: 0, calls: presenceCall });
     const prefix = family.topic("");
     for (const other of [
       `${prefix}not-a-uuid`,
@@ -862,6 +887,11 @@ describe("change-ping topic contract", () => {
         "lets the whole chapter hear how many have voted",
         "THEN realtime_can_read_bid_vote_scope(",
         "THEN realtime_can_read_chapter_scope(",
+      ],
+      [
+        "tells everyone in a chat who has it open",
+        "THEN can_see_chat_presence(",
+        "THEN can_read_chat_channel(",
       ],
       [
         "admits every chat channel",

@@ -1,4 +1,9 @@
 import type { BetweenChaptersType } from '@repo/validation';
+import type {
+  ChatReportReason,
+  ChatReportStatus,
+  ReportedAttachment,
+} from './chat-moderation.entity';
 import type { ChatMessageKind, SharedChannelRow } from './chat.entity';
 
 /**
@@ -44,11 +49,16 @@ export interface SharedLatestMessage {
 export interface SharedConversationRow {
   channel_id: string;
   council_id: string;
+  council_name: string;
+  /** Goes out through `tenantView`, never raw. */
+  council_branding: Record<string, unknown> | null;
   type: BetweenChaptersType;
+  /** In lower case, as `council_jobs()` has it. Null on announcements. */
   council_job: string | null;
   name: string;
   /** The reader is here for the council, not for one of its chapters. */
   speaks_for_council: boolean;
+  /** Nothing older is theirs to read. Null is all of it. */
   since: string | null;
   /** How many are here for a chapter, and how many for the council. */
   officers: number;
@@ -96,4 +106,34 @@ export interface ChatSharedStop {
   stopped_by: string | null;
   report_id: string | null;
   created_at: string;
+}
+
+/** One report to Frapp, as `frapp_reports` answers it to the team. */
+export interface FrappReport {
+  id: string;
+  created_at: string;
+  status: ChatReportStatus;
+  reason: ChatReportReason;
+  note: string | null;
+  words: string | null;
+  attachments: ReportedAttachment[];
+  evidence_released_at: string | null;
+  message_id: string | null;
+  channel_id: string | null;
+  message_gone: boolean;
+  /** Null once the council or its channel is deleted, as are the next two. */
+  council_id: string | null;
+  council_name: string | null;
+  /** Also null for announcements. */
+  job: string | null;
+  person_id: string | null;
+  person_name: string | null;
+  person_chapter_name: string | null;
+  reported_by_name: string;
+  reporter_chapter_id: string | null;
+  reported_by_chapter_name: string | null;
+  /** The stop in force now, if any. `until` null is until lifted. */
+  stop: { until: string | null } | null;
+  /** False without an account to stop. */
+  can_stop: boolean;
 }
