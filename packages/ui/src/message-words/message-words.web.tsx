@@ -120,7 +120,8 @@ export function MessageLink({
 
 /**
  * Someone the message named, in the chapter's color or their role's. It goes
- * to them where they can be opened.
+ * to them where they can be opened: to `href`, telling `onOpen` as it goes,
+ * or by `onOpen` alone.
  */
 export function MessageMention({
   tint,
@@ -149,7 +150,11 @@ export function MessageMention({
   );
   if (href !== undefined) {
     return (
-      <Link href={href} className={PRESSED_CLASS}>
+      <Link
+        href={href}
+        className={PRESSED_CLASS}
+        onClick={onOpen ? (event) => onOpen(event.currentTarget) : undefined}
+      >
         {named}
       </Link>
     );

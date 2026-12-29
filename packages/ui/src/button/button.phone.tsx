@@ -163,7 +163,7 @@ export function Button({ size: step = "large", ...props }: ButtonProps) {
         )}
         {opensMenu ? <Symbol name="expand" size="small" tint={ink} /> : null}
       </Pressable>
-      {reason}
+      {unmet === null ? null : reason}
     </View>
   );
 }

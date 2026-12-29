@@ -1,4 +1,5 @@
 import { config as reactInternalConfig } from "@repo/eslint-config/react-internal";
+import { phoneOwnViewConfig } from "@repo/eslint-config/phone-own-view";
 import {
   GLASS_PRIMITIVE_FILES,
   mobileUiSyntaxExcept,
@@ -6,6 +7,7 @@ import {
   newTreeMobileSyntax,
   newTreeWebSyntax,
   newTreeWebSyntaxExcept,
+  oldThreadCalls,
   webUiSyntaxExcept,
 } from "@repo/eslint-config/ui-rules";
 import betterTailwind from "eslint-plugin-better-tailwindcss";
@@ -18,6 +20,13 @@ import betterTailwind from "eslint-plugin-better-tailwindcss";
  */
 export default [
   ...reactInternalConfig,
+  phoneOwnViewConfig,
+  {
+    // A gesture's helpers sit in plain files too (`drag-list.model.ts`). First,
+    // so each drawing's own rules below replace it.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", ...oldThreadCalls] },
+  },
   {
     files: ["src/**/*.web.tsx"],
     plugins: { "better-tailwindcss": betterTailwind },

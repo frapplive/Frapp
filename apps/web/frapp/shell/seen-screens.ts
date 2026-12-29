@@ -14,8 +14,9 @@
  * billing row is read when it is opened. The report queue lives
  * inside Chapter settings too (#3837), as does School and council (#8916), so
  * each marks its own rows read while it is open (`read-notices.tsx`). So does
- * the Directory's Invited list: an ask to join a council points at `members`
- * too, and the API never reads one for a visit to the Directory (#9332).
+ * the list of who asked to join a council, once it has loaded over the
+ * Directory's members: its notice points at `members` too, and the API never
+ * reads one for a visit to the Directory (#9332).
  */
 import {
   COUNCIL_NOTICE_SCREENS,

@@ -21,6 +21,7 @@ import {
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { useThroughTheDoor } from "../house/house";
 import {
+  CONNECT_PATH,
   FOUND_PATH,
   JOIN_PATH,
   START_COUNCIL_PATH,
@@ -85,7 +86,13 @@ function useArrival(authError: string | null, sessionEnded: boolean) {
 }
 
 /** The pages the same house is behind, which are walked to. */
-const HOUSE_PATHS = [JOIN_PATH, FOUND_PATH, WELCOME_PATH, START_COUNCIL_PATH];
+const HOUSE_PATHS = [
+  JOIN_PATH,
+  FOUND_PATH,
+  WELCOME_PATH,
+  START_COUNCIL_PATH,
+  CONNECT_PATH,
+];
 
 /** The answer, or null once it has been waited for long enough. */
 const soon = <T,>(answer: Promise<T>) =>

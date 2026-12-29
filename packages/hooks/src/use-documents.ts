@@ -14,10 +14,73 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { heldRow } from "./held-row";
 import {
   selectChannelAccessOptions,
   type ChannelAccessOption,
 } from "./channel-access";
+
+type DocumentRowDto = components["schemas"]["ChapterDocumentDto"];
+
+/** What every read of a list of documents is kept under. */
+export function documentListsKey(chapterId: string | null) {
+  return ["documents", chapterId, "list"] as const;
+}
+
+/** The read useDocumentsSummary makes, for a screen that loads it ahead. */
+export function documentsSummaryQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: ["documents", chapterId, "summary"],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/documents/summary", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * What Resources opens with (#7680): every folder with how many files it
+ * holds, and only the files the first page names. A folder's own files are
+ * `useDocuments({ folder })`.
+ */
+export function useDocumentsSummary(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...documentsSummaryQuery(client, chapterId),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/** Finds a file in the lists this app already read, a folder's or a search's. */
+function useReadHeldDocument() {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return (id: string) =>
+    queryClient
+      .getQueriesData({ queryKey: documentListsKey(chapterId) })
+      .map(([key]) => heldRow<DocumentRowDto>(queryClient, key, id))
+      .find(Boolean);
+}
+
+/** A file as some list this app already read has it. */
+export function useHeldDocument(id: string) {
+  const held = useReadHeldDocument();
+  return id ? held(id) : undefined;
+}
+
+/** Reads the folders again, for a form that checks its own hasn't moved. */
+export function useRereadFolders() {
+  const { refetch } = useDocumentsSummary({ enabled: false });
+  return async () => ({ data: (await refetch()).data?.folders });
+}
 
 /** The read useDocuments makes, for a screen that loads it ahead (#7607). */
 export function documentsQuery(
@@ -29,7 +92,7 @@ export function documentsQuery(
   const search = options?.search;
   const minutes = options?.minutes ? "true" : undefined;
   return queryOptions({
-    queryKey: ["documents", chapterId, "list", folder, search, minutes],
+    queryKey: [...documentListsKey(chapterId), folder, search, minutes],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/documents", {
         signal,
@@ -150,7 +213,26 @@ function useInvalidateDocumentFolders() {
     void queryClient.invalidateQueries({
       queryKey: ["documents", chapterId],
     });
+    // An open file's own read (`useDocument`), which names it on its page.
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "documents" && queryKey.length === 2,
+    });
   };
+}
+
+/**
+ * Puts what a write answered on the file's own read (`useDocument`), which its
+ * page draws from where the lists don't carry the file: marked stale alone, it
+ * would go on saying what it said before until something read it again.
+ */
+function useKeepWrittenDocument() {
+  const queryClient = useQueryClient();
+  return (row: Partial<DocumentRowDto> & { id: string }) =>
+    queryClient.setQueryData<DocumentRowDto>(
+      ["documents", row.id],
+      (current) => (current ? { ...current, ...row } : current),
+    );
 }
 
 /**
@@ -302,6 +384,7 @@ export function documentAccessChoices(query: {
 export function useSetDocumentAccess() {
   const client = useFrappClient();
   const invalidate = useInvalidateDocumentFolders();
+  const keep = useKeepWrittenDocument();
   return useMutation({
     mutationKey: ["documents", "set-document-access"],
     mutationFn: async ({
@@ -318,7 +401,10 @@ export function useSetDocumentAccess() {
       if (error) throw error;
       return data;
     },
-    onSuccess: invalidate,
+    onSuccess: (row) => {
+      keep(row);
+      invalidate();
+    },
   });
 }
 
@@ -331,6 +417,7 @@ export function useSetDocumentAccess() {
 export function useUpdateDocument() {
   const client = useFrappClient();
   const invalidate = useInvalidateDocumentFolders();
+  const keep = useKeepWrittenDocument();
   return useMutation({
     mutationKey: ["documents", "update-document"],
     mutationFn: async ({
@@ -347,7 +434,10 @@ export function useUpdateDocument() {
       return data;
     },
     // Folders too: a move into a new name makes that folder.
-    onSuccess: invalidate,
+    onSuccess: (row) => {
+      keep(row);
+      invalidate();
+    },
   });
 }
 
@@ -361,6 +451,7 @@ export function useUpdateDocument() {
 export function useMoveDocuments() {
   const client = useFrappClient();
   const invalidate = useInvalidateDocumentFolders();
+  const keep = useKeepWrittenDocument();
   return useMutation({
     mutationKey: ["documents", "move-documents"],
     mutationFn: async (body: components["schemas"]["MoveDocumentsDto"]) => {
@@ -371,7 +462,10 @@ export function useMoveDocuments() {
       return data;
     },
     // Folders too: a move into a new name makes that folder.
-    onSuccess: invalidate,
+    onSuccess: (moved) => {
+      moved.forEach(keep);
+      invalidate();
+    },
   });
 }
 
@@ -762,6 +856,7 @@ export function useSetDocumentStar() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
+  const held = useReadHeldDocument();
   return useMutation({
     mutationKey: ["documents", "set-document-star"],
     mutationFn: async ({
@@ -788,11 +883,30 @@ export function useSetDocumentStar() {
       queryClient.setQueryData<DocumentStarIds>(key, (current) =>
         withStar(current ?? NO_STARS, target, starred),
       );
+      // Starred draws its files from the summary, so one starred inside a
+      // folder joins it now, not once the summary has read again.
+      const row =
+        starred && target.kind === "document" ? held(target.id) : undefined;
+      if (row) {
+        const summary = documentsSummaryQuery(client, chapterId).queryKey;
+        await queryClient.cancelQueries({ queryKey: summary });
+        queryClient.setQueryData(summary, (current) =>
+          !current || current.documents.some(({ id }) => id === row.id)
+            ? current
+            : { ...current, documents: [...current.documents, row] },
+        );
+      }
       return { key };
     },
-    onSettled: (_data, _error, _vars, context) => {
+    onSettled: (_data, _error, { target }, context) => {
       if (!context) return;
       void queryClient.invalidateQueries({ queryKey: context.key });
+      // Which carries the starred files, wherever they are filed.
+      if (target.kind === "document") {
+        void queryClient.invalidateQueries({
+          queryKey: ["documents", context.key[1], "summary"],
+        });
+      }
     },
   });
 }
@@ -807,6 +921,7 @@ export function useSetDocumentPin() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
+  const keep = useKeepWrittenDocument();
   return useMutation({
     mutationKey: ["documents", "set-document-pin"],
     mutationFn: async ({
@@ -817,7 +932,7 @@ export function useSetDocumentPin() {
       pinned: boolean;
     }) => {
       const params = { params: { path: { id: target.id } } };
-      const { error } =
+      const { data, error } =
         target.kind === "folder"
           ? pinned
             ? await client.PUT("/v1/documents/folders/{id}/pin", params)
@@ -826,11 +941,18 @@ export function useSetDocumentPin() {
             ? await client.PUT("/v1/documents/{id}/pin", params)
             : await client.DELETE("/v1/documents/{id}/pin", params);
       if (error) throw error;
+      return data;
     },
     // Returned, so the pin stays pending until the lists carry the new
     // `pinned_at`: a folder move worked out from the old one would save an
     // arrangement the pin contradicts.
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["documents", chapterId] }),
+    onSuccess: (row, { target }) => {
+      if (target.kind === "document") {
+        keep({ id: target.id, pinned_at: row?.pinned_at ?? null });
+      }
+      return queryClient.invalidateQueries({
+        queryKey: ["documents", chapterId],
+      });
+    },
   });
 }

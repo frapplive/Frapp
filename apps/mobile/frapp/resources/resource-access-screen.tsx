@@ -11,7 +11,8 @@ import {
   shownLevel,
   useDocumentAccessOptions,
   useResourcesData,
-  useDocumentFolders,
+  useRereadFolders,
+  useResourceFile,
   useFolderAccessForm,
   useSetDocumentAccess,
   useSetFolderLevels,
@@ -95,9 +96,9 @@ export function ResourceAccessScreen({
   onClose: () => void;
 }) {
   const data = useResourcesData();
-  // The same query as the library's: a folder just made (New folder opens
-  // this straight after, #7891) isn't listed until the re-read lands.
-  const folderRead = useDocumentFolders({ enabled: false });
+  const folder = data.folderRows?.find((row) => row.id === id);
+  // Its own read only for an id that is no folder's.
+  const file = useResourceFile(folder ? "" : id, data.index);
   if (data.failed) {
     return (
       <Frame title={ACCESS_WORDS.title} onClose={onClose}>
@@ -113,7 +114,6 @@ export function ResourceAccessScreen({
   if (!data.index || !data.folderRows) {
     return <Loading title={ACCESS_WORDS.title} onClose={onClose} />;
   }
-  const folder = data.folderRows.find((row) => row.id === id);
   if (folder && folder.my_level === "manage") {
     return (
       <FolderAccess
@@ -123,9 +123,22 @@ export function ResourceAccessScreen({
       />
     );
   }
-  const doc = data.index.documents.find((row) => row.id === id);
-  if (doc) return <FileAccess doc={doc} onClose={onClose} />;
-  if (folderRead.isFetching) {
+  if (file.doc) return <FileAccess doc={file.doc} onClose={onClose} />;
+  if (file.failed) {
+    return (
+      <Frame title={ACCESS_WORDS.title} onClose={onClose}>
+        <ErrorCard
+          title={ACCESS_WORDS.cantLoad}
+          error={file.failed.error}
+          retrying={file.failed.retrying}
+          onRetry={file.failed.retry}
+        />
+      </Frame>
+    );
+  }
+  // A folder just made (New folder opens this straight after, #7891) isn't
+  // listed until the re-read lands.
+  if (file.waiting || data.retrying) {
     return <Loading title={ACCESS_WORDS.title} onClose={onClose} />;
   }
   return (
@@ -190,13 +203,13 @@ function FolderAccessForm({
     [served],
   );
   const save = useSetFolderLevels();
-  const folders = useDocumentFolders({ enabled: false });
+  const reread = useRereadFolders();
   const form = useFolderAccessForm({
     folder,
     start,
     inside,
     save,
-    reread: () => folders.refetch(),
+    reread,
     onSaved: (line) => {
       toast({ line, track: "resource-access-screen: line" });
       onClose();

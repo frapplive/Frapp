@@ -14,7 +14,7 @@ import betterTailwind from "eslint-plugin-better-tailwindcss";
 export default [
   // Vendored pdf.js data copied from node_modules at build time
   // (scripts/copy-pdfjs-assets.mjs); gitignored, not our code.
-  { ignores: ["public/pdfjs/**"] },
+  { ignores: ["public/pdfjs/**", "frapp/ui/pdf-worker.generated.mjs"] },
   ...nextJsConfig,
   {
     // Build-time config files run in Node, not the browser, so `process` is a

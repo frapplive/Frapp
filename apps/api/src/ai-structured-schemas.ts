@@ -20,6 +20,8 @@ import { BackworkFillOutputSchema } from '#domain/utils/backwork-fill';
 import { CatchUpOutputSchema } from '#domain/utils/chat-catch-up';
 import { ReviewedMinutesSchema } from '#domain/utils/minutes-draft-review';
 import { MinutesNotesOutputSchema } from '#domain/utils/minutes-notes';
+import { MinutesPrivateOutputSchema } from '#domain/utils/minutes-private';
+import { MinutesTasksOutputSchema } from '#domain/utils/minutes-tasks';
 import { toProviderSchema } from './infrastructure/ai/anthropic-language-model';
 
 /**
@@ -48,6 +50,8 @@ export const AI_STRUCTURED_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   CatchUpOutputSchema,
   MeetingDraftOutputSchema,
   MinutesNotesOutputSchema,
+  MinutesPrivateOutputSchema,
+  MinutesTasksOutputSchema,
   ReviewedMinutesSchema,
   TaskExtensionReasonOutputSchema,
 };

@@ -1513,6 +1513,8 @@ export const emptyPiece = {
 export const timing = {
   /** A toast's life, unless it is one that lasts. */
   toast: 5000,
+  /** One whose Undo is the way back from a real loss (deleted minutes). */
+  toastLong: 15_000,
   /**
    * Web: how long after an Undo is offered that Ctrl+Z (⌘Z) still runs it,
    * whether or not its toast still shows (Paul, 2026-12-15).
@@ -1553,6 +1555,8 @@ export const timing = {
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */
   searchSlow: 6000,
+  /** The longest wait before a piece of an open file is asked for again. */
+  filePieceRetry: 15_000,
   /** The web: how long Frapp may take to open before its frame says so. */
   startSlow: 10_000,
   /**
@@ -1624,6 +1628,13 @@ export const timing = {
    * it needs the read, and the way back is held.
    */
   setUpLongest: 8000,
+  /**
+   * Connecting an AI app: how far apart the lights over the chapter's door
+   * come on while it is being connected.
+   */
+  doorLightBeat: 110,
+  /** Connecting an AI app: how long it may take before the page says so. */
+  connectSlow: 3000,
   /** How long "Copied" is read before the app opens. */
   copiedThenIn: 900,
   /**

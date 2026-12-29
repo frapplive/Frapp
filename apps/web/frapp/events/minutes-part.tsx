@@ -9,7 +9,6 @@ import {
 } from "@repo/hooks";
 import {
   isMinutesOwnPart,
-  meetingPartLine,
   useEventMinutes,
   useMeetingMinutesPart,
   useMinutesPart,
@@ -29,6 +28,7 @@ import { Point, Points } from "@repo/ui/web/points";
 import {
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
+  meetingPartLine,
   transcriptFind,
   type MinutesNoteLine,
   type MinutesPart,

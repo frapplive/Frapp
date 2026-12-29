@@ -13,6 +13,10 @@ const state = vi.hoisted(() => ({
   view: { status: "loading" } as unknown,
   replace: vi.fn(),
   push: vi.fn(),
+  back: vi.fn(),
+  canGoBack: true,
+  /** What the screen does once Delete minutes lands. */
+  deleted: undefined as (() => void) | undefined,
 }));
 
 vi.mock("react-native", async () => {
@@ -29,7 +33,8 @@ vi.mock("expo-router", async () => {
     useFocusEffect: (effect: () => undefined | (() => void)) =>
       useEffect(effect, [effect]),
     useRouter: () => ({
-      back: vi.fn(),
+      back: state.back,
+      canGoBack: () => state.canGoBack,
       push: state.push,
       replace: state.replace,
     }),
@@ -78,10 +83,10 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 vi.mock("@/frapp/minutes/minutes-menu", () => ({
-  useMinutesMenu: () => ({
-    entriesFor: () => ({ rows: [], last: [] }),
-    dialogs: null,
-  }),
+  useMinutesMenu: ({ onDeleted }: { onDeleted?: () => void }) => {
+    state.deleted = onDeleted;
+    return { entriesFor: () => ({ rows: [], last: [] }), dialogs: null };
+  },
 }));
 // Its sheet is `link-meeting.spec.tsx`'s; pressing it here is its Undo.
 vi.mock("@/frapp/minutes/link-meeting", async () => {
@@ -106,6 +111,7 @@ vi.mock("@/frapp/events/suggested-task-card", async () => {
 });
 
 import { MeetingMinutesScreen } from "@/frapp/events/meeting-minutes";
+import { PLACE_PATHS } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
@@ -142,6 +148,8 @@ describe("posted minutes with no event on the phone (#7809)", () => {
     state.view = { status: "loading" };
     state.replace.mockReset();
     state.push.mockReset();
+    state.back.mockReset();
+    state.canGoBack = true;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -192,6 +200,16 @@ describe("posted minutes with no event on the phone (#7809)", () => {
     );
     act(() => pill.props.onPress());
     expect(state.replace).toHaveBeenCalledWith("/meeting?id=m1");
+  });
+
+  it("goes back once its minutes are deleted, or to Calendar with nothing to go back to", async () => {
+    state.view = posted(true);
+    await draw();
+    act(() => state.deleted!());
+    expect(state.back).toHaveBeenCalledTimes(1);
+    state.canGoBack = false;
+    act(() => state.deleted!());
+    expect(state.replace).toHaveBeenCalledWith(PLACE_PATHS.calendar);
   });
 
   it("pushes a row's part by the minutes' id", async () => {

@@ -30,23 +30,32 @@ export interface AgentToolSpec {
   readonly effect: AskToolEffect;
 }
 
+/** Whether a member who holds `held` passes the mirrored route's permission. */
+export function holdsPermissionOf(
+  tool: Pick<AgentToolSpec, 'permission' | 'alsoPermittedBy'>,
+  held: ReadonlySet<string>,
+): boolean {
+  return [WILDCARD, tool.permission, ...(tool.alsoPermittedBy ?? [])].some(
+    (permission) => held.has(permission),
+  );
+}
+
 /**
  * Of `tools`, the ones this member may be offered: the mirrored route's
  * permission held (or the wildcard) and its module on. A tool that fails
  * either is never shown to a model, so for that member it does not exist
  * (`frapp-internal/security/ai-injection-controls.mdx` C2).
  */
-export function toolsMemberMayUse<T extends AgentToolSpec>(
+export function toolsMemberMayUse<
+  T extends Pick<AgentToolSpec, 'permission' | 'alsoPermittedBy' | 'module'>,
+>(
   tools: readonly T[],
   heldPermissions: ReadonlySet<string>,
   enabledModules: Record<string, boolean> | null,
 ): T[] {
   return tools.filter(
     (tool) =>
-      (heldPermissions.has(WILDCARD) ||
-        [tool.permission, ...(tool.alsoPermittedBy ?? [])].some((permission) =>
-          heldPermissions.has(permission),
-        )) &&
+      holdsPermissionOf(tool, heldPermissions) &&
       (tool.module === null || isModuleEnabled(enabledModules, tool.module)),
   );
 }

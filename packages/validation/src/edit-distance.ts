@@ -5,7 +5,7 @@
  *
  * Shared by web's typo-tolerant list search (`@repo/hooks` `fuzzy-match.ts`)
  * and the API's check of a drafted action item's owner against a misheard
- * name (`minutes-draft.ts`, #5490).
+ * name (`minutes-names.ts`, #5490).
  */
 export function boundedEditDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;

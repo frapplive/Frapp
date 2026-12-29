@@ -672,6 +672,17 @@ describe('CustomThrottlerGuard', () => {
         expect(fetchSpy).toHaveBeenCalledTimes(2);
       });
 
+      it('says so on the request when the keys could not be read', async () => {
+        fetchSpy.mockRejectedValue(new Error('no answer'));
+        now += JWKS_REFRESH_INTERVAL_MS;
+        const unread = reqFor('key-2');
+        await jwksGuard.track(unread);
+        expect(unread).toMatchObject({ throttlerCouldNotVerify: true });
+        const read = reqFor('key-1');
+        await jwksGuard.track(read);
+        expect(read).not.toHaveProperty('throttlerCouldNotVerify');
+      });
+
       it('makes requests arriving during a read wait for that one read', async () => {
         let answer!: (res: Response) => void;
         fetchSpy.mockReturnValue(

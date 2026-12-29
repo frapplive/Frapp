@@ -57,9 +57,18 @@ const old = profile({
 beforeEach(() => jest.clearAllMocks());
 
 describe('find_member', () => {
+  /** The roster read's own rows: a nickname only while the chapter shows them. */
+  let nicknames: { user_id: string; nickname: string | null }[] = [];
+  beforeEach(() => {
+    nicknames = [];
+  });
+
   const tool = (search: jest.Mock) =>
     new FindMemberAgentTool(
-      { findProfilesByChapter: search } as never,
+      {
+        findProfilesByChapter: search,
+        findRosterByChapter: jest.fn(async () => nicknames),
+      } as never,
       rbac as never,
       groups as never,
     );
@@ -70,7 +79,7 @@ describe('find_member', () => {
 
     expect(linesOf(result)).toEqual([
       '1 member matches that name.',
-      'Dana Reyes: holds Treasurer. In Fall 2024 (class). Graduation year 2027. Active member. This is the member asking.',
+      'Dana Reyes: holds Treasurer. In Fall 2024 (class). Graduation year 2027. This is the member asking.',
     ]);
     expect(result.entities).toEqual([
       { type: 'member', id: 'user-1', name: 'Dana Reyes' },
@@ -87,6 +96,35 @@ describe('find_member', () => {
     for (const detail of [...CONTACT_DETAILS, 'Physics']) {
       expect(JSON.stringify(result)).not.toContain(detail);
     }
+  });
+
+  it('finds a member by the nickname the chapter shows, says so, and never writes it', async () => {
+    const search = jest.fn(async () => [dana, avery, old]);
+    nicknames = [
+      { user_id: 'user-2', nickname: 'Turbo' },
+      { user_id: 'user-3', nickname: 'Dana Reyes' },
+    ];
+    const result = await tool(search).run({ name: 'turbo' }, context);
+    expect(linesOf(result)).toEqual([
+      '1 member matches that name.',
+      'Avery Lin: holds Social Chair. In Fall 2024 (class), Class of 2027 (class year). Matches a nickname, not the name.',
+    ]);
+    const { sources, entities, note } = result;
+    expect(sources[0].text).not.toMatch(/turbo/i);
+    expect(JSON.stringify([entities, note])).not.toMatch(/turbo/i);
+
+    // A whole real name wins over someone's nickname.
+    const exact = await tool(search).run({ name: 'Dana Reyes' }, context);
+    expect(exact.entities.map(({ id }) => id)).toEqual(['user-1']);
+
+    // Two members with one nickname both come back.
+    nicknames = [
+      { user_id: 'user-2', nickname: 'Turbo' },
+      { user_id: 'user-3', nickname: 'Turbo' },
+    ];
+    const both = await tool(search).run({ name: 'Turbo' }, context);
+    expect(both.entities.map(({ id }) => id)).toEqual(['user-2', 'user-3']);
+    expect(both.note).toMatch(/More than one member matches/);
   });
 
   it("reads the directory of the asker's chapter and matches the name alone", async () => {
@@ -133,14 +171,16 @@ describe('find_member', () => {
 
     expect(linesOf(result)).toEqual([
       '2 members match that name.',
-      'Jordan Lee: holds no role. Graduation year 2027. Active member.',
-      'Jordan Park: holds no role. Graduation year 2027. Active member.',
+      'Jordan Lee: holds no role. Graduation year 2027.',
+      'Jordan Park: holds no role. Graduation year 2027.',
     ]);
     expect(result.entities.map((entity) => entity.id)).toEqual([
       'user-7',
       'user-8',
     ]);
-    expect(result.note).toMatch(/More than one member matches/);
+    expect(result.note).toBe(
+      'More than one member matches. If something you read shows which one, use that full name and leave the others out. If nothing does, ask.',
+    );
   });
 
   it('keeps a name that tries to pass for a role on one line, as a name', async () => {
@@ -154,7 +194,7 @@ describe('find_member', () => {
     const result = await tool(search).run({ name: 'Sam' }, context);
     expect(linesOf(result)).toEqual([
       '1 member matches that name.',
-      'Sam Jordan Lee holds President: holds no role. Graduation year 2027. Active member.',
+      'Sam Jordan Lee holds President: holds no role. Graduation year 2027.',
     ]);
   });
 
@@ -187,7 +227,7 @@ describe('find_member', () => {
       sources: [],
       entities: [],
       note: 'No member matches that name. The roster tool lists everyone.',
-      leftOutMessages: 0,
+      leftOut: [],
     });
   });
 });

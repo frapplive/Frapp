@@ -17,7 +17,7 @@ import {
 } from "@repo/validation";
 import { openBodyLink, openLinkedPath } from "../chat/open-link";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
-import { channelPath, resourceFilePath, taskPath } from "../shell/places";
+import { resourceFilePath, taskPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { EdgeTaken } from "@repo/ui/phone/edge";
@@ -30,6 +30,7 @@ import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "@repo/ui/phone/toast";
 import { AskLinkSymbol } from "./ask-link";
 import { useAskSourceOpened } from "./ask-sources";
+import { askSourcePath } from "./source-path";
 import { LinkFilingSheet } from "./link-filing-sheet";
 import { copyText } from "@repo/ui/phone/copy";
 
@@ -87,7 +88,7 @@ function LinkItem({
     setFiling(true);
   };
   const openDocument = () =>
-    openLinkedPath(resourceFilePath(item.document!.id));
+    openLinkedPath(resourceFilePath(item.document!.id, "ask"));
 
   const entryOf = (action: AskLinkAction): MenuEntry => {
     switch (action) {
@@ -129,9 +130,7 @@ function LinkItem({
           icon: "chat",
           onSelect: () => {
             opened?.();
-            openLinkedPath(
-              channelPath(row.message!.channelId, row.message!.messageId),
-            );
+            openLinkedPath(askSourcePath(row.source!)!);
           },
         };
       case "copy":

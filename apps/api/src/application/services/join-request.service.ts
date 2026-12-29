@@ -3,9 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import {
   JOIN_REQUEST_COUNCIL_NOT_FOUND_CODE,
   JOIN_REQUEST_GONE_CODE,
-  JOIN_REQUEST_INVITE_NOT_SENT_CODE,
   JOIN_REQUEST_NOTICE,
   JOIN_REQUEST_WORDS as WORDS,
+  JOIN_REQUESTS_EMAILED,
   spaceLink,
   writableEmail,
 } from '@repo/validation';
@@ -18,11 +18,11 @@ import type {
   OpenJoinRequest,
   SchoolCouncil,
 } from '#domain/entities/join-request.entity';
+import { NotFoundError, ServerError } from '#domain/errors/domain-error';
 import {
-  NotFoundError,
-  ServerError,
-  UnavailableError,
-} from '#domain/errors/domain-error';
+  CHAPTER_REPOSITORY,
+  type IChapterRepository,
+} from '#domain/repositories/chapter.repository.interface';
 import {
   COUNCIL_REVIEW_REPOSITORY,
   type ICouncilReviewRepository,
@@ -43,18 +43,19 @@ import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AnalyticsService } from './analytics.service';
 import { InviteService } from './invite.service';
+import { LegalAcceptanceService } from './legal-acceptance.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
 
-/** An ask as an officer reads it: where the invite goes stays here. */
+/** An ask as an officer reads it: the address of their account stays here. */
 export type JoinRequestView = Omit<OpenJoinRequest, 'account_email'>;
 
 /**
  * Asking to join a council that's already on Frapp (#8757;
  * `school-layer.md` § 5.3 "Asking to join"). A school has one council of
  * each type, so whoever comes second asks the first. Someone who can invite
- * people sends the normal invite, which has all an invite's own limits, or
- * puts the ask away; the person who asked is never told it was put away.
+ * people accepts, which makes them a member, or declines, which they are
+ * never told.
  */
 @Injectable()
 export class JoinRequestService {
@@ -66,6 +67,7 @@ export class JoinRequestService {
     private readonly requests: IJoinRequestRepository,
     @Inject(SCHOOL_REPOSITORY) private readonly schools: ISchoolRepository,
     @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
+    @Inject(CHAPTER_REPOSITORY) private readonly chapters: IChapterRepository,
     @Inject(COUNCIL_REVIEW_REPOSITORY)
     private readonly reviews: ICouncilReviewRepository,
     @Inject(EMAIL_PROVIDER) private readonly email: IEmailProvider,
@@ -73,6 +75,7 @@ export class JoinRequestService {
     private readonly notifications: NotificationService,
     private readonly rbac: RbacService,
     private readonly analytics: AnalyticsService,
+    private readonly legalAcceptance: LegalAcceptanceService,
     config: ConfigService,
   ) {
     this.appOrigin = resolveAppOrigin(config);
@@ -87,11 +90,18 @@ export class JoinRequestService {
     return membership ? this.requests.schoolCouncils(schoolId, userId) : [];
   }
 
-  /** Records the ask and, when it's new, tells the council. */
+  /**
+   * Records the ask and, when it's new, tells the council. An officer's yes
+   * makes them a member with nothing more to press, so they agree to the
+   * Terms here. An app from before the Terms line on the page that asks says
+   * nothing of them: that ask stands too, and the Terms page is the first
+   * thing the person meets once they're in (`spec/behavior/legal.md`).
+   */
   async ask(
     schoolId: string,
     councilId: string,
     userId: string,
+    acceptTerms: boolean,
   ): Promise<void> {
     const council = (await this.councilsAt(schoolId, userId)).find(
       (row) => row.id === councilId,
@@ -102,6 +112,7 @@ export class JoinRequestService {
         message: 'No council like that at your school.',
       });
     }
+    if (acceptTerms) await this.legalAcceptance.requireOrAccept(userId, true);
     if (!(await this.requests.ask(councilId, userId))) return;
     this.record('council-join-asked', councilId);
     // The ask is saved and listed either way; the notice is best effort.
@@ -126,11 +137,7 @@ export class JoinRequestService {
     );
   }
 
-  /**
-   * Sends them the council's normal invite, at the school address they
-   * proved: the officers see where an invite went, and their account's own
-   * address isn't theirs to see. Opening it isn't bound to the address.
-   */
+  /** Makes them a member, and tells them. */
   async accept(
     councilId: string,
     requestId: string,
@@ -139,34 +146,33 @@ export class JoinRequestService {
     const request = (await this.requests.findOpen(councilId)).find(
       (row) => row.id === requestId,
     );
-    // Answered first, so two officers can't send two invites.
-    if (
-      !request ||
-      !(await this.requests.decide(councilId, requestId, {
-        status: 'accepted',
-        decidedBy: actorId,
-      }))
-    ) {
-      throw gone();
-    }
+    if (!request) throw gone();
+    // Answered first, so two officers can't both let them in.
+    const askerId = await this.requests.decide(councilId, requestId, {
+      status: 'accepted',
+      decidedBy: actorId,
+    });
+    if (!askerId) throw gone();
     try {
-      const { failed } = await this.invites.createWithEmails(
-        councilId,
-        actorId,
-        undefined,
-        [request.school_email ?? request.account_email],
-      );
-      if (failed.length > 0) {
-        throw new UnavailableError({
-          code: JOIN_REQUEST_INVITE_NOT_SENT_CODE,
-          message: "The invite's email didn't send.",
-        });
-      }
+      await this.invites.admit(councilId, actorId, {
+        userId: askerId,
+        emails: [request.school_email, request.account_email],
+      });
     } catch (error) {
       await this.requests.reopen(councilId, requestId);
       throw error;
     }
-    this.record('council-join-answered', councilId, 'invited');
+    this.record('council-join-answered', councilId, 'accepted');
+    // They're in either way; hearing of it is best effort.
+    void this.tellAccepted(councilId, askerId, request).catch(
+      (error: unknown) =>
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'join-request-accepted-notice',
+          message: `Could not tell someone council ${councilId} let them in`,
+          error,
+        }),
+    );
   }
 
   async dismiss(
@@ -220,9 +226,10 @@ export class JoinRequestService {
         ? this.email.sendJoinRequestEmail({
             to,
             title,
+            open: WORDS.open,
             councilUrl: spaceLink(
               this.appOrigin,
-              '/members?tab=invited',
+              JOIN_REQUESTS_EMAILED,
               council.id,
             ),
           })
@@ -231,10 +238,44 @@ export class JoinRequestService {
     if (!sent) throw new ServerError('The email to its starter was refused');
   }
 
+  /**
+   * A notice, and an email for someone with no phone app. It goes to the
+   * address they sign in with, where they hear from Frapp, or to the school's
+   * when nobody can be written to there.
+   */
+  private async tellAccepted(
+    councilId: string,
+    askerId: string,
+    { account_email, school_email }: OpenJoinRequest,
+  ): Promise<void> {
+    const council = await this.chapters.findById(councilId);
+    if (!council) return;
+    const title = WORDS.accepted(council.name);
+    const to = writableEmail(account_email) ?? writableEmail(school_email);
+    const [, sent] = await Promise.all([
+      this.notifications.notifyMembers(councilId, [askerId], {
+        title,
+        body: WORDS.acceptedLine,
+        priority: 'NORMAL',
+        category: 'council',
+        data: { target: { screen: 'members' } },
+      }),
+      to
+        ? this.email.sendJoinRequestEmail({
+            to,
+            title,
+            open: WORDS.openCouncil,
+            councilUrl: spaceLink(this.appOrigin, '/', councilId),
+          })
+        : true,
+    ]);
+    if (!sent) throw new ServerError('The email to who asked was refused');
+  }
+
   private record(
     event: 'council-join-asked' | 'council-join-answered',
     councilId: string,
-    answer?: 'invited' | 'dismissed',
+    answer?: 'accepted' | 'dismissed',
   ): void {
     void this.analytics.trackForChapter(
       event,

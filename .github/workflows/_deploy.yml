@@ -66,8 +66,9 @@ jobs:
     # installs, builds and the rehearsal stack, which took about 5 of the job's
     # 9 minutes on run 36873240684 (2026-10-01, before the API build). 140
     # bounded them all; it was 105 before the boots and the backup (#7639).
-    # The API watch adds its 20 (#7641): 160.
-    timeout-minutes: 160
+    # The API watch adds its 20 (#7641) and the Office converter its 30
+    # (#3889): 190.
+    timeout-minutes: 190
     # The migration lock, and a lock only while this job is the one thing that
     # migrates the database. Never cancel a running deploy: it can
     # leave a half-migrated database or hosts on different commits. Why, and what
@@ -134,7 +135,7 @@ jobs:
       # The deployed commit, for the installs. Nothing trusted runs from it until
       # the move to the trusted ref.
       - name: Checkout the commit to deploy
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
           # Full history: the move to the trusted ref reaches back.
@@ -181,7 +182,7 @@ jobs:
       # Hand-written, not ./.github/actions/node-setup, which would load from the
       # deployed commit. Must match node-setup's step (node-setup-action.test.mjs).
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -693,6 +694,28 @@ jobs:
         if: ${{ !inputs.dry_run }}
         run: git diff --quiet HEAD -- supabase/config.toml
 
+      # The Office converter (#3889), on its own Cloud Run service. Nearly every
+      # run finds it current in a few seconds; a change to its folder, or a build
+      # over 30 days old, rebuilds it in about five minutes. A problem in here
+      # shows as an error on the run and never stops it: the script catches its
+      # own failures and bounds its own commands. Before the API, which gets the
+      # address.
+      - name: Update the Office converter
+        id: office-converter
+        if: ${{ !inputs.dry_run && inputs.scope != 'migrations-only' }}
+        # Its commands stop at 15 minutes and its write at 10.
+        timeout-minutes: 30
+        env:
+          DEPLOY_SHA: ${{ inputs.sha }}
+          GCP_PROJECT_ID: ${{ steps.ids.outputs.gcp_project_id }}
+          GCP_REGION: ${{ steps.ids.outputs.gcp_region }}
+          CLOUD_RUN_IMAGE: ${{ steps.ids.outputs.cloud_run_image }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+          CLOUD_RUN_RUNTIME: ${{ steps.ids.outputs.cloud_run_runtime }}
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+          TRUSTED_CI: ${{ runner.temp }}/trusted-ci
+        run: node "$TRUSTED_CI/deploy-office-converter.mjs"
+
       # The image built above, pushed to the project's own registry and deployed
       # as a new revision that takes traffic only once `candidate.<API host>`,
       # the load balancer's way to it, serves this commit (deploy-cloud-run.mjs,
@@ -726,6 +749,7 @@ jobs:
           CLOUD_RUN_MIN_INSTANCES: ${{ steps.ids.outputs.cloud_run_min_instances }}
           CLOUD_RUN_MAX_INSTANCES: ${{ steps.ids.outputs.cloud_run_max_instances }}
           API_WATCH_MINUTES: ${{ steps.ids.outputs.api_watch_minutes }}
+          CONVERTER_URL: ${{ steps.office-converter.outputs.url }}
           SERVICE_LABEL: frapp-api-prod (Cloud Run)
           # The trusted ref's scripts, like the checks: which tree they run from
           # can't depend on whether the deployed commit predates them.

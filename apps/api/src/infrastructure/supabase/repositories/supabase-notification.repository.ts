@@ -225,8 +225,9 @@ export class SupabaseNotificationRepository implements INotificationRepository {
       // quoting inside the `in (...)` list.
       query = query
         .in('data->target->>screen', [...screens])
-        // An ask to join a council is read by its own list, by `ids`: a visit
-        // to the Directory shows the members, never the ask (#9332).
+        // An ask to join a council is read by the list of who asked, by
+        // `ids`, once it has loaded: a visit to the Directory alone doesn't
+        // say it was seen (#9332).
         .not('data->target', 'cs', JSON.stringify(JOIN_REQUEST_NOTICE));
     }
     if (ids && ids.length > 0) {

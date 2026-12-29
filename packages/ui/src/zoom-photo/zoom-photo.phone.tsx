@@ -8,12 +8,12 @@ import {
 import { StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { gesture } from "@repo/theme/tokens";
 import {
   UNZOOMED,
@@ -126,7 +126,7 @@ export function ZoomPhoto({
       const zoomed = next.scale > 1;
       if (zoomed === zoomedNow.get()) return;
       zoomedNow.set(zoomed);
-      runOnJS(changed)(zoomed);
+      scheduleOnRN(changed, zoomed);
     }
     function apply(next: ZoomState, animate: boolean) {
       "worklet";
@@ -197,7 +197,7 @@ export function ZoomPhoto({
         const beyond = Math.abs(drag.get()) > gesture.dismiss;
         if (beyond !== past.get()) {
           past.set(beyond);
-          runOnJS(selectionHaptic)();
+          scheduleOnRN(selectionHaptic);
         }
       })
       .onEnd((event) => {
@@ -214,7 +214,7 @@ export function ZoomPhoto({
         const closes =
           past.get() || (away && Math.abs(event.velocityY) > gesture.fling);
         past.set(false);
-        if (closes && onClose) runOnJS(onClose)();
+        if (closes && onClose) scheduleOnRN(onClose);
         else drag.set(withTiming(0, { duration }));
       });
 
@@ -238,7 +238,7 @@ export function ZoomPhoto({
       ? Gesture.Exclusive(
           doubleTap,
           Gesture.Tap().onEnd((_event, success) => {
-            if (success) runOnJS(onTap)();
+            if (success) scheduleOnRN(onTap);
           }),
         )
       : doubleTap;
@@ -247,7 +247,7 @@ export function ZoomPhoto({
       ? Gesture.Race(
           taps,
           Gesture.LongPress().onStart((event) => {
-            runOnJS(onLongPress)(event.absoluteX, event.absoluteY);
+            scheduleOnRN(onLongPress, event.absoluteX, event.absoluteY);
           }),
           moves,
         )

@@ -1384,6 +1384,28 @@ export function useMessageAttachments(
   });
 }
 
+/**
+ * One message's files read again on a press, for a link minted now (Save or
+ * share). A mutation, as `useDocumentDownloadUrl` is: a refetch of the read
+ * above never settles offline, and this fails at once.
+ */
+export function useFreshMessageAttachments(
+  channelId: string,
+  messageId: string,
+) {
+  const client = useFrappClient();
+  return useMutation({
+    mutationKey: ["channels", "fresh-message-attachments"],
+    mutationFn: () =>
+      loadMessageAttachments(
+        client,
+        channelId,
+        messageId,
+        new AbortController().signal,
+      ),
+  });
+}
+
 /** One message's attachments read: its key, its batched fetch, its lifetime. */
 function messageAttachmentsQuery(
   client: FrappClient,

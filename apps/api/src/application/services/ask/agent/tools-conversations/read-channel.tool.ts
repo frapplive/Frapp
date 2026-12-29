@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { unlinkedCount } from '#domain/utils/chat-catch-up';
 import {
   ChatCatchUpService,
   type ChatStretchRequest,
@@ -16,9 +15,12 @@ import {
   BAD_DATES_NOTE,
   CHAT_OFF_NOTE,
   MESSAGES_PER_RESULT,
+  cutMessagesNote,
   distinctEntities,
+  fitAround,
   fitSources,
   label,
+  leftOutOf,
   messageSources,
   nothing,
   readDateRange,
@@ -39,7 +41,7 @@ const input = z.object({
     .max(120)
     .default('')
     .describe(
-      'The id of a message source from an earlier result ("message:..."). Reads the conversation around it: the messages just before and after, or its thread when it is a reply.',
+      'The id of a message source from an earlier result ("message:..."). Reads that message in full and the conversation around it: the messages just before and after, or its thread when it is a reply.',
     ),
   thread: z
     .string()
@@ -121,46 +123,82 @@ export class ReadChannelTool implements AgentReadTool<Args> {
     if (stretch.chatOff) return nothing(chapterId, CHAT_OFF_NOTE);
 
     const name = label(stretch.channel.name, 'channel');
+    const aroundId =
+      'aroundMessageId' in request ? request.aroundMessageId : null;
     const roles = await this.scope.authorRoles(
       context,
       stretch.messages.map((message) => message.senderId),
     );
     const built = messageSources(
-      stretch.messages,
+      await this.catchUp.withFiles({ chapterId, userId }, stretch.messages),
       stretch.channel,
       timeZone,
       roles,
+      aroundId,
     );
     // A channel is read for its newest messages, so when the caps cut the
-    // stretch it is the oldest that go. A thread and the conversation around
-    // a message are read from their start, so there the end goes.
+    // stretch it is the oldest that go. A thread is read from its start, so
+    // there the end goes. Around a message, the ones furthest from it go; a
+    // message that is itself withheld leaves the stretch read from its start.
     const fromEnd = 'channelId' in request;
-    const fitted = fitSources(built.sources, {
-      keep: fromEnd ? 'last' : 'first',
-      whole: true,
-    });
+    const anchor = stretch.messages.findIndex(({ id }) => id === aroundId);
+    const whole =
+      anchor === -1
+        ? fitSources(built.sources, {
+            keep: fromEnd ? 'last' : 'first',
+            whole: true,
+          })
+        : null;
+    const fitted = whole
+      ? {
+          sources: whole.sources,
+          earlier: fromEnd ? whole.dropped : 0,
+          later: fromEnd ? 0 : whole.dropped,
+        }
+      : fitAround(built.sources, anchor);
     const kept = new Set(fitted.sources.map((source) => source.id));
-    const shown = stretch.messages.filter((message) =>
-      kept.has(`message:${message.id}`),
+    const shown = stretch.messages.slice(
+      fitted.earlier,
+      stretch.messages.length - fitted.later,
     );
     const notes: string[] = [];
     if (fitted.sources.length === 0) {
       notes.push(`No messages to read in #${name} there.`);
     }
-    const unread = stretch.notRead + fitted.dropped;
-    if (unread > 0 && shown.length > 0) {
-      if (fromEnd) {
+    if (shown.length > 0 && fromEnd) {
+      const unread = stretch.notRead + fitted.earlier;
+      if (unread > 0) {
         notes.push(
           `${unread} earlier messages in this stretch were not read. To read them, call again with until set to ${shown[0].createdAt}.`,
         );
-      } else if ('aroundMessageId' in request) {
+      }
+    } else if (shown.length > 0 && aroundId) {
+      // Each names the nearest message left off, so the next read starts
+      // past this one instead of giving it again.
+      const { messages } = stretch;
+      if (fitted.earlier > 0) {
         notes.push(
-          `${unread} later messages did not fit. To read on, call again with around set to message:${shown[shown.length - 1].id}.`,
+          `${fitted.earlier} earlier messages did not fit. To read back, call again with around set to message:${messages[fitted.earlier - 1].id}.`,
         );
-      } else {
+      }
+      if (fitted.later > 0) {
+        notes.push(
+          `${fitted.later} later messages did not fit. To read on, call again with around set to message:${messages[messages.length - fitted.later].id}.`,
+        );
+      }
+      if (stretch.notRead > 0) {
+        notes.push(
+          `${stretch.notRead} more replies in this thread were not read.`,
+        );
+      }
+    } else if (shown.length > 0) {
+      const unread = stretch.notRead + fitted.later;
+      if (unread > 0) {
         notes.push(`${unread} more replies in this thread were not read.`);
       }
     }
+    const cut = cutMessagesNote(fitted.sources);
+    if (cut) notes.push(cut);
     const hidden = withheldNote(stretch.withheld, timeZone);
     if (hidden) notes.push(hidden);
     return {
@@ -177,8 +215,7 @@ export class ReadChannelTool implements AgentReadTool<Args> {
         ),
       ),
       note: notes.length > 0 ? notes.join(' ') : null,
-      leftOutMessages: stretch.leftOut,
-      unlinkedMessages: unlinkedCount(stretch.withheld),
+      leftOut: leftOutOf(stretch.withheld),
     };
   }
 

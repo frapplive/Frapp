@@ -106,12 +106,16 @@ export interface SendCouncilDecisionEmailParams {
   councilUrl: string;
 }
 
-/** Someone asked to join a council (#8757), to whoever started it. */
+/**
+ * An ask to join a council (#8757): that someone asked, to whoever started
+ * it, then that they're in, to whoever asked.
+ */
 export interface SendJoinRequestEmailParams {
   to: string;
   /** "Sam Staff asked to join Interfraternity Council". */
   title: string;
-  /** The council's Invited list, where they are answered. */
+  /** Its button, and where that goes in the council. */
+  open: string;
   councilUrl: string;
 }
 
@@ -256,7 +260,7 @@ export interface IEmailProvider {
   sendBillingReminderEmail(
     params: SendBillingReminderEmailParams,
   ): Promise<boolean>;
-  /** Someone asked to join a council (#8757). Same contract. */
+  /** An ask to join a council, and its yes (#8757). Same contract. */
   sendJoinRequestEmail(params: SendJoinRequestEmailParams): Promise<boolean>;
   /**
    * "You are on the Frapp waitlist", once per address (#7520). Same

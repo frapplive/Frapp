@@ -14,6 +14,7 @@ import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import {
   ChapterDocumentService,
+  type CountedFolder,
   type LeveledFolder,
   type ListedDocument,
 } from '../../src/application/services/chapter-document.service';
@@ -27,6 +28,7 @@ import {
 import {
   readDocumentFoldersEarly,
   readDocumentsEarly,
+  readDocumentsSummaryEarly,
 } from '../../src/infrastructure/supabase/resources-early-read';
 import {
   runWithEarlyReads,
@@ -327,6 +329,40 @@ describeIntegration('Resources lists in one call (#7606)', () => {
       who_can_see: [tier(id.execTier), tier(id.memberTier)],
       can_manage: [tier(id.memberTier)],
     });
+    // A folder tree with more files than its first level shows, one branch of
+    // it hidden from the limited member while what is inside it is not.
+    await folder('Deep');
+    await folder('Deep / Set');
+    await folder('Deep / Set / 2024');
+    for (let n = 1; n <= 5; n += 1) {
+      await file(`Deep ${n}`, 'Deep / Set / 2024', secretary);
+    }
+    await folder('Shut', { who_can_see: [tier(id.execTier)] });
+    await folder('Shut / In', { who_can_see: [tier(id.execTier)] });
+    for (const year of ['2023', '2024']) {
+      await folder(`Shut / In / ${year}`);
+      for (let n = 1; n <= 4; n += 1) {
+        await file(`Shut ${year} ${n}`, `Shut / In / ${year}`, secretary);
+      }
+    }
+    // The other way round: the newest files are the ones fewer people see.
+    await folder('Wide');
+    await folder('Wide / Set');
+    await folder('Wide / Set / Closed', { who_can_see: [tier(id.execTier)] });
+    for (const at of ['Wide / Set', 'Wide / Set / Closed']) {
+      for (let n = 1; n <= 4; n += 1) {
+        await file(`${at} ${n}`, at, secretary);
+      }
+    }
+    // The same in a connected Drive, whose long paths are shortened to "…".
+    await folder('Team files', { drive_folder_id: `team-${chapterId}` });
+    for (const [at, lists] of [
+      ['Team files / … / Fall', {}],
+      ['Team files / … / Closed', { who_can_see: [tier(id.execTier)] }],
+    ] as const) {
+      await folder(at, lists);
+      for (let n = 1; n <= 4; n += 1) await file(`${at} ${n}`, at, secretary);
+    }
     // Can manage given to a role, Can edit given to a tier.
     await folder('Role managed', { can_manage: [role(id.memberRole)] });
     await folder('Tier edits', { can_edit: [tier(id.memberTier)] });
@@ -520,6 +556,11 @@ describeIntegration('Resources lists in one call (#7606)', () => {
       service.listFolders(chapterId, viewer),
     );
 
+  const summary = (viewer: string, early: boolean) =>
+    request(viewer, early ? readDocumentsSummaryEarly : null, () =>
+      service.summary(chapterId, viewer),
+    );
+
   const viewers = (): [string, string][] => [
     ['the president', president],
     ['a limited member', limited],
@@ -550,6 +591,93 @@ describeIntegration('Resources lists in one call (#7606)', () => {
       expect(early.json).toBe(separate.json);
       expect(early.trips.db).toBeLessThanOrEqual(1 + GUARDS_OWN);
     });
+
+    // The whole list is the measure (#7680): Resources drew itself from it.
+    it('opens Resources in one call with what the whole list says', async () => {
+      const every = JSON.parse(
+        (await listDocuments(viewer, true)).json,
+      ) as ListedDocument[];
+      const folders = JSON.parse(
+        (await listFolders(viewer, true)).json,
+      ) as LeveledFolder[];
+      const changed = (doc: ListedDocument) =>
+        Date.parse(doc.drive_modified_at ?? doc.created_at);
+
+      for (const early of [true, false]) {
+        const answer = await summary(viewer, early);
+        if (early) {
+          expect(answer.trips.db).toBeLessThanOrEqual(1 + GUARDS_OWN);
+        }
+        const got = JSON.parse(answer.json) as {
+          folders: CountedFolder[];
+          documents: ListedDocument[];
+        };
+        expect(
+          got.folders.map(({ files, changed_at, ...folder }) => ({
+            folder,
+            files,
+            changed: changed_at === null ? null : Date.parse(changed_at),
+          })),
+        ).toEqual(
+          folders.map((folder) => {
+            const inside = every.filter((doc) => doc.folder === folder.name);
+            return {
+              folder,
+              files: inside.length,
+              changed: inside.length ? Math.max(...inside.map(changed)) : null,
+            };
+          }),
+        );
+
+        // Each row is the list's own, in its order, and none is missing that
+        // the page finds nowhere else.
+        const sent = new Set(got.documents.map((doc) => doc.id));
+        expect(got.documents).toEqual(every.filter(({ id }) => sent.has(id)));
+        const listed = new Set(folders.map((folder) => folder.name));
+        for (const doc of every) {
+          if (
+            doc.folder === null ||
+            !listed.has(doc.folder) ||
+            doc.meeting_id !== null ||
+            doc.pinned_at !== null ||
+            doc.who_can_see !== null
+          ) {
+            expect(sent).toContain(doc.id);
+          }
+        }
+        // The last three to change under each folder, however deep they are.
+        const names = [...folders.map(({ name }) => name), 'Team files / …'];
+        for (const name of names) {
+          const under = every
+            .filter(
+              (doc) =>
+                doc.pinned_at === null &&
+                (doc.folder === name || doc.folder?.startsWith(`${name} / `)),
+            )
+            .sort((a, b) => changed(b) - changed(a))
+            .slice(0, 3);
+          // The page skips the Drive's own folder, so what is in it is first.
+          const isTop = !names.some(
+            (other) => other !== 'Team files' && name.startsWith(`${other} / `),
+          );
+          if (isTop) {
+            for (const doc of under) expect(sent).toContain(doc.id);
+          }
+        }
+      }
+    });
+  });
+
+  it('leaves files out of the summary, and counts them', async () => {
+    const got = JSON.parse((await summary(president, true)).json) as {
+      folders: CountedFolder[];
+      documents: ListedDocument[];
+    };
+    const deep = got.folders.find((f) => f.name === 'Deep / Set / 2024');
+    expect(deep?.files).toBe(5);
+    expect(
+      got.documents.filter((doc) => doc.folder?.startsWith('Deep')).length,
+    ).toBe(3);
   });
 
   it.each<[string, Listed & object]>([

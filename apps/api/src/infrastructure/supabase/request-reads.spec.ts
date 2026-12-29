@@ -1,5 +1,6 @@
 import {
   hasSharedRead,
+  openSharedReads,
   readEarly,
   readCoveredRows,
   readOncePerRequest,
@@ -222,6 +223,20 @@ describe('request reads', () => {
       const read = counting({ id: 'u1' });
       await runWithSharedReads(() => readOnceShared('k', read));
       await runWithSharedReads(() => readOnceShared('k', read));
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('shares one read between calls started apart, and not with another scope', async () => {
+      const read = counting({ id: 'u1' });
+      const shared = openSharedReads();
+      const first = shared(() => readOnceShared('k', read));
+      const second = shared(() => readOnceShared('k', read));
+      await Promise.all([first, second]);
+      await shared(() => readOnceShared('k', read));
+      expect(read).toHaveBeenCalledTimes(1);
+
+      expect(hasSharedRead('k')).toBe(false);
+      await openSharedReads()(() => readOnceShared('k', read));
       expect(read).toHaveBeenCalledTimes(2);
     });
 

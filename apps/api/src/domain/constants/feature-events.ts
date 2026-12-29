@@ -93,6 +93,10 @@ export const FEATURE_EVENTS = {
     feature: 'meetings',
     properties: ['meeting_type', 'has_decisions', 'has_action_items'],
   },
+  // Minutes deleted, and brought back with Undo. No property: nothing about
+  // the minutes.
+  'meeting-deleted': { feature: 'meetings', properties: [] },
+  'meeting-restored': { feature: 'meetings', properties: [] },
   // Posted minutes sent to a channel as a card (#7285).
   'minutes-sent-to-channel': { feature: 'meetings', properties: ['has_note'] },
   // An officer asks for minutes drafted from their notes (#4312). No

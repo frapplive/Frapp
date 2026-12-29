@@ -1,3 +1,4 @@
+import { documentObjectPaths } from '#domain/constants/storage';
 import {
   GOOGLE_DRIVE_FOLDER_MIME,
   GoogleDriveApiError,
@@ -160,6 +161,7 @@ describe('GoogleDriveSyncService', () => {
       findById: jest.fn(),
       findByIds: jest.fn(),
       findByChapter: jest.fn(),
+      findSummary: jest.fn(),
       findByStoragePath: jest.fn(),
       create: jest.fn().mockResolvedValue({}),
       delete: jest.fn().mockResolvedValue(undefined),
@@ -195,6 +197,7 @@ describe('GoogleDriveSyncService', () => {
       ),
       findById: jest.fn(),
       findByName: jest.fn(),
+      findAmong: jest.fn(),
       findRestrictedLists: jest.fn().mockResolvedValue([]),
       create: jest.fn((data) => {
         if (byName(data.name)) {
@@ -670,9 +673,9 @@ describe('GoogleDriveSyncService', () => {
         byte_size: 3,
       }),
     );
-    expect(storage.deleteFile).toHaveBeenCalledWith(
+    expect(storage.deleteFiles).toHaveBeenCalledWith(
       'documents',
-      'chapters/ch-1/documents/old/Bylaws.pdf',
+      documentObjectPaths('chapters/ch-1/documents/old/Bylaws.pdf'),
     );
   });
 
@@ -682,9 +685,10 @@ describe('GoogleDriveSyncService', () => {
     await service.process(connection(), NOW);
 
     expect(documents.delete).toHaveBeenCalledWith('doc-1', 'ch-1');
-    expect(storage.deleteFiles).toHaveBeenCalledWith('documents', [
-      'chapters/ch-1/documents/old/Bylaws.pdf',
-    ]);
+    expect(storage.deleteFiles).toHaveBeenCalledWith(
+      'documents',
+      documentObjectPaths('chapters/ch-1/documents/old/Bylaws.pdf'),
+    );
   });
 
   it('copies a limited number per pass and is due again at once', async () => {
@@ -813,8 +817,8 @@ describe('GoogleDriveSyncService', () => {
     expect(drive.getItem).not.toHaveBeenCalled();
     expect(documents.delete).toHaveBeenCalledTimes(2);
     expect(storage.deleteFiles).toHaveBeenCalledWith('documents', [
-      'chapters/ch-1/documents/old/Bylaws.pdf',
-      'p2',
+      ...documentObjectPaths('chapters/ch-1/documents/old/Bylaws.pdf'),
+      ...documentObjectPaths('p2'),
     ]);
     expect(folders.deleteMovingDocuments).toHaveBeenCalledTimes(1);
     expect(folders.deleteMovingDocuments).toHaveBeenCalledWith('top', 'ch-1');

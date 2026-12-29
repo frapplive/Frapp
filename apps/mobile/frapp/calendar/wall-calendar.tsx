@@ -5,11 +5,11 @@ import Animated, {
   Easing,
   FadeInLeft,
   FadeInRight,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { weekdayColumns } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
@@ -102,13 +102,13 @@ export function WallCalendar({
     const settle = (to: number) => {
       "worklet";
       pulled.set(reduceMotion ? to : withTiming(to, OPENS));
-      runOnJS(setOpen)(to === 1);
+      scheduleOnRN(setOpen, to === 1);
     };
     return Gesture.Pan()
       .activeOffsetY([-PULLS, PULLS])
       .onStart(() => {
         from.set(pulled.get());
-        runOnJS(lockScroll)(true);
+        scheduleOnRN(lockScroll, true);
       })
       .onUpdate(({ translationY }) => {
         pulled.set(
@@ -129,7 +129,7 @@ export function WallCalendar({
               : 0,
         );
       })
-      .onFinalize(() => runOnJS(lockScroll)(false));
+      .onFinalize(() => scheduleOnRN(lockScroll, false));
   }, [from, lockScroll, more, pulled, reduceMotion, setOpen]);
 
   // A page comes in from the side it was turned from.
@@ -223,6 +223,7 @@ export function WallCalendar({
                   {weeks.map(({ shown, days }) => (
                     <View
                       key={days[0]!.day}
+                      collapsable={false}
                       onLayout={
                         shown
                           ? ({ nativeEvent }) =>

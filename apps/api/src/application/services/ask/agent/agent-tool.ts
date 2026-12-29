@@ -24,9 +24,10 @@ import type { AgentToolSpec } from '../ask-tool';
  *   returns no sources and says so in `note`. A result's sources go to the
  *   model most useful first: the loop keeps whole sources until the size
  *   cap, and cuts only a first source that is over it on its own.
- * - **Left-out chat is a count per tool.** Two calls of one tool can reach
- *   the same conversation, so the loop takes the largest count a tool
- *   reported in a turn, and adds the tools' counts together.
+ * - **Left-out chat is counted once a turn.** Two reads, by one tool or two,
+ *   can reach the same message, so a tool says which messages it left out
+ *   ({@link LeftOutMessage}) and the loop counts each once. Only the count
+ *   goes further: no id of one is in a source, a note, an event or a trace.
  * - **A result names the people and channels in it.** `entities` lets the
  *   answer show `@Jordan Lee` and `#general` as links without the model
  *   writing an id.
@@ -139,6 +140,8 @@ export interface AgentSource {
   target: AskSourceTarget | null;
   /** What the model reads. Member-written text is on one line each. */
   text: string;
+  /** `text` is only the start of the record, which a tool can give whole. */
+  cut?: true;
   /** True for channel messages, which the answer labels as chat. */
   chat: boolean;
   /** Chat: whose words are in it. Empty for every other source. */
@@ -147,6 +150,12 @@ export interface AgentSource {
   audience?: AgentSourceAudience;
   /** A list of the asker's open tasks: which ones its lines are. */
   tasks?: readonly AgentSourceTask[];
+  /**
+   * A permission beyond the tool's own that `text` needed: an officer's part
+   * of a read every member has. Ask History asks for it again on each open
+   * (`AskHistoryRead`). Only on a list's source (`tool:<name>`).
+   */
+  permission?: string;
 }
 
 /** A member or channel a result mentions, by the name the result uses. */
@@ -171,6 +180,17 @@ export interface AgentContact {
   phone: string | null;
 }
 
+/**
+ * A channel message left out because its author has not said yes, or was
+ * imported from Discord and never linked. For the loop to count and nothing
+ * else: whose it is, is not here.
+ */
+export interface LeftOutMessage {
+  id: string;
+  /** Imported from Discord by an author nobody has linked to a member (#8000). */
+  unlinked: boolean;
+}
+
 export interface AgentToolResult {
   /** The chapter the rows were read from. The loop drops any other. */
   chapterId: string;
@@ -188,16 +208,8 @@ export interface AgentToolResult {
    * never copied from member text.
    */
   note: string | null;
-  /**
-   * Channel messages left out because their authors have not said yes, or
-   * were imported from Discord and never linked. A count.
-   */
-  leftOutMessages: number;
-  /**
-   * Of `leftOutMessages`, those imported from Discord whose author nobody
-   * has linked to a member (#8000). Missing reads as 0.
-   */
-  unlinkedMessages?: number;
+  /** Empty for a tool that reads no channel message. */
+  leftOut: readonly LeftOutMessage[];
 }
 
 /** A read the model can call with arguments. It changes nothing. */

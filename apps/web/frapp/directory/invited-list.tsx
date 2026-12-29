@@ -11,11 +11,7 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useInvitedList } from "@repo/hooks/invited-list";
-import {
-  joinRequestName,
-  useJoinRequests,
-} from "@repo/hooks/use-join-requests";
-import { JOIN_REQUEST_WORDS, mintJoinUrl } from "@repo/validation";
+import { mintJoinUrl } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
@@ -28,13 +24,11 @@ import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
 import { copyText } from "@repo/ui/web/copy";
-import { ReadJoinRequestNotices } from "../shell/read-notices";
 
 /**
  * Who has not joined yet (R15Directory; Paul, 2026-11-30, 2:38 PM: "In
  * Directory, as an Invited list"), for people who can invite: Waiting, then
  * who joined or ran out in the last 14 days (`GET /v1/invites/invited`).
- * A council's has who asked to join it over them (#8757).
  * Waiting, joined and ran out are symbols, the word on hover. What a row's
  * menu does is the phone's too (`@repo/hooks/invited-list`).
  */
@@ -47,7 +41,6 @@ export function InvitedList({
   onInvite?: () => void;
 }) {
   const { invited } = dir;
-  const asks = useJoinRequests(tellAs("Invited list: asked to join"));
   const list = useInvitedList({
     toast: tellAs("Invited list"),
     failedLine: (title, error) => `${title}. ${errorCopy(error)}`,
@@ -77,7 +70,7 @@ export function InvitedList({
       />
     );
   }
-  if (invited.status === "loading" || asks.loading) {
+  if (invited.status === "loading") {
     return (
       <Skeleton label={WORDS.loading} className="fr:flex fr:flex-col fr:gap-2">
         <SkeletonHeading />
@@ -88,16 +81,8 @@ export function InvitedList({
       </Skeleton>
     );
   }
-  if (
-    !asks.failed &&
-    asks.rows.length + invited.waiting.length + invited.recent.length === 0
-  ) {
-    return (
-      <>
-        <ReadJoinRequestNotices />
-        <EmptyPlace place="invites" onAdd={onInvite} />
-      </>
-    );
+  if (invited.waiting.length + invited.recent.length === 0) {
+    return <EmptyPlace place="invites" onAdd={onInvite} />;
   }
 
   const entriesOf = (row: InvitedRow): MenuEntry[] =>
@@ -150,58 +135,6 @@ export function InvitedList({
 
   return (
     <>
-      {asks.failed ? (
-        <ErrorCard
-          title={JOIN_REQUEST_WORDS.loadFailed}
-          error={asks.error}
-          onRetry={asks.retry}
-          retrying={asks.retrying}
-        />
-      ) : (
-        <ReadJoinRequestNotices />
-      )}
-      {asks.rows.length > 0 ? (
-        <section className="fr:flex fr:flex-col fr:gap-2">
-          <SectionHeader
-            title={JOIN_REQUEST_WORDS.section}
-            count={asks.rows.length}
-          />
-          <Group aria-label={JOIN_REQUEST_WORDS.section}>
-            {asks.rows.map((row) => {
-              const name = joinRequestName(row);
-              return (
-                <Row
-                  key={row.id}
-                  title={name}
-                  meta={row.name ? row.school_email : undefined}
-                  trailing={
-                    <span className="fr:flex fr:items-center fr:gap-1">
-                      <Button
-                        label={JOIN_REQUEST_WORDS.invite}
-                        size="small"
-                        says={`${JOIN_REQUEST_WORDS.invite} ${name}`}
-                        pending={asks.inviting(row)}
-                        onClick={() => asks.invite(row)}
-                      />
-                      <MoreMenu
-                        size="small"
-                        label={JOIN_REQUEST_WORDS.actions(name)}
-                        entries={[
-                          {
-                            label: JOIN_REQUEST_WORDS.dismiss,
-                            icon: "close",
-                            onSelect: () => asks.dismiss(row),
-                          },
-                        ]}
-                      />
-                    </span>
-                  }
-                />
-              );
-            })}
-          </Group>
-        </section>
-      ) : null}
       {section(WORDS.waitingSection, invited.waiting)}
       {section(WORDS.recentSection, invited.recent)}
       <Dialog

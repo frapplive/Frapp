@@ -64,7 +64,7 @@ const STALLED_AFTER_MS = 4 * 60 * 60_000;
 
 /** What Deploy production ships besides the API and the two sites: the database, the apps, the lake's SQL and Cloud Run's settings. */
 const OTHER_SHIPPED_PATHS =
-  /^(supabase\/(migrations|functions)\/|apps\/mobile\/(?!store\/)|apps\/desktop\/|lake\/|\.github\/environments\.json$|scripts\/ci\/deploy-cloud-run\.mjs$)/;
+  /^(supabase\/(migrations|functions)\/|apps\/mobile\/(?!store\/)|apps\/desktop\/|lake\/|services\/office-converter\/|\.github\/environments\.json$|scripts\/ci\/deploy-(?:cloud-run|office-converter)\.mjs$)/;
 
 export const ALERT = defineAlert({
   title: "Merges are not deploying to production by themselves",

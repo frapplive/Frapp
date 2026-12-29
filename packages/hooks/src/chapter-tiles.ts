@@ -8,7 +8,7 @@ import {
 } from "@repo/validation";
 import { resourcesViews } from "./backwork-view";
 import { changedTime, documentChangedAt } from "./resources-browse";
-import { useDocuments } from "./use-documents";
+import { useDocumentsSummary } from "./use-documents";
 import { useMembers } from "./use-members";
 import { usePhotoAlbums, type PhotoAlbumSummary } from "./use-photo-albums";
 import {
@@ -128,10 +128,9 @@ export function useChapterTiles({
 }) {
   const has = (place: ShellPlace) => places.includes(place);
   const members = useMembers({ enabled: has("directory") }).data;
-  const documents = useDocuments({
-    minutes: true,
+  const documents = useDocumentsSummary({
     enabled: has("resources") && resourcesViews(access).includes("documents"),
-  }).data;
+  }).data?.documents;
   const albums = usePhotoAlbums({ enabled: has("photos") }).data;
   const pipeline = useRushPipeline({ enabled: has("recruitment") }).data;
   const today = useLocalDay();

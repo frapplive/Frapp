@@ -95,6 +95,7 @@ export function LinkMeeting({
 function PickStep({ link }: { link: LinkMinutes }) {
   return (
     <View
+      collapsable={false}
       style={link.linking && styles.held}
       pointerEvents={link.linking ? "none" : "auto"}
     >

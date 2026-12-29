@@ -36,10 +36,10 @@
 
 ### SaaS Billing (revenue)
 
-- **Customer:** The chapter (organization).
+- **Customer:** The chapter, or the council.
 - **Provider:** Stripe.
-- **Model:** Fixed monthly subscription, flat per chapter. The price is a commercial commitment pinned in [`spec/product/positioning.md`](positioning.md) § Paid tier (Frapp Pro), which the new public site sells once it is live; it is not restated here.
-- **Enforcement:** `ChapterGuard` refuses a write outside chat with a **403** while the chapter isn't paying. What keeps working: [`billing.md` § When a chapter isn't paying](../behavior/billing.md#when-a-chapter-isnt-paying). A new chapter starts `active`, in its free period. The API returns no 402 anywhere, and `BillingService` answers **400** to a duplicate checkout while a subscription is live.
+- **Model:** One flat subscription, monthly or yearly. The price and what is free: [`positioning.md` § Paid tier](positioning.md#paid-tier-frapp-pro). How it works: [`billing.md`](../behavior/billing.md).
+- **Enforcement:** [`billing.md` § When a chapter isn't paying](../behavior/billing.md#when-a-chapter-isnt-paying).
 
 ### Internal Ledger (House Points)
 
@@ -53,13 +53,7 @@
 
 ### Member Invoices (Dues)
 
-- Admins create invoices for members (e.g. semester dues).
-- Invoices have statuses: DRAFT, OPEN, PAID, VOID.
-- Payments tracked via Stripe PaymentIntents; members pay their own open invoices in-app and the webhook confirms payment (moves the invoice to PAID). Behavior details: [`spec/behavior/billing.md`](../behavior/billing.md).
-- Financial transactions log payments. The `type` column also permits `REFUND` and `ADJUSTMENT`, which no production path writes today — [`../behavior/billing.md`](../behavior/billing.md) owns the detail.
-- Overdue tracking with notifications.
-
-_2026-12-14, Paul: dues and member invoices removed from both front ends; API kept; rebuilt when dues is built ([#7928](https://github.com/frapplive/Frapp/issues/7928))._ Web and the phone draw no invoice, payment, dues setting or Dues row; the API's routes, tables and reminders below stay as they are.
+Taken out, to be rebuilt fresh. What is left of it: [`billing.md` § Member Invoices](../behavior/billing.md#member-invoices-dues).
 
 ## Communications
 
@@ -192,10 +186,10 @@ The module catalog governs which features chapters can enable.
 Chat is the spine of the app (see [`spec/product/positioning.md`](./positioning.md)), so an ops module does not primarily get a top-level nav tab. When a module is enabled it gets, where they fit its work:
 
 1. **A slash command** in chat. The commands, the module each one needs, and which are implemented yet: [`spec/behavior/chat/integrations.md` § Slash command catalog](../behavior/chat/integrations.md#slash-command-catalog).
-2. **A rich message renderer** that turns the artifact into an inline card with primary actions (RSVP / Done / Vote / Pay / Confirm / Submit).
+2. **A rich message renderer** that turns the artifact into an inline card with primary actions (RSVP / Done / Vote / Confirm / Submit).
 3. **Optionally, a dashboard page** for the longer-form view (calendar, ledger, kanban). The dashboard page is secondary to the chat experience, not primary.
 
-Example: a treasurer types `/dues remind overdue` in `#general`; a rich card summarizes overdue members with a per-row "Send DM reminder" button that DMs each member a templated message with a Pay button — no tab-switching, no separate workflow.
+Example: an officer types `/poll` in `#general`, and the chapter votes on the card — no tab-switching, no separate workflow.
 
 Not every paid module has a slash command: a module gets one only when it has a message-shaped action, so Backwork, Reports and Onboarding have none by design (#2468). No module gets a system channel of its own. Both rules: [`spec/behavior/integrations.md` § Integration Pattern](../behavior/integrations.md#integration-pattern).
 
@@ -209,7 +203,7 @@ Not every paid module has a slash command: a module gets one only when it has a 
 | Members          | `members`          | Roster, profiles, custom fields, alumni status       |
 | Announcements    | `announcements`    | Exec-write, member-read broadcast channel            |
 | Logs             | `audit-log`        | Member-visible officer action history                |
-| Chapter settings | `chapter-settings` | Archetype, branding, modules, roles, workflows, dues |
+| Chapter settings | `chapter-settings` | Archetype, branding, modules, roles, workflows       |
 
 ## Paid integrations (gated by subscription)
 
@@ -219,7 +213,7 @@ Not every paid module has a slash command: a module gets one only when it has a 
 | Tasks                   | `tasks`      | Assignments, confirmations, points-on-completion                                                                                                                           |
 | Points                  | `points`     | Earn/spend ledger, leaderboard                                                                                                                                             |
 | Service and study hours | `hours`      | Service hours with an approval queue, and study hours ([`spec/behavior/study-hours.md`](../behavior/study-hours.md))                                                       |
-| Dues                    | `dues`       | Invoices, payment plans, scholarships, Stripe                                                                                                                              |
+| Dues                    | `dues`       | Off for every chapter until it is rebuilt ([§ Beta-off modules](#beta-off-modules))                                                                                        |
 | Polls                   | `polls`      | Chapter votes, anonymous or named — anonymity **not built**, and not a small addition ([`spec/behavior/polls.md` § Anonymous polls](../behavior/polls.md#anonymous-polls)) |
 | Recruitment             | `rush`       | Candidate funnel, votes on bids by the chapter's own rules, bids marked by hand                                                                                            |
 | Backwork                | `backwork`   | Document library + academic archive                                                                                                                                        |
@@ -283,20 +277,19 @@ Disabling a paid module: removes its slash commands from the chat palette (`filt
 
 **The refusal carries both a `code` and a `message`.** The code is `chapter.module.disabled`, which reaches clients since #1020 ([`architecture/README.md` § Error responses](../architecture/README.md#error-responses)); the message is `moduleDisabledMessage(key)` from `@repo/validation`, and only the message names the module. Member surfaces still recognise the refusal by that message, with `moduleRefusalFromServerMessage` beside it; moving them to the code first is #2995. The sentence is addressed to an officer, so member surfaces show their own copy (`MODULE_REFUSAL_COPY` in `apps/mobile/lib/module-refusal.ts`). Installed mobile builds match the exact text, so rewording it breaks every binary already shipped.
 
-Free always-on modules (chat, members, announcements, audit-log, chapter-settings) are never gated, since they cannot be toggled off. Billing and member-invoice routes are also ungated: paying dues is the recovery path for a locked chapter, so it stays reachable — the same reason `/billing` carries no `module` key in the dashboard nav.
+Free always-on modules (chat, members, announcements, audit-log, chapter-settings) are never gated, since they cannot be toggled off. Billing routes are also ungated, because paying for the plan is how a chat only chapter gets everything back.
 
 ### Beta-off modules
 
-A module in `BETA_OFF_MODULES` (`@repo/validation`) is off for **every** chapter, whatever its `enabled_modules` holds, until the key is removed from that list. Today that is `dues` (Paul, 2026-11-06: the beta chapter doesn't collect dues in Frapp). `meetings` was held here until the AI build-out reached `main`, and left on 2026-11-12 (Paul). `isModuleEnabled` answers `false` for it, so every gate above treats it as switched off, and it answers so before any chapter has loaded. On top of the ordinary disabled behavior:
+A module in `BETA_OFF_MODULES` (`@repo/validation`) is off for **every** chapter, whatever its `enabled_modules` holds, until the key is removed from that list. Today that is `dues`, which was taken out to be rebuilt ([`billing.md` § Member Invoices](../behavior/billing.md#member-invoices-dues)). `meetings` was held here until the AI build-out reached `main`, and left on 2026-11-12 (Paul). `isModuleEnabled` answers `false` for it, so every gate above treats it as switched off, and it answers so before any chapter has loaded. On top of the ordinary disabled behavior:
 
-- Settings → Modules leaves it out, and the plan matrix on `/billing` has no row for it, rather than offering what can't be turned on. No ops-setup nudge asks to enable it, and a slash command typed out in full says it is off for the beta rather than pointing at Settings → Modules.
-- _2026-12-14, Paul: dues and member invoices removed from both front ends; API kept; rebuilt when dues is built ([#7928](https://github.com/frapplive/Frapp/issues/7928))._ The bullet below records what the front ends did while they had dues surfaces; none of them are drawn now. The API's half (no reminders, ungated routes) still holds.
-- For dues, its own surfaces read `isBetaOffModule` directly, because a chapter's ordinary dues switch must not hide them (the paragraph above): `/billing` drops the member invoice list, Settings drops the Dues tab and the dues grace workflow, mobile More drops the Dues row (the Dues screen sends a stray deep link back to More), copy that promises dues reminders drops them, the officer setup checklist has no dues line (it follows `isModuleEnabled`), the Billing notification switch is hidden on mobile Settings and web Profile (URGENT subscription alerts bypass it, so it would govern nothing; the stored preference is kept), and the API sends no invoice due or overdue reminders. The member-invoice routes stay ungated, per the paragraph above.
+- Settings → Modules leaves it out, and the plan table on Plan and billing has no row for it, rather than offering what can't be turned on. No ops-setup nudge asks to enable it, and a slash command typed out in full says it is off for the beta rather than pointing at Settings → Modules.
+- Known gap: the Billing notification switch is hidden along with dues, though the plan's reminders go out under it ([#9017](https://github.com/frapplive/Frapp/issues/9017)).
 
-Nothing is deleted. Removing the key turns the module back on with each chapter's own setting, configuration and invoices as they were. Reminders are skipped, not queued: once dues returns, the sweep reminds only about invoices still inside its windows ([`billing.md`](../behavior/billing.md)), so one that came due during the beta gets none.
+Nothing is deleted. Removing the key turns a module back on with each chapter's own setting and configuration as they were. For dues that brings back no screen, because there is none left, only the Billing notification switch.
 
 > The toggle UI lists the modules present in `MODULE_CATALOG` today. `ai` is catalogued above for roadmap/scoping but is not yet in the toggle set; it joins Settings → Modules when it ships. Vault is not a module: it is a parked design with no code ([`spec/behavior/vault.md`](../behavior/vault.md)), and its row left the table above on 2026-11-24 (#5951). `meetings` is in the catalog (2026-11-12, #4312) and has its Settings page since it left the beta-off list (2026-11-12).
 
 ## AI feature pricing
 
-The AI Q&A and Meetings modules are bundled into the paid tier with a monthly **AI allowance** included; usage past the allowance is **at-cost passthrough** with treasurer visibility and a configurable hard cap. See [`spec/behavior/billing.md`](../behavior/billing.md) for the allowance + overage rules. The intent: members never see a meter at the point of using AI; treasurers see usage but only see a real overage bill when the chapter is outlier-heavy.
+AI Q&A and Meetings are in the paid plan ([`positioning.md` § Paid tier](positioning.md#paid-tier-frapp-pro)). The caps on what they spend, and the allowance and overage that aren't built: [`billing.md` § AI Usage Pricing](../behavior/billing.md#ai-usage-pricing).

@@ -25,6 +25,7 @@ import {
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../application/services/chapter-document-type.service';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
+import { DocumentPreviewService } from '../../application/services/document-preview.service';
 import { ChatCardService } from '../../application/services/chat-card.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -35,6 +36,7 @@ import { ReadsEarly } from '../decorators/reads-early.decorator';
 import {
   readDocumentFoldersEarly,
   readDocumentsEarly,
+  readDocumentsSummaryEarly,
 } from '../../infrastructure/supabase/resources-early-read';
 import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
@@ -59,7 +61,10 @@ import {
   DocumentStarsDto,
   DocumentsAnyDto,
   ChapterDocumentDto,
+  OpenedDocumentDto,
+  DocumentPreviewDto,
   DocumentFolderDto,
+  DocumentsSummaryDto,
   CreateDocumentTypeDto,
   RequestDocumentUploadUrlsDto,
   DocumentUploadUrlsResponseDto,
@@ -92,6 +97,7 @@ export class ChapterDocumentController {
     private readonly chapterDocumentService: ChapterDocumentService,
     private readonly chapterDocumentTypeService: ChapterDocumentTypeService,
     private readonly documentChannels: DocumentChannelService,
+    private readonly documentPreviews: DocumentPreviewService,
     private readonly chatCards: ChatCardService,
   ) {}
 
@@ -303,6 +309,23 @@ export class ChapterDocumentController {
       this.chapterDocumentService.findByChapter(chapterId, userId, filter, {
         minutes,
       }),
+    );
+  }
+
+  // Before `:id`, so `summary` isn't read as a document id.
+  @Get('summary')
+  @ReadsEarly(readDocumentsSummaryEarly)
+  @ApiOperation({
+    summary:
+      'What Resources opens with: the folders with what each holds, and the files its first page names',
+  })
+  @ApiOkResponse({ type: DocumentsSummaryDto })
+  async summary(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<DocumentsSummaryDto> {
+    return runWithEarlyReads(() =>
+      this.chapterDocumentService.summary(chapterId, userId),
     );
   }
 
@@ -578,13 +601,27 @@ export class ChapterDocumentController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get document with download URL' })
+  @ApiOkResponse({ type: OpenedDocumentDto })
   @FeatureEvent('document-viewed')
   async getOne(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  ): Promise<OpenedDocumentDto> {
     return this.chapterDocumentService.findById(id, chapterId, userId);
+  }
+
+  @Get(':id/preview')
+  @ApiOperation({
+    summary: 'Get a Word, Excel or PowerPoint file as a PDF to show in place',
+  })
+  @ApiOkResponse({ type: DocumentPreviewDto })
+  async getPreview(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DocumentPreviewDto> {
+    return this.documentPreviews.open(id, chapterId, userId);
   }
 
   /**

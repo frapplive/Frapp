@@ -1,10 +1,9 @@
 import {
-  MEETING_NOTES_COPY,
   MEETING_TEXT_MAX_LENGTH,
   type MeetingDraftOutput,
 } from '@repo/validation';
 import type { MinutesDraftRequest } from './minutes-draft';
-import { interleavedBullets } from './minutes-text';
+import { interleavedBullets, sentenceEnds } from './minutes-text';
 
 /**
  * Drafting a long meeting in parts (Paul, 2026-11-16: a 4-hour recording
@@ -39,23 +38,6 @@ export interface MinutesDraftPart {
 }
 
 /**
- * The officer's answers to the draft's gaps, which the editor appends under
- * `MEETING_NOTES_COPY.answersHeading`. Every part is handed them, because an
- * answer can settle a gap anywhere in the meeting.
- */
-export function splitAnswers(notes: string): {
-  body: string;
-  answers: string | null;
-} {
-  const at = notes.lastIndexOf(MEETING_NOTES_COPY.answersHeading);
-  if (at < 0) return { body: notes, answers: null };
-  return {
-    body: notes.slice(0, at).replace(/\s+$/, ''),
-    answers: notes.slice(at).trim(),
-  };
-}
-
-/**
  * The notes cut into parts no longer than `max`, in order, each a run of the
  * notes' own text. A cut falls at a line break where one is near the limit,
  * else at the end of a sentence, else between words. A transcript is often
@@ -83,11 +65,8 @@ function cutBefore(text: string, start: number, limit: number): number {
   const window = text.slice(floor, limit);
   const newline = window.lastIndexOf('\n');
   if (newline >= 0) return floor + newline + 1;
-  let sentence = -1;
-  for (const match of window.matchAll(/[.?!]["'\u201d\u2019)]?\s/g)) {
-    sentence = (match.index ?? 0) + match[0].length;
-  }
-  if (sentence >= 0) return floor + sentence;
+  const sentence = sentenceEnds(window).at(-1);
+  if (sentence !== undefined) return floor + sentence;
   const space = window.lastIndexOf(' ');
   return space >= 0 ? floor + space + 1 : limit;
 }
@@ -104,11 +83,9 @@ export function partRequests(
   const only = request.sources?.[0];
   const notes = only ? only.text : (request.notes ?? '');
   if (notes.length <= max) return null;
-  const { body, answers } = splitAnswers(notes);
-  const pieces = splitIntoParts(body, max);
+  const pieces = splitIntoParts(notes, max);
   if (pieces.length < 2) return null;
-  return pieces.map((piece, index) => {
-    const text = answers ? `${piece}\n\n${answers}` : piece;
+  return pieces.map((text, index) => {
     const part = { index: index + 1, count: pieces.length };
     return only
       ? { ...request, sources: [{ ...only, text }], notes: undefined, part }
@@ -116,7 +93,58 @@ export function partRequests(
   });
 }
 
-/** Identical items drafted twice (an answer line two parts both quoted) are one. */
+/** A drafted item with the id the later passes name it by, and the part it is from. */
+type Candidate<T> = T & { id: string; part: number };
+export type DecisionCandidate = Candidate<
+  MeetingDraftOutput['decisions'][number]
+>;
+export type TaskCandidate = Candidate<
+  MeetingDraftOutput['action_items'][number]
+>;
+
+/** Every decision the first pass found, numbered D1, D2… in meeting order. */
+export function decisionCandidates(
+  parts: readonly MeetingDraftOutput[],
+): DecisionCandidate[] {
+  return numbered(
+    'D',
+    parts.map((part) => part.decisions),
+  );
+}
+
+/** Every action item the first pass found, numbered A1, A2… in meeting order. */
+export function taskCandidates(
+  parts: readonly MeetingDraftOutput[],
+): TaskCandidate[] {
+  return numbered(
+    'A',
+    parts.map((part) => part.action_items),
+  );
+}
+
+function numbered<T>(
+  letter: string,
+  perPart: readonly (readonly T[])[],
+): Candidate<T>[] {
+  return perPart
+    .flatMap((items, index) => items.map((item) => ({ item, part: index + 1 })))
+    .map(({ item, part }, at) => ({ ...item, id: `${letter}${at + 1}`, part }));
+}
+
+/** The candidates a pass named, in the order it named them, each once. */
+export function namedCandidates<T extends { id: string }>(
+  ids: readonly string[],
+  candidates: readonly T[],
+): T[] {
+  const byId = new Map(candidates.map((c) => [c.id, c]));
+  const found = ids.flatMap((id) => {
+    const candidate = byId.get(id.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+    return candidate ? [candidate] : [];
+  });
+  return [...new Set(found)];
+}
+
+/** Identical items drafted twice are one. */
 function distinct<T extends { text: string; quote: string }>(
   items: readonly T[],
 ): T[] {
@@ -159,13 +187,6 @@ function notesOfParts(parts: readonly MeetingDraftOutput[]): string {
 export function mergeParts(
   parts: readonly MeetingDraftOutput[],
 ): MeetingDraftOutput {
-  const questions = new Set<string>();
-  for (const part of parts) {
-    for (const question of part.open_questions) {
-      const text = question.trim();
-      if (text) questions.add(text);
-    }
-  }
   return {
     summary: parts
       .map((part) => part.summary.trim())
@@ -183,7 +204,6 @@ export function mergeParts(
     // A bullet from each part in turn, so the verifier's first few cover the
     // whole meeting. The review pass, when it runs, writes one for all of it.
     tldr: interleavedBullets(parts.map((part) => part.tldr ?? '')),
-    open_questions: [...questions],
     conflicts: parts.flatMap((part) => part.conflicts ?? []),
   };
 }

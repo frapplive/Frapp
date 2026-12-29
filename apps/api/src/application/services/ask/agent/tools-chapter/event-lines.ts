@@ -1,7 +1,9 @@
+import { SystemPermissions } from '#domain/constants/permissions';
 import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendanceStatus } from '#domain/entities/event-attendance.entity';
 import { localDateIn } from '#domain/utils/zoned-time';
 import { eventIsDated, eventTiming } from '@repo/validation';
+import { isEventVisibleWith } from '../../../event-role-targeting';
 import type { EventService } from '../../../event.service';
 import type { AgentToolContext } from '../agent-tool';
 import {
@@ -23,8 +25,29 @@ const FIND_DAYS = 200;
 /** How many of the other events that fit a note names. */
 const NAMED_CANDIDATES = 6;
 
+/**
+ * An event's id, alone or as the id of a source either event tool gave: its
+ * attendance, or a later part of a long one.
+ */
 const EVENT_ID =
-  /^(?:event:)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+  /^(?:event:)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?::(?:attendance|\d+))?$/i;
+
+const NO_PERMISSIONS: ReadonlySet<string> = new Set();
+
+/**
+ * What a list of events needed beyond its tool's own permission
+ * (`AgentSource.permission`): `events:update` when it holds one that leaves
+ * the asker out, which only a member who can edit events is shown.
+ */
+export function eventsPermission(
+  events: readonly Event[],
+  asker: { role_ids: readonly string[]; user_id: string },
+): { permission?: string } {
+  const viewer = { ...asker, permissions: NO_PERMISSIONS };
+  return events.every((event) => isEventVisibleWith(event, viewer))
+    ? {}
+    : { permission: SystemPermissions.EVENTS_UPDATE };
+}
 
 export interface FoundEvent {
   /**
@@ -160,11 +183,12 @@ function candidateLine(event: Event, timeZone: string): string {
   return `${quoted(event.name)} on ${longDay(event.start_time, timeZone)} (event:${event.id})`;
 }
 
-/** The candidates a note names, and how many more it leaves out. */
-function candidateList(events: readonly Event[], timeZone: string): string {
-  // Each different event once, nearest first, before more days of any one:
-  // a weekly dinner's next six dates must not push a one-off dinner out of
-  // the list.
+/**
+ * Each different event once, nearest first, before more days of any one: a
+ * weekly dinner's next six dates must not push a one-off dinner out of the
+ * list.
+ */
+export function eachEventFirst(events: readonly Event[]): Event[] {
   const seen = new Set<string>();
   const firstOfEach: Event[] = [];
   const later: Event[] = [];
@@ -176,7 +200,12 @@ function candidateList(events: readonly Event[], timeZone: string): string {
       firstOfEach.push(event);
     }
   }
-  const named = [...firstOfEach, ...later]
+  return [...firstOfEach, ...later];
+}
+
+/** The candidates a note names, and how many more it leaves out. */
+function candidateList(events: readonly Event[], timeZone: string): string {
+  const named = eachEventFirst(events)
     .slice(0, NAMED_CANDIDATES)
     .map((event) => candidateLine(event, timeZone));
   const more = events.length - named.length;
@@ -225,7 +254,7 @@ export function eventHeadline(event: Event, context: AgentToolContext): string {
  * When the event is, in words: its times, or for a dated event its days
  * (#6098), whose stored instants are only midnight bounds and never a time.
  */
-function eventWhenWords(event: Event, timeZone: string): string {
+export function eventWhenWords(event: Event, timeZone: string): string {
   if (eventIsDated(event) && event.start_date) {
     if (eventTiming(event) === 'time_tbd') {
       return `${longDay(event.start_date, 'UTC')}, time not set yet`;

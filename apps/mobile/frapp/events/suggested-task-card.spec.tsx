@@ -130,6 +130,7 @@ function card(overrides: Partial<Card> = {}): Card {
     })),
     createWith: vi.fn(async () => undefined),
     dismiss: vi.fn(async () => null),
+    alreadyDone: vi.fn(async () => null),
     toAgenda: vi.fn(),
     sameAsMatch: vi.fn(async () => ({
       ok: true as const,
@@ -218,7 +219,7 @@ describe("a suggested task on the phone", () => {
     });
   });
 
-  it("dismisses a suggestion from the card's menu", async () => {
+  it("dismisses a suggestion, or says it's already done, from the card's menu", async () => {
     const shown = card();
     state.card = shown;
     await draw();
@@ -227,11 +228,34 @@ describe("a suggested task on the phone", () => {
         Array.isArray(node.props.entries) &&
         String(node.props.label ?? "").includes("Book the bus"),
     );
-    const dismiss = (
-      menu.props.entries as { label?: string; onSelect?: () => void }[]
-    ).find((entry) => entry.label === AI_SUGGESTION_COPY.dismiss);
-    await act(async () => dismiss!.onSelect!());
+    const pick = (label: string) =>
+      (menu.props.entries as { label?: string; onSelect?: () => void }[]).find(
+        (entry) => entry.label === label,
+      )!.onSelect!();
+    await act(async () => pick(AI_SUGGESTION_COPY.alreadyDone));
+    expect(shown.alreadyDone).toHaveBeenCalled();
+    expect(shown.dismiss).not.toHaveBeenCalled();
+    await act(async () => pick(AI_SUGGESTION_COPY.dismiss));
     expect(shown.dismiss).toHaveBeenCalled();
+  });
+
+  it("greys the menu's rows that decide it while a press is on its way", async () => {
+    state.card = card({ busy: true, canAgenda: true });
+    await draw();
+    const menu = tree!.root.find(
+      (node) =>
+        Array.isArray(node.props.entries) &&
+        String(node.props.label ?? "").includes("Book the bus"),
+    );
+    const disabled = (
+      menu.props.entries as { label?: string; disabled?: boolean }[]
+    ).flatMap((entry) => (entry.disabled ? [entry.label] : []));
+    expect(disabled).toEqual([
+      AI_SUGGESTION_COPY.change,
+      AI_SUGGESTION_COPY.toAgenda,
+      AI_SUGGESTION_COPY.alreadyDone,
+      AI_SUGGESTION_COPY.dismiss,
+    ]);
   });
 
   it("hands the card on as it stands to Change before creating, Everyone invited too (#7533, #7976)", async () => {

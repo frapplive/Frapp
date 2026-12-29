@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { dependabotIgnoreEntries, dependabotUpdateEntries } from "../../check-expo-sdk-line.mjs";
 import { listTrackedDockerfiles } from "./helpers/dockerfiles.mjs";
-import { ACTION_DIR, actionFiles, externalUses } from "./helpers/workflow-yaml.mjs";
+import { ACTION_DIR, actionFiles, externalUses, WORKFLOW_DIR, workflowFiles } from "./helpers/workflow-yaml.mjs";
 
 // Enforces Dependabot coverage and grouping for `github-actions` (workflows +
 // composite actions with external `uses:` references).
@@ -45,11 +45,27 @@ export function findExternalCompositeActionDirs(actionsDir = ACTION_DIR) {
   return [...dirs].sort();
 }
 
+/** Every `owner/repo` whose actions the repo uses by more than one path (`actions/cache`, `actions/cache/restore`). */
+export function findMultiPathActionRepos(
+  texts = [
+    ...workflowFiles().map((name) => readFileSync(join(WORKFLOW_DIR, name), "utf8")),
+    ...actionFiles().map((a) => a.text),
+  ],
+) {
+  const pathsByRepo = new Map();
+  for (const { ref } of texts.flatMap((text) => externalUses(text))) {
+    const path = ref.split("@")[0];
+    const repo = path.split("/").slice(0, 2).join("/");
+    pathsByRepo.set(repo, (pathsByRepo.get(repo) ?? new Set()).add(path));
+  }
+  return [...pathsByRepo].filter(([, paths]) => paths.size > 1).map(([repo]) => repo).sort();
+}
+
 /**
  * Validate `github-actions` Dependabot config against repo composite actions
- * with external `uses:`.
+ * with external `uses:`, and against the action repos used by several paths.
  */
-export function validateDependabotConfig(dependabotText, compositeActionDirs = []) {
+export function validateDependabotConfig(dependabotText, compositeActionDirs = [], multiPathRepos = []) {
   const errors = [];
   const updates = dependabotUpdateEntries(dependabotText);
 
@@ -116,6 +132,22 @@ export function validateDependabotConfig(dependabotText, compositeActionDirs = [
         const types = [...(majorGroup.updateTypes ?? [])].sort();
         if (types.join(",") !== "major") {
           errors.push(`github-actions-major must group only major (got: ${types.join(",")})`);
+        }
+        // Dependabot counts each SHA-pinned path into one action repo as its own
+        // dependency, so the by-name group would send that repo's major as one
+        // PR per path, each failing action-runtime-floor.test.mjs's
+        // one-commit-per-action check.
+        for (const repo of multiPathRepos) {
+          const pattern = `${repo}*`;
+          const together = Object.values(actionsEntry.groups).some(
+            (g) => !g.groupBy && g.patterns.includes(pattern) && g.updateTypes?.join(",") === "major",
+          );
+          if (!together || !majorGroup.excludePatterns.includes(pattern)) {
+            errors.push(
+              `${repo} is used by more than one path: give it a major group of its own with pattern "${pattern}", ` +
+                "and exclude that pattern from github-actions-major",
+            );
+          }
         }
       }
     }
@@ -239,6 +271,7 @@ export function validateDockerDependabotConfig(dependabotText, expectedDirs = []
 describe("Dependabot configuration for GitHub Actions", () => {
   const dependabotText = readFileSync(DEPENDABOT_PATH, "utf8");
   const compositeActionDirs = findExternalCompositeActionDirs();
+  const multiPathRepos = findMultiPathActionRepos();
 
   it("discovers composite actions with external uses", () => {
     assert.ok(compositeActionDirs.includes("/.github/actions/infisical-secrets"));
@@ -247,7 +280,24 @@ describe("Dependabot configuration for GitHub Actions", () => {
   });
 
   it("configures github-actions coverage, cooldown, and grouping for workflows and composite actions", () => {
-    assert.deepEqual(validateDependabotConfig(dependabotText, compositeActionDirs), []);
+    assert.deepEqual(validateDependabotConfig(dependabotText, compositeActionDirs, multiPathRepos), []);
+  });
+
+  it("finds the action repos used by more than one path", () => {
+    assert.ok(multiPathRepos.includes("actions/cache"));
+    const sha = "a".repeat(40);
+    assert.deepEqual(findMultiPathActionRepos([`- uses: o/a@${sha}\n- uses: o/b@${sha}`, `- uses: o/a/sub@${sha}`]), ["o/a"]);
+  });
+
+  it("fails when a multi-path action's majors would split into one PR per path", () => {
+    const failing = (text) =>
+      validateDependabotConfig(text, compositeActionDirs, multiPathRepos).filter((e) => e.includes("actions/cache"));
+    const claimedTwice = dependabotText.replace(/\r?\n\s*exclude-patterns:\r?\n\s*-\s*"actions\/cache\*"/, "");
+    const noGroup = dependabotText.replace(/(patterns:\r?\n\s*-\s*)"actions\/cache\*"/, '$1"actions/cache"');
+    for (const text of [claimedTwice, noGroup]) {
+      assert.notEqual(text, dependabotText);
+      assert.equal(failing(text).length, 1);
+    }
   });
 
   it("sets a conservative open-pull-requests-limit for github-actions", () => {
@@ -328,7 +378,7 @@ describe("Dependabot configuration for Docker", () => {
   const expectedDirs = dockerfileDirectories();
 
   it("discovers every tracked Dockerfile directory via git ls-files", () => {
-    assert.deepEqual(expectedDirs, ["/apps/api"]);
+    assert.deepEqual(expectedDirs, ["/apps/api", "/services/office-converter"]);
   });
 
   it("configures docker coverage, cooldown, grouping, and major-only ignore", () => {

@@ -727,8 +727,8 @@ export type NotificationDestination =
   /** Calendar's Tasks, which lists last year's suggestions. */
   | { to: "tasks" }
   | { to: "member"; userId: string }
-  /** The Directory's Invited list, where an ask to join is answered (#8757). */
-  | { to: "invited" }
+  /** The Directory's members, over which who asked to join is (#8757). */
+  | { to: "join-requests" }
   | { to: "profile"; door: ProfileDoor }
   /** Waiting for review, in Settings (#7897). */
   | { to: "service-review" }
@@ -807,7 +807,7 @@ export function notificationDestination(
 
   if (target.memberUserId) return { to: "member", userId: target.memberUserId };
   if (isRecord(row.data) && isJoinRequestNotice(row.data.target)) {
-    return { to: "invited" };
+    return { to: "join-requests" };
   }
   if (target.profileDoor) return { to: "profile", door: target.profileDoor };
   if (target.reviewQueue) return { to: "service-review" };
@@ -830,10 +830,11 @@ export const NOTIFICATION_PROMISES: Readonly<
   announcements: ["chat"],
   billing: ["billing"],
   chat: ["chat"],
-  council: ["school-and-council", "council-chapters"],
+  // Also the yes to whoever asked to join a council, which opens on its people.
+  council: ["school-and-council", "council-chapters", "place"],
   // Like tasks and points, also what Frapp Intelligence suggested of its kind.
   events: ["event", "minutes", "tasks"],
-  members: ["member", "invited", "place", "prospect"],
+  members: ["member", "join-requests", "place", "prospect"],
   // The member was muted in chat, or no longer is: it names nothing to open.
   moderation: null,
   points: ["profile", "minutes", "tasks"],

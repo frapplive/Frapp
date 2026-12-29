@@ -14,6 +14,7 @@ import type { IAttendanceRepository } from '#domain/repositories/attendance.repo
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
   LIVE_RECORDING_STALE_MS,
+  MINUTES_DELETE_UNDO_MS,
   MINUTES_LINK_UNDO_MS,
   type Meeting,
   type MeetingSummary,
@@ -142,6 +143,12 @@ const meeting = (overrides: Partial<Meeting> = {}): Meeting => ({
   ...overrides,
 });
 
+/** A row as the lists read it: without its transcripts, and whether it was recorded. */
+const asSummary = (row: Meeting): MeetingSummary => {
+  const { transcript, whole_transcript, ...rest } = row;
+  return { ...rest, has_transcript: transcript !== null };
+};
+
 const newestFirst = (list: Meeting[]) =>
   [...list].sort(
     (a, b) => Date.parse(b.event_start_time) - Date.parse(a.event_start_time),
@@ -173,6 +180,16 @@ const audience = (userId: string) => AUDIENCE.get(userId)!;
 describe('MeetingService', () => {
   let events: Map<string, Event>;
   let rows: Map<string, Meeting>;
+  // Deleted minutes held for Undo; no `minutes` once Undo has passed.
+  let deleted: Map<
+    string,
+    {
+      chapterId: string;
+      deletedBy: string;
+      at: number;
+      minutes: Meeting | null;
+    }
+  >;
   let repo: jest.Mocked<IMeetingRepository>;
   let attendance: jest.Mocked<Pick<IAttendanceRepository, 'findByEvent'>>;
   let eventService: jest.Mocked<
@@ -218,6 +235,7 @@ describe('MeetingService', () => {
       [EXEC_EVENT.id, EXEC_EVENT],
     ]);
     rows = new Map();
+    deleted = new Map();
     recordedDrafts = new Set();
     notedDrafts = new Set();
     liveRecorders = new Map();
@@ -232,8 +250,7 @@ describe('MeetingService', () => {
           ids.flatMap((id) => {
             const row = rows.get(id);
             if (!row || row.status !== 'posted') return [];
-            const { transcript, ...rest } = row;
-            return [{ ...rest, has_transcript: transcript !== null }];
+            return [asSummary(row)];
           }),
       ),
       findByEvent: jest.fn(
@@ -244,11 +261,11 @@ describe('MeetingService', () => {
       findByChapter: jest.fn(async (_chapterId: string, limit: number) =>
         newestFirst([...rows.values()])
           .slice(0, limit)
-          .map((row): MeetingSummary => {
-            const { transcript, ...rest } = row;
-            return { ...rest, has_transcript: transcript !== null };
-          }),
+          .map(asSummary),
       ),
+      findReadersTranscriptsDue: jest.fn(),
+      markReadersTranscriptsTried: jest.fn(),
+      saveReadersTranscript: jest.fn(),
       findLinkedBetween: jest.fn(async (after: string, before: string) =>
         [...rows.values()].filter(
           (row) =>
@@ -328,8 +345,39 @@ describe('MeetingService', () => {
         rows.set(id, next);
         return next;
       }),
-      delete: jest.fn(async (_chapterId, id) => {
+      delete: jest.fn(async (chapterId, id, deletedBy) => {
+        const minutes = rows.get(id);
+        if (!minutes) return false;
         rows.delete(id);
+        deleted.set(id, { chapterId, deletedBy, at: Date.now(), minutes });
+        return true;
+      }),
+      restoreDeleted: jest.fn(async (_chapterId, id, restoredBy, since) => {
+        const held = deleted.get(id);
+        if (
+          !held?.minutes ||
+          held.deletedBy !== restoredBy ||
+          held.at <= Date.parse(since)
+        ) {
+          return 'gone';
+        }
+        const taken = [...rows.values()].some(
+          (row) => row.event_id && row.event_id === held.minutes?.event_id,
+        );
+        if (taken) return 'event_taken';
+        rows.set(id, held.minutes);
+        deleted.delete(id);
+        return 'restored';
+      }),
+      settleDeletedBefore: jest.fn(async (before) =>
+        [...deleted].flatMap(([id, held]) => {
+          if (held.at > Date.parse(before)) return [];
+          held.minutes = null;
+          return [{ chapter_id: held.chapterId, meeting_id: id }];
+        }),
+      ),
+      dropDeleted: jest.fn(async (_chapterId, id) => {
+        deleted.delete(id);
       }),
       findRecordedIds: jest.fn(
         async (_chapterId: string, ids: readonly string[]) =>
@@ -524,11 +572,6 @@ describe('MeetingService', () => {
   });
 
   describe('listFacts (#5290)', () => {
-    const asSummary = (row: Meeting): MeetingSummary => {
-      const { transcript, ...rest } = row;
-      return { ...rest, has_transcript: transcript !== null };
-    };
-
     it('keys a repeating event by its first event, with the rule, and counts what the minutes hold', async () => {
       // A generated occurrence points at its series' head.
       events.set(
@@ -1386,6 +1429,35 @@ describe('MeetingService', () => {
         expect(read.leaves_out).toBe(true);
       } finally {
         delete PERMISSIONS[EDITOR];
+      }
+    });
+
+    it('reads the transcript word for word only for an officer who can edit (#9375)', async () => {
+      const EDITOR = 'user-editor';
+      const FORMER = 'user-former';
+      extraMembers.push(member(EDITOR, []), member(FORMER, [MEMBER_ROLE]));
+      PERMISSIONS[EDITOR] = ['members:view', 'meetings:edit'];
+      PERMISSIONS[FORMER] = ['members:view'];
+      const posted = { status: 'posted' as const, posted_at: POSTED_AT };
+      rows.set('mtg-1', meeting({ ...posted, created_by: SECRETARY }));
+      rows.set(
+        'mtg-former',
+        meeting({ ...posted, id: 'mtg-former', created_by: FORMER }),
+      );
+      const whole = async (id: string, viewer: string) =>
+        (await service.get(CHAPTER, id, viewer)).reads_whole_transcript;
+      try {
+        await expect(whole('mtg-1', PRESIDENT)).resolves.toBe(true);
+        await expect(whole('mtg-1', EDITOR)).resolves.toBe(true);
+        await expect(whole('mtg-1', SECRETARY)).resolves.toBe(true);
+        // Another officer who records meetings, and a member.
+        await expect(whole('mtg-1', VP)).resolves.toBe(false);
+        await expect(whole('mtg-1', JAKE)).resolves.toBe(false);
+        // Started these, and has since handed the role on.
+        await expect(whole('mtg-former', FORMER)).resolves.toBe(false);
+      } finally {
+        delete PERMISSIONS[EDITOR];
+        delete PERMISSIONS[FORMER];
       }
     });
 
@@ -2404,42 +2476,114 @@ describe('MeetingService', () => {
       expect(rows.has('mtg-1')).toBe(false);
     });
 
-    // What the cascade can't reach, an uploaded minutes file (#6313), goes
-    // through these listeners, on both ways a delete is allowed.
-    it('tells its deleted listeners after an author throws away their draft, and after a delete', async () => {
-      const told: string[] = [];
-      service.onMinutesDeleted(async ({ chapterId, meetingId }) => {
-        expect(rows.has(meetingId)).toBe(false);
-        told.push(`${chapterId}:${meetingId}`);
+    describe('undoing it', () => {
+      const posted = () =>
+        meeting({ status: 'posted', posted_at: '2026-11-10T03:00:00.000Z' });
+      const tooLate = {
+        body: expect.objectContaining({ code: 'meeting.delete_settled' }),
+      };
+
+      it('brings the minutes back as they were', async () => {
+        rows.set('mtg-1', posted());
+        await service.delete(CHAPTER, 'mtg-1', PRESIDENT);
+        await service.restore(CHAPTER, 'mtg-1', PRESIDENT);
+        expect(rows.get('mtg-1')).toEqual(posted());
       });
-      rows.set('mtg-1', meeting());
-      await service.delete(CHAPTER, 'mtg-1', SECRETARY);
-      rows.set(
-        'mtg-2',
-        meeting({
-          id: 'mtg-2',
-          status: 'posted',
-          posted_at: '2026-11-10T03:00:00.000Z',
-        }),
-      );
-      await service.delete(CHAPTER, 'mtg-2', PRESIDENT);
-      expect(told).toEqual([`${CHAPTER}:mtg-1`, `${CHAPTER}:mtg-2`]);
+
+      it('is only for whoever deleted them', async () => {
+        rows.set('mtg-1', meeting());
+        await service.delete(CHAPTER, 'mtg-1', PRESIDENT);
+        await expect(
+          service.restore(CHAPTER, 'mtg-1', SECRETARY),
+        ).rejects.toMatchObject(tooLate);
+        expect(rows.has('mtg-1')).toBe(false);
+      });
+
+      it('is refused once it is too late', async () => {
+        rows.set('mtg-1', meeting());
+        await service.delete(CHAPTER, 'mtg-1', SECRETARY);
+        await expect(
+          service.restore(
+            CHAPTER,
+            'mtg-1',
+            SECRETARY,
+            new Date(Date.now() + MINUTES_DELETE_UNDO_MS),
+          ),
+        ).rejects.toMatchObject(tooLate);
+      });
+
+      it('says so when the meeting has new minutes', async () => {
+        rows.set('mtg-1', meeting());
+        await service.delete(CHAPTER, 'mtg-1', SECRETARY);
+        rows.set('mtg-2', meeting({ id: 'mtg-2' }));
+        await expect(
+          service.restore(CHAPTER, 'mtg-1', SECRETARY),
+        ).rejects.toMatchObject({
+          body: expect.objectContaining({ code: 'meeting.already_started' }),
+        });
+      });
+
+      // The answer to the first can be lost on a bad connection.
+      it('sent twice, says they are back; to someone who can’t read them it says nothing', async () => {
+        rows.set('mtg-1', meeting());
+        await service.delete(CHAPTER, 'mtg-1', SECRETARY);
+        await service.restore(CHAPTER, 'mtg-1', SECRETARY);
+        await expect(
+          service.restore(CHAPTER, 'mtg-1', SECRETARY),
+        ).resolves.toBeUndefined();
+        await expect(
+          service.restore(CHAPTER, 'mtg-1', JAKE),
+        ).rejects.toMatchObject(tooLate);
+      });
     });
 
-    it('tells no listener of a delete it refuses, and a failing listener never fails the delete', async () => {
-      const listener = jest.fn(() => Promise.reject(new Error('storage down')));
-      service.onMinutesDeleted(listener);
-      rows.set(
-        'mtg-1',
-        meeting({ status: 'posted', posted_at: '2026-11-10T03:00:00.000Z' }),
-      );
-      await expect(
-        service.delete(CHAPTER, 'mtg-1', SECRETARY),
-      ).rejects.toBeInstanceOf(NotAllowedError);
-      expect(listener).not.toHaveBeenCalled();
-      await service.delete(CHAPTER, 'mtg-1', PRESIDENT);
-      expect(listener).toHaveBeenCalledTimes(1);
-      expect(rows.has('mtg-1')).toBe(false);
+    // What the database can't reach, an uploaded minutes file (#6313), goes
+    // through these listeners.
+    describe('once Undo has passed', () => {
+      const later = () => new Date(Date.now() + MINUTES_DELETE_UNDO_MS);
+
+      it('tells its deleted listeners, once, and not a moment before', async () => {
+        const told: string[] = [];
+        service.onMinutesDeleted(async ({ chapterId, meetingId }) => {
+          told.push(`${chapterId}:${meetingId}`);
+        });
+        rows.set('mtg-1', meeting());
+        await service.delete(CHAPTER, 'mtg-1', SECRETARY);
+        await service.settleDeleted();
+        expect(told).toEqual([]);
+        await service.settleDeleted(later());
+        await service.settleDeleted(later());
+        expect(told).toEqual([`${CHAPTER}:mtg-1`]);
+      });
+
+      it('tells no listener about minutes that were brought back, or of a delete it refuses', async () => {
+        const listener = jest.fn(() => Promise.resolve());
+        service.onMinutesDeleted(listener);
+        rows.set('mtg-1', meeting());
+        await service.delete(CHAPTER, 'mtg-1', SECRETARY);
+        await service.restore(CHAPTER, 'mtg-1', SECRETARY);
+        await expect(
+          service.delete(CHAPTER, 'mtg-1', JAKE),
+        ).rejects.toBeInstanceOf(NotFoundError);
+        await service.settleDeleted(later());
+        expect(listener).not.toHaveBeenCalled();
+      });
+
+      it('asks again at the next sweep when a listener fails, and Undo stays over', async () => {
+        const listener = jest
+          .fn(() => Promise.resolve())
+          .mockRejectedValueOnce(new Error('storage down'));
+        service.onMinutesDeleted(listener);
+        rows.set('mtg-1', meeting());
+        await service.delete(CHAPTER, 'mtg-1', SECRETARY);
+        await service.settleDeleted(later());
+        await expect(
+          service.restore(CHAPTER, 'mtg-1', SECRETARY),
+        ).rejects.toBeInstanceOf(ConflictError);
+        await service.settleDeleted(later());
+        await service.settleDeleted(later());
+        expect(listener).toHaveBeenCalledTimes(2);
+      });
     });
   });
 

@@ -79,12 +79,24 @@ const LOCALLY_VERIFIABLE_ALGS = JWKS_VERIFIED_ALGS;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Whose token it must be: a member's own sign-in, unless said otherwise. */
+export interface TokenHolder {
+  aud: string;
+  role: string;
+}
+
+const SIGNED_IN_MEMBER: TokenHolder = {
+  aud: 'authenticated',
+  role: 'authenticated',
+};
+
 /**
  * What `getClaims` leaves unchecked on a token whose signature and expiry it
  * accepted (#5043): that this project issued it (`iss`) for a signed-in user
- * (`aud` and `role` `authenticated`, as `getUser` would require), and that it
- * names one (`sub`). Returns the first check that failed, or null. `exp` is
- * checked again so the answer never rests on the library alone, and so is
+ * (`aud` and `role` `authenticated`, as `getUser` would require; an app's
+ * token has its own, `McpAuthGuard`), and that it names one (`sub`). Returns
+ * the first check that failed, or null. `exp` is checked again so the answer
+ * never rests on the library alone, and so is
  * `alg`: `mayVerifyLocally` already admits only `LOCALLY_VERIFIABLE_ALGS`, so
  * `alg_not_allowed` is a backstop against a future caller, not a path the
  * guard takes today.
@@ -94,6 +106,7 @@ export function failedClaimCheck(
   claims: Record<string, unknown>,
   issuer: string,
   nowSeconds: number,
+  holder: TokenHolder = SIGNED_IN_MEMBER,
 ): string | null {
   if (
     typeof header.alg !== 'string' ||
@@ -105,8 +118,8 @@ export function failedClaimCheck(
   const audiences: unknown[] = Array.isArray(claims.aud)
     ? claims.aud
     : [claims.aud];
-  if (!audiences.includes('authenticated')) return 'aud_mismatch';
-  if (claims.role !== 'authenticated') return 'role_mismatch';
+  if (!audiences.includes(holder.aud)) return 'aud_mismatch';
+  if (claims.role !== holder.role) return 'role_mismatch';
   if (typeof claims.sub !== 'string' || !UUID_PATTERN.test(claims.sub)) {
     return 'bad_sub';
   }
@@ -117,7 +130,7 @@ export function failedClaimCheck(
 }
 
 /** The `alg` in a token's header, read without verifying anything. */
-function tokenAlg(token: string): string | undefined {
+export function tokenAlg(token: string): string | undefined {
   const [headerSeg] = token.split('.');
   if (!headerSeg) return undefined;
   const header = decodeJwtSegment(headerSeg) as
@@ -128,6 +141,12 @@ function tokenAlg(token: string): string | undefined {
 /** The key `sessionLookups` shares a token's session check under. */
 function sessionLookupKey(token: string): string {
   return createHash('sha256').update(token).digest('base64url');
+}
+
+/** The `iss` this project's Auth stamps on its tokens, and its address. */
+export function authIssuer(config: ConfigService | undefined) {
+  const url = config?.get<string>('SUPABASE_URL');
+  return url ? `${url.replace(/\/+$/, '')}/auth/v1` : undefined;
 }
 
 @Injectable()
@@ -145,8 +164,7 @@ export class SupabaseAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     @Optional() config?: ConfigService,
   ) {
-    const url = config?.get<string>('SUPABASE_URL');
-    this.issuer = url ? `${url.replace(/\/+$/, '')}/auth/v1` : undefined;
+    this.issuer = authIssuer(config);
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

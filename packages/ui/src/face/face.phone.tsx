@@ -35,6 +35,7 @@ export function Face(props: FaceProps) {
   const face = (
     <View
       {...frame}
+      collapsable={false}
       accessible={Boolean(name)}
       accessibilityRole="image"
       accessibilityLabel={faceLabel(name, away)}

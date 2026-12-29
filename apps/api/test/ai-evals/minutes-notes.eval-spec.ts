@@ -23,7 +23,7 @@ import type {
   NewMeetingDraft,
 } from '#domain/repositories/meeting-draft.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type { MinutesSource } from '#domain/utils/minutes-draft';
+import type { MinutesSource } from '#domain/utils/minutes-sources';
 import type { MinutesNotesOutput } from '#domain/utils/minutes-notes';
 import { AiRunRegistry } from '../../src/application/services/ai-run-registry';
 import type { AiRunService } from '../../src/application/services/ai-run.service';
@@ -35,7 +35,10 @@ import type { MeetingService } from '../../src/application/services/meeting.serv
 import type { NotificationService } from '../../src/application/services/notification.service';
 import type { RbacService } from '../../src/application/services/rbac.service';
 import { ScriptedLanguageModel } from '../../src/infrastructure/ai/scripted-language-model';
-import { scriptedReview } from '../../src/infrastructure/ai/scripted-minutes-draft';
+import {
+  REVIEW_MARK,
+  scriptedReview,
+} from '../../src/infrastructure/ai/scripted-minutes-draft';
 import { createEvalGateway } from './harness/eval-gateway';
 import {
   MEETING_NOTES_CASES,
@@ -95,7 +98,6 @@ const DRAFT_PASS_REPLY: MeetingDraftOutput = {
   old_business: '',
   new_business: '',
   discussion_log: 'Fallback draft discussion log.',
-  open_questions: [],
 };
 
 class FakeDrafts implements IMeetingDraftRepository {
@@ -194,6 +196,8 @@ class FakeNotes {
   }
 }
 
+const NOBODY_OWES = { lines: [] };
+
 async function runMinutesNotesWith(
   notesReply: unknown,
   options: {
@@ -215,7 +219,7 @@ async function runMinutesNotesWith(
     },
     'minutes.draft': (request) => {
       const prompt = String(request.messages.at(-1)?.content ?? '');
-      if (prompt.includes('Candidates (D = decision')) {
+      if (prompt.includes(REVIEW_MARK)) {
         const reviewed = scriptedReview(prompt);
         return { text: JSON.stringify(reviewed), object: reviewed };
       }
@@ -224,6 +228,12 @@ async function runMinutesNotesWith(
         object: DRAFT_PASS_REPLY,
       };
     },
+    // The finished draft's last read, which a draft can't go without: nobody
+    // here owes the chapter money (minutes-private.eval-spec.ts grades it).
+    'minutes.private': () => ({
+      text: JSON.stringify(NOBODY_OWES),
+      object: NOBODY_OWES,
+    }),
   });
   const consentResult = options.consent ?? { allowed: true };
   const { gateway, usage } = createEvalGateway(

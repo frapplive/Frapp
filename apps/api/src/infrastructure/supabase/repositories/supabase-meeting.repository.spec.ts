@@ -103,7 +103,8 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
         ...posted,
         id: 'oldest-heard',
         event_start_time: '2026-11-10T00:00:00.000Z',
-        transcript: 'Speaker 1: earlier',
+        // Recorded, and what readers see of it is still being made.
+        transcript: '',
       },
     ];
     harness = createTenantHarness({
@@ -378,11 +379,88 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
     ).toBe('draft');
   });
 
-  it("delete leaves another chapter's minutes alone", async () => {
+  // Both are the database's (`scripts/pglite/tiers/minutes-delete-undo.mjs`),
+  // asked for the caller's chapter alone.
+  it('delete and its Undo ask the database for one chapter and one member', async () => {
+    const officer = '0e000000-0000-4000-8000-000000000094';
+    const since = '2026-12-29T03:00:00.000Z';
+    harness = createTenantHarness({
+      tables: {},
+      rpc: {
+        delete_minutes: { data: true },
+        restore_minutes: { data: 'restored' },
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.delete(CHAPTER_B, MEETING_A, officer),
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.restoreDeleted(CHAPTER_B, MEETING_A, officer, since),
+      ),
+    ).resolves.toBe('restored');
+
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'delete_minutes',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_meeting_id: MEETING_A,
+          p_deleted_by: officer,
+        },
+      },
+      {
+        fn: 'restore_minutes',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_meeting_id: MEETING_A,
+          p_restored_by: officer,
+          p_deleted_since: since,
+        },
+      },
+    ]);
+  });
+
+  it('settling empties what was deleted by then, in every chapter, and dropping one leaves the rest', async () => {
+    const at = '2026-12-29T03:00:00.000Z';
+    const later = '2026-12-29T03:05:00.000Z';
+    const held = [{ table: 'meetings', rows: [] }];
+    harness = createTenantHarness({
+      tables: {
+        deleted_minutes: [
+          inA({ id: 'a', meeting_id: 'gone', deleted_at: at, held }),
+          inA({ id: 'c', meeting_id: 'just-now', deleted_at: later, held }),
+          inB({ id: 'b', meeting_id: 'gone', deleted_at: at, held }),
+          inB({ id: 'd', meeting_id: 'just-now', deleted_at: later, held }),
+        ],
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+
+    const settled = await repo.settleDeletedBefore(at);
+
+    expect(settled.map((row) => [row.chapter_id, row.meeting_id])).toEqual([
+      [CHAPTER_A, 'gone'],
+      [CHAPTER_B, 'gone'],
+    ]);
+    expect(harness.rows('deleted_minutes').map((row) => row.held)).toEqual([
+      null,
+      held,
+      null,
+      held,
+    ]);
     await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.delete(CHAPTER_B, MEETING_A),
+      repo.dropDeleted(CHAPTER_B, 'gone'),
     );
-    expect(harness.rows('meetings').map((r) => r.id)).toContain(MEETING_A);
+    expect(harness.rows('deleted_minutes').map((row) => row.id)).toEqual([
+      'a',
+      'c',
+      'd',
+    ]);
   });
 
   it("findTemplate reads only the caller chapter's template", async () => {
@@ -390,5 +468,81 @@ describe('SupabaseMeetingRepository — tenant scope', () => {
       repo.findTemplate(CHAPTER_B),
     );
     expect(found?.chapter_id).toBe(CHAPTER_B);
+  });
+
+  it('finds posted minutes that keep a transcript and have none for readers, once a day (#9375)', async () => {
+    const at = (day: number) => `2026-12-${day}T01:00:00.000Z`;
+    const due = {
+      ...row,
+      event_id: null,
+      status: 'posted',
+      meeting_type: 'chapter',
+      whole_transcript: 'Speaker 1: Sam owes $90.',
+      transcript: '',
+      transcript_tried_at: null,
+    };
+    // The sweep reads every chapter's, so each stands in both.
+    const of = (id: string, day: number, rest: Record<string, unknown> = {}) =>
+      [inA, inB].map((into, index) =>
+        into({ ...due, id: `${id}-${index}`, posted_at: at(day), ...rest }),
+      );
+    harness = createTenantHarness({
+      tables: {
+        meetings: [
+          of('older', 10),
+          of('newest', 20),
+          of('tried-long-ago', 12, { transcript_tried_at: at(26) }),
+          of('tried-today', 21, { transcript_tried_at: at(28) }),
+          of('draft', 22, { status: 'draft' }),
+          of('hearing', 23, { meeting_type: 'standards' }),
+          of('no-recording', 24, { transcript: null }),
+          of('has-one', 25, { transcript: 'Speaker 1: One member owes $90.' }),
+        ].flat(),
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+    const ids = async (limit: number) =>
+      (await repo.findReadersTranscriptsDue(at(27), limit)).map(({ id }) => id);
+    await expect(ids(10)).resolves.toEqual([
+      'newest-0',
+      'newest-1',
+      'tried-long-ago-0',
+      'tried-long-ago-1',
+      'older-0',
+      'older-1',
+    ]);
+    await expect(ids(1)).resolves.toEqual(['newest-0']);
+  });
+
+  it('saves the readers’ transcript of the caller chapter’s minutes only, and once (#9375)', async () => {
+    const postedAt = '2026-11-10T01:00:00.000Z';
+    const recorded = {
+      ...row,
+      event_id: null,
+      status: 'posted',
+      posted_at: postedAt,
+      whole_transcript: 'Speaker 1: Sam owes $90.',
+      transcript: '',
+    };
+    harness = createTenantHarness({
+      tables: {
+        meetings: [
+          inA({ id: MEETING_A, ...recorded }),
+          inB({ id: MEETING_B, ...recorded }),
+        ],
+      },
+    });
+    repo = new SupabaseMeetingRepository(harness.client);
+    const save = (id: string, at: string) =>
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.saveReadersTranscript(CHAPTER_B, id, at, 'One member owes $90.'),
+      );
+    await expect(save(MEETING_A, postedAt)).resolves.toBe(false);
+    // Posted again since it was read: that was another transcript.
+    await expect(save(MEETING_B, '2026-11-09T01:00:00.000Z')).resolves.toBe(
+      false,
+    );
+    await expect(save(MEETING_B, postedAt)).resolves.toBe(true);
+    await expect(save(MEETING_B, postedAt)).resolves.toBe(false);
   });
 });

@@ -321,6 +321,46 @@ test("a shared component's two drawings keep their own app's rules", async () =>
   );
 });
 
+test("the phone reaches the other thread by the names Worklets kept", async () => {
+  const old = [
+    [
+      'import { runOnJS, withTiming } from "react-native-reanimated";\nexport const a = [runOnJS, withTiming];',
+      "scheduleOnRN",
+    ],
+    [
+      'import { runOnUI } from "react-native-worklets";\nexport const a = runOnUI;',
+      "scheduleOnUI",
+    ],
+    ['export { runOnJS } from "react-native-reanimated";', "scheduleOnRN"],
+  ];
+  const legal = [
+    'import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";\nexport const a = [scheduleOnRN, scheduleOnUI];',
+    // A gesture's own switch, which shares the name.
+    'import { Gesture } from "react-native-gesture-handler";\nexport const a = Gesture.Tap().runOnJS(true);',
+  ];
+  await expectEach(
+    "mobile",
+    [
+      ...NEW_MOBILE_FILES,
+      MOBILE_FILE,
+      "lib/zz-ui-rules-probe.ts",
+      "lib/keyboard.tsx",
+    ],
+    old,
+  );
+  await expectEach(
+    "ui",
+    [
+      "src/zz-probe/zz-probe.phone.tsx",
+      "src/zz-probe/zz-probe.model.ts",
+      "src/zz-probe/zz-probe.spec.tsx",
+    ],
+    old,
+  );
+  await expectNone("mobile", NEW_MOBILE_FILES[0], legal);
+  await expectNone("ui", "src/zz-probe/zz-probe.phone.tsx", legal);
+});
+
 test("web new tree: no arbitrary value, raw colour or unknown class", async () => {
   await expectEach("web", NEW_WEB_FILES, [
     [div("fr:p-[13px]"), ARBITRARY],
@@ -885,6 +925,63 @@ test("mobile new tree: a part with its own inset is in no box that adds it again
     `<Pane style={styles.inset} over={${card}} />`,
   ]) {
     assert.deepEqual(await insetHits(code), [], code);
+  }
+});
+
+test("phone: a View that switches what gives it a native view keeps one (#7504)", async () => {
+  const ownViewHits = async (app, file, view) => {
+    const [result] = await linter(app).lintText(
+      `const styles = StyleSheet.create({
+        plain: { gap: space[2] },
+        dim: { opacity: opacity.disabled },
+        gone: { display: "none" },
+        over: { zIndex: 1 },
+      });
+      export const A = () => ${view};`,
+      { filePath: path.join(home(app), file) },
+    );
+    return result.messages.filter(
+      (m) => m.ruleId === "phone-own-view/switched",
+    );
+  };
+  const places = [
+    ["mobile", MOBILE_FILE],
+    ...NEW_MOBILE_FILES.map((file) => ["mobile", file]),
+    ["ui", "src/bar/bar.phone.tsx"],
+  ];
+  for (const [app, file] of places) {
+    for (const view of [
+      '<View pointerEvents={on ? "auto" : "none"} />',
+      "<View accessibilityElementsHidden={on} />",
+      '<View importantForAccessibility={on ? "no-hide-descendants" : "auto"} />',
+      "<View aria-hidden={!on}>{null}</View>",
+      "<View accessible={Boolean(label)} />",
+      "<View onTouchStart={on ? go : undefined} />",
+      "<View style={[styles.plain, on && styles.dim]} />",
+      "<View style={[styles.plain, on ? styles.gone : null]} />",
+      "<View style={on ? styles.over : styles.plain} />",
+      "<View style={{ opacity: on ? 1 : opacity.disabled }} />",
+      // Kept only some of the time is not kept.
+      "<View collapsable={on} accessibilityElementsHidden={on} />",
+    ]) {
+      const hits = await ownViewHits(app, file, view);
+      assert.equal(hits.length, 1, `${file}: ${view}`);
+    }
+  }
+  for (const view of [
+    "<View collapsable={false} accessibilityElementsHidden={on} />",
+    "<View collapsable={false} style={on && styles.dim} />",
+    // Always the same, so nothing in it ever moves.
+    '<View pointerEvents="none" accessibilityElementsHidden />',
+    "<View accessibilityElementsHidden={true} />",
+    '<View pointerEvents="none" style={on && styles.dim} />',
+    "<View style={[styles.dim, on && styles.plain]} />",
+    "<View onTouchStart={go} />",
+    // Reanimated and Pressable keep every view of their own.
+    '<Animated.View pointerEvents={on ? "auto" : "none"} />',
+    "<Pressable style={on && styles.dim} />",
+  ]) {
+    assert.deepEqual(await ownViewHits("mobile", MOBILE_FILE, view), [], view);
   }
 });
 

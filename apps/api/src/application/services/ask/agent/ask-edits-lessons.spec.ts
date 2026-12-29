@@ -227,10 +227,12 @@ describe('askEditsSource (Paul, 2026-12-01: learn per chapter, live)', () => {
 });
 
 describe('askAgentSystem and the edits block', () => {
+  const DAYS = { yesterday: 'Sunday', today: 'Monday', tomorrow: 'Tuesday' };
+
   it('reads the block only when cards are offered and the block is there', () => {
-    const line = `A block titled "${ASK_EDITS_SOURCE_TITLE}"`;
+    const line = `The block "${ASK_EDITS_SOURCE_TITLE}"`;
     expect(
-      askAgentSystem('Monday', {
+      askAgentSystem(DAYS, {
         asker: true,
         from: false,
         cards: true,
@@ -238,10 +240,10 @@ describe('askAgentSystem and the edits block', () => {
       }),
     ).toContain(line);
     expect(
-      askAgentSystem('Monday', { asker: true, from: false, cards: true }),
+      askAgentSystem(DAYS, { asker: true, from: false, cards: true }),
     ).not.toContain(line);
     expect(
-      askAgentSystem('Monday', { asker: true, from: false, edits: true }),
+      askAgentSystem(DAYS, { asker: true, from: false, edits: true }),
     ).not.toContain(line);
   });
 });

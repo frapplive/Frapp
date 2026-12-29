@@ -8,14 +8,16 @@ import {
 import {
   buildMinutesDraftPrompt,
   notesInPrompt,
-  settle,
   sourcesInPrompt,
   verifyMinutesDraft,
   versionVote,
   type MinutesDraftRequest,
+} from './minutes-draft';
+import {
+  settle,
   type MinutesSource,
   type MinutesRosterMember,
-} from './minutes-draft';
+} from './minutes-sources';
 
 const m = (
   userId: string,
@@ -70,7 +72,6 @@ const output = (
   old_business: '',
   new_business: '',
   discussion_log: '',
-  open_questions: [],
   ...overrides,
 });
 
@@ -85,7 +86,7 @@ describe('buildMinutesDraftPrompt', () => {
   it('carries the notes whole, between markers, and reads them back', () => {
     const prompt = buildMinutesDraftPrompt(request());
     expect(notesInPrompt(prompt.messages[0].content)).toBe(NOTES);
-    expect(prompt.promptVersion).toBe('minutes-draft@v17');
+    expect(prompt.promptVersion).toBe('minutes-draft@v19');
   });
 
   it('says the day of the week, so "by Wednesday" resolves', () => {
@@ -938,14 +939,18 @@ describe('verifyMinutesDraft', () => {
     expect(review.left_out).toBe(0);
   });
 
-  it('keeps an action item that only uses the word point', () => {
-    const notes = 'Caleb Osei to be point of contact for the venue';
+  it.each([
+    [
+      'Be the point of contact for the venue.',
+      'Caleb Osei to be point of contact for the venue',
+    ],
+    [
+      'Get the talking points to the council.',
+      'Caleb Osei gets the talking points to the council',
+    ],
+  ])('keeps an action item that only uses the word: %s', (text, notes) => {
     const { content } = verifyMinutesDraft(
-      output({
-        action_items: [
-          item('Be the point of contact for the venue.', 'Caleb Osei', notes),
-        ],
-      }),
+      output({ action_items: [item(text, 'Caleb Osei', notes)] }),
       request({ notes }),
     );
     expect(content.action_items).toHaveLength(1);
@@ -1104,20 +1109,6 @@ describe('verifyMinutesDraft', () => {
       request({ sections: ['attendees', 'summary'] }),
     );
     expect(content).toEqual({ summary: 'The chapter met.' });
-  });
-
-  it('lists what the notes leave unsaid, once each, on one line', () => {
-    const { review } = verifyMinutesDraft(
-      output({
-        open_questions: [
-          'Nobody was named for the thank-you email.',
-          'Nobody was named for the\nthank-you email.',
-          '   ',
-        ],
-      }),
-      request(),
-    );
-    expect(review.gaps).toEqual(['Nobody was named for the thank-you email.']);
   });
 });
 

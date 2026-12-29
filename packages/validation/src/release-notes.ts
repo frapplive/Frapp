@@ -62,6 +62,18 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-29",
+    title: "New in this update",
+    changes: [
+      "Large documents show their first page sooner on the web and desktop too.",
+      "Meeting minutes and transcripts say how many members owe dues.",
+      "Frapp Intelligence checks more places before it answers.",
+    ],
+    phone: [
+      "On Android, the app no longer closes when the Terms come up or when you agree to them.",
+    ],
+  },
+  {
     date: "2026-12-28",
     title: "New in this update",
     changes: [
@@ -76,6 +88,15 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A recording says before you start if it can't be written out because the AI limit is reached.",
       "A council's events, Recruitment and Chapters show each chapter in its own color.",
       "Opening the Directory no longer clears the notification that someone asked to join your council.",
+      "Ask Frapp Intelligence for a file by name, even one only posted in a channel.",
+      "Press a channel in a Frapp Intelligence answer to jump to the message.",
+      "Accept or decline who asks to join your council, at the top of its Directory.",
+      "Files in Resources open faster.",
+      "Tasks suggested from minutes leave out work that was finished during the meeting.",
+      "You can mark a suggested task as already done.",
+      "PDFs in chat open right in Frapp.",
+      "Resources opens faster, and each folder loads as you open it.",
+      "Deleting meeting minutes asks you to check a box first, and you can undo it.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",
@@ -92,6 +113,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Edit profile says what needs fixing right under the line it's about.",
       "Messages brought over from Discord now show their reactions.",
       "Pressing and holding a message opens its menu sooner.",
+      "Links to an older chat message now take you all the way back to it.",
+      "Renaming a Frapp Intelligence thread tells you why when it can't save.",
+      "Large documents show their first page sooner.",
     ],
   },
   {

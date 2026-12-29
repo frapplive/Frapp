@@ -4088,7 +4088,7 @@ describe("a channel on the phone", () => {
       await draw();
       await press(COMPOSER_CARD_WORDS.open(COMPOSER_CARD_WORDS.thing.document));
       expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
-        "/resource-file?id=doc-1",
+        "/resource-file?id=doc-1&opened=chat",
       );
     });
   });

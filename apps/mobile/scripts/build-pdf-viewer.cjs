@@ -16,9 +16,15 @@
  * `viewer-html.generated.d.ts` beside it. Run by hand with
  * `node scripts/build-pdf-viewer.cjs`.
  */
-const { existsSync, mkdirSync, readFileSync, writeFileSync } = require("node:fs");
+const {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} = require("node:fs");
 const { createRequire } = require("node:module");
 const { dirname, join } = require("node:path");
+const { workerForPieces } = require("../../../scripts/lib/pdfjs-worker.cjs");
 
 const MOBILE = join(__dirname, "..");
 const OUT = join(MOBILE, "lib", "pdf-viewer", "viewer-html.generated.js");
@@ -49,8 +55,9 @@ const CSP = [
  */
 function scriptString(text) {
   return JSON.stringify(text)
-    .replace(/[\u0080-\uffff]/g, (char) =>
-      `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    .replace(
+      /[\u0080-\uffff]/g,
+      (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
     )
     .replace(/<\//g, "<\\/")
     .replace(/<!--/g, "<\\!--");
@@ -72,7 +79,7 @@ function buildPdfViewerHtml() {
   }
   const sources = {
     pdf: read("legacy/build/pdf.min.mjs"),
-    worker: read("legacy/build/pdf.worker.min.mjs"),
+    worker: workerForPieces(read("legacy/build/pdf.worker.min.mjs")),
     wasm,
   };
   const page = readFileSync(join(__dirname, "pdf-viewer", "page.js"), "utf8");
@@ -85,10 +92,16 @@ function buildPdfViewerHtml() {
     "<style>",
     // The app swaps this line for its own colours (`lib/pdf-viewer/viewer-html.ts`).
     ":root{--page-bg:#f2f2f2;--pad-bottom:96px;} /*FRAPP_THEME*/",
+    // The page keeps its own place when a page above takes its real size.
+    "html{overflow-anchor:none;}",
     "html,body{margin:0;padding:0;background:var(--page-bg);-webkit-text-size-adjust:100%;}",
     "#pages{display:flex;flex-direction:column;gap:12px;padding:12px 12px var(--pad-bottom);}",
     ".page{position:relative;width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);}",
-    ".page canvas{position:absolute;inset:0;width:100%;height:100%;}",
+    ".page canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}",
+    // The app's own loading shape (`FileSkeleton`), once a page has kept the reader waiting.
+    ".page.waiting canvas{visibility:hidden;}",
+    '.page.waiting::before{content:"";position:absolute;inset:16px;animation:waiting .15s .3s both;background:linear-gradient(#0001 0 0) 0 0/60% 10px,linear-gradient(#0001 0 0) 0 22px/100% 10px,linear-gradient(#0001 0 0) 0 44px/40% 10px;background-repeat:no-repeat;}',
+    "@keyframes waiting{from{opacity:0;}}",
     "</style></head><body>",
     '<main id="pages"></main>',
     `<script>window.__FRAPP_PDF_SOURCES__={pdf:${scriptString(sources.pdf)},worker:${scriptString(sources.worker)},wasm:${scriptString(JSON.stringify(sources.wasm))}};`,

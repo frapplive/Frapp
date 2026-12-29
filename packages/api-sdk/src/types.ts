@@ -3395,7 +3395,7 @@ export interface paths {
         get: operations["MeetingController_getOne_v1"];
         put?: never;
         post?: never;
-        /** Delete minutes: someone who can delete minutes, or the author of an unposted draft */
+        /** Delete minutes: someone who can delete minutes, or the author of an unposted draft. Whoever deleted them can bring them back just after (`POST /meetings/{id}/restore`) */
         delete: operations["MeetingController_delete_v1"];
         options?: never;
         head?: never;
@@ -3485,6 +3485,23 @@ export interface paths {
         post?: never;
         /** The caller’s phone stopped recording these minutes */
         delete: operations["MeetingController_clearLiveRecording_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/meetings/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo deleting minutes, just after deleting them: they come back as they were, with their recording, notes and file. 409 `meeting.delete_settled` once it is too late, `meeting.already_started` when their meeting has new minutes */
+        post: operations["MeetingController_restore_v1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7278,6 +7295,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What Resources opens with: the folders with what each holds, and the files its first page names */
+        get: operations["ChapterDocumentController_summary_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/any": {
         parameters: {
             query?: never;
@@ -7471,6 +7505,23 @@ export interface paths {
         head?: never;
         /** Rename a document, move it to another folder (not a copy from the Google Drive folder), or set the readers it adds past its folder (`also_seen_by`, #7890: its uploader or whoever manages its folder) */
         patch: operations["ChapterDocumentController_update_v1"];
+        trace?: never;
+    };
+    "/v1/documents/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a Word, Excel or PowerPoint file as a PDF to show in place */
+        get: operations["ChapterDocumentController_getPreview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/documents/{id}/send": {
@@ -9677,6 +9728,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai-connections/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An AI app asking to connect: which, and may it. */
+        get: operations["AiConnectionController_open_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections/requests/{requestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect the app to one of the caller’s chapters. */
+        post: operations["AiConnectionController_approve_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-connections/requests/{requestId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Not now: the app is told no. */
+        post: operations["AiConnectionController_decline_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/google-calendar": {
         parameters: {
             query?: never;
@@ -10176,8 +10278,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Invite someone who asked to join
-         * @description Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.
+         * Accept someone who asked to join
+         * @description Makes them a member, with the role an invite gives, and tells them. 404 `join_request.gone` when another officer answered first.
          */
         post: operations["CouncilController_acceptJoinRequest_v1"];
         delete?: never;
@@ -10196,7 +10298,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put an ask to join away
+         * Decline someone who asked to join
          * @description The person who asked is not told. 404 `join_request.gone` when another officer answered first.
          */
         post: operations["CouncilController_dismissJoinRequest_v1"];
@@ -10769,7 +10871,7 @@ export interface paths {
         put?: never;
         /**
          * Ask to join a council
-         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
+         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. An officer’s yes makes the caller a member, so the page that asks has them agree to the Terms first. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
          */
         post: operations["SchoolCouncilsController_ask_v1"];
         delete?: never;
@@ -14797,7 +14899,7 @@ export interface components {
             posted_by: string | null;
             /** Format: date-time */
             created_at: string;
-            /** @description The recording’s transcript, kept with posted minutes (#5410). Null without a recording, and on a draft, whose transcript comes with its recording. */
+            /** @description The recording’s transcript, kept with posted minutes (#5410): word for word for an officer who can edit these minutes, and otherwise with a count where it named who owes the chapter money (#9375), null until that is ready. Null without a recording, and on a draft, whose transcript comes with its recording. */
             transcript: string | null;
             /** @description Readers the draft adds past its folder (#7890), carried onto its Documents row (`also_seen_by`) when filed; null for none. Once posted the row holds them: read `GET /v1/meetings/:id/readers`. */
             readers_added: string[] | null;
@@ -19052,6 +19154,44 @@ export interface components {
             /** @description Folder name to move them into; null for no folder. */
             folder: string | null;
         };
+        CountedDocumentFolderDto: {
+            id: string;
+            chapter_id: string;
+            name: string;
+            sort_order: number;
+            created_at: string;
+            /** @description When an officer pinned it for the whole chapter, or null */
+            pinned_at: string | null;
+            /** @description Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents */
+            who_can_see: string[] | null;
+            /** @description The tiers and roles that can edit in the folder (#6449): add, rename, move and delete files, and upload new versions */
+            can_edit: string[];
+            /** @description The tiers and roles that can manage the folder (#6449): also pin, and change its lists */
+            can_manage: string[];
+            /**
+             * @description The caller's own level in the folder (#6449): `manage` for chapter_docs:manage and the President wherever they see
+             * @enum {string}
+             */
+            my_level: "view" | "edit" | "manage";
+            /** @description Whether the caller may add a file here: Can edit, or chapter_docs:upload, which adds wherever its holder sees */
+            my_can_add: boolean;
+            /** @description The Google Drive folder it mirrors, or null (#5220). Its name follows Drive, so it is renamed and deleted there, not here. */
+            drive_folder_id: string | null;
+            /** @description Set on a folder the minutes flow files into (#5949): `root` for the chapter's Minutes folder, or a repeating meeting's series for that series' folder. */
+            minutes_series_key: string | null;
+            /** @description How many files directly in it the caller sees, the rows that file minutes among them */
+            files: number;
+            /**
+             * Format: date-time
+             * @description When one of those files last changed; null when it has none
+             */
+            changed_at: string | null;
+        };
+        DocumentsSummaryDto: {
+            folders: components["schemas"]["CountedDocumentFolderDto"][];
+            /** @description Not every file: those in no folder, pinned, starred by the caller, that file a meeting's minutes, or that have a who-can-see list of their own, and the last few to change under each folder of the first level. `GET /v1/documents?folder=` has all of a folder's. */
+            documents: components["schemas"]["ChapterDocumentDto"][];
+        };
         DocumentsAnyDto: {
             /** @description True when the caller sees at least one file, as `GET /v1/documents` with no folder, search or minutes would list */
             any: boolean;
@@ -19153,6 +19293,65 @@ export interface components {
             folders_inside_changed: number;
             /** @description Folders inside it that had lists of their own and kept them (0 unless include_folders_inside was sent) */
             folders_inside_kept: number;
+        };
+        OpenedDocumentDto: {
+            id: string;
+            chapter_id: string;
+            title: string;
+            description: string | null;
+            folder: string | null;
+            /** @description The stored file's path. Null only on a row that files a meeting's minutes (`meeting_id`), which the list returns only when asked with `minutes=true`. */
+            storage_path: string | null;
+            /** @description Who uploaded the file. Null only on a row that files a meeting's minutes. */
+            uploaded_by: string | null;
+            created_at: string;
+            content_type: string | null;
+            byte_size: number | null;
+            document_type: string | null;
+            effective_date: string | null;
+            /** @description When an officer pinned it for the whole chapter, or null */
+            pinned_at: string | null;
+            /** @description The Google Drive file this is a copy of, or null for an upload. Drive owns a copy: it cannot be deleted in Frapp (#5157) */
+            drive_file_id: string | null;
+            /** @description The Drive file's modified time when it was last copied */
+            drive_modified_at: string | null;
+            /** @description The file's page in Google Drive */
+            drive_url: string | null;
+            /** @description Set on a Drive copy that Drive moved into a folder more people may see (#5220): that folder's id. The copy stays in its folder until someone who manages documents opens it up (`POST /v1/google-drive/copies/:id/open-up`). */
+            drive_held_folder_id: string | null;
+            /**
+             * @description Set on a Google Drive file added by its link (#5434), which Frapp keeps matching Drive: `active`, or `no_access` once Google answers that Frapp can't see it any more (the copy stays as it was). Null on an upload or a folder copy.
+             * @enum {string|null}
+             */
+            drive_link_status: "active" | "no_access" | null;
+            /**
+             * Format: date-time
+             * @description When a linked document last matched its Google Drive file. Null unless `drive_link_status` is set.
+             */
+            drive_synced_at: string | null;
+            /** @description Who can see it (#3642): null for the same as its folder, else its own list, which narrows the folder's */
+            who_can_see: string[] | null;
+            /** @description Readers it adds past its folder's list and its own (#7890); null for none. On a meeting's minutes, the meeting's invite still applies. */
+            also_seen_by: string[] | null;
+            /** @description Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889). */
+            meeting_id: string | null;
+            /** @description The event this file was uploaded to (#7974), or null. Whoever the event invites opens it in place of its folder's list; the event may since have been deleted. */
+            event_id: string | null;
+            /** @description On the list and a single read: what a minutes row shows of its minutes. Null on a file. */
+            minutes?: components["schemas"]["DocumentMinutesDto"] | null;
+            /** @description Signed link that shows the file in place; null on a row that files minutes */
+            downloadUrl: string | null;
+            /** @description Signed link that saves the file; null on a row that files minutes */
+            forcedDownloadUrl: string | null;
+        };
+        DocumentPreviewDto: {
+            /**
+             * @description `ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over.
+             * @enum {string}
+             */
+            state: "ready" | "converting" | "none" | "failed";
+            /** @description Signed link to the PDF copy; null unless `ready` */
+            url: string | null;
         };
         SendDocumentDto: {
             /** @description The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do. */
@@ -21784,7 +21983,7 @@ export interface components {
             from: string | null;
         };
         MeetingDraftReviewDto: {
-            /** @description What the notes leave unsaid, for the officer to fill in. */
+            /** @description What Frapp could not check or settle in the draft, for the officer to look at. */
             gaps: string[];
             sources: components["schemas"]["MeetingDraftSourceDto"][];
             /** @description Drafted lines left out because the line they named is not in the notes. */
@@ -21982,6 +22181,30 @@ export interface components {
              * @example webcal://api.frapp.live/v1/calendar-feed/feed.ics?token=your-private-token
              */
             webcal_url: string;
+        };
+        AiConnectRequestDto: {
+            /**
+             * @description `ask`: waiting for this member. `not_allowed`: their account cannot connect one. `unknown_app`: an app Frapp does not connect. `answered`: already connected, go to `redirect_url`.
+             * @enum {string}
+             */
+            status: "ask" | "not_allowed" | "unknown_app" | "answered";
+            /**
+             * @description Told by where the app sends members back to, not its name.
+             * @enum {string|null}
+             */
+            app: "claude" | "chatgpt" | null;
+            redirect_url: string | null;
+        };
+        ApproveAiConnectDto: {
+            /**
+             * Format: uuid
+             * @description The chapter the app may read, one the caller is in.
+             */
+            chapter_id: string;
+        };
+        AiConnectAnswerDto: {
+            /** @description Where the member goes now: back to the app. */
+            redirect_url: string;
         };
         GoogleCalendarStatusDto: {
             /** @description Whether this server offers Google Calendar. False until its Google settings are set; clients then hide the option. */
@@ -23085,6 +23308,10 @@ export interface components {
              * @enum {string}
              */
             standing: "member" | "asked" | "none";
+        };
+        AskToJoinDto: {
+            /** @description True when the user agreed to the current Terms of Service and Privacy Policy: the page that asks sends it on every ask, under its one-line Terms notice. An app from before that line leaves it out. */
+            accept_terms_privacy?: boolean;
         };
         /** @enum {string} */
         SetupLineKey: "members" | "roles" | "event" | "document" | "council-chapters" | "council-officers" | "council-season" | "council-form" | "council-school";
@@ -30808,6 +31035,34 @@ export interface operations {
         };
     };
     MeetingController_clearLiveRecording_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingController_restore_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -38904,6 +39159,34 @@ export interface operations {
             };
         };
     };
+    ChapterDocumentController_summary_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentsSummaryDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChapterDocumentController_any_v1: {
         parameters: {
             query?: never;
@@ -39397,7 +39680,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["OpenedDocumentDto"];
+                };
             };
             /** @description Error */
             default: {
@@ -39459,6 +39744,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterDocumentDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterDocumentController_getPreview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPreviewDto"];
                 };
             };
             /** @description Error */
@@ -44086,6 +44401,121 @@ export interface operations {
             };
         };
     };
+    AiConnectionController_open_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectRequestDto"];
+                };
+            };
+            /** @description It expired or was answered. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiConnectionController_approve_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveAiConnectDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectAnswerDto"];
+                };
+            };
+            /** @description It expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiConnectionController_decline_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConnectAnswerDto"];
+                };
+            };
+            /** @description It expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     GoogleCalendarController_status_v1: {
         parameters: {
             query?: never;
@@ -46316,7 +46746,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AskToJoinDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {

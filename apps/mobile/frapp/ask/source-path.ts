@@ -14,6 +14,7 @@ import {
   TABS,
   channelPath,
   profilePath,
+  threadPath,
 } from "../shell/places";
 
 /**
@@ -33,7 +34,7 @@ const PAGES: Record<AskSourcePage, string | null> = {
 
 /**
  * Where a source opens in the new tree (3E5, #7366): a message in its
- * conversation, at the message, and a page its live data came from.
+ * conversation or its thread, at the message, and a page its live data came from.
  * Minutes open where a tap on them opens anywhere in the new tree (3B12,
  * #7290; `minutesOpening`): posted on their meeting's screen, a draft in
  * the editor, found in `minutes` (the list `useMinutesMeetings` reads).
@@ -50,7 +51,13 @@ export function askSourcePath(
   if (!target) return null;
   switch (target.type) {
     case "message":
-      return channelPath(target.channel_id, target.message_id);
+      return target.thread_root_id
+        ? threadPath(
+            target.channel_id,
+            target.thread_root_id,
+            target.message_id,
+          )
+        : channelPath(target.channel_id, target.message_id);
     case "page":
       return PAGES[target.page];
     case "meeting": {

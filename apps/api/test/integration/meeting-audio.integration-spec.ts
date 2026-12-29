@@ -3,7 +3,7 @@
 // Posting minutes keeps the recording's transcript. Two triggers on
 // `meetings` run when minutes are posted: the BEFORE trigger
 // `meetings_keep_transcript_on_post` copies a ready recording's transcript
-// onto the meeting (20261117195822_meetings_keep_transcript.sql), and the
+// onto the meeting (20261229042556_readers_transcript.sql), and the
 // AFTER trigger `meetings_drop_recording_on_post` then deletes the recording's
 // row (20261112210000_meeting_recordings.sql). The order is all that keeps the
 // transcript. CI guards it in the PGlite tier
@@ -11,8 +11,12 @@
 // same of a full local stack.
 //
 // The audio sweep asks `pathsStillNamed` about a whole chapter's files at
-// once. A storage path is three ids long, so a fixed count of them in one
-// `in` filter outgrows the request line (414); only real PostgREST says so.
+// once. A storage path is three ids long, so many of them outgrow a request
+// line (414); only real PostgREST says so.
+//
+// Deleting minutes and undoing it go through the repository here, so the two
+// functions' names, arguments and grants are the real ones. What comes back is
+// `scripts/pglite/tiers/minutes-delete-undo.mjs`'s to prove.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
 // skips cleanly without one). CI runs it on every API change
@@ -20,6 +24,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseMeetingRecordingRepository } from '../../src/infrastructure/supabase/repositories/supabase-meeting-recording.repository';
+import { SupabaseMeetingRepository } from '../../src/infrastructure/supabase/repositories/supabase-meeting.repository';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
 
@@ -101,11 +106,11 @@ describeIntegration('Meeting audio: posting and the sweep (#5418)', () => {
   const transcriptOf = async (meetingId: string) => {
     const { data, error } = await supabase
       .from('meetings')
-      .select('transcript')
+      .select('whole_transcript')
       .eq('id', meetingId)
       .single();
     if (error) throw error;
-    return data.transcript;
+    return data.whole_transcript;
   };
 
   const recordingOf = async (meetingId: string) => {
@@ -172,6 +177,52 @@ describeIntegration('Meeting audio: posting and the sweep (#5418)', () => {
     expect(await recordingOf(meetingId)).toBeNull();
   });
 
+  it('asks once for what readers see of a transcript, and keeps it as they get it (#9375)', async () => {
+    const minutes = new SupabaseMeetingRepository(supabase);
+    const meetingId = await addDraft('Chapter meeting');
+    await addRecording(meetingId, 'ready');
+    await post(meetingId);
+    const posted = (await minutes.findById(chapterId, meetingId))!;
+    expect(posted).toMatchObject({
+      transcript: '',
+      whole_transcript: TRANSCRIPT,
+    });
+    const [summary] = await minutes.findPostedSummaries(chapterId, [meetingId]);
+    expect(summary).toMatchObject({ has_transcript: true });
+    const now = Date.now();
+    const isDue = async (triedBefore: number) =>
+      (
+        await minutes.findReadersTranscriptsDue(
+          new Date(triedBefore).toISOString(),
+          1000,
+        )
+      ).some(({ id }) => id === meetingId);
+    expect(await isDue(now)).toBe(true);
+
+    await minutes.markReadersTranscriptsTried(
+      [meetingId],
+      new Date(now).toISOString(),
+    );
+    expect(await isDue(now - 60_000)).toBe(false);
+    expect(await isDue(now + 60_000)).toBe(true);
+
+    const save = (text: string) =>
+      minutes.saveReadersTranscript(
+        chapterId,
+        meetingId,
+        posted.posted_at!,
+        text,
+      );
+    expect(await save('Speaker 1: One member seconds.')).toBe(true);
+    expect(await save('Speaker 1: Again.')).toBe(false);
+    expect(await isDue(now + 60_000)).toBe(false);
+    expect(await minutes.findById(chapterId, meetingId)).toMatchObject({
+      transcript: 'Speaker 1: One member seconds.',
+      whole_transcript: TRANSCRIPT,
+      updated_at: posted.updated_at,
+    });
+  });
+
   it('posts with no transcript when the recording never became ready', async () => {
     const meetingId = await addDraft('Exec meeting');
     await addRecording(meetingId, 'failed');
@@ -200,8 +251,6 @@ describeIntegration('Meeting audio: posting and the sweep (#5418)', () => {
       { length: 250 },
       () => `${chapterId}/${randomUUID()}/${randomUUID()}.m4a`,
     );
-    // Live paths at the start, the middle and the end, so they fall in
-    // different batches.
     const paths = [
       live[0],
       ...gone.slice(0, 125),
@@ -213,5 +262,39 @@ describeIntegration('Meeting audio: posting and the sweep (#5418)', () => {
     const named = await repo.pathsStillNamed(paths);
 
     expect([...named].sort()).toEqual([...live].sort());
+  });
+
+  it('keeps deleted minutes and their audio until Undo has passed', async () => {
+    const recordings = new SupabaseMeetingRecordingRepository(supabase);
+    const minutes = new SupabaseMeetingRepository(supabase);
+    const meetingId = await addDraft('Chapter meeting');
+    const path = await addRecording(meetingId, 'ready');
+    const before = await minutes.findById(chapterId, meetingId);
+    const since = () => new Date(Date.now() - 60_000).toISOString();
+
+    await minutes.delete(chapterId, meetingId, secretaryId);
+    expect(await minutes.findById(chapterId, meetingId)).toBeNull();
+    expect(await recordings.pathsStillNamed([path])).toEqual([path]);
+
+    await expect(
+      minutes.restoreDeleted(chapterId, meetingId, secretaryId, since()),
+    ).resolves.toBe('restored');
+    expect(await minutes.findById(chapterId, meetingId)).toEqual(before);
+    expect(await recordingOf(meetingId)).not.toBeNull();
+
+    await minutes.delete(chapterId, meetingId, secretaryId);
+    const { data } = await supabase
+      .from('deleted_minutes')
+      .select('deleted_at')
+      .eq('meeting_id', meetingId)
+      .single();
+    await expect(
+      minutes.settleDeletedBefore(data!.deleted_at),
+    ).resolves.toContainEqual({ chapter_id: chapterId, meeting_id: meetingId });
+    expect(await recordings.pathsStillNamed([path])).toEqual([]);
+    await expect(
+      minutes.restoreDeleted(chapterId, meetingId, secretaryId, since()),
+    ).resolves.toBe('gone');
+    await minutes.dropDeleted(chapterId, meetingId);
   });
 });

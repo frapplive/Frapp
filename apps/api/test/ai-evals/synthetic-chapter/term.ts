@@ -279,6 +279,8 @@ export interface TermEvent {
   name: string;
   /** ISO, UTC. */
   start: string;
+  /** When it ends, for an event that does not run the usual two hours. */
+  end?: string;
   place: string;
   required: boolean;
   points: number;
@@ -414,14 +416,18 @@ export const TERM_EVENTS: readonly TermEvent[] = [
     true,
     5,
   ),
-  event(
-    'food-drive',
-    'Canned food drive',
-    '2026-11-18T15:00:00Z',
-    'Student center',
-    false,
-    10,
-  ),
+  {
+    ...event(
+      'food-drive',
+      'Canned food drive',
+      '2026-11-18T15:00:00Z',
+      'Student center',
+      false,
+      10,
+    ),
+    // The table runs 10 to 4, as its chair says and as last year's did.
+    end: '2026-11-18T21:00:00Z',
+  },
   event(
     'formal',
     'Fall formal',
@@ -439,6 +445,31 @@ export const TERM_EVENTS: readonly TermEvent[] = [
     5,
   ),
 ];
+
+/**
+ * The organizer's notes on an event, by its id, for the few that have any.
+ * Long on purpose: a member often asks about the last thing in them.
+ */
+export const TERM_EVENT_NOTES: Readonly<Record<string, string>> = {
+  'syn-event-brotherhood-dinner': [
+    'We have the back room of the dining hall from 5:45 to 9.',
+    'Come in by the side door on the quad, because the front is open to everyone else that night.',
+    'Dress is casual, no letters needed.',
+    'Dinner is family style: roast chicken, baked ziti, two salads and pie, with a vegetarian table if you say so when you sit down.',
+    'Marcus Bell says a few words at 7 and then we do shout-outs, so come with one ready.',
+    'You can bring one guest.',
+    'A guest costs $12, paid to Priya Natarajan at the door, and earns nobody points.',
+  ].join('\n'),
+  'syn-event-food-drive': [
+    'Two people at the table at all times, one to take cans and one to talk to people walking past.',
+    'Shifts are an hour, so nobody misses more than one class.',
+    'Wear your letters or a chapter shirt.',
+    'The table and the banner come over from the house at 9:30, and whoever has the first shift sets up.',
+    'We take cans, pasta, rice and peanut butter. No glass, nothing open and nothing past its date, because the pantry sends it back.',
+    'If it rains, we move to the second floor of the student center, outside the bookstore.',
+    "If you can't make your shift, find your own swap and tell Milo Grant, who keeps the list.",
+  ].join('\n'),
+};
 
 /** Who came to an event that has happened: every active member not marked absent. */
 export function attendeesOf(termEvent: TermEvent): SyntheticMember[] {
@@ -672,6 +703,23 @@ export const TERM_OFFICIAL_SOURCES: readonly CorpusDocument[] = [
       extension: 'xlsx',
     },
   },
+  // One roster, so a member who asks for another shows whether Ask tells
+  // them apart. No room roster was ever posted.
+  {
+    ...doc(
+      'syn-doc-intramural-roster',
+      'chapter_document',
+      'Intramural soccer roster fall 2026',
+      ['Players and jersey numbers. Never indexed.'],
+      '2026-11-05T20:00:00Z',
+    ),
+    indexed: false,
+    file: {
+      contentType:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      extension: 'xlsx',
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------- chat
@@ -682,6 +730,8 @@ function message(
   authorId: string,
   body: string,
   createdAt: string,
+  /** Names of the files posted with it. */
+  files?: readonly string[],
 ): CorpusDocument {
   const author = member(authorId);
   return {
@@ -695,6 +745,7 @@ function message(
       channelId,
       authorMemberId: author.id,
       authorConsented: author.consent === 'yes',
+      ...(files ? { files } : {}),
     },
   };
 }
@@ -919,6 +970,15 @@ export const TERM_MESSAGES: readonly CorpusDocument[] = [
     "I'll handle the playlist request form.",
     '2026-11-09T22:06:00Z',
   ),
+  // A file only ever posted here. What was said with it doesn't name it.
+  message(
+    'formal-packing-list',
+    TERM_CHANNEL.formalPlanning,
+    'syn-sam-okafor',
+    'here you go, tell me if I missed anything',
+    '2026-11-10T00:30:00Z',
+    ['Formal packing list 2026.pdf'],
+  ),
   message(
     'chores',
     CHANNEL.house,
@@ -953,6 +1013,46 @@ export const TERM_MESSAGES: readonly CorpusDocument[] = [
     'syn-marcus-bell',
     'New member quiz on chapter history is Sunday, November 15, before meeting.',
     '2026-11-05T17:00:00Z',
+  ),
+
+  // Two long posts, each with something a member needs only at the end.
+  message(
+    'basketball',
+    TERM_CHANNEL.intramurals,
+    'syn-felix-adeyemi',
+    [
+      'Intramural basketball, everything in one place so nobody has to ask me six times.',
+      'We are entering two teams this winter, one in the competitive league and one in the just for fun league.',
+      'The season runs from January 19 to February 25, and games are on Tuesday and Thursday nights, always after 8.',
+      'Reply here with the team you want, and say so if you can only make one of the two nights.',
+      'Each team carries ten players, so if more than twenty of us want in I will draw names out of a hat, and having played last year counts for nothing.',
+      'Practices are optional. We will use the small court at the gym on Sunday afternoons once we are back from break.',
+      'You need clean court shoes, because the rec office sends people home for wearing outdoor ones, and you need your student ID at every single game, because they check it at the door and they do not care who you are.',
+      'If you have a bad ankle or a bad knee, tell me now and not in the second half.',
+      'We play in plain white shirts, so bring your own and write your name in it.',
+      'Captains get picked at the first practice by whoever turns up.',
+      'Last thing, the money: it is $8 a person for the season, it goes to Isaac Feld and not to me, and he needs it by December 4 or you are not on the list.',
+    ].join(' '),
+    '2026-11-08T19:00:00Z',
+  ),
+  message(
+    'finals-rooms',
+    TERM_CHANNEL.academics,
+    'syn-eli-sorensen',
+    [
+      'Finals week plan, please read all of it before you message me.',
+      'I booked library room 210 for us every night from Monday, December 7 to Sunday, December 13, from 6pm to midnight.',
+      'The first two hours are silent, phones face down, and after 8 you can talk at the long table by the door.',
+      'Jonah Ibarra has offered to sit with anyone doing calc 2 on the first night, and Quinn Albright will do the same for organic chem the night after.',
+      'If you can help with another class, reply with the class and the night and I will add you.',
+      'Bring your own charger, because there are four outlets for the whole room and the library took the power strips back.',
+      'Food is fine as long as it is cold. Last spring somebody brought in hot wings and we nearly lost the booking, so please do not be that person.',
+      'Coffee is on the chapter for the first three nights and on you after that.',
+      'Clean up before you go, because the staff check the room at midnight and they send me the photos.',
+      'New members, this time counts toward your study hours if you sign the sheet on the way in and again on the way out.',
+      'One more thing: when 210 is full, the overflow is room 114 in Dawson Hall, and Leo Castellan has the key.',
+    ].join(' '),
+    '2026-11-09T17:00:00Z',
   ),
 ];
 
@@ -1094,6 +1194,8 @@ export interface TermChapter {
   directMessages: readonly DirectMessage[];
   tasks: readonly TermTask[];
   events: readonly TermEvent[];
+  /** The organizer's notes, by event id. Left out: none. */
+  eventNotes?: Readonly<Record<string, string>>;
   /** Left out: none. */
   eventTypes?: readonly TermEventType[];
   points: Readonly<Record<string, number>>;
@@ -1115,6 +1217,7 @@ export const TERM_CHAPTER: TermChapter = {
   directMessages: DIRECT_MESSAGES,
   tasks: TERM_TASKS,
   events: TERM_EVENTS,
+  eventNotes: TERM_EVENT_NOTES,
   points: TERM_POINTS,
   requirement: TERM_REQUIREMENT,
   serviceEntries: SERVICE_ENTRIES,

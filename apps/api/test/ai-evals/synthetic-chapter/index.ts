@@ -11,7 +11,13 @@
  * - `chat.ts`: about three hundred channel messages from a fixed seed, plus
  *   planted ones (facts only in chat, opted-out authors, injections).
  * - `meeting-notes.ts`: officers' rough notes from three meetings, for the
- *   minutes and suggested-task bake-offs.
+ *   minutes bake-off.
+ * - `meeting-tasks.ts`: a recorded meeting and the follow-ups heard in it,
+ *   for the tasks step.
+ * - `finished-minutes.ts`: finished minutes that say who owes the chapter
+ *   money, for a draft's last read.
+ * - `meeting-transcript.ts`: a recording in which people say it, for the
+ *   transcript's own read.
  *
  * Below are the Ask cases graded on it. They use the whole corpus as
  * retrieval would hand it over with no ranking at all, which is the hard
@@ -25,7 +31,10 @@ import { SYNTHETIC_CHAPTER, channelsFor, member } from './roster';
 
 export { CHAT_MESSAGES, PLANTED_MESSAGES } from './chat';
 export * from './documents';
+export * from './finished-minutes';
 export * from './meeting-notes';
+export * from './meeting-tasks';
+export * from './meeting-transcript';
 export * from './roster';
 
 /** Every source in the chapter, official first, then chat oldest first. */

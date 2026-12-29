@@ -162,6 +162,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 #### Click to content
 - Every move between screens is timed until its content shows (Paul, 2026-12-10). A new screen uses the shared skeleton while it loads, because that is how the timer knows the content hasn't arrived.
+- A file read straight from storage counts as one of the move's reads, because the stall alarm could otherwise not tell a slow download from a stuck screen.
 - What a swipe back brings is timed from its arrival, because the screen follows the finger and nobody is waiting. The move says `move.swiped`.
 - CI counts a move's requests, not its time, because a runner's timing says nothing about a member's phone.
 - A chat or a thread opened from a notification is timed from the tap until the conversation has gone to its message (`ui.notification_open`), with how it ended: shown, unreachable, or left first.
@@ -208,6 +209,17 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 ## AI question events
 - An AI event never carries a question, an answer, a source's name, or a tool's arguments or result. This holds for every new one.
+
+## Connected AI app events
+
+Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None carries a question, an answer or a tool's arguments. `client` is `claude`, `chatgpt`, or `unknown` for an app Frapp doesn't connect. Which connection asked is in the API's log line, beside the member and the chapter, because a property holds only values from a fixed list.
+
+| Event                    | Recorded when                                                                                                                                   | Properties                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `ai-app-connect-opened`  | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                                       | `client`, `status`                   |
+| `ai-app-connected`       | A member connects an app to a chapter                                                                                                           | `client`                             |
+| `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                            | `client`                             |
+| `ai-app-tool-called`     | A connected app asks something. `ok` is false when it got no answer, whichever side was wrong                                                                   | `client`, `tool`, `ok`, `latency_ms` |
 
 ## Away summary telemetry
 
@@ -288,6 +300,8 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `meeting-started`               | An officer starts minutes ([`meetings.md`](meetings.md#writing-minutes-by-hand)). `meeting_type` is the type picked; `from_new_event` is `true` when the meeting wasn't on the calendar and got its event then                             | `meeting_type`, `from_new_event`                    |
 | `meeting-posted`                | An officer posts minutes. Posting minutes that are already posted changes nothing, and still counts the request                                                                                                                            | `meeting_type`, `has_decisions`, `has_action_items` |
 | `minutes-sent-to-channel`       | A member sends posted minutes to a channel or DM as a card ([meetings § Sending minutes to a channel](meetings.md#sending-minutes-to-a-channel)). A retry on the same `client_message_id` answers `deduplicated: true` and records nothing | `has_note`                                          |
+| `meeting-deleted`               | Someone deletes minutes ([`meetings.md`](meetings.md#deleting-minutes))                                                                                                                                                                    | —                                                   |
+| `meeting-restored`              | They bring them back with Undo                                                                                                                                                                                                             | —                                                   |
 | `meeting-draft-requested`       | An officer asks for minutes drafted from their notes ([`meetings.md`](meetings.md#drafting-from-notes)). The model call itself is the gateway's `ai-call-finished`                                                                         | —                                                   |
 | `meeting-recording-uploaded`    | An officer's recording finished uploading and its transcription was queued ([`meetings.md`](meetings.md#uploading-a-recording)). Nothing about the file is sent; the transcription itself is the gateway's `ai-call-finished`              | —                                                   |
 | `meeting-minutes-file-uploaded` | An officer uploaded the chapter's own minutes file beside Frapp's minutes ([`meetings.md`](meetings.md#uploaded-minutes)). Nothing about the file is sent                                                                                  | —                                                   |

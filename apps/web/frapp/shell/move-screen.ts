@@ -22,6 +22,7 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   "chat",
   "check-in",
   "confirm",
+  "connect",
   "council-events",
   "council-review",
   "desktop-sign-in",
@@ -84,9 +85,13 @@ export function moveScreenFor(
   const params = new URLSearchParams(search);
   const row = webAddressRow(pathname);
   const path = row ? row.path : templateOf(pathname);
-  // A jump to a message, and the one-shot handshakes, move nothing.
+  // A jump to a message, who asked to join, and the one-shot handshakes, move
+  // nothing.
   const opens = (row?.params ?? []).filter(
-    (key) => key !== ONE_SHOT_ADDRESS_PARAMS.message && params.has(key),
+    (key) =>
+      key !== ONE_SHOT_ADDRESS_PARAMS.message &&
+      key !== ONE_SHOT_ADDRESS_PARAMS.asks &&
+      params.has(key),
   );
   const parts = [...segmentsOf(path), ...opens].filter(Boolean);
   const unmarked = new URLSearchParams(params);

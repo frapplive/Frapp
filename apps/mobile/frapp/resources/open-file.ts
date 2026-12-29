@@ -15,7 +15,7 @@ export type FileOpening = "minutes" | "viewer" | "share";
 /**
  * Whether the viewer draws this file: a photo always, a PDF when this build
  * can and its recorded size isn't past the cap. A PDF with no recorded size
- * is drawn, and `readPdfBase64` checks the downloaded size before reading.
+ * is drawn, and `pdfPieces` checks the size its first piece gives.
  */
 export function viewerDraws(
   doc: {

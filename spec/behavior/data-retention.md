@@ -34,6 +34,7 @@ A line marked *(untested)* is built but no test pins it.
 - Their asks to join a council are deleted.
 - These are deleted and no test would notice if they stopped being *(untested)*:
   - notifications and both notification-preference tables, read cursors, message bookmarks and message reminders
+  - the AI apps they connected ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)), which go with the `members` row
   - their own study timer sessions, and the study hours they were set to owe
   - current company and major on the user's row
   - nudge cards and the nudge switch, and the Activity card arrangement
@@ -63,7 +64,7 @@ A line marked *(untested)* is built but no test pins it.
 - Chat attachments are not deleted *(untested)*.
 - Service-hour proof files are not deleted, though one can show a face or a name *(untested)*. Whether they should be is open in #3425.
 - The meeting's once-a-day limit on asking for minutes outlives the asker's row, so deleting an account can't be used to send another reminder.
-- Two short-lived rows are left to run out. Where an officer's phone was while it showed a check-in code goes within 10 minutes of that check-in closing. The row saying who is recording a meeting holds an id and times, and goes when the recording stops or the meeting is recorded again.
+- Three short-lived rows are left to run out. Where an officer's phone was while it showed a check-in code goes within 10 minutes of that check-in closing. The row saying who is recording a meeting holds an id and times, and goes when the recording stops or the meeting is recorded again. Minutes just deleted are held for Undo for two minutes, and the next sweep empties them; deleting the account of anyone they name empties them at once.
 
 ### Removing a member
 
@@ -79,9 +80,9 @@ A line marked *(untested)* is built but no test pins it.
 
 ### Why it cannot be implemented as written
 
-- `chapters` has no record of when it was canceled (#1559). When one is added, it has to follow the `last_stripe_webhook_at` ordering and be filled in for old rows with the date it ships, so no chapter is eligible at once.
+- `chapters.subscription_ends_at` says when a canceled plan ended, but only for one canceled since the column was added (2026-12-23). A rule that reads it has to fill in the older rows with the date the rule ships, so no chapter is eligible at once (#1559).
 - Don't use lack of activity as the sign-in test. A canceled chapter can change nothing outside chat, so its members may leave almost no writes even when they read it every week.
-- An abandoned checkout and a former paying chapter are both stored as `canceled`, so status alone can't tell them apart.
+- A chapter that canceled in its free days and a former paying chapter are both stored as `canceled`, so status alone can't tell them apart.
 
 ### What deletion would have to reach
 

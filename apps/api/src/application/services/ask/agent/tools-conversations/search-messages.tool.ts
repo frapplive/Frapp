@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { isModuleEnabled } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { CatchUpMessageRow } from '#domain/repositories/chat-catch-up.repository.interface';
 import {
   WRITTEN_MESSAGE_KINDS,
-  unlinkedCount,
   type CatchUpMessage,
   type WithheldMessage,
 } from '#domain/utils/chat-catch-up';
@@ -25,14 +25,18 @@ import {
   ConversationScope,
   NO_SUCH_CHANNEL_NOTE,
   memberNote,
+  takenForNote,
   type OpenChannel,
 } from './conversation-scope';
 import {
   BAD_DATES_NOTE,
   CHAT_OFF_NOTE,
+  LITTLE_FOUND,
   MESSAGES_PER_RESULT,
+  cutMessagesNote,
   distinctEntities,
   fitSources,
+  leftOutOf,
   messageSource,
   nothing,
   readDateRange,
@@ -49,6 +53,24 @@ const MEANING_PASSAGES = 4;
 /** Messages kept from each conversation, counted after consent and blocks. */
 const MESSAGES_PER_PASSAGE = MESSAGES_PER_RESULT / MEANING_PASSAGES;
 const WRITTEN_KINDS: readonly string[] = WRITTEN_MESSAGE_KINDS;
+/**
+ * The half that finds a message worded another way did not run. Never read
+ * as "nothing matched".
+ */
+const WORDS_ONLY_NOTE =
+  'Searching by meaning could not run, so only exact words were searched: a message that puts it another way may still be there.';
+
+/** What a search of messages does not cover, said when it found little. */
+const IN_RECORDS_NOTE =
+  'This searched channel messages only. What a meeting decided or a document says is in search_records.';
+
+/** Whether the chapter keeps documents or minutes for that note to name. */
+function recordsOn(context: AgentToolContext): boolean {
+  return ['documents', 'meetings'].some((module) =>
+    isModuleEnabled(context.enabledModules, module),
+  );
+}
+
 /** `SearchService` answers nothing for less (`spec/behavior/search.md`). */
 const MIN_QUERY = 3;
 
@@ -72,7 +94,7 @@ const input = z.object({
     .max(120)
     .default('')
     .describe(
-      'Only messages this member wrote, by their name as the roster writes it, or "me" for the member who is asking.',
+      'Only messages this member wrote, by their name as the roster writes it or the nickname the chapter shows, or "me" for the member who is asking.',
     ),
   since: z
     .string()
@@ -120,7 +142,7 @@ type Args = z.infer<typeof input>;
 export class SearchMessagesTool implements AgentReadTool<Args> {
   readonly name = 'search_messages';
   readonly description =
-    'Searches messages in the chapter channels the member can open, by words and by meaning. Can be narrowed to one channel, to what one member wrote ("me" for the asker), and to a stretch of days. Returns single messages: words are matched on the channels\' timelines, and the search by meaning also finds thread replies, each naming the message whose thread it is in. read_channel shows the conversation or the thread around one.';
+    'Searches messages in the chapter channels the member can open, by words and by meaning. Can be narrowed to one channel, to what one member wrote ("me" for the asker), and to a stretch of days. Returns single messages: words are matched on the channels\' timelines, and the search by meaning also finds thread replies, each naming the message whose thread it is in. read_channel shows one in full with the conversation or the thread around it.';
   readonly reading = 'Searching messages';
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = null;
@@ -160,12 +182,14 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
       channels = [channel];
     }
     let fromUserId: string | undefined;
+    let takenFor: string | null = null;
     if (args.from.trim()) {
       const member = await this.scope.findMember(context, args.from);
       if (member.status !== 'found') {
         return nothing(chapterId, memberNote(member));
       }
       fromUserId = member.userId;
+      takenFor = takenForNote(member);
     }
     const since = range.from?.toISOString();
     const until = range.before?.toISOString();
@@ -187,6 +211,7 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
             passages: [],
             withheld: [],
             chatOff: false,
+            ran: true,
           }),
     ]);
     if (byWords.chatOff || byMeaning.chatOff) {
@@ -196,28 +221,36 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
     // Exact matches first, newest first; then the conversations the meaning
     // search opened, sharing the room left after word hits so every passage
     // appears, with each passage's kept messages in conversation order.
-    const allFound = [...byWords.found, ...byMeaning.passages.flat()];
-    const roles = await this.scope.authorRoles(
-      context,
-      allFound.map(({ message }) => message.senderId),
+    const allFound = [...byWords.found, ...byMeaning.passages.flat()].map(
+      ({ message }) => message,
     );
+    const [roles, withFiles] = await Promise.all([
+      this.scope.authorRoles(
+        context,
+        allFound.map((message) => message.senderId),
+      ),
+      this.catchUp.withFiles(reader, allFound),
+    ]);
+    const filed = new Map(withFiles.map((message) => [message.id, message]));
+    const sourceOf = ({ message, channel }: FoundEntry) =>
+      messageSource(filed.get(message.id) ?? message, channel, timeZone, roles);
     const seen = new Set<string>();
     const wordSources: AgentSource[] = [];
     const entities: AgentEntity[] = [];
-    for (const { message, channel } of byWords.found) {
-      if (seen.has(message.id)) continue;
-      seen.add(message.id);
-      const built = messageSource(message, channel, timeZone, roles);
+    for (const entry of byWords.found) {
+      if (seen.has(entry.message.id)) continue;
+      seen.add(entry.message.id);
+      const built = sourceOf(entry);
       wordSources.push(built.source);
       entities.push(...built.entities);
     }
     const passageSources: AgentSource[][] = [];
     for (const passage of byMeaning.passages) {
       const builtPassage: AgentSource[] = [];
-      for (const { message, channel } of passage) {
-        if (seen.has(message.id)) continue;
-        seen.add(message.id);
-        const built = messageSource(message, channel, timeZone, roles);
+      for (const entry of passage) {
+        if (seen.has(entry.message.id)) continue;
+        seen.add(entry.message.id);
+        const built = sourceOf(entry);
         builtPassage.push(built.source);
         entities.push(...built.entities);
       }
@@ -245,12 +278,23 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
           .map((message) => [message.id, message] as const),
       ).values(),
     ];
+    const wordsOnly = !byMeaning.ran;
     const notes = [
+      takenFor,
       fitted.sources.length === 0
-        ? 'No messages matched.'
+        ? wordsOnly
+          ? 'No message you can read has those exact words.'
+          : 'No message you can read matched.'
         : fitted.cut
           ? `${fitted.dropped} more matching messages are not shown. Narrow the search to see them.`
           : null,
+      wordsOnly ? WORDS_ONLY_NOTE : null,
+      cutMessagesNote(fitted.sources),
+      query.length >= MIN_QUERY &&
+      fitted.sources.length < LITTLE_FOUND &&
+      recordsOn(context)
+        ? IN_RECORDS_NOTE
+        : null,
       // Under `from` every withheld message is that one member's, so a
       // reason or a day would tell the model their own consent choice: the
       // count reaches the member's note as before, and the model is told
@@ -268,8 +312,7 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
         ),
       ),
       note: notes.length > 0 ? notes.join(' ') : null,
-      leftOutMessages: withheld.length,
-      unlinkedMessages: unlinkedCount(withheld),
+      leftOut: leftOutOf(withheld),
     };
   }
 
@@ -365,7 +408,7 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
     // provider failure, when the index could only match words: this tool's
     // other half already searched by words, in the channels themselves.
     if (retrieved.status !== 'ok' || retrieved.wordsOnly) {
-      return { passages: [], withheld: [], chatOff: false };
+      return { passages: [], withheld: [], chatOff: false, ran: false };
     }
 
     const stretches = await Promise.all(
@@ -408,7 +451,7 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
         passages.push(entries);
       }
     }
-    return { passages, withheld, chatOff };
+    return { passages, withheld, chatOff, ran: true };
   }
 }
 
@@ -426,6 +469,8 @@ interface Found {
 }
 
 interface MeaningFound {
+  /** False when the search by meaning was wanted and could not run. */
+  ran: boolean;
   passages: FoundEntry[][];
   /** Left out for consent. Counted once each, never shown. */
   withheld: WithheldMessage[];

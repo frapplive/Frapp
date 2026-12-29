@@ -1366,9 +1366,10 @@ export class BillingService {
   }
 
   /**
-   * Member dues payment confirmed (FRA-15). The PaymentIntent's metadata is
-   * written only by our pay endpoint and arrives inside a signature-verified
-   * event, so it is the authoritative invoice reference. Idempotency lives in
+   * Member dues payment confirmed (FRA-15), for a payment begun before dues
+   * was taken out (#8258). The PaymentIntent's metadata was written only by our
+   * pay endpoint and arrives inside a signature-verified event, so it is the
+   * authoritative invoice reference. Idempotency lives in
    * the apply_invoice_payment CAS, not the chapter-level staleness mark —
    * that mark orders *subscription* state and would misorder unrelated
    * member payments.
@@ -1389,11 +1390,9 @@ export class BillingService {
   }
 
   /**
-   * Member dues payment declined (#717). Invoice status stays OPEN — the pay
-   * endpoint reuses a `requires_payment_method` intent, so the member can retry.
-   * The failure is recorded on the invoice (#3460) so a dues screen's pending
-   * hold can end. Officers are not notified: a card decline is the payer's
-   * business.
+   * Member dues payment declined (#717), for a payment begun before dues was
+   * taken out (#8258). Invoice status stays OPEN. Officers are not notified: a
+   * card decline is the payer's business.
    */
   private async handlePaymentIntentFailed(event: WebhookEvent): Promise<void> {
     const intent = event.data.object as PaymentIntentWebhookObject;

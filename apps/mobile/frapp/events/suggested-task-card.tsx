@@ -85,7 +85,7 @@ function say(
  * on Event for a line the minutes wrote as an event.
  *
  * - **Task:** who and when, Create task, and ⋯ with Change before creating,
- *   Add to next meeting's agenda and Dismiss. Who and when are
+ *   Add to next meeting's agenda, Already done and Dismiss. Who and when are
  *   `useSuggestedTaskCard`'s (`@repo/hooks/suggested-task-card`): several
  *   members by name, "Everyone invited", and Frapp's guess dashed only where
  *   the minutes named nobody. Each pill opens its own picker under itself
@@ -396,7 +396,7 @@ function Match({
 
 /**
  * ⋯: Change before creating (Task side only), Add to next meeting's agenda,
- * Dismiss, Report this.
+ * Already done, Dismiss, Report this.
  */
 function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
   const permissions = useMyPermissions().data?.permissions;
@@ -413,6 +413,7 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
                 {
                   label: AI_SUGGESTION_COPY.change,
                   icon: "edit" as const,
+                  disabled: card.busy,
                   onSelect: onChange,
                 },
               ]
@@ -422,6 +423,7 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
                 {
                   label: AI_SUGGESTION_COPY.toAgenda,
                   icon: "addToAgenda" as const,
+                  disabled: card.busy,
                   onSelect: () =>
                     void card.toAgenda().then((outcome) => {
                       if (!outcome.ok) {
@@ -445,8 +447,15 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
             : []),
           "separator" as const,
           {
+            label: AI_SUGGESTION_COPY.alreadyDone,
+            icon: "done",
+            disabled: card.busy,
+            onSelect: () => void card.alreadyDone().then((o) => say(o)),
+          },
+          {
             label: AI_SUGGESTION_COPY.dismiss,
             icon: "close",
+            disabled: card.busy,
             onSelect: () => void card.dismiss().then((o) => say(o)),
           },
           ...(mayReport

@@ -139,6 +139,9 @@
 //   Naming the web's microphone, used only when an officer records a meeting
 //   (2026-12-23, #8011), was ruled non-material by the owner on his decision
 //   card ("Add it, nobody accepts again").
+//   Naming the files posted in chat among what Frapp Intelligence is sent
+//   (2026-12-28, #9330), was ruled non-material by the owner on his decision
+//   card ("Add the words, ask nobody again").
 //   Saying what other chapters at a school see of someone, and that reports
 //   from a conversation with another chapter come to Frapp (2026-12-29, #3740)
 //   is the owner's material change to both pages, picked on his decision card
@@ -195,7 +198,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "f4d8a70f570cba2d",
+    fingerprint: "8b9f454ae9466833",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

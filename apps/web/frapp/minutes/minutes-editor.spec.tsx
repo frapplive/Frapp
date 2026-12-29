@@ -39,6 +39,7 @@ const state = vi.hoisted(() => ({
   update: vi.fn(),
   post: vi.fn(),
   remove: vi.fn(),
+  restore: vi.fn(),
   closeTo: vi.fn(),
   routerPush: vi.fn(),
   goBack: vi.fn(),
@@ -110,7 +111,8 @@ vi.mock("@repo/hooks/use-meetings", () => ({
   }),
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
   usePostMeeting: () => ({ mutateAsync: state.post }),
-  useDeleteMeeting: () => ({ mutate: state.remove, isPending: false }),
+  useDeleteMeeting: () => ({ mutateAsync: state.remove, isPending: false }),
+  useRestoreMeeting: () => ({ mutateAsync: state.restore }),
   useLinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
   useUnlinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
 }));
@@ -327,9 +329,7 @@ beforeEach(() => {
     minutes({ status: "posted", updated_at: "2026-11-29T22:06:00.000Z" }),
   );
   state.closeTo.mockReset();
-  state.remove = vi.fn((_id: string, handlers: { onSuccess: () => void }) =>
-    handlers.onSuccess(),
-  );
+  state.remove = vi.fn(async () => {});
   state.routerPush.mockReset();
   state.goBack.mockReset();
   state.from = null;
@@ -356,10 +356,34 @@ describe("writing minutes by hand", () => {
       "Delete minutes",
     ]);
     await user.click(screen.getByRole("menuitem", { name: /Delete minutes/ }));
+    // Pressed on the way past, Delete does nothing: its box comes first.
+    const commit = screen.getByRole("button", { name: /^Delete minutes/ });
+    await user.click(commit);
     expect(state.remove).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Delete minutes" }));
-    expect(state.remove).toHaveBeenCalledWith("m1", expect.anything());
-    expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");
+    await user.click(
+      screen.getByRole("checkbox", { name: "Delete them for everyone" }),
+    );
+    await user.click(commit);
+    expect(state.remove).toHaveBeenCalledWith("m1");
+    await waitFor(() =>
+      expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1"),
+    );
+  });
+
+  it("asks for the box again each time Delete minutes is asked", async () => {
+    state.meeting = minutes({ can_delete: true });
+    const user = userEvent.setup();
+    render(<EventsPlace />);
+    const ask = async () => {
+      await user.click(screen.getByRole("button", { name: /^More for/ }));
+      await user.click(
+        screen.getByRole("menuitem", { name: /Delete minutes/ }),
+      );
+      return screen.getByRole("checkbox", { name: "Delete them for everyone" });
+    };
+    await user.click(await ask());
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await ask()).not.toBeChecked();
   });
 
   it("offers no Delete minutes to a writer the API wouldn't let delete them", async () => {

@@ -11,16 +11,17 @@ import { minutesTitle } from '../../../corpus/meeting-minutes-corpus-source';
 import { MeetingService, type MeetingView } from '../../../meeting.service';
 import { MemberService } from '../../../member.service';
 import { recordFactsLine } from '../../ask-lines';
-import type {
-  AgentEntity,
-  AgentReadTool,
-  AgentSource,
-  AgentToolContext,
-  AgentToolResult,
+import {
+  AGENT_RESULT_MAX_CHARS,
+  type AgentEntity,
+  type AgentReadTool,
+  type AgentSource,
+  type AgentToolContext,
+  type AgentToolResult,
 } from '../agent-tool';
+import { cutPoint, partArg } from '../long-text';
 import {
   distinctEntities,
-  fitSources,
   flat,
   label,
   longDay,
@@ -46,14 +47,55 @@ const input = z.object({
     .describe(
       'The id of a minutes source from an earlier result ("meeting:..."), from list_meetings or search_records.',
     ),
+  part: partArg('long minutes'),
 });
 type Args = z.infer<typeof input>;
+
+/** Room left at the end of a part worth starting the next section in. */
+const SECTION_START_MIN = 400;
+
+/**
+ * Minutes as parts that each fit one result, in order. A section that
+ * crosses into the next part is cut between lines, or between words, and
+ * every piece after the first has an id of its own: a turn keeps one text
+ * per id.
+ */
+export function minutesParts(sources: readonly AgentSource[]): AgentSource[][] {
+  const parts: AgentSource[][] = [[]];
+  let room = AGENT_RESULT_MAX_CHARS;
+  const nextPart = () => {
+    parts.push([]);
+    room = AGENT_RESULT_MAX_CHARS;
+  };
+  for (const source of sources) {
+    let text = source.text;
+    for (let piece = 1; text; piece += 1) {
+      if (text.length > room && room < SECTION_START_MIN) nextPart();
+      const at = text.length <= room ? text.length : cutPoint(text, room);
+      const shown = text.slice(0, at);
+      parts[parts.length - 1].push(
+        piece === 1
+          ? { ...source, text: shown }
+          : {
+              ...source,
+              id: `${source.id}:${piece}`,
+              detail: `${source.detail}, continued`,
+              text: shown,
+            },
+      );
+      room -= shown.length;
+      text = text.slice(at).trimStart();
+      if (text) nextPart();
+    }
+  }
+  return parts;
+}
 
 const NOT_READABLE_NOTE =
   'Those minutes cannot be read: they are not there, or are not ones you can open.';
 
 /**
- * One meeting's posted minutes in full, a source per section:
+ * One meeting's posted minutes in full, a part at a time, a source per section:
  * `GET /v1/meetings/:id`, through `MeetingService.get`, which is where who
  * may read minutes is decided (an Exec meeting's by who its event invites).
  * A meeting the asker cannot read, one in another chapter and one that is
@@ -76,7 +118,7 @@ const NOT_READABLE_NOTE =
 export class ReadMinutesTool implements AgentReadTool<Args> {
   readonly name = 'read_minutes';
   readonly description =
-    "Reads one meeting's posted minutes in full: the summary, decisions with their votes, action items with who owns each and when it is due, the notes topic by topic, and the transcript of its recording when it has one. Takes the id of a minutes source from list_meetings or search_records.";
+    "Reads one meeting's posted minutes in full, a part at a time when they are long: the summary, decisions with their votes, action items with who owns each and when it is due, the notes topic by topic, and the transcript of its recording when it has one. Takes the id of a minutes source from list_meetings or search_records.";
   readonly reading = 'Reading the minutes';
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = 'meetings';
@@ -155,8 +197,9 @@ export class ReadMinutesTool implements AgentReadTool<Args> {
         audience: { type: 'meeting', id: meeting.id },
       });
     }
-    // The transcript goes last: it is the longest, so a cut takes it first,
-    // and search_records still finds passages from it (#5410).
+    // The transcript goes last: it is the longest, so the first part is what
+    // an officer wrote, and search_records finds passages from it (#5410). As
+    // readers see it, whoever asks (#9375).
     if (meeting.transcript?.trim()) {
       sources.push({
         id: `meeting:${meeting.id}:transcript`,
@@ -175,14 +218,18 @@ export class ReadMinutesTool implements AgentReadTool<Args> {
     if (sources.length === 0) {
       return nothing(chapterId, 'Those minutes have nothing written in them.');
     }
-    const fitted = fitSources(sources);
+    const parts = minutesParts(sources);
+    const part = parts[args.part - 1];
+    if (!part) return nothing(chapterId, 'Those minutes have no such part.');
     // An owner is an entity when their action item is among what is shown,
     // and only when no other owner here goes by the same name: an answer
     // links a member by name, and one name must open one member.
-    const items =
-      fitted.sources.find(
-        (source) => source.id === `meeting:${meeting.id}:action_items`,
-      )?.text ?? '';
+    const items = part
+      .filter((source) =>
+        source.id.startsWith(`meeting:${meeting.id}:action_items`),
+      )
+      .map((source) => source.text)
+      .join('\n');
     const named = [...nameOf.values()];
     for (const [id, name] of nameOf) {
       const alone = named.filter((other) => other === name).length === 1;
@@ -192,12 +239,17 @@ export class ReadMinutesTool implements AgentReadTool<Args> {
     }
     return {
       chapterId,
-      sources: fitted.sources,
+      sources: part,
       entities: distinctEntities(entities),
-      note: fitted.cut
-        ? 'These minutes are longer than one result holds, so the end is cut. search_records finds passages past the cut.'
-        : null,
-      leftOutMessages: 0,
+      note:
+        parts.length > 1
+          ? `Part ${args.part} of ${parts.length}.${
+              args.part < parts.length
+                ? ` Pass part ${args.part + 1} for what follows, or find a passage in them with search_records.`
+                : ''
+            }`
+          : null,
+      leftOut: [],
     };
   }
 

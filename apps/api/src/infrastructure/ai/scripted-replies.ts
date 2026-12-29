@@ -9,6 +9,8 @@ import { scriptedTaskExtensionReason } from './scripted-task-extension-reason';
 import {
   scriptedMinutesDraft,
   scriptedMinutesNotes,
+  scriptedMinutesPrivate,
+  scriptedMinutesTasks,
 } from './scripted-minutes-draft';
 
 /**
@@ -33,5 +35,8 @@ export const SCRIPTED_REPLIES: ScriptedReplies = {
   'chat.hint': scriptedChatHint,
   'minutes.draft': scriptedMinutesDraft,
   'minutes.notes': scriptedMinutesNotes,
+  'minutes.private': scriptedMinutesPrivate,
+  'minutes.tasks': scriptedMinutesTasks,
   'tasks.extension-reason': scriptedTaskExtensionReason,
+  'transcript.private': scriptedMinutesPrivate,
 };

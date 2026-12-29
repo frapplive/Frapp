@@ -77,6 +77,7 @@ describe("apple-app-site-association (#4002)", () => {
     "/auth/callback?code=abc&next=%2Fchat",
     "/desktop-sign-in",
     "/found",
+    "/connect?authorization_id=a",
     "/backwork",
     "/meetings/m1/notes",
     "/joined",

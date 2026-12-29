@@ -7,6 +7,7 @@ import {
 import { sharedReadKeys } from '../shared-read-keys';
 import type { FrappSupabaseClient } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { runWithSharedReads } from '../request-reads';
 import {
   CHAPTER_A,
   CHAPTER_B,
@@ -258,6 +259,34 @@ describe('SupabaseChatChannelRepository — tenant scope', () => {
     );
 
     expect(foreign).toBeNull();
+  });
+
+  describe('findById in a scope that has read the chapter list', () => {
+    const channelReads = () =>
+      harness.ops.filter((op) => op.table === 'chat_channels').length;
+
+    it('answers from the list, with no second read', async () => {
+      await runWithSharedReads(async () => {
+        await repo.findByChapter(CHAPTER_A);
+        await expect(repo.findById(CHANNEL_A, CHAPTER_A)).resolves.toEqual(
+          expect.objectContaining({ id: CHANNEL_A }),
+        );
+      });
+      expect(channelReads()).toBe(1);
+    });
+
+    it('reads a channel the list does not hold, and still refuses another chapter’s', async () => {
+      await runWithSharedReads(async () => {
+        await repo.findByChapter(CHAPTER_B);
+        await expect(repo.findById(CHANNEL_A, CHAPTER_B)).resolves.toBeNull();
+      });
+      expect(channelReads()).toBe(2);
+    });
+
+    it('reads the channel itself when the list has not been read', async () => {
+      await runWithSharedReads(() => repo.findById(CHANNEL_A, CHAPTER_A));
+      expect(channelReads()).toBe(1);
+    });
   });
 
   it('findPushRouting reads the routing columns by id, with the row carrying its chapter', async () => {

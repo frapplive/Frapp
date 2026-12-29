@@ -705,18 +705,20 @@ Centred, for a short question: rename, confirm, discard.
 A record, a long form or anything that scrolls is a pane or a page, not a dialog.
 On web its buttons are compact and on the right, and it opens on the first thing to do, not a paragraph.
 On the phone the bar asks it: the words grow up out of the bar and the answers share its row, the safe one first, so a question is answered in the same spot it came from ([#9165](https://github.com/frapplive/Frapp/issues/9165)). A tap outside, a drag down on its words, a screen reader's escape and Android's back give the safe answer; once a field in it has had the keyboard up, a tap outside or a drag only puts the keyboard away.
+While its answer is being carried out a dialog is `busy`: every way out waits for it, and Cancel is greyed.
 A dialog whose pick hands the focus on keeps it from going back to what opened it (`onCloseAutoFocus`, as `Menu` has): Forward to (`chat/forward-picker.tsx`, #6524) puts the cursor in the composer the message then waits above.
 Forward to is also the one dialog that holds a list, as Search is: a search line over the conversations to pick from, at a fixed height so it never grows, and the pick is the commit.
 A form dialog passes `changed` (or its child calls `useDialogChanged`), so Escape, a click outside and `DialogCancel` ask "Discard your changes?" before losing typed work; confirm dialogs and one-line name dialogs leave it out.
 
 ### Viewer
 
-One thing opened large over the whole window, bare on the ground with no dim or frame around it: a sign-up form's code (`recruitment/form-code.tsx`), and photos, through `PhotoViewer` (#8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
+One thing opened large over the whole window, bare on the ground with no dim or frame around it: a sign-up form's code (`recruitment/form-code.tsx`), and photos, through `PhotoViewer` (#8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770), and a message's PDF (`chat/file-viewer.tsx`).
 The screen draws what is open and its top bar inside it; the viewer owns the surface, the focus and closing.
 
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
 - Escape, the close and a click anywhere that isn't the thing shown or a control close it, the dark beside a photo and the empty bar included (Paul, 2026-12-19, #8280: "I don't like hunting for the x button"). A press that starts on the photo and ends off it, or that moved on the way (a swipe), doesn't. On closing the focus goes back to the thing it was showing.
 - Its keys, presses and right clicks stop at its edge: a right click inside gets the browser's own menu, never the menu of the row it was opened from.
+- A PDF hands the focus on to its pages, so the arrows and Page Down read on. A press beside a page doesn't close it, and Fit stops at the page's own size, because a page as wide as the window shows only a few lines.
 
 `PhotoViewer` (`@repo/ui`) is every photo viewer on web and the phone, so they behave as one. A screen hands it the photos, what they are from and what can be done with one, the same way on both; a photo that couldn't load says so, and one that is no longer there closes it. On web (#8280, before and after: <https://claude.ai/artifact/1cG7UVDrw7mLSSAP346VRX>; Google Photos, Slack and Medium were the comparables):
 
@@ -858,12 +860,13 @@ On web it sits at the foot of the window, above the composer where there is one.
 
 It leaves by itself after five seconds.
 On web it waits while it is under the pointer or focused.
+On both apps a `long` one stays fifteen seconds and has a Dismiss: its Undo is the way back from a real loss, such as deleted minutes.
 On both apps a `lasting` one stays until its Dismiss is pressed, and shows that Dismiss to everyone: for an outcome nobody could piece together later.
 
 A screen reader is told its line and that its action is there, in one sentence both apps build the same way (`toastSpokenLine` in `@repo/validation`): "Deleted. Undo available."
 On the phone, with VoiceOver or TalkBack on, a toast that has an action does not leave by itself: it stays until its action is pressed, it is dismissed, or a new toast replaces it, and it carries a Dismiss control (and answers VoiceOver's two-finger scrub) for that.
 It stays through one move to another screen, so delete and then back to the list still offers Undo, and comes down on the second move after it appeared, so its action never runs from an unrelated screen long after (#6898). The bound is the moves, not a time limit, since a time limit is what a screen reader user can't beat (WCAG 2.2.1). A `lasting` toast stays through any number of moves.
-Without a screen reader the phone shows no Dismiss; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
+Without a screen reader the phone shows a Dismiss only on a `long` or `lasting` one; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
 
 **An error toast** says that something the member did failed (Paul, 2026-12-21, [#8544](https://github.com/frapplive/Frapp/issues/8544); drawn: <https://claude.ai/artifact/89f4F2Ks7GbPN2L4wJJQqP>).
 The same toast carries the problem symbol in the bad colour and one line: what failed, then why.

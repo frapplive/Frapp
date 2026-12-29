@@ -159,6 +159,9 @@ const BACK_KEY = "back";
 /** How Calendar was being looked at when another page opened a record of it. */
 const VISIT_KEY = "visit";
 
+/** The file Search has just opened, for the record of where it was opened from. */
+export const FOUND_FILE_KEY = "found-file";
+
 type Visit = [name: string, value: unknown][];
 
 /**

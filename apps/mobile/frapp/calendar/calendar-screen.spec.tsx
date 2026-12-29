@@ -1059,6 +1059,34 @@ describe("the phone's Calendar", () => {
     expect(named(CALENDAR_WORDS.nextWeek)).toBeDefined();
   });
 
+  it("opens the month on a pull down and closes it on one up, holding the page still meanwhile", async () => {
+    await draw();
+    const pull = async (words: string, velocityY: number) => {
+      const { handlers } = tree!.root
+        .findAll((node) => (node.type as unknown) === "GestureDetector")
+        .find(
+          (node) =>
+            node.findAllByProps({ accessibilityLabel: words }).length > 0,
+        )!.props.gesture as {
+        handlers: Record<string, (event: object) => void>;
+      };
+      const still = () =>
+        tree!.root.findAllByProps({ scrollEnabled: false }).length > 0;
+      expect(still()).toBe(false);
+      await act(async () => handlers.onStart!({}));
+      expect(still()).toBe(true);
+      await act(async () => {
+        handlers.onEnd!({ velocityY });
+        handlers.onFinalize!({});
+      });
+      expect(still()).toBe(false);
+    };
+    await pull(CALENDAR_WORDS.openMonth, 1000);
+    expect(named(CALENDAR_WORDS.nextMonth)).toBeDefined();
+    await pull(CALENDAR_WORDS.closeMonth, -1000);
+    expect(named(CALENDAR_WORDS.nextWeek)).toBeDefined();
+  });
+
   it("comes back to the page and day it was left on, and Today goes home (#8644)", async () => {
     await draw();
     await press(CALENDAR_WORDS.openMonth);

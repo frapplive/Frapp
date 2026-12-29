@@ -7,6 +7,7 @@ import {
   SUGGESTION_WORDS,
   SUGGESTIONS_PATH,
   WEB_ADDRESS_PARAMS,
+  memberWebHref,
   type ShellPlace,
 } from "@repo/validation";
 
@@ -134,8 +135,14 @@ export function profilePath(door: ProfileDoor): string {
   return `${PAGE_PATHS.profile}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;
 }
 
-/** The Directory's Invited list, which a council's asks to join are in too. */
+/** The Directory's Invited list. */
 export const INVITED_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.tab}=invited`;
+
+/**
+ * The Directory's members, whole and at their top, which who asked to join a
+ * council is over: a mark the page takes off once it has them so.
+ */
+export const JOIN_REQUESTS_PATH = `${PLACE_PATHS.directory}?${ONE_SHOT_ADDRESS_PARAMS.asks}=actives`;
 
 /**
  * A member's page beside the Directory, `/members?member=<userId>` (3D3,
@@ -143,7 +150,7 @@ export const INVITED_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.membe
  * Directory draws it (`directory-page.tsx`).
  */
 export function memberAddress(userId: string): string {
-  return `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
+  return memberWebHref(userId);
 }
 
 /** An album on Photos, `/photos?album=<id>`: a channel's menu, chat's offer. */

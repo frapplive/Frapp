@@ -42,6 +42,11 @@ type PageRead<T> = {
 /** Refusals a retry would not change: the thing is gone, or not theirs. */
 const SETTLED = new Set([400, 403, 404]);
 
+/** Whether a read was refused for good: gone, or not theirs. */
+export function isSettledRefusal(error: unknown): boolean {
+  return SETTLED.has(statusOf(error) ?? 0);
+}
+
 /**
  * A page's own read over the row it started from (#7607). A read that fails
  * takes its placeholder with it, which would swap the page someone is reading
@@ -60,7 +65,7 @@ export function overHeldRow<T>(
       failed: null,
     };
   }
-  const refused = SETTLED.has(statusOf(read.error) ?? 0);
+  const refused = isSettledRefusal(read.error);
   const kept = read.isError && !refused ? row?.() : undefined;
   if (kept === undefined) {
     return { data: undefined, answered: false, failed: null };

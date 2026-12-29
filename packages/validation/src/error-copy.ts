@@ -139,6 +139,10 @@ export function copyForErrorCode(code: string | null): string | null {
   if (code === CHAPTER_STILL_OPENING_CODE) {
     return "It's still being set up. Try again in a moment.";
   }
+  if (code === "meeting.delete_settled") return "It's too late to undo.";
+  if (code === "meeting.already_started") {
+    return "This meeting already has minutes.";
+  }
   if (code === "service_entry.receipt_required") {
     return "Add a photo of your proof, then submit.";
   }

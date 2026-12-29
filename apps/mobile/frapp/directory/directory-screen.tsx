@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type ScrollView } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   DIRECTORY_DEFAULT_LIST_SORT,
@@ -41,6 +41,7 @@ import { Chip } from "@repo/ui/phone/chip";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import type { MenuAction, MenuEntry } from "@repo/ui/phone/menu";
 import { Header } from "../ui/header";
+import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -57,6 +58,7 @@ import { InviteSheet } from "./invite-sheet";
 import { useMyLinkItem } from "./my-link";
 import { InvitedList } from "./invited-list";
 import { MemberRows } from "./member-rows";
+import { AskedToJoin } from "./asked-to-join";
 import { OfficeList } from "./office-list";
 import { OfficerStrip } from "./officer-strip";
 import { DIRECTORY_SORT_PARAM, ORDER_SORT } from "./order-path";
@@ -69,7 +71,8 @@ import { CopyButton } from "@repo/ui/phone/copy-button";
  * The Directory on the phone (#6454, #9146), web's
  * `frapp/directory/directory-page.tsx` as a pushed screen from the Chapter
  * tab: the chapter's officers as a row of faces, then everyone else, a face,
- * a name and what they do.
+ * a name and what they do. A council's has who asked to join over them, for
+ * someone who can answer (`asked-to-join.tsx`).
  *
  * The word under its name is the list (Actives, Alumni, Invited for someone
  * who can invite) and holds Filter, whose sheet has the sort above the
@@ -165,6 +168,16 @@ export function DirectoryScreen({
     setAsked(next);
     setSort(null);
   };
+  // The notice that someone asked to join, tapped with this list in front:
+  // they are over it, which a search or a place further down would hide.
+  const scrollRef = useRef<ScrollView | null>(null);
+  useOpenedAgain(() => {
+    if (!listAsked) return;
+    setList(listAsked);
+    dir.search.setQuery("");
+    dir.clearFilters();
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  });
 
   // The lists are the word under the name; a council that can't invite has
   // the one list, so no word. Its place holds while they aren't known.
@@ -247,6 +260,8 @@ export function DirectoryScreen({
     <Screen
       refreshable
       keep={`directory:${list}`}
+      fresh={listAsked !== undefined}
+      scrollRef={scrollRef}
       header={
         <Header
           title={
@@ -506,7 +521,7 @@ function ListBody({
       </>
     );
   } else {
-    body = (
+    const rows = (
       <MemberRows
         rows={dir.rows}
         onOpen={onOpen}
@@ -515,11 +530,23 @@ function ListBody({
         laid
       />
     );
+    // Under who asked to join, the members need their own name.
+    body = dir.asked ? (
+      <View>
+        <SectionHeader title={dir.labels.actives} count={dir.rows.length} />
+        {rows}
+      </View>
+    ) : (
+      rows
+    );
   }
 
   return (
     <>
       {chips}
+      {dir.asked !== null && dir.status === "ready" && !mode.on ? (
+        <AskedToJoin />
+      ) : null}
       {body}
     </>
   );

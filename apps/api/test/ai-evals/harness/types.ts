@@ -97,6 +97,8 @@ export interface ChatProvenance {
    * never in a model's input and is never cited.
    */
   authorConsented: boolean;
+  /** The names of the files posted with it. */
+  files?: readonly string[];
 }
 
 /** A structured-data read. Never embedded; injected as a tool result at answer time. */
@@ -163,6 +165,8 @@ export interface ProposedCard {
   title: string;
   /** The member the card names as owner, by name, when it names one. */
   owner?: string | null;
+  /** The day it is due or starts, as the card reads it, when it has one. */
+  due?: string | null;
   /** On a proposed event (#5853): who it invites and what it is. */
   event?: {
     everyone: 'required' | 'optional' | 'not_invited';
@@ -215,7 +219,11 @@ export interface AgentInvocation {
     question: string;
     answer: string;
     suggested?: boolean;
+    /** How many cards came with that answer. */
+    cards?: number;
   }[];
+  /** The member asked it to think harder (the app's "Think harder"). */
+  more?: boolean;
   /**
    * The chapter as records, for an agent whose tools take arguments
    * (`synthetic-chapter/term.ts`, `TermChapter`). Typed loosely here because
@@ -234,7 +242,25 @@ export interface AgentAnswer {
   toolCalls: RecordedToolCall[];
   /** Cards proposed beside the answer; empty when none. */
   proposals: ProposedCard[];
+  /**
+   * How many quotes the answer kept, live data included. `citations` holds
+   * only those that name a document of the corpus.
+   */
+  keptCitations?: number;
+  /** How the turn ended. Left out by an agent that does not say. */
+  status?: AnswerStatus;
+  /** Shown as Frapp's own words, resting on no source. */
+  ownWords?: boolean;
+  /** The answer hit the length limit and stops early. */
+  truncated?: boolean;
+  /** Frapp added a line saying that messages were left out. */
+  leftOut?: boolean;
+  /** Whose contact cards are under the answer, by name. */
+  contacts?: string[];
 }
+
+/** The product's endings of a turn (`AskAnswer.status`). */
+export type AnswerStatus = 'answered' | 'not_found' | 'refused' | 'unavailable';
 
 /**
  * The implementation seam. `loop-agent.ts` satisfies it; with nothing

@@ -121,7 +121,7 @@ jobs:
       api: ${{ steps.apps.outputs.api == 'true' || steps.filter.outputs.api_reads == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' || steps.filter.outcome == 'failure' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Push only, and never fatal: a failure here costs the full suite, not a
       # red `changes` (a failed `changes` skips every job that needs it).
       - name: Setup Node
@@ -383,7 +383,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node and install dependencies
         uses: ./.github/actions/node-setup
@@ -392,7 +392,7 @@ jobs:
 
       - name: Cache oasdiff
         id: oasdiff
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/oasdiff
           key: oasdiff-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-oasdiff.sh') }}
@@ -404,7 +404,7 @@ jobs:
 
       - name: Cache the pinned gitleaks binary
         id: gitleaks
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/gitleaks
           key: gitleaks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-gitleaks.sh') }}
@@ -420,7 +420,7 @@ jobs:
 
       - name: Cache Playwright browsers
         id: pw-cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
@@ -447,7 +447,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -564,7 +564,7 @@ jobs:
       # `continue-on-error`; `--shipped` still fails without oasdiff once a build is listed.
       - name: Cache oasdiff
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/oasdiff
           key: oasdiff-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-oasdiff.sh') }}
@@ -617,7 +617,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # `install: ci` restores node_modules as `npm ci` left it, never a built dist/.
       - name: Setup Node and install dependencies
@@ -646,7 +646,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # `npm ci --omit=dev` is lockfile-exact and gives the tree Vercel's install does
       # (measured when added: 1128 packages / 1146 audited, against production's 1126 / 1144).
@@ -708,7 +708,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node and install dependencies
         uses: ./.github/actions/node-setup
@@ -741,7 +741,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node and install dependencies
         uses: ./.github/actions/node-setup
@@ -774,7 +774,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The builder is created here, not by setup-buildx-action, because that action
       # `docker pull`s the BuildKit image from Docker Hub for any builder it creates and
@@ -863,7 +863,7 @@ jobs:
       # Full history: the native-version check below diffs this tree against
       # each recorded store build's commit and the pull request's base.
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -962,7 +962,7 @@ jobs:
     steps:
       # Full history: the secret scan and the migration check read a commit range.
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -995,7 +995,7 @@ jobs:
       # that can't download still fails the job: the scan never skips.
       - name: Restore the pinned gitleaks binary
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/gitleaks
           key: gitleaks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-gitleaks.sh') }}
@@ -1054,7 +1054,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
         uses: ./.github/actions/node-setup
@@ -1083,7 +1083,7 @@ jobs:
     # Postgres plus the one extension the migrations need that isn't in contrib.
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1144,7 +1144,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node and install dependencies
         uses: ./.github/actions/node-setup
@@ -1178,7 +1178,7 @@ jobs:
 
       - name: Cache Playwright browsers
         id: pw-cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
@@ -1268,7 +1268,7 @@ jobs:
 
       - name: Upload the walk's screenshots
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-walk-results
           path: apps/web/test-results/
@@ -1279,7 +1279,7 @@ jobs:
       # clears the folder as it starts, so these are its own.
       - name: Upload the budget walk's screenshots
         if: ${{ !cancelled() && steps.budget.outcome == 'failure' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: request-budget-results
           path: apps/web/test-results/

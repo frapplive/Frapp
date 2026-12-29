@@ -20,7 +20,7 @@ import type { MeetingType } from '@repo/validation';
 import {
   BACKGROUND_MEETINGS_MAX,
   CARRIED_ITEMS_MAX,
-  TASK_OUTCOMES_MAX,
+  TASK_OUTCOMES_PER_KIND_MAX,
   TOPICS_PER_MEETING_MAX,
   reportingOffices,
   standingReportsOf,
@@ -38,7 +38,10 @@ import {
   AI_SUGGESTION_REPOSITORY,
   type IAiSuggestionRepository,
 } from '#domain/repositories/ai-suggestion.repository.interface';
-import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
+import type {
+  AiSuggestion,
+  AiSuggestionChange,
+} from '#domain/entities/ai-suggestion.entity';
 import {
   MEETING_ACTION_ITEM_TASK_REPOSITORY,
   type IMeetingActionItemTaskRepository,
@@ -49,10 +52,8 @@ import {
 } from '#domain/repositories/meeting-action-item-message.repository.interface';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import type {
-  MinutesAgendaItem,
-  MinutesRosterMember,
-} from '#domain/utils/minutes-draft';
+import type { MinutesAgendaItem } from '#domain/utils/minutes-draft';
+import type { MinutesRosterMember } from '#domain/utils/minutes-sources';
 import { MeetingService } from './meeting.service';
 import { EventService } from './event.service';
 import { RbacService } from './rbac.service';
@@ -66,13 +67,13 @@ const EARLIER_MINUTES_READ = 25;
 
 /**
  * Dismissals that say nothing about whether an item was a task: sent to the
- * next meeting's agenda, or dismissed as already done, already being done
- * or wrongly filled in (`AiSuggestionDismissReasonCode`). The draft's
- * background leaves them out (#6492).
+ * next meeting's agenda, or dismissed as already being done or wrongly
+ * filled in (`AiSuggestionDismissReasonCode`). The draft's background leaves
+ * them out (#6492). One dismissed as already done is told apart, because it
+ * says the job was over by the time it was suggested (#6500).
  */
 const SAYS_NOTHING_OF_TASK: ReadonlySet<string> = new Set([
   'to_agenda',
-  'already_done',
   'already_doing',
   'wrong_details',
 ]);
@@ -233,11 +234,12 @@ export class MeetingDraftContextService {
    * only while its change log record stands (codes only, never its sealed
    * words, and nothing says who decided), so a No on the AI sheet and the
    * record's 90 days end it. A task made from the item in the minutes
-   * counts as made whatever its suggestion says; one sent to the next
-   * agenda, or dismissed as already done, being done or wrongly filled in,
-   * says nothing about whether it was a task. Waiting and expired
-   * suggestions say nothing either. Newest meeting first, each item once
-   * (its newest decision), at most half of `TASK_OUTCOMES_MAX` of each kind.
+   * counts as made whatever its suggestion says; one dismissed as already
+   * done is its own outcome; one sent to the next agenda, or dismissed as
+   * being done or wrongly filled in, says nothing about whether it was a
+   * task. Waiting and expired suggestions say nothing either. Newest meeting
+   * first, each item once (its newest decision), at most
+   * `TASK_OUTCOMES_PER_KIND_MAX` of each kind.
    * A read that fails leaves them out, never the background.
    */
   private async taskOutcomes(
@@ -278,8 +280,7 @@ export class MeetingDraftContextService {
           (record) => [record.suggestion_id, record],
         ),
       );
-      const half = Math.floor(TASK_OUTCOMES_MAX / 2);
-      const kept = { task: 0, dismissed: 0 };
+      const kept = { task: 0, dismissed: 0, already_done: 0 };
       const seen = new Set<string>();
       const out: MinutesTaskOutcome[] = [];
       newestFirst.forEach((row, index) => {
@@ -301,17 +302,10 @@ export class MeetingDraftContextService {
           if (seen.has(key)) continue;
           const suggestion = byKey.get(key);
           const record = suggestion ? records.get(suggestion.id) : undefined;
-          const outcome = madeHere.has(key)
-            ? 'task'
-            : record?.decision === 'accepted'
-              ? 'task'
-              : record?.decision === 'dismissed' &&
-                  !SAYS_NOTHING_OF_TASK.has(record.reason ?? '')
-                ? 'dismissed'
-                : null;
+          const outcome = madeHere.has(key) ? 'task' : outcomeOf(record);
           if (!outcome) continue;
           seen.add(key);
-          if (kept[outcome] >= half) continue;
+          if (kept[outcome] >= TASK_OUTCOMES_PER_KIND_MAX) continue;
           kept[outcome] += 1;
           const changed = record?.decision === 'accepted' ? record.fields : {};
           out.push({
@@ -435,6 +429,16 @@ export async function sameAudienceMinutes(
       ? [{ row, event }]
       : [];
   });
+}
+
+/** What a decision says about its item as a task, or null when nothing. */
+function outcomeOf(
+  record: Pick<AiSuggestionChange, 'decision' | 'reason'> | undefined,
+): MinutesTaskOutcome['outcome'] | null {
+  if (record?.decision === 'accepted') return 'task';
+  if (record?.decision !== 'dismissed') return null;
+  if (record.reason === 'already_done') return 'already_done';
+  return SAYS_NOTHING_OF_TASK.has(record.reason ?? '') ? null : 'dismissed';
 }
 
 function verdictOf(field: unknown): string | null {

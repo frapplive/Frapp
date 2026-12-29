@@ -1,15 +1,11 @@
-import { MEETING_NOTES_COPY, type MeetingDraftOutput } from '@repo/validation';
+import type { MeetingDraftOutput } from '@repo/validation';
 import {
   mergeParts,
   partRequests,
-  splitAnswers,
   splitIntoParts,
 } from './minutes-draft-parts';
-import {
-  recoverQuote,
-  type MinutesDraftRequest,
-  type MinutesSource,
-} from './minutes-draft';
+import type { MinutesDraftRequest } from './minutes-draft';
+import { recoverQuote, type MinutesSource } from './minutes-sources';
 
 const request = (notes: string): MinutesDraftRequest => ({
   meetingName: 'Chapter meeting',
@@ -32,7 +28,6 @@ const empty: MeetingDraftOutput = {
   old_business: '',
   new_business: '',
   discussion_log: '',
-  open_questions: [],
   conflicts: [],
 };
 
@@ -62,6 +57,13 @@ describe('drafting a long meeting in parts', () => {
     );
   });
 
+  it('never cuts after an initial, which would part a name', () => {
+    const line = `${'We met about it. '.repeat(8)}${'and so on '.repeat(6)}with S. Rivera there`;
+    const parts = splitIntoParts(line, line.indexOf('Rivera') + 3);
+    expect(parts.length).toBe(2);
+    expect(parts.filter((part) => part.includes('S. Rivera'))).toHaveLength(1);
+  });
+
   it('cuts between words when a stretch has no sentence end', () => {
     const parts = splitIntoParts('word '.repeat(100).trim(), 50);
     expect(
@@ -89,15 +91,10 @@ describe('drafting a long meeting in parts', () => {
     ).toBeNull();
   });
 
-  it('hands every part the officer’s answers', () => {
-    const answers = `${MEETING_NOTES_COPY.answersHeading}\nWho books the DJ? Priya`;
-    const notes = `${'one\n'.repeat(10)}${'two\n'.repeat(10)}\n${answers}`;
-    expect(splitAnswers(notes).answers).toBe(answers);
+  it('tells each part which one it is', () => {
+    const notes = `${'one\n'.repeat(10)}${'two\n'.repeat(10)}`;
     const parts = partRequests(request(notes), 45);
     expect(parts?.length).toBeGreaterThan(1);
-    for (const part of parts ?? []) {
-      expect(part.notes).toContain('Who books the DJ? Priya');
-    }
     expect(parts?.[0].part).toEqual({ index: 1, count: parts?.length });
   });
 
@@ -113,7 +110,6 @@ describe('drafting a long meeting in parts', () => {
         summary: 'First hour.',
         discussion_log: 'Rush.',
         decisions: [decision],
-        open_questions: ['Who books it?'],
       },
       {
         ...empty,
@@ -123,7 +119,6 @@ describe('drafting a long meeting in parts', () => {
           decision,
           { text: 'Raised dues.', vote: null, quote: 'dues up' },
         ],
-        open_questions: ['Who books it?'],
       },
     ]);
     expect(merged.summary).toBe('First hour. Second hour.');
@@ -132,7 +127,6 @@ describe('drafting a long meeting in parts', () => {
       'Approved the DJ.',
       'Raised dues.',
     ]);
-    expect(merged.open_questions).toEqual(['Who books it?']);
   });
 
   it('keeps every part’s tabled matters, each once (#5522)', () => {

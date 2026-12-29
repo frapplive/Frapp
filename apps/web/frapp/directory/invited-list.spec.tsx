@@ -13,11 +13,6 @@ const state = vi.hoisted(() => ({
   revoke: vi.fn(),
   resend: vi.fn(),
   toast: vi.fn(),
-  asks: {} as Record<string, unknown>,
-  invite: vi.fn(),
-  dismiss: vi.fn(),
-  retryAsks: vi.fn(),
-  readAsks: vi.fn(),
 }));
 
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
@@ -28,15 +23,6 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
   useRevokeInvite: () => ({ mutate: state.revoke, isPending: false }),
   useEmailInvites: () => ({ mutate: state.resend, isPending: false }),
-}));
-
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useMarkJoinRequestNoticesSeen: state.readAsks,
-}));
-vi.mock("@repo/hooks/use-join-requests", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-join-requests")>()),
-  useJoinRequests: () => state.asks,
 }));
 
 const now = new Date();
@@ -77,27 +63,8 @@ function dir() {
   } as never;
 }
 
-const NO_ASKS = {
-  rows: [] as unknown[],
-  loading: false,
-  failed: false,
-  error: null,
-  retry: state.retryAsks,
-  retrying: false,
-  inviting: () => false,
-  invite: state.invite,
-  dismiss: state.dismiss,
-};
-const SAM = {
-  id: "ask-1",
-  name: "Sam Reyes",
-  school_email: "sam@northfield.edu",
-  asked_at: now.toISOString(),
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
-  state.asks = NO_ASKS;
 });
 afterEach(cleanup);
 
@@ -148,63 +115,5 @@ describe("InvitedList", () => {
       { role: "New Member", emails: ["owen@example.edu"] },
       expect.anything(),
     );
-  });
-
-  it("says it couldn't read who asked, over the rest of the list", async () => {
-    state.asks = {
-      ...NO_ASKS,
-      failed: true,
-      error: { statusCode: 503, message: "down" },
-    };
-    render(<InvitedList dir={dir()} />);
-    expect(
-      screen.getByText("Couldn't load who asked to join"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Waiting")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(state.retryAsks).toHaveBeenCalled();
-  });
-
-  it("lists who asked to join a council over an empty list, to invite or dismiss (#8757)", async () => {
-    state.asks = { ...NO_ASKS, rows: [SAM] };
-    const nobody = {
-      viewerId: "me",
-      invited: { status: "ready", waiting: [], recent: [] },
-    } as never;
-    render(<InvitedList dir={nobody} />);
-    expect(screen.getByText("Asked to join")).toBeInTheDocument();
-    expect(screen.getByText("sam@northfield.edu")).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Invite Sam Reyes" }),
-    );
-    expect(state.invite).toHaveBeenCalledWith(SAM);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Actions for Sam Reyes" }),
-    );
-    await userEvent.click(screen.getByRole("menuitem", { name: "Dismiss" }));
-    expect(state.dismiss).toHaveBeenCalledWith(SAM);
-  });
-
-  it("reads the notices of who asked once it shows them, and not before (#9332)", () => {
-    const nobody = {
-      viewerId: "me",
-      invited: { status: "ready", waiting: [], recent: [] },
-    } as never;
-    state.asks = { ...NO_ASKS, loading: true };
-    const { rerender } = render(<InvitedList dir={nobody} />);
-    expect(state.readAsks).not.toHaveBeenCalled();
-    // It couldn't load who asked, so nobody has seen the ask.
-    state.asks = { ...NO_ASKS, failed: true, error: new Error("down") };
-    rerender(<InvitedList dir={nobody} />);
-    expect(state.readAsks).not.toHaveBeenCalled();
-    state.asks = { ...NO_ASKS, rows: [SAM] };
-    rerender(<InvitedList dir={nobody} />);
-    expect(state.readAsks).toHaveBeenCalledWith({ enabled: true });
-    cleanup();
-    // Someone else answered it: there is nothing left to see.
-    state.readAsks.mockClear();
-    state.asks = NO_ASKS;
-    render(<InvitedList dir={nobody} />);
-    expect(state.readAsks).toHaveBeenCalledWith({ enabled: true });
   });
 });

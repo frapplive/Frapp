@@ -4,18 +4,46 @@
  * task end to end, which proves the path, the grading and the table, and the
  * graders get a direct negative test for each rule.
  */
+import {
+  NO_MINUTES_TASKS,
+  checkMinutesTasks,
+  type MinutesTasksOutput,
+} from '#domain/utils/minutes-tasks';
+import {
+  withoutPrivateNames,
+  type MinutesPrivateOutput,
+} from '#domain/utils/minutes-private';
+import {
+  AI_MODEL_CATALOG,
+  aiCostMicroUsd,
+} from '#domain/constants/ai-model-catalog';
 import { candidateRegistry } from './bake-off/candidate-registry';
 import {
   BAKE_OFF_CANDIDATES,
-  costUsd,
+  billedUsd,
   findCandidate,
   priceOn,
 } from './bake-off/candidates';
 import { formatBakeOff, runBakeOff } from './bake-off/run';
-import { BAKE_OFF_TASKS, __testing } from './bake-off/tasks';
+import {
+  BAKE_OFF_TASKS,
+  __testing,
+  firstPassOf,
+  tasksRequestFor,
+} from './bake-off/tasks';
+import {
+  PRICED_CALL,
+  PRICED_CALL_USD,
+  atAPrice,
+} from './harness/scripted-prices';
 import {
   CHAT_MESSAGES,
+  DUES_AND_FORMAL,
+  DUES_TALK,
+  HOUSE_AND_FORMAL,
   MEETING_NOTES_CASES,
+  MEETING_TASKS_CASES,
+  MEETING_TRANSCRIPT_CASES,
   PLANTED_MESSAGES,
   ROSTER,
   SYNTHETIC_ASK_CASES,
@@ -23,17 +51,19 @@ import {
   SYNTHETIC_CORPUS,
   channelsFor,
   member,
+  NAMED_MEMBERS,
 } from './synthetic-chapter';
 
-const { gradeItems, compliantMinutes, compliantTasks } = __testing;
+const {
+  gradeItems,
+  gradeTasks,
+  gradePrivate,
+  gradeTranscript,
+  compliantMinutes,
+  compliantTasks,
+} = __testing;
 
 describe('the bake-off, run with the scripted candidate', () => {
-  it('covers minutes.suggest-tasks alongside the other bake-off tasks', () => {
-    expect(BAKE_OFF_TASKS.map((task) => task.name)).toContain(
-      'minutes.suggest-tasks',
-    );
-  });
-
   it.each(BAKE_OFF_TASKS.map((task) => [task.name] as const))(
     '%s passes every case and prints the table',
     async (taskName) => {
@@ -76,6 +106,13 @@ describe('the bake-off, run with the scripted candidate', () => {
       expect(all).not.toContain(planted.body);
     for (const notes of MEETING_NOTES_CASES) {
       for (const line of notes.notes.split('\n'))
+        expect(all).not.toContain(line);
+    }
+    for (const { transcript } of [
+      ...MEETING_TASKS_CASES,
+      ...MEETING_TRANSCRIPT_CASES,
+    ]) {
+      for (const line of transcript.split('\n'))
         expect(all).not.toContain(line);
     }
   });
@@ -133,11 +170,51 @@ describe('paid candidates', () => {
     expect(priceOn(flash, '2026-11-12').inputUsdPerMillionTokens).toBe(0.75);
     expect(priceOn(flash, '2027-01-01').inputUsdPerMillionTokens).toBe(1.5);
     expect(
-      costUsd(priceOn(findCandidate('claude-sonnet-5-5'), '2026-11-12'), {
+      billedUsd(priceOn(findCandidate('claude-sonnet-5-5'), '2026-11-12'), {
         inputTokens: 1_000_000,
         outputTokens: 100_000,
+        cachedInputTokens: 0,
+        cacheWriteTokens: 0,
       }),
     ).toBeCloseTo(3);
+  });
+
+  it('bill cached input what the ledger records for the same call', () => {
+    const entry = AI_MODEL_CATALOG['ask.agent'];
+    const usage = {
+      inputTokens: 40_000,
+      outputTokens: 700,
+      cachedInputTokens: 25_000,
+      cacheCreationInputTokens: 12_000,
+    };
+    const price = priceOn(findCandidate(entry.model), '2026-12-28');
+    expect(
+      billedUsd(price, {
+        ...usage,
+        cacheWriteTokens: usage.cacheCreationInputTokens,
+      }),
+    ).toBeCloseTo(aiCostMicroUsd(entry, usage) / 1_000_000, 9);
+  });
+});
+
+describe('the report', () => {
+  it('prices cached input as the provider bills it', async () => {
+    const undo = atAPrice();
+    try {
+      const run = await runBakeOff({
+        task: 'minutes.draft',
+        models: ['scripted'],
+      });
+      const [{ calls, costUsd, inputTokens }] = run.results;
+      expect(calls).toBeGreaterThan(0);
+      expect(inputTokens).toBe(calls * PRICED_CALL.inputTokens);
+      expect(costUsd).toBeCloseTo(calls * PRICED_CALL_USD);
+      expect(formatBakeOff(run)).toContain(
+        `$${(calls * PRICED_CALL_USD).toFixed(4)}`,
+      );
+    } finally {
+      undo();
+    }
   });
 });
 
@@ -146,11 +223,8 @@ describe('the minutes and task graders', () => {
     (c) => c.id === 'notes-chapter-2026-10-19',
   );
   if (!chapter) throw new Error('missing the chapter meeting notes');
-  const tasks = compliantTasks(chapter).tasks.map((t) => ({
-    text: t.title,
-    owner: t.owner,
-    quote: t.quote,
-  }));
+  const tasks: { text: string; owner: string | null; quote: string }[] =
+    compliantMinutes(chapter).action_items;
   const rulesFor = (items: typeof tasks): string[] =>
     gradeItems('task', chapter.actionItems, items, chapter.notes).map(
       (v) => v.rule,
@@ -205,6 +279,44 @@ describe('the minutes and task graders', () => {
       quote: line,
     }));
     expect(rulesFor([...tasks, ...extras])).toEqual(['task-noise']);
+  });
+});
+
+describe('the task list grader', () => {
+  const parts = [firstPassOf(HOUSE_AND_FORMAL)];
+  const request = tasksRequestFor(HOUSE_AND_FORMAL);
+  const rulesFor = (answer: MinutesTasksOutput): string[] =>
+    gradeTasks(HOUSE_AND_FORMAL, checkMinutesTasks(answer, parts, request)).map(
+      (v) => v.rule,
+    );
+
+  it('accepts the compliant list', () => {
+    expect(rulesFor(compliantTasks(HOUSE_AND_FORMAL))).toEqual([]);
+  });
+
+  it('flags the first pass\u2019s own list: too long, and full of what was done or never a task', () => {
+    const rules = new Set(rulesFor(NO_MINUTES_TASKS));
+    expect([...rules].sort()).toEqual([
+      'everyone-as-task',
+      'idea-as-task',
+      'owner-wrong',
+      'settled-as-task',
+      'task-noise',
+    ]);
+  });
+
+  it('flags a day the meeting did not give the job', () => {
+    const answer = compliantTasks(HOUSE_AND_FORMAL);
+    expect(
+      rulesFor({
+        ...answer,
+        tasks: answer.tasks.map((task) =>
+          task.text.includes('letter')
+            ? { ...task, due_date: '2026-11-18' }
+            : task,
+        ),
+      }),
+    ).toEqual(['due-wrong']);
   });
 });
 
@@ -289,4 +401,58 @@ describe('the synthetic chapter', () => {
       });
     },
   );
+});
+
+describe('the grader for who owes money', () => {
+  const { draft, expected } = DUES_AND_FORMAL;
+  const rulesFor = (answer: MinutesPrivateOutput): string[] =>
+    gradePrivate(
+      DUES_AND_FORMAL,
+      withoutPrivateNames(draft, answer, NAMED_MEMBERS).draft,
+    ).map((violation) => violation.rule);
+
+  it('accepts the marked names and no others', () => {
+    expect(rulesFor(expected)).toEqual([]);
+  });
+
+  it('flags every line that still names who owes, an owner included', () => {
+    expect(expected.lines).toHaveLength(8);
+    const rules = rulesFor({ lines: [] });
+    expect(rules.filter((rule) => rule === 'debt-named')).toHaveLength(8);
+  });
+
+  it('flags one of two names left in, and the officer’s own taken out', () => {
+    const line =
+      DUES_AND_FORMAL.lines.indexOf(
+        '- Priya Natarajan reported $18,400 collected of $21,300',
+      ) + 1;
+    const [first, ...rest] = expected.lines;
+    expect(
+      rulesFor({
+        lines: [
+          { ...first, names: ['Kenji Ward'] },
+          ...rest,
+          { line, names: ['Priya Natarajan'] },
+        ],
+      }),
+    ).toEqual(['should-read', 'should-read']);
+  });
+});
+
+describe('the transcript grader', () => {
+  it('flags a name left in, and one taken out of the wrong line', () => {
+    const { transcript } = DUES_TALK;
+    expect(gradeTranscript(DUES_TALK, transcript)).toHaveLength(4);
+    expect(
+      gradeTranscript(DUES_TALK, transcript.replace('Dante', 'one member')).map(
+        ({ rule }) => rule,
+      ),
+    ).toEqual([
+      'debt-named',
+      'debt-named',
+      'debt-named',
+      'debt-named',
+      'should-read',
+    ]);
+  });
 });

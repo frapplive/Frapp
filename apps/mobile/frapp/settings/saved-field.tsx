@@ -305,7 +305,10 @@ export function SavedOnPlate({
   return (
     <View style={[styles.line, styles.entry]}>
       {checkAt === "start" ? check : null}
-      <View style={[styles.entry, disabled && styles.disabled]}>
+      <View
+        collapsable={false}
+        style={[styles.entry, disabled && styles.disabled]}
+      >
         <PaperField
           at={at}
           on={day ? "end" : "ticket"}

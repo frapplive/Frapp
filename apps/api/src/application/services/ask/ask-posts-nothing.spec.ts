@@ -85,6 +85,8 @@ const CALLS = new Set([
   'members.findByUserAndChapter',
   'members.findProfilesByChapter',
   'members.findRosterByChapter',
+  'goals.goalsForUser',
+  'points.getActiveSemesterSince',
   'points.getLeaderboard',
   'points.getUserSummary',
   'rbac.findByChapter',
@@ -102,6 +104,9 @@ const CALLS = new Set([
   'askService.assertMayAsk',
   // What the member had open, looked up as them (`AskFromService`).
   'from.read',
+  // What is open and closed to the asker: their channels, the roles page and
+  // the roster (`AskChapterService`). Read only.
+  'chapter.read',
   // How members changed this chapter's recent Ask cards: codes, and the
   // asker's own words (2026-12-01, `ask-edits-lessons.ts`). Read only.
   'edits.recentForAsk',
@@ -163,9 +168,11 @@ const CALLS = new Set([
   'search.searchBackwork',
   // The agent's conversation tools (#4900, `agent/tools-conversation/`):
   // reads of channels, messages, documents and minutes, as the asker.
+  'catchUp.findFiles',
   'catchUp.readConversation',
   'catchUp.readStretch',
   'catchUp.readableAmong',
+  'catchUp.withFiles',
   'channelReads.list',
   'channelReads.unreadCounts',
   'documents.findByChapter',

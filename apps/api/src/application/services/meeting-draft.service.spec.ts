@@ -13,6 +13,8 @@ import type { IAttendanceRepository } from '#domain/repositories/attendance.repo
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { Meeting, MeetingDraft } from '#domain/entities/meeting.entity';
 import type { AiRun } from '#domain/entities/ai-run.entity';
+import { isAiRunRef } from '#domain/utils/ai-runs';
+import type { MinutesTasksOutput } from '#domain/utils/minutes-tasks';
 import type { LanguageModelRequest } from '#domain/adapters/language-model.interface';
 import type { IAiConsentCheck } from '#domain/adapters/ai-consent-check.interface';
 import type { IAiSpendReservation } from '#domain/adapters/ai-spend-reservation.interface';
@@ -25,10 +27,16 @@ import type { AiConsentService } from './ai/ai-consent.service';
 import { AiRunFailure, AiRunRegistry } from './ai-run-registry';
 import type { AiRunService, AiRunView } from './ai-run.service';
 import { MeetingDraftService } from './meeting-draft.service';
-import { scriptedReview } from '../../infrastructure/ai/scripted-minutes-draft';
+import {
+  REVIEW_MARK,
+  scriptedMinutesPrivate,
+  scriptedMinutesTasks,
+  scriptedReview,
+} from '../../infrastructure/ai/scripted-minutes-draft';
 import type { MeetingService } from './meeting.service';
 import type { MeetingNotesService } from './meeting-notes.service';
-import type { MinutesSource } from '#domain/utils/minutes-draft';
+import type { MinutesSource } from '#domain/utils/minutes-sources';
+import { MONEY_NAMES_RULE } from '#domain/utils/minutes-private';
 import { meetingRetentionCutoff } from '#domain/constants/meeting-retention';
 import type { RbacService } from './rbac.service';
 import type { NotificationService } from './notification.service';
@@ -109,7 +117,6 @@ const DRAFTED: MeetingDraftOutput = {
   old_business: '',
   new_business: '',
   discussion_log: '',
-  open_questions: ['The notes don’t say who sends the thank-you email.'],
 };
 
 /** `meeting_drafts`, in memory, with the repository's own conditions. */
@@ -268,6 +275,13 @@ interface Setup {
   permissions?: string[];
   /** The notes pass's answer (default: none scripted, so it fails). */
   notes?: ScriptedReply;
+  /**
+   * The tasks step's answer (default: every candidate a task of its own, as
+   * the first pass wrote it).
+   */
+  tasks?: (request: LanguageModelRequest) => ScriptedReply;
+  /** The last read's answer (default: no line names who owes money). */
+  lastRead?: (request: LanguageModelRequest) => ScriptedReply;
   /** What the draft knows from before tonight (default: nothing). */
   context?: MeetingDraftContext;
 }
@@ -277,6 +291,7 @@ function setup(options: Setup = {}) {
   const notes = new FakeNotes();
   const seen: LanguageModelRequest[] = [];
   const seenNotes: LanguageModelRequest[] = [];
+  const seenTasks: LanguageModelRequest[] = [];
   const model = new ScriptedLanguageModel({
     ...(options.notes
       ? {
@@ -286,12 +301,17 @@ function setup(options: Setup = {}) {
           },
         }
       : {}),
+    'minutes.tasks': (request) => {
+      seenTasks.push(request);
+      return (options.tasks ?? scriptedMinutesTasks)(request);
+    },
+    'minutes.private': options.lastRead ?? scriptedMinutesPrivate,
     'minutes.draft': (request) => {
       seen.push(request);
       if (typeof options.reply === 'function') return options.reply(request);
       // The review pass, unless a test scripts it: keeps every candidate.
       const prompt = String(request.messages.at(-1)?.content ?? '');
-      if (prompt.includes('Candidates (D = decision')) {
+      if (prompt.includes(REVIEW_MARK)) {
         const reviewed = scriptedReview(prompt);
         return { text: JSON.stringify(reviewed), object: reviewed };
       }
@@ -402,6 +422,7 @@ function setup(options: Setup = {}) {
     consent,
     seen,
     seenNotes,
+    seenTasks,
     ask,
     work,
     context,
@@ -409,6 +430,13 @@ function setup(options: Setup = {}) {
     settings,
   };
 }
+
+/** The tasks step's answer, scripted: what it is given over an empty one. */
+const tasksAnswer =
+  (answer: Partial<MinutesTasksOutput>) => (): ScriptedReply => {
+    const object = { speakers: [], left_out: [], tasks: [], ...answer };
+    return { text: JSON.stringify(object), object };
+  };
 
 describe('MeetingDraftService', () => {
   const previous = process.env.AI_PROVIDER;
@@ -683,7 +711,19 @@ describe('MeetingDraftService', () => {
         decision_count: 1,
         action_item_count: 2,
         left_out_count: 1,
+        private_line_count: 0,
+        private_missed_count: 0,
+        task_candidate_count: 2,
+        task_grouped_count: 0,
+        task_settled_count: 0,
+        task_everyone_count: 0,
+        task_idea_count: 0,
+        task_quick_count: 0,
+        task_put_back_count: 0,
+        task_owner_by_voice_count: 0,
       });
+      // Flat counts only: the column refuses anything that could hold words.
+      expect(isAiRunRef(result)).toBe(true);
     });
 
     it.each([
@@ -708,7 +748,7 @@ describe('MeetingDraftService', () => {
         const { ask, work, meetings, drafts, seen, context } = setup({
           reply: (request) => {
             const prompt = String(request.messages.at(-1)?.content ?? '');
-            if (prompt.includes('Candidates (D = decision')) {
+            if (prompt.includes(REVIEW_MARK)) {
               if (editorFails) return { fail: 'timeout' as const };
               const reviewed = scriptedReview(prompt);
               return { text: JSON.stringify(reviewed), object: reviewed };
@@ -810,7 +850,7 @@ describe('MeetingDraftService', () => {
       expect(save.content.decisions).toHaveLength(1);
     });
 
-    it('reads a one-line 4-hour transcript in parts, then merges each topic into its outcome', async () => {
+    it('reads a one-line 4-hour transcript in parts, then merges each job and each topic', async () => {
       // Paul's recording was one line from start to end (2026-11-17).
       const talk = Array.from(
         { length: 1300 },
@@ -838,14 +878,6 @@ describe('MeetingDraftService', () => {
           // Names no candidate: it has no words in the notes to stand on.
           { from: ['D99'], text: 'Bought a boat.', vote: null },
         ],
-        action_items: [
-          {
-            from: ['A1', 'A3'],
-            text: 'Email the six members who have not paid.',
-            owner: 'Priya Natarajan',
-            due_date: '2026-11-11',
-          },
-        ],
         summary: 'The chapter approved a DJ for formal and planned dues.',
         announcements: '',
         officer_reports: '',
@@ -853,12 +885,34 @@ describe('MeetingDraftService', () => {
         new_business: '',
         discussion_log: 'Formal DJ: approved up to $1,200 after a vote.',
         tldr: '1. DJ for formal approved, up to $1,200\n2. Pay dues by Wednesday',
-        open_questions: [],
       };
-      const { ask, work, meetings, seen } = setup({
+      const { ask, work, meetings, seen, seenTasks } = setup({
         notes: WRITTEN,
+        tasks: tasksAnswer({
+          tasks: [
+            {
+              // Each part drafted the same two follow-ups.
+              from: ['A1', 'A3', 'A5', 'A7', 'A9'],
+              text: 'Email the six members who have not paid',
+              details: '',
+              owner: 'Priya Natarajan',
+              owner_words: null,
+              due_date: '2026-11-11',
+              due_words: null,
+            },
+            {
+              from: ['A2', 'A4', 'A6', 'A8', 'A10'],
+              text: 'Send the thank-you email',
+              details: '',
+              owner: null,
+              owner_words: null,
+              due_date: null,
+              due_words: null,
+            },
+          ],
+        }),
         reply: (request) =>
-          String(request.messages[0].content).includes('Candidates (D =')
+          String(request.messages[0].content).includes(REVIEW_MARK)
             ? { text: JSON.stringify(reviewed), object: reviewed }
             : { text: JSON.stringify(partDraft), object: partDraft },
       });
@@ -875,6 +929,9 @@ describe('MeetingDraftService', () => {
       expect(review).toContain('D1 (part 1) Approved up to $1,200');
       expect(review).toContain(`(part ${parts})`);
       expect(review).not.toContain('point 7.');
+      // The tasks step is the one that reads the whole meeting again.
+      expect(seenTasks).toHaveLength(1);
+      expect(String(seenTasks[0].messages[0].content)).toContain('point 7.');
 
       const [, , , save] = meetings.update.mock.calls[0];
       expect(save.content.summary).toBe(
@@ -892,7 +949,12 @@ describe('MeetingDraftService', () => {
           vote: { for: 22, against: 5, abstain: 0 },
         },
       ]);
-      expect(save.content.action_items).toHaveLength(1);
+      expect(
+        save.content.action_items.map((item: { text: string }) => item.text),
+      ).toEqual([
+        'Email the six members who have not paid',
+        'Send the thank-you email',
+      ]);
     });
 
     it.each([
@@ -923,7 +985,7 @@ describe('MeetingDraftService', () => {
         };
         const { ask, work, meetings } = setup({
           reply: (request) =>
-            String(request.messages[0].content).includes('Candidates (D =')
+            String(request.messages[0].content).includes(REVIEW_MARK)
               ? editor()
               : { text: JSON.stringify(partDraft), object: partDraft },
         });
@@ -935,6 +997,168 @@ describe('MeetingDraftService', () => {
         ).toEqual(['Approved up to $1,200 for a DJ at formal.']);
       },
     );
+
+    describe('the tasks step', () => {
+      const SAID = [
+        'someone needs to order the pizza',
+        'pizza is ordered, gets here at eight',
+        'Priya will email the 6 by Wednesday',
+      ].join('\n');
+      const FOLLOW_UPS: MeetingDraftOutput = {
+        ...DRAFTED,
+        decisions: [],
+        action_items: [
+          {
+            text: 'Order the pizza',
+            owner: null,
+            due_date: null,
+            quote: 'someone needs to order the pizza',
+          },
+          DRAFTED.action_items[0],
+        ],
+      };
+      const run = async (tasks?: Setup['tasks'], options: Setup = {}) => {
+        const harness = setup({
+          reply: (request) => {
+            const prompt = String(request.messages[0].content);
+            const object = prompt.includes(REVIEW_MARK)
+              ? scriptedReview(prompt)
+              : FOLLOW_UPS;
+            return { text: JSON.stringify(object), object };
+          },
+          tasks,
+          ...options,
+        });
+        await harness.ask(SAID);
+        const result = await harness.work();
+        const saved = harness.meetings.update.mock.calls[0][3].content as {
+          action_items?: { text: string }[];
+        };
+        return {
+          ...harness,
+          result,
+          texts: saved.action_items?.map((item) => item.text),
+        };
+      };
+
+      it('settles the list before the editor reads it, and counts what it left out', async () => {
+        const { texts, result, seen } = await run(
+          tasksAnswer({
+            left_out: [
+              {
+                id: 'A1',
+                why: 'settled',
+                words: 'pizza is ordered, gets here at eight',
+              },
+            ],
+            tasks: [
+              {
+                from: ['A2'],
+                text: 'Email the six members who have not paid',
+                details: '',
+                owner: 'Priya Natarajan',
+                owner_words: null,
+                due_date: '2026-11-11',
+                due_words: null,
+              },
+            ],
+          }),
+        );
+        expect(texts).toEqual(['Email the six members who have not paid']);
+        expect(result).toMatchObject({
+          action_item_count: 1,
+          task_candidate_count: 2,
+          task_settled_count: 1,
+          task_put_back_count: 0,
+        });
+        const editor = String(seen[1].messages[0].content);
+        expect(editor).toContain(
+          'Action items, final:\n- Email the six members who have not paid [owner: Priya Natarajan] [due 2026-11-11]\n',
+        );
+      });
+
+      it.each<[string, () => ScriptedReply]>([
+        ['times out', () => ({ fail: 'timeout' })],
+        ['is declined', () => ({ refuse: { category: null } })],
+        ['can’t be read', () => ({ text: 'not json', object: undefined })],
+      ])(
+        'keeps every item as the first pass wrote it when the step %s',
+        async (_why, tasks) => {
+          const { texts, result } = await run(tasks);
+          expect(texts).toEqual([
+            'Order the pizza',
+            'Email the six members who have not paid.',
+          ]);
+          expect(result).toMatchObject({
+            applied: true,
+            task_candidate_count: 2,
+            task_put_back_count: 0,
+          });
+        },
+      );
+
+      it('keeps the settled list when the editor’s read fails', async () => {
+        const { texts } = await run(
+          tasksAnswer({
+            left_out: [
+              {
+                id: 'A1',
+                why: 'settled',
+                words: 'pizza is ordered, gets here at eight',
+              },
+            ],
+          }),
+          {
+            reply: (request) =>
+              String(request.messages[0].content).includes(REVIEW_MARK)
+                ? { fail: 'timeout' }
+                : { text: JSON.stringify(FOLLOW_UPS), object: FOLLOW_UPS },
+          },
+        );
+        expect(texts).toEqual(['Email the six members who have not paid.']);
+      });
+
+      it('puts a reminder to everyone in the announcements even when the editor’s read fails', async () => {
+        const said = 'everybody buy a ticket by friday';
+        const drafted: MeetingDraftOutput = {
+          ...FOLLOW_UPS,
+          action_items: [
+            { text: 'Buy a ticket', owner: null, due_date: null, quote: said },
+          ],
+        };
+        const harness = setup({
+          reply: (request) =>
+            String(request.messages[0].content).includes(REVIEW_MARK)
+              ? { fail: 'timeout' }
+              : { text: JSON.stringify(drafted), object: drafted },
+          tasks: tasksAnswer({
+            left_out: [{ id: 'A1', why: 'everyone', words: null }],
+          }),
+        });
+        await harness.ask(said);
+        await harness.work();
+        const saved = harness.meetings.update.mock.calls[0][3].content as {
+          action_items?: unknown[];
+          announcements?: string;
+        };
+        expect(saved.action_items).toEqual([]);
+        expect(saved.announcements).toContain('Buy a ticket');
+      });
+
+      it('makes no call when the meeting named no follow-up', async () => {
+        const none = { ...FOLLOW_UPS, action_items: [] };
+        const { seenTasks } = await run(undefined, {
+          reply: (request) => {
+            const prompt = String(request.messages[0].content);
+            const object = prompt.includes(REVIEW_MARK)
+              ? scriptedReview(prompt)
+              : none;
+            return { text: JSON.stringify(object), object };
+          },
+        });
+        expect(seenTasks).toHaveLength(0);
+      });
+    });
 
     it('ends a long draft as a whole when one part fails', async () => {
       const talk = Array.from(
@@ -986,6 +1210,124 @@ describe('MeetingDraftService', () => {
       expect(save.content.decisions).toHaveLength(1);
     });
 
+    describe('the last read, for who owes the chapter money (#9375)', () => {
+      const OWED = 'Eli Sorensen asked for more time on his dues.';
+      const OWING = {
+        ...DRAFTED,
+        summary: OWED,
+        announcements: 'Eli Sorensen has the formal playlist.',
+      };
+      const reply = { text: JSON.stringify(OWING), object: OWING };
+      const found = (line: number, name: string): ScriptedReply => {
+        const answer = { lines: [{ line, names: [name] }] };
+        return { text: JSON.stringify(answer), object: answer };
+      };
+      /** The reader that finds him, on the one line that says he owes. */
+      const finds = (request: LanguageModelRequest) =>
+        found(
+          Number(
+            /^(\d+)\| .*more time on his dues/m.exec(
+              String(request.messages[0].content),
+            )![1],
+          ),
+          'Eli Sorensen',
+        );
+      const drafted = async (
+        ...answers: ((request: LanguageModelRequest) => ScriptedReply)[]
+      ) => {
+        const reads: LanguageModelRequest[] = [];
+        const { ask, work, meetings, drafts } = setup({
+          reply,
+          lastRead: (request) => {
+            reads.push(request);
+            return answers[Math.min(reads.length, answers.length) - 1](request);
+          },
+        });
+        await ask();
+        return {
+          reads,
+          drafts,
+          result: await work().catch((error: unknown) => error),
+          saved: meetings.update.mock.calls[0]?.[3].content,
+        };
+      };
+
+      it('reads the draft as it would be saved, and counts who it finds', async () => {
+        const { saved, reads, result } = await drafted(finds);
+        expect(reads).toHaveLength(1);
+        expect(saved).toMatchObject({
+          summary: 'One member asked for more time on his dues.',
+          announcements: OWING.announcements,
+        });
+        expect(result).toMatchObject({
+          private_line_count: 1,
+          private_missed_count: 0,
+        });
+      });
+
+      const FAILS = [
+        ['times out', () => ({ fail: 'timeout' as const })],
+        [
+          'answers with something else',
+          () => ({ text: 'no', object: undefined }),
+        ],
+      ] as const;
+
+      it.each([
+        ...FAILS,
+        ['names someone its line doesn’t write', () => found(1, 'Eli')],
+      ] as const)('asks once more when it %s', async (_why, first) => {
+        const { saved, reads } = await drafted(first, finds);
+        expect(reads).toHaveLength(2);
+        expect(saved.summary).toBe(
+          'One member asked for more time on his dues.',
+        );
+      });
+
+      it.each(FAILS)(
+        'puts nothing in the minutes when it %s twice',
+        async (_why, fails) => {
+          const { saved, reads, result } = await drafted(fails);
+          expect(reads).toHaveLength(2);
+          expect(result).toBeInstanceOf(Error);
+          expect(saved).toBeUndefined();
+        },
+      );
+
+      it('tells the officer when it is refused, and doesn’t ask again', async () => {
+        const { saved, reads, drafts } = await drafted(() => ({
+          refuse: { category: null },
+        }));
+        expect(reads).toHaveLength(1);
+        expect(saved).toBeUndefined();
+        expect(drafts.row).toMatchObject({
+          status: 'failed',
+          failure_code: 'refused',
+        });
+      });
+
+      it('goes on after a second answer that names someone who isn’t there, and says so', async () => {
+        const { saved, reads, result } = await drafted(() => found(1, 'Eli'));
+        expect(reads).toHaveLength(2);
+        expect(saved.summary).toBe(OWED);
+        expect(result).toMatchObject({ private_missed_count: 1 });
+      });
+
+      it('is told to every pass that writes minutes', async () => {
+        const { ask, work, seen, seenNotes, seenTasks } = setup({
+          notes: WRITTEN,
+        });
+        await ask();
+        await work();
+        const passes = [...seen, ...seenNotes, ...seenTasks];
+        // The draft, the editor's read, the notes pass and the tasks step.
+        expect(passes).toHaveLength(4);
+        for (const { system } of passes) {
+          expect(system).toContain(MONEY_NAMES_RULE);
+        }
+      });
+    });
+
     it('keeps the draft’s own summary when the notes pass fails', async () => {
       const { ask, work, meetings } = setup({
         notes: { text: 'not json', object: undefined },
@@ -1029,7 +1371,7 @@ describe('MeetingDraftService', () => {
           notes,
           reply: (request) => {
             const prompt = String(request.messages[0].content);
-            if (!prompt.includes('Candidates (D =')) {
+            if (!prompt.includes(REVIEW_MARK)) {
               return { text: JSON.stringify(drafted), object: drafted };
             }
             // The editor leaves the section it was not asked for empty.
@@ -1074,7 +1416,6 @@ describe('MeetingDraftService', () => {
       // A decision was left out, so the TL;DR is to be checked (#5523).
       expect(state.review.gaps).toEqual([
         'Some drafted items were left out or settled between two versions. Check the TL;DR says what the decisions and action items below say.',
-        'The notes don’t say who sends the thank-you email.',
       ]);
       expect(state.review.sources).toContainEqual({
         kind: 'action_item',
@@ -1161,9 +1502,30 @@ describe('MeetingDraftService', () => {
       );
       finish.mockRestore();
       expect(drafts.row?.status).toBe('drafting');
-      runs.getForMember.mockResolvedValue({ status: 'succeeded' });
+      runs.getForMember.mockResolvedValue({
+        status: 'succeeded',
+        result_ref: { meeting_id: MEETING, applied: true },
+      });
       const state = await service.state(CHAPTER, MEETING, SECRETARY);
       expect(state.status).toBe('applied');
+    });
+
+    // Its minutes were deleted while it was writing, and Undo brought them
+    // back since.
+    it('never reads as put in when the run ended without putting it in', async () => {
+      const { ask, runs, service } = setup();
+      await ask();
+      runs.getForMember.mockResolvedValue({
+        status: 'succeeded',
+        result_ref: null,
+      });
+      await expect(
+        service.state(CHAPTER, MEETING, SECRETARY),
+      ).resolves.toMatchObject({
+        status: 'failed',
+        failure: 'failed',
+        notes: NOTES,
+      });
     });
 
     it('writes nothing for a request the officer replaced or cleared', async () => {
@@ -1689,6 +2051,23 @@ describe('MeetingDraftService', () => {
       notes.droppedOut.add(SAM);
       await work();
       expect(seen[0].messages[0].content).not.toContain('Sam Abernathy');
+    });
+
+    it('never sends the notes of someone who dropped out while the draft was being written', async () => {
+      const reply = { ...CONFLICTED, action_items: DRAFTED.action_items };
+      const { ask, work, seenTasks, notes } = withSam(reply);
+      await ask();
+      const asked = notes.stillContributing.bind(notes);
+      let checks = 0;
+      jest.spyOn(notes, 'stillContributing').mockImplementation((...args) => {
+        checks += 1;
+        // Allowed as the draft starts, gone by the tasks step.
+        if (checks > 1) notes.droppedOut.add(SAM);
+        return asked(...args);
+      });
+      await work();
+      expect(checks).toBe(2);
+      expect(seenTasks).toHaveLength(0);
     });
 
     it('Use the draft shows the officer’s own notes, not every source', async () => {

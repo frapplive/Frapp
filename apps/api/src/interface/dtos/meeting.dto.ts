@@ -735,7 +735,7 @@ export class MeetingDto extends MeetingSummaryDto {
     type: String,
     nullable: true,
     description:
-      'The recording’s transcript, kept with posted minutes (#5410). Null without a recording, and on a draft, whose transcript comes with its recording.',
+      'The recording’s transcript, kept with posted minutes (#5410): word for word for an officer who can edit these minutes, and otherwise with a count where it named who owes the chapter money (#9375), null until that is ready. Null without a recording, and on a draft, whose transcript comes with its recording.',
   })
   transcript: string | null;
   @ApiProperty({
@@ -963,7 +963,8 @@ export class MeetingDraftFollowUpDto {
 export class MeetingDraftReviewDto {
   @ApiProperty({
     type: [String],
-    description: 'What the notes leave unsaid, for the officer to fill in.',
+    description:
+      'What Frapp could not check or settle in the draft, for the officer to look at.',
   })
   gaps: string[];
   @ApiProperty({ type: [MeetingDraftSourceDto] })

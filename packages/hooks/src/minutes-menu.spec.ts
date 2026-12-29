@@ -10,7 +10,6 @@ import {
   minutesMenuParts,
   moveMinutesStart,
   setMinutesEnd,
-  MINUTES_MENU_WORDS,
 } from "./minutes-menu";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
@@ -157,13 +156,31 @@ describe("minutesMenuKeys (#7897 row 11)", () => {
     ).toEqual(["copyLink", "separator", "minutes:delete"]);
   });
 
-  it("asks before a delete in words that fit a draft or posted minutes", () => {
-    expect(minutesDeleteLine({ status: "draft" })).toBe(
-      MINUTES_MENU_WORDS.deleteDraftLine,
-    );
-    expect(minutesDeleteLine({ status: "posted" })).toBe(
-      MINUTES_MENU_WORDS.deletePostedLine,
-    );
+  it("asks before a delete by which meeting's they are, as weekly ones share a name", () => {
+    expect(
+      minutesDeleteLine(
+        {
+          event_name: "Chapter Meeting",
+          event_start_time: localMoment("2026-12-06", "18:00")!.toISOString(),
+        },
+        new Date(NOW),
+      ),
+    ).toBe("Chapter Meeting · Sunday, December 6");
+  });
+
+  it("gives a draft with no meeting no day, as it only holds when it was begun", () => {
+    const begun = {
+      event_name: "Exec notes",
+      event_start_time: localMoment("2026-12-06", "18:00")!.toISOString(),
+      event_id: null,
+    };
+    expect(
+      minutesDeleteLine({ ...begun, status: "draft" }, new Date(NOW)),
+    ).toBe("Exec notes");
+    // Posted ones whose meeting was deleted keep the day it was on.
+    expect(
+      minutesDeleteLine({ ...begun, status: "posted" }, new Date(NOW)),
+    ).toBe("Exec notes · Sunday, December 6");
   });
 });
 

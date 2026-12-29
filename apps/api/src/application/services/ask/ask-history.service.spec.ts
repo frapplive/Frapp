@@ -296,7 +296,10 @@ function memoryBucket() {
 function accessWorld() {
   const world = {
     channels: new Set(['ch-general', 'ch-exec']),
-    messages: new Map<string, { channel_id: string; is_deleted: boolean }>([
+    messages: new Map<
+      string,
+      { channel_id: string; is_deleted: boolean; thread_root_id?: string }
+    >([
       ['m-1', { channel_id: 'ch-general', is_deleted: false }],
       ['m-exec', { channel_id: 'ch-exec', is_deleted: false }],
     ]),
@@ -349,7 +352,7 @@ function accessWorld() {
                     {
                       channel_id: row.channel_id,
                       created_at: NOW.toISOString(),
-                      thread_root_id: null,
+                      thread_root_id: row.thread_root_id ?? null,
                     },
                   ] as const,
                 ]
@@ -1293,6 +1296,41 @@ describe('AskHistoryService', () => {
       ).toBe(true);
     });
 
+    it('takes out an answer that needed an officer’s permission once they have lost it, and no other from that tool', async () => {
+      const { saveAnswer, service, world } = build();
+      const plain: AskHistoryRead = { type: 'tool', name: 'points_standings' };
+      const officer: AskHistoryRead = {
+        ...plain,
+        permission: 'chapter-config:view',
+      };
+      world.permissions.add('chapter-config:view');
+      const goals = await saveAnswer(ME, { reads: [plain, officer] });
+      const standings = await saveAnswer(ME, { reads: [plain] });
+      const removed = async (id: string) =>
+        (await service.read(id, ME, NOW, null)).turns[0].removed;
+      expect(await removed(goals!.id)).toBe(false);
+      world.permissions.delete('chapter-config:view');
+      expect(await removed(goals!.id)).toBe(true);
+      expect(await removed(standings!.id)).toBe(false);
+    });
+
+    it('keeps an officer’s answer for a member who holds every permission', async () => {
+      const { saveAnswer, service, world } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [
+          {
+            type: 'tool',
+            name: 'points_standings',
+            permission: 'chapter-config:view',
+          },
+        ],
+      });
+      world.permissions = new Set(['*']);
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(false);
+    });
+
     it('checks a points read saved under its old name by the standings read’s rule', async () => {
       const { saveAnswer, service } = build();
       const saved = await saveAnswer(ME, {
@@ -1573,6 +1611,28 @@ describe('AskHistoryService', () => {
         expect(memory.turns[0].sealed).toBe(before);
       });
 
+      it('withholds an officer’s answer, and keeps it, when the permissions cannot be read', async () => {
+        const { saveAnswer, service, world, memory } = build();
+        world.permissions.add('chapter-config:view');
+        const saved = await saveAnswer(ME, {
+          reads: [
+            {
+              type: 'tool',
+              name: 'points_standings',
+              permission: 'chapter-config:view',
+            },
+          ],
+        });
+        const before = memory.turns[0].sealed;
+        const removed = async () =>
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed;
+        world.down.add('permissions');
+        expect(await removed()).toBe(true);
+        expect(memory.turns[0].sealed).toBe(before);
+        world.down.clear();
+        expect(await removed()).toBe(false);
+      });
+
       it('still takes out for good a turn another read fails outright', async () => {
         const { saveAnswer, service, world, memory } = build();
         const saved = await saveAnswer(ME, { reads: [DOCUMENT, EXEC] });
@@ -1664,6 +1724,29 @@ describe('AskHistoryService', () => {
       expect(await removed(followed!.id)).toBe(false);
       world.follows = [];
       expect(await removed(followed!.id)).toBe(true);
+    });
+
+    it('opens a reply in its thread, on an answer saved without one, and saves nothing (#9330)', async () => {
+      const { saveAnswer, service, world, memory } = build();
+      world.messages.set('m-reply', {
+        channel_id: 'ch-general',
+        is_deleted: false,
+        thread_root_id: 'm-1',
+      });
+      const said = (message_id: string) => ({
+        type: 'message',
+        channel_id: 'ch-general',
+        message_id,
+      });
+      const saved = await saveAnswer(ME);
+      fromBefore(memory, cites(said('m-reply'), said('m-1')));
+      const before = memory.turns[0].sealed;
+      const { turns } = await service.read(saved!.id, ME, NOW, null);
+      expect(turns[0].answer!.sources.map(({ target }) => target)).toEqual([
+        { ...said('m-reply'), thread_root_id: 'm-1' },
+        said('m-1'),
+      ]);
+      expect(memory.turns[0].sealed).toBe(before);
     });
 
     it('takes out an answer naming a channel the owner has since left', async () => {

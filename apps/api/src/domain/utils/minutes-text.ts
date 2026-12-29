@@ -21,6 +21,19 @@ export function oneLine(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
 }
 
+/** The stop that ends a sentence, and not an initial: "S. Rivera" is one name. */
+const SENTENCE_END = /(?<!(?<!\p{L})\p{L})[.?!]["'”’)]*\s+/gu;
+
+/**
+ * Where a transcript may be cut at a sentence: just past each one that ends
+ * with more after it.
+ */
+export function sentenceEnds(text: string): number[] {
+  return [...text.matchAll(SENTENCE_END)].map(
+    (match) => match.index + match[0].length,
+  );
+}
+
 /** The most bullets a drafted TL;DR keeps (#5523): it is read at a glance. */
 export const TLDR_MAX_BULLETS = 6;
 

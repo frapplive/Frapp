@@ -63,14 +63,34 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
   /**
    * Shared inside a read-only scope (`readOnceShared`): the channel open read
    * (#7465) runs several route handlers' access checks on one channel, and
-   * each would read its row again. Outside a scope it reads every time.
+   * each would read its row again. Outside a scope it reads every time. Where
+   * the scope has the chapter's whole list, the row is picked out of it, as
+   * {@link findByIds} does.
    */
   async findById(id: string, chapterId: string): Promise<ChatChannel | null> {
     const channel = await readOnceShared(
       sharedReadKeys.channel(chapterId, id),
-      () => this.findByIdQuery(id, chapterId),
+      async () => {
+        const listed = await this.fromSharedList(chapterId);
+        return (
+          listed?.find((row) => row.id === id) ??
+          this.findByIdQuery(id, chapterId)
+        );
+      },
     );
     return chaptersOwn(channel);
+  }
+
+  /**
+   * The chapter's list, when this scope has already read it. Null when it
+   * hasn't, or that read failed. A channel made after it was read is missing
+   * from it, so a caller reads any id it didn't answer.
+   */
+  private async fromSharedList(
+    chapterId: string,
+  ): Promise<ListedChatChannel[] | null> {
+    if (!hasSharedRead(sharedReadKeys.chapterChannels(chapterId))) return null;
+    return this.findByChapter(chapterId).catch(() => null);
   }
 
   private async findByIdQuery(
@@ -179,22 +199,14 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     if (!ids.length) return [];
     // Inside a bootstrap that is already reading the chapter's whole list (its
     // `channels` section), pick these rows out of it: a read saved for each
-    // section that resolves ids (unread counts, pins; #5755). That
-    // list can fail, and a channel created after it was read is missing from
-    // it: any id it didn't answer is read here as before, so this answer
-    // never depends on either.
-    if (hasSharedRead(sharedReadKeys.chapterChannels(chapterId))) {
-      const listed = await this.findByChapter(chapterId).catch(() => null);
-      if (listed) {
-        const wanted = new Set(ids);
-        const found = listed.filter((channel) => wanted.has(channel.id));
-        for (const channel of found) wanted.delete(channel.id);
-        if (wanted.size === 0) return found;
-        return [
-          ...found,
-          ...(await this.findByIdsQuery(chapterId, [...wanted])),
-        ];
-      }
+    // section that resolves ids (unread counts, pins; #5755).
+    const listed = await this.fromSharedList(chapterId);
+    if (listed) {
+      const wanted = new Set(ids);
+      const found = listed.filter((channel) => wanted.has(channel.id));
+      for (const channel of found) wanted.delete(channel.id);
+      if (wanted.size === 0) return found;
+      return [...found, ...(await this.findByIdsQuery(chapterId, [...wanted]))];
     }
     return this.findByIdsQuery(chapterId, ids);
   }

@@ -144,6 +144,13 @@ export interface MoveTimer {
    */
   inFlight: () => number;
   /**
+   * The same for a file a screen is waiting on that comes straight from
+   * storage, not the API (#9236): a PDF, or one piece of it.
+   */
+  fileRead: () => (ok: boolean) => void;
+  /** File reads in flight now, from any move or none. */
+  filesInFlight: () => number;
+  /**
    * A screen's content is there, at `address` (what armed its marker: the
    * page with its parameters, never sent). Ends the open move with it as
    * `to`; with no move open it only becomes the `from` of the next one. The
@@ -171,6 +178,10 @@ export interface OpenMove {
   apiReads: number;
   /** Of those, the ones that failed (#8162). */
   apiFailed: number;
+  /** Files read straight from storage for it (#9236). */
+  fileReads: number;
+  /** Of those, the ones that failed. */
+  fileFailed: number;
   /** A screen is loading for it (`keep`): it outlives the abandon limit. */
   kept: boolean;
   /** A swipe back brought its screen, and `pressedAt` is when that arrived. */
@@ -186,6 +197,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
   let current: string | null = null;
   let currentAddress: string | null = null;
   let inFlight = 0;
+  let filesInFlight = 0;
 
   // Lazy: an open move past its limit is dropped by the next event that
   // reads it, so the timer needs no timer of its own.
@@ -204,6 +216,8 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       pageRequests: 0,
       apiReads: 0,
       apiFailed: 0,
+      fileReads: 0,
+      fileFailed: 0,
       kept: false,
       swiped,
     };
@@ -267,6 +281,19 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       };
     },
     inFlight: () => inFlight,
+    fileRead() {
+      const open = live();
+      if (open) open.fileReads += 1;
+      filesInFlight += 1;
+      let answered = false;
+      return (ok) => {
+        if (answered) return;
+        answered = true;
+        filesInFlight -= 1;
+        if (!ok && open) open.fileFailed += 1;
+      };
+    },
+    filesInFlight: () => filesInFlight,
     content(screen, { seenBefore, address }) {
       const open = live();
       if (!open) {
@@ -357,6 +384,9 @@ export function stallReport(stall: StallRecord): {
       "stall.api_reads": capped(stall.apiReads, 50),
       "stall.api_pending": capped(stall.apiPending, 50),
       "stall.api_failed": capped(stall.apiFailed, 50),
+      "stall.file_reads": capped(stall.fileReads, 50),
+      "stall.file_pending": capped(stall.filePending, 50),
+      "stall.file_failed": capped(stall.fileFailed, 50),
     },
   };
 }
@@ -443,14 +473,18 @@ export interface StallRecord {
   apiPending: number;
   /** Reads this move sent that failed (#8162): a retry may be waiting. */
   apiFailed: number;
+  /** The same three for files read straight from storage (#9236). */
+  fileReads: number;
+  filePending: number;
+  fileFailed: number;
   /**
    * What held the screen (#8162), read in this order: `app`, the check ran
    * {@link STALL_BUSY_MS} or more late (the app's own thread was too busy);
    * `network`, it ran on time with a read in flight or one of the move's
    * reads failed (for `showed`, the move sent any read: they were answered
-   * by the time the content came); `screen`, none of those, so nothing the
-   * API client can see held it: the screen itself, or a read outside the
-   * client (Supabase direct, a token refresh).
+   * by the time the content came), API reads and files alike; `screen`, none
+   * of those, so nothing the timer was told of held it: the screen itself, or
+   * a read it can't see (Supabase direct, a token refresh, a photo).
    */
   cause: StallCause;
 }
@@ -458,15 +492,28 @@ export interface StallRecord {
 /** What held a stalled screen (#8162). */
 export type StallCause = "app" | "network" | "screen";
 
+type StallReads = Pick<
+  StallRecord,
+  | "apiReads"
+  | "apiPending"
+  | "apiFailed"
+  | "fileReads"
+  | "filePending"
+  | "fileFailed"
+>;
+
 /** The cause, from how late the check ran and the move's reads. */
 function stallCause(
   outcome: StallRecord["outcome"],
   lateMs: number,
-  reads: { apiReads: number; apiPending: number; apiFailed: number },
+  reads: StallReads,
 ): StallCause {
   if (lateMs >= STALL_BUSY_MS) return "app";
-  if (reads.apiPending > 0 || reads.apiFailed > 0) return "network";
-  return outcome === "showed" && reads.apiReads > 0 ? "network" : "screen";
+  const waiting = reads.apiPending + reads.filePending;
+  const failed = reads.apiFailed + reads.fileFailed;
+  if (waiting > 0 || failed > 0) return "network";
+  const sent = reads.apiReads + reads.fileReads;
+  return outcome === "showed" && sent > 0 ? "network" : "screen";
 }
 
 /** What the gate needs to watch for a stalled screen. */
@@ -503,6 +550,7 @@ export function createContentGate(
     | "cancel"
     | "open"
     | "inFlight"
+    | "filesInFlight"
   >,
   nextFrame: (run: () => void) => void,
   stall?: StallWatch,
@@ -563,6 +611,9 @@ export function createContentGate(
       apiReads: move?.apiReads ?? 0,
       apiPending: timer.inFlight(),
       apiFailed: move?.apiFailed ?? 0,
+      fileReads: move?.fileReads ?? 0,
+      filePending: timer.filesInFlight(),
+      fileFailed: move?.fileFailed ?? 0,
     };
     stall.onStall({
       from: watched.from,

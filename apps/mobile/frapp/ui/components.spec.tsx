@@ -1505,6 +1505,37 @@ describe("a toast", () => {
     expect(texts()).toEqual(["The screen"]);
   });
 
+  it("a long one stays fifteen seconds with its Undo, and a Dismiss for who has read it", async () => {
+    vi.useFakeTimers();
+    await draw(
+      <>
+        <Text>The screen</Text>
+        <Toaster />
+      </>,
+    );
+    const said = {
+      line: "Minutes deleted",
+      long: true,
+      action: { label: "Undo", onAction: vi.fn() },
+    };
+    act(() => {
+      toast(said);
+    });
+    act(() => {
+      vi.advanceTimersByTime(14_900);
+    });
+    expect(texts()).toEqual(["The screen", "Minutes deleted", "Undo"]);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(texts()).toEqual(["The screen"]);
+    act(() => {
+      toast(said);
+    });
+    act(() => pressable(CONTROL_WORDS.dismiss).props.onPress());
+    expect(texts()).toEqual(["The screen"]);
+  });
+
   it("its action acts and takes it down, and it leaves by itself after five seconds", async () => {
     vi.useFakeTimers();
     await draw(
@@ -1959,6 +1990,36 @@ describe("a tap outside a dialog", () => {
     vi.mocked(Keyboard.addListener).mockImplementation((() => ({
       remove: vi.fn(),
     })) as unknown as typeof Keyboard.addListener);
+  });
+
+  it("does nothing while its answer is being carried out (#9348)", async () => {
+    const onClose = vi.fn();
+    const asking = (busy: boolean) => (
+      <Dialog
+        open
+        busy={busy}
+        title="Delete this thread?"
+        actions={<Button label="Delete" onPress={vi.fn()} />}
+        onClose={onClose}
+      />
+    );
+    // Outside, and a screen reader's escape, which is what back does too.
+    const leaveBothWays = () =>
+      act(() => {
+        close().props.onPress();
+        tree!.root
+          .findAll(
+            (node) =>
+              typeof node.type === "string" && node.props.testID === "dialog",
+          )[0]!
+          .props.onAccessibilityEscape();
+      });
+    await draw(asking(true));
+    leaveBothWays();
+    expect(onClose).not.toHaveBeenCalled();
+    await draw(asking(false));
+    leaveBothWays();
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it("closes a choice that holds no field, its safe answer (the series question)", async () => {

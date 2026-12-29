@@ -69,8 +69,10 @@ export function useSchoolCouncils(schoolId: string | null) {
 }
 
 /**
- * Asks to join one of them. The row reads "Asked" once it's sent, and again
- * from the server, which answers the same whatever the council did with it.
+ * Asks to join one of them, which agrees to the Terms (the line under the
+ * councils says so), as a yes makes them a member with nothing more to press.
+ * The row reads "Asked" once it's sent, and again from the server, which
+ * answers the same whatever the council did with it.
  */
 export function useAskToJoinCouncil(schoolId: string | null) {
   const client = useFrappClient();
@@ -80,11 +82,15 @@ export function useAskToJoinCouncil(schoolId: string | null) {
     mutationFn: async (councilId: string) => {
       const { error } = await client.POST(
         "/v1/schools/{schoolId}/councils/{councilId}/join-requests",
-        { params: { path: { schoolId: schoolId!, councilId } } },
+        {
+          params: { path: { schoolId: schoolId!, councilId } },
+          body: { accept_terms_privacy: true },
+        },
       );
       if (error) throw error;
     },
     onSuccess: (_, councilId) => {
+      markLegalAcceptanceRecorded(queryClient);
       queryClient.setQueryData<SchoolCouncil[]>(
         schoolCouncilsKey(schoolId),
         (rows) =>

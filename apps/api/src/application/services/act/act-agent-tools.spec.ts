@@ -89,8 +89,11 @@ describe('the cards the tool loop may propose', () => {
       'Never ask for a day only to fill this in.',
     );
     expect(
-      askAgentSystem('Monday', { asker: true, from: false, cards: true }),
-    ).toContain('A detail a tool says may be left out is never missing');
+      askAgentSystem(
+        { yesterday: 'Sunday', today: 'Monday', tomorrow: 'Tuesday' },
+        { asker: true, from: false, cards: true },
+      ),
+    ).toContain('Leave out what a tool says may be left out');
   });
 
   it('says in every description that the card changes nothing by itself', () => {

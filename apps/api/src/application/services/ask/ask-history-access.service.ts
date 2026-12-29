@@ -46,6 +46,14 @@ export interface AskHistoryTurnReads {
   authorIds: readonly string[];
 }
 
+/** What one open found out about a chat's saved turns. */
+export interface AskHistoryCheck {
+  /** One per turn, in the order given. */
+  verdicts: AskHistoryVerdict[];
+  /** The first message of the thread each reply read is in, by reply id. */
+  threadRoots: ReadonlyMap<string, string>;
+}
+
 /** The live tool whose rule a backwork file is read by. */
 const BACKWORK_TOOL = 'find_backwork';
 /** A task's lookup value when the member reads it as assignee or follower. */
@@ -77,8 +85,9 @@ type Found = ReadonlyMap<string, string | null> | null;
  *   tasks module on;
  * - backwork: still published in the chapter, and the owner may still use
  *   the backwork read (`find_backwork`'s permission and module);
- * - a live read: the owner may still use that tool (`toolsMemberMayUse`). A
- *   name no tool has fails;
+ * - a live read: the owner may still use that tool (`toolsMemberMayUse`),
+ *   and still holds the officer permission it needed, if any. A name no tool
+ *   has fails;
  * - and nobody whose messages it read is someone the owner has blocked.
  *
  * One call per kind for the whole chat, never one per turn, each split into
@@ -123,12 +132,13 @@ export class AskHistoryAccessService {
     this.toolsByName = byName;
   }
 
-  /** One verdict per turn, in the order given. */
+  /** One verdict per turn, and the thread each reply they read is in. */
   async check(
     owner: AskConversationOwner,
     enabledModules: Record<string, boolean> | null,
     turns: readonly AskHistoryTurnReads[],
-  ): Promise<AskHistoryVerdict[]> {
+  ): Promise<AskHistoryCheck> {
+    const threadRoots = new Map<string, string>();
     const reads = turns.flatMap((turn) => turn.reads);
     const idsOf = <K extends AskHistoryRead['type']>(
       type: K,
@@ -178,12 +188,14 @@ export class AskHistoryAccessService {
         (chunk) =>
           this.messages
             .locateMessages({ chapterId, messageIds: chunk })
-            .then(
-              (places) =>
-                new Map(
-                  [...places].map(([id, place]) => [id, place.channel_id]),
-                ),
-            ),
+            .then((places) => {
+              for (const [id, { thread_root_id }] of places) {
+                if (thread_root_id) threadRoots.set(id, thread_root_id);
+              }
+              return new Map(
+                [...places].map(([id, place]) => [id, place.channel_id]),
+              );
+            }),
       ),
       this.lookup(
         'documents',
@@ -266,6 +278,8 @@ export class AskHistoryAccessService {
         : toolsMemberMayUse([rule], new Set(held.keys()), enabledModules)
             .length === 1;
     };
+    const holds = (permission: string): boolean | undefined =>
+      held === null ? undefined : held.has(WILDCARD) || held.has(permission);
     /** False wins over unknown, and unknown over true. */
     const all = (...results: Array<boolean | undefined>) =>
       results.includes(false)
@@ -299,8 +313,7 @@ export class AskHistoryAccessService {
           if (tasks === null) return undefined;
           if (!tasks.has(read.task_id)) return false;
           if (tasks.get(read.task_id) === READS_TASK) return true;
-          if (held === null) return undefined;
-          return held.has(WILDCARD) || held.has(SystemPermissions.TASKS_MANAGE);
+          return holds(SystemPermissions.TASKS_MANAGE);
         }
         case 'backwork':
           return all(
@@ -308,14 +321,17 @@ export class AskHistoryAccessService {
             mayUse(this.toolsByName.get(BACKWORK_TOOL)),
           );
         case 'tool':
-          return mayUse(this.toolsByName.get(read.name));
+          return all(
+            mayUse(this.toolsByName.get(read.name)),
+            read.permission ? holds(read.permission) : true,
+          );
         default:
           // A kind this server does not know can't be checked, so it fails.
           return false;
       }
     };
 
-    return turns.map((turn) => {
+    const verdicts = turns.map((turn): AskHistoryVerdict => {
       let unknown = false;
       for (const read of turn.reads) {
         const result = passes(read);
@@ -328,6 +344,7 @@ export class AskHistoryAccessService {
       }
       return unknown ? 'withhold' : 'keep';
     });
+    return { verdicts, threadRoots };
   }
 
   /**

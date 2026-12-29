@@ -20,11 +20,14 @@ const HANDS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
  * Another name in the same box (Schedule, then Month) opens at its own place.
  *
  * `name` left out keeps nothing. `axis` is `across` for a board of columns.
+ * `fresh` is a link to what is at its start: it opens there, wherever it was
+ * left.
  */
 export function useKeptScroll(
   box: RefObject<HTMLElement | null>,
   name: string | undefined,
   axis: keyof typeof AXES = "down",
+  fresh = false,
 ): void {
   const { read, write } = useKeptMemory();
   const shown = useRef<string | undefined>(undefined);
@@ -35,6 +38,7 @@ export function useKeptScroll(
     if (!node || name === undefined) return;
     const [at, whole, shows] = AXES[axis];
     const key = `scroll:${axis}:${name}`;
+    if (fresh) write(key, 0);
     const target = read<number>(key) ?? (switched ? 0 : node[at]);
     let placed: number | null = null;
     let restoring = true;
@@ -84,5 +88,5 @@ export function useKeptScroll(
       node.removeEventListener("scroll", onScroll);
       for (const hand of HANDS) node.removeEventListener(hand, settle);
     };
-  }, [box, name, axis, read, write]);
+  }, [box, name, axis, fresh, read, write]);
 }

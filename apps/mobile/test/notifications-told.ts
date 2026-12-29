@@ -31,7 +31,7 @@ const EACH: { [T in To]: Named<T>[] } = {
   minutes: [{ to: "minutes", meetingId: "m1", suggested: true }],
   tasks: [{ to: "tasks" }],
   member: [{ to: "member", userId: "u1" }],
-  invited: [{ to: "invited" }],
+  "join-requests": [{ to: "join-requests" }],
   profile: [
     { to: "profile", door: "points" },
     { to: "profile", door: "study" },

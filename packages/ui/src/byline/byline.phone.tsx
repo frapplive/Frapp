@@ -85,6 +85,7 @@ export function Byline({
   return (
     <View
       {...row}
+      collapsable={false}
       accessibilityElementsHidden={hidden}
       importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
       style={[row.style, styles.row]}

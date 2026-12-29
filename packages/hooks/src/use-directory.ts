@@ -225,7 +225,7 @@ export function useDirectory(input: {
   // The chapter's order is outside chat, so a chat only one reads it (#8877).
   const canOrder = !useChatOnly() && can("members:order", permissions);
   const invitedRead = useInvitedList({ enabled: canInvite });
-  // A council's Invited list leads with who asked to join it.
+  // A council's members have who asked to join it over them.
   const asksRead = useOpenJoinRequests({ enabled: canInvite });
   // Invited only for someone who can invite: anyone else asking for it
   // (a shared link, or a permission taken away while it is open) gets
@@ -781,15 +781,21 @@ export function useDirectory(input: {
   };
 
   const invited = invitedRead.data;
+  const leadsWithAsks =
+    council && canInvite && list === "actives" && typed.length === 0;
   const labels = {
     actives: (!council && activeRole?.name.trim()) || DIRECTORY_WORDS.members,
     newMembers: newRole?.name.trim() || DIRECTORY_WORDS.newMembers,
   };
   return {
-    // The tiers say who leads the list, so it waits for them too: officers
-    // found after it drew would push every row down.
+    // The tiers say who leads the list, so it waits for them too, as it does
+    // for who asked to join: found after it drew, either would push every row
+    // down.
     status:
-      membersRead.data && rolesKnown && !onFirstTry(tiersRead)
+      membersRead.data &&
+      rolesKnown &&
+      !onFirstTry(tiersRead) &&
+      !(leadsWithAsks && onFirstTry(asksRead))
         ? ("ready" as const)
         : membersRead.isError
           ? ("error" as const)
@@ -823,7 +829,7 @@ export function useDirectory(input: {
       newMembers: newMembers.length,
       alumni: alumni.length,
       all: current.length,
-      invited: (invited?.waiting.length ?? 0) + (asksRead.data?.length ?? 0),
+      invited: invited?.waiting.length ?? 0,
     },
     can: {
       invite: canInvite,
@@ -838,6 +844,11 @@ export function useDirectory(input: {
     },
     /** A council: one list of members, no Alumni (#5933). */
     council,
+    /**
+     * How many asked to join the council, over its members, for someone who
+     * can answer them; `null` where the list has no asks over it.
+     */
+    asked: leadsWithAsks ? (asksRead.data?.length ?? 0) : null,
     modules: { points: input.pointsOn, service: input.serviceOn },
     /** A member's place in the chapter's fraternal order (1 = oldest active), or `null`. */
     placeOf: (userId: string): number | null => places.get(userId) ?? null,

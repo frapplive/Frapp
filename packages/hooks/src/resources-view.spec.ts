@@ -7,10 +7,12 @@ import {
   searchResources,
 } from "./resources-browse";
 import {
+  documentRow,
   driveCopy,
   driveFolder,
   folderRow,
   recordingMinutesRow,
+  resourcesDataFixture,
 } from "./resources-fixtures";
 import {
   isResourcesDayOne,
@@ -19,6 +21,7 @@ import {
   placeFromParam,
   renamedFolderName,
   mayUploadHere,
+  movableFiles,
   resourcesTop,
   type ResourcesIndex,
   type ResourcesTopRow,
@@ -315,7 +318,7 @@ describe("Find's Documents group (3C4)", () => {
     const { index } = library();
     const rows = searchResources(
       index,
-      prepareResourceSearch(index),
+      prepareResourceSearch(index.documents),
       "stewardship",
     );
     const results = buildFindResults({
@@ -346,7 +349,11 @@ describe("Find's Documents group (3C4)", () => {
 
   it("lists no Documents group without files, or when it is hidden", () => {
     const { index } = library();
-    const rows = searchResources(index, prepareResourceSearch(index), "bylaws");
+    const rows = searchResources(
+      index,
+      prepareResourceSearch(index.documents),
+      "bylaws",
+    );
     const base = {
       query: "bylaws",
       filter: "All" as const,
@@ -380,5 +387,30 @@ describe("who sees what", () => {
         audience,
       ),
     ).toBe("tier:officers only");
+  });
+});
+
+describe("a page that holds only some of its files (#7680)", () => {
+  const partly = resourcesDataFixture({
+    folders: [folderRow("House", { files: 9, changed_at: null })],
+    documents: [
+      documentRow("Loose"),
+      ...[1, 2, 3].map((n) => documentRow(`Chart ${n}`, { folder: "House" })),
+    ],
+    viewer: { manages: true, uploads: true },
+  });
+
+  it("counts every file, and leads to the ones it doesn't list", () => {
+    const top = resourcesTop(partly.index!, null, { meetingsApart: false });
+    expect(top.count).toBe(10);
+    expect(top.groups).toHaveLength(1);
+    expect(top.groups[0]!.files).toHaveLength(3);
+    expect(top.groups[0]!.all).toBe(9);
+  });
+
+  it("offers none of a folder's files to tick until all are here", () => {
+    const house = partly.index!.byFolderName.get("House")!;
+    expect(movableFiles(house, partly)).toEqual([]);
+    expect(movableFiles({ ...house, whole: true }, partly)).toHaveLength(3);
   });
 });

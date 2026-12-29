@@ -40,6 +40,7 @@ vi.mock("@/frapp/chat/send-in-chat-picker", () => ({
 }));
 
 import { AskLinksCard } from "@/frapp/ask/ask-links-card";
+import { threadPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 
 const DRIVE = "https://drive.google.com/file/d/1AbC_dEf-GhIjKlMnOp/view";
@@ -158,9 +159,12 @@ describe("AskLinksCard", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
-  const draw = async (links: AskLink[], { task = false } = {}) => {
+  const draw = async (
+    links: AskLink[],
+    { task = false, sources = SOURCES } = {},
+  ) => {
     const answer = {
-      sources: SOURCES,
+      sources,
       links,
       link_task: task ? { id: TASK, title: "Fill out the form" } : null,
     } as unknown as AskAnswer;
@@ -258,7 +262,9 @@ describe("AskLinksCard", () => {
     );
     expect(said()).not.toContain("Suggested");
     await press("In Documents");
-    expect(spies.openLinkedPath).toHaveBeenCalledWith("/resource-file?id=d1");
+    expect(spies.openLinkedPath).toHaveBeenCalledWith(
+      "/resource-file?id=d1&opened=ask",
+    );
   });
 
   it("warns before a wider folder, and narrows this file alone", async () => {
@@ -315,6 +321,20 @@ describe("AskLinksCard", () => {
     await press("Go to message");
     expect(spies.openLinkedPath).toHaveBeenCalledWith(
       expect.stringContaining("m1"),
+    );
+  });
+
+  it("opens a reply in its thread, as its source does (#9330)", async () => {
+    await draw([link(DRIVE, { title: "Waiver.pdf" })], {
+      sources: SOURCES.map((source) => ({
+        ...source,
+        target: { ...source.target!, thread_root_id: "m0" },
+      })),
+    });
+    await press("More for Waiver.pdf");
+    await press("Go to message");
+    expect(spies.openLinkedPath).toHaveBeenCalledWith(
+      threadPath("c1", "m0", "m1"),
     );
   });
 

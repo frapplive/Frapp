@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { ChapterGoalService } from '../../../chapter-goal.service';
 import { PointsService } from '../../../points.service';
 import type {
   AgentReadTool,
@@ -15,6 +16,12 @@ import {
   longDay,
   quoted,
 } from './chapter-tool-kit';
+import {
+  goalLines,
+  GOAL_DAY_NOTE,
+  GOALS_UNREAD_NOTE,
+  goalsRead,
+} from './goal-lines';
 
 const TRANSACTIONS_LIMIT = 25;
 
@@ -43,29 +50,37 @@ const input = z.object({
 });
 type Args = z.infer<typeof input>;
 
-/** The asker's own points: `GET /v1/points/me`, with the totals by kind added up. */
+/**
+ * The asker's own points: `GET /v1/points/me`, with the totals by kind added
+ * up, beside their own goal (`GET /v1/goals/mine`).
+ */
 @Injectable()
 export class MyPointsAgentTool implements AgentReadTool<Args> {
   readonly name = 'my_points';
   readonly description =
-    "The asking member's own points: their totals this semester and all time, how many came from attendance, service, study and the rest in a period, and their latest point changes with the reason for each.";
+    "The asking member's own points: their totals this semester and all time, their points goal this semester when the chapter set one, how many came from attendance, service, study and the rest in a period, and their latest point changes with the reason for each.";
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = 'points';
   readonly effect = 'read' as const;
   readonly input = input;
   readonly reading = 'Reading your points';
 
-  constructor(private readonly points: PointsService) {}
+  constructor(
+    private readonly points: PointsService,
+    private readonly goals: ChapterGoalService,
+  ) {}
 
   async run(args: Args, context: AgentToolContext): Promise<AgentToolResult> {
     const { chapterId, userId, timeZone } = context;
-    const [all, semester, month] = await Promise.all([
+    const [all, semester, month, goals] = await Promise.all([
       this.points.getUserSummary(chapterId, userId, 'all'),
       this.points.getUserSummary(chapterId, userId, 'semester'),
       args.period === 'month'
         ? this.points.getUserSummary(chapterId, userId, 'month')
         : Promise.resolve(null),
+      goalsRead(this.goals.goalsForUser(chapterId, userId)),
     ]);
+    const goal = goals === 'unread' ? null : goals.points;
     const period = month ?? (args.period === 'all' ? all : semester);
     const words = PERIOD_WORDS[args.period];
     const byCategory = new Map<string, number>();
@@ -77,6 +92,7 @@ export class MyPointsAgentTool implements AgentReadTool<Args> {
     }
     const summary = [
       `Your points this semester: ${semester.balance}.`,
+      ...goalLines('points', semester.balance, goal),
       `Your points all time: ${all.balance}.`,
       ...(args.period === 'month'
         ? [`Your points this month: ${period.balance}.`]
@@ -101,6 +117,13 @@ export class MyPointsAgentTool implements AgentReadTool<Args> {
       cut > 0
         ? `${cut} earlier point changes not listed here. The totals above include them.`
         : null;
+    const notes = [
+      cutLine
+        ? `Showing the newest ${shown.length} of ${rows.length} point changes.`
+        : null,
+      goals === 'unread' ? GOALS_UNREAD_NOTE : null,
+      goal !== null && semester.balance < goal ? GOAL_DAY_NOTE : null,
+    ].filter(Boolean);
     return found(
       context,
       liveSource({
@@ -112,9 +135,7 @@ export class MyPointsAgentTool implements AgentReadTool<Args> {
         lines: [...summary, ...shown, ...(cutLine ? [cutLine] : [])],
       }),
       null,
-      cutLine
-        ? `Showing the newest ${shown.length} of ${rows.length} point changes.`
-        : null,
+      notes.length > 0 ? notes.join(' ') : null,
     );
   }
 }

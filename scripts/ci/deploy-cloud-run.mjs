@@ -75,7 +75,8 @@
 // nothing watches the service), API_HEALTHCHECK_URL (the API's public
 // `/health`, from Infisical), IMAGE_REF (a digest reference), DEPLOY_SHA,
 // ENV_BASELINE (the names recorded before the Infisical injection), and, for
-// the walk, SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (Infisical's too). Optional: SERVICE_LABEL, GITHUB_OUTPUT (gets `url=`
+// the walk, SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (Infisical's too). Optional: CONVERTER_URL
+// (deploy-office-converter.mjs), SERVICE_LABEL, GITHUB_OUTPUT (gets `url=`
 // and `revision=`).
 //
 // Unit tests: `scripts/ci/__tests__/deploy-cloud-run.test.mjs`.
@@ -127,6 +128,10 @@ export function defaultWalk({ apiOrigin, env = process.env, label, logger }) {
 const CONTAINER_PORT = 3001;
 // The deployed commit, under its name and its pre-#5378 one (deployed-commit.ts).
 const COMMIT_ENV_NAMES = ["DEPLOYED_GIT_COMMIT", "RENDER_GIT_COMMIT"];
+/** Where the API finds the Office converter; without it, Office files have no preview. */
+const CONVERTER_ENV_NAME = "OFFICE_CONVERTER_URL";
+/** The converter's address when its own step couldn't learn it: the API keeps the one it has. */
+export const CONVERTER_UNCHANGED = "unchanged";
 /**
  * Names Cloud Run sets itself and refuses as variables. Infisical still holds
  * PORT from when the API ran on Render; Cloud Run sets it to the declared port.
@@ -301,8 +306,14 @@ export function trafficForPromotion(traffic, revision) {
   ];
 }
 
+/** The converter's address the service has now, or null. */
+function converterOf(service) {
+  const env = service?.template?.containers?.[0]?.env ?? [];
+  return env.find(({ name }) => name === CONVERTER_ENV_NAME)?.value ?? null;
+}
+
 /** The service as the deploy owns it. */
-export function buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets, traffic }) {
+export function buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets, traffic, converterUrl = null }) {
   return {
     // Only the load balancer reaches the service, so the API has one public
     // path and one X-Forwarded-For chain to trust (#5269).
@@ -335,8 +346,11 @@ export function buildService({ runtimeAccount, image, revision, sha, minInstance
             // name, the only one an image from before #5378 reads, so it stays
             // while such a commit can still be deployed (#7312).
             ...COMMIT_ENV_NAMES.map((name) => ({ name, value: sha.toLowerCase() })),
+            // Google gives the converter's address when it makes the service,
+            // so it comes from the deploy, not Infisical (deploy-office-converter.mjs).
+            ...(converterUrl ? [{ name: CONVERTER_ENV_NAME, value: converterUrl }] : []),
             ...secrets
-              .filter(({ id }) => !COMMIT_ENV_NAMES.includes(id))
+              .filter(({ id }) => !COMMIT_ENV_NAMES.includes(id) && id !== CONVERTER_ENV_NAME)
               .map(({ id, version }) => ({ name: id, valueSource: { secretKeyRef: { secret: id, version } } })),
           ],
         },
@@ -428,6 +442,7 @@ export async function deployCloudRun({
   sha,
   healthUrl,
   infisicalKeys = null,
+  converterUrl = null,
   label = "Cloud Run",
   env = process.env,
   fetchImpl = fetch,
@@ -478,8 +493,9 @@ export async function deployCloudRun({
         );
       }
     }
+    const converter = converterUrl === CONVERTER_UNCHANGED ? converterOf(existing) : converterUrl;
     body = {
-      ...buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets: pinned, traffic }),
+      ...buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets: pinned, traffic, converterUrl: converter }),
       ...(existing?.etag ? { etag: existing.etag } : {}),
     };
     logger.log?.(
@@ -557,6 +573,7 @@ export function deployOptions(env = process.env) {
     image: assertDigestRef(text("IMAGE_REF")),
     sha: text("DEPLOY_SHA"),
     healthUrl: text("API_HEALTHCHECK_URL"),
+    converterUrl: env.CONVERTER_URL || null,
     label: env.SERVICE_LABEL ?? "Cloud Run",
   };
 }

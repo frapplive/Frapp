@@ -14,6 +14,7 @@ import type {
   ActivityTaskReads,
   ActivityUnreadStart,
   AddPhotosOutcome,
+  AiConnection,
   AiReport,
   AiRun,
   AiSuggestion,
@@ -120,8 +121,10 @@ import type {
   CouncilRoleHolder,
   CouncilSchoolShareRow,
   DecideCouncilReviewResult,
+  DeletedMinutes,
   DiscordAuthorLink,
   DiscordOAuthState,
+  DocumentFolderCount,
   Event,
   EventAgendaSuggestion,
   EventAgendaSuggestionRun,
@@ -191,6 +194,7 @@ import type {
   PushReceiptTicket,
   PushToken,
   ReleaseRingParts,
+  RestoreMinutesOutcome,
   Role,
   RoleTier,
   ScheduledNotificationDispatch,
@@ -339,6 +343,7 @@ export interface Database {
       ai_ask_photos: TableDefinition<AskPhotoRow>;
       ai_ask_trace_steps: TableDefinition<AskTraceStepRow>;
       ai_ask_traces: TableDefinition<AskTraceRow>;
+      ai_connections: TableDefinition<AiConnection>;
       ai_reports: TableDefinition<AiReport>;
       ai_runs: TableDefinition<AiRun>;
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;
@@ -416,6 +421,7 @@ export interface Database {
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       council_reviews: TableDefinition<CouncilReview>;
       council_school_shares: TableDefinition<CouncilSchoolShareRow>;
+      deleted_minutes: TableDefinition<DeletedMinutes>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
@@ -1439,6 +1445,18 @@ export interface Database {
         Args: { p_chapter_id: string; p_folder_id: string };
         Returns: boolean;
       };
+      /**
+       * `20261229031225`. Deletes minutes with everything that goes with
+       * them, held for `restore_minutes`; false when there were none.
+       */
+      delete_minutes: {
+        Args: {
+          p_chapter_id: string;
+          p_meeting_id: string;
+          p_deleted_by: string;
+        };
+        Returns: boolean;
+      };
       /** `20261124223705` (#5974) — deletes a PNM and its cascade; returns the count. */
       delete_pnm: {
         Args: { p_pnm_id: string };
@@ -1927,6 +1945,14 @@ export interface Database {
         };
         Returns: Task[];
       };
+      /**
+       * `20261229031225`. Of these stored recordings, the ones a recording or
+       * minutes held for Undo still name.
+       */
+      meeting_audio_still_named: {
+        Args: { p_paths: string[] };
+        Returns: string[];
+      };
       /** `20261216064227` (#6564), signed-in devices; service role only. */
       member_session_alive: {
         Args: { p_session_id: string };
@@ -2239,6 +2265,20 @@ export interface Database {
           events: Event[];
         } | null;
       };
+      /**
+       * `20261229025539` (#7680). What Resources opens with; `counts` are of
+       * the files that follow their folder. Null as in `read_resources`.
+       */
+      read_resources_summary: {
+        Args: { p_auth_id: string; p_chapter_id: string };
+        Returns:
+          | (NonNullable<
+              Database['public']['Functions']['read_resources']['Returns']
+            > & {
+              counts: DocumentFolderCount[];
+            })
+          | null;
+      };
       /** `20261224071727` (#8877). */
       record_chapter_referral: {
         Args: { p_new_chapter: string; p_slug: string };
@@ -2508,6 +2548,19 @@ export interface Database {
           platform_spent_before: number | string;
           platform_spent_after: number | string;
         }[];
+      };
+      /**
+       * `20261229031225`. Undo for `delete_minutes`; service role only, like
+       * it.
+       */
+      restore_minutes: {
+        Args: {
+          p_chapter_id: string;
+          p_meeting_id: string;
+          p_restored_by: string;
+          p_deleted_since: string;
+        };
+        Returns: RestoreMinutesOutcome;
       };
       /**
        * `20261130021214` (#6288) — a roll-call tick: the PRESENT row and the

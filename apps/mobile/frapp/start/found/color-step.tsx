@@ -26,7 +26,11 @@ export function ColorStep({ flow, logo }: { flow: FoundFlow; logo: HeldLogo }) {
     [away, hanging],
   );
   return (
-    <View style={styles.fill} onTouchStart={hanging ? flow.goOn : undefined}>
+    <View
+      collapsable={false}
+      style={styles.fill}
+      onTouchStart={hanging ? flow.goOn : undefined}
+    >
       <AwayProvider value={words}>
         <Stage
           step="color"

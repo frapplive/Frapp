@@ -88,6 +88,7 @@ import { AwaySummaryModule } from './modules/away-summary/away-summary.module';
 import { ChatCatchUpModule } from './modules/chat-catch-up/chat-catch-up.module';
 import { BackworkFillModule } from './modules/backwork-fill/backwork-fill.module';
 import { AiReportModule } from './modules/ai-report/ai-report.module';
+import { ConnectedAppModule } from './modules/connected-app/connected-app.module';
 import { CalendarFeedModule } from './modules/calendar-feed/calendar-feed.module';
 import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.module';
 import { GoogleDriveModule } from './modules/google-drive/google-drive.module';
@@ -191,6 +192,7 @@ import { validateEnv } from './config/env.validation';
     BackworkFillModule,
     AiReportModule,
     CalendarFeedModule,
+    ConnectedAppModule,
     GoogleCalendarModule,
     GoogleDriveModule,
     // After the AI modules it imports, so their routes keep their place in

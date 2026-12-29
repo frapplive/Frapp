@@ -113,6 +113,8 @@ console.log("\n=== Functional: Report this (20261112220000) ===");
     "ai_ask_traces.model",
     "ai_ask_traces.outcome",
     "ai_ask_traces.prompt_version",
+    // Which app a member connected, one of two names by check (#8039).
+    "ai_connections.app",
     "ai_reports.model",
     "ai_reports.prompt_version",
     "ai_reports.quoted_user_ids",

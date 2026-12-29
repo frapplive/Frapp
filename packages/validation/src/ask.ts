@@ -324,7 +324,17 @@ export type AskSourcePage = (typeof ASK_SOURCE_PAGES)[number];
 export type AskSourceTarget =
   | { type: "document"; document_id: string; page: number | null }
   | { type: "meeting"; meeting_id: string }
-  | { type: "message"; channel_id: string; message_id: string }
+  /**
+   * `thread_root_id` is set for a reply in a thread: the thread's first
+   * message. A channel's timeline never holds replies, so the reply opens in
+   * its thread.
+   */
+  | {
+      type: "message";
+      channel_id: string;
+      message_id: string;
+      thread_root_id?: string;
+    }
   | { type: "page"; page: AskSourcePage }
   /**
    * A backwork file. The client fetches `GET /v1/backwork/:id`'s signed
@@ -548,6 +558,12 @@ export const AskStreamEventSchema = z.discriminatedUnion("type", [
     names: z.array(z.string()),
   }),
   z.object({ v: version, type: z.literal("text"), delta: z.string() }),
+  /**
+   * The words streamed so far were not the answer: Frapp went back to
+   * reading, or is writing it again. A client takes them off the screen. A
+   * build that skips the event shows them until `done` replaces them.
+   */
+  z.object({ v: version, type: z.literal("discard") }),
   z.object({ v: version, type: z.literal("done"), answer: AskAnswerSchema }),
   /**
    * The member asked for something to be done. Ends the stream in place of
@@ -707,8 +723,14 @@ export function askSourceTarget(source: AskSource): AskSourceTarget | null {
     case "message": {
       const channel = text("channel_id");
       const message = text("message_id");
+      const root = text("thread_root_id");
       return channel && message
-        ? { type: "message", channel_id: channel, message_id: message }
+        ? {
+            type: "message",
+            channel_id: channel,
+            message_id: message,
+            ...(root ? { thread_root_id: root } : {}),
+          }
         : null;
     }
     case "page": {
@@ -729,8 +751,8 @@ export function askSourceTarget(source: AskSource): AskSourceTarget | null {
 /**
  * What Ask opens on (#4700): a few things to ask, each built by the server
  * from what the member's own account holds at that moment (their next event,
- * their open tasks, their dues, minutes they can read, their points). There
- * is no fixed list: a member whose account holds nothing gets none.
+ * their open tasks, minutes they can read, their points). There is no fixed
+ * list: a member whose account holds nothing gets none.
  *
  * `request` is true for the one suggestion that asks for something to be
  * done. Its words hold nothing anyone else wrote (only days), so a tap sends

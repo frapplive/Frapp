@@ -105,9 +105,7 @@ const BETWEEN_CHAPTERS_KINDS: ReadonlySet<ChatMessageKind> = new Set([
  *
  * The server-only kinds need no entry: their only writers are the modules' own
  * services, reached through controllers that carry `@RequireModule`. `dues` is
- * here although member-invoice routes stay ungated: that exemption keeps
- * *paying* reachable for a locked chapter (`spec/product/modules.md`), and
- * posting a dues card pays nothing.
+ * here so nobody can post a dues card while dues is taken out (#8258).
  */
 const MODULE_GATED_KINDS: Readonly<Partial<Record<ChatMessageKind, string>>> = {
   poll: 'polls',

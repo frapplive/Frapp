@@ -15,6 +15,7 @@ export function RowCard({ parts }: { parts: RowParts }) {
   if (!card) return null;
   return (
     <View
+      collapsable={false}
       style={[styles.card, own && styles.cardOwn, sending && styles.sending]}
     >
       <MessageCard

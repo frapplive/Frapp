@@ -41,6 +41,7 @@ What someone changing Documents has to know and cannot get from the code or the 
 - Folders are one flat list, drawn as a tree from " / " in the name. This was picked over real nesting because nesting would change who sees what.
 - A folder is drawn under another only when the member has the parent. No parent is ever invented, because its name would reveal a folder they can't see.
 - The "…" in a shortened Google Drive path stands for the levels left out. It is not a folder.
+- Resources opens from `GET /v1/documents/summary`: every folder with how many files it holds, and only the files that page shows. A folder's own files are read when it is opened. Only a search and Import a folder read every file. A chapter's Google Drive can hold thousands, and the Chapter tab once read them all to show one name.
 
 ## Folder management
 
@@ -111,7 +112,11 @@ What someone changing Documents has to know and cannot get from the code or the 
 ## Preview
 
 - PDFs are drawn by pdf.js from bytes and photos as images. The phone's PDF page has no network access. Keep it that way, because it runs over files members uploaded.
-- Office files have no preview, because it would send them to an outside converter. That is a privacy decision for Paul (#3889).
+- A large PDF is read in pieces, because a member waited for the whole of a scan before seeing its first page. On web a page that turns out wider than the ones before it is drawn to their width, or the pane's where that is more, so nothing moves under the reader.
+- How each file open ends is recorded, never with the file's name or id.
+- A Word, Excel or PowerPoint file opens as a PDF, which Frapp makes itself the first time someone opens the file and keeps beside it (Paul, 2026-12-28, #3889). Nothing goes to an outside service. A file that won't convert, because it is broken, behind a password or over 500 pages, still downloads.
+- The converter runs apart from the API, as an account with no access to anything, on a network with no way out, and is never told a file's name. LibreOffice opens files members uploaded there, so a file made to attack it must find nothing to reach, and nothing it starts or writes is left when the next chapter's file is opened.
+- The PDF copy goes when its file does, and is only ever reached through the file's own access check.
 
 ## Google Drive folder
 

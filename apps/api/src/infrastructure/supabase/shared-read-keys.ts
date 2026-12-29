@@ -21,6 +21,9 @@ export const sharedReadKeys = {
     `chapter_documents:files:${chapterId}:${limit}`,
   /** Every file, the rows that file minutes among them. */
   everyFile: (chapterId: string) => `chapter_documents:chapter:${chapterId}`,
+  /** What Resources opens with, for one member. */
+  documentsSummary: (chapterId: string, userId: string) =>
+    `chapter_documents:summary:${chapterId}:${userId}`,
   filesOpenPastFolder: (chapterId: string) =>
     `chapter_documents:open_past_folder:${chapterId}`,
   /** Covers folder names. */

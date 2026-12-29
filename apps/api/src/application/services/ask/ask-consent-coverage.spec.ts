@@ -45,8 +45,9 @@ const TOOL_ROWS: Record<string, readonly Row[]> = {
   SearchRecordsTool: ['chapter_records', 'meetings'],
   ReadMinutesTool: ['meetings'],
   ReadDocumentTool: ['chapter_records'],
-  // A file's name, format, folder and upload date, never its contents.
-  FindDocumentsTool: ['chapter_records'],
+  // A file's name, format, folder and upload date, never its contents, and
+  // the messages files were posted in.
+  FindDocumentsTool: ['chapter_records', 'channel_messages'],
   ListMeetingsTool: ['meetings'],
   // Frapp's public help pages: nothing of the chapter's or a member's.
   SearchHelpTool: [],

@@ -101,6 +101,7 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 | `KLIPY_API_KEY` | set | set | GIF search. Unset hides the picker. Both environments share one test key and its 100 calls an hour. It also signs each GIF result, so changing it spoils results already on someone's screen |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | set | set | A member linking their own Discord account (Settings, Linked apps). It is offered only when both, `API_URL` and `APP_URL` are set. `dev` and production share one Discord application, so resetting the secret for one breaks the other until both are updated (`frapp-internal/services/discord-sign-in.mdx`) |
 | `FRAPP_TEAM_EMAILS` | empty | set by Paul | Who gets the team's view of the suggestions board, and the messages reported between chapters: the sign-in emails, separated by commas ([`suggestions.md` § Frapp's team](../../../spec/behavior/suggestions.md#frapps-team)). Empty means nobody: members use the board all the same, but nobody can open a report between chapters. An address that isn't one fails boot |
+| `AI_CONNECTION_EMAILS` | empty | set by Paul | Who may connect their own Claude or ChatGPT to Frapp: the sign-in emails, separated by commas ([`ai.md` § Connected AI apps](../../../spec/behavior/ai.md#connected-ai-apps)). Empty means nobody, and taking an address out ends that person's connections at their next question. An address that isn't one fails boot |
 
 #### Key format
 
@@ -199,6 +200,7 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | --- | --- | --- |
 | `DEPLOYED_GIT_COMMIT`, and its old name `RENDER_GIT_COMMIT` until [#7312](https://github.com/frapplive/Frapp/issues/7312) | The deploy | The commit `/health` reports and Sentry's release |
 | `K_SERVICE` | Cloud Run | Knowing it runs on Cloud Run |
+| `OFFICE_CONVERTER_URL` | The deploy (`scripts/ci/deploy-office-converter.mjs`) | Where the Office converter answers. Unset, Word, Excel and PowerPoint files have no preview. To try them locally, run the image in `services/office-converter` and put its address in `apps/api/.env.local` |
 
 ### apps/web (Next.js — Vercel)
 

@@ -4,15 +4,16 @@ import {
   assertContentFreeProperties,
   JOIN_REQUEST_COUNCIL_NOT_FOUND_CODE,
   JOIN_REQUEST_GONE_CODE,
-  JOIN_REQUEST_INVITE_NOT_SENT_CODE,
 } from '@repo/validation';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
+import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { ICouncilReviewRepository } from '#domain/repositories/council-review.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { AnalyticsService } from './analytics.service';
 import type { InviteService } from './invite.service';
 import { JoinRequestService } from './join-request.service';
+import type { LegalAcceptanceService } from './legal-acceptance.service';
 import type { NotificationService } from './notification.service';
 import type { RbacService } from './rbac.service';
 
@@ -44,7 +45,7 @@ function setup() {
     ]),
     ask: jest.fn().mockResolvedValue(true),
     findOpen: jest.fn().mockResolvedValue([open]),
-    decide: jest.fn().mockResolvedValue(true),
+    decide: jest.fn().mockResolvedValue(ASKER),
     reopen: jest.fn().mockResolvedValue(undefined),
   };
   const schools = {
@@ -59,6 +60,9 @@ function setup() {
       ),
     ),
   };
+  const chapters = {
+    findById: jest.fn().mockResolvedValue({ name: 'Interfraternity Council' }),
+  };
   const reviews = {
     find: jest.fn().mockResolvedValue({ started_by: STARTER }),
     findFacts: jest
@@ -66,9 +70,7 @@ function setup() {
       .mockResolvedValue({ started_by_email: 'jordan@northfield.edu' }),
   };
   const email = { sendJoinRequestEmail: jest.fn().mockResolvedValue(true) };
-  const invites = {
-    createWithEmails: jest.fn().mockResolvedValue({ failed: [] }),
-  };
+  const invites = { admit: jest.fn().mockResolvedValue(undefined) };
   const notifications = {
     notifyMembers: jest.fn().mockResolvedValue(undefined),
   };
@@ -78,16 +80,19 @@ function setup() {
   const analytics = {
     trackForChapter: jest.fn().mockResolvedValue(undefined),
   };
+  const legal = { requireOrAccept: jest.fn().mockResolvedValue(undefined) };
   const service = new JoinRequestService(
     requests,
     schools as unknown as ISchoolRepository,
     users as unknown as IUserRepository,
+    chapters as unknown as IChapterRepository,
     reviews as unknown as ICouncilReviewRepository,
     email as unknown as IEmailProvider,
     invites as unknown as InviteService,
     notifications as unknown as NotificationService,
     rbac as unknown as RbacService,
     analytics as unknown as AnalyticsService,
+    legal as unknown as LegalAcceptanceService,
     { get: () => undefined } as unknown as ConfigService,
   );
   return {
@@ -101,6 +106,7 @@ function setup() {
     notifications,
     rbac,
     analytics,
+    legal,
   };
 }
 
@@ -117,10 +123,10 @@ describe('JoinRequestService (#8757)', () => {
   afterEach(() => jest.restoreAllMocks());
 
   describe('asking', () => {
-    it("tells everyone who can invite, and emails whoever started it, at the Invited list's address", async () => {
+    it('tells everyone who can invite, and emails whoever started it, at the address it is answered at', async () => {
       const { service, email, notifications, analytics } = setup();
 
-      await service.ask(SCHOOL, COUNCIL, ASKER);
+      await service.ask(SCHOOL, COUNCIL, ASKER, true);
       await afterAnswer();
 
       expect(notifications.notifyMembers).toHaveBeenCalledWith(
@@ -135,7 +141,7 @@ describe('JoinRequestService (#8757)', () => {
         expect.objectContaining({
           to: 'jordan@northfield.edu',
           councilUrl: expect.stringMatching(
-            /\/members\?tab=invited&space=council-1$/,
+            /\/members\?tab=invited&asks=actives&space=council-1$/,
           ) as string,
         }),
       );
@@ -147,11 +153,33 @@ describe('JoinRequestService (#8757)', () => {
       ).not.toThrow();
     });
 
+    it('keeps that they agreed to the Terms before there is an ask', async () => {
+      const { service, legal, requests, notifications } = setup();
+      const refused = new Error('The acceptance was not saved');
+      legal.requireOrAccept.mockRejectedValue(refused);
+
+      await expect(service.ask(SCHOOL, COUNCIL, ASKER, true)).rejects.toBe(
+        refused,
+      );
+      expect(legal.requireOrAccept).toHaveBeenCalledWith(ASKER, true);
+      expect(requests.ask).not.toHaveBeenCalled();
+      expect(notifications.notifyMembers).not.toHaveBeenCalled();
+    });
+
+    it('takes an ask from an app that says nothing of the Terms, and keeps no agreement', async () => {
+      const { service, legal, requests } = setup();
+
+      await service.ask(SCHOOL, COUNCIL, ASKER, false);
+
+      expect(requests.ask).toHaveBeenCalledWith(COUNCIL, ASKER);
+      expect(legal.requireOrAccept).not.toHaveBeenCalled();
+    });
+
     it('tells nobody about an ask that already stands', async () => {
       const { service, requests, email, notifications, analytics } = setup();
       requests.ask.mockResolvedValue(false);
 
-      await service.ask(SCHOOL, COUNCIL, ASKER);
+      await service.ask(SCHOOL, COUNCIL, ASKER, true);
       await afterAnswer();
 
       expect(notifications.notifyMembers).not.toHaveBeenCalled();
@@ -169,7 +197,7 @@ describe('JoinRequestService (#8757)', () => {
         reviews.findFacts.mockResolvedValue({ started_by_email: null });
         users.findById.mockResolvedValue({ display_name: 'Jo', email: own });
 
-        await service.ask(SCHOOL, COUNCIL, ASKER);
+        await service.ask(SCHOOL, COUNCIL, ASKER, true);
         await afterAnswer();
 
         expect(
@@ -194,7 +222,7 @@ describe('JoinRequestService (#8757)', () => {
       const made = setup();
       breaks(made);
 
-      await made.service.ask(SCHOOL, COUNCIL, ASKER);
+      await made.service.ask(SCHOOL, COUNCIL, ASKER, true);
       await afterAnswer();
 
       expect(warned).toHaveBeenCalledTimes(1);
@@ -204,7 +232,7 @@ describe('JoinRequestService (#8757)', () => {
       const { service, rbac, email, notifications } = setup();
       rbac.findUserIdsWithPermissions.mockResolvedValue([VP]);
 
-      await service.ask(SCHOOL, COUNCIL, ASKER);
+      await service.ask(SCHOOL, COUNCIL, ASKER, true);
       await afterAnswer();
 
       expect(notifications.notifyMembers).toHaveBeenCalled();
@@ -216,7 +244,7 @@ describe('JoinRequestService (#8757)', () => {
       notifications.notifyMembers.mockRejectedValue(new Error('push is down'));
 
       await expect(
-        service.ask(SCHOOL, COUNCIL, ASKER),
+        service.ask(SCHOOL, COUNCIL, ASKER, true),
       ).resolves.toBeUndefined();
       await afterAnswer();
     });
@@ -226,9 +254,9 @@ describe('JoinRequestService (#8757)', () => {
       schools.findLiveMembership.mockResolvedValue(null);
 
       await expect(service.councilsAt(SCHOOL, ASKER)).resolves.toEqual([]);
-      await expect(codeFrom(service.ask(SCHOOL, COUNCIL, ASKER))).resolves.toBe(
-        JOIN_REQUEST_COUNCIL_NOT_FOUND_CODE,
-      );
+      await expect(
+        codeFrom(service.ask(SCHOOL, COUNCIL, ASKER, true)),
+      ).resolves.toBe(JOIN_REQUEST_COUNCIL_NOT_FOUND_CODE);
       expect(requests.ask).not.toHaveBeenCalled();
     });
 
@@ -236,7 +264,7 @@ describe('JoinRequestService (#8757)', () => {
       const { service, requests } = setup();
 
       await expect(
-        codeFrom(service.ask(SCHOOL, 'council-elsewhere', ASKER)),
+        codeFrom(service.ask(SCHOOL, 'council-elsewhere', ASKER, true)),
       ).resolves.toBe(JOIN_REQUEST_COUNCIL_NOT_FOUND_CODE);
       expect(requests.ask).not.toHaveBeenCalled();
     });
@@ -256,63 +284,102 @@ describe('JoinRequestService (#8757)', () => {
       });
     });
 
-    it("sends the normal invite to the school address, never the account's own", async () => {
-      const { service, requests, invites } = setup();
+    it('makes them a member, and tells them where they sign in', async () => {
+      const { service, requests, invites, notifications, email, analytics } =
+        setup();
 
       await service.accept(COUNCIL, REQUEST, VP);
+      await afterAnswer();
 
       expect(requests.decide).toHaveBeenCalledWith(COUNCIL, REQUEST, {
         status: 'accepted',
         decidedBy: VP,
       });
-      expect(invites.createWithEmails).toHaveBeenCalledWith(
+      expect(invites.admit).toHaveBeenCalledWith(COUNCIL, VP, {
+        userId: ASKER,
+        emails: ['sam@northfield.edu', 'sam-home@example.com'],
+      });
+      expect(notifications.notifyMembers).toHaveBeenCalledWith(
         COUNCIL,
-        VP,
-        undefined,
-        ['sam@northfield.edu'],
+        [ASKER],
+        expect.objectContaining({ title: "You're in Interfraternity Council" }),
+      );
+      expect(email.sendJoinRequestEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'sam-home@example.com',
+          title: "You're in Interfraternity Council",
+          councilUrl: expect.stringMatching(/\/\?space=council-1$/) as string,
+        }),
+      );
+      const [name, , properties] = analytics.trackForChapter.mock.calls[0] as [
+        string,
+        string,
+        Record<string, string>,
+      ];
+      expect(properties).toEqual({ answer: 'accepted' });
+      expect(() =>
+        assertContentFreeProperties({ name, properties }),
+      ).not.toThrow();
+    });
+
+    it("writes to the school address when nobody can be written to at the account's", async () => {
+      const { service, requests, email } = setup();
+      requests.findOpen.mockResolvedValue([
+        { ...open, account_email: 'x1@privaterelay.appleid.com' },
+      ]);
+
+      await service.accept(COUNCIL, REQUEST, VP);
+      await afterAnswer();
+
+      expect(email.sendJoinRequestEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'sam@northfield.edu' }),
       );
     });
 
-    it('sends one invite when two officers accept at once', async () => {
+    it('keeps them in, and reports it, when telling them fails', async () => {
+      const warned = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+      const { service, requests, email } = setup();
+      email.sendJoinRequestEmail.mockResolvedValue(false);
+
+      await expect(
+        service.accept(COUNCIL, REQUEST, VP),
+      ).resolves.toBeUndefined();
+      await afterAnswer();
+
+      expect(requests.reopen).not.toHaveBeenCalled();
+      expect(warned).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets them in once when two officers accept at once', async () => {
       const { service, requests, invites } = setup();
-      requests.decide.mockResolvedValue(false);
+      requests.decide.mockResolvedValue(null);
 
       await expect(
         codeFrom(service.accept(COUNCIL, REQUEST, VP)),
       ).resolves.toBe(JOIN_REQUEST_GONE_CODE);
-      expect(invites.createWithEmails).not.toHaveBeenCalled();
+      expect(invites.admit).not.toHaveBeenCalled();
     });
 
-    it('puts the ask back when the invite is refused, and says why', async () => {
-      const { service, requests, invites, analytics } = setup();
-      const refused = new Error('Too many invites today');
-      invites.createWithEmails.mockRejectedValue(refused);
+    it("puts the ask back, and tells nobody, when they couldn't be let in", async () => {
+      const { service, requests, invites, notifications, analytics } = setup();
+      const refused = new Error('The roles could not be read');
+      invites.admit.mockRejectedValue(refused);
 
       await expect(service.accept(COUNCIL, REQUEST, VP)).rejects.toBe(refused);
+      await afterAnswer();
+
       expect(requests.reopen).toHaveBeenCalledWith(COUNCIL, REQUEST);
+      expect(notifications.notifyMembers).not.toHaveBeenCalled();
       expect(analytics.trackForChapter).not.toHaveBeenCalled();
     });
 
-    it("puts the ask back when the invite's email didn't send", async () => {
-      const { service, requests, invites, analytics } = setup();
-      invites.createWithEmails.mockResolvedValue({
-        failed: ['sam@northfield.edu'],
-      });
-
-      await expect(
-        codeFrom(service.accept(COUNCIL, REQUEST, VP)),
-      ).resolves.toBe(JOIN_REQUEST_INVITE_NOT_SENT_CODE);
-      expect(requests.reopen).toHaveBeenCalledWith(COUNCIL, REQUEST);
-      expect(analytics.trackForChapter).not.toHaveBeenCalled();
-    });
-
-    it('dismisses without an invite or a word to who asked', async () => {
+    it('declines without letting them in or a word to who asked', async () => {
       const { service, invites, notifications, email } = setup();
 
       await service.dismiss(COUNCIL, REQUEST, VP);
       await afterAnswer();
 
-      expect(invites.createWithEmails).not.toHaveBeenCalled();
+      expect(invites.admit).not.toHaveBeenCalled();
       expect(notifications.notifyMembers).not.toHaveBeenCalled();
       expect(email.sendJoinRequestEmail).not.toHaveBeenCalled();
     });
@@ -320,7 +387,7 @@ describe('JoinRequestService (#8757)', () => {
     it("refuses an ask that isn't open here", async () => {
       const { service, requests } = setup();
       requests.findOpen.mockResolvedValue([]);
-      requests.decide.mockResolvedValue(false);
+      requests.decide.mockResolvedValue(null);
 
       for (const answer of [
         () => service.accept(COUNCIL, REQUEST, VP),

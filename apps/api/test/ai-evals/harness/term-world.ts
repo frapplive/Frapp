@@ -26,7 +26,8 @@
  *
  * **What the term chapter does not record**, so a tool says little about it:
  * points are one total per member for the term (no month view, no ledger),
- * events run two hours, nobody is excused, and study hours are not kept.
+ * an event with no end of its own runs two hours, nobody is excused, and
+ * study hours are not kept.
  *
  * Ids. The tools read ids as the database's (`uuid` columns, and a model
  * passes back `meeting:<uuid>`), and the synthetic chapter's are words
@@ -76,6 +77,7 @@ import {
 } from '../../../src/application/services/act/act-tools';
 import type { ActivityStanding } from '../../../src/application/services/activity-standing.service';
 import type { AiGatewayService } from '../../../src/application/services/ai/ai-gateway.service';
+import { AskChapterService } from '../../../src/application/services/ask/agent/ask-chapter.service';
 import { AskFromService } from '../../../src/application/services/ask/agent/ask-from.service';
 import type {
   AgentProposeTool,
@@ -104,6 +106,8 @@ import {
   SYNTHETIC_TIERS,
   type SyntheticMember,
 } from '../synthetic-chapter/roster';
+import { permissionsFor } from '../synthetic-chapter/permissions';
+import { chatFileReads } from './chat-files';
 import { createEvalCorpus } from './eval-corpus';
 import type {
   AgentInvocation,
@@ -115,7 +119,7 @@ import { NotFoundError } from '#domain/errors/domain-error';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
-/** The term chapter gives an event a start and no end. */
+/** How long an event runs when the term chapter gives it no end. */
 const EVENT_HOURS = 2;
 /** When the term's records begin: the first day of the fall term. */
 const TERM_START = '2026-08-24T12:00:00.000Z';
@@ -134,6 +138,9 @@ export function termId(id: string): string {
 
 const UUID_IN =
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/** A source that is a file or a meeting in a list, with no passage or section named. */
+const LISTED = new RegExp(`^(?:document|meeting):${UUID_IN.source}$`, 'i');
 
 /** Words a full-text search drops, so the stand-in does not demand them. */
 const COMMON_WORDS = new Set(
@@ -160,12 +167,18 @@ export interface TermWorld {
   cards: ReadonlyMap<string, ProposedCard>;
   retrieval: CorpusRetrievalService;
   from: AskFromService;
+  chapter: AskChapterService;
   /** What `AskService` reads beside its tools. */
   rbac: {
     getEffectivePermissions(): Promise<string[]>;
     findByChapter(): Promise<Role[]>;
   };
-  members: { findByUserAndChapter(userId: string): Promise<Member> };
+  members: {
+    findByUserAndChapter(userId: string): Promise<Member>;
+    findProfilesByChapter(chapterId: string): Promise<MemberProfile[]>;
+    findRosterByChapter(chapterId: string): Promise<MemberRosterEntry[]>;
+    nicknamesOn(chapterId: string): Promise<boolean>;
+  };
   users: {
     findDisplayIdentitiesByIds(
       ids: string[],
@@ -259,7 +272,7 @@ export function createTermWorld(
           : name === 'President'
             ? 'PRESIDENT'
             : null,
-    permissions: [],
+    permissions: permissionsFor({ role: name }),
     is_system: name === 'Member' || name === 'Alumni' || name === 'President',
     display_order: index,
     color: null,
@@ -379,6 +392,11 @@ export function createTermWorld(
     created_at: stamp,
     updated_at: stamp,
   });
+  // The chapter shows nicknames, so a member's is on their profile and on
+  // their roster row, as it is in the app.
+  const nicknameOf = (id: string): string | null =>
+    Object.entries(chapter.nicknames).find(([, who]) => who === id)?.[0] ??
+    null;
   const profiles: MemberProfile[] = chapter.members.map((entry) => ({
     id: termId(`member:${entry.id}`),
     user_id: termId(entry.id),
@@ -389,7 +407,7 @@ export function createTermWorld(
     created_at: stamp,
     updated_at: stamp,
     display_name: entry.name,
-    nickname: null,
+    nickname: nicknameOf(entry.id),
     first_name: null,
     last_name: null,
     avatar_url: null,
@@ -415,12 +433,13 @@ export function createTermWorld(
   const roster: MemberRosterEntry[] = chapter.members.map((entry) => ({
     user_id: termId(entry.id),
     display_name: entry.name,
-    nickname: null,
+    nickname: nicknameOf(entry.id),
     avatar_url: null,
     role_color: null,
     title: null,
   }));
   const members = {
+    nicknamesOn: (asked: string) => quietly(asked === chapterId),
     findRosterByChapter: (asked: string) =>
       quietly(asked === chapterId ? roster : []),
     findProfilesByChapter: (asked: string) =>
@@ -520,7 +539,7 @@ export function createTermWorld(
     location: termEvent.place,
     start_time: new Date(termEvent.start).toISOString(),
     end_time: new Date(
-      Date.parse(termEvent.start) + EVENT_HOURS * HOUR_MS,
+      termEvent.end ?? Date.parse(termEvent.start) + EVENT_HOURS * HOUR_MS,
     ).toISOString(),
     timing: 'timed',
     start_date: null,
@@ -557,6 +576,9 @@ export function createTermWorld(
     created_at: stamp,
   });
   const eventRows = chapter.events.map(eventRow);
+  for (const row of eventRows) {
+    row.notes = chapter.eventNotes?.[original.get(row.id) ?? ''] ?? null;
+  }
   const eventOf = (id: string, inChapter: string): Event => {
     const found =
       inChapter === chapterId
@@ -646,6 +668,7 @@ export function createTermWorld(
   };
   const excuses = {
     getMine: () => quietly({ excuse: null, receiver: null }),
+    pendingEventIdsOf: () => quietly<string[]>([]),
   };
 
   // ------------------------------------------- points, hours, dues, standing
@@ -688,6 +711,19 @@ export function createTermWorld(
       _chapterId: string,
       window: 'all' | 'semester' | 'month' = 'all',
     ) => quietly(window === 'month' ? [] : board),
+    getActiveSemesterSince: () => quietly(null),
+  };
+  const asked = {
+    points: chapter.requirement.points,
+    service: chapter.requirement.serviceHours * 60,
+  };
+  const goals = {
+    goalsForUser: () => quietly(asked),
+    getGoals: () =>
+      quietly({
+        points: { everyone: asked.points, roles: [] },
+        service: { everyone: asked.service, roles: [] },
+      }),
   };
   const serviceRows: ServiceEntry[] = chapter.serviceEntries.map(
     (entry, index) => ({
@@ -753,7 +789,7 @@ export function createTermWorld(
     findByUser: (asker: string): Promise<FinancialInvoice[]> => {
       const entry = person(asker);
       const owed = entry ? chapter.unpaidDues[entry.id] : undefined;
-      // Fall dues: $350, due Tuesday, October 7 (the October 5 minutes).
+      // Fall dues: $350, due Wednesday, October 7 (the October 5 minutes).
       // Whoever is not on the unpaid list has paid.
       return quietly(
         !entry || entry.role === 'Alumni'
@@ -915,6 +951,7 @@ export function createTermWorld(
         created_at: new Date(document.createdAt).toISOString(),
         thread_root_id: null,
         mentions: null,
+        files: document.chat!.files,
       })),
     ...chapter.directMessages.map((message, index) => ({
       id: termId(`dm-message:${index}`),
@@ -948,6 +985,7 @@ export function createTermWorld(
   const stretches: IChatCatchUpRepository = {
     // The term's chat holds no recruitment candidate's card.
     findRushRootIds: () => quietly(new Set<string>()),
+    ...chatFileReads(chapterId, messageRows),
     readThread: () => quietly(null),
     readChannelWindow: (input) =>
       quietly(
@@ -1264,11 +1302,30 @@ export function createTermWorld(
 
   // ---------------------------------------------------------- the minutes
   // Minutes are written as lines. "Decision:" and "Action:" lines are the
-  // minutes' own lists; the rest is the summary. No owner is recorded: the
-  // line names them, as the secretary wrote it.
+  // minutes' own lists; the rest is the summary. An action's owner and due
+  // day are read off its line ("Dante Reyes will ... by October 1."), the
+  // way the secretary picks them on the item in the app.
+  const ownedAction = (text: string, held: string) => {
+    const owner = chapter.members.find((entry) =>
+      text.startsWith(`${entry.name} will `),
+    );
+    const by = / by (?:\w+day, )?([A-Z][a-z]+ \d{1,2})\b/.exec(text)?.[1];
+    return {
+      text,
+      owner_user_id: owner ? termId(owner.id) : null,
+      due_date: by
+        ? new Date(`${by}, ${held.slice(0, 4)} 12:00Z`)
+            .toISOString()
+            .slice(0, 10)
+        : null,
+    };
+  };
   const meetingRows = here
     .filter((document) => document.sourceType === 'meeting_minutes')
     .map((document) => {
+      const held = new Date(
+        document.effectiveAt ?? document.createdAt,
+      ).toISOString();
       const lines = document.body.split('\n').map((line) => line.trim());
       const tagged = (tag: string) =>
         lines
@@ -1286,19 +1343,12 @@ export function createTermWorld(
           .join('\n'),
         announcements: '',
         decisions: tagged('Decision').map((text) => ({ text, vote: null })),
-        action_items: tagged('Action').map((text) => ({
-          text,
-          owner_user_id: null,
-          due_date: null,
-        })),
+        action_items: tagged('Action').map((text) => ownedAction(text, held)),
         officer_reports: '',
         old_business: '',
         new_business: '',
         discussion_log: '',
       };
-      const held = new Date(
-        document.effectiveAt ?? document.createdAt,
-      ).toISOString();
       const meeting: Meeting = {
         id: u(document.id),
         chapter_id: chapterId,
@@ -1337,6 +1387,7 @@ export function createTermWorld(
         event_end_time: null,
         can_edit: false,
         can_delete: false,
+        reads_whole_transcript: false,
       });
     },
   };
@@ -1361,22 +1412,8 @@ export function createTermWorld(
       minutes: null,
     }));
   const chapterDocuments = {
-    findByChapter: (
-      askedChapter: string,
-      _userId: string,
-      filter?: { search?: string },
-    ) =>
-      Promise.resolve(
-        askedChapter !== chapterId
-          ? []
-          : library.filter(
-              (document) =>
-                !filter?.search ||
-                document.title
-                  .toLowerCase()
-                  .includes(filter.search.toLowerCase()),
-            ),
-      ),
+    findByChapter: (askedChapter: string) =>
+      Promise.resolve(askedChapter === chapterId ? library : []),
   };
 
   // ------------------------------------------------------------ the tools
@@ -1394,6 +1431,7 @@ export function createTermWorld(
     AttendanceService: attendance,
     EventExcuseService: excuses,
     PointsService: points,
+    ChapterGoalService: goals,
     ActivityStandingService: standing,
     ServiceEntryService: service,
     FinancialInvoiceService: invoices,
@@ -1464,10 +1502,36 @@ export function createTermWorld(
   const ownerOf = (payload: Record<string, unknown>): string | null => {
     const ids = [
       payload.assignee_id,
-      ...(Array.isArray(payload.user_ids) ? payload.user_ids : []),
+      ...[payload.assignee_ids, payload.target_user_ids].flatMap((list) =>
+        Array.isArray(list) ? (list as unknown[]) : [],
+      ),
     ].filter((id): id is string => typeof id === 'string');
     const names = ids.flatMap((id) => person(id)?.name ?? []);
-    return names.length > 0 ? names.join(', ') : null;
+    if (names.length > 0) return names.join(', ');
+    // A task for a role or a tier names it instead of anyone in it.
+    for (const [key, rows] of [
+      ['audience_role_id', roles],
+      ['audience_tier_id', tierRows],
+    ] as const) {
+      const row = rows.find((entry) => entry.id === payload[key]);
+      if (row) return row.name;
+    }
+    return payload.audience ? 'everyone' : null;
+  };
+  /** When a task is due or an event starts, as the member reads it: the day, and the time when it has one. */
+  const dueOf = (payload: Record<string, unknown>): string | null => {
+    const at = payload.due_at ?? payload.due_date ?? payload.start_time;
+    if (typeof at !== 'string') return null;
+    return new Date(at.length === 10 ? `${at}T12:00:00Z` : at).toLocaleString(
+      'en-US',
+      {
+        timeZone: 'America/New_York',
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        ...(at.length === 10 ? {} : { hour: 'numeric', minute: '2-digit' }),
+      },
+    );
   };
   const nameOfKey = (key: string): string =>
     key.startsWith('tier:')
@@ -1536,6 +1600,7 @@ export function createTermWorld(
             kind: proposal.kind,
             title: titleOf(proposal.payload, proposal.kind),
             owner: ownerOf(proposal.payload),
+            due: dueOf(proposal.payload),
             ...(proposal.kind === 'new_event'
               ? { event: cardEventOf(proposal.payload) }
               : {}),
@@ -1606,17 +1671,27 @@ export function createTermWorld(
       tasks as never,
       tasks as never,
     ),
+    chapter: new AskChapterService(
+      scope,
+      members as never,
+      rbac as never,
+      roleTiers as never,
+    ),
     rbac: {
       getEffectivePermissions: rbac.getEffectivePermissions,
       findByChapter: () => quietly(roles),
     },
     members: {
+      ...members,
       findByUserAndChapter: (asked: string) =>
         members.findByUserAndChapter(asked, chapterId),
     },
     users,
     consent,
     documentFor(sourceId, quote) {
+      // A file or a meeting as a list names it (`find_documents`,
+      // `list_meetings`): the tool's own words about it, not its contents.
+      if (LISTED.test(sourceId)) return undefined;
       const passage = corpus.documentFor(sourceId, quote);
       const candidates = [
         ...(passage ? [passage] : []),

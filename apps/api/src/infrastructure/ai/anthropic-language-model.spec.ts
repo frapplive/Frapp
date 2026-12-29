@@ -301,6 +301,9 @@ describe('AnthropicLanguageModel', () => {
               type: 'object',
               properties: { query: { type: 'string' } },
             },
+            // A mark of its own: the first citable result changes the system
+            // text, and the tools are what is still the same after it.
+            cache_control: { type: 'ephemeral' },
           },
         ],
         output_config: { effort: 'medium' },
@@ -417,6 +420,78 @@ describe('AnthropicLanguageModel', () => {
       });
     });
 
+    it('says what the app has to say after a round as a system message, never as the member', async () => {
+      const { create, model } = clientReturning(
+        message({ content: [{ type: 'text', text: 'ok' }] }),
+      );
+      const wrote = [{ type: 'text', text: 'Quiet hours start at eleven.' }];
+      await model.generate({
+        ...agent,
+        rounds: [
+          {
+            replay: calling,
+            results: [
+              { callId: 'toolu_1', sources: [], note: 'Nothing found.' },
+            ],
+          },
+          { replay: wrote, results: [], appNote: 'From the Frapp app: cite.' },
+        ],
+      });
+
+      const [params] = create.mock.calls[0] as [
+        { messages: { role: string; content: unknown }[] },
+      ];
+      const sent = params.messages.slice(3);
+      expect(sent.map(({ role }) => role)).toEqual([
+        'assistant',
+        'user',
+        'assistant',
+        // A system message may not follow the model's own turn, so a round
+        // that read nothing gets a turn that says only that.
+        'user',
+        'system',
+      ]);
+      expect(sent[2].content).toEqual(wrote);
+      expect(sent[4].content).toBe('From the Frapp app: cite.');
+      // Nothing the app says is in a user turn, which a member could write.
+      expect(JSON.stringify(sent.slice(0, 4))).not.toContain('cite.');
+    });
+
+    it('keeps the cache mark on what was last read when an answer is sent back', async () => {
+      const { create, model } = clientReturning(
+        message({ content: [{ type: 'text', text: 'ok' }] }),
+      );
+      const read = (id: string) => ({
+        replay: [{ type: 'tool_use', id, name: 'roster', input: {} }],
+        results: [{ callId: id, sources: [], note: 'Nothing found.' }],
+      });
+      await model.generate({
+        ...agent,
+        cache: true,
+        rounds: [
+          read('toolu_1'),
+          read('toolu_2'),
+          {
+            replay: [{ type: 'text', text: 'Quiet hours start at eleven.' }],
+            results: [],
+            appNote: 'From the Frapp app: cite.',
+          },
+        ],
+      });
+
+      const [params] = create.mock.calls[0] as [
+        { messages: { content: unknown }[] },
+      ];
+      const marked = params.messages
+        .flatMap(({ content }) =>
+          Array.isArray(content)
+            ? (content as { tool_use_id?: string; cache_control?: unknown }[])
+            : [],
+        )
+        .filter((block) => block.cache_control);
+      expect(marked.map((block) => block.tool_use_id)).toEqual(['toolu_2']);
+    });
+
     it('puts a question’s photos after what Frapp knows and before its words (#8327)', async () => {
       const { create, model } = clientReturning(
         message({ content: [{ type: 'text', text: 'ok' }] }),
@@ -525,6 +600,33 @@ describe('AnthropicLanguageModel', () => {
       const result = await model.generate(agent);
 
       expect(result).toMatchObject({ truncated: true, toolCalls: [] });
+    });
+
+    it('runs no call from a turn that never fit its schema', async () => {
+      const { model } = clientReturning(
+        message({
+          content: calling,
+          stop_reason: 'schema_enforcement_failed',
+        }),
+      );
+
+      await expect(model.generate(agent)).rejects.toMatchObject({
+        kind: 'invalid_output',
+      });
+    });
+  });
+
+  it('reads nothing from a reply that never fit its schema, and reports what it cost', async () => {
+    const { model } = clientReturning(
+      message({
+        stop_reason: 'schema_enforcement_failed',
+        // Whole JSON, and still not to be trusted.
+        content: [{ type: 'text', text: '{"title":"Chapter"}' }],
+      }),
+    );
+    await expect(model.generate(structured)).rejects.toMatchObject({
+      kind: 'invalid_output',
+      details: { usage: { inputTokens: 100, outputTokens: 20 } },
     });
   });
 
