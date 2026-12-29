@@ -24,7 +24,7 @@ import { useNow } from "./use-now";
  * The caller's own timeout and mutes in the active chapter. A chapter with
  * nothing running reads `{ until: null, mutes: [] }`. A failed read (a council,
  * or an older API) reads as none: the server still refuses a timed-out write,
- * and chat-core's `refreshTimeoutIfRefused` re-reads this when it does.
+ * and chat-core's `refreshHoldIfRefused` re-reads this when it does.
  */
 export function useMyChatTimeout() {
   const client = useFrappClient();

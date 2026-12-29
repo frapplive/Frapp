@@ -203,6 +203,8 @@ export interface RawChatMessage {
   author_name?: string | null;
   author_avatar_path?: string | null;
   author_external_id?: string | null;
+  /** See `ChatMessage.from_chapter_id`. */
+  from_chapter_id?: string | null;
   content?: string | null;
   kind?: string | null;
   payload?: Record<string, unknown> | null;
@@ -298,6 +300,12 @@ export interface ChatMessage {
   author_avatar_path: string | null;
   /** The author's source-system id. Identity, not idempotency. */
   author_external_id: string | null;
+  /**
+   * The chapter or council the sender wrote for, in a conversation between
+   * chapters: it stays with the message when they change job or chapter.
+   * Absent in a chapter's own channel, and until the server has the row.
+   */
+  from_chapter_id?: string | null;
   content: string;
   kind: ChatMessageKind;
   payload: Record<string, unknown> | null;
@@ -831,6 +839,7 @@ export function normalizeRow(row: RawChatMessage): ChatMessage {
     author_name: row.author_name ?? null,
     author_avatar_path: row.author_avatar_path ?? null,
     author_external_id: row.author_external_id ?? null,
+    ...(row.from_chapter_id ? { from_chapter_id: row.from_chapter_id } : {}),
     content: row.content ?? "",
     kind: coerceKind(row.kind),
     payload: row.payload ?? null,
@@ -903,6 +912,9 @@ export function toRawRow(message: ChatMessage): RawChatMessage {
     author_name: message.author_name,
     author_avatar_path: message.author_avatar_path,
     author_external_id: message.author_external_id,
+    ...(message.from_chapter_id
+      ? { from_chapter_id: message.from_chapter_id }
+      : {}),
     content: message.content,
     kind: message.kind,
     payload: message.payload,

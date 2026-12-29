@@ -24,6 +24,13 @@ export function isBetweenChapters(channel: { type?: string | null }): boolean {
 }
 
 /**
+ * Where a client caches the caller's conversations between chapters. The
+ * chapter's own lists never hold them, so whatever is true of a channel by
+ * its id reads this one too.
+ */
+export const SHARED_CONVERSATIONS_KEY = ["channels", "shared"] as const;
+
+/**
  * The job a channel is for, from the key it is stored under
  * (`chat_channels.council_job`, the label in lower case), or null for one that
  * isn't a job's.

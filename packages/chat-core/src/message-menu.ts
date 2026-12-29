@@ -152,6 +152,11 @@ export type MessageMenuRowsInput = {
   canMute?: boolean;
   /** Block the sender (#2687): `MessageActions.canBlock`. */
   canBlock?: boolean;
+  /**
+   * The conversation is between chapters: no row for what a chapter keeps to
+   * its own channels, whatever else here says the viewer may do.
+   */
+  between?: boolean;
 };
 
 /** What the open conversation adds to {@link messageMenuInputFor}. */
@@ -238,6 +243,7 @@ export function messageMenuInputFor(
       canClosePoll: false,
       canForward: actions.canForward,
       forwardIn: context.forwardIn,
+      between: context.between,
     },
   };
 }
@@ -271,6 +277,8 @@ export function messageMenuInputFor(
  * beside the sharing rows, and Remove preview ends them. The moderation
  * rows, Time out, Mute and Block, sit with Report under the line, in
  * today's order, before Delete; Block is in red with Delete.
+ *
+ * Between chapters the rows in {@link CHAPTER_ONLY_ROWS} are left out.
  */
 export function messageMenuRows(input: MessageMenuRowsInput): {
   main: MessageMenuRowId[];
@@ -311,8 +319,24 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
   if (input.canMute) last.push("mute");
   if (input.canBlock) last.push("block");
   if (actions.canDelete) last.push("delete");
-  return { main, rare, last };
+  if (!input.between) return { main, rare, last };
+  const shared = (rows: MessageMenuRowId[]) =>
+    rows.filter((row) => !CHAPTER_ONLY_ROWS.has(row));
+  return { main: shared(main), rare: shared(rare), last: shared(last) };
 }
+
+/** What a conversation between chapters has no use for, or no one to do. */
+const CHAPTER_ONLY_ROWS: ReadonlySet<MessageMenuRowId> = new Set([
+  "flag",
+  "pin",
+  "unpin",
+  "remindMe",
+  "addToAgenda",
+  "forward",
+  "removePreview",
+  "timeOut",
+  "mute",
+]);
 
 /** Each row's words, one wording for both apps. */
 export const MESSAGE_MENU_ROW_LABELS: Record<MessageMenuRowId, string> = {
