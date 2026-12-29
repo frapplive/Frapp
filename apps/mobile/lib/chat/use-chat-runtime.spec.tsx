@@ -23,6 +23,7 @@ import React, { createContext } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { onMessageSent } from "@/lib/rating/rating-record";
 
 const apiClient = vi.hoisted(() => ({ GET: vi.fn() }));
 const viewer = vi.hoisted(() => ({ id: null as string | null }));
@@ -285,6 +286,22 @@ describe("useChatRuntime", () => {
       result.current.ctx?.track?.("outbox-queued", { attempts: 0 });
       expect(next).toHaveBeenCalledWith("outbox-queued", { attempts: 0 });
     } finally {
+      viewer.id = null;
+    }
+  });
+
+  it("tells the rating prompt of a message that went out (#9409)", () => {
+    viewer.id = "viewer-1";
+    const heard = vi.fn();
+    const stop = onMessageSent(heard);
+    try {
+      const { result } = renderHook(() => useChatRuntime(), {
+        wrapper: queryWrapper(),
+      });
+      result.current.ctx!.track!("outbox-confirmed", { attempts: 0 });
+      expect(heard).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
       viewer.id = null;
     }
   });

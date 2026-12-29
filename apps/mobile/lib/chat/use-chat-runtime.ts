@@ -47,6 +47,7 @@ import {
   createBackfillFetcher,
 } from "@repo/chat-core/realtime-manager";
 import { record } from "@repo/observability/identified-posthog";
+import { noteOutboxStep } from "@/lib/rating/rating-record";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { useIsApiAuthenticated } from "@/lib/use-is-api-authenticated";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -265,7 +266,8 @@ export function useChatActionContext(): ChatRuntime {
    * a queued send. `track` holds the chapter opt-out itself, and sends nothing
    * outside `AnalyticsProvider`. Stable, so `ctx` keeps its identity when the
    * opt-out answer arrives and the flush effect below doesn't start a second
-   * flush (`useLatestTrack`).
+   * flush (`useLatestTrack`). The rating prompt counts the same steps on the
+   * phone itself (`noteOutboxStep`), opted out or not.
    */
   const track = useLatestTrack();
 
@@ -279,7 +281,10 @@ export function useChatActionContext(): ChatRuntime {
       userId: viewerId,
       outbox,
       net: chatNetworkState,
-      track,
+      track: (event, properties) => {
+        noteOutboxStep(event, viewerId);
+        track(event, properties);
+      },
       onHeld: () => record("message-held", {}),
     };
   }, [queryClient, apiClient, supabase, viewerId, outbox, track]);
