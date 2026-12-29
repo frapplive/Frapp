@@ -272,12 +272,22 @@ describe("the members of a channel between chapters", () => {
     expect(within(second!).getAllByText("AT")).toHaveLength(2);
   });
 
-  it("opens a card only for someone in the member's own chapter", async () => {
+  it("opens a card for each of them, at another chapter too, but not for someone who has left", async () => {
     const onOpenMember = vi.fn();
+    shared.data!.people.push(
+      sharedPersonFixture("alone", {
+        name: "Alex Example",
+        chapter_id: null,
+      }),
+    );
     pane({ onOpenMember });
-    expect(screen.queryByRole("button", { name: /Riley/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Alex/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Riley/ }));
     await userEvent.click(screen.getByRole("button", { name: /Quinn/ }));
-    expect(onOpenMember).toHaveBeenCalledWith("mine", expect.anything());
+    expect(onOpenMember.mock.calls.map(([userId]) => userId)).toEqual([
+      "theirs",
+      "mine",
+    ]);
   });
 
   it("says it is loading, or that it didn't load", () => {

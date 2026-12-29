@@ -123,6 +123,7 @@ import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
 import { emptyPollDraft } from "@repo/chat-core/poll-draft";
+import { outsideRow } from "@/tests/outside-row";
 import { Conversation } from "./conversation";
 import { OpenChannelProvider, useOpenChannelDesk } from "../shell/open-channel";
 import {
@@ -195,6 +196,8 @@ const page = vi.hoisted(() => ({
   peopleOf: null as string | null,
   /** That read, as it stands. */
   people: {} as Record<string, unknown>,
+  /** The people of the conversation between chapters around what is drawn. */
+  around: null as unknown,
   isCouncil: false,
   /** Whether a chapter channel's readers were asked for. */
   membersAsked: true,
@@ -421,6 +424,7 @@ vi.mock("@repo/hooks/conversation-people", async (importOriginal) => ({
     return props.children;
   },
   useSharedPeople: () => page.people,
+  useConversationPeople: () => page.around,
 }));
 vi.mock("@repo/hooks/tenant-kind", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/tenant-kind")>()),
@@ -817,7 +821,19 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
     page.toast(said),
   ),
 }));
-vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
+vi.mock("./report-dialog", () => ({
+  ReportDialog: () => null,
+  ReportConversationDialog: ({ channelId }: { channelId: string | null }) =>
+    channelId ? <div role="dialog" aria-label={`report ${channelId}`} /> : null,
+}));
+// What the card of someone at another chapter holds is its own spec's.
+vi.mock("./outside-card", () => ({
+  OutsideCard: ({ of }: { of: { userId: string; chapterId: string } }) => (
+    <p>
+      card of {of.userId} from {of.chapterId}
+    </p>
+  ),
+}));
 vi.mock("@repo/hooks/composer-mentions", () => ({
   useComposerMentions: () => page.mentions,
 }));
@@ -1155,6 +1171,7 @@ beforeEach(() => {
   page.permissions = [];
   page.isCouncil = false;
   page.people = { data: { people: [], chapters: [] }, fetchStatus: "idle" };
+  page.around = null;
   page.scheduledLine = false;
   page.messages = [message("m1"), message("m2")];
   page.hasOlder = false;
@@ -1487,6 +1504,119 @@ describe("a channel between chapters", () => {
     page.isCouncil = true;
     render(<Conversation channel={ANNOUNCEMENTS} />);
     expect(page.heldBox).not.toBeNull();
+  });
+});
+
+describe("a conversation with someone at another chapter", () => {
+  const KAI = outsideRow("d-kai") as ChatChannel;
+  const card = "card of kai from delta";
+
+  it("says who they are and their chapter, never whether they are online", () => {
+    render(<Conversation channel={KAI} />);
+    expect(
+      screen.getByRole("heading", { name: "Kai Reyes" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("President, Delta Nu Rho")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /Online|Offline/ })).toBeNull();
+    expect(symbols()).toEqual([SIDE_PANE_WORDS.search]);
+    expect(page.membersAsked).toBe(false);
+  });
+
+  it("opens their card from their name over it, and nothing once it has closed", async () => {
+    const { unmount } = render(<Conversation channel={KAI} />);
+    await press("Kai Reyes");
+    expect(screen.getByText(card)).toBeInTheDocument();
+    unmount();
+    page.composer = null;
+    render(
+      <Conversation
+        channel={
+          outsideRow("d-kai", {
+            closed: "gone",
+            can_post: false,
+          }) as ChatChannel
+        }
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Kai Reyes" })).toBeNull();
+    expect(page.composer).toBeNull();
+    expect(page.closedLine).toBe(BETWEEN_WORDS.closed);
+    expect(page.kit).toMatchObject({ canReply: false, canReact: false });
+  });
+
+  it("opens their card from their name beside a message", () => {
+    page.around = {
+      type: "SHARED_DM",
+      viewerId: "u1",
+      personById: new Map([["kai", { here: true, chapter_id: "delta" }]]),
+    };
+    page.messages = [message("m1")];
+    render(<Conversation channel={KAI} />);
+    const name = screen.getByRole("button", { name: "Kai Reyes" });
+    act(() => (page.kit as RowKit).openProfile!("kai", name));
+    expect(screen.getByText(card)).toBeInTheDocument();
+  });
+
+  it("takes text alone until they write back, then what any conversation between chapters does", () => {
+    const { rerender } = render(
+      <Conversation
+        channel={outsideRow("d-kai", { texts_left: 2 }) as ChatChannel}
+      />,
+    );
+    expect(page.composer).toMatchObject({
+      placeholder: COMPOSER_WORDS.personPlaceholder("Kai Reyes"),
+      uploadTo: null,
+      dropZone: undefined,
+      onSendGif: undefined,
+      create: undefined,
+      card: { onStageGif: undefined },
+    });
+    rerender(<Conversation channel={KAI} />);
+    expect(page.composer).toMatchObject({
+      uploadTo: "d-kai",
+      dropZone: expect.anything(),
+      onSendGif: expect.any(Function),
+      card: { onStageGif: expect.any(Function) },
+      ask: null,
+      slash: null,
+      sendLater: null,
+    });
+    const { context } = page.composer!.create as ComposerCreate;
+    expect(context.forms.map((form) => form.command)).toEqual(["poll"]);
+  });
+
+  it("draws nobody typing, there or in a council's channel", () => {
+    page.typingUsers = ["u2"];
+    for (const channel of [KAI, PRESIDENTS]) {
+      const { container, unmount } = render(<Conversation channel={channel} />);
+      expect(container.querySelector(".ui-typing-row-row")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("waits for its people, as each message says who wrote it", () => {
+    page.people = { failureCount: 0, fetchStatus: "fetching" };
+    render(<Conversation channel={KAI} />);
+    expect(screen.queryByTestId("timeline")).toBeNull();
+  });
+
+  it("is hidden or reported from its ⋯", async () => {
+    render(<Conversation channel={KAI} />);
+    await press(CONVERSATION_MENU_WORDS.more);
+    expect(menuEntries()).toEqual([
+      CHANNEL_NOTIFICATIONS_LABEL,
+      COPY_CHANNEL_LINK_LABEL,
+      "—",
+      HIDE_CONVERSATION_LABEL,
+      "—",
+      BETWEEN_WORDS.report,
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: BETWEEN_WORDS.report }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "report d-kai" }),
+    ).toBeInTheDocument();
   });
 });
 

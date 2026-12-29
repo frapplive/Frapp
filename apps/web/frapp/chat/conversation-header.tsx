@@ -1,14 +1,14 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { otherMemberId, useMemberDisplayNames } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
-import { isCouncilRow } from "@repo/hooks/shared-conversations";
+import { useConversationFace } from "@repo/hooks/conversation-face";
+import { isCouncilRow, isOutsideRow } from "@repo/hooks/shared-conversations";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import {
-  backLabel,
   BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
-  CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
   moreLabel,
   SIDE_PANE_WORDS,
@@ -19,7 +19,12 @@ import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { PaneHeader } from "../ui/pane-header";
+import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { cn } from "../ui/cn";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { MeetingHeaderCard } from "./meeting-pane";
 import type { ConversationPanes } from "./use-conversation-panes";
 
@@ -41,6 +46,7 @@ export function ConversationHeader({
   meeting,
   entries,
   panes,
+  onOpenPerson,
 }: {
   channel: ChatChannel;
   /** Its name alone; `heading` is a channel's with its `#`. */
@@ -55,38 +61,51 @@ export function ConversationHeader({
   /** What its three dots hold. */
   entries: MenuEntry[];
   panes: ConversationPanes;
+  /** Opens the card of the one other person, at another chapter. */
+  onOpenPerson?: (anchor: HTMLElement) => void;
 }) {
   const names = useMemberDisplayNames();
+  const face = useConversationFace()(channel);
   const presence = useChapterPresenceContext();
   const group = channel.type === "GROUP_DM";
   const shared = isCouncilRow(channel) ? channel : null;
+  const outside = isOutsideRow(channel) ? channel : null;
+  // Only a member here is looked up in who is online: someone at another
+  // chapter can be on this roster too.
   const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   const otherLine = other ? presence.lineOf(other) : null;
   const open = panes.side?.kind;
   return (
     <PaneHeader
       title={heading}
+      titleMark={
+        onOpenPerson ? (
+          <button
+            type="button"
+            {...pressAttributes(PERSON_PRESS)}
+            onClick={(event) => onOpenPerson(event.currentTarget)}
+            className={cn(
+              "fr:block fr:max-w-full fr:cursor-pointer fr:truncate fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:hover:underline",
+              FOCUS_INSIDE_CLASS,
+            )}
+          >
+            <EmojiText text={heading} />
+          </button>
+        ) : undefined
+      }
       lead={
-        back || other || group ? (
+        back || face || group ? (
           <>
-            {back ? (
-              <div className="fr:-ml-2.5">
-                <IconButton
-                  symbol="back"
-                  label={backLabel(back.to)}
-                  word={CONTROL_WORDS.back}
-                  onClick={back.onBack}
+            {back ? <PaneBack {...back} /> : null}
+            {face ? (
+              <PersonFace onOpen={onOpenPerson}>
+                <Face
+                  name={title}
+                  {...face}
+                  size="medium"
+                  away={other ? awayWordOf(presence, other) : null}
                 />
-              </div>
-            ) : null}
-            {other ? (
-              <Face
-                name={title}
-                src={names.avatarFor(other)}
-                tint={names.avatarTintFor(other)}
-                size="medium"
-                away={awayWordOf(presence, other)}
-              />
+              </PersonFace>
             ) : null}
             {group ? (
               // A group's first faces, overlapping (R15Messages): the
@@ -114,19 +133,24 @@ export function ConversationHeader({
       meta={
         other
           ? (otherLine ?? undefined)
-          : group
-            ? CONVERSATION_MENU_WORDS.peopleCount(
-                (channel.member_ids ?? []).length,
+          : outside
+            ? BETWEEN_WORDS.personLine(
+                outside.person.title,
+                outside.chapter.name,
               )
-            : shared
-              ? BETWEEN_WORDS.headerLine(
-                  shared.job,
-                  shared.officers,
-                  shared.council_officers,
+            : group
+              ? CONVERSATION_MENU_WORDS.peopleCount(
+                  (channel.member_ids ?? []).length,
                 )
-              : memberCount !== null
-                ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
-                : undefined
+              : shared
+                ? BETWEEN_WORDS.headerLine(
+                    shared.job,
+                    shared.officers,
+                    shared.council_officers,
+                  )
+                : memberCount !== null
+                  ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
+                  : undefined
       }
       // R6Chat's order: Search, Pinned, Members, then the three dots.
       // A direct conversation has Search and the three dots (R6DMs),
@@ -172,5 +196,31 @@ export function ConversationHeader({
         </>
       }
     />
+  );
+}
+
+/** What a press on their name or face is recorded under. */
+const PERSON_PRESS = "conversation-header: person";
+
+/** Their face is the same press as the name, which the keyboard stops at. */
+function PersonFace({
+  onOpen,
+  children,
+}: {
+  onOpen?: (anchor: HTMLElement) => void;
+  children: ReactNode;
+}) {
+  if (!onOpen) return children;
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden="true"
+      {...pressAttributes(PERSON_PRESS)}
+      onClick={(event) => onOpen(event.currentTarget)}
+      className={cn(PART_PRESS_CLASS, "fr:rounded-full")}
+    >
+      {children}
+    </button>
   );
 }

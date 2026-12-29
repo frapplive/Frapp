@@ -614,12 +614,14 @@ export function ThreadPane({
               kit={kit}
             />
           ))}
-          <TypingRow
-            typingUsers={thread.typingUsers}
-            blockState={blockState}
-            viewerId={viewerId}
-            onTypists={null}
-          />
+          {between ? null : (
+            <TypingRow
+              typingUsers={thread.typingUsers}
+              blockState={blockState}
+              viewerId={viewerId}
+              onTypists={null}
+            />
+          )}
         </div>
       </div>
     );

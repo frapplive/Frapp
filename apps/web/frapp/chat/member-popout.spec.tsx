@@ -53,7 +53,15 @@ vi.mock("../directory/member-card", () => ({
   ),
 }));
 
-function Harness() {
+vi.mock("./outside-card", () => ({
+  OutsideCard: ({ of }: { of: { userId: string; chapterId: string } }) => (
+    <p>
+      {of.userId} of {of.chapterId}
+    </p>
+  ),
+}));
+
+function Harness({ chapterId }: { chapterId?: string } = {}) {
   const popout = useMemberPopout();
   return (
     <>
@@ -62,6 +70,7 @@ function Harness() {
         onClick={(event) =>
           popout.open({
             userId: "u1",
+            chapterId,
             anchor: event.currentTarget,
             side: "left",
           })
@@ -127,6 +136,15 @@ describe("a member's card", () => {
     expect(
       screen.getByRole("dialog", { name: "Winston Hewitt" }),
     ).toHaveTextContent("Card for u1");
+    await userEvent.click(name);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("holds the other card for the same person where they speak for another chapter", async () => {
+    render(<Harness chapterId="delta" />);
+    const name = screen.getByRole("button", { name: "Winston" });
+    await userEvent.click(name);
+    expect(screen.getByRole("dialog")).toHaveTextContent("u1 of delta");
     await userEvent.click(name);
     expect(screen.queryByRole("dialog")).toBeNull();
   });

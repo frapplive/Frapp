@@ -106,7 +106,8 @@ export function MembersPane({
 /**
  * Who is in a conversation between chapters: the council's officers with their
  * titles, then the chapters' with their chapters, whose letters are on each
- * face. Only someone from the viewer's own chapter has a card to open.
+ * face. A row opens their card, unless they are someone the viewer can't
+ * write to.
  */
 export function SharedMembersPane({
   channel,
@@ -152,7 +153,7 @@ export function SharedMembersPane({
               />
             ),
             line: row.line,
-            opens: pageOf(row.user_id)?.kind === "member",
+            opens: pageOf(row.user_id) !== null,
           }))}
           onOpen={onOpenMember}
           openId={openId}
