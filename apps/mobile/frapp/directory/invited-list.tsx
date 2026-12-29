@@ -32,6 +32,7 @@ import {
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { tellAs } from "@repo/ui/phone/toast";
 import { copyText } from "@repo/ui/phone/copy";
+import { ReadJoinRequestNotices } from "../shell/read-notices";
 
 /**
  * Who has not joined yet, on the phone (R15Directory's "Who has not joined
@@ -88,7 +89,12 @@ export function InvitedList({
     !asks.failed &&
     asks.rows.length + invited.waiting.length + invited.recent.length === 0
   ) {
-    return <EmptyPlace place="invites" onAdd={onInvite} />;
+    return (
+      <>
+        <ReadJoinRequestNotices />
+        <EmptyPlace place="invites" onAdd={onInvite} />
+      </>
+    );
   }
 
   const entriesOf = (row: InvitedRow): MenuEntry[] =>
@@ -143,7 +149,9 @@ export function InvitedList({
           onRetry={asks.retry}
           retrying={asks.retrying}
         />
-      ) : null}
+      ) : (
+        <ReadJoinRequestNotices />
+      )}
       {asks.rows.length > 0 ? (
         <View>
           <SectionHeader

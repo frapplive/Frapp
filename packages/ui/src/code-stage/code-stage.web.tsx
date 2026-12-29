@@ -9,10 +9,17 @@ const uiClass = webLook<CodeStageLook>("code-stage");
 const ACROSS = { width: "min(100%, 85dvh)" };
 
 /**
- * A sign-up form's code with the whole window to itself: its words over it,
+ * A code with the whole window to itself: its words over it,
  * or beside it where the window is wide enough to turn round on a table.
  */
-export function CodeStage({ name, line, code, link, close }: CodeStageProps) {
+export function CodeStage({
+  name,
+  line,
+  code,
+  foot,
+  close,
+  children,
+}: CodeStageProps) {
   return (
     <div
       className={uiClass(
@@ -47,27 +54,32 @@ export function CodeStage({ name, line, code, link, close }: CodeStageProps) {
           {line}
         </p>
       </div>
-      <div
-        data-viewer-hold
-        style={ACROSS}
-        className={uiClass(
-          "code",
-          {},
-          "fr:rail:col-start-2 fr:rail:row-span-2 fr:rail:row-start-1 fr:rail:justify-self-end fr:narrow:col-start-3 fr:narrow:col-span-3",
-        )}
-      >
-        <ScanCode {...code} />
-      </div>
-      <p
-        data-viewer-hold
-        className={uiClass(
-          "link",
-          {},
-          "fr:break-all fr:select-text fr:rail:self-start fr:rail:text-left fr:rail:text-display-small fr:rail:font-semibold fr:narrow:col-span-2",
-        )}
-      >
-        {link}
-      </p>
+      {code ? (
+        <div
+          data-viewer-hold
+          style={ACROSS}
+          className={uiClass(
+            "code",
+            {},
+            "fr:rail:col-start-2 fr:rail:row-span-2 fr:rail:row-start-1 fr:rail:justify-self-end fr:narrow:col-start-3 fr:narrow:col-span-3",
+          )}
+        >
+          <ScanCode {...code} />
+        </div>
+      ) : null}
+      {foot ? (
+        <p
+          data-viewer-hold
+          className={uiClass(
+            "link",
+            {},
+            "fr:break-all fr:select-text fr:rail:self-start fr:rail:text-left fr:rail:text-display-small fr:rail:font-semibold fr:narrow:col-span-2",
+          )}
+        >
+          {foot}
+        </p>
+      ) : null}
+      {children}
       {close}
     </div>
   );

@@ -5,22 +5,27 @@ import {
   COUNCIL_OWN_FORM,
   councilChapterLine,
   councilChapterRows,
-  councilChapterStats,
+  councilChapterFacts,
+  councilCandidateHead,
   councilChaptersById,
   councilCompare,
+  councilDayGroups,
   councilExportRows,
   councilFormName,
   councilFormWhen,
-  councilFormsLine,
   councilLivePicks,
+  councilMarkedChapters,
   councilNextSort,
   councilPairsHere,
   councilPicked,
   councilRecruitmentFilter,
   councilRecruitmentFilterRows,
+  councilRowMarks,
+  councilRowSaid,
   councilSeasonBody,
   councilSeasonChanges,
   councilSeasonDraft,
+  councilSeasonOpened,
   councilSeasonProblem,
   councilSeasonStanding,
   councilSorted,
@@ -52,6 +57,7 @@ function chapter(id: string, name: string, interested = 0) {
     chapter_id: id,
     name,
     mark_text: null,
+    color: "#2f8f5b",
     invited: false,
     interested,
     bids: 3,
@@ -107,7 +113,6 @@ describe("the forms a candidate filled out", () => {
     expect(councilFormName({ chapter_id: "gone" }, byId)).toBe(
       "Former chapter's form",
     );
-    expect(councilFormsLine(OWEN, byId)).toContain("Council's form");
   });
 
   it("says which code it came from, and when", () => {
@@ -120,24 +125,32 @@ describe("the forms a candidate filled out", () => {
 
 describe("where the season stands", () => {
   it.each([
-    ["before it opens", {}, new Date(2027, 0, 5), /^Opens Monday, January 11$/],
-    ["before bids", {}, NOW, /^Bids from Monday, February 1$/],
+    ["before it opens", {}, new Date(2027, 0, 5), /^Opens January 11$/],
+    ["before bids", {}, NOW, /^Bids from February 1$/],
     [
       "while bids are out",
       {},
       new Date(2027, 1, 5),
-      /^Bids until Friday, February 12$/,
+      /^Bids until February 12$/,
     ],
-    ["after bids", {}, new Date(2027, 1, 14), /^Ends Friday, February 19$/],
-    ["once over", {}, new Date(2027, 1, 22), /^Ended Friday, February 19$/],
+    ["after bids", {}, new Date(2027, 1, 14), /^Ends February 19$/],
+    ["once over", {}, new Date(2027, 1, 22), /^Ended February 19$/],
     [
       "with no bid window",
       { bid_window_opens_at: null, bid_window_closes_at: null },
       NOW,
-      /^Ends Friday, February 19$/,
+      /^Ends February 19$/,
     ],
   ])("%s", (_, over, now, line) => {
     expect(councilSeasonStanding(season(over), now)).toMatch(line);
+  });
+
+  it("says when it opened, only while it runs", () => {
+    expect(councilSeasonOpened(season(), new Date(2027, 1, 5))).toBe(
+      "Opened January 11",
+    );
+    expect(councilSeasonOpened(season(), new Date(2027, 0, 5))).toBeNull();
+    expect(councilSeasonOpened(season(), new Date(2027, 1, 22))).toBeNull();
   });
 });
 
@@ -251,7 +264,7 @@ describe("finding someone", () => {
 
   it("opens newest first, and a second press on a column turns it", () => {
     const order = (sort = COUNCIL_DEFAULT_SORT) =>
-      councilSorted(PEOPLE, sort, byId).map((c) => c.id);
+      councilSorted(PEOPLE, sort).map((c) => c.id);
     expect(order()).toEqual(["owen", "ari", "sam"]);
     const byName = councilNextSort(COUNCIL_DEFAULT_SORT, "name");
     expect(order(byName)).toEqual(["ari", "owen", "sam"]);
@@ -282,20 +295,118 @@ describe("finding someone", () => {
       councilPicked([OWEN, ARI, SAM], "dr", ended).map((c) => c.id);
     expect(order(false)).toEqual(["owen", "ari", "sam"]);
     expect(order(true)).toEqual(["sam", "owen", "ari"]);
-    const labels = (ended: boolean) =>
-      councilChapterStats(CHAPTERS[0]!, ended).map((s) => s.label);
-    expect(labels(false)).toContain("bids out");
-    expect(labels(true)).toContain("bids");
+  });
+
+  it("says a chapter's bids that are out, then every bid once it has ended", () => {
+    const facts = (ended: boolean) =>
+      councilChapterFacts(CHAPTERS[0]!, ended).map((f) => [f.label, f.value]);
+    expect(facts(false)).toEqual([
+      ["Interested", "5"],
+      ["Bids out", "1"],
+      ["Joined", "2"],
+    ]);
+    expect(facts(true)[1]).toEqual(["Bids", "3"]);
   });
 
   it("counts no bids for a chapter that is only invited (#9071)", () => {
     const invited = { ...CHAPTERS[0]!, invited: true, interested: 4 };
     for (const ended of [false, true]) {
-      expect(councilChapterStats(invited, ended)).toEqual([
-        { key: "interested", value: 4, label: "interested" },
+      expect(councilChapterFacts(invited, ended)).toEqual([
+        { label: "Interested", value: "4" },
       ]);
       expect(councilChapterLine(invited, ended)).toBe("4 interested");
     }
+  });
+});
+
+describe("the list by the day people signed up", () => {
+  const signed = (id: string, month: number, date: number) =>
+    candidate(id, id, { registered_at: day(month, date) });
+  const list = [
+    signed("a", 1, 20),
+    signed("b", 1, 19),
+    signed("c", 1, 19),
+    signed("d", 1, 18),
+    signed("e", 1, 14),
+    signed("f", 1, 13),
+  ];
+  const groups = (over = {}) =>
+    councilDayGroups(list, { sort: COUNCIL_DEFAULT_SORT, now: NOW, ...over });
+  const said = (over = {}) =>
+    groups(over).map((g) => [g.title, g.count, g.candidates.length]);
+
+  it("is under Today, Yesterday, This week and Earlier", () => {
+    expect(said()).toEqual([
+      ["Today", 1, 1],
+      ["Yesterday", 2, 2],
+      ["This week", 2, 2],
+      ["Earlier", 1, 1],
+    ]);
+  });
+
+  it("counts everyone in a day, drawn yet or not", () => {
+    expect(said({ drawn: 2 })).toEqual([
+      ["Today", 1, 1],
+      ["Yesterday", 2, 1],
+    ]);
+  });
+
+  it("is one list in any other order", () => {
+    for (const sort of [
+      { key: "name", dir: "asc" },
+      { key: "signed_up", dir: "asc" },
+    ])
+      expect(said({ sort })).toEqual([[null, 6, 6]]);
+    expect(councilDayGroups([], { sort: COUNCIL_DEFAULT_SORT })).toEqual([]);
+  });
+});
+
+describe("the chapters someone picked", () => {
+  it("draws a chapter that left by no color, named as former", () => {
+    expect(councilMarkedChapters(["dr", "gone"], byId)).toEqual([
+      {
+        chapter_id: "dr",
+        name: "Delta Rho",
+        mark_text: null,
+        color: "#2f8f5b",
+      },
+      {
+        chapter_id: "gone",
+        name: "Former chapter",
+        mark_text: null,
+        color: null,
+      },
+    ]);
+  });
+
+  it("ends a row with the one they joined, else their picks, and says them", () => {
+    const both = { ...OWEN, joined_chapter_ids: ["lm"] };
+    const names = (c: CouncilCandidate) =>
+      councilRowMarks(c, byId).marks.map((mark) => mark.name);
+    expect(names(OWEN)).toEqual(["Delta Rho", "Lambda Mu"]);
+    expect(names(both)).toEqual(["Lambda Mu"]);
+    expect(councilRowSaid(OWEN, byId)).toBe(
+      "Owen Example, Class of 2030, Delta Rho, Lambda Mu",
+    );
+    expect(councilRowSaid(both, byId)).toBe(
+      "Owen Example, Class of 2030, Joined: Lambda Mu",
+    );
+    // On a chapter's own page, only whether they joined that one.
+    expect(councilRowSaid(both, byId, "lm")).toMatch(/, Joined$/);
+    expect(councilRowSaid(both, byId, "dr")).toBe(
+      "Owen Example, Class of 2030",
+    );
+  });
+
+  it("says who they are on their own card", () => {
+    expect(councilCandidateHead(OWEN, NOW)).toEqual({
+      name: "Owen Example",
+      initials: "OE",
+      by: "Class of 2030",
+      stands: "Signed up today",
+    });
+    expect(councilCandidateHead(SAM, NOW).stands).toMatch(/ · Joined$/);
+    expect(councilCandidateHead(ARI, NOW).by).toBeNull();
   });
 });
 

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { FormCode } from "@repo/hooks/form-code";
 import { CONTROL_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { CodeStage } from "@repo/ui/phone/code-stage";
+import { CodeStage, type CodeStageProps } from "@repo/ui/phone/code-stage";
 import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Layer } from "@repo/ui/phone/layer";
@@ -20,31 +20,39 @@ export const markOf = ({ chapter }: FormCode) => (
   />
 );
 
-/** A form's code with the whole phone to itself, which stays awake for it. */
-export function CodeFullScreen({
+/** A form's code with the whole phone to itself. */
+export const CodeFullScreen = ({
   code,
   onClose,
 }: {
   code: FormCode;
   onClose: () => void;
-}) {
-  return (
-    <Layer onBack={onClose}>
-      <Stage code={code} onClose={onClose} />
-    </Layer>
-  );
-}
+}) => (
+  <CodeLayer
+    name={code.chapter.name}
+    line={code.line}
+    foot={code.link}
+    code={{ drawing: code.drawing, label: code.label, mark: markOf(code) }}
+    onClose={onClose}
+  />
+);
 
-function Stage({ code, onClose }: { code: FormCode; onClose: () => void }) {
-  useKeepAwake("form-code", { suppressDeactivateWarnings: true });
+type CodeLayerProps = Omit<CodeStageProps, "close"> & { onClose: () => void };
+
+/** A code over everything, on a phone that stays awake for it. */
+export const CodeLayer = (props: CodeLayerProps) => (
+  <Layer onBack={props.onClose}>
+    <Stage {...props} />
+  </Layer>
+);
+
+function Stage({ onClose, ...stage }: CodeLayerProps) {
+  useKeepAwake("code", { suppressDeactivateWarnings: true });
   const { top } = useSafeAreaInsets();
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <CodeStage
-        name={code.chapter.name}
-        line={code.line}
-        link={code.link}
-        code={{ drawing: code.drawing, label: code.label, mark: markOf(code) }}
+        {...stage}
         close={
           <View style={[styles.close, { top: top + BACK_TOP }]}>
             <IconButton

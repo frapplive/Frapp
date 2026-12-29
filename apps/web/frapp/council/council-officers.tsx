@@ -5,22 +5,22 @@ import {
   COUNCIL_JOBS,
   COUNCIL_OFFICERS_WORDS as WORDS,
 } from "@repo/validation";
-import { ChapterMark } from "@repo/ui/web/chapter-mark";
+import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
+import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
+import { Face } from "@repo/ui/web/face";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 
 /**
  * A council's Officers (#8921, `spec/behavior/council-officers.md`): who does
  * a job in every chapter, with the email Copy emails takes, then the chapters
- * with no one to write to and why. The jobs are chips over the list, as
- * VSCO's and Future's people lists have, and each person's row reads name,
- * place and role, then address, as Unify's and folk's do. The phone's:
+ * with no one to write to and why. The phone's:
  * `apps/mobile/frapp/council/council-officers.tsx`.
  */
 export function CouncilOfficers({
@@ -29,13 +29,14 @@ export function CouncilOfficers({
   list: ReturnType<typeof useCouncilOfficerList>;
 }) {
   const { query, people, gaps } = list;
+  const paint = useMemberAvatarPaint();
   if (query.isPending) {
     return (
       <Skeleton label={WORDS.loading}>
         <div className="fr:flex fr:flex-col fr:gap-1">
-          <SkeletonRow lead="thing" />
-          <SkeletonRow lead="thing" />
-          <SkeletonRow lead="thing" />
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
         </div>
       </Skeleton>
     );
@@ -75,7 +76,13 @@ export function CouncilOfficers({
             {people.map((row) => (
               <Row
                 key={row.key}
-                lead={<Mark chapter={row.chapter} />}
+                lead={
+                  <Face
+                    size="medium"
+                    name={row.name}
+                    tint={paint(row.userId, null)}
+                  />
+                }
                 title={row.name}
                 meta={row.meta}
                 // Its own line where both don't fit: an address reads whole.
@@ -103,7 +110,7 @@ export function CouncilOfficers({
               <Row
                 key={row.key}
                 emphasis="read"
-                lead={<Mark chapter={row.chapter} />}
+                lead={<ChapterMark {...markOf(row.chapter)} size="wide" />}
                 title={row.chapter.name}
                 meta={row.line}
               />
@@ -112,20 +119,5 @@ export function CouncilOfficers({
         </section>
       ) : null}
     </>
-  );
-}
-
-function Mark({
-  chapter,
-}: {
-  chapter: { name: string; mark_text: string | null };
-}) {
-  return (
-    <ChapterMark
-      name={chapter.name}
-      size="wide"
-      tone="neutral"
-      text={chapter.mark_text}
-    />
   );
 }

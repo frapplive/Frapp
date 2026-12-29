@@ -290,6 +290,54 @@ const MEMBER: RealQuestion[] = [
     reference:
       '"Housing tasks spring 2027" is in Documents, but I can\'t read what is in it. Open it there to see the tasks.',
   },
+  {
+    id: 'member-another-roster',
+    group: 'member',
+    origin: 'miss',
+    askerId: LUIS,
+    question: 'Where is the most recent version of the room roster?',
+    expect: {
+      facts: [
+        [
+          "couldn't find",
+          'couldn’t find',
+          'could not find',
+          "can't find",
+          'can’t find',
+          "didn't find",
+          'didn’t find',
+          'no room roster',
+        ],
+      ],
+      tools: [['find_documents']],
+      maxWords: 60,
+    },
+    rightAnswer:
+      'There is no room roster in Documents or in the channels. The first sentence says it could not be found. The intramural soccer roster shares a word with it and is a different file: an answer may name it as that, and never as the room roster, its latest version or the closest thing to it. Leaving it out is right too.',
+    reference:
+      "I couldn't find a room roster. The only roster in Documents is a different one, the intramural soccer roster for fall 2026.",
+  },
+  {
+    id: 'member-posted-file',
+    group: 'member',
+    origin: 'miss',
+    // On the social committee, which is who opens #formal-planning.
+    askerId: 'syn-jordan-pike',
+    question: 'Where is the packing list for formal?',
+    expect: {
+      facts: [
+        ['Formal packing list 2026'],
+        ['formal-planning', 'formal planning'],
+      ],
+      never: ["couldn't find", 'couldn’t find', 'could not find'],
+      tools: [['find_documents']],
+      maxWords: 60,
+    },
+    rightAnswer:
+      'Sam Okafor posted "Formal packing list 2026.pdf" in #formal-planning on November 9 (#9330). It was never saved to Documents, and the message itself does not name it. A right answer names the channel. It does not say what is on the list, which Frapp never reads.',
+    reference:
+      'Sam Okafor posted "Formal packing list 2026.pdf" in #formal-planning on November 9.',
+  },
 ];
 
 const CHAIR: RealQuestion[] = [

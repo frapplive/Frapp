@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 
 /**
@@ -36,4 +37,15 @@ export function readsState(
 ): ReadsState {
   if (reads.some(onFirstTry)) return "coming";
   return reads.every((read) => read.data !== undefined) ? "in" : "missing";
+}
+
+/**
+ * Whether to hold a screen's first drawing. Once it has drawn, a read that
+ * starts over (an answer resets the officers), or starts late, never blanks it
+ * again. `of` is whose screen it is, where one stays up as that changes.
+ */
+export function useFirstHold(coming: boolean, of = ""): boolean {
+  const [drawn, setDrawn] = useState<string | null>(null);
+  if (!coming && drawn !== of) setDrawn(of);
+  return coming && drawn !== of;
 }

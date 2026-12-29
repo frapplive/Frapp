@@ -32,7 +32,10 @@ import {
   SCHOOL_REPOSITORY,
   type ISchoolRepository,
 } from '#domain/repositories/school.repository.interface';
-import { directoryCardMarkText } from '#domain/utils/chapter-card-mark';
+import {
+  chapterCardColor,
+  directoryCardMarkText,
+} from '#domain/utils/chapter-card-mark';
 import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
 import { resolveAppOrigin } from '../../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../../infrastructure/observability/report-caught-failure';
@@ -341,6 +344,7 @@ function directoryChapter(
     org_archetype: row.archetype,
     university: row.university,
     mark_text: directoryCardMarkText(row),
+    color: chapterCardColor({ name: row.org_name }),
   };
 }
 

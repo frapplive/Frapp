@@ -13,7 +13,6 @@ import {
   SCHOOL_CODE_LENGTH,
   SCHOOL_CODE_RESEND_SECONDS,
   SCHOOL_STEP_COPY,
-  councilAskerLine,
   isPlainSchoolEmail,
 } from "@repo/validation";
 import { useEmailCodeForm, type EmailCodeForm } from "./email-code-form";
@@ -32,7 +31,6 @@ import {
   decideCouncilChapter,
   useRequestCouncil,
   type ChapterCouncilRow,
-  type CouncilChapterRow,
   type CouncilLink,
 } from "./use-council-chapters";
 import { refreshCouncilOfficers } from "./use-council-officers";
@@ -110,8 +108,10 @@ export type CouncilAnswer = "accepted" | "declined";
 /** The question an invite or a request opens, in both apps' words. */
 export interface CouncilQuestion {
   kind: CouncilWaiting["kind"];
-  /** Whose mark it shows: the other side's. */
+  /** The other side's. */
   name: string;
+  /** A chapter's letters and color; a council has its symbol. */
+  mark: { name: string; mark_text: string | null; color: string } | null;
   title: string;
   /** "Invited December 23 by Jordan Reyes". */
   line: string;
@@ -135,6 +135,7 @@ export function councilQuestion(
     return {
       kind: waiting.kind,
       name: waiting.councilName,
+      mark: null,
       title: WORDS.title(waiting.councilName),
       line: WORDS.invited(day, by?.name ?? null),
       sees: WORDS.sees(waiting.recruits),
@@ -148,6 +149,11 @@ export function councilQuestion(
   return {
     kind: waiting.kind,
     name: waiting.chapterName,
+    mark: {
+      name: waiting.chapterName,
+      mark_text: waiting.mark_text,
+      color: waiting.color,
+    },
     title: WORDS.title(waiting.chapterName),
     line: WORDS.asked(day),
     asker: by
@@ -159,27 +165,6 @@ export function councilQuestion(
     accept: WORDS.accept,
     decline: WORDS.decline,
     later: WORDS.later,
-  };
-}
-
-/**
- * A row waiting in the council's Chapters: who asked, for a request, and the
- * day it was asked or invited.
- */
-export function councilChapterWaiting(
-  { link }: Pick<CouncilChapterRow, "link">,
-  now: Date = new Date(),
-): { who: string | null; day: string | null } {
-  const day = formatDay(link.created_at, now);
-  if (link.proposed_by_side === "council") {
-    return { who: null, day: day && COUNCIL_INVITE_WORDS.invited(day, null) };
-  }
-  const by = link.asked_by;
-  return {
-    who: by
-      ? [councilAskerLine(by), by.school_email].filter(Boolean).join(" · ")
-      : null,
-    day: day && COUNCIL_REQUEST_WORDS.asked(day),
   };
 }
 

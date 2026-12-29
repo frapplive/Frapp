@@ -10,7 +10,12 @@ import {
 } from "./council-check-in";
 
 const screen = (code: CouncilScreen["code"]): CouncilScreen => ({
-  council: { id: "c", name: "Interfraternity Council", mark_text: "IFC" },
+  council: {
+    id: "c",
+    name: "Interfraternity Council",
+    mark_text: "IFC",
+    color: "#3E7BD6",
+  },
   name: "Hazing prevention",
   open: code !== null,
   code,

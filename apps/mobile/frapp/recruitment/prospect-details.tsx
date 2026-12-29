@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   useMemberDisplayNames,
   type RushPipelineCandidate,
@@ -38,6 +38,7 @@ import { Sheet } from "@repo/ui/phone/sheet";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
+import { reachPerson } from "../ui/reach-person";
 import { failed } from "./failed";
 
 /**
@@ -310,9 +311,6 @@ function TagSheet({
   );
 }
 
-/** A phone or email the device has no app to open (an iPad's tel:). */
-const COULD_NOT_OPEN = "Couldn't open that";
-
 /**
  * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
  * board's order: class, their answers, who referred them, then how to reach
@@ -328,8 +326,6 @@ function SignUpForm({
   canAnswer: boolean;
 }) {
   const form = useCandidateForm(candidate.id);
-  const open = (address: string) =>
-    void Linking.openURL(address).catch(failed(COULD_NOT_OPEN));
   let body: ReactNode;
   if (!form.data && candidate.origin !== "pnm") return null;
   if (form.isPending) {
@@ -363,7 +359,7 @@ function SignUpForm({
                 label={label}
                 value={value}
                 link
-                onPress={() => open(href)}
+                onPress={() => reachPerson(href)}
               />
             ) : (
               <Fact

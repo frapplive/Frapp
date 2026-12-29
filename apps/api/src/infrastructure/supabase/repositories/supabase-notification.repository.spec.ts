@@ -456,6 +456,43 @@ describe('SupabaseNotificationRepository — tenant scope', () => {
         'b-read': '2025-12-31T00:00:00.000Z',
       });
     });
+
+    it('leaves an ask to join a council unread on a visit to the Directory, and reads it by id (#9332)', async () => {
+      const member = (id: string, target: Record<string, string>) => ({
+        id,
+        user_id: USER_SHARED,
+        title: 'Sam',
+        body: 'hi',
+        data: { target },
+        read_at: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+      });
+      const pair = (prefix: string) => [
+        member(`${prefix}-ask`, { screen: 'members', view: 'invited' }),
+        member(`${prefix}-joined`, { screen: 'members', memberUserId: 'u-9' }),
+      ];
+      harness = createTenantHarness({
+        tables: {
+          notifications: [...pair('a').map(inA), ...pair('b').map(inB)],
+        },
+      });
+      repo = new SupabaseNotificationRepository(harness.client);
+
+      await harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.markAllRead(USER_SHARED, CHAPTER_B, READ_THROUGH, ['members']),
+      );
+      expect(readAtById()).toEqual({
+        'a-ask': null,
+        'a-joined': null,
+        'b-ask': null,
+        'b-joined': READ_THROUGH,
+      });
+
+      await repo.markAllRead(USER_SHARED, CHAPTER_B, READ_THROUGH, undefined, [
+        'b-ask',
+      ]);
+      expect(readAtById()['b-ask']).toBe(READ_THROUGH);
+    });
   });
 
   describe('rewriteChatMessageBody (#4418)', () => {

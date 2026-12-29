@@ -110,6 +110,9 @@ function build(options: {
     ),
     // Not read by Catch me up: Ask History's check (#7425).
     locateMessages: jest.fn(async () => new Map()),
+    // Nor these: Ask's tools read the names of files (#9330).
+    findFileMessages: jest.fn(async () => ({ messages: [], cut: false })),
+    fileNames: jest.fn(async () => new Map([['m-1', ['Budget.xlsx']]])),
   };
   const blocks = {
     findBlockedUserIds: jest.fn(async () => options.blocked ?? []),
@@ -335,7 +338,13 @@ describe('ChatCatchUpService', () => {
         stretches.readChannelWindow.mock.calls.map(([call]) => call),
       ).toEqual([
         expect.objectContaining({ before: at, limit: 4, keep: 'newest' }),
-        expect.objectContaining({ from: at, limit: 5, keep: 'oldest' }),
+        // The message asked about is kept even when it is only a file.
+        expect.objectContaining({
+          from: at,
+          limit: 5,
+          keep: 'oldest',
+          including: 'msg-hit',
+        }),
       ]);
       expect(read?.notRead).toBe(0);
     });
@@ -357,6 +366,7 @@ describe('ChatCatchUpService', () => {
         channelId: CHANNEL,
         rootId: 'msg-root',
         limit: 20,
+        including: 'msg-reply',
       });
 
       const root = build({
@@ -488,6 +498,35 @@ describe('ChatCatchUpService', () => {
       // 12 total - 6 walked before stopping = 6 not read.
       expect(read?.notRead).toBe(6);
       expect(read?.chatOff).toBe(false);
+    });
+  });
+
+  describe('withFiles', () => {
+    it("names each message's files, and leaves one with none as it was (#9330)", async () => {
+      const { service, stretches } = build({});
+      const message = (id: string) => ({
+        id,
+        senderId: 'sam',
+        senderName: 'Sam Ortiz',
+        content: 'Here it is.',
+        createdAt: '2026-11-12T00:00:00.000Z',
+        threadRootId: null,
+        mentionsReader: false,
+      });
+      const reader = { chapterId: CHAPTER, userId: READER };
+      expect(
+        await service.withFiles(reader, [message('m-1'), message('m-2')]),
+      ).toEqual([
+        { ...message('m-1'), files: ['Budget.xlsx'] },
+        message('m-2'),
+      ]);
+      expect(stretches.fileNames).toHaveBeenCalledWith({
+        chapterId: CHAPTER,
+        messageIds: ['m-1', 'm-2'],
+      });
+      stretches.fileNames.mockClear();
+      expect(await service.withFiles(reader, [])).toEqual([]);
+      expect(stretches.fileNames).not.toHaveBeenCalled();
     });
   });
 

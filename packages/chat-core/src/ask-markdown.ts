@@ -2,10 +2,12 @@ import {
   askAnswerSegments,
   askEntityParts,
   askLinkName,
+  askSourceTarget,
   bareUrls,
   type AskAnswer,
   type AskEntity,
   type AskLink,
+  type AskSource,
 } from "@repo/validation";
 import { MESSAGE_RENDER_ELEMENTS, MESSAGE_TITLE_ELEMENTS } from "./markdown";
 import { layOutAnswerBlocks, type HastNode } from "./markdown-flow";
@@ -32,7 +34,8 @@ import { flattenMessageMarkdown } from "./reply-preview";
  *   token just after a closing `**` kept the bold from closing.
  * - **People and channels.** The names the server listed (`askEntityParts`)
  *   become a `span` the client draws as chat draws a mention, in the same
- *   pass, which never looks inside code or a link's label.
+ *   pass, which never looks inside code or a link's label. A channel opens at
+ *   a message the answer cites from it (`remarkAskChannelMessages`).
  * - **Lists.** Chat's set has no lists: a message that starts with `- ` stays
  *   a line of text. An answer that lists things should read as a list. The
  *   new app's answer is laid out in blocks (`remarkAskBlocks`,
@@ -456,6 +459,95 @@ export function remarkAskAnswer({
       const siblings = parent.children ?? [];
       siblings.splice(siblings.indexOf(node), 1, ...parts);
     }
+  };
+}
+
+/** The property naming the cited message a channel's word opens at. */
+export const ASK_WORD_SOURCE = "data-ask-source";
+
+/** The channel each source's message is in, null for any other source. */
+export function askMessageChannels(
+  sources: readonly AskSource[],
+): Array<string | null> {
+  return sources.map((source) => {
+    const target = askSourceTarget(source);
+    return target?.type === "message" ? target.channel_id : null;
+  });
+}
+
+/** A channel's word or a cited message, where the answer's reader meets it. */
+interface ChannelStop {
+  /** The paragraph or heading it stands in, counted from the top. */
+  block: number;
+  channel: string;
+  /** The word's properties. Null for a citation. */
+  word: Record<string, string> | null;
+  /** The cited source's index. Null for a word. */
+  source: number | null;
+}
+
+/**
+ * Points a channel's word at a message the answer cites from that channel, so
+ * a press on "#officers" lands on what was said there and not at the
+ * channel's newest message. Of several, the one nearest what the word is
+ * about: the next one cited in its own paragraph, else the last one before it
+ * there, else the next one further down (a list under "In #officers:"), else
+ * the last one above. Its index in the answer's sources goes on
+ * `ASK_WORD_SOURCE`. A word whose channel has none cited opens the channel.
+ * Run right after `remarkAskAnswer`, while each marker is still in its
+ * sentence.
+ */
+export function remarkAskChannelMessages({
+  markers,
+  channels,
+}: {
+  markers: readonly AskMarker[];
+  /** From `askMessageChannels`. */
+  channels: readonly (string | null)[];
+}) {
+  return (root: MdastNode): void => {
+    const stops: ChannelStop[] = [];
+    let block = 0;
+    const read = (node: MdastNode): void => {
+      if (node.type === "paragraph" || node.type === "heading") block += 1;
+      const properties = node.data?.hProperties as
+        Record<string, string> | undefined;
+      if (node.type === "askEntity" && properties) {
+        if (properties["data-ask-entity"] === "channel")
+          stops.push({
+            block,
+            channel: properties["data-ask-id"]!,
+            word: properties,
+            source: null,
+          });
+        return;
+      }
+      if (node.type === "askMarker" && properties) {
+        const source = markers[Number(properties["data-ask-marker"])]?.source;
+        const channel = source === undefined ? null : channels[source];
+        if (channel)
+          stops.push({ block, channel, word: null, source: source! });
+        return;
+      }
+      for (const child of node.children ?? []) read(child);
+    };
+    read(root);
+
+    stops.forEach((stop, at) => {
+      if (!stop.word) return;
+      const cited = (other: ChannelStop) =>
+        other.source !== null && other.channel === stop.channel;
+      const beside = (other: ChannelStop) =>
+        cited(other) && other.block === stop.block;
+      const after = stops.slice(at + 1);
+      const before = stops.slice(0, at).reverse();
+      const found =
+        after.find(beside) ??
+        before.find(beside) ??
+        after.find(cited) ??
+        before.find(cited);
+      if (found) stop.word[ASK_WORD_SOURCE] = String(found.source);
+    });
   };
 }
 

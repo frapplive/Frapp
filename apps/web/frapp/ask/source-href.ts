@@ -9,6 +9,7 @@ import {
   type AskSource,
   type AskSourcePage,
 } from "@repo/validation";
+import { chatDeepLink } from "@/lib/chat/chat-links";
 import {
   POINTS_STANDINGS_HREF,
   standingHref,
@@ -35,11 +36,11 @@ const PAGE_PATHS_BY_SOURCE: Record<AskSourcePage, string | null> = {
 
 /**
  * Where a source opens in the new app, or null when it opens no page: the
- * document in Resources, the meeting's minutes, the message in its channel,
- * or the page its live data came from. Which sources open at all is
+ * document in Resources, the meeting's minutes, the message in its channel
+ * or its thread, or the page its live data came from. Which sources open at all is
  * `askSourceOpenTarget`, shared with the phone and today's web; the
- * document and message addresses are the app's one link shape
- * (`frappLinkWebHref`). Minutes open where a press on them opens anywhere
+ * document's address is the app's one link shape (`frappLinkWebHref`), and a
+ * message's is chat's (`chatDeepLink`). Minutes open where a press on them opens anywhere
  * in the new look (3B12, #7290; `minutesOpening`): posted on their
  * meeting's page, a draft in the editor, found in `minutes` (the list
  * `useMinutesMeetings` reads); minutes not in it yet keep their own
@@ -72,11 +73,10 @@ export function askSourceHref(
       });
     }
     case "message":
-      return frappLinkWebHref({
-        id: source.id,
-        kind: "message",
-        channel_id: target.channel_id,
-        message_id: target.message_id,
+      return chatDeepLink({
+        channelId: target.channel_id,
+        threadRootId: target.thread_root_id,
+        messageId: target.message_id,
       });
     case "page":
       return PAGE_PATHS_BY_SOURCE[target.page];

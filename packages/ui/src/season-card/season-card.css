@@ -1,0 +1,239 @@
+/* GENERATED from season-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-season-card-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-frame {
+    width: 100%;
+    border-radius: var(--fr-radius-pane);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-season-card-cut {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-cut {
+    width: 100%;
+    border-radius: var(--fr-radius-pane);
+    overflow: hidden;
+  }
+  .ui-season-card-end {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-end {
+    justify-content: center;
+    padding-block: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    background-color: var(--fr-color-ticket-stub-season);
+  }
+  .ui-season-card-term {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-term {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-season-card-rest {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-rest {
+    flex-grow: 1;
+    gap: var(--fr-spacing-4);
+    padding-top: var(--fr-spacing-3_5);
+    padding-bottom: var(--fr-spacing-3_5);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    background-image: var(--fr-background-image-paper-ticket-season);
+  }
+  .ui-season-card-stats {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-stats {
+    flex-direction: row;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-season-card-stat {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-stat {
+    flex: 1 1 0%;
+  }
+  .ui-season-card-number {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-number {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-season-card-says {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-says {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-season-card-timeline {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-timeline {
+    width: 100%;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-season-card-line {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-line {
+    width: 100%;
+    height: var(--fr-spacing-4);
+    justify-content: center;
+  }
+  .ui-season-card-rail {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-rail {
+    width: 100%;
+    height: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-full);
+    overflow: hidden;
+    background-color: var(--fr-color-paper-label-night);
+  }
+  .ui-season-card-gone {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-gone {
+    height: 100%;
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-ticket-stub-season);
+  }
+  .ui-season-card-bids {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-bids {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    bottom: var(--fr-spacing-0);
+    border-width: 2px;
+    border-radius: var(--fr-radius-full);
+    border-color: var(--fr-color-ticket-stub-season);
+  }
+  .ui-season-card-today {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-today {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    width: var(--fr-spacing-4);
+    height: var(--fr-spacing-4);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-paper-ink-light);
+  }
+  .ui-season-card-days {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-days {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--fr-spacing-3);
+  }
+  .ui-season-card-day {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-day {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-season-card-until {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-season-card-until {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-grow: 1;
+    text-align: right;
+    color: var(--fr-color-paper-ink-light);
+  }
+}

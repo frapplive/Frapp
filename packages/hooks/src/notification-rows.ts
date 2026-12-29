@@ -19,6 +19,7 @@ import { dayDelta, parseInstantOrBareLocalNoon } from "@repo/formatting";
 import type { PressedNotification } from "@repo/observability/identified-posthog";
 import {
   COUNCIL_NOTICE_SCREENS,
+  isJoinRequestNotice,
   raised,
   RUSH_SETTINGS_NOTIFICATION_SCREEN,
   SYSTEM_SENDER_ID,
@@ -799,7 +800,9 @@ export function notificationDestination(
   }
 
   if (target.memberUserId) return { to: "member", userId: target.memberUserId };
-  if (noticeId(row, "members", "view") === "invited") return { to: "invited" };
+  if (isRecord(row.data) && isJoinRequestNotice(row.data.target)) {
+    return { to: "invited" };
+  }
   if (target.profileDoor) return { to: "profile", door: target.profileDoor };
   if (target.reviewQueue) return { to: "service-review" };
   return { to: "place", place: target.place };

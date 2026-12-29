@@ -937,6 +937,7 @@ function Conversation({
                 loadOlder={loadOlder}
                 follow={follow}
                 landing={jumping.landing}
+                keepLanding={jumping.keepLanding}
                 jumping={jumping.active}
                 endJump={jumping.dismiss}
                 resume={resume}

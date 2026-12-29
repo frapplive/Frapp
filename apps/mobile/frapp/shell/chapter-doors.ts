@@ -4,7 +4,6 @@ import { useShellLook } from "@repo/hooks/shell-look";
 import {
   COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
-  hasCouncilCalendar,
   hasCouncilChapters,
   hasCouncilRecruitment,
   type ShellPlace,
@@ -42,8 +41,7 @@ const door = (place: ShellPlace): ChapterDoor => ({
 /**
  * The chapter's places this member has, for the Chapter tab's tiles and the
  * bar's Go to: one list, so a place is never in one and missing from the other. A
- * council leads with its own Calendar, its Recruitment (#8788) and its
- * Chapters (#8307), as web's council sidebar draws them.
+ * council leads with its Chapters (#8307) and its Recruitment (#8788).
  *
  * `settings` is Chapter settings, for a member with a Chapter page holding a
  * setting they can change, by the Settings lists' own rule (3F, #6456).
@@ -58,13 +56,13 @@ export function useChapterDoors(): {
   const settings = chapterSettingsPages(useSettingsPages("phone").pages);
   return {
     places: [
-      ...(hasCouncilCalendar(access)
+      ...(hasCouncilChapters(access)
         ? [
             {
-              key: "council-calendar",
-              label: SHELL_PLACE_NAMES.calendar,
-              symbol: "calendar" as const,
-              path: SHELL_PATHS.councilCalendar,
+              key: "council-chapters",
+              label: COUNCIL_CHAPTERS_COPY.title,
+              symbol: "council" as const,
+              path: SHELL_PATHS.councilChapters,
             },
           ]
         : []),
@@ -75,16 +73,6 @@ export function useChapterDoors(): {
               label: COUNCIL_RECRUITMENT_WORDS.title,
               symbol: PLACE_SYMBOLS.recruitment,
               path: SHELL_PATHS.councilRecruitment,
-            },
-          ]
-        : []),
-      ...(hasCouncilChapters(access)
-        ? [
-            {
-              key: "council-chapters",
-              label: COUNCIL_CHAPTERS_COPY.title,
-              symbol: "council" as const,
-              path: SHELL_PATHS.councilChapters,
             },
           ]
         : []),

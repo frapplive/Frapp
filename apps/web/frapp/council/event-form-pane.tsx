@@ -41,7 +41,7 @@ import { Popover } from "@repo/ui/web/popover";
 import { Choice } from "@repo/ui/web/segments";
 import { toast } from "@repo/ui/web/toast";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
-import { MemberMark } from "./recruitment-tables";
+import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 
 /**
  * A council's New event, and Edit on one (#8909; board ce-1), beside the
@@ -50,11 +50,14 @@ import { MemberMark } from "./recruitment-tables";
  */
 export function CouncilEventFormPane({
   editing,
+  day,
   onClose,
   onSaved,
   back,
 }: {
   editing: CouncilEventRow | null;
+  /** The day picked on the calendar. */
+  day?: string;
   onClose: () => void;
   onSaved: (event: CouncilEventDetail) => void;
   /** In a narrow window the form takes the page, with a crumb back. */
@@ -62,6 +65,7 @@ export function CouncilEventFormPane({
 }) {
   const form = useCouncilEventForm({
     editing,
+    day,
     onClose: back?.onBack ?? onClose,
     onSaved: (event) => {
       toast({
@@ -85,7 +89,7 @@ export function CouncilEventFormPane({
     ...chapters.map((row) => ({
       value: row.chapter.id,
       label: row.chapter.name,
-      lead: <MemberMark chapter={row.chapter} />,
+      lead: <ChapterMark {...markOf(row.chapter)} size="wide" />,
       group: WORDS.chapters,
     })),
   ];

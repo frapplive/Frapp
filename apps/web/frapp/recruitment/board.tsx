@@ -336,7 +336,6 @@ function Card({
   return (
     <CardPress
       track="board: a prospect"
-      aria-current={current || undefined}
       label={[name, line, twin ? STATUS_WORDS.duplicate : null]
         .filter(Boolean)
         .join(", ")}

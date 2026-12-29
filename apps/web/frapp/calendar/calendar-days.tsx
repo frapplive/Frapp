@@ -78,7 +78,7 @@ function EventTicket({
     </CardPress>
   );
   // A council's event is the council's to change, so it has no menu.
-  return row.event.council ? (
+  return row.event.council || row.event.own ? (
     ticket
   ) : (
     <ContextMenu
@@ -222,18 +222,18 @@ export function CalendarDays({
   schedule,
   taskRows,
   today,
-  waiting,
+  waiting = false,
   onNew,
   unmet,
   onClearFilters,
 }: {
   schedule: CalendarSchedule;
   /** The tasks' own read (`useCalendarData`'s `taskRows`). */
-  taskRows: unknown;
+  taskRows?: unknown;
   /** The list starts at today. */
   today: boolean;
   /** The tasks aren't read yet, so no day says it is empty (`tasksLoading`). */
-  waiting: boolean;
+  waiting?: boolean;
   /** New event, for someone who may make one, and why it can't be pressed. */
   onNew?: () => void;
   unmet?: string | null;

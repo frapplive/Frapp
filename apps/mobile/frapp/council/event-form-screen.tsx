@@ -46,7 +46,7 @@ import { Choice } from "@repo/ui/phone/segments";
 import { Sheet, SheetSearch } from "@repo/ui/phone/sheet";
 import { toast } from "@repo/ui/phone/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
-import { MemberMark } from "./recruitment-rows";
+import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
 
 /**
  * A council's New event and Edit on the phone (#8909; board cv-1), web's
@@ -55,15 +55,19 @@ import { MemberMark } from "./recruitment-rows";
  */
 export function CouncilEventFormScreen({
   editing,
+  day,
   onClose,
   onSaved,
 }: {
   editing: CouncilEventRow | null;
+  /** The day picked on the calendar. */
+  day?: string;
   onClose: () => void;
   onSaved: (event: CouncilEventDetail) => void;
 }) {
   const form = useCouncilEventForm({
     editing,
+    day,
     onClose,
     onSaved: (event) => {
       toast({
@@ -95,7 +99,7 @@ export function CouncilEventFormScreen({
     ...chapters.map((row) => ({
       value: row.chapter.id,
       label: row.chapter.name,
-      lead: <MemberMark chapter={row.chapter} />,
+      lead: <ChapterMark {...markOf(row.chapter)} size="wide" />,
       group: WORDS.chapters,
     })),
   ];

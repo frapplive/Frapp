@@ -67,6 +67,9 @@ export const SCHOOL_PAGE_WORDS = {
   joinedLower: "joined",
   download: "Download",
   nothing: "Nothing to show yet",
+  nobodyYet: "Nobody has signed up yet",
+  notJoined: "Not yet",
+  noOfficers: "None",
   onFile: "On file",
   more: (count: number) => `${count.toLocaleString()} more`,
 } as const;

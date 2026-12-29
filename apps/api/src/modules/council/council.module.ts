@@ -23,6 +23,7 @@ import {
 } from '../../interface/controllers/council.controller';
 import {
   ChapterCouncilEventController,
+  CouncilChapterSemesterController,
   CouncilCheckInController,
   CouncilEventController,
   CouncilScreenController,
@@ -82,6 +83,7 @@ import { SchoolModule } from '../school/school.module';
     CouncilSchoolSharesController,
     SchoolPagesController,
     CouncilEventController,
+    CouncilChapterSemesterController,
     ChapterCouncilEventController,
     CouncilScreenController,
     CouncilCheckInController,

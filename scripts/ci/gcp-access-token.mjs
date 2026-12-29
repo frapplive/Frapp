@@ -10,11 +10,11 @@
 import { writeFileSync } from "node:fs";
 
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken } from "./lib/gcp.mjs";
+import { googleAccessToken } from "./lib/gcp.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 async function main() {
-  const token = await deployerAccessToken({
+  const token = await googleAccessToken({
     provider: requireEnv("CLOUD_RUN_PROVIDER"),
     serviceAccount: requireEnv("CLOUD_RUN_DEPLOYER"),
   });

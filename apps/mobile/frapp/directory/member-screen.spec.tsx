@@ -465,6 +465,11 @@ describe("a member's page on the phone", () => {
     expect(Linking.openURL).toHaveBeenLastCalledWith("sms:+15185550142");
     await press(WORDS.email);
     expect(Linking.openURL).toHaveBeenLastCalledWith("mailto:cole@example.edu");
+    vi.mocked(Linking.openURL).mockRejectedValueOnce(new Error("no app"));
+    await press(WORDS.text);
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: MEMBER_CONTACT_COPY.textFailed }),
+    );
     act(() => tree!.unmount());
     state.profile = { ...COLE, phone: null };
     await draw();

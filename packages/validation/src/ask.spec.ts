@@ -273,6 +273,14 @@ describe("askSourceTarget", () => {
         target: { type: "message", channel_id: "c", message_id: "m" },
       }),
     ).toEqual({ type: "message", channel_id: "c", message_id: "m" });
+    // A reply names its thread too.
+    const reply = {
+      type: "message",
+      channel_id: "c",
+      message_id: "m",
+      thread_root_id: "r",
+    };
+    expect(askSourceTarget({ ...base, target: reply })).toEqual(reply);
     expect(
       askSourceTarget({ ...base, target: { type: "page", page: "events" } }),
     ).toEqual({ type: "page", page: "events" });

@@ -130,7 +130,15 @@ export function OpenedDay(props: OpenedDayProps<string>) {
               (around.count ?? asDrawn)(
                 <>
                   {faces}
-                  <span className={uiClass("countWords")}>{count}</span>
+                  <span
+                    className={uiClass(
+                      "countWords",
+                      {},
+                      "fr:min-w-0 fr:shrink",
+                    )}
+                  >
+                    {count}
+                  </span>
                 </>,
               )
             ) : null}

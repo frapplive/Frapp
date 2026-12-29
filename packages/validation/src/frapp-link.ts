@@ -407,6 +407,12 @@ export const COUNCIL_VISIT_PARAM = "council";
 export function councilVisitWebHref(eventId: string): string {
   return `${EVENT_LINK_PATH}?${COUNCIL_VISIT_PARAM}=${encodeURIComponent(eventId)}`;
 }
+/** On the council's own Calendar, `/council-events`. */
+export const COUNCIL_EVENT_PARAM = "council-event";
+/** `/council-events?council-event=<id>`: the event, as the council runs it. */
+export function councilEventWebHref(eventId: string): string {
+  return `/council-events?${COUNCIL_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
+}
 /** Minutes open in the new look's one-page editor in Calendar's place (#7288). */
 export const MINUTES_EDITOR_PARAM = "minutes";
 /** `/events?minutes=<id>`: those minutes in the one-page editor. */

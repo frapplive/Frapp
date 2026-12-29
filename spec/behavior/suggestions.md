@@ -8,7 +8,7 @@ One board, shared by every chapter: members suggest things for Frapp to build or
 
 - Every member of every chapter, signed in. A visitor without an account can't read it (Paul's pick, 2026-12-23).
 - A council's space has no board. It has no chapter to post from, and the name rule below is a chapter's.
-- It is the one thing chapters read across the chapter line. Every other read stays scoped by `chapter_id` ([§ Security Invariants](README.md#security-invariants)), and nothing here is a precedent for another.
+- It is the one thing every chapter reads across the chapter line. Other reads stay scoped by `chapter_id`, apart from what [§ Security Invariants](README.md#security-invariants) names, and nothing here is a precedent for another.
 - It promises nothing. Never say that a suggestion will be built, or when somebody will answer.
 
 ## Who sees a name

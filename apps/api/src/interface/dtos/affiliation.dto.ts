@@ -239,6 +239,13 @@ export class ChapterListingDto {
       "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.",
   })
   mark_text: string | null;
+
+  @ApiProperty({
+    example: '#6C2D7E',
+    description:
+      "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.",
+  })
+  color: string;
 }
 
 export class CouncilChapterDto {

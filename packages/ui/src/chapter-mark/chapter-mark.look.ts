@@ -4,8 +4,10 @@ import { look } from "../look/look";
 export const chapterMarkLook = look({
   name: "chapter-mark",
   variants: {
-    size: ["base", "wide", "large", "page", "fill"],
+    size: ["base", "small", "wide", "large", "page", "fill", "bare"],
     tone: ["accent", "neutral", "dark", "light"],
+    // Words on its own color, or on the card it stands on bare.
+    ink: ["dark", "light"],
   },
   parts: {
     frame: {
@@ -17,12 +19,21 @@ export const chapterMarkLook = look({
       when: {
         size: {
           base: { width: "mark", height: "mark", borderRadius: "tile" },
-          // It grows with its letters: a longer name, or larger system text.
+          // Both grow with their letters: a longer name, or larger system text.
+          small: {
+            minWidth: "faceSmall",
+            minHeight: "faceSmall",
+            paddingLeft: 0.5,
+            paddingRight: 0.5,
+            borderRadius: "mark",
+          },
           wide: {
-            minWidth: "markWide",
-            minHeight: "mark",
-            paddingLeft: 1,
-            paddingRight: 1,
+            // Three Greek letters or a short name of four fit in a square, so
+            // the names beside them start on one edge.
+            minWidth: "control",
+            minHeight: "control",
+            paddingLeft: 0.5,
+            paddingRight: 0.5,
             borderRadius: "tile",
           },
           large: {
@@ -36,6 +47,7 @@ export const chapterMarkLook = look({
             borderRadius: "group",
           },
           fill: { width: "full", height: "full" },
+          bare: {},
         },
         tone: {
           accent: { backgroundColor: "accent.primary" },
@@ -50,11 +62,17 @@ export const chapterMarkLook = look({
       base: { text: "label", textWeight: "bold", color: "text" },
       when: {
         size: {
-          wide: { text: "meta", textWeight: "bold" },
+          small: { text: "meta", textWeight: "bold" },
+          wide: { text: "label", textWeight: "bold" },
           large: { text: "body", textWeight: "bold" },
           page: { text: "heading", textWeight: "bold" },
+          bare: { text: "displaySmall", textWeight: "bold" },
         },
         tone: { accent: { color: "accent.onPrimary" } },
+        ink: {
+          dark: { color: "paper.ink" },
+          light: { color: "paper.inkLight" },
+        },
       },
     },
     /** Letters drawn to fill whatever holds the mark. */

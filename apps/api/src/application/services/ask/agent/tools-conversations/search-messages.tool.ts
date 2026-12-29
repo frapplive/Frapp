@@ -196,28 +196,36 @@ export class SearchMessagesTool implements AgentReadTool<Args> {
     // Exact matches first, newest first; then the conversations the meaning
     // search opened, sharing the room left after word hits so every passage
     // appears, with each passage's kept messages in conversation order.
-    const allFound = [...byWords.found, ...byMeaning.passages.flat()];
-    const roles = await this.scope.authorRoles(
-      context,
-      allFound.map(({ message }) => message.senderId),
+    const allFound = [...byWords.found, ...byMeaning.passages.flat()].map(
+      ({ message }) => message,
     );
+    const [roles, withFiles] = await Promise.all([
+      this.scope.authorRoles(
+        context,
+        allFound.map((message) => message.senderId),
+      ),
+      this.catchUp.withFiles(reader, allFound),
+    ]);
+    const filed = new Map(withFiles.map((message) => [message.id, message]));
+    const sourceOf = ({ message, channel }: FoundEntry) =>
+      messageSource(filed.get(message.id) ?? message, channel, timeZone, roles);
     const seen = new Set<string>();
     const wordSources: AgentSource[] = [];
     const entities: AgentEntity[] = [];
-    for (const { message, channel } of byWords.found) {
-      if (seen.has(message.id)) continue;
-      seen.add(message.id);
-      const built = messageSource(message, channel, timeZone, roles);
+    for (const entry of byWords.found) {
+      if (seen.has(entry.message.id)) continue;
+      seen.add(entry.message.id);
+      const built = sourceOf(entry);
       wordSources.push(built.source);
       entities.push(...built.entities);
     }
     const passageSources: AgentSource[][] = [];
     for (const passage of byMeaning.passages) {
       const builtPassage: AgentSource[] = [];
-      for (const { message, channel } of passage) {
-        if (seen.has(message.id)) continue;
-        seen.add(message.id);
-        const built = messageSource(message, channel, timeZone, roles);
+      for (const entry of passage) {
+        if (seen.has(entry.message.id)) continue;
+        seen.add(entry.message.id);
+        const built = sourceOf(entry);
         builtPassage.push(built.source);
         entities.push(...built.entities);
       }

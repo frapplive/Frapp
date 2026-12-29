@@ -230,11 +230,6 @@ const describeChapter = (value: unknown): string =>
   typeof value === 'string' ? value : JSON.stringify(value);
 
 /**
- * Resolves `metadata->>expires_at` and `chat_channels.chapter_id` against a row,
- * so a seeded embed or JSON blob is readable by the same filter code as a plain
- * column.
- */
-/**
  * The embeds a `select()` column list names, by the name a filter uses for
  * them (the alias when there is one), each with whether it is `!inner`.
  * `'*, tasks!inner(id), owner:users!fk_owner (name)'` gives tasks (inner) and
@@ -269,10 +264,13 @@ function parseEmbeds(columns: string | undefined): Map<string, boolean> {
   return embeds;
 }
 
+/**
+ * Resolves `metadata->>expires_at`, `data->target` and `chat_channels.chapter_id` against a row,
+ * so a seeded embed or JSON blob is readable by the same filter code as a plain
+ * column.
+ */
 function readColumn(row: Row, column: string): unknown {
-  const path = column.includes('->>')
-    ? column.split('->>').flatMap((part) => part.split('->'))
-    : column.split('.');
+  const path = column.includes('->') ? column.split(/->>?/) : column.split('.');
 
   let current: unknown = row;
   for (const key of path) {
@@ -892,7 +890,11 @@ export function createTenantHarness(
       }),
 
       order: jest.fn((column: string, opts?: { ascending?: boolean }) => {
-        orderBy.push({ column, ascending: opts?.ascending !== false });
+        orderBy.push({
+          // PostgREST orders by an embedded row's column as `embed(column)`.
+          column: column.replace(/^(\w+)\((\w+)\)$/, '$1.$2'),
+          ascending: opts?.ascending !== false,
+        });
         return builder;
       }),
       // A limit on an embed (`{ referencedTable }`) caps the embedded rows,

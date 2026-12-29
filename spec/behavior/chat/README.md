@@ -6,6 +6,8 @@ A line marked *(untested guard)* or *(untested)* is built but no test pins it.
 
 This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs here only if it is one of those four things; what a test already says and what the code plainly shows stay out. The old text is in Git history at `29526aa`.
 
+Conversations with people in other chapters have their own page: [Messages between chapters](between-chapters.md).
+
 ## Chat is the spine
 - A module shows up in chat as slash commands and inline cards. Any dashboard page it has is secondary and never becomes a top-level tab first.
 

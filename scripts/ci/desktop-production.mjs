@@ -46,7 +46,7 @@ import { promisify } from "node:util";
 import { fingerprint as fingerprintOf } from "./desktop-fingerprint.mjs";
 import { OS_FEED, gcloudFor, heldWrapper, offeredWrapper, release } from "./desktop-publish.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken } from "./lib/gcp.mjs";
+import { googleAccessToken } from "./lib/gcp.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { automaticReleases, waitingForMachine } from "./lib/lost-machine.mjs";
 import { trustedArtifact } from "./lib/trusted-artifact.mjs";
@@ -93,7 +93,7 @@ export async function ship({
   env,
   fetchImpl = fetch,
   log = console.log,
-  signIn = deployerAccessToken,
+  signIn = googleAccessToken,
   makeGcloud = gcloudFor,
   fetchArtifact = download,
   publish = release,

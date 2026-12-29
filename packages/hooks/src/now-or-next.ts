@@ -238,7 +238,8 @@ function anyOnNow(events: readonly unknown[], now: Date): boolean {
  * takes the place as it starts and gives it back as it ends. Until what is on
  * is known it draws Up next from the events this device kept (#8691), and
  * `null` when it kept none or one of them is on now, so Up next never shows
- * for a moment over an event that is on. Pass `enabled: false` for a council, which has no events.
+ * for a moment over an event that is on. Pass `enabled: false`
+ * for a council, whose own events are `useCouncilNext`'s.
  */
 export function useNowOrNext({
   enabled = true,

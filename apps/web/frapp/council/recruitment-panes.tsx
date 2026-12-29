@@ -1,52 +1,58 @@
 "use client";
 
-import type { ReactNode } from "react";
 import {
   COUNCIL_RECRUITMENT_WORDS as WORDS,
+  councilCandidateHead,
   councilCandidateName,
-  councilChapterStats,
+  councilChapterFacts,
+  councilClassLine,
   councilFormName,
-  councilFormsLine,
   councilFormWhen,
   councilLegalName,
-  councilSignedUpLine,
+  councilMarkedChapters,
   type CouncilCandidate,
   type CouncilChapterCounts,
 } from "@repo/hooks/council-recruitment";
+import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
 import { useCouncilCandidatePhone } from "@repo/hooks/use-council-recruitment";
-import { Button } from "@repo/ui/web/button";
+import { Button, ButtonLink } from "@repo/ui/web/button";
+import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Face } from "@repo/ui/web/face";
+import { FactRow, Facts } from "@repo/ui/web/fact";
+import { Group } from "@repo/ui/web/group";
+import { Plate, PlateRow } from "@repo/ui/web/plate";
+import { OpenedProspect } from "@repo/ui/web/prospect";
+import { Row } from "@repo/ui/web/row";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { errorToast } from "@repo/ui/web/toast";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Group } from "@repo/ui/web/group";
-import { Row } from "@repo/ui/web/row";
-import { EmptyLine } from "@repo/ui/web/empty-line";
-import { errorToast } from "@repo/ui/web/toast";
-import {
-  FormMark,
-  JoinedMark,
-  MemberMark,
-  StatLine,
-  type ChaptersById,
-} from "./recruitment-tables";
-import { CopyButton } from "@repo/ui/web/copy-button";
+import type { ChaptersById } from "./recruitment-tables";
 
 type Beside = {
+  /** The season it is read in: its card gives way to the record. */
+  season: string | undefined;
   onClose: () => void;
   /** In a narrow window the pane takes the page, with a crumb back. */
   back?: { to: string; onBack: () => void };
 };
 
+/** "Candidate, Spring 2027". */
+const seasoned = (what: string, season: string | undefined) =>
+  [what, season].filter(Boolean).join(", ");
+
 /**
- * One candidate beside the council's list (board rc-3): every form they
- * filled out and where from, the chapters they picked, how to reach them,
- * and the chapter they joined. The council reads; what a chapter thinks of
- * them stays the chapter's.
+ * One candidate beside the council's list: their card, the chapters they
+ * picked and joined, and how to reach them. The council reads; what a chapter
+ * thinks of them stays the chapter's.
  */
 export function CandidatePane({
   candidate,
   chapters,
   canReveal,
+  season,
   onClose,
   back,
 }: Beside & {
@@ -55,191 +61,171 @@ export function CandidatePane({
   /** May see a phone number (`council:recruitment_manage`). */
   canReveal: boolean;
 }) {
-  const name = councilCandidateName(candidate);
-  const legal = councilLegalName(candidate);
-  const chapterList = (ids: readonly string[]) => (
-    <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
-      {ids.map((id) => (
-        <li key={id} className="fr:flex fr:min-w-0 fr:items-center fr:gap-2.5">
-          <MemberMark chapter={chapters.get(id)} />
-          <span className="fr:min-w-0 fr:break-words">
-            {chapters.get(id)?.name ?? WORDS.formerChapter}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
+  const head = councilCandidateHead(candidate);
+  const paint = useMemberAvatarPaint();
   return (
-    <Pane width="fill" aria-label={name}>
+    <Pane width="fill" aria-label={head.name}>
       <PaneHeader
-        title={name}
-        meta={councilSignedUpLine(candidate)}
-        stacked
-        lead={back ? undefined : <Face size="medium" name={name} />}
+        title={seasoned(WORDS.candidate, season)}
+        compact={!back}
+        action={
+          <ButtonLink
+            label={WORDS.email}
+            track="Email candidate"
+            variant="main"
+            href={`mailto:${candidate.school_email}`}
+          />
+        }
         back={back}
         onClose={back ? undefined : onClose}
       />
-      <PaneBody>
-        {back ? (
-          <Who
-            lead={<Face size="medium" name={name} />}
-            name={name}
-            meta={councilSignedUpLine(candidate)}
-          />
-        ) : null}
-        <dl className="fr:m-0 fr:shrink-0 fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised">
-          <Fact label={WORDS.forms}>
-            {candidate.forms.length > 0 ? (
-              <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-3 fr:p-0">
-                {candidate.forms.map((form) => (
-                  <li
-                    key={form.chapter_id ?? "council"}
-                    className="fr:flex fr:min-w-0 fr:items-start fr:gap-2.5"
-                  >
-                    <FormMark form={form} chapters={chapters} />
-                    <span className="fr:min-w-0">
-                      <span className="fr:block fr:break-words">
-                        {councilFormName(form, chapters)}
-                      </span>
-                      <span className="fr:block fr:text-meta fr:text-text-muted">
-                        {councilFormWhen(form)}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Quiet>{WORDS.noForm}</Quiet>
-            )}
-          </Fact>
-          <Fact label={WORDS.chapters}>
-            {candidate.chapter_ids.length > 0 ? (
-              chapterList(candidate.chapter_ids)
-            ) : (
-              <Quiet>{WORDS.nonePicked}</Quiet>
-            )}
-          </Fact>
-          <Fact label={WORDS.email}>
-            <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-2">
-              <span className="fr:min-w-0 fr:break-all">
-                {candidate.school_email}
-              </span>
-              <span className="fr:-my-1">
-                <CopyButton
-                  value={candidate.school_email}
-                  label={WORDS.copyEmail}
-                  failed={WORDS.copyFailed}
-                />
-              </span>
-            </span>
-          </Fact>
-          {canReveal ? (
-            <Fact label={WORDS.phone}>
-              {candidate.has_phone ? (
-                <Phone candidate={candidate} name={name} />
-              ) : (
-                <Quiet>{WORDS.noPhone}</Quiet>
-              )}
-            </Fact>
-          ) : null}
-          {legal ? <Fact label={WORDS.legalName}>{legal}</Fact> : null}
-          <Fact label={WORDS.classYear}>
-            {candidate.class_year ?? <Quiet>{WORDS.noneGiven}</Quiet>}
-          </Fact>
-          <Fact label={WORDS.joined}>
-            {candidate.joined_chapter_ids.length > 0 ? (
-              chapterList(candidate.joined_chapter_ids)
-            ) : (
-              <Quiet>{WORDS.notYet}</Quiet>
-            )}
-          </Fact>
-        </dl>
+      <PaneBody className="fr:gap-6">
+        <OpenedProspect {...head} tint={paint(candidate.id, null).text} />
+        <Marked
+          title={WORDS.picks}
+          ids={candidate.chapter_ids}
+          chapters={chapters}
+          none={WORDS.nonePicked}
+        />
+        <Marked
+          title={WORDS.joined}
+          ids={candidate.joined_chapter_ids}
+          chapters={chapters}
+        />
+        <Contact
+          candidate={candidate}
+          chapters={chapters}
+          canReveal={canReveal}
+        />
       </PaneBody>
     </Pane>
   );
 }
 
-/** The number, once asked for: every look is logged by the API. */
-function Phone({
+/** Chapters by name, two to a line. */
+function Marked({
+  title,
+  ids,
+  chapters,
+  none,
+}: {
+  title: string;
+  ids: readonly string[];
+  chapters: ChaptersById;
+  /** What it says with none. Without it, it isn't there. */
+  none?: string;
+}) {
+  if (ids.length === 0 && !none) return null;
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-2">
+      <SectionHeader title={title} count={ids.length || undefined} />
+      {ids.length === 0 ? (
+        <EmptyLine line={none!} />
+      ) : (
+        <ul className="fr:m-0 fr:grid fr:list-none fr:grid-cols-2 fr:gap-2.5 fr:p-0">
+          {councilMarkedChapters(ids, chapters).map((chapter) => (
+            <li
+              key={chapter.chapter_id}
+              className="fr:flex fr:min-w-0 fr:items-center fr:gap-3 fr:rounded-group fr:bg-raised fr:p-3 fr:text-label fr:text-text"
+            >
+              <ChapterMark {...markOf(chapter)} size="wide" />
+              <span className="fr:min-w-0 fr:break-words">{chapter.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The forms they filled out, and how to reach them. */
+function Contact({
   candidate,
-  name,
+  chapters,
+  canReveal,
 }: {
   candidate: CouncilCandidate;
-  name: string;
+  chapters: ChaptersById;
+  canReveal: boolean;
 }) {
+  const legal = councilLegalName(candidate);
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-2">
+      <SectionHeader title={WORDS.contact} />
+      <Facts label={WORDS.contact}>
+        {candidate.forms.length === 0 ? (
+          <FactRow label={WORDS.form} value={WORDS.noForm} />
+        ) : (
+          candidate.forms.map((form) => (
+            <FactRow
+              key={form.chapter_id ?? "council"}
+              label={WORDS.form}
+              control={
+                <span className="fr:min-w-0">
+                  <span className="fr:block fr:text-body fr:break-words fr:text-text">
+                    {councilFormName(form, chapters)}
+                  </span>
+                  <span className="fr:block fr:text-meta fr:text-text-muted">
+                    {councilFormWhen(form)}
+                  </span>
+                </span>
+              }
+            />
+          ))
+        )}
+        <FactRow
+          label={WORDS.email}
+          value={candidate.school_email}
+          copy={{
+            value: candidate.school_email,
+            label: WORDS.copyEmail,
+            failed: WORDS.copyFailed,
+          }}
+        />
+        {canReveal ? <Phone candidate={candidate} /> : null}
+        {legal ? <FactRow label={WORDS.legalName} value={legal} /> : null}
+      </Facts>
+    </section>
+  );
+}
+
+/** The number, once asked for: every look is logged by the API. */
+function Phone({ candidate }: { candidate: CouncilCandidate }) {
   const reveal = useCouncilCandidatePhone(candidate.id, (line) =>
     errorToast({ line, track: "council-recruitment: phone failed" }),
   );
-  return reveal.phone ? (
-    <span className="fr:tabular-nums">{reveal.phone}</span>
-  ) : (
-    <span className="fr:-my-1 fr:flex">
-      <Button
-        label={WORDS.show}
-        size="small"
-        track="Show phone"
-        says={WORDS.showPhone(name)}
-        pending={reveal.pending}
-        onClick={reveal.show}
-      />
-    </span>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+  if (reveal.phone || !candidate.has_phone) {
+    return (
+      <FactRow label={WORDS.phone} value={reveal.phone ?? WORDS.noPhone} />
+    );
+  }
   return (
-    <div className="fr:flex fr:min-h-row-compact fr:gap-4 fr:border-b fr:border-line fr:px-4 fr:py-3 fr:text-label fr:text-text fr:last:border-b-0">
-      <dt className="fr:w-time-column fr:shrink-0 fr:text-text-muted">
-        {label}
-      </dt>
-      <dd className="fr:m-0 fr:min-w-0 fr:flex-1">{children}</dd>
-    </div>
+    <FactRow
+      label={WORDS.phone}
+      control={
+        <Button
+          label={WORDS.show}
+          size="small"
+          track="Show phone"
+          says={WORDS.showPhone(councilCandidateName(candidate))}
+          pending={reveal.pending}
+          onClick={reveal.show}
+        />
+      }
+    />
   );
 }
 
 /**
- * Whose record it is, where the pane takes the page: its header is the crumb
- * back then, and names the page it leads to.
- */
-function Who({
-  lead,
-  name,
-  meta,
-}: {
-  lead: ReactNode;
-  name: string;
-  meta?: string;
-}) {
-  return (
-    <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
-      {lead}
-      <div className="fr:min-w-0">
-        {/* The header holds the page's heading for a screen reader. */}
-        <p aria-hidden="true" className="fr:m-0 fr:break-words fr:text-title">
-          {name}
-        </p>
-        {meta ? (
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">{meta}</p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function Quiet({ children }: { children: string }) {
-  return <span className="fr:text-text-muted">{children}</span>;
-}
-
-/**
- * One chapter beside the council's list (board rc-5): how many picked it,
- * got a bid and joined, then who they are. A row opens the candidate.
+ * One chapter beside the council's list: how many picked it, got a bid and
+ * joined, on its own color, then who they are. A row opens the candidate.
  */
 export function ChapterPane({
   chapter,
   candidates,
-  chapters,
   ended,
   onOpen,
+  season,
   onClose,
   back,
 }: Beside & {
@@ -247,42 +233,55 @@ export function ChapterPane({
   ended: boolean;
   /** Everyone who picked it, in the page's order. */
   candidates: readonly CouncilCandidate[];
-  chapters: ChaptersById;
   onOpen: (id: string) => void;
 }) {
+  const paint = useMemberAvatarPaint();
   return (
     <Pane width="fill" aria-label={chapter.name}>
       <PaneHeader
-        title={chapter.name}
-        stacked
-        lead={back ? undefined : <MemberMark chapter={chapter} />}
+        title={seasoned(WORDS.chapter, season)}
+        compact={!back}
         back={back}
         onClose={back ? undefined : onClose}
       />
-      <PaneBody>
-        {back ? (
-          <Who lead={<MemberMark chapter={chapter} />} name={chapter.name} />
-        ) : null}
-        <StatLine stats={councilChapterStats(chapter, ended)} />
+      <PaneBody className="fr:gap-6">
+        <Plate
+          color={chapter.color}
+          name={chapter.name}
+          lead={
+            <ChapterMark {...markOf(chapter)} size="bare" on={chapter.color} />
+          }
+        >
+          {councilChapterFacts(chapter, ended).map((fact) => (
+            <PlateRow key={fact.label} {...fact} />
+          ))}
+        </Plate>
         {candidates.length === 0 ? (
           <EmptyLine line={WORDS.nobodyPicked} />
         ) : (
           <Group>
             {candidates.map((candidate) => {
               const name = councilCandidateName(candidate);
+              const joined = candidate.joined_chapter_ids.includes(
+                chapter.chapter_id,
+              );
               return (
                 <Row
                   key={candidate.id}
-                  lead={<Face size="medium" name={name} />}
+                  lead={
+                    <Face
+                      size="medium"
+                      name={name}
+                      tint={paint(candidate.id, null)}
+                    />
+                  }
                   title={name}
-                  meta={councilFormsLine(candidate, chapters)}
+                  meta={councilClassLine(candidate) ?? undefined}
                   track="Open candidate"
                   onOpen={() => onOpen(candidate.id)}
                   trailing={
-                    candidate.joined_chapter_ids.includes(
-                      chapter.chapter_id,
-                    ) ? (
-                      <JoinedMark />
+                    joined ? (
+                      <StatusSymbol status="done" word={WORDS.joined} />
                     ) : undefined
                   }
                 />

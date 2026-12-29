@@ -265,7 +265,6 @@ describe("the phone shell's table of where things open", () => {
   it("keeps a council out of the places its space doesn't serve", () => {
     expect([...CHAPTER_ONLY_PATHS].sort()).toEqual(
       [
-        PLACE_PATHS.calendar,
         SHELL_PATHS.tasks,
         PLACE_PATHS.resources,
         PLACE_PATHS.recruitment,
@@ -477,7 +476,7 @@ describe("the phone's shell", () => {
       state.needsYou = [];
     });
 
-    it("draws no Calendar for a chapter with events off, or for a council", async () => {
+    it("draws no Calendar for a chapter with events off, and a council's own for one", async () => {
       state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
       await bar();
       expect(labels("tab")).toEqual(["Chapter", "Chat", "Profile"]);
@@ -488,7 +487,7 @@ describe("the phone's shell", () => {
         kind: "council",
       };
       await bar();
-      expect(labels("tab")).toEqual(["Council", "Chat", "Profile"]);
+      expect(labels("tab")).toEqual(["Council", "Chat", "Calendar", "Profile"]);
     });
 
     it("marks the place in front, and hands a press to the navigator", async () => {

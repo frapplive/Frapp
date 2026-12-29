@@ -1,5 +1,5 @@
 import type { components } from "@repo/api-sdk";
-import { councilEventOver } from "./council-events";
+import { councilEventDone, councilEventOver } from "./council-events";
 import { formatEventTime } from "./up-next";
 
 /**
@@ -170,7 +170,7 @@ export type CouncilVisitPhase = "ahead" | "here" | "after";
  * opened has nobody to show, so it stays on who was going.
  */
 export function visitPhase(visit: CouncilVisit, now: Date): CouncilVisitPhase {
-  if (councilEventOver(visit, now) && !visit.check_in_open) {
+  if (councilEventDone(visit, now)) {
     return visit.check_in_used ? "after" : "ahead";
   }
   return visit.check_in_open || visit.people > 0 ? "here" : "ahead";

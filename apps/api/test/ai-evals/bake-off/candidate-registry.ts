@@ -57,6 +57,8 @@ export interface CandidateOptions {
    * check on what a model was shown; the caller must keep no text from it.
    */
   onRequest?: (request: LanguageModelRequest) => void;
+  /** Called with what the model wrote, before anything of Frapp's checks it. */
+  onReply?: (text: string) => void;
 }
 
 export const ALLOW_PAID_ENV = 'AI_EVALS_ALLOW_PAID';
@@ -118,6 +120,7 @@ class MeteredModel implements ILanguageModel {
       this.options.onRequest?.(sent);
       const result = await this.inner.generate(sent);
       call.outcome = result.outcome;
+      if (result.outcome === 'completed') this.options.onReply?.(result.text);
       return result;
     } finally {
       call.latencyMs = performance.now() - startedAt;

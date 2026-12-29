@@ -145,6 +145,9 @@
   --color-ticket-stub-task: #e9e1d3;
   --color-ticket-task: #38343b;
   --background-image-paper-ticket-task: linear-gradient(90deg, #38343b, #28252c);
+  --color-ticket-stub-season: #6596DD;
+  --color-ticket-season: #32466B;
+  --background-image-paper-ticket-season: linear-gradient(90deg, #32466B, #2A3551);
   --background-image-paper-person-orange: linear-gradient(90deg, #68442D, #4A3126);
   --background-image-paper-person-pink: linear-gradient(90deg, #683B4D, #4A2C3A);
   --background-image-paper-person-green: linear-gradient(90deg, #3E5C48, #304037);
@@ -293,7 +296,6 @@
   --spacing-fact-label: 108px;
   --spacing-fact-label-small: 84px;
   --spacing-mark: 1.875rem;
-  --spacing-mark-wide: 2.75rem;
   --spacing-menu: 236px;
   --spacing-row-picker: 160px;
   --spacing-row-value: 88px;
@@ -414,6 +416,8 @@
   --container-ticket-narrow: 300px;
   --container-wall-narrow: 312px;
   --container-photos-wide: 560px;
+  --container-tiles-wide: 560px;
+  --container-season-wide: 640px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;

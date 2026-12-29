@@ -4,6 +4,7 @@ import {
   JOIN_REQUEST_COUNCIL_NOT_FOUND_CODE,
   JOIN_REQUEST_GONE_CODE,
   JOIN_REQUEST_INVITE_NOT_SENT_CODE,
+  JOIN_REQUEST_NOTICE,
   JOIN_REQUEST_WORDS as WORDS,
   spaceLink,
   writableEmail,
@@ -213,7 +214,7 @@ export class JoinRequestService {
         body: WORDS.open,
         priority: 'NORMAL',
         category: 'members',
-        data: { target: { screen: 'members', view: 'invited' } },
+        data: { target: { ...JOIN_REQUEST_NOTICE } },
       }),
       to
         ? this.email.sendJoinRequestEmail({
