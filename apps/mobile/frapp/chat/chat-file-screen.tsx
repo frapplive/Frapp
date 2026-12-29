@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { StyleSheet, View } from "react-native";
 import {
   PHONE_DOWNLOAD_LABEL,
   RESOURCES_WORDS,
+  useFreshMessageAttachments,
   useMessageAttachments,
 } from "@repo/hooks";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useHeldLink } from "@repo/hooks/held-link";
 import { size } from "@repo/theme/phone";
 import { BarTeller, useWayBack } from "@repo/ui/phone/bar-host";
@@ -52,32 +60,37 @@ export function ChatFileScreen({
     };
   }, []);
   const [sharing, setSharing] = useState(false);
-  const { refetch } = query;
+  const { mutateAsync: readAgain } = useFreshMessageAttachments(
+    channelId,
+    messageId,
+  );
   const share = useCallback(async () => {
     setSharing(true);
-    // A fresh link: the one it opened with lasts an hour.
-    const read = (await refetch()).data;
-    const now = read?.find(({ id }) => id === fileId);
-    const shared =
-      now !== undefined &&
-      (await shareNamedFile(
-        {
-          key: now.id,
-          url: now.download_url,
-          fileName: now.filename,
-          contentType: now.content_type ?? "",
-        },
-        () => open.current,
-      ));
+    let failed: string | null = RESOURCES_WORDS.cantDownload;
+    try {
+      // A fresh link: the one it opened with lasts an hour.
+      const now = (await readAgain()).find(({ id }) => id === fileId);
+      const shared =
+        now !== undefined &&
+        (await shareNamedFile(
+          {
+            key: now.id,
+            url: now.download_url,
+            fileName: now.filename,
+            contentType: now.content_type ?? "",
+          },
+          () => open.current,
+        ));
+      if (shared) failed = null;
+    } catch (error) {
+      failed = failureLine(error, RESOURCES_WORDS.cantDownload);
+    }
     if (!open.current) return;
     setSharing(false);
-    if (!shared) {
-      errorToast({
-        line: RESOURCES_WORDS.cantDownload,
-        track: "chat-file: cant download",
-      });
+    if (failed) {
+      errorToast({ line: failed, track: "chat-file: cant download" });
     }
-  }, [refetch, fileId]);
+  }, [readAgain, fileId]);
 
   let body: ReactNode;
   if (url) {
@@ -110,9 +123,7 @@ export function ChatFileScreen({
   return (
     <FileFrame
       back={back}
-      header={
-        <Header title={file?.filename} titleLines={FILE_NAME_LINES} />
-      }
+      header={<Header title={file?.filename} titleLines={FILE_NAME_LINES} />}
     >
       {body}
       <BarTeller

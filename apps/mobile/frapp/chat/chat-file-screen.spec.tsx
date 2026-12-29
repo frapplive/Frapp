@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   /** What the next refetch brings. */
   next: undefined as unknown,
   refetches: 0,
+  /** The read Save or share makes of its own. */
+  readAgain: vi.fn(async (): Promise<unknown> => []),
   drawn: [] as { docId: string; url: string }[],
   pdf: null as {
     onPage: (at: { page: number; pages: number } | null) => void;
@@ -34,6 +36,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       return { data };
     },
   }),
+  useFreshMessageAttachments: () => ({ mutateAsync: state.readAgain }),
 }));
 vi.mock("../resources/pdf-file", async () => {
   const { useEffect } = await import("react");
@@ -169,7 +172,7 @@ describe("a message's PDF, opened on the phone", () => {
 
   it("saves or shares it from a fresh link, and says so when it can't", async () => {
     await draw();
-    state.next = [linked("https://files.test/fresh")];
+    state.readAgain.mockResolvedValue([linked("https://files.test/fresh")]);
     await share();
     expect(shareNamedFile).toHaveBeenCalledWith(
       {
@@ -184,6 +187,12 @@ describe("a message's PDF, opened on the phone", () => {
     vi.mocked(shareNamedFile).mockResolvedValueOnce(false);
     await share();
     expect(state.toasts).toEqual(["Couldn't download the file"]);
+    // Offline the read fails at once, and the button is ready again.
+    state.readAgain.mockRejectedValueOnce(new Error("offline"));
+    await share();
+    expect(state.toasts).toHaveLength(2);
+    await share();
+    expect(shareNamedFile).toHaveBeenCalledTimes(3);
   });
 
   it("says when the file is gone, and when it couldn't be read", async () => {

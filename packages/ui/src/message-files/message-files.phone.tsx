@@ -5,9 +5,11 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
 import { PictureMark } from "../picture-mark/picture-mark.phone";
 import { PlayMark } from "../play-mark/play-mark.phone";
+import { pressTag } from "../press-name/press-name.phone";
 import { Symbol } from "../symbol/symbol.phone";
 import { messageFilesLook } from "./message-files.look";
 import {
+  MESSAGE_FILE_PRESS,
   allPicks,
   gifPicks,
   type MessageFileProps,
@@ -84,6 +86,7 @@ export function MessagePhoto({
   return (
     <Pressable
       {...frame}
+      {...pressTag(MESSAGE_FILE_PRESS[video ? "video" : "photo"])}
       accessibilityRole="imagebutton"
       accessibilityLabel={photoSays(name ?? "", { video, length })}
       onPress={onOpen}
@@ -119,6 +122,7 @@ export function MessageGif({
   return (
     <Pressable
       {...frame}
+      {...(still ? pressTag(MESSAGE_FILE_PRESS.gif) : {})}
       accessibilityRole={still ? "button" : "image"}
       accessibilityLabel={MESSAGE_WORDS.gif(title)}
       accessibilityHint={still ? hint : undefined}
@@ -153,6 +157,7 @@ export function MessageFile({
   if (!name) return <View {...at(false)} />;
   return (
     <Pressable
+      {...pressTag(MESSAGE_FILE_PRESS.open)}
       testID={at(false).testID}
       accessibilityRole="button"
       accessibilityLabel={MESSAGE_WORDS.openLink(name)}

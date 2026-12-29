@@ -16,7 +16,6 @@ import {
 } from "@/lib/chat/local-photos";
 import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
-import { MAX_VIEWER_BYTES } from "@/lib/pdf-viewer/read-file";
 import { PhotoImage, type PhotoSource } from "@repo/ui/phone/photo-image";
 import {
   FilesFailed,
@@ -27,6 +26,7 @@ import {
   MessagePhotos,
 } from "@repo/ui/phone/message-files";
 import { errorToast } from "@repo/ui/phone/toast";
+import { viewerDraws } from "../resources/open-file";
 import { canDrawPdf } from "../resources/pdf-file";
 import { chatFilePath } from "../shell/places";
 import { openLinkedPath } from "./open-link";
@@ -196,10 +196,13 @@ export function openChatFile(file: MessageAttachment, channelId: string) {
     });
 }
 
+/** Documents' own rule (`viewerDraws`), for a PDF: a photo has its viewer. */
 const viewerDrawsPdf = (file: MessageAttachment) =>
   isPdfAttachment(file) &&
-  (file.byte_size ?? 0) <= MAX_VIEWER_BYTES &&
-  canDrawPdf();
+  viewerDraws(
+    { ...file, storage_path: file.filename },
+    { drawsPdf: canDrawPdf() },
+  );
 
 /** What a message's files say in its row's label, before and after the read. */
 export function spokenFiles(

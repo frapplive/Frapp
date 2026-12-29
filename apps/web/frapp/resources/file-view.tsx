@@ -183,7 +183,8 @@ function FileControls({
           <ControlRule />
         </>
       ) : null}
-      <IconButton symbol="minus"
+      <IconButton
+        symbol="minus"
         label={RESOURCES_WORDS.zoomOut}
         size="small"
         aria-disabled={!canStep(zoom, fit, -1)}
@@ -206,7 +207,8 @@ function FileControls({
       >
         {word}
       </button>
-      <IconButton symbol="plus"
+      <IconButton
+        symbol="plus"
         label={RESOURCES_WORDS.zoomIn}
         size="small"
         aria-disabled={!canStep(zoom, fit, 1)}
@@ -215,7 +217,8 @@ function FileControls({
         }}
       />
       <ControlRule />
-      <IconButton symbol="wide"
+      <IconButton
+        symbol="wide"
         label={RESOURCES_WORDS.fitWidth}
         size="small"
         aria-pressed={zoom === "fit"}
@@ -241,7 +244,9 @@ function FullWidth() {
 
 /** The hairline between the control's groups. */
 function ControlRule() {
-  return <span aria-hidden="true" className="fr:mx-1 fr:h-4 fr:w-px fr:bg-line" />;
+  return (
+    <span aria-hidden="true" className="fr:mx-1 fr:h-4 fr:w-px fr:bg-line" />
+  );
 }
 
 /**
@@ -276,8 +281,16 @@ function FileStage({
   );
 }
 
+/** A letter page's width at its own size, in CSS px. */
+const LETTER_WIDTH = 612 * PDF_PX_PER_POINT;
+
 /** A page-shaped placeholder while the file loads: the shape the first page takes. */
-export function FileSkeleton() {
+export function FileSkeleton({
+  fillsWindow = false,
+}: {
+  /** Over the whole window, where a page stops at its own size (`PdfFile`). */
+  fillsWindow?: boolean;
+}) {
   return (
     <div className="fr:flex fr:flex-1 fr:justify-center fr:overflow-hidden fr:px-8 fr:pt-4">
       {/* The file isn't there yet (#7604). */}
@@ -285,6 +298,7 @@ export function FileSkeleton() {
       <div
         role="status"
         aria-label={RESOURCES_WORDS.loadingFile}
+        style={fillsWindow ? { maxWidth: LETTER_WIDTH } : undefined}
         className="fr:aspect-17/22 fr:w-full fr:rounded-tile fr:bg-raised"
       />
     </div>
@@ -349,7 +363,8 @@ export function PdfFile({
     (async () => {
       try {
         const response = await fetch(src, { signal: abort.signal });
-        if (!response.ok) throw new Error(`The file didn't load (${response.status}).`);
+        if (!response.ok)
+          throw new Error(`The file didn't load (${response.status}).`);
         const bytes = new Uint8Array(await response.arrayBuffer());
         if (cancelled) return;
         fetched = true;
@@ -376,7 +391,10 @@ export function PdfFile({
 
   if (state.status === "error") {
     return (
-      <div className="fr:px-pane-pad fr:pt-4">
+      <div
+        className="fr:mx-auto fr:w-full fr:px-pane-pad fr:pt-4"
+        style={fillsWindow ? { maxWidth: LETTER_WIDTH } : undefined}
+      >
         {state.fetched ? (
           <ErrorCard title={RESOURCES_WORDS.cantShowFile} error={state.error} />
         ) : (
@@ -389,7 +407,9 @@ export function PdfFile({
       </div>
     );
   }
-  if (state.status === "loading") return <FileSkeleton />;
+  if (state.status === "loading") {
+    return <FileSkeleton fillsWindow={fillsWindow} />;
+  }
   return <PdfPages pdf={state.pdf} title={title} fillsWindow={fillsWindow} />;
 }
 
@@ -403,7 +423,8 @@ function PdfPages({
   fillsWindow?: boolean;
 }) {
   const { sizes } = pdf;
-  const widest = Math.max(...sizes.map((size) => size.width)) * PDF_PX_PER_POINT;
+  const widest =
+    Math.max(...sizes.map((size) => size.width)) * PDF_PX_PER_POINT;
   const view = useFileZoom(widest, fillsWindow);
   const scale = view.factor * PDF_PX_PER_POINT;
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -594,7 +615,10 @@ export function ImageFile({
   // one, and following it would reload the photo and lose its zoom. When it
   // fails and a newer link has come since, it tries that one.
   const [src] = useState(url);
-  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  const [natural, setNatural] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [failed, setFailed] = useState(false);
   const stale = failed && url !== src;
   useEffect(() => {

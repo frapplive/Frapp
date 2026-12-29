@@ -28,6 +28,8 @@ import { fileAt } from "./photo-viewer";
  */
 const attachments = vi.hoisted(() => ({
   data: [] as MessageAttachment[],
+  /** What the next refetch brings. */
+  next: null as MessageAttachment[] | null,
   isError: false,
 }));
 const pdf = vi.hoisted(() => ({
@@ -47,9 +49,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMessageAttachments: () => ({
     isPending: false,
     isFetching: false,
+    isPaused: false,
     isError: attachments.isError,
     data: attachments.data,
-    refetch: async () => ({ data: attachments.data }),
+    refetch: async () => {
+      attachments.data = attachments.next ?? attachments.data;
+      attachments.next = null;
+      return { data: attachments.data };
+    },
   }),
 }));
 
@@ -415,7 +422,9 @@ describe("MessageFiles' photo viewer", () => {
       );
       // It has the window already.
       expect(
-        within(dialog).queryByRole("button", { name: RESOURCES_WORDS.fullWidth }),
+        within(dialog).queryByRole("button", {
+          name: RESOURCES_WORDS.fullWidth,
+        }),
       ).toBeNull();
 
       // Control and + zooms the pages: the viewer stops its keys at its edge.
@@ -434,6 +443,41 @@ describe("MessageFiles' photo viewer", () => {
       expect(document.activeElement).toBe(row);
     } finally {
       width.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("says a PDF didn't load, and tries again from a fresh link", async () => {
+    const fetched = vi.fn(async (url: string) =>
+      url.includes("fresh")
+        ? new Response(new ArrayBuffer(8))
+        : new Response("", { status: 400 }),
+    );
+    vi.stubGlobal("fetch", fetched);
+    try {
+      const user = userEvent.setup();
+      const dues = {
+        ...photo("f1", "dues.pdf"),
+        content_type: "application/pdf",
+      };
+      attachments.data = [dues];
+      renderFiles();
+      await user.click(screen.getByRole("button", { name: /dues\.pdf/ }));
+      const dialog = screen.getByRole("dialog", { name: "dues.pdf" });
+      await within(dialog).findByText(RESOURCES_WORDS.cantShowFile);
+
+      attachments.next = [
+        { ...dues, download_url: "https://signed.test/f1?token=fresh" },
+      ];
+      await user.click(
+        within(dialog).getByRole("button", { name: "Try again" }),
+      );
+      await within(dialog).findByText("Page 1 of 2");
+      expect(fetched.mock.calls.map(([url]) => url)).toEqual([
+        "https://signed.test/f1?token=abc",
+        "https://signed.test/f1?token=fresh",
+      ]);
+    } finally {
       vi.unstubAllGlobals();
     }
   });

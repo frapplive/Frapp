@@ -65,8 +65,11 @@ function OpenFile({
   channelId: string;
 }) {
   const query = useMessageAttachments(channelId, file.message_id, true);
-  const { url, attempt, retry } = useHeldLink(query, file.download_url);
-  if (!url) return <FileSkeleton />;
+  // From this read and not the row's `file`, which is a render behind it: a
+  // retry would hold on to the link that just failed.
+  const now = query.data?.find(({ id }) => id === file.id) ?? file;
+  const { url, attempt, retry } = useHeldLink(query, now.download_url);
+  if (!url) return <FileSkeleton fillsWindow />;
   return (
     <PdfFile
       key={attempt}

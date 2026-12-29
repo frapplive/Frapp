@@ -9,6 +9,7 @@ import { currentPathname } from "@/lib/current-pathname";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { asRoute } from "@/lib/href";
 import { SHELL_PATHS, isTabPath } from "../shell/places";
+import { ONE_PRESS } from "../shell/use-shell-nav";
 
 /**
  * Where a link tapped in the new look leads (#7609): one read of the shared
@@ -52,7 +53,14 @@ export function openBodyLink(href: string): void {
   openLinkedPath(path);
 }
 
-/** Opens one of the app's own screens from a link or a card, as above. */
+/** The last screen pushed from here, and when. */
+let last = { path: "", at: -Infinity };
+
+/**
+ * Opens one of the app's own screens from a link or a card, as above. A
+ * second press on the same one that lands before the new screen covers the
+ * first (a double tap) would stack a second copy, so it does nothing.
+ */
 export function openLinkedPath(path: string): void {
   // A tab (your Profile, 3D7 #7439) is gone down to, never pushed: a second
   // copy of the tabs over the chat would stack.
@@ -63,7 +71,10 @@ export function openLinkedPath(path: string): void {
   const toChannel = path.startsWith(`${SHELL_PATHS.channel}?`);
   if (toChannel && currentPathname() === SHELL_PATHS.channel) {
     router.replace(asRoute(path));
-  } else {
-    router.push(asRoute(path));
+    return;
   }
+  const now = Date.now();
+  if (path === last.path && now - last.at < ONE_PRESS) return;
+  last = { path, at: now };
+  router.push(asRoute(path));
 }

@@ -10,6 +10,7 @@ import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { MessageFilesLook } from "./message-files.look";
 import {
+  MESSAGE_FILE_PRESS,
   allPicks,
   gifPicks,
   type MessageFileProps,
@@ -77,6 +78,7 @@ export function MessagePhoto({
   }
   return (
     <button
+      {...pressAttributes(MESSAGE_FILE_PRESS[video ? "video" : "photo"])}
       type="button"
       onClick={onOpen}
       {...marks}
@@ -122,6 +124,7 @@ export function MessageGif({
   }
   return (
     <button
+      {...pressAttributes(MESSAGE_FILE_PRESS.gif)}
       type="button"
       aria-label={MESSAGE_WORDS.gif(title)}
       aria-description={MESSAGE_WORDS.gifStillHint}
@@ -174,7 +177,7 @@ export function MessageFile({
   if (onOpen) {
     return (
       <button
-        {...pressAttributes("Open file")}
+        {...pressAttributes(MESSAGE_FILE_PRESS.open)}
         {...marks}
         type="button"
         onClick={onOpen}
@@ -186,7 +189,7 @@ export function MessageFile({
   }
   return (
     <a
-      {...pressAttributes("Download file")}
+      {...pressAttributes(MESSAGE_FILE_PRESS.download)}
       {...marks}
       href={href}
       target="_blank"
