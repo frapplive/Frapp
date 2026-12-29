@@ -1,0 +1,124 @@
+# Messages between chapters
+
+Who can write to whom outside their own chapter, and what each side learns about the other. Approved by Paul on 2026-12-29 ([the drawings and the rules he said yes to](https://claude.ai/artifact/A9amdCRkVgNtYYSuwtwUss)) and being built in steps under [#3740](https://github.com/frapplive/Frapp/issues/3740), so a line here is intent until its step ships. Everything in [Chat rules](README.md) still holds unless this page says otherwise.
+
+It has three parts: one person writing to another, groups, and a channel for each job that a council shares with its chapters.
+
+## Whose conversation it is
+
+- A conversation between chapters belongs to neither. It has no owning chapter, because the side that owned it would get the other's reports and could delete both sides' messages.
+- Each person in it speaks for one chapter or council, fixed when they join. That is the chapter on their tag, and the only chapter whose Chat shows the conversation to them.
+- A job channel is different. The council owns it, because it really is the council's.
+- Reading one needs both a place in the conversation and a live membership with `members:view` in the chapter you speak for. No permission opens it otherwise, `*` included, so no officer can read a member's conversations with another chapter.
+- One database rule answers who is in any conversation, and reading, live signals, push and search all use it. A chat route that hasn't been taught about these conversations answers 404, because a forgotten route should refuse and not leak.
+
+## Who can write to whom
+
+| Who writes | To whom | What happens |
+| --- | --- | --- |
+| An officer | The same job at another chapter | Straight in |
+| Exec board | Exec board at another chapter | Straight in |
+| A council officer | An officer of a chapter in that council, and back | Straight in |
+| An officer | An officer with a different job | A request |
+| A council officer | An officer of a chapter or council outside theirs | A request |
+| An officer, or a member who can be found | A member who can be found | A request |
+| A member with no job | An officer | Can't find them |
+| Anyone | A new member, an alum or a prospect, and back | Not possible |
+| Anyone | Someone at another school | Not possible |
+
+- **Both chapters must be checked.** Anyone can start a chapter, name it anything and be its President a minute later. Without a check that person could list every officer at the school and write to them.
+  - A chapter is checked at a school when an approved council there has it as a member now, or when Frapp has checked it by hand. The check is for that one school, because a chapter can add itself to others.
+  - Changing the chapter's name, letters or short name undoes a check by hand, because the tag would then show another chapter's identity.
+  - A chapter that isn't checked is told so. It can't find anyone and nobody finds it.
+- **Officer** means doing one of the council's jobs, by the matching in [`council-officers.md`](../council-officers.md#which-role-does-a-job). That matching works without a council too, so a chapter with none can answer it.
+  - A chapter fills in that matching itself, so a role that more than 10 people hold, or that is matched to more than 3 jobs, doesn't make anyone an officer here. Otherwise one careless match would make a whole chapter findable.
+- **Council officer** means holding `council:chapters_manage` in an approved council.
+- **A member can be found** only after turning it on, and it is off by default. An officer is found by their job whatever their own switch says, and only by other officers.
+- New members and alumni are left out by a positive test: you hold `MEMBER` or do a job, and hold neither `NEW_MEMBER` nor `ALUMNI`. A custom "Pledge" role with no base role would pass a test for only the last two.
+- One rule decides all of this for the finder, a first message, a request and a group.
+- Reach is asked only to start. Once two people have a conversation, a lost job or a switch turned off ends nothing.
+- Someone who doesn't exist, someone hidden and someone left out all get the same 404.
+
+## What crosses
+
+- Name, photo, class year, chapter, role and bio. Never email, phone or birthday, and never the nickname from their own chapter.
+- Never whether someone is online, or has the conversation open. Read receipts work as they do in a chapter.
+- Nobody from another chapter joins the member list, the Directory or a picker of your own chapter's people.
+- A chapter's letters on its color, never its logo.
+- Officers see which chapters at their school are on Frapp. A member with no job doesn't; they search by name for people who can be found.
+
+## Requests
+
+- A request is its own record and not a conversation. The conversation starts when it is accepted, so nothing about a waiting request reaches the message list, unread counts, search or read receipts.
+- It is one message of text, up to 500 characters, with no files. Its links don't open until it is accepted.
+- The sender sees "Request sent" and nothing more until it is accepted. Waiting, declined and blocked get exactly the same answer, and no code a sender can reach tells them apart.
+- One request for each pair of people, whichever chapter either writes from. A second can't be sent, so a decline is never repeated and never shows. A sender who later gets the same job still sees "Request sent", because opening the conversation would undo the decline and waiting would reveal it.
+- The person who got the request can always write first, which accepts it. If each writes to the other, the second message accepts the first.
+- Leaving a request alone is the way to say "not now". There is no button for it.
+- The notification names the sender and their chapter and leaves the words out, because they would show on a lock screen before anyone accepted them.
+
+## Limits
+
+Counted by person, not by chapter, in the same step as the write.
+
+| What | Limit |
+| --- | --- |
+| Requests | 10 a day and 30 a week |
+| Requests to one chapter | 3 a week |
+| New conversations straight in | 20 a day |
+| New groups between chapters | 5 a day |
+| Starting any of them | 24 hours after joining the chapter you write from |
+| Before the other person's first reply | Text only, and 3 messages |
+
+- A refusal talks only about the sender's own count or age, never about what someone else did.
+- The last row is there because straight in has no accept step, so without it the closest path would be the least protected.
+
+## Groups
+
+- You can add an officer or a member who can be found, if you could write to them straight in or already have a conversation with just the two of you. Being in a group together gives nobody a way to reach anyone.
+- From your own chapter you can add the same two kinds of people and nobody else, because a group shows its members to strangers. New members and alumni can never be added.
+- Adding someone who blocked you looks like it worked, and they never see the group. Refusing would tell you about the block. Between two other people in a group, a block hides words as it does in a chapter.
+- A group between chapters holds up to 20 people, because writing to a whole exec board takes more than the 10 a chapter's own groups allow.
+
+## A council's job channels
+
+- One channel for each job, holding everyone who does it in a chapter the council has now, plus the council's officers. Who is in it is worked out on every read and never stored, so an election changes it with nothing to update.
+- Someone in two of those chapters is in it once: for the council if they are one of its officers, otherwise for the chapter they joined first.
+- A new officer sees what was said before. A chapter that joins or comes back sees nothing from before that day, because the others may have been talking about it.
+- It shows once two chapters have someone for the job, because a council would otherwise start with a list of empty channels.
+- Nobody can rename, move or delete one, officers of the council included. It would take every chapter's messages with it.
+- A message can be removed by its sender, by a council officer with `channels:manage`, and by Frapp.
+- A chapter's timeouts don't reach here. It isn't that chapter's channel.
+- The council also has one announcements channel for its chapters' officers, where only the council posts. It is a new channel. The council's own channels stay private, because opening one would hand chapters its history.
+
+## Blocking and reporting
+
+- A block made here is on the person and covers every conversation between chapters. It is silent and works by not delivering, [as in a chapter](README.md#block).
+- A block made inside any chapter or council counts here too. It would otherwise be undone by writing from somewhere else.
+- A block made here doesn't hide posts on the [suggestions board](../suggestions.md#who-sees-a-name), because that would show whose post is whose.
+- Every report goes to Frapp and never to an officer of either chapter, because each would be judging their own. The team gets an email with a link and none of the words.
+- The team sees what was reported and nothing else of the conversation. A report on a conversation carries that person's last 10 messages in it, and the form says so. Nobody handles a report about themselves or one they made.
+- The team can close a report, remove a message, or stop someone from writing to other chapters for a week or until it is lifted. A stopped person is told, can't be found meanwhile, and keeps their own chapter's chat.
+- When 5 of someone's last 10 requests are declined or blocked the team gets an email. The sender sees nothing, because it would tell them what people chose.
+- Nothing screens the words before they send, [as in a chapter](README.md#no-pre-post-content-filter). A stranger's first message is short, plain text and limited instead.
+
+## When someone leaves or changes
+
+| What happens | What it does |
+| --- | --- |
+| Someone leaves or is removed from their chapter | They lose the conversation at once. The other person keeps it and can't write in it. It comes back if they do. |
+| Someone becomes an alum | They keep their conversations and can reply. They can't start one. |
+| Someone gains or loses a job | The role on their tag changes, and so do the job channels they are in. Their conversations stay. |
+| A chapter leaves the council or is suspended | Its people leave the job channels. Direct conversations stay. |
+| A chapter is deleted | The other side keeps what was said, read only, under the chapter's old name. |
+| A council is deleted | Its job channels go with it. |
+| An account is deleted | Its messages stay under "Deleted User" with no chapter. Its places, requests and block list go. Reports and blocks against it stay. |
+
+## What doesn't work in one
+
+- Forwarding in or out, cards for events, tasks and hours, forms, scheduled messages, reminders, saved messages, Important, albums, link previews, role mentions and chat backgrounds. Each one belongs to a chapter, and here there is none.
+- Frapp Intelligence never reads one.
+
+## Reaching people whose app has it
+
+- Until this is promoted, only people on [beta](../release-rings.md) can be reached or are in a job channel. A message would otherwise land on an app with nowhere to show it while the sender is told it was sent.

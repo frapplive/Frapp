@@ -545,7 +545,7 @@ From [`campus-spaces.md`](https://github.com/pdcarlson/Frapp/pull/4276) (PR #427
 
 | Change | What it holds |
 |---|---|
-| `chat_channels.school_id` | A school-scoped channel (campus chat, interest channels, messages between chapters), with `chapter_id` null |
+| `chat_channels.school_id` | A school-scoped channel (campus chat, interest channels), with `chapter_id` null |
 | `chat_message_reports.school_id`, `notifications.school_id` | Reports and notifications from campus surfaces |
 | `school_member_chapters(school_member_id, chapter_id, shown_on_campus, created_at)` | **A person → chapter push-up.** Written by the chapter's own events (joining, verifying a school email, the chapter's school link becoming active) and deleted when the membership or link ends. Campus rules that need someone's chapter read this, never `members`, which keeps decision 11 |
 | `campus_role_holders` | Holders of a role a chapter chose to publish on campus, pushed up when the role is assigned or removed. Never a `MEMBER`, `NEW_MEMBER` or `ALUMNI` role |
