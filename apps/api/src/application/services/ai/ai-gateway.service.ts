@@ -317,6 +317,7 @@ export class AiGatewayService {
           // so it is sized as the text it serialises to.
           { text: JSON.stringify(round.replay ?? '') },
           ...round.results.map((result) => ({ text: result.note ?? '' })),
+          { text: round.appNote ?? '' },
         ]),
         ...prompt.tools.map((tool) => ({
           text: `${tool.description}\n${JSON.stringify(tool.inputSchema)}`,
@@ -607,7 +608,7 @@ export class AiGatewayService {
     });
   }
 
-  /** Step 6: the ledger row, then the event. */
+  /** Step 6: the ledger row and the event, together: a member is waiting. */
   private async settle(
     admitted: Admitted<AiTokenCatalogEntry>,
     startedAt: number,
@@ -624,8 +625,10 @@ export class AiGatewayService {
       costMicroUsd: aiCostMicroUsd(admitted.entry, summary.usage),
       latencyMs: Date.now() - startedAt,
     };
-    await this.recorder.record(record);
-    await this.telemetry.callFinished(record, summary.shape);
+    await Promise.all([
+      this.recorder.record(record),
+      this.telemetry.callFinished(record, summary.shape),
+    ]);
   }
 
   private baseRequest(

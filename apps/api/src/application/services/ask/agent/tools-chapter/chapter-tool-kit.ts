@@ -111,8 +111,8 @@ export function percent(part: number, whole: number): string | null {
  * like `Cups: assigned to Dana. Past due` cannot pass for the facts that
  * follow it on the line.
  */
-export function quoted(text: string | null | undefined): string {
-  return `"${oneLine(text).replace(/["\u201c\u201d]/g, "'")}"`;
+export function quoted(text: string | null | undefined, max?: number): string {
+  return `"${oneLine(text, max).replace(/["\u201c\u201d]/g, "'")}"`;
 }
 
 /** Whether the asker holds `permission`, as `PermissionsGuard` would decide. */
@@ -270,43 +270,117 @@ export function matchByName<T>(
     .map(({ item }) => item);
 }
 
+/** A member as a name is matched to one: roster rows and profiles both fit. */
+interface NamedMember {
+  user_id: string;
+  display_name: string | null;
+  /** The one the chapter shows. Null while the chapter has nicknames off. */
+  nickname?: string | null;
+}
+
+/**
+ * Who a typed name fits. `byNickname` holds the ones only their nickname
+ * fits, and `byPart` is true when nobody's whole name or word of it did, so a
+ * tool can say how it knows them.
+ */
+export interface MemberMatches<T> {
+  matches: T[];
+  byNickname: ReadonlySet<string>;
+  byPart: boolean;
+}
+
+/**
+ * What a result says of a member their nickname found. The nickname itself is
+ * never written: it isn't in the privacy policy's list of what an AI provider
+ * is sent.
+ */
+export const NICKNAME_MATCH = 'Matches a nickname, not the name';
+
 /**
  * The members a typed name could be, strongest reading first, the way Act
  * reads a name an officer typed (`membersNamed` in `../../act/act-people.ts`):
  * the whole name; then every typed word being one of the member's words (a
  * first name, a last name, both in either order); then every typed word
  * starting one ("Jor" for Jordan); then, as the directory's search box does,
- * the typed letters anywhere in the name. Only the name is matched, never an
- * email or a profile field, so a lookup cannot confirm a contact detail.
+ * the typed letters anywhere in the name.
+ *
+ * A nickname the chapter shows is read the same way, one step behind: a whole
+ * real name wins over anyone's nickname, and a whole nickname stands beside a
+ * first or last name, so "Bear" is both the member nicknamed Bear and the one
+ * named Sam Bear. Only names are matched, never an email or a profile field,
+ * so a lookup cannot confirm a contact detail.
  */
-export function matchPerson<T>(
-  items: readonly T[],
-  nameOf: (item: T) => string,
+export function matchMembers<T extends NamedMember>(
+  members: readonly T[],
   query: string,
-): T[] {
+): MemberMatches<T> {
   const wanted = plainName(query);
-  if (!wanted) return [];
   const want = wanted.split(' ');
-  const named = items.map((item) => {
-    const name = plainName(nameOf(item));
-    return { item, name, words: name.split(' ') };
-  });
-  const pick = (test: (entry: (typeof named)[number]) => boolean) =>
-    named.filter(test).map(({ item }) => item);
-  const exact = pick(({ name }) => name === wanted);
-  if (exact.length > 0) return exact;
-  const whole = pick(({ words }) => want.every((word) => words.includes(word)));
-  if (whole.length > 0) return whole;
-  if (want.every((word) => word.length >= 3)) {
-    const starts = pick(({ words }) =>
-      want.every((word) => words.some((have) => have.startsWith(word))),
-    );
-    if (starts.length > 0) return starts;
-  }
   // Spaces off both, so "obrien" finds O'Brien and "maryann" Mary Ann.
   const run = wanted.replace(/ /g, '');
-  if (run.length < 3) return [];
-  return pick(({ name }) => name.replace(/ /g, '').includes(run));
+  type Test = (name: string) => boolean;
+  const never: Test = () => false;
+  const exact: Test = (name) => name === wanted;
+  const whole: Test = (name) => {
+    const words = name.split(' ');
+    return want.every((word) => words.includes(word));
+  };
+  const starts: Test = (name) => {
+    const words = name.split(' ');
+    return want.every(
+      (word) => word.length >= 3 && words.some((have) => have.startsWith(word)),
+    );
+  };
+  const inside: Test = (name) =>
+    run.length >= 3 && name.replace(/ /g, '').includes(run);
+  /** What the name and the nickname must pass, strongest first. */
+  const ladder: { name: Test; nickname: Test; part?: true }[] = [
+    { name: exact, nickname: never },
+    { name: whole, nickname: exact },
+    { name: never, nickname: whole },
+    { name: starts, nickname: starts, part: true },
+    { name: inside, nickname: inside, part: true },
+  ];
+  const read = members.map((member) => ({
+    member,
+    name: plainName(member.display_name ?? ''),
+    nickname: plainName(member.nickname ?? ''),
+  }));
+  for (const rung of wanted ? ladder : []) {
+    const byNickname = new Set<string>();
+    const matches = read.filter(({ member, name, nickname }) => {
+      if (rung.name(name)) return true;
+      if (!nickname || !rung.nickname(nickname)) return false;
+      byNickname.add(member.user_id);
+      return true;
+    });
+    if (matches.length > 0) {
+      return {
+        matches: matches.map(({ member }) => member),
+        byNickname,
+        byPart: rung.part ?? false,
+      };
+    }
+  }
+  return { matches: [], byNickname: new Set(), byPart: false };
+}
+
+/**
+ * Profiles with the nickname each member shows beside the name.
+ * `findProfilesByChapter` leaves nicknames out, and the roster read has them
+ * only while the chapter has nicknames on.
+ */
+export function withNicknames<T extends { user_id: string }>(
+  profiles: readonly T[],
+  roster: readonly { user_id: string; nickname?: string | null }[],
+): (T & { nickname: string | null })[] {
+  const nicknames = new Map(
+    roster.map((entry) => [entry.user_id, entry.nickname ?? null]),
+  );
+  return profiles.map((profile) => ({
+    ...profile,
+    nickname: nicknames.get(profile.user_id) ?? null,
+  }));
 }
 
 /**
@@ -375,6 +449,30 @@ export class People {
   }
 }
 
+export const NO_SUCH_MEMBER_NOTE =
+  'No member matches that name. The find_member tool looks a person up.';
+
+/**
+ * What a list narrowed to a name says of who it took: several members the
+ * name fits, and any only a nickname found. Null when one member's own name
+ * was the match.
+ */
+export function matchedNote(
+  { matches, byNickname }: MemberMatches<NamedMember>,
+  people: People,
+): string | null {
+  const nicknamed = matches.filter(({ user_id }) => byNickname.has(user_id));
+  const notes = [
+    matches.length > 1
+      ? `${matches.length} members match that name, so all of them are here. If it is not clear which is meant, ask the member.`
+      : null,
+    nicknamed.length > 0
+      ? `${NICKNAME_MATCH}: ${nicknamed.map(({ user_id }) => people.name(user_id)).join(', ')}.`
+      : null,
+  ].filter(Boolean);
+  return notes.length > 0 ? notes.join(' ') : null;
+}
+
 const ARG_IN_ID_MAX = 40;
 
 /**
@@ -414,6 +512,8 @@ export function liveSource(source: {
   audience?: AgentSourceAudience;
   /** The asker's open tasks its lines are. */
   tasks?: readonly AgentSourceTask[];
+  /** What the asker needed to hold beyond the tool's own permission. */
+  permission?: string;
 }): AgentSource {
   return {
     id: source.id,
@@ -427,6 +527,7 @@ export function liveSource(source: {
     authorIds: [],
     ...(source.audience ? { audience: source.audience } : {}),
     ...(source.tasks ? { tasks: source.tasks } : {}),
+    ...(source.permission ? { permission: source.permission } : {}),
   };
 }
 
@@ -442,7 +543,7 @@ export function found(
     sources: [source],
     entities: people ? people.entities(source.text) : [],
     note,
-    leftOutMessages: 0,
+    leftOut: [],
   };
 }
 
@@ -456,7 +557,7 @@ export function nothing(
     sources: [],
     entities: [],
     note,
-    leftOutMessages: 0,
+    leftOut: [],
   };
 }
 

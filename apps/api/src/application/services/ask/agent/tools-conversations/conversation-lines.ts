@@ -5,12 +5,14 @@ import {
 } from '#domain/utils/chat-catch-up';
 import { chatLineKind } from '#domain/utils/corpus-chat';
 import { parseLocalDate, zonedTimeToUtc } from '#domain/utils/zoned-time';
+import { CHAT_MESSAGE_CONTENT_MAX_LENGTH } from '@repo/validation';
 import {
   AGENT_RESULT_MAX_CHARS,
   AGENT_RESULT_MAX_SOURCES,
   type AgentEntity,
   type AgentSource,
   type AgentToolResult,
+  type LeftOutMessage,
 } from '../agent-tool';
 import { nameInLine } from '../../ask-lines';
 
@@ -30,10 +32,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * about.
  */
 const MESSAGE_TEXT_MAX = 1000;
+/** After a message's words when there are more of them than its line has. */
+const MESSAGE_CUT_MARK = '[cut short]';
 /** The most of one file's name a line carries. */
 export const FILE_NAME_MAX = 160;
 /** The files of one message a line names; the rest are counted. */
 const FILES_NAMED = 5;
+
+/** Fewer sources than this, and a search says where else to look. */
+export const LITTLE_FOUND = 3;
 
 /** The most messages one read or search returns: one source each. */
 export const MESSAGES_PER_RESULT = AGENT_RESULT_MAX_SOURCES;
@@ -178,9 +185,19 @@ export function boundedRange(
   return { from: clamped ? floor : wanted, before, clamped };
 }
 
+/** The messages a read withheld, as the loop counts them: not whose. */
+export function leftOutOf(
+  withheld: readonly WithheldMessage[],
+): LeftOutMessage[] {
+  return withheld.map(({ id, senderId }) => ({
+    id,
+    unlinked: senderId === null,
+  }));
+}
+
 /** A result with nothing in it but a line saying why. */
 export function nothing(chapterId: string, note: string): AgentToolResult {
-  return { chapterId, sources: [], entities: [], note, leftOutMessages: 0 };
+  return { chapterId, sources: [], entities: [], note, leftOut: [] };
 }
 
 /**
@@ -242,6 +259,37 @@ export function fitSources(
   };
 }
 
+/**
+ * The conversation around one message, held to the same caps: that message
+ * always, then its neighbours nearest first, each side stopping at the first
+ * that does not fit, so what is kept is one unbroken stretch in order.
+ * `earlier` and `later` count what each side left off.
+ */
+export function fitAround(
+  sources: readonly AgentSource[],
+  anchor: number,
+): { sources: AgentSource[]; earlier: number; later: number } {
+  let [first, last] = [anchor, anchor];
+  let room = AGENT_RESULT_MAX_CHARS - sources[anchor].text.length;
+  let [back, on] = [true, true];
+  const fits = (index: number) =>
+    index >= 0 &&
+    index < sources.length &&
+    last - first + 1 < AGENT_RESULT_MAX_SOURCES &&
+    sources[index].text.length <= room;
+  while (back || on) {
+    on &&= fits(last + 1);
+    if (on) room -= sources[++last].text.length;
+    back &&= fits(first - 1);
+    if (back) room -= sources[--first].text.length;
+  }
+  return {
+    sources: sources.slice(first, last + 1),
+    earlier: first,
+    later: sources.length - 1 - last,
+  };
+}
+
 /** Entities with one entry per member or channel. */
 export function distinctEntities(entities: readonly AgentEntity[]) {
   const seen = new Map<string, AgentEntity>();
@@ -249,6 +297,21 @@ export function distinctEntities(entities: readonly AgentEntity[]) {
     seen.set(`${entity.type}:${entity.id}`, entity);
   }
   return [...seen.values()];
+}
+
+/** Whether a line of at most `max` leaves out some of a message's words. */
+function isCut(message: Pick<CatchUpMessage, 'content'>, max: number): boolean {
+  return flat(message.content, Infinity).length > max;
+}
+
+/**
+ * How to read the rest of the messages a result cut short, said once, or
+ * null when it cut none it shows.
+ */
+export function cutMessagesNote(shown: readonly AgentSource[]): string | null {
+  return shown.some(({ cut }) => cut)
+    ? `If you need the rest of a message marked ${MESSAGE_CUT_MARK}, read_channel with around set to its id gives it in full.`
+    : null;
 }
 
 /**
@@ -259,6 +322,7 @@ export function distinctEntities(entities: readonly AgentEntity[]) {
  */
 export function said(
   message: Pick<CatchUpMessage, 'content' | 'files'>,
+  max: number,
 ): string {
   const files = message.files ?? [];
   const named = files
@@ -267,7 +331,8 @@ export function said(
   const rest = files.length - named.length;
   return (
     [
-      flat(message.content, MESSAGE_TEXT_MAX),
+      flat(message.content, max),
+      isCut(message, max) ? MESSAGE_CUT_MARK : '',
       named.length > 0
         ? `[attached: ${named.join(', ')}${rest > 0 ? `, and ${rest} more` : ''}]`
         : '',
@@ -290,12 +355,17 @@ export function said(
  * was posted as an announcement or imported from Discord, and for a thread
  * reply which message it answers, so the model can read the thread with
  * `read_channel` (which takes a bare id). Role names are already made safe for a line (`roleNames`).
+ *
+ * With `whole`, all of the message is in it, under the same id: a turn that
+ * was given it cut first has the longer line from then on (`joined` in
+ * `agent-loop.service.ts`).
  */
 export function messageSource(
   message: CatchUpMessage,
   channel: { id: string; name: string },
   timeZone: string,
   roles: ReadonlyMap<string, readonly string[]> = new Map(),
+  options: { whole?: boolean } = {},
 ): { source: AgentSource; entities: AgentEntity[] } {
   const author = label(message.senderName, 'A member');
   const held = roles.get(message.senderId) ?? [];
@@ -310,6 +380,9 @@ export function messageSource(
     message.mentionsReader ? 'mentioning you' : null,
   ].filter(Boolean);
   const channelName = label(channel.name, 'channel');
+  const max = options.whole
+    ? CHAT_MESSAGE_CONTENT_MAX_LENGTH
+    : MESSAGE_TEXT_MAX;
   return {
     source: {
       id: `message:${message.id}`,
@@ -326,7 +399,8 @@ export function messageSource(
           ? { thread_root_id: message.threadRootId }
           : {}),
       },
-      text: `${[where, ...how].join(', ')}: ${said(message)}`,
+      text: `${[where, ...how].join(', ')}: ${said(message, max)}`,
+      ...(isCut(message, max) ? { cut: true as const } : {}),
       chat: true,
       authorIds: [message.senderId],
     },
@@ -337,15 +411,21 @@ export function messageSource(
   };
 }
 
-/** Message sources and their entities for a run of one channel's messages. */
+/**
+ * Message sources and their entities for a run of one channel's messages.
+ * `wholeId` is the message asked for by its id, given in full.
+ */
 export function messageSources(
   messages: readonly CatchUpMessage[],
   channel: { id: string; name: string },
   timeZone: string,
   roles: ReadonlyMap<string, readonly string[]> = new Map(),
+  wholeId: string | null = null,
 ): { sources: AgentSource[]; entities: AgentEntity[] } {
   const built = messages.map((message) =>
-    messageSource(message, channel, timeZone, roles),
+    messageSource(message, channel, timeZone, roles, {
+      whole: message.id === wholeId,
+    }),
   );
   return {
     sources: built.map((entry) => entry.source),
@@ -365,7 +445,10 @@ const WITHHELD_DAYS_NAMED = 5;
  * how many, why in kind, and on which days, never whose and never their
  * text. Without it the model sees only what it may read, and told a member
  * an imported announcement "was never posted" when its Discord author had
- * simply not linked an account. Null when nothing was withheld.
+ * simply not linked an account. Asked to tell the member too, it repeated
+ * what the app says under the answer and hinted whose message was hidden
+ * (2026-12-28), so it is told to leave these out and to claim only what it
+ * could read. Null when nothing was withheld.
  *
  * A message imported from Discord whose author nobody linked to a member has
  * a null sender (`spec/behavior/ai.md` § Chat as a source); everyone else
@@ -412,5 +495,5 @@ export function withheldNote(
   const more =
     rest > 0 ? ` and ${rest} more ${rest === 1 ? 'day' : 'days'}` : '';
   const total = withheld.length;
-  return `${total} ${total === 1 ? 'message' : 'messages'} here cannot be read: ${why.join(', ')}. Posted on ${named}${more}. They exist, so never say nothing was posted then or that a message is not there: say there are messages on that day you cannot read, and why.`;
+  return `${total} ${total === 1 ? 'message' : 'messages'} here cannot be read: ${why.join(', ')}. Posted on ${named}${more}. The app tells the member this under your answer, so leave it out, and never link one of these messages to a person or to what was asked. If you did not find it, say you did not find it in what you can read, never that nothing was posted.`;
 }

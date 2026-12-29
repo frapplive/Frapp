@@ -17,6 +17,7 @@ import type {
 } from '../agent-tool';
 import {
   BAD_DATES_NOTE,
+  LITTLE_FOUND,
   fitSources,
   nothing,
   readDateRange,
@@ -28,6 +29,14 @@ import {
  */
 const WORDS_ONLY_MISS_NOTE =
   'Searching by meaning is not working right now, so only exact words were matched, and none were found. Try the words the record itself would use, and do not conclude that the chapter has no record of this.';
+
+/** The same failure when some passages did hold the words. */
+const WORDS_ONLY_NOTE =
+  'Searching by meaning is not working right now, so only exact words were matched: a record that puts it another way may still be there.';
+
+/** What a search of records does not cover, said when it found little. */
+const IN_MESSAGES_NOTE =
+  'This did not search channel messages. What was said or announced in a channel is in search_messages.';
 
 export const DOCUMENT_SOURCE_TYPE: CorpusSourceType = 'chapter_document';
 export const MINUTES_SOURCE_TYPE: CorpusSourceType = 'meeting_minutes';
@@ -127,7 +136,7 @@ export function recordSource(passage: {
 export class SearchRecordsTool implements AgentReadTool<Args> {
   readonly name = 'search_records';
   readonly description =
-    "Searches the chapter's uploaded documents (bylaws, policies, calendars) and posted meeting minutes, by words and by meaning. Can be narrowed to documents or to minutes, and to a stretch of days. Returns passages; read_document and read_minutes read one in full.";
+    "Searches the chapter's uploaded documents (bylaws, policies, calendars) and posted meeting minutes, by words and by meaning. Can be narrowed to documents or to minutes, and to a stretch of days. Returns passages; read_document and read_minutes read one in full, a part at a time.";
   readonly reading = 'Searching documents and minutes';
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   // Two modules, checked per kind in `run`: with one off the other still
@@ -181,19 +190,27 @@ export class SearchRecordsTool implements AgentReadTool<Args> {
       sourceTypes.some((type) => type === passage.sourceType),
     );
     const fitted = fitSources(passages.map(recordSource));
+    const { wordsOnly } = retrieved;
+    const notes =
+      fitted.sources.length === 0
+        ? [
+            wordsOnly
+              ? WORDS_ONLY_MISS_NOTE
+              : 'Nothing in the documents or minutes you can open matched.',
+          ]
+        : [
+            fitted.cut
+              ? 'More matched than fits here: passages were left off or the last one is cut short. Narrow the search, or read the document or the minutes in full.'
+              : null,
+            wordsOnly ? WORDS_ONLY_NOTE : null,
+          ];
+    if (fitted.sources.length < LITTLE_FOUND) notes.push(IN_MESSAGES_NOTE);
     return {
       chapterId,
       sources: fitted.sources,
       entities: [],
-      note:
-        fitted.sources.length === 0
-          ? retrieved.wordsOnly
-            ? WORDS_ONLY_MISS_NOTE
-            : 'Nothing in the documents or minutes you can open matched.'
-          : fitted.cut
-            ? 'More matched than fits here: passages were left off or the last one is cut short. Narrow the search, or read the document or the minutes in full.'
-            : null,
-      leftOutMessages: 0,
+      note: notes.filter(Boolean).join(' ') || null,
+      leftOut: [],
     };
   }
 }

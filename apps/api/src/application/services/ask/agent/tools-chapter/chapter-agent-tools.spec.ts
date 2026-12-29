@@ -162,9 +162,11 @@ describe('Chapter agent tools', () => {
  * list below, and each one on the list is a read. A new call fails here
  * until someone reads what it does.
  *
- * What this does not see: a call on a service passed as an argument.
- * `findEvent` (`event-lines.ts`) is the one place that happens, and it makes
- * two reads, `events.findByChapter` and `events.findById`.
+ * What this does not see: a call on a service passed as an argument. That
+ * happens in two places. `findEvent` (`event-lines.ts`) makes two reads,
+ * `events.findByChapter` and `events.findById`; `readGoalPart`
+ * (`goal-lines.ts`) makes three, `goals.goalsForUser`, `goals.getGoals` and
+ * `rbac.findByChapter`.
  */
 const READS = new Set([
   'attendance.getAttendance',
@@ -181,10 +183,12 @@ const READS = new Set([
   'eventTypes.list',
   'excuses.getMine',
   'excuses.pendingEventIdsOf',
+  'goals.goalsForUser',
   'groups.list',
   'members.findByUserAndChapter',
   'members.findProfilesByChapter',
   'members.findRosterByChapter',
+  'points.getActiveSemesterSince',
   'points.getLeaderboard',
   'points.getUserSummary',
   'rbac.findByChapter',
@@ -193,6 +197,7 @@ const READS = new Set([
   'service.leaderboard',
   'standing.getStanding',
   'taskReads.list',
+  'tiers.list',
 ]);
 
 /** Modules that write: a tool file must not even import one. */

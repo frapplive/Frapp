@@ -13,6 +13,7 @@ import {
 } from '#domain/adapters/language-model.interface';
 import type { AiAgentTaskName } from '#domain/constants/ai-model-catalog';
 import { reportCaughtFailure } from '../../../../infrastructure/observability/report-caught-failure';
+import { openSharedReads } from '../../../../infrastructure/supabase/request-reads';
 import {
   AiGatewayService,
   type AiAgentRoundResult,
@@ -28,7 +29,9 @@ import {
   type AgentSource,
   type AgentTool,
   type AgentToolContext,
+  type LeftOutMessage,
 } from './agent-tool';
+import { OWN_WORDS_MAX_SENTENCE } from './own-words';
 import { ServerError } from '#domain/errors/domain-error';
 
 /** Model calls in one turn, the one that writes the answer included. */
@@ -41,7 +44,7 @@ export const AGENT_MAX_ROUNDS = 6;
  * further reads are refused while propose calls stay open (#8409); a round
  * that asks only for reads after they are spent ends the turn.
  */
-export const AGENT_MAX_CALLS = 10;
+export const AGENT_MAX_CALLS = 14;
 
 /**
  * Propose calls a turn may make past its `maxCards`, for a call sent back
@@ -85,6 +88,21 @@ const AGENT_READ_MIN_MS = 2_000;
 
 /** What a read that outlived the budget is given up with. */
 class ReadTimedOut extends Error {}
+
+/**
+ * What Frapp says to the model between two rounds (`appNote`). Each opens
+ * with who is speaking, so it reads as the app's and not the member's.
+ */
+const NOTE_LAST_ROUND =
+  'From the Frapp app, not the member: that was the last read for this question. Write the answer now from what you have. If something the answer needed could not be read, say what you could not check.';
+const NOTE_CARDS_NOW =
+  'From the Frapp app, not the member: you can use tools once more for this question. If the member asked for a card, prepare every one of them now, from what you have.';
+const NOTE_NOT_SHOWN =
+  'From the Frapp app, not the member: that answer was not shown, because nothing in it cites a source. Read what you still need, then write the whole answer again with a citation for every fact about the chapter or about Frapp. If it holds no such fact, or you cannot back it, reply in one or two short sentences, under 200 characters.';
+const NOTE_NOT_SHOWN_LAST =
+  'From the Frapp app, not the member: that answer was not shown, because nothing in it cites a source. There is nothing more to read for this question. Write the whole answer again from what you have, with a citation for every fact about the chapter or about Frapp. If it holds no such fact, or you cannot back it, reply in one or two short sentences, under 200 characters.';
+const NOTE_NOTHING_WRITTEN =
+  'From the Frapp app, not the member: you wrote no answer, so the member sees none. Do what the member asked now, from what you have read: write the answer, with its citations, or prepare the cards they asked for.';
 
 export interface AgentLoopInput {
   task: AiAgentTaskName;
@@ -175,6 +193,7 @@ export interface AgentLoopOutcome {
   entities: AgentEntity[];
   /** Contact cards the turn's reads made, one per member. Never sent to the model. */
   contacts: AgentContact[];
+  /** Messages left out for consent, each once for the turn. */
   leftOutMessages: number;
   /** Of `leftOutMessages`, those imported from Discord by an unlinked author (#8000). */
   unlinkedMessages: number;
@@ -225,8 +244,8 @@ interface RanCall {
   sources: AgentSource[];
   entities: AgentEntity[];
   contacts?: AgentContact[];
-  leftOutMessages: number;
-  unlinkedMessages: number;
+  /** Never in `result`: the model and the member are given no id of one. */
+  leftOut: readonly LeftOutMessage[];
   trace: AgentCallTrace;
   /** A propose call's card, when it came to one. */
   card?: AgentCard | null;
@@ -268,6 +287,10 @@ interface RanCall {
  *   caps and records it. A round that is not admitted ends the turn.
  * - **What a tool read is data.** A result goes back as sources and a note
  *   the tool wrote; nothing in it reaches the system text (C1).
+ * - **An answer that would not be shown goes back once.** One with no
+ *   citation that stands is replaced by "couldn't find that" further on, so
+ *   the model is told and writes it again: with its tools while the turn may
+ *   still read, and from what it has once a limit was reached.
  *
  * It keeps no text: the trace it returns holds names, counts and timings.
  */
@@ -298,10 +321,10 @@ export class AgentLoopService {
     // Reads that succeeded in an earlier round of this turn only (never
     // shared across turns, members or chapters).
     const seenReads = new Set<string>();
-    // Per tool, the most it reported in one call: two calls of one tool can
-    // reach the same conversation, and a count cannot be de-duplicated. The
-    // unlinked Discord imports among them (#8000) come from that same call.
-    const leftOut = new Map<string, { count: number; unlinked: number }>();
+    // Each message left out of this turn once, by its id, however many reads
+    // met it, and whether its author was never linked (#8000). The ids stay
+    // in here: the outcome has the two counts.
+    const leftOut = new Map<string, boolean>();
     const cards: AgentCard[] = [];
     const maxCards = input.maxCards ?? ASK_PROPOSALS_MAX;
     // Cards left waiting so far, counted as each is made.
@@ -316,6 +339,16 @@ export class AgentLoopService {
     let proposalsRun = 0;
     const maxProposals = maxCards + AGENT_PROPOSE_SLACK;
     let limit: AgentStop | null = null;
+    /** The limit the next round runs under. One that was reached stays. */
+    const limitNow = (): AgentStop | null => {
+      if (limit !== null) return limit;
+      if (clock() - startedAt >= limits.readBudgetMs) return 'time_limit';
+      // The last round allowed is one that writes.
+      return rounds.length >= limits.rounds - 1 ? 'round_limit' : null;
+    };
+    // An answer is sent back at most once a turn.
+    let sentBack = false;
+    const photos = (input.messages.at(-1)?.images?.length ?? 0) > 0;
 
     const outcome = (
       result: AiAgentRoundResult,
@@ -325,23 +358,31 @@ export class AgentLoopService {
       sources: [...sources.values()],
       entities: [...entities.values()],
       contacts: [...contacts.values()],
-      leftOutMessages: [...leftOut.values()].reduce(
-        (sum, n) => sum + n.count,
-        0,
-      ),
-      unlinkedMessages: [...leftOut.values()].reduce(
-        (sum, n) => sum + n.unlinked,
-        0,
-      ),
+      leftOutMessages: leftOut.size,
+      unlinkedMessages: [...leftOut.values()].filter(Boolean).length,
       cards,
       stop,
       rounds: traces,
     });
 
     for (;;) {
-      // The last round allowed is one that writes.
-      if (limit === null && rounds.length >= limits.rounds - 1) {
-        limit = 'round_limit';
+      limit = limitNow();
+      const last = rounds.at(-1);
+      // Reads in one more place can use up the rounds a card needed, and the
+      // member is told what the card would have said instead of getting it.
+      if (
+        limit === null &&
+        last &&
+        hasProposeTools &&
+        proposalsRun === 0 &&
+        rounds.length === limits.rounds - 2
+      ) {
+        last.appNote ??= NOTE_CARDS_NOW;
+      }
+      // Taking the tools away does not say why, and an answer that was cut
+      // short should say what it could not check.
+      if (limit !== null && last && last.appNote === undefined) {
+        last.appNote = NOTE_LAST_ROUND;
       }
       const roundStartedAt = clock();
       let wrote = false;
@@ -404,6 +445,53 @@ export class AgentLoopService {
       };
       traces.push(trace);
 
+      // A model can stop after its reads with no words and no card at all.
+      // That reply is left out of what it reads next, and it is asked once
+      // more, whatever limit was reached: the member would see nothing.
+      if (
+        result.toolCalls.length === 0 &&
+        !sentBack &&
+        cards.length === 0 &&
+        contacts.size === 0 &&
+        !result.truncated &&
+        result.text.trim() === ''
+      ) {
+        sentBack = true;
+        const read = rounds.at(-1);
+        if (read) read.appNote ??= NOTE_NOTHING_WRITTEN;
+        continue;
+      }
+
+      // An answer with no citation that stands is about to be replaced by
+      // "couldn't find that" (`AskService`), often after the right record was
+      // read. The model is told once and writes it again, reading more only
+      // if the turn still may. Nothing about what may be shown uncited
+      // changes: a short reply is left alone, as it stands on its own
+      // (`own-words.ts`), and so is a turn whose cards or contact card are
+      // its answer.
+      if (
+        result.toolCalls.length === 0 &&
+        !sentBack &&
+        !photos &&
+        cards.length === 0 &&
+        contacts.size === 0 &&
+        !result.truncated &&
+        result.citations.length === 0 &&
+        (result.droppedCitations > 0 ||
+          result.text.trim().length > OWN_WORDS_MAX_SENTENCE)
+      ) {
+        sentBack = true;
+        if (wrote) yield { type: 'discard' };
+        const checked: LanguageModelAgentRound = {
+          replay: result.replay,
+          results: [],
+        };
+        rounds.push(checked);
+        limit = limitNow();
+        checked.appNote = limit === null ? NOTE_NOT_SHOWN : NOTE_NOT_SHOWN_LAST;
+        continue;
+      }
+
       // A round told to answer has answered, whatever else it tried.
       if (result.toolCalls.length === 0 || limit !== null) {
         yield {
@@ -426,6 +514,9 @@ export class AgentLoopService {
       // Dedup keys for non-duplicate valid reads in this round, recorded into
       // `seenReads` at the end of the round if they succeed.
       const roundReadKeys: (string | null)[] = [];
+      // The round's reads share the rows they all start from: who the member
+      // is, their roles, the channels. The next round reads them again.
+      const shared = openSharedReads();
       for (const call of result.toolCalls) {
         const tool = offered.get(call.name);
         const proposes = tool?.effect === 'propose';
@@ -501,14 +592,16 @@ export class AgentLoopService {
           continue;
         }
         pending.push(
-          this.runCall(
-            call,
-            tool,
-            input,
-            clock,
-            Math.max(
-              limits.readBudgetMs - (clock() - startedAt),
-              AGENT_READ_MIN_MS,
+          shared(() =>
+            this.runCall(
+              call,
+              tool,
+              input,
+              clock,
+              Math.max(
+                limits.readBudgetMs - (clock() - startedAt),
+                AGENT_READ_MIN_MS,
+              ),
             ),
           ),
         );
@@ -587,12 +680,8 @@ export class AgentLoopService {
           seenReads.add(key);
         }
         trace.calls.push(call.trace);
-        const most = leftOut.get(call.trace.tool);
-        if (!most || call.leftOutMessages > most.count) {
-          leftOut.set(call.trace.tool, {
-            count: call.leftOutMessages,
-            unlinked: call.unlinkedMessages,
-          });
+        for (const message of call.leftOut) {
+          leftOut.set(message.id, message.unlinked);
         }
         for (const entity of call.entities) {
           entities.set(`${entity.type}:${entity.id}`, entity);
@@ -601,20 +690,20 @@ export class AgentLoopService {
           contacts.set(contact.userId, contact);
         }
         for (const source of call.sources) {
-          if (!sources.has(source.id)) sources.set(source.id, source);
+          sources.set(source.id, joined(sources.get(source.id), source));
         }
       }
       rounds.push({
         replay: result.replay,
         results: ran.map((call) => ({
           ...call.result,
-          // One text per id for the whole turn: a quote is checked against
-          // the source by its id, so a second read of the same thing must
-          // not put different words under it.
+          // One text per id for the whole turn, holding every word the turn
+          // read under it: a quote is checked against the source by its id,
+          // and it can come from either read (`joined`).
           sources: call.result.sources.map((source) => {
-            const first = sources.get(source.id);
-            return first
-              ? { ...source, text: first.text, title: input.titleOf(first) }
+            const held = sources.get(source.id);
+            return held
+              ? { ...source, text: held.text, title: input.titleOf(held) }
               : source;
           }),
         })),
@@ -629,8 +718,6 @@ export class AgentLoopService {
           (readsSpentAtStart && !roundProposed))
       ) {
         limit = 'call_limit';
-      } else if (clock() - startedAt >= limits.readBudgetMs) {
-        limit = 'time_limit';
       }
     }
   }
@@ -712,8 +799,7 @@ export class AgentLoopService {
         entities: result.entities,
         // Kept beside the result, never in it: the model does not see them.
         contacts: result.contacts ?? [],
-        leftOutMessages: result.leftOutMessages,
-        unlinkedMessages: result.unlinkedMessages ?? 0,
+        leftOut: result.leftOut,
         trace: {
           tool: tool.name,
           outcome: 'ok',
@@ -818,8 +904,7 @@ export class AgentLoopService {
         result: { callId: call.id, sources: [], note: made.note },
         sources: [],
         entities: [],
-        leftOutMessages: 0,
-        unlinkedMessages: 0,
+        leftOut: [],
         card: made.card,
         trace: trace('ok', made.card?.status === 'proposed'),
       };
@@ -842,8 +927,23 @@ export class AgentLoopService {
 }
 
 /**
- * Which fields, and what kind of fault: the schema's own words, and none of
- * what the model sent.
+ * One source for two reads of the same record: the whole one when the other
+ * was cut short, the longer text when it holds the other, else one after the
+ * other. The first read used to win, so opening a record in full after a
+ * search gave the model the search's cut words again.
+ */
+function joined(held: AgentSource | undefined, read: AgentSource): AgentSource {
+  if (!held || (held.cut && !read.cut)) return read;
+  if (read.cut && !held.cut) return held;
+  if (read.text.includes(held.text)) return read;
+  if (held.text.includes(read.text)) return held;
+  return { ...held, text: `${held.text}\n${read.text}` };
+}
+
+/**
+ * Which fields, and what is wrong with each, in the schema's own words ("Use
+ * YYYY-MM-DD, or leave it empty."), so the model can put it right. None of
+ * what the model sent: a field the tool does not have is not named.
  */
 function badArguments(
   call: LanguageModelToolCall,
@@ -852,7 +952,14 @@ function badArguments(
 ): RanCall {
   const faults = error.issues
     .slice(0, 5)
-    .map((issue) => `${issue.path.join('.') || 'arguments'}: ${issue.code}`)
+    .map(
+      (issue) =>
+        `${issue.path.join('.') || 'arguments'}: ${
+          issue.code === 'unrecognized_keys'
+            ? 'a field this tool does not take'
+            : issue.message
+        }`,
+    )
     .join('; ');
   return notRun(
     call,
@@ -871,8 +978,7 @@ function repeatedRead(call: LanguageModelToolCall, tool: string): RanCall {
     },
     sources: [],
     entities: [],
-    leftOutMessages: 0,
-    unlinkedMessages: 0,
+    leftOut: [],
     trace: {
       tool,
       outcome: 'ok',
@@ -924,8 +1030,7 @@ function notRun(
     result: { callId: call.id, sources: [], note, failed: true },
     sources: [],
     entities: [],
-    leftOutMessages: 0,
-    unlinkedMessages: 0,
+    leftOut: [],
     trace: {
       tool,
       outcome,
@@ -975,7 +1080,11 @@ function leadingLines(text: string, max: number): string {
 
 /** A tool as the model is shown it. Throws for a schema that is not an object. */
 export function toModelTool(tool: AgentTool): LanguageModelTool {
-  const schema = z.toJSONSchema(tool.input) as Record<string, unknown>;
+  // As input: an argument with a default is one the model may leave out.
+  const schema = z.toJSONSchema(tool.input, { io: 'input' }) as Record<
+    string,
+    unknown
+  >;
   if (schema.type !== 'object') {
     throw new ServerError(`Agent tool ${tool.name} must take an object`);
   }

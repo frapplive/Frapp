@@ -9,6 +9,7 @@ import {
   type AgentToolResult,
 } from '../agent-tool';
 import { oneLine } from '../../ask-lines';
+import { listSourceId } from '../tools-chapter/chapter-tool-kit';
 import { ConversationScope } from './conversation-scope';
 import { label, nothing } from './conversation-lines';
 
@@ -103,7 +104,8 @@ export class ListChannelsTool implements AgentReadTool<Args> {
       chapterId,
       sources: [
         {
-          id: `tool:${this.name}`,
+          // The two lists read differently, so they are two sources.
+          id: listSourceId(this.name, args.unread_only ? 'unread' : null),
           kind: 'chat',
           title: 'Your channels',
           detail: null,
@@ -127,7 +129,7 @@ export class ListChannelsTool implements AgentReadTool<Args> {
         rows.length > shown.length
           ? `Showing ${shown.length} of ${rows.length} channels.`
           : null,
-      leftOutMessages: 0,
+      leftOut: [],
     };
   }
 }

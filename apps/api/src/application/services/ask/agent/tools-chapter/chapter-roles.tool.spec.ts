@@ -7,6 +7,7 @@ import type {
 } from '../../../act/act-audience';
 import type { EventService } from '../../../event.service';
 import type { EventTypeService } from '../../../event-type.service';
+import type { MemberService } from '../../../member.service';
 import { ChapterRolesAgentTool } from './chapter-roles.tool';
 
 const role = (id: string, name: string, holders: number) => ({
@@ -21,7 +22,7 @@ const LEFT_OUT = {
   tasks: ['role-floor', 'role-grads', NO_BASE_ROLE_ENTRY],
 };
 
-function build({ leftOut = LEFT_OUT } = {}) {
+function build({ leftOut = LEFT_OUT, held = ['role-floor'] } = {}) {
   const options = jest.fn().mockResolvedValue({
     tiers: [
       {
@@ -75,17 +76,21 @@ function build({ leftOut = LEFT_OUT } = {}) {
         { name: 'FSL', point_value: 5, is_mandatory: false },
       ]),
   };
+  const members = {
+    findByUserAndChapter: jest.fn().mockResolvedValue({ role_ids: held }),
+  };
   const tool = new ChapterRolesAgentTool(
     { options } as unknown as ActAudienceResolver,
     types as unknown as EventTypeService,
     events as unknown as EventService,
+    members as unknown as MemberService,
   );
-  return { tool, options, events, types };
+  return { tool, options, events, types, members };
 }
 
 describe('chapter_roles (#5853)', () => {
   it('lists the tiers with their roles and holders, the untiered roles and whom an event for everyone leaves out', async () => {
-    const { tool, events, types } = build();
+    const { tool, events, types, members } = build();
     const lines = linesOf(await tool.run(tool.input.parse({}), askerContext()));
     expect(lines).toEqual(
       expect.arrayContaining([
@@ -96,6 +101,7 @@ describe('chapter_roles (#5853)', () => {
     expect(lines).toContain(
       'An event for everyone leaves out "Graduates" and members with no base role, unless a role, tier or person that names them is invited.',
     );
+    expect(members.findByUserAndChapter).not.toHaveBeenCalled();
     // Nothing about events or groups unless asked.
     expect(lines.join('\n')).not.toContain('Event types');
     expect(lines.join('\n')).not.toContain('Fall 2025');
@@ -131,6 +137,21 @@ describe('chapter_roles (#5853)', () => {
       type: 'events',
       limited: ['event-retreat'],
     });
+  });
+
+  it('says it needed the permission to edit events only for an invite list that leaves the asker out', async () => {
+    const needed = async (held: string[]) =>
+      (
+        await build({ held }).tool.run(
+          { for_card: 'event' },
+          askerContext({
+            permissions: new Set(['members:view', 'events:update']),
+          }),
+        )
+      ).sources.map(({ permission }) => permission);
+    // The officer retreat, from somebody it did not invite, then a guest.
+    expect(await needed(['role-floor'])).toEqual([undefined, 'events:update']);
+    expect(await needed(['role-treasurer'])).toEqual([undefined, undefined]);
   });
 
   it('says nothing about a chapter whose roles are all in everything', async () => {

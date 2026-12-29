@@ -272,6 +272,9 @@ hand grade disagree on. The sample has one grader so far; when someone disagrees
 grade changes in `judge-sample.ts` and the check is run again. Run it again after any change to the
 rubric, and do not trust a Judge column from a judge whose agreement has not been measured.
 
+Last measured 2026-12-29 with `claude-opus-5-5`: the same pass or fail as the hand grade on 128 of 130
+answers. It passed none that the hand grade failed, and failed two that the hand grade passed.
+
 ### Adding a real question
 
 Paul's go in `paul-questions.json`, the rest in `questions.ts`. An entry in the JSON:

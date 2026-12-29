@@ -156,7 +156,7 @@ export class ListMeetingsTool implements AgentReadTool<Args> {
       sources: fitted.sources,
       entities: [],
       note: notes.length > 0 ? notes.join(' ') : null,
-      leftOutMessages: 0,
+      leftOut: [],
     };
   }
 }

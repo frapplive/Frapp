@@ -29,6 +29,7 @@ import {
  */
 const INCUMBENT = AI_MODEL_CATALOG['minutes.draft'];
 const SONNET = AI_MODEL_CATALOG['act.plan'];
+const ASK = AI_MODEL_CATALOG['ask.agent'];
 
 export interface CandidatePrice {
   /** First day this price applies, `YYYY-MM-DD`. */
@@ -93,19 +94,20 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
     paid: true,
   },
   {
-    id: 'claude-sonnet-5-6',
-    provider: 'anthropic',
-    model: 'claude-sonnet-5-6',
+    id: ASK.model,
+    provider: ASK.provider,
+    model: ASK.model,
     prices: [
       {
         from: '2026-01-01',
-        inputUsdPerMillionTokens: 2,
-        outputUsdPerMillionTokens: 10,
-        cacheReadUsdPerMillionTokens: 0.1,
-        cacheWriteUsdPerMillionTokens: 2.5,
+        inputUsdPerMillionTokens: ASK.inputUsdPerMillionTokens,
+        outputUsdPerMillionTokens: ASK.outputUsdPerMillionTokens,
+        cacheReadUsdPerMillionTokens: ASK.cacheReadUsdPerMillionTokens,
+        cacheWriteUsdPerMillionTokens: ASK.cacheWriteUsdPerMillionTokens,
       },
     ],
-    priceSource: "Anthropic's model table, read 2026-12-28",
+    priceSource:
+      "The model catalog's price (Anthropic's model table, read 2026-12-28)",
     paid: true,
   },
   {
@@ -230,7 +232,7 @@ export function billedUsd(price: CandidatePrice, tokens: BilledTokens): number {
   return (
     aiCostMicroUsd(
       {
-        ...AI_MODEL_CATALOG['ask.agent'],
+        ...ASK,
         inputUsdPerMillionTokens: price.inputUsdPerMillionTokens,
         outputUsdPerMillionTokens: price.outputUsdPerMillionTokens,
         cacheReadUsdPerMillionTokens: price.cacheReadUsdPerMillionTokens,

@@ -279,7 +279,7 @@ function agentTools(): AgentReadTool[] {
           chapterId: CHAPTER,
           entities: [],
           note: null,
-          leftOutMessages: 0,
+          leftOut: [],
           sources: [
             {
               ...source,
@@ -311,7 +311,7 @@ function agentTools(): AgentReadTool[] {
           chapterId: CHAPTER,
           entities: [],
           note: null,
-          leftOutMessages: 0,
+          leftOut: [],
           sources: [
             {
               ...source,
@@ -393,6 +393,7 @@ function build(model: ILanguageModel, captured: Captured) {
     ),
     // Asked from nowhere.
     { read: () => Promise.resolve([]) } as never,
+    { read: () => Promise.resolve(null) } as never,
     // No card is offered.
     [],
     new AskLinksService({

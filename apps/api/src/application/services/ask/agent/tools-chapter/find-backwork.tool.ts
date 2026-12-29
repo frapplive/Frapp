@@ -163,7 +163,7 @@ function fileSource(resource: BackworkResource, catalog: Catalog): AgentSource {
 export class FindBackworkAgentTool implements AgentReadTool<Args> {
   readonly name = 'find_backwork';
   readonly description =
-    'The chapter\'s backwork library: old exams, quizzes, homework and notes by course, professor, type and term. Use it for "do we have old CSCI 1200 midterms?" or how many files a department has. It returns each matching file, which the member can download from the answer; it never reads what is in a file.';
+    'The chapter\'s backwork library: old exams, quizzes, homework and notes by course, professor, type and term. Use it for "do we have old CSCI 1200 midterms?" or how many files a department has. It returns the matching files, up to twelve, which the member can download from the answer; it never reads what is in a file.';
   readonly permission = SystemPermissions.BACKWORK_UPLOAD;
   readonly alsoPermittedBy = [SystemPermissions.BACKWORK_ADMIN] as const;
   readonly module = 'backwork';
@@ -299,7 +299,7 @@ export class FindBackworkAgentTool implements AgentReadTool<Args> {
         shown.length < matched.length
           ? `Showing ${shown.length} of ${matched.length} files. To narrow it, ask again with a type, a term or a professor.`
           : null,
-      leftOutMessages: 0,
+      leftOut: [],
     };
   }
 }

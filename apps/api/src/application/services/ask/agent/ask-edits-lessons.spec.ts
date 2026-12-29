@@ -230,7 +230,7 @@ describe('askAgentSystem and the edits block', () => {
   const DAYS = { yesterday: 'Sunday', today: 'Monday', tomorrow: 'Tuesday' };
 
   it('reads the block only when cards are offered and the block is there', () => {
-    const line = `A block titled "${ASK_EDITS_SOURCE_TITLE}"`;
+    const line = `The block "${ASK_EDITS_SOURCE_TITLE}"`;
     expect(
       askAgentSystem(DAYS, {
         asker: true,

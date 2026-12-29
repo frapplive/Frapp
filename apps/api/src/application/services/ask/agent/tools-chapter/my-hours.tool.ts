@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { ServiceEntryStatus } from '#domain/entities/service-entry.entity';
 import { ActivityStandingService } from '../../../activity-standing.service';
+import { ChapterGoalService } from '../../../chapter-goal.service';
 import { ServiceEntryService } from '../../../service-entry.service';
 import type {
   AgentReadTool,
@@ -21,6 +22,12 @@ import {
   nothing,
   quoted,
 } from './chapter-tool-kit';
+import {
+  GOAL_DAY_NOTE,
+  goalLines,
+  GOALS_UNREAD_NOTE,
+  goalsRead,
+} from './goal-lines';
 import { serviceDays } from './service-days';
 import { studyLines } from './study-lines';
 
@@ -42,10 +49,10 @@ type Args = z.infer<typeof input>;
 
 /**
  * The asker's own hours: the service they logged (`GET /v1/service-entries`
- * as a member reads it) and, from their standing (`GET
- * /v1/activity/standing`), their semester's service against its goal and
- * their study hours against what they owe. Study sessions are not listed one
- * by one.
+ * as a member reads it), from their standing (`GET /v1/activity/standing`)
+ * their semester's service and their study hours against what they owe, and
+ * their service goal (`GET /v1/goals/mine`). Study sessions are not listed
+ * one by one.
  */
 @Injectable()
 export class MyHoursAgentTool implements AgentReadTool<Args> {
@@ -61,12 +68,13 @@ export class MyHoursAgentTool implements AgentReadTool<Args> {
   constructor(
     private readonly service: ServiceEntryService,
     private readonly standing: ActivityStandingService,
+    private readonly goals: ChapterGoalService,
   ) {}
 
   async run(args: Args, context: AgentToolContext): Promise<AgentToolResult> {
     const { chapterId, userId, now, timeZone } = context;
     const days = serviceDays(args, context);
-    const [entries, standing] = await Promise.all([
+    const [entries, standing, goals] = await Promise.all([
       // `userId` is the asker's, as the route sets it for anyone who does
       // not approve service.
       this.service.findByChapterFiltered(chapterId, {
@@ -82,7 +90,10 @@ export class MyHoursAgentTool implements AgentReadTool<Args> {
         { ...context.enabledModules, points: false, events: false },
         { now, timeZone },
       ),
+      // Not the standing's own: it serves a failed goals read as no goal.
+      goalsRead(this.goals.goalsForUser(chapterId, userId)),
     ]);
+    const goal = goals === 'unread' ? null : goals.service;
     const minutesOf = (status: ServiceEntryStatus) =>
       entries
         .filter((entry) => entry.status === status)
@@ -97,15 +108,8 @@ export class MyHoursAgentTool implements AgentReadTool<Args> {
     if (service) {
       summary.push(
         `Your approved service time this semester: ${durationWords(service.approved_minutes)}.`,
+        ...goalLines('service', service.approved_minutes, goal),
       );
-      if (service.goal_minutes !== null) {
-        summary.push(
-          `Your service goal this semester: ${durationWords(service.goal_minutes)}.`,
-          service.approved_minutes >= service.goal_minutes
-            ? 'You have reached your service goal.'
-            : `You need ${durationWords(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
-        );
-      }
     }
     if (study) summary.push(...studyLines(study, { now, timeZone }));
     if (entries.length === 0 && !service && !study) {
@@ -129,6 +133,10 @@ export class MyHoursAgentTool implements AgentReadTool<Args> {
         : null,
       cutLine
         ? `Showing the newest ${shown.length} of ${rows.length} entries.`
+        : null,
+      service && goals === 'unread' ? GOALS_UNREAD_NOTE : null,
+      service && goal !== null && service.approved_minutes < goal
+        ? GOAL_DAY_NOTE
         : null,
     ].filter(Boolean);
     return found(

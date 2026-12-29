@@ -93,6 +93,9 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - Who is asking, and what they had open or attached, is context and never a source. What was open or attached is looked up as the asker and dropped if they can't open it.
 - A short reply with no source is shown as Frapp's own words, unless the model tried a quote and it failed the check (Paul, 2026-11-16). This looks like a hole in the citation rule and isn't. An answer about the member's own photos may stand the same way at any length, because the photos are theirs.
 - What Ask found has to be the very thing asked about. Something that only shares a word with it, such as another roster or last year's form, is never given as the answer. The answer says first that the one asked for couldn't be found, and may then name the close one as a different thing (Paul, 2026-12-28).
+- Ask is told, before it reads, what the asker can't open or do and which roles can. So something closed to them is said to be closed, never reported as something the chapter doesn't have. It isn't told the name of a channel they aren't in.
+- An answer that wouldn't be shown because nothing in it cites a source goes back to the model once.
+- A member is found by their nickname while the chapter shows nicknames. No look-up gives the model the nickname itself, because the privacy policy doesn't list it.
 - A channel an answer names opens at the message cited from it, and at the channel only when none is. A cited reply opens in its thread (Paul, 2026-12-28).
 - A file posted in a channel and never saved to Documents is found by its name, or by what was said with it, and opens at its message. Its name reaches a model only as part of that message, by the same rules, and what is in it never does (Paul, 2026-12-28). A photo, a video or a voice message isn't named.
 - Today, yesterday and tomorrow are called that, not by their dates (Paul, 2026-12-28).
@@ -136,7 +139,7 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - A thread asked in since the app started shows as it was left while that check runs, and stays so if the check can't be read.
 - A turn that ended in a card has no answer to erase. It loses only the name of what was attached to it, once the member can no longer open that.
 - When that check can't be read, the answer is neither served nor erased.
-- Two accepted gaps: a stretch of chat read as one passage is checked by its channel and first message only (#7703), and a live read is checked by its tool's permission, not record by record.
+- Two accepted gaps: a stretch of chat read as one passage is checked by its channel and first message only (#7703), and a live read is checked by its tool's permission and any officer's permission it used, not record by record.
 - History is grouped by day where Paul picked Today, This week and Earlier. Pending his review.
   Changed in #8548 by Paul, 2026-12-22: History is now All threads.
 - The server reads only the asking member's own photos. A photo goes with its own question, never with a later turn *(untested)*. It is deleted with its thread or on a No, and after a day if it was never sent.

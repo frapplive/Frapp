@@ -10,6 +10,7 @@ import { AskHistoryService } from '../../application/services/ask/ask-history.se
 import { AskHistoryAccessService } from '../../application/services/ask/ask-history-access.service';
 import { AskConversationService } from '../../application/services/ask/ask-conversation.service';
 import { AskSuggestionsService } from '../../application/services/ask/ask-suggestions.service';
+import { AskChapterService } from '../../application/services/ask/agent/ask-chapter.service';
 import { AskFromService } from '../../application/services/ask/agent/ask-from.service';
 import { AskLinksService } from '../../application/services/ask/ask-links.service';
 import { AskService } from '../../application/services/ask/ask.service';
@@ -100,6 +101,8 @@ import { TaskModule } from '../task/task.module';
   providers: [
     AskService,
     AskFromService,
+    // What is open and closed to the member asking.
+    AskChapterService,
     // Which addresses in an answer are links, and their previews (#8555).
     AskLinksService,
     {

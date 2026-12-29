@@ -93,7 +93,7 @@ describe('the cards the tool loop may propose', () => {
         { yesterday: 'Sunday', today: 'Monday', tomorrow: 'Tuesday' },
         { asker: true, from: false, cards: true },
       ),
-    ).toContain('A detail a tool says may be left out is never missing');
+    ).toContain('Leave out what a tool says may be left out');
   });
 
   it('says in every description that the card changes nothing by itself', () => {

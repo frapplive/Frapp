@@ -4,6 +4,11 @@ import { ChatChannelReadsService } from '../../../chat-channel-reads.service';
 import { MemberService } from '../../../member.service';
 import { RbacService } from '../../../rbac.service';
 import type { AgentToolContext } from '../agent-tool';
+import { nameInLine } from '../../ask-lines';
+import {
+  matchMembers,
+  NICKNAME_MATCH,
+} from '../tools-chapter/chapter-tool-kit';
 import { roleNames, rolesHeld } from '../tools-chapter/people';
 
 /** A chapter channel the asker can open. */
@@ -14,7 +19,14 @@ export interface OpenChannel {
 }
 
 export type MemberMatch =
-  | { status: 'found'; userId: string }
+  | {
+      status: 'found';
+      userId: string;
+      /** The member's real name, when only their nickname matched. */
+      nicknameOf?: string;
+      /** The member's real name, when only part of a word of it was typed. */
+      partOf?: string;
+    }
   | { status: 'none' }
   /** More than one member fits what was typed. Never which. */
   | { status: 'several'; count: number };
@@ -73,17 +85,16 @@ export class ConversationScope {
     const wanted = [...new Set(userIds)];
     const held = new Map<string, string[]>();
     if (wanted.length === 0) return held;
-    let names: Map<string, string>;
-    try {
-      names = roleNames(await this.rbac.findByChapter(context.chapterId));
-    } catch {
-      return held;
-    }
-    const rows = await Promise.allSettled(
-      wanted.map((userId) =>
-        this.members.findByUserAndChapter(userId, context.chapterId),
+    const [roles, rows] = await Promise.all([
+      this.rbac.findByChapter(context.chapterId).catch(() => null),
+      Promise.allSettled(
+        wanted.map((userId) =>
+          this.members.findByUserAndChapter(userId, context.chapterId),
+        ),
       ),
-    );
+    ]);
+    if (!roles) return held;
+    const names = roleNames(roles);
     rows.forEach((row, index) => {
       if (row.status !== 'fulfilled') return;
       const list = rolesHeld(row.value, names);
@@ -116,7 +127,10 @@ export class ConversationScope {
       }));
   }
 
-  /** The open channel a model named, with or without its `#`. */
+  /**
+   * The open channel a model named, with or without its `#`: as the chapter
+   * wrote its name, or as a line gives it (`nameInLine`).
+   */
   findChannel(
     channels: readonly OpenChannel[],
     name: string,
@@ -125,42 +139,58 @@ export class ConversationScope {
     if (!wanted) return null;
     return (
       channels.find((channel) => folded(channel.name) === wanted) ??
+      channels.find((channel) => folded(nameInLine(channel.name)) === wanted) ??
       channels.find((channel) => channel.id === wanted) ??
       null
     );
   }
 
   /**
-   * The member a model named. "me" is the asker. Otherwise the roster's
-   * display names: the whole name first, then one word of a name ("Jordan"
-   * or "Lee" for Jordan Lee) when exactly one member has it. Part of a word
-   * ("Jord") matches nobody.
+   * The member a model named. "me" is the asker. Otherwise the roster, read
+   * as every other tool reads a name (`matchMembers`), and only when exactly
+   * one member fits.
    */
   async findMember(
     context: AgentToolContext,
     name: string,
   ): Promise<MemberMatch> {
     const wanted = folded(name.replace(/^@+/, ''));
-    if (!wanted) return { status: 'none' };
     if (ASKER_WORDS.has(wanted)) {
       return { status: 'found', userId: context.userId };
     }
-    const roster = await this.members.findRosterByChapter(context.chapterId);
-    const whole = roster.filter(
-      (entry) => folded(entry.display_name) === wanted,
+    const { matches, byNickname, byPart } = matchMembers(
+      await this.members.findRosterByChapter(context.chapterId),
+      wanted,
     );
-    const matches =
-      whole.length > 0
-        ? whole
-        : roster.filter((entry) =>
-            folded(entry.display_name)
-              .split(' ')
-              .some((part) => part === wanted),
-          );
     if (matches.length === 0) return { status: 'none' };
     if (matches.length > 1) return { status: 'several', count: matches.length };
-    return { status: 'found', userId: matches[0].user_id };
+    const [match] = matches;
+    return {
+      status: 'found',
+      userId: match.user_id,
+      ...(byNickname.has(match.user_id)
+        ? { nicknameOf: match.display_name }
+        : byPart
+          ? { partOf: match.display_name }
+          : {}),
+    };
   }
+}
+
+/**
+ * Who a tool took a name for, or null when it was the member's own: a
+ * nickname and "ann" for Hannah both read somebody the asker may not have
+ * meant, and a search that finds nothing shows no name to tell by.
+ */
+export function takenForNote(
+  match: Extract<MemberMatch, { status: 'found' }>,
+): string | null {
+  if (match.nicknameOf) {
+    return `${NICKNAME_MATCH}: this is ${nameInLine(match.nicknameOf)}.`;
+  }
+  return match.partOf
+    ? `Matches part of a name: this is ${nameInLine(match.partOf)}.`
+    : null;
 }
 
 /** What a tool says when a named member cannot be told apart or found. */

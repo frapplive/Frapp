@@ -1296,6 +1296,41 @@ describe('AskHistoryService', () => {
       ).toBe(true);
     });
 
+    it('takes out an answer that needed an officer’s permission once they have lost it, and no other from that tool', async () => {
+      const { saveAnswer, service, world } = build();
+      const plain: AskHistoryRead = { type: 'tool', name: 'points_standings' };
+      const officer: AskHistoryRead = {
+        ...plain,
+        permission: 'chapter-config:view',
+      };
+      world.permissions.add('chapter-config:view');
+      const goals = await saveAnswer(ME, { reads: [plain, officer] });
+      const standings = await saveAnswer(ME, { reads: [plain] });
+      const removed = async (id: string) =>
+        (await service.read(id, ME, NOW, null)).turns[0].removed;
+      expect(await removed(goals!.id)).toBe(false);
+      world.permissions.delete('chapter-config:view');
+      expect(await removed(goals!.id)).toBe(true);
+      expect(await removed(standings!.id)).toBe(false);
+    });
+
+    it('keeps an officer’s answer for a member who holds every permission', async () => {
+      const { saveAnswer, service, world } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [
+          {
+            type: 'tool',
+            name: 'points_standings',
+            permission: 'chapter-config:view',
+          },
+        ],
+      });
+      world.permissions = new Set(['*']);
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(false);
+    });
+
     it('checks a points read saved under its old name by the standings read’s rule', async () => {
       const { saveAnswer, service } = build();
       const saved = await saveAnswer(ME, {
@@ -1574,6 +1609,28 @@ describe('AskHistoryService', () => {
           (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
         ).toBe(true);
         expect(memory.turns[0].sealed).toBe(before);
+      });
+
+      it('withholds an officer’s answer, and keeps it, when the permissions cannot be read', async () => {
+        const { saveAnswer, service, world, memory } = build();
+        world.permissions.add('chapter-config:view');
+        const saved = await saveAnswer(ME, {
+          reads: [
+            {
+              type: 'tool',
+              name: 'points_standings',
+              permission: 'chapter-config:view',
+            },
+          ],
+        });
+        const before = memory.turns[0].sealed;
+        const removed = async () =>
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed;
+        world.down.add('permissions');
+        expect(await removed()).toBe(true);
+        expect(memory.turns[0].sealed).toBe(before);
+        world.down.clear();
+        expect(await removed()).toBe(false);
       });
 
       it('still takes out for good a turn another read fails outright', async () => {

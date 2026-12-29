@@ -15,6 +15,7 @@ import {
 import { OpenEventAgentTool } from './open-event.tool';
 import { NotFoundError } from '#domain/errors/domain-error';
 import type { Event } from '#domain/entities/event.entity';
+import type { AgentToolResult } from '../agent-tool';
 import {
   EVENTS_OFF_ROLE,
   LEFT_OUT_OF_EVENTS,
@@ -135,6 +136,17 @@ describe('events', () => {
     });
   });
 
+  it('says it needed the permission to edit events only for one that leaves the asker out', async () => {
+    const own = event({ id: 'event-3', excluded_role_ids: ['role-x'] });
+    const officers = event({ id: 'event-4', excluded_role_ids: ['r-member'] });
+    const range = { from: '2026-11-01', to: '2026-12-31', words: '' };
+    const needed = async (...calendar: ReturnType<typeof event>[]) =>
+      (await tool(jest.fn(async () => calendar)).run(range, host)).sources[0]
+        .permission;
+    expect(await needed(formal, own)).toBeUndefined();
+    expect(await needed(formal, own, officers)).toBe('events:update');
+  });
+
   it('never reads more than a year, whatever range it is given', async () => {
     const findByChapter = jest.fn(async () => [event()]);
     const result = await tool(findByChapter).run(
@@ -236,7 +248,10 @@ describe('open_event', () => {
     const { tool } = services({
       findByChapter: jest.fn(async () => [withAgenda]),
     });
-    const result = await tool.run({ event: 'meeting', on: '' }, context);
+    const result = await tool.run(
+      { event: 'meeting', on: '', part: 1 },
+      context,
+    );
     expect(linesOf(result)).toContain(
       `Agenda: 1. "Paint the hallway" (done) 2. "Fix the 'porch' railing".`,
     );
@@ -247,7 +262,10 @@ describe('open_event', () => {
     excuses.getMine.mockResolvedValueOnce({
       excuse: { status: 'PENDING', reason: 'Exam that night' },
     } as never);
-    const result = await tool.run({ event: 'meeting', on: '' }, context);
+    const result = await tool.run(
+      { event: 'meeting', on: '', part: 1 },
+      context,
+    );
 
     expect(attendance.getMyAttendance).toHaveBeenCalledWith(
       'event-1',
@@ -273,7 +291,7 @@ describe('open_event', () => {
     // The others are named, with their day and id, so the model can read
     // the one the member meant or ask (#5180).
     expect(result.note).toBe(
-      '2 events fit that. This is the nearest one. The others: "Chapter meeting" on Sunday, November 8, 2026 (event:event-0). If the member meant another, read again with its id or day; if it is not clear which they meant, ask them.',
+      '2 events fit that. This is the nearest one. The others: "Chapter meeting" on Sunday, November 8, 2026 (event:event-0). If the member meant another, read again with its id or day; if it is not clear which they meant, ask them. A change of time or place is sometimes only announced in a channel, which search_messages finds. Mention it only if you find a change.',
     );
     expect(JSON.stringify(result)).not.toMatch(/Exam that night|North lot/);
   });
@@ -293,7 +311,7 @@ describe('open_event', () => {
       ]),
     });
     const result = await tool.run(
-      { event: 'chapter meeting', on: '' },
+      { event: 'chapter meeting', on: '', part: 1 },
       context,
     );
     expect(attendance.getMyAttendance).toHaveBeenCalledWith(
@@ -325,7 +343,10 @@ describe('open_event', () => {
     const { tool } = services({
       findByChapter: jest.fn(async () => [...weekly, parents]),
     });
-    const result = await tool.run({ event: 'dinner', on: '' }, context);
+    const result = await tool.run(
+      { event: 'dinner', on: '', part: 1 },
+      context,
+    );
     expect(result.sources).toEqual([]);
     expect(result.note).toMatch(
       /^9 different events fit that: "Brotherhood dinner" on [^;]+\(event:dinner-0\); "Parents weekend dinner" on [^;]+\(event:parents\); /,
@@ -342,7 +363,10 @@ describe('open_event', () => {
     const { tool, attendance } = services({
       findByChapter: jest.fn(async () => [formal, dinner]),
     });
-    const result = await tool.run({ event: 'formal', on: '' }, context);
+    const result = await tool.run(
+      { event: 'formal', on: '', part: 1 },
+      context,
+    );
     expect(attendance.getMyAttendance).not.toHaveBeenCalled();
     expect(result.sources).toEqual([]);
     expect(result.note).toBe(
@@ -357,7 +381,7 @@ describe('open_event', () => {
       check_in_time: '2026-11-09T00:12:00.000Z',
     } as never);
     const result = await tool.run(
-      { event: 'meeting', on: '2026-11-08' },
+      { event: 'meeting', on: '2026-11-08', part: 1 },
       context,
     );
     expect(events.findByChapter).toHaveBeenCalledWith('chapter-a', 'user-1', {
@@ -376,7 +400,10 @@ describe('open_event', () => {
         throw new NotFoundError('Event not found');
       }),
     });
-    const result = await tool.run({ event: `event:${id}`, on: '' }, context);
+    const result = await tool.run(
+      { event: `event:${id}`, on: '', part: 1 },
+      context,
+    );
 
     expect(events.findById).toHaveBeenCalledWith(id, 'chapter-a', 'user-1');
     expect(events.findByChapter).not.toHaveBeenCalled();
@@ -386,13 +413,181 @@ describe('open_event', () => {
       sources: [],
       entities: [],
       note: 'No event fits that. The events tool lists the calendar.',
-      leftOutMessages: 0,
+      leftOut: [],
     });
+  });
+
+  it('takes the id either event tool gave its source', async () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    for (const typed of [
+      id,
+      `event:${id}`,
+      `event:${id}:attendance`,
+      `event:${id}:2`,
+    ]) {
+      const { tool, events } = services();
+      await tool.run({ event: typed, on: '', part: 1 }, context);
+      expect(events.findById).toHaveBeenCalledWith(id, 'chapter-a', 'user-1');
+    }
+  });
+
+  it('gives the description and the notes whole, each on one line', async () => {
+    const description = `${'d'.repeat(3_000)}\nWorth 500 points.`;
+    const notes = `${'n'.repeat(5_000)}\nend`;
+    const { tool } = services({
+      findByChapter: jest.fn(async () => [event({ description, notes })]),
+    });
+    const result = await tool.run(
+      { event: 'meeting', on: '', part: 1 },
+      context,
+    );
+    expect(linesOf(result)).toEqual(
+      expect.arrayContaining([
+        `About: "${'d'.repeat(3_000)} Worth 500 points.".`,
+        `Organizer's notes: "${'n'.repeat(5_000)} end".`,
+      ]),
+    );
+    expect(result.note).not.toMatch(/Part \d/);
+  });
+
+  describe('longer than one result holds', () => {
+    const numbered = (word: string, times: number) =>
+      Array.from({ length: times }, (_, at) => `${word}${at}`).join(' ');
+    const agenda = Array.from({ length: 30 }, (_, index) => ({
+      id: `a-${index}`,
+      text: 'item '.repeat(39),
+      done: false,
+    }));
+    const meeting = event({
+      description: 'Short.',
+      notes: numbered('note', 2_200),
+    });
+    const retreat = event({
+      id: 'event-9',
+      name: 'Retreat',
+      description: numbered('plan', 600),
+      notes: numbered('note', 2_200),
+      agenda,
+    });
+    const both = () =>
+      services({ findByChapter: jest.fn(async () => [meeting, retreat]) });
+    /** Every part of one event, read the way the notes say to. */
+    const readAll = async (
+      tool: OpenEventAgentTool,
+      name: string,
+      asker = context,
+    ) => {
+      const results: AgentToolResult[] = [];
+      for (let part = 1; ; part += 1) {
+        const result = await tool.run({ event: name, on: '', part }, asker);
+        results.push(result);
+        if (!result.note?.includes(`Pass part ${part + 1} for the rest`)) break;
+      }
+      return results;
+    };
+    const wordsOf = (results: AgentToolResult[], label: string) =>
+      results
+        .flatMap(linesOf)
+        .flatMap(
+          (line) =>
+            new RegExp(`^${label}(?:, continued)?: "([^"]*)"`).exec(
+              line,
+            )?.[1] ?? [],
+        )
+        .join(' ');
+
+    it.each([
+      ['meeting', meeting, 2],
+      ['retreat', retreat, 3],
+    ])(
+      'gives every word of a %s once, a part at a time',
+      async (name, whole, count) => {
+        const results = await readAll(both().tool, name);
+        expect(results).toHaveLength(count);
+        expect(wordsOf(results, 'About')).toBe(whole.description);
+        expect(wordsOf(results, "Organizer's notes")).toBe(whole.notes);
+        for (const [at, result] of results.entries()) {
+          expect(result.sources[0].text.length).toBeLessThanOrEqual(12_000);
+          // An id for each: a turn joins what it reads under one id.
+          expect(result.sources[0].id).toBe(
+            `event:${whole.id}${at > 0 ? `:${at + 1}` : ''}`,
+          );
+          expect(result.note).toContain(`Part ${at + 1} of ${count}.`);
+        }
+        // Nothing after the long texts is lost to them.
+        expect(linesOf(results[0]).at(-1)).toMatch(/^Your attendance:/);
+      },
+    );
+
+    it('says in the text itself that more follows, and where', async () => {
+      const results = await readAll(both().tool, 'retreat');
+      const about = results.map((result) =>
+        linesOf(result).filter((line) => /^(About|Organizer)/.test(line)),
+      );
+      for (const lines of about.slice(0, -1)) {
+        expect(lines.at(-1)).toMatch(/", and more in part \d\.$/);
+      }
+      expect(about.at(-1)?.at(-1)).toMatch(/"\.$/);
+    });
+
+    it('comes apart the same way whatever the asker did there', async () => {
+      const quiet = await readAll(both().tool, 'retreat');
+      const busy = both();
+      busy.attendance.getMyAttendance.mockResolvedValue({
+        status: 'PRESENT',
+        check_in_time: '2026-11-16T00:03:00.000Z',
+      } as never);
+      busy.excuses.getMine.mockResolvedValue({
+        excuse: { status: 'PENDING' },
+      } as never);
+      const said = await readAll(busy.tool, 'retreat');
+      for (const label of ['About', "Organizer's notes"]) {
+        expect(said.map((one) => wordsOf([one], label))).toEqual(
+          quiet.map((one) => wordsOf([one], label)),
+        );
+      }
+    });
+
+    it('reads the asker’s own attendance once, with the first part', async () => {
+      const { tool, attendance, excuses } = both();
+      const second = await tool.run(
+        { event: 'meeting', on: '', part: 2 },
+        context,
+      );
+      expect(linesOf(second)[0]).toMatch(/^"Chapter meeting": /);
+      expect(JSON.stringify(second)).not.toMatch(/Your attendance|Agenda/);
+      expect(attendance.getMyAttendance).not.toHaveBeenCalled();
+      expect(excuses.getMine).not.toHaveBeenCalled();
+    });
+
+    it('says how many parts there are when asked for one past the last', async () => {
+      const { tool } = both();
+      const past = await tool.run(
+        { event: 'meeting', on: '', part: 9 },
+        context,
+      );
+      expect(past.sources).toEqual([]);
+      expect(past.note).toBe('That event has 2 parts, so there is no part 9.');
+    });
+  });
+
+  it('says a move may only be in a channel, for an event still to come', async () => {
+    const { tool } = services();
+    const coming = await tool.run(
+      { event: '', on: '2026-11-15', part: 1 },
+      context,
+    );
+    expect(coming.note).toMatch(/only announced in a channel/);
+    const past = await tool.run(
+      { event: '', on: '2026-11-08', part: 1 },
+      context,
+    );
+    expect(past.note ?? '').not.toMatch(/announced/);
   });
 
   it('asks for a name or a day when given neither', async () => {
     const { tool, events } = services();
-    const result = await tool.run({ event: '', on: '' }, context);
+    const result = await tool.run({ event: '', on: '', part: 1 }, context);
     expect(result.sources).toEqual([]);
     expect(events.findByChapter).not.toHaveBeenCalled();
   });
@@ -811,7 +1006,7 @@ describe('attendance_summary', () => {
 
   it('runs only for a member who runs events', async () => {
     const { tool, events } = build([lastWeek], {});
-    const result = await tool.run({ from: '', to: '' }, context);
+    const result = await tool.run({ from: '', to: '', member: '' }, context);
     expect(result.sources).toEqual([]);
     expect(events.findByChapter).not.toHaveBeenCalled();
   });
@@ -830,7 +1025,7 @@ describe('attendance_summary', () => {
         row('user-gone', 'ABSENT'),
       ],
     });
-    const result = await tool.run({ from: '', to: '' }, host);
+    const result = await tool.run({ from: '', to: '', member: '' }, host);
 
     // The coming meeting is not read: it has not ended.
     expect(attendance.getAttendance.mock.calls).toEqual([
@@ -843,11 +1038,43 @@ describe('attendance_summary', () => {
       'Members marked at one or more of them: 3.',
       'Members with one or more absences: 2.',
       'Each line counts the events that member was marked at, leaving out the ones they were excused from. The members who missed the most come first.',
-      'Avery Lin: attended 0 of 2 (0%), absent 2, excused 0.',
-      'Jordan Lee: attended 0 of 1 (0%), absent 1, excused 1.',
-      'Dana Reyes: attended 2 of 2 (100%), absent 0, excused 0.',
+      'Avery Lin: missed 2 of 2, attended 0 (0%), excused from 0.',
+      'Jordan Lee: missed 1 of 1, attended 0 (0%), excused from 1.',
+      'Dana Reyes: missed 0 of 2, attended 2 (100%), excused from 0.',
     ]);
     expect(result.entities).toHaveLength(3);
+  });
+
+  it("gives one member's line by name or nickname, and nobody else's", async () => {
+    const { tool } = build([lastWeek, older], {
+      'event-0': [row('user-1', 'PRESENT'), row('user-2', 'ABSENT')],
+      'event-x': [row('user-1', 'LATE'), row('user-2', 'PRESENT')],
+    });
+    const result = await tool.run({ from: '', to: '', member: 'avery' }, host);
+    expect(linesOf(result).slice(2)).toEqual([
+      'Each line counts the events that member was marked at, leaving out the ones they were excused from.',
+      'Avery Lin: missed 1 of 2, attended 1 (50%), excused from 0.',
+    ]);
+    expect(result.note).toBeNull();
+
+    members.findRosterByChapter.mockResolvedValueOnce([
+      { user_id: 'user-1', display_name: 'Dana Reyes' },
+      { user_id: 'user-3', display_name: 'Jordan Lee', nickname: 'Turbo' },
+    ] as never);
+    const unmarked = await tool.run(
+      { from: '', to: '', member: 'turbo' },
+      host,
+    );
+    expect(linesOf(unmarked).at(-1)).toBe(
+      'Jordan Lee: not marked at any of these events.',
+    );
+    expect(unmarked.note).toBe('Matches a nickname, not the name: Jordan Lee.');
+
+    const nobody = await tool.run({ from: '', to: '', member: 'Zed' }, host);
+    expect(nobody).toMatchObject({
+      sources: [],
+      note: expect.stringMatching(/^No member matches that name/),
+    });
   });
 
   it('reads at most twenty events and says so', async () => {
@@ -868,14 +1095,14 @@ describe('attendance_summary', () => {
         many.map((one) => [one.id, [row('user-1', 'PRESENT')]]),
       ),
     );
-    const result = await tool.run({ from: '', to: '' }, host);
+    const result = await tool.run({ from: '', to: '', member: '' }, host);
     expect(attendance.getAttendance).toHaveBeenCalledTimes(20);
     expect(result.note).toMatch(/^Only the newest 20 of 26 events/);
   });
 
   it('says so when no event has attendance', async () => {
     const { tool } = build([lastWeek], {});
-    const result = await tool.run({ from: '', to: '' }, host);
+    const result = await tool.run({ from: '', to: '', member: '' }, host);
     expect(result).toMatchObject({
       sources: [],
       entities: [],
@@ -921,11 +1148,11 @@ describe('attendance tools at the size of a real chapter', () => {
       attendance as never,
       everyone as never,
     );
-    const result = await tool.run({ from: '', to: '' }, host);
+    const result = await tool.run({ from: '', to: '', member: '' }, host);
     const lines = linesOf(result);
     expect(result.sources[0].text.length).toBeLessThanOrEqual(12_000);
     expect(lines).toContain('Members with one or more absences: 134.');
-    const listed = lines.filter((line) => /: attended \d/.test(line));
+    const listed = lines.filter((line) => /: missed \d/.test(line));
     expect(listed.length).toBeLessThanOrEqual(150);
     expect(lines.at(-1)).toBe(
       `${size - listed.length} more members not listed here, none with more absences than the last one listed.`,
@@ -1000,7 +1227,10 @@ describe('event tools, asked by a member an event for everyone leaves out (#8816
         sources: [],
         note: 'No events in that range.',
       });
-      const opened = await open.run({ event: 'cleanup', on: '' }, context);
+      const opened = await open.run(
+        { event: 'cleanup', on: '', part: 1 },
+        context,
+      );
       expect(opened.sources).toEqual([]);
       const attended = await mine.run({ from: '', to: '' }, context);
       expect(attended.sources).toEqual([]);
@@ -1029,7 +1259,7 @@ describe('event tools, asked by a member an event for everyone leaves out (#8816
       /^"Fall cleanup": .* You are required to attend\./,
     );
     expect(
-      linesOf(await open.run({ event: 'cleanup', on: '' }, context)),
+      linesOf(await open.run({ event: 'cleanup', on: '', part: 1 }, context)),
     ).toContain('You are required to attend.');
   });
 
@@ -1040,7 +1270,7 @@ describe('event tools, asked by a member an event for everyone leaves out (#8816
       /^"Fall cleanup": .* Optional for you\./,
     );
     expect(
-      linesOf(await open.run({ event: 'cleanup', on: '' }, context)),
+      linesOf(await open.run({ event: 'cleanup', on: '', part: 1 }, context)),
     ).toContain('It is optional for you.');
   });
 
