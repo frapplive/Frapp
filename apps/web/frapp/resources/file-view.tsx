@@ -146,7 +146,7 @@ function useFileZoom(
     return () => node.removeEventListener("wheel", onWheel);
   }, [ref, step]);
 
-  return { ref, zoom, fit, factor, zoomTo, step };
+  return { ref, room, zoom, fit, factor, zoomTo, step };
 }
 
 /**
@@ -434,6 +434,9 @@ export function PdfFile({
     opening.current.showing = true;
     opening.current.record.shown();
   }, []);
+  const onBlank = useCallback(() => {
+    if (!opening.current?.showing) opening.current?.record.failed("page");
+  }, []);
 
   const onPageSize = useCallback((page: number, size: PdfPageSize) => {
     setState((now) => {
@@ -478,36 +481,94 @@ export function PdfFile({
       title={title}
       fillsWindow={fillsWindow}
       onShown={onShown}
+      onBlank={onBlank}
       onPageSize={onPageSize}
     />
   );
 }
 
-/** What is at the top of the view: a page, and how much of it is above. */
-type Place = { at: number; above: number };
+/** Where the pages were, and how far down them the reader was. */
+type Layout = {
+  scrolled: number;
+  height: number;
+  pages: { top: number; height: number }[];
+  sizes: readonly PdfPageSize[];
+  /** What the pages are drawn at, and how wide at most: Fit follows the pane. */
+  scale: number;
+  most: number;
+  zoom: Zoom;
+};
 
 /**
- * A page that takes its own size once it is known moves what is under it:
- * this puts what is being read back where it was. Told the place on every
+ * Puts what is being read back where it was, when pages take their own sizes
+ * or Fit follows a pane that changed width. A step of the zoom keeps its own
+ * place (`useFileZoom`). Returns what reads where the pages are, for every
  * scroll.
  */
 function useKeptPlace(
-  view: RefObject<HTMLDivElement | null>,
-  pages: RefObject<(HTMLDivElement | null)[]>,
+  viewRef: RefObject<HTMLDivElement | null>,
+  elementsRef: RefObject<(HTMLDivElement | null)[]>,
   sizes: readonly PdfPageSize[],
-): (place: Place | null) => void {
-  const place = useRef<Place | null>(null);
+  scale: number,
+  most: number,
+  zoom: Zoom,
+): () => Layout | null {
+  const last = useRef<Layout | null>(null);
+  const look = useCallback(() => {
+    const node = viewRef.current;
+    if (!node) return null;
+    // A mended file can have fewer pages than it first said.
+    const pages = elementsRef.current.slice(0, sizes.length).map((page) => ({
+      top: page?.offsetTop ?? 0,
+      height: page?.offsetHeight ?? 0,
+    }));
+    const now = {
+      scrolled: node.scrollTop,
+      height: node.clientHeight,
+      pages,
+      sizes,
+      scale,
+      most,
+      zoom,
+    };
+    last.current = now;
+    return now;
+  }, [viewRef, elementsRef, sizes, scale, most, zoom]);
   useLayoutEffect(() => {
-    const at = place.current;
-    const page = at && pages.current[at.at];
-    if (!at || !page) return;
-    view.current?.scrollTo({
-      top: page.offsetTop + at.above * page.offsetHeight,
-    });
-  }, [sizes, pages, view]);
-  return useCallback((now) => {
-    place.current = now;
-  }, []);
+    const was = last.current;
+    const now = look();
+    if (!was || !now || was.scrolled <= 0 || was.zoom !== zoom) return;
+    const place = heldPage(was, now);
+    if (!place) return;
+    viewRef.current?.scrollTo({ top: place });
+    look();
+  }, [look, viewRef, zoom]);
+  return look;
+}
+
+/**
+ * How far down the view goes to leave what is being read where it is. It is
+ * held to the first page on screen that stays as it was, which may be the one
+ * being read, and to the first of all when every one changes. A page cut off
+ * by the top of the view is put back cut off by as much of it.
+ */
+function heldPage(was: Layout, now: Layout): number | null {
+  const same = (at: number) =>
+    was.scale === now.scale &&
+    was.most === now.most &&
+    was.sizes[at]?.width === now.sizes[at]?.width &&
+    was.sizes[at]?.height === now.sizes[at]?.height;
+  const seen = was.pages.flatMap(({ top, height }, at) =>
+    top + height > was.scrolled && top < was.scrolled + was.height ? [at] : [],
+  );
+  const at = seen.find(same) ?? seen[0];
+  const before = at === undefined ? undefined : was.pages[at];
+  const after = at === undefined ? undefined : now.pages[at];
+  if (!before || !after) return null;
+  const above = was.scrolled - before.top;
+  return (
+    after.top + (above > 0 ? (above / before.height) * after.height : above)
+  );
 }
 
 function PdfPages({
@@ -515,25 +576,30 @@ function PdfPages({
   title,
   fillsWindow = false,
   onShown,
+  onBlank,
   onPageSize,
 }: {
   pdf: OpenPdf;
   title: string;
   fillsWindow?: boolean;
-  /** The first page is drawn. */
+  /** A page is drawn, so there is something to read. */
   onShown: () => void;
+  /** The first page can't be drawn. */
+  onBlank: () => void;
   /** A page's own size, which it may have been given its room before. */
   onPageSize: (page: number, size: PdfPageSize) => void;
 }) {
   const { sizes } = pdf;
   // The widest page there was on opening. One that turns out wider, once more
-  // of the file is here, is drawn to this width, because fitting it at its own
-  // would shrink every page under the reader.
+  // of the file is here, is drawn to this width, or to the pane's where that is
+  // more, because fitting it at its own would shrink every page under the
+  // reader.
   const [widest] = useState(() => Math.max(...sizes.map((size) => size.width)));
   const view = useFileZoom(widest * PDF_PX_PER_POINT, fillsWindow);
   const scale = view.factor * PDF_PX_PER_POINT;
+  const most = Math.max(widest * scale, view.room ?? 0);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const keepPlace = useKeptPlace(view.ref, pageRefs, sizes);
+  const look = useKeptPlace(view.ref, pageRefs, sizes, scale, most, view.zoom);
   const [page, setPage] = useState(1);
   // The pages within a screen of the view are drawn; the rest wait as
   // their placeholders. Without an IntersectionObserver (jsdom), every page
@@ -546,10 +612,14 @@ function PdfPages({
   // The first page is drawn alone, so nothing else asks for its share of the
   // connection before it is there to read.
   const [begun, setBegun] = useState(false);
-  const begin = useCallback(() => {
-    setBegun(true);
-    onShown();
-  }, [onShown]);
+  const onDrawn = useCallback(
+    (number: number, drawn: boolean) => {
+      if (drawn) onShown();
+      else if (number === 1) onBlank();
+      if (number === 1) setBegun(true);
+    },
+    [onShown, onBlank],
+  );
 
   // The arrows and Page Down read on at once: a `Viewer` takes the focus on
   // opening, and hands it on here unless it has moved to a control since.
@@ -562,16 +632,11 @@ function PdfPages({
   }, [fillsWindow, view.ref]);
 
   const onScroll = () => {
-    const node = view.ref.current;
-    if (!node) return;
-    const tops = pageRefs.current.map((element) => element?.offsetTop ?? 0);
-    setPage(pageInView(tops, node.scrollTop, node.clientHeight));
-    const at = tops.filter((top) => top <= node.scrollTop).length - 1;
-    const height = pageRefs.current[at]?.offsetHeight;
-    keepPlace(
-      height ? { at, above: (node.scrollTop - tops[at]!) / height } : null,
-    );
-    if (node.scrollTop > 0) setBegun(true);
+    const now = look();
+    if (!now) return;
+    const tops = now.pages.map(({ top }) => top);
+    setPage(pageInView(tops, now.scrolled, now.height));
+    if (now.scrolled > 0) setBegun(true);
   };
 
   useEffect(() => {
@@ -603,7 +668,10 @@ function PdfPages({
       onScroll={onScroll}
       controls={
         <FileControls
-          page={RESOURCES_WORDS.pageOf(page, sizes.length)}
+          page={RESOURCES_WORDS.pageOf(
+            Math.min(page, sizes.length),
+            sizes.length,
+          )}
           fillsWindow={fillsWindow}
           zoom={view.zoom}
           fit={view.fit}
@@ -623,9 +691,9 @@ function PdfPages({
           doc={pdf.doc}
           number={at + 1}
           size={size}
-          scale={scale * Math.min(widest / size.width, 1)}
+          scale={Math.min(scale, most / size.width)}
           near={begun ? near.has(at + 1) : at === 0}
-          onDrawn={at === 0 ? begin : undefined}
+          onDrawn={onDrawn}
           onSize={onPageSize}
           label={RESOURCES_WORDS.pageAlt(title, at + 1, sizes.length)}
         />
@@ -662,7 +730,7 @@ function PdfPage({
   scale: number;
   near: boolean;
   /** It is drawn, or can't be. */
-  onDrawn?: () => void;
+  onDrawn: (page: number, drawn: boolean) => void;
   onSize: (page: number, size: PdfPageSize) => void;
   label: string;
 }) {
@@ -687,7 +755,7 @@ function PdfPage({
       });
       drawing.done.then(
         () => {
-          if (!left) onDrawn?.();
+          if (!left) onDrawn(number, true);
           if (!room.isConnected || canvas.width === 0) return;
           for (const old of room.querySelectorAll("canvas")) releaseCanvas(old);
           room.replaceChildren(canvas);
@@ -696,7 +764,7 @@ function PdfPage({
         // A page that can't be drawn keeps its room (and any drawing it had,
         // stretched); the rest of the file still reads.
         () => {
-          if (!left) onDrawn?.();
+          if (!left) onDrawn(number, false);
         },
       );
     };

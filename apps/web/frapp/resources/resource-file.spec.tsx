@@ -3,6 +3,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -21,6 +22,8 @@ import {
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
+import { useKeptMemory } from "@repo/hooks/kept-view";
+import { FOUND_FILE_KEY } from "../shell/place-address";
 import { ShellWideProvider, useShellWideState } from "../shell/shell-wide";
 import { FileDidntArrive } from "../ui/pdf-pieces";
 import { ResourcesPage } from "./resources-page";
@@ -620,6 +623,28 @@ describe("a large PDF, open before all of it is here", () => {
     };
   }
   const pages = () => screen.getAllByRole("img", { name: /^Bylaws, page / });
+  const tall = (page: Element) =>
+    parseFloat((page as HTMLElement).style.height);
+  /** Each page under the last, as tall as it says, in a view one page high. */
+  function layOut() {
+    pages().forEach((page, at, all) => {
+      Object.defineProperty(page, "offsetHeight", { get: () => tall(page) });
+      Object.defineProperty(page, "offsetTop", {
+        get: () => all.slice(0, at).reduce((sum, one) => sum + tall(one), 0),
+      });
+    });
+    const stage = pages()[0]!.closest<HTMLElement>("[tabindex='0']")!;
+    const letter = tall(pages()[0]!);
+    Object.defineProperty(stage, "clientHeight", { value: letter });
+    stage.scrollTo = vi.fn((to) => {
+      stage.scrollTop = (to as ScrollToOptions).top!;
+    });
+    const scrollTo = (pagesDown: number) => {
+      stage.scrollTop = letter * pagesDown;
+      fireEvent.scroll(stage);
+    };
+    return { stage, letter, scrollTo };
+  }
 
   it("draws its first page before it asks for any other", async () => {
     let drawn!: () => void;
@@ -681,28 +706,37 @@ describe("a large PDF, open before all of it is here", () => {
   it("leaves what is being read where it is when a page above takes its size", async () => {
     const { large, bring } = openLarge();
     await screen.findByText(`Page 1 of ${PAGES}`);
-    // Each page under the last, as tall as it says.
-    const tall = (page: Element) =>
-      parseFloat((page as HTMLElement).style.height);
-    pages().forEach((page, at, all) => {
-      Object.defineProperty(page, "offsetHeight", { get: () => tall(page) });
-      Object.defineProperty(page, "offsetTop", {
-        get: () => all.slice(0, at).reduce((sum, one) => sum + tall(one), 0),
-      });
-    });
-    const stage = pages()[0]!.closest<HTMLElement>("[tabindex='0']")!;
-    const letter = tall(pages()[0]!);
+    const { stage, letter, scrollTo } = layOut();
     // A quarter of the way down page 11.
-    stage.scrollTo = vi.fn((to) => {
-      stage.scrollTop = (to as ScrollToOptions).top!;
-    });
-    stage.scrollTop = letter * 10.25;
-    fireEvent.scroll(stage);
+    scrollTo(10.25);
     await bring({
       ...openedPdf({ 3: { width: 612, height: 396 } }),
       doc: large.doc,
     });
     expect(stage.scrollTop).toBeCloseTo(letter * 9.75, 0);
+  });
+
+  it("holds the page being read when the one above it, half on screen, takes its size", async () => {
+    const { large, bring } = openLarge();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    const { stage, letter, scrollTo } = layOut();
+    // Page 12 starts half way down the view.
+    scrollTo(10.5);
+    await bring({
+      ...openedPdf({ 11: { width: 612, height: 396 } }),
+      doc: large.doc,
+    });
+    expect(pages()[11]!.offsetTop - stage.scrollTop).toBeCloseTo(letter / 2, 0);
+  });
+
+  it("counts only the pages a mended file turns out to have", async () => {
+    const { bring } = openLarge();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    const { scrollTo } = layOut();
+    const mended = openedPdf();
+    await bring({ ...mended, sizes: mended.sizes.slice(0, 24) });
+    scrollTo(4);
+    expect(screen.getByText("Page 5 of 24")).toBeInTheDocument();
   });
 
   it("goes over to the mended file when its list of pages was broken", async () => {
@@ -729,6 +763,43 @@ describe("a large PDF, open before all of it is here", () => {
     });
   });
 
+  it("says nothing for a file whose first page can't be drawn, but records it", async () => {
+    pdf.drawPdfPage.mockImplementation((_doc, page: number) => ({
+      done: page === 1 ? Promise.reject(new Error("bad")) : Promise.resolve(),
+      cancel: vi.fn(),
+    }));
+    openLarge();
+    await waitFor(() => expect(recorded()).toHaveLength(1));
+    expect(recorded()).toEqual([
+      expect.objectContaining({
+        outcome: "failed",
+        code: "page",
+        from: "link",
+      }),
+    ]);
+    expect(pages()).toHaveLength(PAGES);
+  });
+
+  it("records how large it is, a piece that isn't coming, and one left before it showed", async () => {
+    openLarge();
+    await waitFor(() => expect(recorded()).toHaveLength(1));
+    const [, options] = pdf.openPdf.mock.lastCall!;
+    act(() => {
+      options.sized(3 * 1024 * 1024);
+      options.stuck();
+    });
+    expect(recorded().at(-1)).toMatchObject({
+      outcome: "lost",
+      code: "piece",
+      mb: 3,
+    });
+    cleanup();
+    pdf.openPdf.mockReturnValue(new Promise(() => undefined));
+    open("d-bylaws");
+    draw().unmount();
+    expect(recorded().at(-1)).toMatchObject({ outcome: "left" });
+  });
+
   it("asks for a fresh link when its own stops working", async () => {
     openLarge();
     await screen.findByText(`Page 1 of ${PAGES}`);
@@ -737,6 +808,57 @@ describe("a large PDF, open before all of it is here", () => {
     });
     const [, options] = pdf.openPdf.mock.lastCall!;
     expect(await options.freshUrl()).toBe("https://storage/next");
+  });
+});
+
+describe("the record of a file opened", () => {
+  it.each([
+    ["/chat?channel=c1", "chat"],
+    ["/events?event=e1", "event"],
+    ["/documents?folder=House", "documents"],
+    ["/documents?view=backwork", "backwork"],
+    ["/members", "link"],
+  ])("says it was opened from %s", async (address, from) => {
+    openedFrom("document=d-bylaws", address);
+    open("d-bylaws");
+    draw();
+    await waitFor(() =>
+      expect(recorded()).toEqual([
+        expect.objectContaining({ outcome: "shown", from }),
+      ]),
+    );
+  });
+
+  it("says it was opened from Search, over whatever page that was", async () => {
+    openedFrom("document=d-bylaws", "/chat?channel=c1");
+    const { result } = renderHook(() => useKeptMemory());
+    act(() => result.current.write(FOUND_FILE_KEY, "d-bylaws"));
+    open("d-bylaws");
+    draw();
+    await waitFor(() =>
+      expect(recorded()).toEqual([
+        expect.objectContaining({ outcome: "shown", from: "find" }),
+      ]),
+    );
+  });
+
+  it("says a photo showed, or didn't load", () => {
+    open("d-photo");
+    draw();
+    fireEvent.load(screen.getByRole("img", { name: "House photo" }));
+    expect(recorded().at(-1)).toMatchObject({ outcome: "shown", type: "jpg" });
+    fireEvent.error(screen.getByRole("img", { name: "House photo" }));
+    expect(recorded().at(-1)).toMatchObject({ outcome: "lost", code: "image" });
+  });
+
+  it("says its link never came", () => {
+    state.documentQuery.data = undefined;
+    state.documentQuery.isError = true;
+    open("d-bylaws");
+    draw();
+    expect(recorded()).toEqual([
+      expect.objectContaining({ outcome: "failed", code: "link", type: "pdf" }),
+    ]);
   });
 });
 
@@ -854,6 +976,61 @@ describe("drawing only what is near", () => {
 
     view.unmount();
     expect(pdf.destroyPdf).toHaveBeenCalledTimes(1);
+  });
+
+  it("knows a page is being read, though the reader went past the first before it was drawn", async () => {
+    pdf.drawPdfPage.mockImplementation((_doc, page: number) => ({
+      done: page === 1 ? new Promise(() => undefined) : Promise.resolve(),
+      cancel: vi.fn(),
+    }));
+    open("d-bylaws");
+    draw();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    const [, options] = pdf.openPdf.mock.lastCall!;
+    expect(options.showing()).toBe(false);
+    const stage = screen
+      .getAllByRole("img", { name: /^Bylaws, page / })[0]!
+      .closest<HTMLElement>("[tabindex='0']")!;
+    stage.scrollTop = 9_000;
+    fireEvent.scroll(stage);
+    FakeObserver.last!.show([9], [1, 2]);
+    await waitFor(() => expect(options.showing()).toBe(true));
+    expect(recorded()).toEqual([expect.objectContaining({ outcome: "shown" })]);
+  });
+
+  it("keeps the page being read when the pane changes width", async () => {
+    let resize!: (width: number) => void;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(told: (entries: object[]) => void) {
+          resize = (width) => act(() => told([{ contentRect: { width } }]));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    open("d-bylaws");
+    draw();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    const pages = screen.getAllByRole("img", { name: /^Bylaws, page / });
+    const stage = pages[0]!.closest<HTMLElement>("[tabindex='0']")!;
+    resize(1_000);
+    const tall = () => parseFloat(pages[0]!.style.height);
+    pages.forEach((page, at) => {
+      Object.defineProperty(page, "offsetHeight", { get: tall });
+      Object.defineProperty(page, "offsetTop", { get: () => at * tall() });
+    });
+    Object.defineProperty(stage, "clientHeight", { value: 700 });
+    stage.scrollTo = vi.fn((to) => {
+      stage.scrollTop = (to as ScrollToOptions).top!;
+    });
+    const wide = tall();
+    stage.scrollTop = 19.5 * wide;
+    fireEvent.scroll(stage);
+    resize(600);
+    expect(tall()).toBeLessThan(wide);
+    expect(stage.scrollTop).toBeCloseTo(19.5 * tall(), 0);
   });
 });
 

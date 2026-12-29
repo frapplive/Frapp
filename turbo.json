@@ -33,7 +33,14 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*",
+        "$TURBO_ROOT$/scripts/next-build.mjs",
+        "$TURBO_ROOT$/scripts/sync-brand-assets.mjs",
+        "$TURBO_ROOT$/scripts/lib/brand-pixels.mjs",
+        "$TURBO_ROOT$/scripts/lib/pdfjs-worker.cjs"
+      ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**", "public/pdfjs/**", "public/emoji/**"]
     },
     "lint": {

@@ -10,9 +10,10 @@ import {
   it,
   vi,
 } from "vitest";
+import { FIRST_BYTES } from "@repo/hooks/file-pieces";
 import { LANDSCAPE, PORTRAIT, pdfFile } from "@repo/hooks/test-pdf-file";
 import { destroyPdf, openPdf, type OpenPdfOptions } from "./pdf";
-import { FIRST_BYTES, filePieces } from "./pdf-pieces";
+import { filePieces } from "./pdf-pieces";
 
 const require = createRequire(import.meta.url);
 const { workerForPieces } =
@@ -196,6 +197,54 @@ describe("opening a PDF", () => {
     expect(sizes).toHaveLength(6);
     expect(rest).toBeNull();
     expect(asked.at(-1)?.range).toBeNull();
+    await destroyPdf(doc);
+  });
+
+  it("asks for no more pieces of one it has gone on to read whole", async () => {
+    const file = pdfFile({ pages: 6, bytes: 6e6, count: "/Count 3000000" });
+    const asked = storage(file, {
+      answer: ({ range }) => {
+        const at = (range?.[0] ?? 0) / file.length;
+        return at > 0.1 && at < 0.8
+          ? new Response("", { status: 503 })
+          : undefined;
+      },
+    });
+    let showing = false;
+    const { opening, options } = open({ showing: () => showing });
+    const { doc, sizes } = await opening;
+    showing = true;
+    expect(sizes).toHaveLength(6);
+    const by = asked.length;
+    await new Promise((done) => setTimeout(done, 1_500));
+    expect(asked).toHaveLength(by);
+    expect(options.stuck).not.toHaveBeenCalled();
+    await destroyPdf(doc);
+  });
+
+  it("says so when an open one is changed in storage before all of it is here", async () => {
+    let come!: (answer: Response) => void;
+    const middle = new Promise<Response>((done) => (come = done));
+    const file = pdfFile({ pages: 24, bytes: 6e6 });
+    storage(file, {
+      answer: ({ range }) => {
+        const at = (range?.[0] ?? 0) / file.length;
+        return at > 0.4 && at < 0.5 ? middle : undefined;
+      },
+    });
+    const { opening, options } = open({ showing: () => true });
+    const { doc } = await opening;
+    come(
+      new Response("", {
+        status: 206,
+        headers: { "last-modified": "Tue, 29 Dec 2026 10:00:00 GMT" },
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(options.failed).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "FileChanged" }),
+      ),
+    );
     await destroyPdf(doc);
   });
 

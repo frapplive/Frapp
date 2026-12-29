@@ -7,18 +7,15 @@
  * header that says so, and pdf.js then asks for none by itself.
  */
 
-import { timing } from "@repo/theme/tokens";
+import {
+  FIRST_BYTES,
+  pieceTries,
+  type PieceTriesOptions,
+} from "@repo/hooks/file-pieces";
 import { webMoveTimer } from "./content-ready";
 
-/** The first piece. A file this size or smaller comes in one trip. */
-export const FIRST_BYTES = 512 * 1024;
 /** What pdf.js asks for at a time. Each ask is a round trip. */
 export const PIECE_BYTES = 256 * 1024;
-
-/** How often a piece is asked for before a file with nothing drawn has failed. */
-const TRIES = 2;
-/** How often one of a file being read is, before it is said to be stuck. */
-const STUCK_TRIES = 5;
 
 /** The file's bytes never came, which a fresh link or another try can fix. */
 export class FileDidntArrive extends Error {
@@ -129,23 +126,9 @@ async function startOf(url: string, signal: AbortSignal): Promise<FileStart> {
   return { bytes: bytes.slice(0, FIRST_BYTES), total, modified };
 }
 
-export interface FilePiecesOptions {
-  url: string;
-  /** Aborted when the reader leaves: what is on its way stops. */
-  signal: AbortSignal;
+export interface FilePiecesOptions extends PieceTriesOptions {
   /** What `readStart` said the file is. */
   start: { total: number; modified: string | null };
-  /**
-   * Whether the reader has a page to look at. Until then a piece that won't
-   * come is soon a failure to say. After, it is tried for as long as the file
-   * is open, because a failure would take away what they are reading.
-   */
-  showing: () => boolean;
-  /** A newly signed link, for when this one is refused: it works for an hour. */
-  freshUrl: () => Promise<string | null>;
-  /** Told when a piece of a file being read has failed `STUCK_TRIES` times. */
-  stuck: () => void;
-  wait?: (ms: number) => Promise<void>;
 }
 
 /**
@@ -154,33 +137,19 @@ export interface FilePiecesOptions {
  * otherwise tried again until it does.
  */
 export function filePieces({
-  url,
-  signal,
   start,
-  showing,
-  freshUrl,
-  stuck,
-  wait = waitOrReconnect,
+  ...asking
 }: FilePiecesOptions): (begin: number, end: number) => Promise<Uint8Array> {
-  let link = url;
-  let renewing: Promise<void> | null = null;
+  const { signal } = asking;
+  const untilItComes = pieceTries(asking);
   /** All of the file, once a server has answered for a piece with that. */
   let whole: Uint8Array | null = null;
 
-  /** One fresh link for every piece that waits on it. */
-  const renew = () =>
-    (renewing ??= freshUrl()
-      .then(
-        (fresh) => {
-          if (fresh) link = fresh;
-        },
-        () => undefined,
-      )
-      .finally(() => {
-        renewing = null;
-      }));
-
-  const once = async (begin: number, end: number): Promise<Uint8Array> => {
+  const once = async (
+    link: string,
+    begin: number,
+    end: number,
+  ): Promise<Uint8Array> => {
     if (whole) return whole.slice(begin, end);
     const response = await ask(link, signal, {
       Range: `bytes=${begin}-${end - 1}`,
@@ -201,39 +170,23 @@ export function filePieces({
   };
 
   return async (begin, end) => {
-    for (let tries = 1; ; tries += 1) {
-      const asked = link;
+    let missed: unknown;
+    const bytes = await untilItComes(async (link, refused) => {
       try {
-        return await counted(signal, () => once(begin, end));
+        return await counted(signal, () => once(link, begin, end));
       } catch (error) {
-        const again =
-          error instanceof FileDidntArrive &&
-          !signal.aborted &&
-          (tries < TRIES || showing());
-        if (!again) throw error;
-        if (tries === STUCK_TRIES) stuck();
-        await wait(Math.min(1_000 * 2 ** (tries - 1), timing.filePieceRetry));
-        if (signal.aborted) throw error;
-        if (error instanceof LinkRefused && asked === link) await renew();
+        if (!(error instanceof FileDidntArrive)) throw error;
+        if (error instanceof LinkRefused) refused();
+        missed = error;
+        return null;
       }
-    }
+    });
+    if (!bytes) throw missed;
+    return bytes;
   };
 }
 
 /** Another file answers now, so its bytes can't be put with those already here. */
 class FileChanged extends Error {
   override name = "FileChanged";
-}
-
-/** Waits `ms`, or less when the connection comes back first. */
-function waitOrReconnect(ms: number): Promise<void> {
-  return new Promise((done) => {
-    const over = () => {
-      clearTimeout(timer);
-      window.removeEventListener("online", over);
-      done();
-    };
-    const timer = setTimeout(over, ms);
-    window.addEventListener("online", over);
-  });
 }

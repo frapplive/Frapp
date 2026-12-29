@@ -25,7 +25,12 @@ import {
   fileExtension,
 } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useLeadOn, useOpenedFrom } from "../shell/place-address";
+import {
+  FOUND_FILE_KEY,
+  useLeadOn,
+  useOpenedFrom,
+} from "../shell/place-address";
+import { useKeptMemory } from "@repo/hooks/kept-view";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { loadPdfJs } from "../ui/pdf";
@@ -270,8 +275,12 @@ function FileTitle({
 }
 
 /** Where the open file was opened from, for the record of how that went. */
-function useFileFrom(): FileFrom {
+function useFileFrom(fileId: string): FileFrom {
   const from = useOpenedFrom();
+  const { read, write } = useKeptMemory();
+  const [found] = useState(() => read(FOUND_FILE_KEY) === fileId);
+  useEffect(() => write(FOUND_FILE_KEY, null), [write]);
+  if (found) return "find";
   if (from?.path === CHAT_PATH) return "chat";
   if (from?.path === PLACE_PATHS.calendar) return "event";
   if (from?.path !== PLACE_PATHS.resources) return "link";
@@ -315,7 +324,7 @@ function FilePreview({
   const freshUrl = async () =>
     selectDownloadUrl((await refetch()).data) ?? null;
 
-  const from = useFileFrom();
+  const from = useFileFrom(doc.id);
   const type = kind === "pdf" ? "pdf" : fileExtension(doc.storage_path ?? "");
   useLinkRecord(
     url || kind === "none" ? "here" : query.isError ? "failed" : "coming",

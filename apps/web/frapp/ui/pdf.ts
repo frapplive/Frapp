@@ -182,10 +182,21 @@ export async function openPdf(
   if (start.total === null) return openWhole(start.bytes, options);
   const { total } = start;
   options.sized(total);
+  // Its pieces stop when the reader leaves, and when it is given up on: one
+  // still on its way would answer a file that is closed.
+  const pieces = new AbortController();
+  const { signal } = options;
+  signal.addEventListener("abort", () => pieces.abort(signal.reason));
+  if (signal.aborted) pieces.abort(signal.reason);
   try {
-    return await openInPieces(url, { ...start, total }, options);
+    return await openInPieces(
+      url,
+      { ...start, total },
+      { ...options, signal: pieces.signal },
+    );
   } catch (error) {
-    options.signal.throwIfAborted();
+    pieces.abort();
+    signal.throwIfAborted();
     if (error instanceof Error && error.name === "PasswordException")
       throw error;
     return openWhole(await readWhole(url, options.signal), options);
