@@ -31,10 +31,9 @@ import { Symbol } from "@repo/ui/phone/symbol";
 import { type WayBack, WayBackPlace } from "@repo/ui/phone/way-back";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
-import { useLinkRecord } from "./opening-record";
+import { type FileFrom, useLinkRecord } from "./opening-record";
 import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
 import { useResourceMenu } from "./resource-menu";
-import { dropComingShare } from "./share-one-sheet";
 import { Wash } from "@repo/ui/phone/wash";
 
 /**
@@ -54,14 +53,14 @@ import { Wash } from "@repo/ui/phone/wash";
  */
 export function ResourceFileScreen({
   id,
+  from,
   onBack,
 }: {
   id: string;
+  /** Where it was opened, for the record of how that went (`file-opened`). */
+  from: FileFrom;
   onBack: () => void;
 }) {
-  // An open file drops a sheet still on its way from an earlier tap, wherever
-  // that was, so it never lands over this one.
-  useEffect(() => dropComingShare(), [id]);
   const data = useResourcesData();
   const menu = useResourceMenu(data, null);
   const index = data.index;
@@ -99,7 +98,9 @@ export function ResourceFileScreen({
     body = <EmptyLine line={RESOURCES_WORDS.noSuchFile} />;
   } else {
     // Keyed by the file, so opening another starts its own viewer.
-    body = <FilePreview key={doc.id} doc={doc} onPage={setReading} />;
+    body = (
+      <FilePreview key={doc.id} doc={doc} from={from} onPage={setReading} />
+    );
   }
 
   const file = doc && index && !minutes ? doc : null;
@@ -203,9 +204,11 @@ function FileFrame({
  */
 function FilePreview({
   doc,
+  from,
   onPage,
 }: {
   doc: ResourceDocumentRow;
+  from: FileFrom;
   onPage: (at: Reading) => void;
 }) {
   const kind = previewKind(doc);
@@ -236,7 +239,7 @@ function FilePreview({
 
   const type = documentExtension(doc);
   useLinkRecord(url || !draws ? "here" : query.isError ? "failed" : "coming", {
-    from: "documents",
+    from,
     type,
   });
 
@@ -260,6 +263,7 @@ function FilePreview({
         key={attempt}
         url={url}
         title={doc.title}
+        from={from}
         type={type}
         bytes={doc.byte_size ?? null}
         onRetry={retry}
@@ -270,6 +274,7 @@ function FilePreview({
     <PdfFile
       key={attempt}
       docId={doc.id}
+      from={from}
       url={url}
       freshUrl={freshUrl}
       onPage={onPage}

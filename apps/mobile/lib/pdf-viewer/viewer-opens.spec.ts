@@ -21,6 +21,11 @@ const { workerForPieces } = require(
 const FIRST = 512 * 1024;
 const PORTRAIT = [612, 792] as const;
 const LANDSCAPE = [792, 612] as const;
+const SLIDE = [960, 540] as const;
+/** How wide a page is on the screen, and so how high. */
+const WIDE = 369;
+const PORTRAIT_HIGH = (WIDE * 792) / 612;
+const LANDSCAPE_HIGH = (WIDE * 612) / 792;
 
 /**
  * How the viewer page opens a file (#9236): the page itself
@@ -68,17 +73,67 @@ describe("the PDF viewer page opening a file", () => {
     windows.forEach((window) => window.close());
   });
 
+  /**
+   * Lays the pages out as the page's own styles do, on a screen 393 by 700,
+   * which jsdom doesn't: each under the last, as wide as the column.
+   */
+  function onScreen(window: Window & typeof globalThis) {
+    let scrolled = 0;
+    const height = (box: HTMLElement) => {
+      const [wide = 1, high = 1] = box.style.aspectRatio.split("/").map(Number);
+      return (WIDE * high) / wide;
+    };
+    const boxes = () => [
+      ...window.document.querySelectorAll<HTMLElement>(".page"),
+    ];
+    window.HTMLElement.prototype.getBoundingClientRect = function (
+      this: HTMLElement,
+    ) {
+      const at = boxes().indexOf(this);
+      if (at < 0) return new window.DOMRect();
+      const above = boxes()
+        .slice(0, at)
+        .reduce((all, box) => all + height(box) + 12, 12);
+      return new window.DOMRect(12, above - scrolled, WIDE, height(this));
+    };
+    window.innerHeight = 700;
+    window.scrollBy = ((_x: number, y: number) => {
+      scrolled += y;
+    }) as typeof window.scrollBy;
+    return {
+      scrolled: () => scrolled,
+      /** The reader scrolls so this page's top is `top` down the screen. */
+      show: (page: number, top: number) => {
+        scrolled += boxes()[page - 1]!.getBoundingClientRect().top - top;
+        window.dispatchEvent(new window.Event("scroll"));
+      },
+      top: (page: number) => boxes()[page - 1]!.getBoundingClientRect().top,
+      waiting: () =>
+        boxes()
+          .filter((box) => box.classList.contains("waiting"))
+          .map((box) => Number(box.dataset.page)),
+    };
+  }
+
   /** Opens `file` as the app does, until the page says how that went. */
   async function open(
     file: Buffer,
-    /** What of the file comes back for a piece the page asked for. */
-    answer = (begin: number, end: number) => [begin, end] as const,
+    {
+      answer = (begin, end) => [begin, end],
+      rest,
+    }: {
+      /** What of the file comes back for a piece the page asked for. */
+      answer?: (begin: number, end: number) => readonly [number, number];
+      /** What the pieces in the middle of the file wait on. */
+      rest?: Promise<void>;
+    } = {},
   ) {
     const { window } = new JSDOM('<main id="pages"></main>', {
       pretendToBeVisual: true,
       runScripts: "outside-only",
     });
     windows.push(window);
+    const screen = onScreen(window);
     const asked: number[][] = [];
     const said: { type: string; pages?: number; reason?: string }[] = [];
     const page = window as unknown as {
@@ -102,9 +157,19 @@ describe("the PDF viewer page opening a file", () => {
         Uint8Array,
         importPdfJs: async () => pdfjs,
         Worker: class {},
+        // The first three pages are near the view.
         IntersectionObserver: class {
-          observe() {}
-          disconnect() {}
+          watching = true;
+          constructor(private near: (entries: object[]) => void) {}
+          observe(target: HTMLElement) {
+            const isIntersecting = Number(target.dataset.page) <= 3;
+            setTimeout(() => {
+              if (this.watching) this.near([{ target, isIntersecting }]);
+            });
+          }
+          disconnect() {
+            this.watching = false;
+          }
         },
         ReactNativeWebView: {
           postMessage(data: string) {
@@ -113,7 +178,11 @@ describe("the PDF viewer page opening a file", () => {
             if (message.type === "ready") give(0, FIRST);
             if (message.type === "range") {
               asked.push([message.begin, message.end]);
-              give(...answer(message.begin, message.end));
+              const piece = answer(message.begin, message.end);
+              const at = message.begin / file.length;
+              if (rest && at > 0.4 && at < 0.8) {
+                void rest.then(() => give(...piece));
+              } else give(...piece);
             }
             if (message.type === "pages" || message.type === "error") {
               done(message);
@@ -133,7 +202,7 @@ describe("the PDF viewer page opening a file", () => {
       [...window.document.querySelectorAll<HTMLElement>(".page")].map(
         (box) => box.style.aspectRatio,
       );
-    return { ended: await over, asked, shapes };
+    return { ended: await over, asked, shapes, screen };
   }
 
   it("opens a small file from the first piece, asking for nothing more", async () => {
@@ -141,23 +210,6 @@ describe("the PDF viewer page opening a file", () => {
     expect(ended).toEqual({ type: "pages", pages: 3 });
     expect(asked).toEqual([]);
     expect(shapes()).toEqual(["612 / 792", "612 / 792", "612 / 792"]);
-  });
-
-  it("shows a long file before most of it has come, then gives each page its own size", async () => {
-    const file = pdf({
-      pages: 24,
-      bytes: 6e6,
-      size: (page) => (page === 20 ? LANDSCAPE : PORTRAIT),
-    });
-    let come = FIRST;
-    const { ended, shapes } = await open(file, (begin, end) => {
-      come += end - begin;
-      return [begin, end];
-    });
-    expect(come).toBeLessThan(file.length / 2);
-    expect(ended).toEqual({ type: "pages", pages: 24 });
-    await expect.poll(() => shapes()[19]).toBe("792 / 612");
-    expect(shapes()[18]).toBe("612 / 792");
   });
 
   it.each([
@@ -184,10 +236,107 @@ describe("the PDF viewer page opening a file", () => {
 
   it("takes the whole file as the answer for one piece of it", async () => {
     const file = pdf({ pages: 24, bytes: 6e6 });
-    const { ended, asked, shapes } = await open(file, () => [0, file.length]);
+    const { ended, asked, shapes } = await open(file, {
+      answer: () => [0, file.length],
+    });
     expect(ended).toEqual({ type: "pages", pages: 24 });
     expect(asked.length).toBeGreaterThan(0);
     expect(shapes()).toHaveLength(24);
+  });
+
+  it.each([
+    ["small", 0],
+    ["long", 6e6],
+  ])(
+    "opens a %s file at its cover, however short that is",
+    async (_, bytes) => {
+      const { screen, shapes } = await open(
+        pdf({
+          pages: 12,
+          bytes,
+          size: (page) => (page === 1 ? SLIDE : PORTRAIT),
+        }),
+      );
+      await expect.poll(() => shapes()[11]).toBe("612 / 792");
+      expect(screen.scrolled()).toBe(0);
+      expect(screen.top(1)).toBe(12);
+    },
+  );
+
+  describe("while the rest of it is still coming", () => {
+    const hold = () => {
+      let come!: () => void;
+      const rest = new Promise<void>((done) => (come = done));
+      return { rest, come };
+    };
+    const mixed = (over: object = {}) =>
+      pdf({
+        pages: 24,
+        bytes: 6e6,
+        size: (page) => (page % 3 === 0 || page === 19 ? LANDSCAPE : PORTRAIT),
+        ...over,
+      });
+
+    it("shows it, and then gives each page its own size", async () => {
+      const { rest, come } = hold();
+      const { ended, shapes } = await open(mixed(), { rest });
+      expect(ended).toEqual({ type: "pages", pages: 24 });
+      expect(shapes()[23]).toBe("612 / 792");
+      come();
+      await expect.poll(() => shapes()[23]).toBe("792 / 612");
+      expect(shapes()[22]).toBe("612 / 792");
+    });
+
+    it.each([
+      ["the page being read", 14, 14, -200],
+      ["the page under one that changes", 15, 16, -200 + PORTRAIT_HIGH + 12],
+      [
+        "as much of the page above the screen, when all on it change",
+        18,
+        18,
+        (-200 * LANDSCAPE_HIGH) / PORTRAIT_HIGH,
+      ],
+    ])("leaves %s where it is", async (_, first, kept, top) => {
+      const { rest, come } = hold();
+      const { screen, shapes } = await open(mixed(), { rest });
+      screen.show(first, -200);
+      await new Promise((done) => setTimeout(done, 200));
+      come();
+      await expect.poll(() => shapes()[23]).toBe("792 / 612");
+      expect(screen.top(kept)).toBeCloseTo(top, 0);
+    });
+
+    it("keeps the loading shape on a page that can't be read yet", async () => {
+      const { rest, come } = hold();
+      const { screen, shapes } = await open(mixed({ misplaced: 2 }), { rest });
+      await new Promise((done) => setTimeout(done, 100));
+      expect(screen.waiting()).toEqual([2, 3]);
+      come();
+      await expect.poll(() => shapes()[23]).toBe("792 / 612");
+      await expect.poll(() => screen.waiting()).toEqual([]);
+    });
+
+    it("keeps the reader's place in a file that is opened again", async () => {
+      const { rest, come } = hold();
+      const { screen, shapes } = await open(mixed({ misplaced: 24 }), { rest });
+      screen.show(14, -200);
+      await new Promise((done) => setTimeout(done, 200));
+      come();
+      await expect.poll(() => shapes()[23]).toBe("792 / 612");
+      expect(screen.top(14)).toBeCloseTo(-200, 0);
+    });
+
+    it("leaves a reader alone whose file was opened again as they scrolled", async () => {
+      const { rest, come } = hold();
+      const { screen, shapes } = await open(mixed({ misplaced: 24 }), { rest });
+      const scrolling = setInterval(() => screen.show(14, -200), 20);
+      come();
+      await expect.poll(() => shapes()[23]).toBe("792 / 612");
+      clearInterval(scrolling);
+      screen.show(14, -200);
+      await new Promise((done) => setTimeout(done, 500));
+      expect(screen.top(14)).toBeCloseTo(-200, 0);
+    });
   });
 
   it("says it can't open what isn't a PDF, whole or in pieces", async () => {
@@ -207,11 +356,14 @@ function pdf({
   bytes,
   count = `/Count ${pages}`,
   size = () => PORTRAIT,
+  misplaced,
 }: {
   pages: number;
   bytes: number;
   count?: string;
   size?: (page: number) => readonly [number, number];
+  /** A page the file says is somewhere it isn't. */
+  misplaced?: number;
 }): Buffer {
   const objects = ["<</Type/Catalog/Pages 2 0 R>>", ""];
   const kids: string[] = [];
@@ -227,7 +379,7 @@ function pdf({
   objects[1] = `<</Type/Pages/Kids[${kids.join(" ")}]${count}>>`;
   let text = "%PDF-1.4\n";
   const places = objects.map((object, at) => {
-    const place = text.length;
+    const place = text.length + (misplaced && at === 2 * misplaced ? 37 : 0);
     text += `${at + 1} 0 obj\n${object}\nendobj\n`;
     return `${String(place).padStart(10, "0")} 00000 n \n`;
   });

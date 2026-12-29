@@ -30,10 +30,14 @@ export const MAX_VIEWER_BYTES = 50 * 1024 * 1024;
 
 /** How often a piece is asked for before a file with nothing drawn has failed. */
 const TRIES = 2;
-const STUCK_TRIES = 3;
+/**
+ * How often one of a file being read is, with a connection, before it is said
+ * to be stuck: some fifteen seconds. A short drop isn't one.
+ */
+const STUCK_TRIES = 5;
 /** The longest wait between tries for a piece of a file already being read. */
 const LONGEST_WAIT_MS = 15_000;
-/** How long a fresh link is waited for before the old one is tried again. */
+/** How long a fresh link is waited for before the one in hand is tried again. */
 const FRESH_LINK_WITHIN_MS = 4_000;
 /**
  * Pieces on their way at once. The rest wait their turn: a reader who jumps
@@ -83,7 +87,7 @@ export interface PdfPiecesOptions {
   showing: () => boolean;
   /** A newly signed link, for when the server refuses this one: it works for an hour. */
   freshUrl?: () => Promise<string | null>;
-  /** Told once a piece of a file being read has failed `STUCK_TRIES` times. */
+  /** Told when a piece of a file being read has failed `STUCK_TRIES` times. */
   stuck?: () => void;
   /** Told of each download, and by what it returns how that ended. */
   reading?: () => (ok: boolean) => void;
@@ -115,9 +119,28 @@ export function pdfPieces({
   let link = url;
   /** The server won't give the file for `link` any more. */
   let refused = false;
+  let renewing: Promise<void> | null = null;
   /** What the first piece said the file is. */
   let whole: { total: number; tag: string | undefined } | null = null;
   signal.addEventListener("abort", () => void forget(FOLDER, place));
+
+  /**
+   * One fresh link for every piece that waits on it, taken whenever it comes:
+   * asking again would only start the wait over.
+   */
+  const renew = (mint: () => Promise<string | null>) =>
+    (renewing ??= mint()
+      .then(
+        (fresh) => {
+          if (!fresh) return;
+          link = fresh;
+          refused = false;
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        renewing = null;
+      }));
 
   const once = async (
     begin: number,
@@ -125,10 +148,17 @@ export function pdfPieces({
   ): Promise<PdfPiece | NoPiece> => {
     if (signal.aborted) return "closed";
     const ended = reading();
+    const asked = link;
     const saved = await download(
-      { key: place, url: link, name: `${begin}.pdf` },
+      { key: place, url: asked, name: `${begin}.pdf` },
       FOLDER,
-      { signal, range: { begin, end }, refused: () => (refused = true) },
+      {
+        signal,
+        range: { begin, end },
+        refused: () => {
+          if (asked === link) refused = true;
+        },
+      },
     );
     // One the reader left behind didn't fail.
     ended(saved !== null || signal.aborted);
@@ -168,23 +198,20 @@ export function pdfPieces({
     begin: number,
     end: number,
   ): Promise<PdfPiece | NoPiece> => {
+    let connected = 0;
     for (let tries = 1; ; tries += 1) {
       const answer = await turn(() => once(begin, end));
       if (answer !== "download") return answer;
       if (tries >= TRIES && !showing()) return answer;
-      if (tries === STUCK_TRIES) stuck?.();
+      if (onlineManager.isOnline()) {
+        connected += 1;
+        if (connected === STUCK_TRIES) stuck?.();
+      }
       await wait(Math.min(1_000 * 2 ** (tries - 1), LONGEST_WAIT_MS));
       if (signal.aborted) return "closed";
       if (!refused || !freshUrl) continue;
       // Not waited for without end: with the connection gone it never comes.
-      const fresh = await Promise.race([
-        freshUrl().catch(() => null),
-        wait(FRESH_LINK_WITHIN_MS),
-      ]);
-      if (fresh) {
-        link = fresh;
-        refused = false;
-      }
+      await Promise.race([renew(freshUrl), wait(FRESH_LINK_WITHIN_MS)]);
     }
   };
 

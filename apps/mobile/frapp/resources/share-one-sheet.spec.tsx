@@ -13,10 +13,17 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   captureUiEvent: vi.fn(),
 }));
 
+import * as expoRouter from "expo-router";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { errorToast } from "@repo/ui/phone/toast";
 import { shareDocumentFile } from "@/lib/more/document-file";
-import { dropComingShare, useShareOneSheet } from "./share-one-sheet";
+import { useShareOneSheet } from "./share-one-sheet";
+
+/** `vitest.setup.ts`'s: another screen over this one, and back. */
+const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
+  __blur: () => void;
+  __refocus: () => void;
+};
 
 interface Asked {
   id: string;
@@ -120,10 +127,13 @@ describe("one file at a time on its way to the share sheet", () => {
     expect(asked).toHaveLength(2);
   });
 
-  it("stops when another file opens, or its screen goes", async () => {
+  it("stops when another screen opens over its own, or its own goes", async () => {
     await tap("one");
-    act(() => dropComingShare());
+    // Still mounted, under a folder or an open file.
+    act(() => blur());
     expect(asked[0]!.signal.aborted).toBe(true);
+    expect(asked[0]!.present()).toBe(false);
+    act(() => refocus());
     await tap("two");
     act(() => tree!.unmount());
     expect(asked[1]!.signal.aborted).toBe(true);

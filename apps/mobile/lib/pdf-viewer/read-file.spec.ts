@@ -201,6 +201,30 @@ describe("reading a PDF for the viewer a piece at a time (#7300, #9236)", () => 
       expect(urls(download)).toEqual(["https://signed", "https://signed"]);
     });
 
+    it("takes a fresh link that came late, asked for once by every piece", async () => {
+      const { settings, download, place } = storage(20 * MB);
+      const answer = download.getMockImplementation()!;
+      place.showing = true;
+      download.mockImplementation((file, ...rest) =>
+        (file.url === "https://signed" ? refuse : answer)(file, ...rest),
+      );
+      let mint!: (url: string) => void;
+      const freshUrl = vi.fn(
+        () => new Promise<string>((come) => (mint = come)),
+      );
+      const pieces = pdfPieces({ ...settings, freshUrl });
+      const asked = [pieces.piece(0, MB), pieces.piece(MB, 2 * MB)];
+      await vi.waitFor(() =>
+        expect(download.mock.calls.length).toBeGreaterThan(6),
+      );
+      expect(freshUrl).toHaveBeenCalledTimes(1);
+      mint("https://signed/fresh");
+      await expect(Promise.all(asked)).resolves.toMatchObject([
+        { begin: 0 },
+        { begin: MB },
+      ]);
+    });
+
     it("tries again as soon as the connection is back", async () => {
       vi.useFakeTimers();
       try {
@@ -234,6 +258,21 @@ describe("reading a PDF for the viewer a piece at a time (#7300, #9236)", () => 
       });
       expect(waits).toEqual([1_000, 2_000, 4_000, 8_000, 15_000, 15_000]);
       expect(stuck).toHaveBeenCalledTimes(1);
+    });
+
+    it("isn't stuck for having had no connection", async () => {
+      const { settings, download, place } = storage(20 * MB);
+      const stuck = vi.fn();
+      place.showing = true;
+      for (let i = 0; i < 6; i += 1) download.mockResolvedValueOnce(null);
+      onlineManager.setOnline(false);
+      try {
+        await pdfPieces({ ...settings, stuck }).piece(0, MB);
+      } finally {
+        onlineManager.setOnline(true);
+      }
+      expect(download).toHaveBeenCalledTimes(7);
+      expect(stuck).not.toHaveBeenCalled();
     });
 
     it("keeps the link it has when no fresh one can be had", async () => {

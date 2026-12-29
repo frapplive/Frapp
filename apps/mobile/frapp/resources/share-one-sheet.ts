@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { failureLine } from "@repo/hooks/error-copy";
 import { documentExtension, shareDocumentFile } from "@/lib/more/document-file";
 import { errorToast } from "@repo/ui/phone/toast";
@@ -25,7 +26,7 @@ interface OnItsWay {
 let coming: OnItsWay | null = null;
 
 /** Drops the file on its way, so its sheet never lands over what opened next. */
-export function dropComingShare(): void {
+function dropComing(): void {
   const was = coming;
   coming = null;
   if (!was || was.presented) return;
@@ -50,12 +51,15 @@ export function dropComingShare(): void {
  */
 export function useShareOneSheet(cantLine: string, from: FileFrom): ShareFile {
   const [share] = useState(() => oneSheet(cantLine, from));
-  // Nor does a sheet land over the screen the member left this one for.
-  useEffect(
-    () => () => {
-      if (coming?.by === share) dropComingShare();
-    },
-    [share],
+  // Nor does a sheet land over the screen the member left this one for,
+  // whether this one is gone or still there under it.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (coming?.by === share) dropComing();
+      },
+      [share],
+    ),
   );
   return share;
 }
@@ -63,7 +67,7 @@ export function useShareOneSheet(cantLine: string, from: FileFrom): ShareFile {
 function oneSheet(cantLine: string, from: FileFrom): ShareFile {
   const start = async (id: string, read: () => Promise<unknown>) => {
     if (coming?.id === id && !coming.presented) return;
-    dropComingShare();
+    dropComing();
     const mine: OnItsWay = {
       id,
       by: share,

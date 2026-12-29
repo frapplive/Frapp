@@ -56,7 +56,8 @@
   function base64ToBytes(base64) {
     var binary = atob(base64);
     var bytes = new Uint8Array(binary.length);
-    for (var at = 0; at < binary.length; at++) bytes[at] = binary.charCodeAt(at);
+    for (var at = 0; at < binary.length; at++)
+      bytes[at] = binary.charCodeAt(at);
     return bytes;
   }
 
@@ -77,7 +78,10 @@
           var port = new Worker(blobUrl(SOURCES.worker, "text/javascript"), {
             type: "module",
           });
-          return { pdfjs: pdfjs, worker: pdfjs.PDFWorker.create({ port: port }) };
+          return {
+            pdfjs: pdfjs,
+            worker: pdfjs.PDFWorker.create({ port: port }),
+          };
         },
       );
     }
@@ -103,6 +107,8 @@
   var arrived = open;
   /** Once pages are laid out, a stray error no longer means they can't be. */
   var opened = false;
+  /** Every byte is here, so a page that can't be read now never will be. */
+  var allHere = false;
 
   window.frappPdf = {
     /** Some of the piece that begins at `begin`. */
@@ -156,7 +162,8 @@
         );
       })
       .catch(function (error) {
-        if (opened || (error && error.name === "PasswordException")) throw error;
+        if (opened || (error && error.name === "PasswordException"))
+          throw error;
         return allOf(total).then(function (bytes) {
           return openWhole(bytes);
         });
@@ -205,6 +212,7 @@
    * `before`, the same file's view until now.
    */
   function openWhole(bytes, before) {
+    allHere = true;
     return loadPdfJs()
       .then(function (pdf) {
         return read(pdf, { data: bytes });
@@ -240,8 +248,11 @@
           });
       })
       .catch(function () {
-        // What is laid out stays to be read.
-        return undefined;
+        // What is laid out stays to be read, and nothing more is coming.
+        allHere = true;
+        view.pages.forEach(function (page) {
+          page.box.classList.remove("waiting");
+        });
       });
   }
 
@@ -282,10 +293,11 @@
    * takes the place of.
    */
   function layOut(doc, before) {
-    if (doc.numPages > MAX_PAGES) return Promise.reject({ name: "TooManyPages" });
+    if (doc.numPages > MAX_PAGES)
+      return Promise.reject({ name: "TooManyPages" });
     return doc.getPage(1).then(function (first) {
       var size = sizeOf(first);
-      var place = before && placeIn(before.pages);
+      var place = before && placeIn(before.pages, []);
       if (before) before.close();
       var column = document.getElementById("pages");
       var pages = [];
@@ -295,10 +307,20 @@
         box.style.aspectRatio = size.width + " / " + size.height;
         box.setAttribute("data-page", String(n));
         column.appendChild(box);
-        pages.push({ box: box, size: size, number: n, canvas: null, task: null });
+        pages.push({
+          box: box,
+          size: size,
+          number: n,
+          canvas: null,
+          task: null,
+        });
       }
       opened = true;
-      var start = place ? goTo(pages, place) : pages[0];
+      var start = pages[0];
+      if (place) {
+        goTo(pages, place);
+        start = inView(pages);
+      }
       return firstDrawn(draw(doc, pages, start)).then(function () {
         post({ type: "pages", pages: pages.length });
         return { pages: pages, close: watch(doc, pages) };
@@ -353,26 +375,39 @@
   function inView(pages) {
     var middle = window.innerHeight / 2;
     for (var i = 0; i < pages.length; i++) {
-      if (pages[i].box.getBoundingClientRect().bottom >= middle) return pages[i];
+      if (pages[i].box.getBoundingClientRect().bottom >= middle)
+        return pages[i];
     }
     return pages[pages.length - 1];
   }
 
-  /** What is across the middle of the screen: which page, and how far down it. */
-  function placeIn(pages) {
-    var page = inView(pages);
-    var box = page.box.getBoundingClientRect();
-    var down = (window.innerHeight / 2 - box.top) / (box.height || 1);
-    return { number: page.number, down: down };
+  /**
+   * What is at the top of the screen, to be put back there once pages have
+   * changed size: the first page on it that isn't `changing`, because that one
+   * may be drawn and being read, or else the first of all.
+   */
+  function placeIn(pages, changing) {
+    var place = null;
+    for (var i = 0; i < pages.length; i++) {
+      var box = pages[i].box.getBoundingClientRect();
+      if (box.bottom <= 0) continue;
+      if (place && box.top >= window.innerHeight) break;
+      var held = changing.indexOf(pages[i]) < 0;
+      if (held || !place) {
+        place = { number: pages[i].number, top: box.top, height: box.height };
+      }
+      if (held) break;
+    }
+    return place || { number: pages.length, top: 0, height: 1 };
   }
 
-  /** Puts that place back across the middle, and says which page it is on. */
+  /** Puts that place back: a page cut off by the top of the screen, by as much of it. */
   function goTo(pages, place) {
     var page = pages[Math.min(place.number, pages.length) - 1];
     var box = page.box.getBoundingClientRect();
-    var off = box.top + place.down * box.height - window.innerHeight / 2;
-    if (Math.abs(off) >= 1) window.scrollBy(0, off);
-    return page;
+    var top =
+      place.top < 0 ? (place.top / place.height) * box.height : place.top;
+    if (Math.abs(box.top - top) >= 1) window.scrollBy(0, box.top - top);
   }
 
   var scrolledAt = 0;
@@ -392,7 +427,7 @@
       );
     });
     if (!wrong.length) return;
-    var place = placeIn(pages);
+    var place = placeIn(pages, wrong);
     var still = Date.now() - scrolledAt >= STILL_MS;
     var waits = false;
     wrong.forEach(function (page) {
@@ -446,13 +481,16 @@
             if (page.task === task) page.task = null;
             // pdf.js keeps a drawn page's decoded images until told to let go.
             pdfPage.cleanup();
+            return true;
           });
       })
       .catch(function () {
-        return undefined;
+        // It may be read once all of the file is here (`settle`).
+        return allHere;
       })
-      .then(function () {
-        if (page.canvas === canvas) page.box.classList.remove("waiting");
+      .then(function (over) {
+        if (over && page.canvas === canvas)
+          page.box.classList.remove("waiting");
       });
   }
 

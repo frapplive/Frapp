@@ -262,7 +262,9 @@ describe("AskLinksCard", () => {
     );
     expect(said()).not.toContain("Suggested");
     await press("In Documents");
-    expect(spies.openLinkedPath).toHaveBeenCalledWith("/resource-file?id=d1");
+    expect(spies.openLinkedPath).toHaveBeenCalledWith(
+      "/resource-file?id=d1&opened=ask",
+    );
   });
 
   it("warns before a wider folder, and narrows this file alone", async () => {

@@ -97,7 +97,7 @@ export function FindResults({
     } else if (target.type === "event") {
       open(target.eventId ? eventPath(target.eventId) : PLACE_PATHS.calendar);
     } else if (target.type === "document") {
-      open(resourceFilePath(target.documentId));
+      open(resourceFilePath(target.documentId, "find"));
     }
   };
 

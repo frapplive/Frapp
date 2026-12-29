@@ -1,8 +1,22 @@
 import { useEffect, useRef } from "react";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 
-/** Where a file was opened from. */
-export type FileFrom = "documents" | "backwork" | "event" | "chat";
+/** Where a file was opened from; `link` is any other link to it. */
+const FILE_FROM = [
+  "documents",
+  "backwork",
+  "event",
+  "chat",
+  "find",
+  "ask",
+  "link",
+] as const;
+export type FileFrom = (typeof FILE_FROM)[number];
+
+/** What the viewer's address says of that (`resourceFilePath`). */
+export function fileFrom(param: string | null): FileFrom {
+  return FILE_FROM.find((from) => from === param) ?? "link";
+}
 
 export interface OpeningRecord {
   /** What kind of file it is, by its extension, once that is known. */
@@ -74,14 +88,22 @@ export function useLinkRecord(
   { from, type }: { from: FileFrom; type?: string },
 ): void {
   const waiting = useRef<OpeningRecord | null>(null);
+  const latest = useRef(type);
+  useEffect(() => {
+    latest.current = type;
+  }, [type]);
   useEffect(() => {
     if (link === "here") {
       waiting.current = null;
       return;
     }
-    waiting.current ??= recordOpening({ way: "viewer", from, type });
+    // Each Try again is an opening of its own, as it is once the link is here.
+    if (link === "coming" || !waiting.current) {
+      waiting.current = recordOpening({ way: "viewer", from });
+    }
+    waiting.current.typed(latest.current);
     if (link === "failed") waiting.current.failed("link");
-  }, [link, from, type]);
+  }, [link, from]);
   useEffect(() => () => waiting.current?.left(), []);
 }
 

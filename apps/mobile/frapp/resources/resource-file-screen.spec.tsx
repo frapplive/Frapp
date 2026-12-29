@@ -120,7 +120,6 @@ import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { VIEWER_BASE_URL } from "@/lib/pdf-viewer/viewer-html";
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
 import { ResourceFileScreen } from "@/frapp/resources/resource-file-screen";
-import { useShareOneSheet } from "@/frapp/resources/share-one-sheet";
 import { phoneMoveTimer } from "@/frapp/ui/content-ready";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -197,16 +196,19 @@ describe("the phone's file viewer", () => {
     setWebViewLoaderForTests(null);
   });
 
+  const screen = (id: string) => (
+    <FrappUi>
+      <ResourceFileScreen id={id} from="find" onBack={onBack} />
+    </FrappUi>
+  );
   const draw = async (id: string) => {
     await act(async () => {
-      tree = create(
-        <FrappUi>
-          <ResourceFileScreen id={id} onBack={onBack} />
-        </FrappUi>,
-      );
+      tree = create(screen(id));
     });
     return tree!;
   };
+  /** Draws it again, as the app does when what it reads has changed. */
+  const redraw = (id: string) => act(async () => tree!.update(screen(id)));
   const named = (start: string) =>
     tree!.root
       .findAll((node) => (node.type as unknown) === "Pressable")
@@ -282,7 +284,7 @@ describe("the phone's file viewer", () => {
     expect(openings()).toMatchObject([
       {
         way: "viewer",
-        from: "documents",
+        from: "find",
         type: "pdf",
         outcome: "shown",
         mb: 3,
@@ -298,46 +300,30 @@ describe("the phone's file viewer", () => {
     fileRead.mockRestore();
   });
 
-  it("drops a file still on its way to the share sheet, wherever it was tapped", async () => {
-    vi.mocked(shareDocumentFile).mockReturnValueOnce(new Promise(() => {}));
-    let share!: ReturnType<typeof useShareOneSheet>;
-    function Backwork() {
-      share = useShareOneSheet("Couldn't get that file", "backwork");
-      return null;
-    }
-    let behind!: ReactTestRenderer;
-    act(() => {
-      behind = create(<Backwork />);
-    });
-    await act(async () => share("exam", async () => ({})));
-    const [, , wanted, signal] = vi.mocked(shareDocumentFile).mock.lastCall!;
-    expect(signal!.aborted).toBe(false);
-    await draw("bylaws");
-    expect(signal!.aborted).toBe(true);
-    expect(wanted()).toBe(false);
-    act(() => behind.unmount());
-  });
-
   it("records a file the member left before its link came", async () => {
     state.document = { ...state.document, data: undefined };
     await draw("bylaws");
     expect(state.opened).toEqual([]);
     act(() => tree!.unmount());
     expect(openings()).toMatchObject([
-      { way: "viewer", from: "documents", type: "pdf", outcome: "left" },
+      { way: "viewer", from: "find", type: "pdf", outcome: "left" },
     ]);
   });
 
-  it("records a link that couldn't be had, once", async () => {
-    state.document = {
-      data: undefined,
-      isError: true,
-      error: new Error("offline"),
-    };
+  it("records a link that couldn't be had, each time it is asked for", async () => {
+    const coming = { data: undefined, isError: false, error: null };
+    const failed = { ...coming, isError: true, error: new Error("offline") };
+    state.document = failed;
     await draw("photo");
+    for (const next of [coming, failed, coming]) {
+      state.document = next;
+      await redraw("photo");
+    }
     act(() => tree!.unmount());
     expect(openings()).toMatchObject([
       { type: "jpg", outcome: "failed", code: "link" },
+      { type: "jpg", outcome: "failed", code: "link" },
+      { type: "jpg", outcome: "left" },
     ]);
   });
 
@@ -402,13 +388,7 @@ describe("the phone's file viewer", () => {
       ...state.document,
       data: { downloadUrl: "https://signed/refocus" },
     };
-    await act(async () => {
-      tree!.update(
-        <FrappUi>
-          <ResourceFileScreen id="bylaws" onBack={onBack} />
-        </FrappUi>,
-      );
-    });
+    await redraw("bylaws");
     expect(state.opened).toHaveLength(1);
   });
 
@@ -462,8 +442,20 @@ describe("the phone's file viewer", () => {
       image!.props.onLoad({ source: { width: 800, height: 600 } }),
     );
     expect(openings()).toMatchObject([
-      { way: "viewer", type: "jpg", outcome: "shown" },
+      { way: "viewer", from: "find", type: "jpg", outcome: "shown" },
     ]);
+    // A new version changes its row, not the photo being looked at.
+    state.data = resourcesDataFixture({
+      folders: [namedFolderRow("House")],
+      documents: DOCS.map((row) =>
+        row.id === "photo" ? { ...row, byte_size: 900_000 } : row,
+      ),
+      tiers: [],
+      over: { error: undefined },
+    });
+    await redraw("photo");
+    act(() => tree!.unmount());
+    expect(openings()).toHaveLength(1);
   });
 
   it("says a photo didn't load, with Try again", async () => {

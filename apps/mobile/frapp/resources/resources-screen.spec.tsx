@@ -566,7 +566,9 @@ describe("the phone's Resources", () => {
     });
     await draw("folder-3");
     await press("Formal photo");
-    expect(router.push).toHaveBeenCalledWith("/resource-file?id=doc-8");
+    expect(router.push).toHaveBeenCalledWith(
+      "/resource-file?id=doc-8&opened=documents",
+    );
     expect(shareDocumentFile).not.toHaveBeenCalled();
   });
 

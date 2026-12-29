@@ -182,7 +182,7 @@ export function useResourceMenu(
         }
         return;
       case "viewer":
-        router.push(asRoute(resourceFilePath(doc.id)));
+        router.push(asRoute(resourceFilePath(doc.id, "documents")));
         return;
       case "share":
         shareFile(doc);
