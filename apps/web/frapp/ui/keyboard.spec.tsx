@@ -813,6 +813,22 @@ describe("floating layers mount inside the Window, where the chapter's colour is
     );
   });
 
+  it("a long toast keeps its Undo fifteen seconds, with a Dismiss for who has read it", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Window>{null}</Window>);
+      const action = { label: "Undo", onAction: () => {} };
+      act(() => toast({ line: "Minutes deleted", long: true, action }));
+      act(() => vi.advanceTimersByTime(14_900));
+      expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: CONTROL_WORDS.dismiss })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByText("Minutes deleted")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a lasting toast stays until its Dismiss is pressed (#6897)", async () => {
     const user = userEvent.setup();
     render(<Window>{null}</Window>);

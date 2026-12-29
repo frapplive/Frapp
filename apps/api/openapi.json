@@ -10673,7 +10673,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete minutes: someone who can delete minutes, or the author of an unposted draft",
+        "summary": "Delete minutes: someone who can delete minutes, or the author of an unposted draft. Whoever deleted them can bring them back just after (`POST /meetings/{id}/restore`)",
         "tags": [
           "Meetings"
         ]
@@ -11018,6 +11018,45 @@
           }
         ],
         "summary": "The caller’s phone stopped recording these minutes",
+        "tags": [
+          "Meetings"
+        ]
+      }
+    },
+    "/v1/meetings/{id}/restore": {
+      "post": {
+        "operationId": "MeetingController_restore_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Undo deleting minutes, just after deleting them: they come back as they were, with their recording, notes and file. 409 `meeting.delete_settled` once it is too late, `meeting.already_started` when their meeting has new minutes",
         "tags": [
           "Meetings"
         ]

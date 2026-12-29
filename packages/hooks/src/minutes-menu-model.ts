@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { failureLine } from "./error-copy";
+import { useEffect, useRef, useState } from "react";
+import { TOAST_UNDO_WORD } from "@repo/validation";
+import { canTryAgain, failureLine } from "./error-copy";
 import {
   MINUTES_MENU_WORDS,
   minutesMenuEntryParts,
@@ -10,7 +11,7 @@ import {
   type MinutesMenuView,
 } from "./minutes-menu";
 import type { MeetingMinutes } from "./use-meetings";
-import type { Tell } from "./use-failure-line";
+import type { Notice } from "./use-failure-line";
 
 /** What each app does for a row that leaves for somewhere (its own router). */
 export type MinutesMenuMoves = Record<
@@ -49,9 +50,19 @@ export function useMinutesMenuModel<E>({
       onSelect: () => void;
     },
   ) => E;
-  /** After a delete lands, once its question has closed. */
+  /**
+   * After a delete lands, once its question has closed: where the page goes.
+   * Not when it has been left already.
+   */
   onDeleted?: () => void;
 }) {
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const [details, setDetails] = useState<MeetingMinutes | null>(null);
   const [deleting, setDeleting] = useState<MeetingMinutes | null>(null);
 
@@ -88,42 +99,65 @@ export function useMinutesMenuModel<E>({
     /** The delete landed: the question closes, then `onDeleted`. */
     deleted: () => {
       setDeleting(null);
-      onDeleted?.();
+      if (here.current) onDeleted?.();
     },
   };
 }
 
 /**
- * Delete minutes once asked (`DELETE /v1/meetings/:id`, `can_delete`), on
- * the app's own `useDeleteMeeting` (mounted only while the question is up):
- * `beforeDelete` first (an open editor drops what waits to save), then the
- * delete, said with `tell`.
+ * Delete minutes once asked (`DELETE /v1/meetings/:id`, `can_delete`), said
+ * with an Undo that brings them back (`useRestoreMeeting`). Only once they
+ * are gone does an open editor drop what waits to save (`dropTyping`), so a
+ * delete that fails loses nothing typed.
+ *
+ * It waits on each request itself rather than on `mutate`'s own callbacks:
+ * those never run once the question has gone, and by Undo it always has.
  */
-export function deleteMinutes(
-  remove: {
-    mutate: (
-      id: string,
-      handlers: { onSuccess: () => void; onError: (error: unknown) => void },
-    ) => void;
+export async function deleteMinutes(
+  {
+    remove,
+    restore,
+  }: {
+    remove: { mutateAsync: (id: string) => Promise<unknown> };
+    restore: { mutateAsync: (id: string) => Promise<unknown> };
   },
-  meeting: MeetingMinutes,
+  meeting: Pick<MeetingMinutes, "id">,
   {
     tell,
-    beforeDelete,
+    dropTyping,
     onDeleted,
   }: {
-    tell: Tell;
-    beforeDelete?: () => void;
+    tell: (notice: Notice) => void;
+    dropTyping?: () => void;
     onDeleted: () => void;
   },
-): void {
-  beforeDelete?.();
-  remove.mutate(meeting.id, {
-    onSuccess: () => {
-      tell(MINUTES_MENU_WORDS.deleted);
-      onDeleted();
-    },
-    onError: (error) =>
-      tell(failureLine(error, MINUTES_MENU_WORDS.deleteFailed), "failed"),
+): Promise<void> {
+  const bringBack = async () => {
+    try {
+      await restore.mutateAsync(meeting.id);
+      tell({ line: MINUTES_MENU_WORDS.restored });
+    } catch (error) {
+      tell({
+        line: failureLine(error, MINUTES_MENU_WORDS.restoreFailed),
+        failed: true,
+        again: canTryAgain(error) ? () => void bringBack() : undefined,
+      });
+    }
+  };
+  try {
+    await remove.mutateAsync(meeting.id);
+  } catch (error) {
+    tell({
+      line: failureLine(error, MINUTES_MENU_WORDS.deleteFailed),
+      failed: true,
+    });
+    return;
+  }
+  dropTyping?.();
+  tell({
+    line: MINUTES_MENU_WORDS.deleted,
+    long: true,
+    action: { label: TOAST_UNDO_WORD, onAction: () => void bringBack() },
   });
+  onDeleted();
 }

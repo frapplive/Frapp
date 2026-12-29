@@ -42,6 +42,11 @@ export type ToastMessage = {
    */
   lasting?: boolean;
   /**
+   * Stays fifteen seconds, with a Dismiss: its Undo is the way back from a
+   * real loss, such as a meeting's deleted minutes.
+   */
+  long?: boolean;
+  /**
    * The phone: said on a screen before the app, and still news in the app
    * that opens over it, whose own `Toaster` goes on showing it.
    */

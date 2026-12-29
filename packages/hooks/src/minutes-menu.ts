@@ -1,7 +1,9 @@
 import { localClock, localIsoDate } from "@repo/formatting";
 import {
   COMPOSER_CARD_WORDS,
+  meetingDayLabel,
   meetingHasEnded,
+  meetingPartLine,
   MEETING_TYPES,
   MEETING_TYPE_LABELS,
   MINUTES_READ_COPY,
@@ -43,11 +45,14 @@ export const MINUTES_MENU_WORDS = {
   linkCopied: MINUTES_READ_COPY.linkCopied,
   copyFailed: "Couldn't copy the link. Copy it from the address bar.",
   deleteTitle: "Delete these minutes?",
-  deleteDraftLine: "This can't be undone.",
-  deletePostedLine: "Nobody can read them after this.",
+  /** Ticked before Delete minutes answers: one slip never deletes them. */
+  deleteAgree: "Delete them for everyone",
+  deleteUnmet: "Check the box first",
   deleteCommit: "Delete minutes",
   deleted: "Minutes deleted",
   deleteFailed: "Couldn't delete the minutes.",
+  restored: "Minutes are back",
+  restoreFailed: "Couldn't bring the minutes back.",
 } as const;
 
 /** What the menu reads of the minutes. */
@@ -145,11 +150,24 @@ export function minutesMenuLabel(
   }
 }
 
-/** Delete's question line: a draft is gone for good; posted ones unread. */
-export function minutesDeleteLine(meeting: { status?: string | null }): string {
-  return meeting.status === "draft"
-    ? MINUTES_MENU_WORDS.deleteDraftLine
-    : MINUTES_MENU_WORDS.deletePostedLine;
+/**
+ * Delete's question line: which minutes, as a chapter's share one name. A
+ * draft with no meeting has no day: the one it holds is when it was begun.
+ */
+export function minutesDeleteLine(
+  meeting: {
+    event_name: string;
+    event_start_time: string;
+    event_id?: string | null;
+    status?: string | null;
+  },
+  now?: Date,
+): string {
+  const begun = meeting.status === "draft" && !meeting.event_id;
+  return meetingPartLine(
+    meeting.event_name,
+    begun ? null : meetingDayLabel(meeting.event_start_time, now),
+  );
 }
 
 /**

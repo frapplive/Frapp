@@ -52,6 +52,15 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - A save carries the version it was typed on. A stale one is refused and the typing kept, so no save overwrites another officer's.
 - Post asks nothing first (Paul, 2026-11-16). Only the first post tells anyone.
 
+## Deleting minutes
+
+- Deleting takes a ticked box, and then has an Undo as well (Paul, 2026-12-29: "it was too easy").
+- Undo brings back all that went with them: the recording and transcript, the notes, the file, the suggested tasks and who may read them. Only the person who deleted them can use it.
+- The server holds them for two minutes, longer than the button shows. A recording's audio, and the chapter's own uploaded file, are deleted from storage only after that.
+- Undo is refused when the meeting has new minutes by then, so neither set is lost.
+- They come back to the Documents folder they were in, under its name now. If someone deleted that folder meanwhile, they come back in none, and only to people it let in.
+- A recording that was still being transcribed is transcribed again, when the first try ended while they were gone.
+
 ## Drafting from notes
 
 - The prompt asks and the code enforces. Each decision and action item must quote one source line word for word, and an owner stands only when that line names one member or the recording shows that member took it on ([§ Voices](#voices)). An item that fails is dropped and counted.

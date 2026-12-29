@@ -200,7 +200,7 @@ export function EventPage({
     view: "event",
     saveType: draft?.editor.saveType,
     leave: guard.attempt,
-    beforeDelete: draft?.editor.revert,
+    dropTyping: draft?.editor.revert,
   });
   useMinutesFailureToast(draft?.editor.failure ?? null);
   // A draft saves itself as typing rests; leaving the tab within that pause
