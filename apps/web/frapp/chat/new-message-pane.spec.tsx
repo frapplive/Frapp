@@ -7,7 +7,14 @@ import {
   NEW_MESSAGE_MAX_PEOPLE,
   NEW_MESSAGE_MEMBERS_FAILED,
 } from "@repo/hooks/dm-search";
-import { COMPOSER_WORDS, NEW_MESSAGE_WORDS } from "@repo/validation";
+import type { OutsidePerson } from "@repo/hooks/other-chapters";
+import type { OtherChaptersRow } from "@repo/hooks/other-chapters-view";
+import { outsidePersonFixture } from "@repo/hooks/shared-conversation-fixtures";
+import {
+  BETWEEN_WORDS,
+  COMPOSER_WORDS,
+  NEW_MESSAGE_WORDS,
+} from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import {
   keepNewMessageDraft,
@@ -40,6 +47,15 @@ const page = vi.hoisted(() => ({
   viewerId: "me" as string | null,
   startDm: vi.fn(),
   startGroup: vi.fn(),
+  startDirect: vi.fn(),
+  /** The row that opens the other chapters; without one, nobody is there. */
+  chaptersRow: null as OtherChaptersRow | null,
+  /** What a name finds at other chapters. */
+  elsewhere: {} as {
+    people?: OutsidePerson[];
+    coming?: boolean;
+    failed?: boolean;
+  },
 }));
 
 const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
@@ -92,18 +108,29 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useGetOrCreateDm: () => ({ mutateAsync: page.startDm }),
   useCreateGroupDm: () => ({ mutateAsync: page.startGroup }),
 }));
-// Nobody at another chapter to message (`noOtherChapters`).
-vi.mock("@repo/hooks/other-chapters", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  ...(
-    await import("@repo/hooks/shared-conversation-fixtures")
-  ).noOtherChapters(),
-}));
+// Nobody at another chapter to message (`noOtherChapters`), until a test says.
+vi.mock("@repo/hooks/other-chapters", async (importOriginal) => {
+  const { noOtherChapters } =
+    await import("@repo/hooks/shared-conversation-fixtures");
+  const none = noOtherChapters();
+  return {
+    ...(await importOriginal<object>()),
+    ...none,
+    // As the API answers a name: only someone who may be written to asks.
+    useOutsidePeople: (query: string, { enabled }: { enabled: boolean }) =>
+      enabled && query.trim()
+        ? { ...none.useOutsidePeople(), asked: true, ...page.elsewhere }
+        : none.useOutsidePeople(),
+    useStartDirect: () => ({ mutateAsync: page.startDirect }),
+  };
+});
 vi.mock("@repo/hooks/other-chapters-view", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(
     await import("@repo/hooks/shared-conversation-fixtures")
   ).noOtherChapters(),
+  useFinderState: () => (page.chaptersRow ? "open" : "none"),
+  useOtherChaptersRow: () => page.chaptersRow,
 }));
 // An edit's `+` links read as the label a pick writes (#6990).
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
@@ -154,6 +181,7 @@ const GROUP: ChatChannel = {
 };
 
 const onOpen = vi.fn();
+const onOtherChapters = vi.fn();
 const onClose = vi.fn();
 
 function open(
@@ -165,6 +193,7 @@ function open(
       conversations={conversations}
       previewOf={previewOf}
       onOpen={onOpen}
+      onOtherChapters={onOtherChapters}
       onClose={onClose}
     />,
   );
@@ -194,6 +223,10 @@ beforeEach(() => {
   page.viewerId = "me";
   page.startDm = vi.fn(async () => ({ id: "dm-new" }));
   page.startGroup = vi.fn(async () => ({ id: "group-new" }));
+  page.startDirect = vi.fn(async () => ({ id: "d-kai" }));
+  page.chaptersRow = null;
+  page.elsewhere = {};
+  onOtherChapters.mockReset();
   onOpen.mockReset();
   onClose.mockReset();
   toasts.toast.mockReset();
@@ -337,6 +370,7 @@ describe("who a new message is to", () => {
         conversations={[]}
         previewOf={() => ""}
         onOpen={onOpen}
+        onOtherChapters={onOtherChapters}
         onClose={onClose}
         back={{ to: "Messages", onBack }}
       />,
@@ -413,6 +447,128 @@ describe("who a new message is to", () => {
     expect(screen.getByText(NEW_MESSAGE_MEMBERS_FAILED)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(page.refetchRoster).toHaveBeenCalledOnce();
+  });
+});
+
+describe("someone at another chapter", () => {
+  const KAI = outsidePersonFixture();
+  const ROW: OtherChaptersRow = {
+    title: BETWEEN_WORDS.otherChapters,
+    line: "Westfield University",
+    chapters: ["ΔΝΡ", "ΑΘΡ", "ΒΘΩ", "ΚΣΤ", "ΖΗΨ"].map((mark_text, index) => ({
+      id: `c${index}`,
+      name: `Chapter ${index}`,
+      mark_text,
+      color: "#6C2D7E",
+      kind: "chapter",
+      school: { name: "Westfield University" },
+    })),
+    coming: false,
+  };
+  const row = () =>
+    screen.queryByRole("button", { name: BETWEEN_WORDS.otherChapters });
+  beforeEach(() => {
+    page.chaptersRow = ROW;
+  });
+
+  it("is reached from a row over the people, until a name is typed or someone is picked", async () => {
+    open([]);
+    await userEvent.click(row()!);
+    expect(onOtherChapters).toHaveBeenCalledOnce();
+    expect(screen.getByText("Westfield University")).toBeInTheDocument();
+    // Three marks, and the rest neither drawn nor counted.
+    expect(screen.getByText("ΒΘΩ")).toBeInTheDocument();
+    expect(screen.queryByText("ΚΣΤ")).toBeNull();
+    expect(screen.queryByText(/^\+\d/)).toBeNull();
+
+    await userEvent.type(to(), "ra");
+    expect(row()).toBeNull();
+    await userEvent.keyboard("{Enter}");
+    expect(row()).toBeNull();
+  });
+
+  it("holds the row's place while the chapters are read, and has none for whoever can't write to them", () => {
+    page.chaptersRow = { ...ROW, chapters: [], line: null, coming: true };
+    const { unmount } = open([]);
+    expect(
+      screen.getByRole("status", { name: BETWEEN_WORDS.chaptersLoading }),
+    ).toBeInTheDocument();
+    expect(row()).toBeNull();
+    unmount();
+    page.chaptersRow = null;
+    open([]);
+    expect(row()).toBeNull();
+    expect(screen.queryByRole("status", { name: /chapters/ })).toBeNull();
+  });
+
+  it("is found by name after the chapter's own, and picked with the arrows and Enter, alone", async () => {
+    page.elsewhere = { people: [KAI] };
+    open([]);
+    await userEvent.type(to(), "a");
+    const rows = options();
+    expect(rows.at(-1)).toBe("Kai ReyesPresident, Delta Nu Rho");
+    expect(
+      screen.getByRole("group", { name: BETWEEN_WORDS.otherChapters }),
+    ).toHaveTextContent("ΔΝΡ");
+    // Up from the first goes round to the last.
+    await userEvent.keyboard("{ArrowUp}{Enter}");
+    expect(
+      screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Kai Reyes"),
+      }),
+    ).toBeInTheDocument();
+    expect(to()).toHaveValue("");
+    expect(to()).toHaveFocus();
+    // Nobody joins them.
+    expect(screen.queryAllByRole("option")).toEqual([]);
+    await userEvent.keyboard("{Backspace}");
+    expect(options().length).toBeGreaterThan(1);
+  });
+
+  it("keeps the chapter's own people when the other chapters can't be searched", async () => {
+    page.elsewhere = { failed: true };
+    open([]);
+    await userEvent.type(to(), "ravi");
+    expect(options()).toEqual(["Ravi Shah"]);
+    expect(
+      screen.queryByRole("group", { name: BETWEEN_WORDS.otherChapters }),
+    ).toBeNull();
+  });
+
+  it("says nobody matches only once the other chapters have answered too", async () => {
+    page.elsewhere = { coming: true };
+    const { rerender } = open([]);
+    await userEvent.type(to(), "zzz");
+    const nobody = dmSearchNoMatches("zzz", true);
+    expect(screen.queryByText(nobody)).toBeNull();
+    page.elsewhere = {};
+    rerender(
+      <NewMessagePane
+        conversations={[]}
+        previewOf={() => ""}
+        onOpen={onOpen}
+        onOtherChapters={onOtherChapters}
+        onClose={onClose}
+      />,
+    );
+    // Drawn, and said.
+    expect(screen.getAllByText(nobody)).toHaveLength(2);
+  });
+
+  it("is written to at the chapter they were found in", async () => {
+    keepNewMessageDraft("me", "chapter", { to: [], text: "", outside: KAI });
+    open([]);
+    expect(box()).toHaveAttribute(
+      "placeholder",
+      COMPOSER_WORDS.personPlaceholder("Kai Reyes"),
+    );
+    await userEvent.type(box(), "want to plan a mixer{Enter}");
+    expect(page.startDirect).toHaveBeenCalledWith({
+      user_id: "kai",
+      chapter_id: "delta",
+    });
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("d-kai"));
+    expect(takeFirstMessage("d-kai", "me")?.text).toBe("want to plan a mixer");
   });
 });
 
@@ -568,6 +724,7 @@ describe("a new message left unsent", () => {
         conversations={[]}
         previewOf={() => ""}
         onOpen={onOpen}
+        onOtherChapters={onOtherChapters}
         onClose={onClose}
       />,
     );

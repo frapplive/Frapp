@@ -10,14 +10,14 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
-  dmSearchNoMatches,
   memberTitle,
   NEW_MESSAGE_TITLE,
-  otherMemberId,
   type DmSearchMember,
 } from "@repo/hooks";
+import type { OutsidePersonRow } from "@repo/hooks/other-chapters-view";
 import { useNewMessage } from "@repo/hooks/use-new-message";
 import {
+  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   NEW_MESSAGE_WORDS,
@@ -38,6 +38,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
 import { Composer } from "./composer";
+import { OtherChaptersRow } from "./other-chapters";
 import { LitWords } from "@repo/ui/web/lit";
 
 const OPTION_CLASSES = {
@@ -50,7 +51,14 @@ const SECTION_CLASS =
 
 type Option =
   | { kind: "conversation"; id: string; channel: ChatChannel }
-  | { kind: "person"; id: string; member: DmSearchMember };
+  | { kind: "person"; id: string; member: DmSearchMember }
+  | { kind: "outside"; id: string; row: OutsidePersonRow };
+
+const HEADINGS = {
+  conversation: NEW_MESSAGE_WORDS.haveAlready,
+  person: NEW_MESSAGE_WORDS.people,
+  outside: BETWEEN_WORDS.otherChapters,
+} as const;
 
 /**
  * A new message (R15Messages, "A new message"), in the conversation's place
@@ -58,7 +66,8 @@ type Option =
  * direct conversation and several start a group, up to ten people. A name
  * finds the conversation you already have first, and a message to exactly
  * the people of one goes into it, never into a second conversation with the
- * same people.
+ * same people. Someone at another chapter is found by name too, or from the
+ * row that opens the other chapters, and is written to alone.
  *
  * Who is offered, what a name finds, starting the conversation and the draft
  * a close keeps are `useNewMessage`'s, shared with the phone's screen.
@@ -67,6 +76,7 @@ export function NewMessagePane({
   conversations,
   previewOf,
   onOpen,
+  onOtherChapters,
   onClose,
   back,
 }: {
@@ -76,6 +86,8 @@ export function NewMessagePane({
   previewOf: (channel: ChatChannel) => string;
   /** Opens a conversation in this pane's place. */
   onOpen: (channelId: string) => void;
+  /** Opens the other chapters there are to write to. */
+  onOtherChapters: () => void;
   onClose: () => void;
   /** In a narrow window, back to Messages' list. */
   back?: { to: string; onBack: () => void };
@@ -89,8 +101,7 @@ export function NewMessagePane({
     failed: (line) =>
       errorToast({ line, track: "new-message-pane: error copy" }),
   });
-  const { viewerId, picked, query, setQuery, searching, note, nameOf } = form;
-  const { avatarFor, avatarTintFor } = form;
+  const { chips, query, setQuery, searching, note, nameOf } = form;
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement | null>(null);
   const listId = useId();
@@ -106,8 +117,13 @@ export function NewMessagePane({
         id: `${listId}-p-${member.user_id}`,
         member,
       })),
+      ...form.outsidePeople.map((row): Option => ({
+        kind: "outside",
+        id: `${listId}-o-${row.key}`,
+        row,
+      })),
     ],
-    [form.conversations, form.people, listId],
+    [form.conversations, form.people, form.outsidePeople, listId],
   );
   const at = Math.min(active, Math.max(options.length - 1, 0));
   const words = useMemo(() => matchWords(query), [query]);
@@ -118,12 +134,9 @@ export function NewMessagePane({
       onOpen(option.channel.id);
       return;
     }
-    form.pick(option.member.user_id);
+    if (option.kind === "outside") form.pickOutside(option.row.person);
+    else form.pick(option.member.user_id);
     setActive(0);
-    input.current?.focus();
-  };
-  const remove = (userId: string) => {
-    form.remove(userId);
     input.current?.focus();
   };
 
@@ -154,6 +167,33 @@ export function NewMessagePane({
   }, [activeId]);
 
   let lastKind: Option["kind"] | null = null;
+  const drawnOf = (option: Option) => {
+    switch (option.kind) {
+      case "conversation":
+        return {
+          title: form.titleOf(option.channel),
+          face: form.faceOf(option.channel),
+          line: previewOf(option.channel),
+        };
+      case "person": {
+        const { user_id: userId } = option.member;
+        return {
+          title: nameOf(userId),
+          face: {
+            src: form.avatarFor(userId),
+            tint: form.avatarTintFor(userId),
+          },
+          // Their title, as R15Messages draws "Events Chair"; the name alone
+          // when they have none.
+          line: memberTitle(option.member),
+        };
+      }
+      case "outside": {
+        const { person, line } = option.row;
+        return { title: person.name, face: form.outsideFace(person), line };
+      }
+    }
+  };
 
   // A pane that fills: its edge is `panePad`, the header's too (#6769).
   const edgeClass = paneEdgeClass("fill");
@@ -170,25 +210,19 @@ export function NewMessagePane({
           label={NEW_MESSAGE_WORDS.to}
           inputLabel={NEW_MESSAGE_WORDS.to}
           inputRef={input}
-          chips={picked.map((userId) => (
+          chips={chips.map(({ key, name, face, remove }) => (
             <Chip
-              label={nameOf(userId)}
-              key={userId}
-              lead={
-                <Face
-                  name={nameOf(userId)}
-                  src={avatarFor(userId)}
-                  tint={avatarTintFor(userId)}
-                  size="small"
-                />
-              }
-              onRemove={() => remove(userId)}
-              removeLabel={NEW_MESSAGE_WORDS.remove(nameOf(userId))}
+              label={name}
+              key={key}
+              lead={<Face name={name} {...face} size="small" />}
+              onRemove={() => {
+                remove();
+                input.current?.focus();
+              }}
+              removeLabel={NEW_MESSAGE_WORDS.remove(name)}
             />
           ))}
-          onBackspaceEmpty={() => {
-            if (picked.length > 0) form.removeLast();
-          }}
+          onBackspaceEmpty={form.removeLast}
           role="combobox"
           aria-expanded={options.length > 0}
           aria-controls={listId}
@@ -199,7 +233,7 @@ export function NewMessagePane({
           autoFocus
           value={query}
           placeholder={
-            picked.length === 0 ? NEW_MESSAGE_WORDS.toPlaceholder : undefined
+            form.toSomeone ? undefined : NEW_MESSAGE_WORDS.toPlaceholder
           }
           onChange={(event) => {
             setQuery(event.target.value);
@@ -209,11 +243,10 @@ export function NewMessagePane({
         />
       </div>
       <p role="status" aria-live="polite" className="fr:sr-only">
-        {searching && form.ready
-          ? options.length === 0
-            ? dmSearchNoMatches(query)
-            : NEW_MESSAGE_WORDS.resultCount(options.length)
-          : ""}
+        {form.noMatch ??
+          (searching && form.ready && options.length > 0
+            ? NEW_MESSAGE_WORDS.resultCount(options.length)
+            : "")}
       </p>
       {/* A block that scrolls around a list that doesn't. */}
       <div
@@ -225,6 +258,9 @@ export function NewMessagePane({
         {/* Rows and lines draw their text 10 in (`px-2.5`) so a row's hover
             bleeds past the edge and its words start on it (#6769). */}
         <div className="fr:-mx-2.5">
+          {form.chaptersRow ? (
+            <OtherChaptersRow row={form.chaptersRow} onOpen={onOtherChapters} />
+          ) : null}
           <div
             id={listId}
             role="listbox"
@@ -233,31 +269,14 @@ export function NewMessagePane({
           >
             {options.map((option, index) => {
               const heading =
-                option.kind !== lastKind
-                  ? option.kind === "conversation"
-                    ? NEW_MESSAGE_WORDS.haveAlready
-                    : NEW_MESSAGE_WORDS.people
-                  : null;
+                option.kind !== lastKind ? HEADINGS[option.kind] : null;
               lastKind = option.kind;
               const isActive = searching && index === at;
               // Named here: the token lint reads a word inside `cn` as a class.
               const look = isActive ? "active" : "rest";
-              const other =
-                option.kind === "person"
-                  ? option.member.user_id
-                  : option.channel.type === "DM"
-                    ? otherMemberId(option.channel, viewerId)
-                    : null;
-              const title =
-                option.kind === "person"
-                  ? nameOf(option.member.user_id)
-                  : form.titleOf(option.channel);
-              // A person's title under their name, as R15Messages draws
-              // "Events Chair"; the name alone when they have none.
-              const role =
-                option.kind === "person" ? memberTitle(option.member) : null;
-              // A second line, a last message or a title, takes the taller row.
-              const twoLines = option.kind === "conversation" || role !== null;
+              const { title, face, line } = drawnOf(option);
+              // A second line takes the taller row.
+              const twoLines = line !== null;
               return (
                 <div
                   key={option.id}
@@ -282,29 +301,20 @@ export function NewMessagePane({
                       OPTION_CLASSES[look],
                     )}
                   >
-                    <Face
-                      name={title}
-                      src={other ? avatarFor(other) : null}
-                      tint={other ? avatarTintFor(other) : null}
-                      size="medium"
-                    />
+                    <Face name={title} {...face} size="medium" />
                     <span className="fr:min-w-0 fr:flex-1">
                       <span className="fr:block fr:truncate fr:text-label">
-                        {option.kind === "person" ? (
-                          <LitWords text={title} words={words} tight />
-                        ) : (
+                        {option.kind === "conversation" ? (
                           <EmojiText text={title} />
+                        ) : (
+                          <LitWords text={title} words={words} tight />
                         )}
                       </span>
-                      {option.kind === "conversation" ? (
+                      {line === null ? null : (
                         <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                          <EmojiText text={previewOf(option.channel)} />
+                          <EmojiText text={line} />
                         </span>
-                      ) : role ? (
-                        <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                          <EmojiText text={role} />
-                        </span>
-                      ) : null}
+                      )}
                     </span>
                   </button>
                 </div>
@@ -336,9 +346,9 @@ export function NewMessagePane({
             <div className="fr:px-2.5">
               <EmptyLine line={NEW_MESSAGE_WORDS.full} flush />
             </div>
-          ) : searching && options.length === 0 ? (
+          ) : form.noMatch ? (
             <div className="fr:px-2.5">
-              <EmptyLine line={dmSearchNoMatches(query)} flush />
+              <EmptyLine line={form.noMatch} flush />
             </div>
           ) : null}
         </div>
@@ -347,7 +357,7 @@ export function NewMessagePane({
         // No conversation yet to answer in (#7370).
         askElsewhere="new"
         placeholder={
-          picked.length > 0
+          form.toSomeone
             ? COMPOSER_WORDS.personPlaceholder(form.toNames)
             : NEW_MESSAGE_WORDS.placeholder
         }
@@ -363,7 +373,7 @@ export function NewMessagePane({
         }}
         onSaveEdit={() => Promise.resolve()}
         hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
-        needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
+        needs={form.toSomeone ? null : NEW_MESSAGE_WORDS.needsSomeone}
         takesFocus={false}
         busy={form.starting}
         // One left edge with the title and the field above (R15Messages).

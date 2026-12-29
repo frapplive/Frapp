@@ -23,6 +23,7 @@ import {
   MARK_AS_READ_LABEL,
 } from "@repo/hooks";
 import {
+  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   CONVERSATION_MENU_WORDS,
   ERROR_CARD_WORDS,
@@ -33,6 +34,7 @@ import {
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { ChatPage, MessagesPage } from "./chat-pages";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
+import { outsideRow } from "@/tests/outside-row";
 
 /**
  * Messages' own page (R6DMs, R15Messages; #6450): the pencil and the new
@@ -45,6 +47,7 @@ const page = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   pushAddress: vi.fn(),
+  replaceAddress: vi.fn(),
   closeAddress: vi.fn(),
   form: "wide" as "wide" | "narrow",
   channels: [] as unknown[],
@@ -90,6 +93,15 @@ vi.mock(
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => page.permissions,
+  useViewerUserId: () => "me",
+}));
+// A row's face reads the roster where `@repo/hooks` keeps it.
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => {
   // The threads as the shared rule picks them (#5277), one answer per list
@@ -109,8 +121,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   };
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
-    useChannelLatestMessages: () => ({ data: page.latest }),
-    useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
     useLeaveChannel: () => ({ mutate: page.leave }),
     useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
     useActiveChapterId: () => "chapter",
@@ -136,6 +146,8 @@ vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
     isError: page.listFailed,
     refetch: page.refetch,
   }),
+  useAllLatest: () => ({ data: page.latest }),
+  useAllUnread: () => ({ data: page.unread, isError: false }),
   // A row's right-click menu reads the level here.
   useAllLevels: () => ({
     data: [{ channel_id: "dm-sam", level: "all", source: "member_default" }],
@@ -151,6 +163,7 @@ vi.mock("@/lib/chat/last-channel", () => ({
 }));
 vi.mock("@/lib/address/address", () => ({
   pushAddress: (changes: unknown) => page.pushAddress(changes),
+  replaceAddress: (changes: unknown) => page.replaceAddress(changes),
   closeAddress: (names: unknown) => page.closeAddress(names),
   // Every move here is read off the router (`goWithinPage` has its own spec).
   goWithinPage: () => false,
@@ -172,15 +185,42 @@ vi.mock("./conversation", () => ({
 vi.mock("./new-message-pane", () => ({
   NewMessagePane: ({
     onOpen,
+    onOtherChapters,
     back,
   }: {
     onOpen: (id: string) => void;
+    onOtherChapters: () => void;
     back?: { onBack: () => void };
   }) => (
     <div data-testid="middle">
       new message
       <button onClick={() => onOpen("dm-sam")}>found</button>
+      <button onClick={onOtherChapters}>other chapters</button>
       {back ? <button onClick={back.onBack}>back</button> : null}
+    </div>
+  ),
+}));
+
+vi.mock("./other-chapters", () => ({
+  OtherChaptersPane: ({
+    at,
+    onChapter,
+    onList,
+    onPicked,
+    onBack,
+  }: {
+    at: string;
+    onChapter: (id: string) => void;
+    onList: () => void;
+    onPicked: () => void;
+    onBack: () => void;
+  }) => (
+    <div data-testid="middle">
+      others {at}
+      <button onClick={() => onChapter("delta")}>chapter</button>
+      <button onClick={onList}>list</button>
+      <button onClick={onPicked}>pick</button>
+      <button onClick={onBack}>back</button>
     </div>
   ),
 }));
@@ -234,6 +274,7 @@ beforeEach(() => {
   page.push = vi.fn();
   page.replace = vi.fn();
   page.pushAddress = vi.fn();
+  page.replaceAddress = vi.fn();
   page.closeAddress = vi.fn();
   page.form = "wide";
   page.channels = [DM_SAM];
@@ -311,7 +352,7 @@ describe("the pencil in Messages' header (R6DMs)", () => {
     expect(screen.queryByRole("button", { current: "page" })).toBeNull();
     expect(pencil()).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(pencil());
-    expect(page.closeAddress).toHaveBeenCalledWith(["new"]);
+    expect(page.closeAddress).toHaveBeenCalledWith(["new", "others"]);
   });
 
   it("opens on the new message a link names, without landing on the last conversation", () => {
@@ -346,7 +387,100 @@ describe("the pencil in Messages' header (R6DMs)", () => {
       screen.queryByRole("heading", { name: MESSAGES_PAGE_WORDS.title }),
     ).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "back" }));
-    expect(page.closeAddress).toHaveBeenCalledWith(["new"]);
+    expect(page.closeAddress).toHaveBeenCalledWith(["new", "others"]);
+  });
+});
+
+describe("the other chapters, over a new message", () => {
+  const press = (name: string) =>
+    userEvent.click(screen.getByRole("button", { name }));
+
+  it("are a step of their own in the address", async () => {
+    page.params = new URLSearchParams("new=1");
+    render(<MessagesPage />);
+    await press("other chapters");
+    expect(page.pushAddress).toHaveBeenCalledWith({ others: "all" });
+  });
+
+  it.each(["wide", "narrow"] as const)(
+    "take the new message's place in a %s window, a chapter over the list",
+    async (form) => {
+      page.form = form;
+      page.params = new URLSearchParams("new=1&others=all");
+      render(<MessagesPage />);
+      expect(middle()).toContain("others all");
+      await press("chapter");
+      expect(page.pushAddress).toHaveBeenCalledWith({ others: "delta" });
+    },
+  );
+
+  it("give back one step at a time, and the new message once someone is picked", async () => {
+    page.params = new URLSearchParams("new=1&others=delta");
+    render(<MessagesPage />);
+    expect(middle()).toContain("others delta");
+    await press("list");
+    expect(page.replaceAddress).toHaveBeenCalledWith({ others: "all" });
+    await press("back");
+    await press("pick");
+    expect(page.closeAddress.mock.calls).toEqual([[["others"]], [["others"]]]);
+  });
+
+  it("show nothing without the new message they stand over", () => {
+    page.params = new URLSearchParams("channel=dm-sam&others=all");
+    render(<MessagesPage />);
+    expect(middle()).toBe("conversation dm-sam");
+  });
+});
+
+describe("a conversation with someone at another chapter", () => {
+  const latest = (channel_id: string, created_at: string) => ({
+    channel_id,
+    message_id: `last-${channel_id}`,
+    sender_id: "kai",
+    author_name: "Kai Reyes",
+    content: "see you there",
+    kind: "text",
+    payload: null,
+    attachment_count: 0,
+    created_at,
+  });
+  const row = () => screen.getByRole("button", { name: /Kai Reyes/ });
+
+  beforeEach(() => {
+    page.channels = [DM_SAM, outsideRow("dm-kai")];
+    page.latest = [
+      latest("dm-sam", "2026-12-04T12:00:00Z"),
+      latest("dm-kai", "2026-12-05T12:00:00Z"),
+    ];
+  });
+
+  it("stands with the rest by time, its chapter said and its line without a name", () => {
+    render(<MessagesPage />);
+    const rows = screen
+      .getAllByRole("button")
+      .filter((button) => /Kai Reyes|Sam Whitlock/.test(button.textContent!));
+    expect(rows.map((button) => /Kai/.test(button.textContent!))).toEqual([
+      true,
+      false,
+    ]);
+    expect(row()).toHaveTextContent("ΔΝΡ");
+    expect(row()).toHaveTextContent("Delta Nu Rho");
+    expect(row()).toHaveTextContent("see you there");
+    expect(row()).not.toHaveTextContent("Kai Reyes: ");
+  });
+
+  it("is reported from its right click, whole", async () => {
+    render(<MessagesPage />);
+    fireEvent.contextMenu(row());
+    const report = await screen.findByRole("menuitem", {
+      name: BETWEEN_WORDS.report,
+    });
+    const rows = screen.getAllByRole("menuitem");
+    expect(rows.at(-1)).toBe(report);
+    await userEvent.click(report);
+    expect(
+      screen.getByRole("dialog", { name: BETWEEN_WORDS.reportConversation }),
+    ).toHaveTextContent(BETWEEN_WORDS.reportLine);
   });
 });
 
