@@ -16,7 +16,8 @@ import {
 } from "./chat-timeout";
 
 export type ComposerHold = {
-  kind: "timeout" | "mute";
+  /** `stop`: Frapp stopped them from writing to other chapters. */
+  kind: "timeout" | "mute" | "stop";
   /** `"Timed out"`, `"Muted in #general"`, `"Muted in all channels"`. */
   title: string;
   /** How long is left, for a timeout: `"42 minutes left"`. A mute has no end. */

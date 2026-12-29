@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import { ChapterTag } from "../chapter-tag/chapter-tag.phone";
 import { NameFlair } from "../flair/flair.phone";
 import { phoneLook } from "../look/phone";
 import { MessageMarks } from "../message-words/message-words.phone";
@@ -19,7 +20,7 @@ function Name({
   onOpen,
   onHold,
   place,
-}: Omit<SenderNameProps, "flair"> & Opens & { place?: "lead" }) {
+}: Omit<SenderNameProps, "flair" | "tag"> & Opens & { place?: "lead" }) {
   const said = ui("name", { place });
   return (
     <Text
@@ -37,6 +38,7 @@ function Name({
 /** The time and the sender's name, where they lead the words themselves. */
 export function LeadName({
   time,
+  tag,
   flair,
   ...who
 }: SenderNameProps & Opens & { time: string }) {
@@ -44,6 +46,12 @@ export function LeadName({
     <Text>
       <Text {...ui("time")}>{time} </Text>
       <Name {...who} place="lead" />
+      {tag ? (
+        <>
+          {" "}
+          <ChapterTag {...tag} inline />
+        </>
+      ) : null}
       {flair ? (
         <>
           {" "}
@@ -63,6 +71,7 @@ export const SentTime = ({ time }: { time: string }) => (
 export function Byline({
   own = false,
   time,
+  tag,
   flair,
   flag,
   hidden = false,
@@ -81,6 +90,7 @@ export function Byline({
       style={[row.style, styles.row]}
     >
       {own ? null : <Name {...who} />}
+      {tag && !own ? <ChapterTag {...tag} /> : null}
       {flair && !own ? <NameFlair {...flair} /> : null}
       <SentTime time={time} />
       {flag ? <MessageMarks marks={[flag]} under /> : null}
@@ -89,6 +99,6 @@ export function Byline({
 }
 
 const styles = StyleSheet.create({
-  // A long name and a day's time wrap the time under the name.
+  // What doesn't fit beside a long name wraps under it; the name isn't cut.
   row: { alignItems: "baseline" },
 });
