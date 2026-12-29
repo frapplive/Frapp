@@ -62,7 +62,25 @@ except (KeyError, TypeError, ValueError):
 refused() {
   local reason
   reason="$(answered error.message)"
-  echo "  Google: ${reason:-no answer}" >&2
+  echo "  Google: ${reason:-${ANSWER:-no answer}}" >&2
+  return 1
+}
+
+# Tries a call every 15 seconds for 10 minutes. A new permission can take Google
+# 7 minutes or longer to apply
+# (docs.cloud.google.com/iam/docs/access-change-propagation), and a new DNS
+# record can take as long to reach it.
+# Usage: keep_trying <function that ends in a call>
+keep_trying() {
+  local tries
+  for ((tries = 1; tries <= 40; tries++)); do
+    if "$@"; then return 0; fi
+    if ((tries == 1)); then
+      refused || echo "Google can take minutes over this. Trying every 15 seconds, for up to 10 minutes."
+    fi
+    sleep 15
+  done
+  refused || echo "Google still refuses. Run this again: it picks up where it stopped." >&2
   return 1
 }
 
@@ -70,30 +88,19 @@ refused() {
 sign_in_as_account() {
   call "$(gcloud auth print-access-token)" POST \
     "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/$SEARCH_SA:generateAccessToken" \
-    '{"scope":["https://www.googleapis.com/auth/siteverification.verify_only","https://www.googleapis.com/auth/webmasters"],"lifetime":"3600s"}' ||
-    refused || return
+    '{"scope":["https://www.googleapis.com/auth/siteverification.verify_only","https://www.googleapis.com/auth/webmasters"],"lifetime":"3600s"}' || return
   TOKEN="$(answered accessToken)"
 }
 
 # Sets RECORD: what Google wants in the DNS. It is the same on every run.
 ask_for_record() {
-  call "$TOKEN" POST "$VERIFICATION_API/token" "{\"site\":$SITE,\"verificationMethod\":\"DNS_TXT\"}" || refused || return
+  call "$TOKEN" POST "$VERIFICATION_API/token" "{\"site\":$SITE,\"verificationMethod\":\"DNS_TXT\"}" || return
   RECORD="$(answered token)"
 }
 
-# A new record can take minutes to reach Google, so this asks every 15 seconds
-# for 10 minutes.
-wait_for_record() {
-  local tries
-  for ((tries = 1; tries <= 40; tries++)); do
-    if call "$TOKEN" POST "$VERIFICATION_API/webResource?verificationMethod=DNS_TXT" "{\"site\":$SITE}"; then return 0; fi
-    if ((tries == 1)); then
-      refused || echo "Asking again every 15 seconds, for up to 10 minutes."
-    fi
-    sleep 15
-  done
-  refused || echo "If Google can't find the record, check it is saved as shown above. Then run this again: it asks for the same one." >&2
-  return 1
+# Fails until Google sees the record.
+prove_domain() {
+  call "$TOKEN" POST "$VERIFICATION_API/webResource?verificationMethod=DNS_TXT" "{\"site\":$SITE}"
 }
 
 # Google's API description spells the level SITE_OWNER, its documentation siteOwner.
@@ -101,8 +108,8 @@ is_owner() { call "$TOKEN" GET "$PROPERTY_URL" && [[ "$(answered permissionLevel
 
 # Owning the domain and having it in the account's Search Console are two things.
 add_property() {
-  call "$TOKEN" PUT "$PROPERTY_URL" || refused || return
-  is_owner || refused
+  call "$TOKEN" PUT "$PROPERTY_URL" || return
+  is_owner
 }
 
 require_project production
@@ -120,15 +127,15 @@ retry gc iam service-accounts add-iam-policy-binding "$SEARCH_SA" \
   --member="$GITHUB_POOL_PRINCIPAL" --role=roles/iam.workloadIdentityUser >/dev/null
 
 # Proving the domain has to be done as the account itself. A run that stops
-# early leaves this for the next one, because Google can take minutes to apply it.
+# early leaves this for the next one, so that one needn't wait for it again.
 step "Letting you act as the account, to make it an owner of $DOMAIN in Search Console"
 OPERATOR="user:$(gcloud config get-value account 2>/dev/null)"
 retry gc iam service-accounts add-iam-policy-binding "$SEARCH_SA" \
   --member="$OPERATOR" --role=roles/iam.serviceAccountTokenCreator >/dev/null
-retry sign_in_as_account
+keep_trying sign_in_as_account
 
 if ! is_owner; then
-  retry ask_for_record
+  keep_trying ask_for_record
   step "Add this DNS record for $DOMAIN"
   cat <<ADD
 In Squarespace: Domains > $DOMAIN > DNS > DNS Settings > Custom Records > Add record.
@@ -139,15 +146,15 @@ In Squarespace: Domains > $DOMAIN > DNS > DNS Settings > Custom Records > Add re
 
 Your own google-site-verification record is there too. Leave it as it is, and
 keep both: Google goes on checking them. If this one is there already, from an
-earlier run, go straight on.
+earlier run, check it is exactly the same and go straight on.
 
 ADD
   read -r -p "Press Enter once it is saved. " || true
   echo
   # The wait has no limit, and a sign-in lasts an hour.
-  retry sign_in_as_account
-  wait_for_record
-  retry add_property
+  keep_trying sign_in_as_account
+  keep_trying prove_domain || { echo "Check the record is saved exactly as shown above." >&2; exit 1; }
+  keep_trying add_property
 fi
 
 retry gc iam service-accounts remove-iam-policy-binding "$SEARCH_SA" \
