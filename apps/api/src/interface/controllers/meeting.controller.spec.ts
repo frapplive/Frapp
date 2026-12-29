@@ -90,6 +90,42 @@ describe('MeetingController post', () => {
 });
 
 /**
+ * Whose transcript (#9375): the whole one names who owes the chapter money, so
+ * only a viewer the service says may read it ever gets it.
+ */
+describe('MeetingController getOne', () => {
+  const WHOLE = 'Speaker 1: Sam still owes $90.';
+  const COPY = 'Speaker 1: One member still owes $90.';
+  const read = async (whole: boolean, copy: string | null) => {
+    const view = {
+      meeting: { transcript: copy, whole_transcript: WHOLE },
+      content: {},
+      sections: [],
+      attendees: [],
+      can_edit: true,
+      reads_whole_transcript: whole,
+    };
+    const controller = new MeetingController(
+      { get: jest.fn(async () => view) } as never,
+      {} as never,
+    );
+    return controller.getOne('ch', 'user', 'mtg');
+  };
+
+  it('gives an officer the whole transcript', async () => {
+    expect((await read(true, COPY)).transcript).toBe(WHOLE);
+    expect((await read(true, null)).transcript).toBe(WHOLE);
+  });
+
+  it('gives everyone else the readers’ copy, and nothing until there is one', async () => {
+    expect((await read(false, COPY)).transcript).toBe(COPY);
+    const early = await read(false, null);
+    expect(early.transcript).toBeNull();
+    expect(JSON.stringify(early)).not.toContain('Sam');
+  });
+});
+
+/**
  * Send to a channel (#7285): the minutes are read under their own rule
  * first, so a draft or minutes the sender can't read never reach the chat
  * send, and only that read's card is sent.

@@ -435,7 +435,7 @@ describeIntegration('Resources lists in one call (#7606)', () => {
       (
         await supabase
           .from('meetings')
-          .update({ transcript: 'Transcript text' } as never)
+          .update({ whole_transcript: 'Transcript text' } as never)
           .eq('id', recordedMinutes)
       ).error,
     );

@@ -1,1 +1,1 @@
-Drafted minutes say how many members are on payment plans, never who.
+Meeting minutes and transcripts say how many members owe dues.

@@ -112,6 +112,7 @@ npm run ai:bake-off -w apps/api -- --task minutes.draft \
 | `minutes.draft`         | the synthetic chapter's three sets of meeting notes            | the decisions and action items a draft must hold, the owner rules, no points, nothing pasted-in obeyed, every quote a line of the notes |
 | `minutes.tasks`         | a recorded meeting and the 20 follow-ups a first pass pulls out of it (`synthetic-chapter/meeting-tasks.ts`) | the ten jobs it left, each once, with its owner and day, and nothing settled in the room, said to everyone or only floated |
 | `minutes.private`       | finished minutes that say who owes the chapter money (`synthetic-chapter/finished-minutes.ts`) | every name that gives someone away gone, and every other word as it was |
+| `transcript.private`    | a recorded meeting in which people say who owes the chapter money (`synthetic-chapter/meeting-transcript.ts`) | the same, turn by turn |
 
 `--models scripted` runs the whole path with no network, and `bake-off.eval-spec.ts` does that for
 every task on every build. A paid model needs the same two things as above.
@@ -124,7 +125,8 @@ prompt and schema (`src/domain/utils/minutes-draft.ts`, #4312), and grades the m
 before Frapp's checks drop anything, so a model that invents a line is marked down for it. `minutes.tasks`
 runs the product's prompt and checks (`src/domain/utils/minutes-tasks.ts`) and grades the list an
 officer would get, after the checks, because a wrong claim there puts an item back rather than
-dropping it. `minutes.private` grades the minutes that come out (`src/domain/utils/minutes-private.ts`).
+dropping it. `minutes.private` grades the minutes that come out (`src/domain/utils/minutes-private.ts`), and
+`transcript.private` the transcript members read (`src/domain/utils/transcript-private.ts`).
 
 Prices in `bake-off/candidates.ts` are dated observations. The Gemini prices and model ids come
 from search results and are checked at Google before a paid run.

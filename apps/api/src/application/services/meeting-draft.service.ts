@@ -50,9 +50,10 @@ import {
   readableSources,
   rosterLines,
 } from '#domain/utils/minutes-draft';
-import type {
-  MinutesRosterMember,
-  MinutesSource,
+import {
+  minutesRoster,
+  type MinutesRosterMember,
+  type MinutesSource,
 } from '#domain/utils/minutes-sources';
 import { mergeParts, partRequests } from '#domain/utils/minutes-draft-parts';
 import { mergeFollowUps } from '#domain/utils/minutes-context';
@@ -71,7 +72,6 @@ import {
   type MinutesTasksOutput,
 } from '#domain/utils/minutes-tasks';
 import {
-  MinutesPrivateOutputSchema,
   buildMinutesPrivatePrompt,
   minutesLines,
   withoutPrivateNames,
@@ -87,6 +87,10 @@ import {
   dropProcedure,
 } from '#domain/utils/minutes-draft-review';
 import { MeetingService } from './meeting.service';
+import {
+  PRIVATE_NAMES_READ_MAX_MS,
+  readPrivateNames,
+} from './private-names-read';
 import { MeetingNotesService } from './meeting-notes.service';
 import { MeetingDraftContextService } from './meeting-draft-context.service';
 import { RbacService } from './rbac.service';
@@ -126,9 +130,6 @@ const MINUTES_PRIVATE_TASK = 'minutes.private';
  * with every item as first written, inside the try's own time.
  */
 const TASKS_STEP_TIMEOUT_MS = 5 * 60 * 1000;
-/** How often the last read may be asked for in one try, and how long each. */
-const PRIVATE_STEP_TRIES = 2;
-const PRIVATE_STEP_TIMEOUT_MS = 90 * 1000;
 /** The section the notes pass writes (`minutes-notes.ts`). */
 const NOTES_SECTION: MeetingSectionKey = 'discussion_log';
 
@@ -281,8 +282,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
    * heartbeat renews the lease (`AI_RUN_LEASE_MS`) while it runs.
    */
   readonly maxAttempts = 2;
-  readonly timeoutMs =
-    15 * 60 * 1000 + PRIVATE_STEP_TRIES * PRIVATE_STEP_TIMEOUT_MS;
+  readonly timeoutMs = 15 * 60 * 1000 + PRIVATE_NAMES_READ_MAX_MS;
 
   constructor(
     @Inject(MEETING_DRAFT_REPOSITORY)
@@ -1258,33 +1258,20 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
     signal: AbortSignal | undefined,
     context: { chapterId: string; actingUserId: string; runId: string },
   ): Promise<AiObjectResult<CountedDraft>> {
-    const prompt = buildMinutesPrivatePrompt(
-      minutesLines(draft, roster),
-      rosterLines({ roster: [...roster] }),
+    const read = await readPrivateNames(
+      this.gateway,
+      MINUTES_PRIVATE_TASK,
+      buildMinutesPrivatePrompt(
+        minutesLines(draft, roster),
+        rosterLines({ roster: [...roster] }),
+      ),
+      (answer) => withoutPrivateNames(draft, answer, roster).missed,
+      signal,
+      context,
     );
-    for (let left = PRIVATE_STEP_TRIES - 1; ; left -= 1) {
-      const limit = AbortSignal.timeout(PRIVATE_STEP_TIMEOUT_MS);
-      try {
-        const read = await this.gateway.generateObject(
-          MINUTES_PRIVATE_TASK,
-          {
-            ...prompt,
-            schema: MinutesPrivateOutputSchema,
-            signal: signal ? AbortSignal.any([signal, limit]) : limit,
-          },
-          context,
-        );
-        signal?.throwIfAborted();
-        if (read.status === 'ok') {
-          const value = withoutPrivateNames(draft, read.value, roster);
-          if (value.missed === 0 || left === 0) return { ...read, value };
-        } else if (read.status !== 'invalid_output' || left === 0) {
-          return read;
-        }
-      } catch (error) {
-        if (signal?.aborted || left === 0) throw error;
-      }
-    }
+    return read.status === 'ok'
+      ? { ...read, value: withoutPrivateNames(draft, read.value, roster) }
+      : read;
   }
 
   /** The chapter's switch and the member's answer, for this task. */
@@ -1324,21 +1311,12 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         ? this.attendanceRepo.findByEvent(meeting.event_id)
         : Promise.resolve([]),
     ]);
-    const roleNames = new Map(roles.map((role) => [role.id, role.name]));
     const checkedIn = new Set(
       attendance
         .filter((row) => row.status === 'PRESENT' || row.status === 'LATE')
         .map((row) => row.user_id),
     );
-    const roster: MinutesRosterMember[] = members
-      .filter((member) => member.display_name.trim().length > 0)
-      .map((member) => ({
-        userId: member.user_id,
-        name: member.display_name.trim(),
-        roles: member.role_ids.flatMap((id) => roleNames.get(id) ?? []),
-        checkedIn: checkedIn.has(member.user_id),
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const roster = minutesRoster(members, roles, checkedIn);
     const sources = storedSources(draft.sources);
     // The background helps; it is never worth the draft. A read that fails
     // (a database hiccup) leaves the draft to tonight's sources, as before.

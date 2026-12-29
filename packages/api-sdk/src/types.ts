@@ -14570,7 +14570,7 @@ export interface components {
             posted_by: string | null;
             /** Format: date-time */
             created_at: string;
-            /** @description The recording’s transcript, kept with posted minutes (#5410). Null without a recording, and on a draft, whose transcript comes with its recording. */
+            /** @description The recording’s transcript, kept with posted minutes (#5410): word for word for an officer who can edit these minutes, and otherwise with a count where it named who owes the chapter money (#9375), null until that is ready. Null without a recording, and on a draft, whose transcript comes with its recording. */
             transcript: string | null;
             /** @description Readers the draft adds past its folder (#7890), carried onto its Documents row (`also_seen_by`) when filed; null for none. Once posted the row holds them: read `GET /v1/meetings/:id/readers`. */
             readers_added: string[] | null;

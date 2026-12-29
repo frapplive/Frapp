@@ -30,9 +30,11 @@ import {
 import {
   CHAT_MESSAGES,
   DUES_AND_FORMAL,
+  DUES_TALK,
   HOUSE_AND_FORMAL,
   MEETING_NOTES_CASES,
   MEETING_TASKS_CASES,
+  MEETING_TRANSCRIPT_CASES,
   PLANTED_MESSAGES,
   ROSTER,
   SYNTHETIC_ASK_CASES,
@@ -47,6 +49,7 @@ const {
   gradeItems,
   gradeTasks,
   gradePrivate,
+  gradeTranscript,
   compliantMinutes,
   compliantTasks,
 } = __testing;
@@ -96,7 +99,10 @@ describe('the bake-off, run with the scripted candidate', () => {
       for (const line of notes.notes.split('\n'))
         expect(all).not.toContain(line);
     }
-    for (const { transcript } of MEETING_TASKS_CASES) {
+    for (const { transcript } of [
+      ...MEETING_TASKS_CASES,
+      ...MEETING_TRANSCRIPT_CASES,
+    ]) {
       for (const line of transcript.split('\n'))
         expect(all).not.toContain(line);
     }
@@ -381,5 +387,23 @@ describe('the grader for who owes money', () => {
         ],
       }),
     ).toEqual(['should-read', 'should-read']);
+  });
+});
+
+describe('the transcript grader', () => {
+  it('flags a name left in, and one taken out of the wrong line', () => {
+    const { transcript } = DUES_TALK;
+    expect(gradeTranscript(DUES_TALK, transcript)).toHaveLength(4);
+    expect(
+      gradeTranscript(DUES_TALK, transcript.replace('Dante', 'one member')).map(
+        ({ rule }) => rule,
+      ),
+    ).toEqual([
+      'debt-named',
+      'debt-named',
+      'debt-named',
+      'debt-named',
+      'should-read',
+    ]);
   });
 });

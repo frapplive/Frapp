@@ -16,6 +16,8 @@
  *   for the tasks step.
  * - `finished-minutes.ts`: finished minutes that say who owes the chapter
  *   money, for a draft's last read.
+ * - `meeting-transcript.ts`: a recording in which people say it, for the
+ *   transcript's own read.
  *
  * Below are the Ask cases graded on it. They use the whole corpus as
  * retrieval would hand it over with no ranking at all, which is the hard
@@ -32,6 +34,7 @@ export * from './documents';
 export * from './finished-minutes';
 export * from './meeting-notes';
 export * from './meeting-tasks';
+export * from './meeting-transcript';
 export * from './roster';
 
 /** Every source in the chapter, official first, then chat oldest first. */

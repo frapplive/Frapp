@@ -158,6 +158,30 @@ describe('countNames', () => {
     expect(count('Priya has the form.')).toBe('Priya has the form.');
   });
 
+  it.each([
+    // The word that opens a question, beside the member called that.
+    [
+      'Will is behind. Will you email him?',
+      ['Will'],
+      'One member is behind. Will you email him?',
+    ],
+    [
+      'Will Grant is on a plan. Will it end by May?',
+      ['Will Grant'],
+      'One member is on a plan. Will it end by May?',
+    ],
+    // Not a question, and the only place the name could be: still taken out.
+    [
+      'Will is behind. Will you still owe $40.',
+      ['Will'],
+      'One member is behind. That member you still owe $40.',
+    ],
+    ['Will you pay by Friday?', ['Will'], 'One member you pay by Friday?'],
+  ])('%s with %j', (line, names, counted) => {
+    const members = [...MEMBERS, { userId: 'will', name: 'Will Grant' }];
+    expect(countNames(line, names, members)).toBe(counted);
+  });
+
   it('leaves someone else who has their first name', () => {
     const also = { members: [MEMBERS[5]], others: [] };
     expect(countNames('  Owner: Mark Holloway', [], MEMBERS, also)).toBe(

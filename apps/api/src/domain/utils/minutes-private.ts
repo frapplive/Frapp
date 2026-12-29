@@ -53,22 +53,34 @@ export const MinutesPrivateOutputSchema = z.object({
 });
 export type MinutesPrivateOutput = z.infer<typeof MinutesPrivateOutputSchema>;
 
+/**
+ * What gives someone away, whatever is read for it: these lines follow "the
+ * person it names" (`transcript-private.ts` reads a recording by them too).
+ */
+export const GIVES_AWAY = [
+  '- owes the chapter money or did: is behind, has not paid, paid late or in part, cleared an old balance, or was charged a fine or a fee;',
+  '- is or was on a payment plan, was offered one, or was given more time;',
+  '- is being reminded, met with or written to about what they owe;',
+  '- lost something, or had something decided about them, over what they owe.',
+];
+/** What does not, though it names someone beside money. */
+export const NOT_GIVEN_AWAY = [
+  '- the chapter’s work: collecting dues, setting up plans, meeting with members who owe, reporting the numbers, paying the chapter’s own bills;',
+  '- asking about, proposing, moving, seconding or voting on dues, fines or plans for the chapter;',
+  '- money the chapter owes them, or having paid like everyone else.',
+];
+
 const PRIVATE_RULES = [
   `You read the finished minutes of a meeting of ${AI_A_CHAPTER} for one thing: a line that shows who owes the chapter money. Every member can read the minutes. They may say how many members owe, never who.`,
   '',
   'The minutes are given as numbered lines, in the order a reader sees them. Answer with every line that gives someone away, and the names in it that do.',
   '',
   'A line gives someone away when a reader can tell from it, alone or with the lines around it, that the person it names',
-  '- owes the chapter money or did: is behind, has not paid, paid late or in part, cleared an old balance, or was charged a fine or a fee;',
-  '- is or was on a payment plan, was offered one, or was given more time;',
-  '- is being reminded, met with or written to about what they owe;',
-  '- lost something, or had something decided about them, over what they owe.',
+  ...GIVES_AWAY,
   'How it is worded does not matter. "Square with the chapter", "everyone but Sam", "the last one left is Sam", a name in a table of balances or listed under "Payment plans", an owner whose task is their own payment, and a name a line or two away from the money all give someone away.',
   '',
   'A line does not give someone away by naming them for',
-  '- the chapter’s work: collecting dues, setting up plans, meeting with members who owe, reporting the numbers, paying the chapter’s own bills;',
-  '- asking about, proposing, moving, seconding or voting on dues, fines or plans for the chapter;',
-  '- money the chapter owes them, or having paid like everyone else.',
+  ...NOT_GIVEN_AWAY,
   'Someone who owes is still named in every line about something else. Leave those lines out.',
   '',
   'names: each name exactly as the line writes it ("Sam", "S. Rivera", "Sam R."), every one in that line that gives someone away and no other. "Alex will meet with Sam about his plan" gives away Sam, not Alex, who is handling it.',

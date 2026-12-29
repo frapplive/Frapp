@@ -3,7 +3,7 @@
 // Posting minutes keeps the recording's transcript. Two triggers on
 // `meetings` run when minutes are posted: the BEFORE trigger
 // `meetings_keep_transcript_on_post` copies a ready recording's transcript
-// onto the meeting (20261117195822_meetings_keep_transcript.sql), and the
+// onto the meeting (20261229042556_readers_transcript.sql), and the
 // AFTER trigger `meetings_drop_recording_on_post` then deletes the recording's
 // row (20261112210000_meeting_recordings.sql). The order is all that keeps the
 // transcript. CI guards it in the PGlite tier
@@ -101,11 +101,11 @@ describeIntegration('Meeting audio: posting and the sweep (#5418)', () => {
   const transcriptOf = async (meetingId: string) => {
     const { data, error } = await supabase
       .from('meetings')
-      .select('transcript')
+      .select('whole_transcript')
       .eq('id', meetingId)
       .single();
     if (error) throw error;
-    return data.transcript;
+    return data.whole_transcript;
   };
 
   const recordingOf = async (meetingId: string) => {

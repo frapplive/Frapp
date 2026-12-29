@@ -38,4 +38,5 @@ export const SCRIPTED_REPLIES: ScriptedReplies = {
   'minutes.private': scriptedMinutesPrivate,
   'minutes.tasks': scriptedMinutesTasks,
   'tasks.extension-reason': scriptedTaskExtensionReason,
+  'transcript.private': scriptedMinutesPrivate,
 };

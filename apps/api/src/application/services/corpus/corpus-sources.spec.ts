@@ -166,11 +166,20 @@ describe('MeetingMinutesCorpusSource', () => {
     ).resolves.toEqual({ status: 'skipped', reason: 'no_text' });
   });
 
-  it('indexes the transcript kept with posted minutes, so Ask can answer from what was said (#5410)', async () => {
+  it('indexes the transcript members read, never the whole one (#5410, #9375)', async () => {
+    const whole =
+      'Speaker 1: We should have one join code. Sam still owes $90.';
+    await expect(
+      setup(
+        meeting({ content: {}, transcript: null, whole_transcript: whole }),
+      ).source.read(CHAPTER, 'meeting-1'),
+    ).resolves.toEqual({ status: 'skipped', reason: 'no_text' });
     const read = await setup(
       meeting({
         content: {},
-        transcript: 'Speaker 1: We should have one join code for Discord.',
+        whole_transcript: whole,
+        transcript:
+          'Speaker 1: We should have one join code. One member still owes $90.',
       }),
     ).source.read(CHAPTER, 'meeting-1');
     expect(read).toEqual({
@@ -180,7 +189,7 @@ describe('MeetingMinutesCorpusSource', () => {
           {
             heading: 'Transcript',
             page: null,
-            text: 'Speaker 1: We should have one join code for Discord.',
+            text: 'Speaker 1: We should have one join code. One member still owes $90.',
           },
         ],
       }),

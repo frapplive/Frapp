@@ -141,6 +141,16 @@ function startsAnother(line: string, place: Place, surname = ''): boolean {
   return after !== null && plain(after).toLowerCase() !== surname;
 }
 
+/** "Will you email him?": what stands after a word that asks, not a name. */
+const ASKED =
+  /^\s+(?:you|we|i|he|she|they|it|that|this|there|(?:any|every|some)(?:one|body))\b[^.?!]*\?/iu;
+
+/** Whether the word at `place` opens a question, whoever is called Will. */
+const opensQuestion = (line: string, { start, end }: Place) =>
+  /^(?:Will|May)$/u.test(line.slice(start, end)) &&
+  /(?:^|[.?!]["'”’)]*\s+)$/u.test(line.slice(0, start)) &&
+  ASKED.test(line.slice(end));
+
 /** Where one name the line was found to hold stands in it. */
 function placesFor(
   line: string,
@@ -161,7 +171,8 @@ function placesFor(
       return all.flatMap((place) => longer(place) ?? []);
     }
     const theirs = alone.filter(
-      (place) => !oneWord || !startsAnother(line, place),
+      (place) =>
+        !oneWord || !(startsAnother(line, place) || opensQuestion(line, place)),
     );
     return theirs.length > 0 ? theirs : alone;
   }
@@ -227,7 +238,7 @@ function placesOfMembers(
       (place) =>
         !others.some((other) => covers(other, place)) &&
         (/\s/u.test(line.slice(place.start, place.end)) ||
-          !startsAnother(line, place, surname)),
+          !(startsAnother(line, place, surname) || opensQuestion(line, place))),
     );
   });
 }

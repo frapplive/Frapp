@@ -103,7 +103,10 @@ function dtoOf(view: MeetingView): MeetingDto {
     updated_by: view.meeting.updated_by,
     posted_by: view.meeting.posted_by,
     created_at: view.meeting.created_at,
-    transcript: view.meeting.transcript ?? null,
+    transcript:
+      (view.reads_whole_transcript
+        ? view.meeting.whole_transcript
+        : view.meeting.transcript) ?? null,
     readers_added: view.meeting.readers_added ?? null,
     can_edit: view.can_edit,
     can_delete: view.can_delete,

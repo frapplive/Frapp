@@ -19,13 +19,14 @@ import {
   type MeetingSummary,
   type MeetingTemplate,
   type MeetingWithoutTranscript,
+  type ReadersTranscriptDue,
 } from '#domain/entities/meeting.entity';
 import { readCoveredRows } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
-/** `meetings` without `transcript` (#5549, #5949). */
+/** `meetings` without either transcript (#5549, #5949). */
 const SUMMARY_COLUMNS =
   'id, chapter_id, event_id, event_name, event_start_time, meeting_type, other_label, status, content, created_by, updated_by, posted_by, posted_at, created_at, updated_at, readers_added';
 
@@ -93,7 +94,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
         .eq('chapter_id', chapterId)
         .eq('status', 'posted')
         .in('id', [...ids])
-        .not('transcript', 'is', null),
+        .not('whole_transcript', 'is', null),
     ]);
     if (rows.error) throw new SupabaseQueryError(rows.error);
     if (transcribed.error) throw new SupabaseQueryError(transcribed.error);
@@ -134,7 +135,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
         .from('meetings')
         .select('id')
         .eq('chapter_id', chapterId)
-        .not('transcript', 'is', null)
+        .not('whole_transcript', 'is', null)
         .order('event_start_time', { ascending: false })
         .order('created_at', { ascending: false })
         .order('id', { ascending: true })
@@ -371,6 +372,57 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
       .limit(limit);
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
+  }
+
+  async findReadersTranscriptsDue(
+    triedBefore: string,
+    limit: number,
+  ): Promise<ReadersTranscriptDue[]> {
+    const { data, error } = await this.supabase
+      .from('meetings')
+      .select('id, chapter_id, posted_at, posted_by, updated_by, created_by')
+      .eq('status', 'posted')
+      // A Standards hearing's minutes never reach AI (#5534).
+      .in('meeting_type', [...MEETING_TYPES])
+      .not('whole_transcript', 'is', null)
+      .is('transcript', null)
+      .or(`transcript_tried_at.is.null,transcript_tried_at.lt.${triedBefore}`)
+      .order('posted_at', { ascending: false })
+      .order('id', { ascending: true })
+      .limit(limit);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async markReadersTranscriptsTried(
+    ids: readonly string[],
+    at: string,
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    const { error } = await this.supabase
+      .from('meetings')
+      .update({ transcript_tried_at: at })
+      .in('id', [...ids]);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async saveReadersTranscript(
+    chapterId: string,
+    id: string,
+    postedAt: string,
+    text: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('meetings')
+      .update({ transcript: text })
+      .eq('id', id)
+      .eq('chapter_id', chapterId)
+      .eq('status', 'posted')
+      .eq('posted_at', postedAt)
+      .is('transcript', null)
+      .select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).length > 0;
   }
 
   async create(data: TablesInsert<'meetings'>): Promise<Meeting | null> {
