@@ -51,6 +51,7 @@ import type { MaskedChatMessage } from '../../../src/application/services/chat-b
 import { ChatCatchUpService } from '../../../src/application/services/chat-catch-up/chat-catch-up.service';
 import type { TermChapter } from '../synthetic-chapter/term';
 import { ScriptedLanguageModel } from '../../../src/infrastructure/ai/scripted-language-model';
+import { chatFileReads } from './chat-files';
 import { createEvalCorpus } from './eval-corpus';
 import { createEvalGateway } from './eval-gateway';
 import { scriptedLoopAgentModel } from './scripted-model';
@@ -202,6 +203,7 @@ function createCorpusWorld(
     sender_id: doc.chat!.authorMemberId,
     content: doc.body,
     created_at: doc.createdAt,
+    files: doc.chat!.files,
   }));
   const asRow = (row: (typeof messageRows)[number]): CatchUpMessageRow => ({
     id: row.id,
@@ -225,6 +227,10 @@ function createCorpusWorld(
   });
   const stretches: IChatCatchUpRepository = {
     findRushRootIds: () => Promise.resolve(new Set<string>()),
+    ...chatFileReads(
+      chapterId,
+      messageRows.map((row) => ({ ...row, ...asRow(row) })),
+    ),
     readThread: () => Promise.resolve(null),
     readChannelWindow: (input) =>
       Promise.resolve(

@@ -224,6 +224,7 @@ function Conversation() {
       loadOlder={NOTHING}
       follow={0}
       landing={state.landing}
+      keepLanding={NOTHING}
       endJump={NOTHING}
       movedIn={state.movedIn}
       typing={

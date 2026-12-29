@@ -108,6 +108,13 @@ export function useMessageJump(input: {
    * timeline scrolls to it once per `key`, and lights its row.
    */
   landing: JumpLanding | null;
+  /**
+   * The timeline is still on its way to the message, or just got there: the
+   * landing lasts its full time from here. The phone's list draws its way
+   * back to a message far up (`useJumpToMessage`), which can take as long as
+   * the row stays lit (#9330). Nothing to do for one that scrolls at once.
+   */
+  keepLanding: () => void;
 } {
   const { named, loadOlder, loadNewer, consumeNamed } = input;
   const [jump, setJump] = useState<Jump | null>(null);
@@ -198,14 +205,27 @@ export function useMessageJump(input: {
   // Reached: the timeline scrolls to the row and lights it
   // (`Timeline`'s `landing`), and after a moment the jump is over.
   const landed = kind === "scroll";
+  const lasting = useRef<{ restart: () => void } | null>(null);
   useEffect(() => {
     if (!landed || key === null) return;
-    const timer = setTimeout(
-      () => setJump((current) => (current?.key === key ? null : current)),
-      JUMP_LIT_FOR,
-    );
-    return () => clearTimeout(timer);
+    const start = () =>
+      setTimeout(
+        () => setJump((current) => (current?.key === key ? null : current)),
+        JUMP_LIT_FOR,
+      );
+    let timer = start();
+    lasting.current = {
+      restart: () => {
+        clearTimeout(timer);
+        timer = start();
+      },
+    };
+    return () => {
+      clearTimeout(timer);
+      lasting.current = null;
+    };
   }, [landed, key]);
+  const keepLanding = useCallback(() => lasting.current?.restart(), []);
 
   // The address's mark comes off once its jump has an outcome, and also
   // once the jump is no longer the address's own: another one asked for
@@ -244,5 +264,6 @@ export function useMessageJump(input: {
     active: jump !== null,
     sought: id,
     landing,
+    keepLanding,
   };
 }
