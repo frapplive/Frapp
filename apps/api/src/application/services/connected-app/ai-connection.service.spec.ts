@@ -6,12 +6,12 @@ import { AiConnectionService } from './ai-connection.service';
 const CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
 const CHATGPT = 'https://chatgpt.com/connector_platform_oauth_redirect';
 const asker = { userId: 'user-1', token: 'member-token' };
-const connection = {
+const connection: AiConnection = {
   id: 'connection-1',
   chapter_id: 'chapter-1',
   user_id: 'user-1',
   client_id: 'client-1',
-  app: 'claude' as const,
+  app: 'claude',
   created_at: '2026-12-29T00:00:00.000Z',
   last_used_at: null,
 };
