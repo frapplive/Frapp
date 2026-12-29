@@ -168,8 +168,14 @@ vi.mock("./use-channel-draft", () => ({
   }),
 }));
 
+const keepTail = vi.hoisted(() => vi.fn());
 vi.mock("./use-first-chunk-cache", () => ({
-  usePersistedChannelTail: vi.fn(),
+  usePersistedChannelTail: keepTail,
+}));
+const between = vi.hoisted(() => ({ people: null as object | null }));
+vi.mock("@repo/hooks/conversation-people", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/conversation-people")>()),
+  useConversationPeople: () => between.people,
 }));
 
 const POINTS_COMMAND: SlashCommand = {
@@ -1408,4 +1414,20 @@ it("records a message held for a connection, which starts no call", async () => 
   setRecorder(null);
   expect(fact).toHaveBeenCalledWith("message-held", {});
   expect(mocks.POST).not.toHaveBeenCalled();
+});
+
+describe("what this device keeps of a channel", () => {
+  afterEach(() => {
+    between.people = null;
+  });
+
+  it("is its newest messages, but none between chapters", () => {
+    const { rerender } = renderHook(() => useChatChannel(CHANNEL_ID), {
+      wrapper,
+    });
+    expect(keepTail.mock.lastCall?.[0]).toBe(CHANNEL_ID);
+    between.people = { people: [] };
+    rerender();
+    expect(keepTail.mock.lastCall?.[0]).toBeNull();
+  });
 });

@@ -23,7 +23,6 @@ import {
   unreadAnnouncement,
   useActiveChapterId,
   useChannelLatestMessages,
-  useChannels,
   useChannelUnreadCounts,
   useFrappClientIfAny,
   useMemberDisplayNames,
@@ -36,6 +35,7 @@ import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { useKeptView } from "@repo/hooks/kept-view";
+import { isSharedRow, useAllChannels } from "@repo/hooks/shared-conversations";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
@@ -95,7 +95,7 @@ import { withMessage, withThread } from "./side-pane";
  * conversation named here moves on to Messages, as today's does.
  */
 export function ChatPage() {
-  const { channels, query } = useChapterChannels();
+  const { channels, query } = useOpenableChannels();
   const listed = useMemo(
     () => channels.filter((channel) => !isDirectChannel(channel)),
     [channels],
@@ -127,7 +127,7 @@ export function ChatPage() {
 const NO_CATEGORIES: readonly ChapterCategoryRow[] = [];
 
 export function MessagesPage() {
-  const { channels, query } = useChapterChannels();
+  const { channels, query } = useOpenableChannels();
   const params = useSearchParams();
   // A hidden conversation opened by a link or a notification keeps its
   // usual place while it is the one open, so the list marks it, as today's
@@ -435,9 +435,9 @@ const NEW_PARAM = ONE_SHOT_ADDRESS_PARAMS.new;
 
 const LIST_CLASS = "fr:m-0 fr:flex fr:list-none fr:flex-col fr:p-0";
 
-/** The chapter's conversations, as the sidebar reads them. */
-function useChapterChannels() {
-  const query = useChannels();
+/** Every conversation the member can open, between chapters included. */
+function useOpenableChannels() {
+  const query = useAllChannels();
   const channels = useMemo(
     () => (Array.isArray(query.data) ? (query.data as ChatChannel[]) : []),
     [query.data],
@@ -466,11 +466,14 @@ export type ConversationState =
   | { kind: "move"; channelId: string; view: ChatView }
   | { kind: "open"; channel: ChatChannel };
 
-/** A conversation is named by its id, or by its name as today's links may. */
+/**
+ * A conversation is named by its id, or by its name as today's links may: a
+ * chapter's own channel, never one between chapters that is called the same.
+ */
 function channelNamed(all: readonly ChatChannel[], named: string) {
   return (
     all.find((entry) => entry.id === named) ??
-    all.find((entry) => entry.name === named)
+    all.find((entry) => entry.name === named && !isSharedRow(entry))
   );
 }
 
@@ -493,6 +496,11 @@ export function conversationState(input: {
   all: readonly ChatChannel[];
   /** The member's last conversation of this kind, `undefined` while unknown. */
   last: string | null | undefined;
+  /**
+   * The list is still being read, so a last conversation it lacks may only be
+   * late: those between chapters come after the chapter's own.
+   */
+  reading: boolean;
   /**
    * The list was read again for this name and lacks it still. A link can name
    * a conversation newer than the list held (a direct conversation someone
@@ -518,6 +526,13 @@ export function conversationState(input: {
   }
   if (!input.land) return { kind: "none" };
   if (input.last === undefined) return { kind: "waiting" };
+  if (
+    input.reading &&
+    input.last !== null &&
+    !input.all.some((channel) => channel.id === input.last)
+  ) {
+    return { kind: "waiting" };
+  }
   const landing =
     input.view === "direct"
       ? lastChannelLandingId(input.candidates, input.last)
@@ -558,7 +573,7 @@ function useNamedConversation(
   view: ChatView,
   candidates: readonly ChatChannel[],
   all: readonly ChatChannel[],
-  query: ReturnType<typeof useChannels>,
+  query: ReturnType<typeof useAllChannels>,
   land = true,
 ): ConversationState & {
   /** The conversation being waited for, when one is known (#8037). */
@@ -591,6 +606,7 @@ function useNamedConversation(
     candidates,
     all,
     last,
+    reading: query.isFetching,
     gone,
     failed: query.isError,
   });
@@ -642,7 +658,7 @@ function useNamedConversation(
 }
 
 /** The pane when the conversations didn't load, with a way to ask again. */
-function ListFailed({ query }: { query: ReturnType<typeof useChannels> }) {
+function ListFailed({ query }: { query: ReturnType<typeof useAllChannels> }) {
   return (
     <Pane>
       <PaneBody className="fr:justify-center">

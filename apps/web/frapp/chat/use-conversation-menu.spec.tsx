@@ -97,6 +97,7 @@ function open(
       canReply: true,
       canManage: true,
       isAuditLog: false,
+      between: false,
       takesAnswers: true,
       threads: true,
       chat: calls as never,

@@ -39,6 +39,8 @@ export function useConversationMenu(input: {
   canReply: boolean;
   canManage: boolean;
   isAuditLog: boolean;
+  /** People from more than one chapter are in it. */
+  between: boolean;
   /** The conversation takes answers to its cards (`channelTakesCardAnswers`). */
   takesAnswers: boolean;
   /** It offers threads (`channelAllowsThreads`). */
@@ -80,6 +82,7 @@ export function useConversationMenu(input: {
     canReply,
     canManage,
     isAuditLog,
+    between,
     takesAnswers,
     threads,
     chat,
@@ -124,6 +127,7 @@ export function useConversationMenu(input: {
     canReply,
     canManage,
     isAuditLog,
+    between,
     takesAnswers,
     list,
     extrasFor,

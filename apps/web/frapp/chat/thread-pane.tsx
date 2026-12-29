@@ -78,7 +78,7 @@ export type ThreadTools = {
   density?: RowKit["density"];
   /** Who is still in the chapter, for a menu's Report (`rosterMembership`). */
   isMember: MemberLookup;
-  /** `channels:manage`: pin and unpin the first message. */
+  /** `channels:manage`, or `can_remove` between chapters. */
   canManage: boolean;
   /** The member may reply here (`channelAllowsThreadReplies`). */
   canReply: boolean;
@@ -89,6 +89,8 @@ export type ThreadTools = {
   /** What stands in the composer's place when the member may not reply. */
   closedLine: string;
   isAuditLog: boolean;
+  /** People from more than one chapter are in it. */
+  between: boolean;
   /**
    * The channel's row writes (`useChatChannel`): `null` for the first
    * message, which is a channel message, and the thread for a reply, whose
@@ -319,6 +321,7 @@ export function ThreadPane({
     held,
     closedLine,
     isAuditLog,
+    between,
     act,
     readerIds,
     closePoll,
@@ -337,6 +340,7 @@ export function ThreadPane({
     canReply,
     canManage,
     isAuditLog,
+    between,
     takesAnswers: act !== null,
     list: null,
     extrasFor,
@@ -640,7 +644,9 @@ export function ThreadPane({
       />
       <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       {body}
-      <ScheduledLine channelId={channelId} threadRootId={rootId} />
+      {between ? null : (
+        <ScheduledLine channelId={channelId} threadRootId={rootId} />
+      )}
       {canReply ? (
         <Composer
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
@@ -690,7 +696,7 @@ export function ThreadPane({
               if (messageId === rootId && !heldRoot) refreshRoot();
             })
           }
-          sendLater={sendLater}
+          sendLater={between ? null : sendLater}
         />
       ) : held ? (
         <ComposerHeld

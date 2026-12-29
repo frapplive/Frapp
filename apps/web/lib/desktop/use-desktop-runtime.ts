@@ -14,9 +14,6 @@ import {
   unreadStylingMutedIds,
   sidebarUnreadCounts,
   useActiveChapterId,
-  useChannelNotificationPreferences,
-  useChannelUnreadCounts,
-  useChannels,
   useMarkNotificationRead,
   useMarkNotificationsRead,
   useNotifications,
@@ -25,8 +22,14 @@ import {
 } from "@repo/hooks";
 import { isChatFeedUp } from "@repo/hooks/chat-feed";
 import { unreadNonChatNotificationCount } from "@repo/hooks/notification-rows";
+import {
+  useAllChannels,
+  useAllLevels,
+  useAllUnread,
+} from "@repo/hooks/shared-conversations";
+import { invalidateSharedConversations } from "@repo/hooks/shared-conversations-cache";
 import type { NotificationRow } from "@repo/hooks/use-notification-list";
-import { isDirectChannel } from "@repo/validation";
+import { isDirectChannel, SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import { asArray } from "@/lib/as-array";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { desktopBridge } from "@/lib/desktop/bridge";
@@ -79,7 +82,11 @@ export const DESKTOP_QUIET_ROUNDS = 4;
  */
 export const DESKTOP_ASLEEP_MS = 3 * 60_000;
 
-const UNREAD_COUNTS_HASH = hashKey(CHANNEL_UNREAD_COUNTS_KEY);
+/** The counts of the chapter's channels, and of those between chapters. */
+const UNREAD_COUNTS_HASHES = [
+  CHANNEL_UNREAD_COUNTS_KEY,
+  SHARED_CONVERSATIONS_KEY,
+].map((key) => hashKey(key));
 
 /**
  * Opens what a clicked notification is about by `go`, or nothing. `was` is
@@ -107,9 +114,9 @@ export type OpenNotification = (
  */
 export function useDesktopRuntime(openRow: OpenNotification): void {
   const notifications = useNotifications();
-  const unread = useChannelUnreadCounts();
-  const channels = useChannels();
-  const notificationPrefs = useChannelNotificationPreferences();
+  const unread = useAllUnread();
+  const channels = useAllChannels();
+  const notificationPrefs = useAllLevels();
   const settings = useUserSettings();
   const { mutate: updateSettings } = useUpdateUserSettings();
   const markRead = useMarkNotificationRead();
@@ -252,7 +259,7 @@ export function useDesktopRuntime(openRow: OpenNotification): void {
         queryClient,
         (queryKey) =>
           isNotificationListKey(queryKey) ||
-          hashKey(queryKey) === UNREAD_COUNTS_HASH,
+          UNREAD_COUNTS_HASHES.includes(hashKey(queryKey)),
       );
     // Whether the last round found the feeds up, so that everything since has
     // reached this app: the round that finds them back always reads.
@@ -276,6 +283,7 @@ export function useDesktopRuntime(openRow: OpenNotification): void {
         void queryClient.invalidateQueries({
           queryKey: CHANNEL_UNREAD_COUNTS_KEY,
         });
+        void invalidateSharedConversations(queryClient);
       });
     }, DESKTOP_REFRESH_MS);
     return () => clearInterval(timer);

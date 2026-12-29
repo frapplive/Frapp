@@ -35,11 +35,17 @@ import {
   conversationTitle,
   useComposerSendLater,
   useCategories,
-  useChannelUnreadCounts,
   sidebarUnreadCounts,
   useComposerHold,
   type ChapterCategoryRow,
 } from "@repo/hooks";
+import {
+  ConversationPeopleProvider,
+  useSharedPeople,
+} from "@repo/hooks/conversation-people";
+import { onFirstTry, useFirstHold } from "@repo/hooks/first-try";
+import { isSharedRow, useAllUnread } from "@repo/hooks/shared-conversations";
+import { useIsCouncil } from "@repo/hooks/tenant-kind";
 import {
   useChannelMeeting,
   useMessageToAgenda,
@@ -174,19 +180,31 @@ import { TypingRow } from "./typing-row";
  * Web's own parts are the files beside this one: which pane is open
  * (`useConversationPanes`), the message menu (`useConversationMenu`), what
  * the composer makes (`useComposerPlus`), the header and the pane drawn.
+ *
+ * Between chapters it reads its names from the people in it, and what only a
+ * chapter's own channel has is left out: `shared` below is that row.
  */
-export function Conversation({
-  channel,
-  back,
-}: {
+export function Conversation(props: ConversationProps) {
+  return (
+    <ConversationPeopleProvider channel={props.channel}>
+      <OpenConversation {...props} />
+    </ConversationPeopleProvider>
+  );
+}
+
+type ConversationProps = {
   channel: ChatChannel;
   /**
    * Where a back arrow before the title goes, when the conversation has the
    * middle to itself (a narrow window, R15Shell).
    */
   back?: { to: string; onBack: () => void };
-}) {
+};
+
+function OpenConversation({ channel, back }: ConversationProps) {
   const channelId = channel.id;
+  const shared = isSharedRow(channel) ? channel : null;
+  const between = shared !== null;
   const viewerId = useChatViewerId();
   const names = useMemberDisplayNames();
   const { nameFor, isMember, markDeparted } = useRosterLookups();
@@ -196,8 +214,16 @@ export function Conversation({
   const title = direct
     ? conversationTitle(channel, viewerId, names.byId)
     : channel.name;
-  // A channel's header counts who reads it; a group counts its own people.
-  const members = useChannelMembers(channelId, { enabled: !direct });
+  // A channel's header counts who reads it; a group counts its own people, and
+  // a conversation between chapters says its own.
+  const members = useChannelMembers(channelId, {
+    enabled: !direct && !between,
+  });
+  // Every row there says its sender's chapter, so the first rows wait for the
+  // people: drawn without, each byline would move as they came.
+  const peopleComing = useFirstHold(
+    onFirstTry(useSharedPeople(shared?.id ?? null)),
+  );
   // Who `@` offers here and in a thread's reply (#6450 step 3d).
   const mentions = useComposerMentions(channelId);
   // Who moved in lately, as room tiles in the chapter's default channel
@@ -220,7 +246,9 @@ export function Conversation({
   const permissionsRead = useMyPermissions();
   const permissions = permissionsRead.data?.permissions as
     readonly string[] | undefined;
-  const canManage = can("channels:manage", permissions);
+  const canManage = shared
+    ? shared.can_remove
+    : can("channels:manage", permissions);
   const isAuditLog = channel.is_audit_log === true;
   const takesAnswers = channelTakesCardAnswers(channel);
   // Timed out or muted here (#8299): the composer gives way to a box that
@@ -228,10 +256,15 @@ export function Conversation({
   // refuses them. A DM is never held. A channel closed to the member anyway
   // (read-only for their role, the audit log) keeps its own line, as on the
   // phone: the box would promise a composer when the time is up.
-  const openToRole = !isAuditLog && (channel.can_post ?? !channel.is_read_only);
+  // Between chapters `can_post` is false for a stop too, so whose channel it
+  // is says whether the box or its own line stands there.
+  const isCouncil = useIsCouncil();
+  const openToRole = shared
+    ? shared.job !== null || isCouncil
+    : !isAuditLog && (channel.can_post ?? !channel.is_read_only);
   const hold = useComposerHold(channel);
   const held = openToRole ? hold : null;
-  const canPost = openToRole && !held;
+  const canPost = openToRole && !held && (shared?.can_post ?? true);
   // What stands where the composer would, here and in a thread.
   const closedLine = channelClosedLine(channel);
   const canReply = channelAllowsReplies({
@@ -239,13 +272,15 @@ export function Conversation({
     is_read_only: channel.is_read_only,
   });
   const threads = channelAllowsThreads(channel);
-  const threadRepliesOpen = channelAllowsThreadReplies({
-    can_post: channel.can_post,
-    is_read_only: channel.is_read_only,
-    is_audit_log: isAuditLog,
-  });
+  const threadRepliesOpen = shared
+    ? openToRole
+    : channelAllowsThreadReplies({
+        can_post: channel.can_post,
+        is_read_only: channel.is_read_only,
+        is_audit_log: isAuditLog,
+      });
   const threadHeld = threadRepliesOpen ? hold : null;
-  const canReplyInThread = threadRepliesOpen && !threadHeld;
+  const canReplyInThread = shared ? canPost : threadRepliesOpen && !threadHeld;
 
   const router = useRouter();
   const go = useGoToConversation();
@@ -359,7 +394,7 @@ export function Conversation({
   const channelAsk = useChannelAsk(channelId);
   const composerAsk = useMemo(
     () =>
-      channelAsk
+      channelAsk && !between
         ? {
             busy: channelAsk.busy,
             send: (question: string) =>
@@ -372,7 +407,7 @@ export function Conversation({
               }),
           }
         : null,
-    [channelAsk, direct, channel.name, newestKey],
+    [channelAsk, between, direct, channel.name, newestKey],
   );
   // Files dropped anywhere on the conversation join the message (3b).
   const pane = useRef<HTMLElement | null>(null);
@@ -398,7 +433,7 @@ export function Conversation({
   // beside the chat, and a message onto its agenda. A channel's own
   // conversation only, where Calendar is on.
   const meeting = useChannelMeeting(channelId, {
-    enabled: !direct && !isAuditLog && modules.isEnabled("events"),
+    enabled: !direct && !isAuditLog && !between && modules.isEnabled("events"),
   });
   const { add: addMessageToAgenda, addingFrom } = useMessageToAgenda({
     channelId,
@@ -444,7 +479,7 @@ export function Conversation({
   // conversation's own right click in the sidebar and on Messages
   // (`useChannelRowMenus`), less what the header shows as symbols of its
   // own (a channel's Pinned).
-  const unreadCounts = sidebarUnreadCounts(useChannelUnreadCounts());
+  const unreadCounts = sidebarUnreadCounts(useAllUnread());
   const categories = useCategories().data;
   const headerMenu = useChannelRowMenus({
     onOpen: () => undefined,
@@ -463,11 +498,16 @@ export function Conversation({
       onLeft: () => go(CONVERSATION_PATHS.direct, "replace"),
     },
     // New channel in its category belongs to the list, not one channel.
-    omit: direct ? ["new-channel"] : ["pinned-messages", "new-channel"],
+    omit: direct
+      ? ["new-channel"]
+      : ["pinned-messages", "new-channel", "people"],
   });
   // Ask first (#8548), with this channel attached. A direct conversation has
-  // none: the server reads no record for one.
-  const askAbout = useAskAboutRow("channel", direct ? null : channelId);
+  // none, nor has one between chapters: the server reads no record for one.
+  const askAbout = useAskAboutRow(
+    "channel",
+    direct || between ? null : channelId,
+  );
   const channelRows = headerMenu.entriesFor(channel);
   const headerEntries: MenuEntry[] = askAbout
     ? [askAbout, "separator", ...channelRows]
@@ -494,6 +534,7 @@ export function Conversation({
     blockState,
     permissions,
     canManage,
+    between,
     nameFor,
     onNotAMember: markDeparted,
     flag: chat.flag,
@@ -508,7 +549,7 @@ export function Conversation({
   // conversation is keyed by its channel, so this one takes it as it mounts.
   const waitToForward = useWaitingForward({
     channelId,
-    canWait: canPost,
+    canWait: canPost && !between,
     inFront: true,
     nameFor,
     setTarget: waits.replace,
@@ -551,6 +592,7 @@ export function Conversation({
     canReply,
     canManage,
     isAuditLog,
+    between,
     takesAnswers,
     threads,
     chat,
@@ -569,6 +611,7 @@ export function Conversation({
   const { create, slash, seeded } = useComposerPlus({
     channelId,
     viewerId,
+    between,
     dispatchSlash: chat.dispatchSlash,
     openForm: panes.openPane,
   });
@@ -580,7 +623,7 @@ export function Conversation({
     channelId,
     messages: chat.messages,
     viewerId,
-    enabled: !direct && !isAuditLog,
+    enabled: !direct && !isAuditLog && !between,
     canKeep: canManage,
     toast,
     // Photos' own address, which the new Photos serves (#7694).
@@ -620,10 +663,10 @@ export function Conversation({
   // What sits behind the messages, already while they load (#8028). A
   // task's pill and code paint an opaque fill over it
   // (`OnBackground` says why).
-  const background = useConversationBackground(channel);
+  const background = useConversationBackground(between ? null : channel);
   // Today's "1 important message" (#4186), over the top of the messages.
   const important = useImportantMessages(
-    channelId,
+    between ? null : channelId,
     chat.isLoading ? undefined : chat.messages,
   );
   const kit = useMemo<RowKit>(
@@ -729,6 +772,7 @@ export function Conversation({
       held: threadHeld,
       closedLine,
       isAuditLog,
+      between,
       react,
       unreact,
       edit: (id, text, root, picks, roles) =>
@@ -767,6 +811,7 @@ export function Conversation({
       threadHeld,
       closedLine,
       isAuditLog,
+      between,
       react,
       unreact,
       editRow,
@@ -882,7 +927,8 @@ export function Conversation({
                     }
                   />
                 </div>
-              ) : (chat.isLoading && chat.messages.length === 0) ||
+              ) : peopleComing ||
+                (chat.isLoading && chat.messages.length === 0) ||
                 (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
                 <ConversationSkeleton density={density} />
               ) : rows.length === 0 && thread.heldCount === 0 ? (
@@ -926,7 +972,7 @@ export function Conversation({
                   jumping={jumping.active}
                   endJump={jumping.dismiss}
                   movedIn={movedIn}
-                  askPost={channelAsk ? askPostStage : null}
+                  askPost={channelAsk && !between ? askPostStage : null}
                   onVisibleMessages={important.reportVisible}
                   dayHidden={
                     jumping.notice !== null ||
@@ -939,8 +985,8 @@ export function Conversation({
             </div>
           </OnBackground.Provider>
         </div>
-        {direct ? null : <SignedInCard />}
-        {isAuditLog ? null : <ScheduledLine channelId={channelId} />}
+        {direct || between ? null : <SignedInCard />}
+        {isAuditLog || between ? null : <ScheduledLine channelId={channelId} />}
         {canPost ? (
           <Composer
             placeholder={
@@ -1049,8 +1095,8 @@ export function Conversation({
             mentions={mentions}
             draftPicks={chat.draftPicks}
             onDraftPicksChange={chat.setDraftPicks}
-            sendLater={sendLater}
-            slash={slash}
+            sendLater={between ? null : sendLater}
+            slash={between ? null : slash}
           />
         ) : held ? (
           <ComposerHeld hold={held} />
