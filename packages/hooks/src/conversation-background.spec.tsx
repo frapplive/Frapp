@@ -4,7 +4,7 @@ import { useConversationBackground } from "./conversation-background";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 it("reads a chapter channel's background, and none between chapters", async () => {
-  const GET = vi.fn(async (_path: string) => ({
+  const GET = vi.fn<(path: string) => Promise<unknown>>(async () => ({
     data: { paint: null, photo_url: null },
     error: undefined,
     response: { ok: true, status: 200 },

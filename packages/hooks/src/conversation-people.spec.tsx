@@ -143,19 +143,28 @@ describe("people from other chapters", () => {
 });
 
 describe("the @ between chapters", () => {
-  it("offers who is there now, with their job, and no roles", async () => {
+  it("offers who is there now, with their chapter, and no roles", async () => {
+    const cal = sharedPersonFixture("cal", {
+      name: "Cal Ortiz",
+      chapter_id: "ifc",
+      council: true,
+      title: "VP Judicial",
+    });
     const { result, server } = inConversation(
       () => useComposerMentions(SHARED.id),
       SHARED,
+      [...PEOPLE, cal],
     );
     await waitFor(() =>
       expect(result.current.members.map((person) => person.user_id)).toEqual([
         ME,
         OUTSIDER,
+        "cal",
       ]),
     );
     expect(result.current.roles).toEqual([]);
-    expect(result.current.titleOf(OUTSIDER)).toBe("President");
+    expect(result.current.titleOf(OUTSIDER)).toBe("Delta");
+    expect(result.current.titleOf("cal")).toBe("VP Judicial");
     // Both answer 404 for a conversation the chapter doesn't own.
     expect(server.reads).not.toContain("/v1/channels/{id}/members");
     expect(server.reads).not.toContain("/v1/channels/mention-roles");

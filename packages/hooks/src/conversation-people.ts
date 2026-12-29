@@ -83,6 +83,7 @@ export interface ConversationPeople {
   /** Everyone who wrote here or is here; undefined until they are read. */
   people: readonly SharedPerson[] | undefined;
   personById: ReadonlyMap<string, SharedPerson>;
+  chapterById: ReadonlyMap<string, SharedChapter>;
   tagFor: (message: ChatMessage) => SenderTag | null;
   /** The first read is out, so what is drawn by it waits. */
   coming: boolean;
@@ -150,6 +151,7 @@ export function ConversationPeopleProvider({
       queryKey: sharedPeopleKey(channelId),
       people,
       personById,
+      chapterById,
       tagFor: ({ sender_id: senderId, from_chapter_id: from, _status }) => {
         if (!senderId) return null;
         // The server names the chapter when it has the message: until then it
