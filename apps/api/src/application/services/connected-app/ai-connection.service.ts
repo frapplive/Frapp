@@ -213,8 +213,8 @@ export class AiConnectionService {
    */
   async connected(chapterId: string, userId: string): Promise<ConnectedApp[]> {
     const apps = new Map<AiApp, string>();
-    const live = await this.connections.findLiveByMember(chapterId, userId);
-    for (const row of live) {
+    for (const row of await this.connections.findLive(userId)) {
+      if (row.chapter_id !== chapterId) continue;
       const since = apps.get(row.app);
       if (!since || row.created_at < since) apps.set(row.app, row.created_at);
     }
@@ -275,14 +275,16 @@ export class AiConnectionService {
    * Takes back approvals with no live connection behind them. Auth remembers an
    * approval and answers that client by itself next time, so a member who left
    * a chapter would never see the page again, and the app would get a sign-in
-   * that ends in a refusal.
+   * that ends in a refusal. One whose sign-in ended would go back to the old
+   * chapter without being asked which.
    */
   private async dropEndedApprovals(member: ConnectingMember): Promise<void> {
-    const [approved, connected] = await Promise.all([
+    const [approved, live] = await Promise.all([
       this.signIns.approvedClientIds(member.token),
-      this.connections.clientIdsOf(member.userId),
+      this.connections.findLive(member.userId),
     ]);
-    const ended = approved.filter((id) => !connected.includes(id));
+    const connected = new Set(live.map((row) => row.client_id));
+    const ended = approved.filter((id) => !connected.has(id));
     await Promise.all(ended.map((id) => this.signIns.revoke(id, member.token)));
   }
 

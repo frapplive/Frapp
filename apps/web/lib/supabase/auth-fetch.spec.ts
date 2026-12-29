@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createClient, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import {
-  createClient,
-  isAuthRetryableFetchError,
-} from "@supabase/supabase-js";
-import { AUTH_REQUEST_TIMEOUT_MS, withAuthRequestTimeout } from "./auth-fetch";
+  AUTH_REQUEST_TIMEOUT_MS,
+  SIGN_OUT_TIMEOUT_MS,
+  withAuthRequestTimeout,
+} from "./auth-fetch";
 
 const SUPABASE_URL = "https://project.supabase.co";
 
@@ -24,18 +25,20 @@ afterEach(() => {
 });
 
 describe("withAuthRequestTimeout", () => {
-  it("gives up on an Auth request that never answers", async () => {
+  it.each([
+    ["/auth/v1/token?grant_type=refresh_token", AUTH_REQUEST_TIMEOUT_MS],
+    // The browser is already signed out and waits only to leave the page.
+    ["/auth/v1/logout?scope=local", SIGN_OUT_TIMEOUT_MS],
+  ])("gives up on %s when it never answers", async (path, limit) => {
     vi.useFakeTimers();
     const base = hangingFetch();
     const bounded = withAuthRequestTimeout(base);
 
-    const attempt = bounded(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
-      method: "POST",
-    });
+    const attempt = bounded(`${SUPABASE_URL}${path}`, { method: "POST" });
     const settled = vi.fn();
     attempt.then(settled, settled);
 
-    await vi.advanceTimersByTimeAsync(AUTH_REQUEST_TIMEOUT_MS - 1);
+    await vi.advanceTimersByTimeAsync(limit - 1);
     expect(settled).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     await expect(attempt).rejects.toMatchObject({ name: "AbortError" });
@@ -48,8 +51,6 @@ describe("withAuthRequestTimeout", () => {
     "/auth/v1/otp",
     "/auth/v1/signup",
     "/auth/v1/resend",
-    // A sign-out cut off would keep the session while the page moves on.
-    "/auth/v1/logout?scope=global",
   ])("leaves %s alone", async (path) => {
     const base = vi.fn(async () => new Response(null, { status: 200 }));
     const bounded = withAuthRequestTimeout(base);
@@ -64,9 +65,12 @@ describe("withAuthRequestTimeout", () => {
     const bounded = withAuthRequestTimeout(hangingFetch());
     const caller = new AbortController();
 
-    const attempt = bounded(new URL(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`), {
-      signal: caller.signal,
-    });
+    const attempt = bounded(
+      new URL(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`),
+      {
+        signal: caller.signal,
+      },
+    );
     caller.abort();
 
     await expect(attempt).rejects.toMatchObject({ name: "AbortError" });
@@ -85,7 +89,13 @@ describe("withAuthRequestTimeout", () => {
               token_type: "bearer",
               expires_in: 3600,
               expires_at: Math.floor(Date.now() / 1000) + 3600,
-              user: { id: "u1", aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "" },
+              user: {
+                id: "u1",
+                aud: "authenticated",
+                app_metadata: {},
+                user_metadata: {},
+                created_at: "",
+              },
             }),
             { status: 200, headers: { "content-type": "application/json" } },
           ),

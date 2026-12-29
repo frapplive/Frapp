@@ -10,7 +10,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
  * Members' connected AI apps (#8039). RLS is on with no client policy, so only
  * the API reaches the table. Every query names the chapter but three:
  * `findById`, where the app's token is the boundary, and `findByClient` and
- * `clientIdsOf`, which read only one member's own rows.
+ * `findLive`, which read only one member's own rows.
  */
 @Injectable()
 export class SupabaseAiConnectionRepository implements IAiConnectionRepository {
@@ -56,25 +56,12 @@ export class SupabaseAiConnectionRepository implements IAiConnectionRepository {
     return data ?? [];
   }
 
-  async findLiveByMember(
-    chapterId: string,
-    userId: string,
-  ): Promise<AiConnection[]> {
+  async findLive(userId: string): Promise<AiConnection[]> {
     const { data, error } = await this.supabase.rpc('live_ai_connections', {
-      p_chapter_id: chapterId,
       p_user_id: userId,
     });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
-  }
-
-  async clientIdsOf(userId: string): Promise<string[]> {
-    const { data, error } = await this.supabase
-      .from('ai_connections')
-      .select('client_id')
-      .eq('user_id', userId);
-    if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).map((row) => row.client_id);
   }
 
   async connect(data: {

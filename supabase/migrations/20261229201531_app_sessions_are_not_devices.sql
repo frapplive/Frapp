@@ -8,13 +8,13 @@
 -- 1. `list_member_devices` and `sign_out_other_member_devices` skip those
 --    sessions. Otherwise both are as 20261216064227_member_devices.sql made
 --    them, grants included.
--- 2. `live_ai_connections` is the member's connections to one chapter whose
---    app still has a session, which is what Linked apps shows.
+-- 2. `live_ai_connections` is the member's connections whose app still has a
+--    session: what Linked apps shows, and what an approval is kept for.
 --
 -- spec/behavior/ai.md § Connected AI apps owns the rule.
 --
 -- Undo: put back both functions from 20261216064227_member_devices.sql and drop
--- function public.live_ai_connections(uuid, uuid).
+-- function public.live_ai_connections(uuid).
 
 -- 1. ------------------------------------------------------------------------
 
@@ -78,10 +78,7 @@ comment on function public.sign_out_other_member_devices(uuid, uuid) is
 
 -- 2. ------------------------------------------------------------------------
 
-create or replace function public.live_ai_connections(
-  p_chapter_id uuid,
-  p_user_id uuid
-)
+create or replace function public.live_ai_connections(p_user_id uuid)
 returns setof public.ai_connections
 language sql
 stable
@@ -91,29 +88,33 @@ as $$
   select c.*
   from public.ai_connections c
   join public.users u on u.id = c.user_id
-  where c.chapter_id = p_chapter_id
-    and c.user_id = p_user_id
-    and exists (
-      select 1 from auth.sessions s
-      where s.user_id = u.supabase_auth_id
-        and s.oauth_client_id = c.client_id
-        and (s.not_after is null or s.not_after > now())
+  where c.user_id = p_user_id
+    and (
+      -- Connected just now: the app has as long as Auth's code lasts, ten
+      -- minutes, to begin its session.
+      c.created_at > now() - interval '10 minutes'
+      or exists (
+        select 1 from auth.sessions s
+        where s.user_id = u.supabase_auth_id
+          and s.oauth_client_id = c.client_id
+          and (s.not_after is null or s.not_after > now())
+      )
     );
 $$;
 
-comment on function public.live_ai_connections(uuid, uuid) is
-  'The member''s ai_connections in one chapter whose app still has a live Auth session (#9419). Service role only.';
+comment on function public.live_ai_connections(uuid) is
+  'The member''s ai_connections, in every chapter, whose app still has a live Auth session or is about to begin one (#9419). Service role only.';
 
-revoke execute on function public.live_ai_connections(uuid, uuid) from public;
+revoke execute on function public.live_ai_connections(uuid) from public;
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke execute on function public.live_ai_connections(uuid, uuid) from anon;
+    revoke execute on function public.live_ai_connections(uuid) from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    revoke execute on function public.live_ai_connections(uuid, uuid) from authenticated;
+    revoke execute on function public.live_ai_connections(uuid) from authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    grant execute on function public.live_ai_connections(uuid, uuid) to service_role;
+    grant execute on function public.live_ai_connections(uuid) to service_role;
   end if;
 end $$;

@@ -413,6 +413,43 @@ describe("AuthSessionProvider — the API client's token", () => {
       [{ scope: "local" }],
     ]);
   });
+
+  it("leaves alone whoever signs in before Auth has answered", async () => {
+    mockState.initialSession = SESSION;
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    // The stored session goes at once; the request to end it hangs.
+    let answer = () => {};
+    const client = vi.mocked(getSupabaseClient)();
+    vi.mocked(client!.auth.signOut).mockImplementationOnce(async () => {
+      emitAuthChange(null);
+      await new Promise<void>((resolve) => (answer = resolve));
+      return { error: null };
+    });
+    let signedOut = Promise.resolve();
+    await act(async () => {
+      signedOut = result.current.signOut();
+    });
+    expect(result.current.status).toBe("unauthenticated");
+    expect(resetObservabilityOnLogout).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      emitAuthChange({ ...SESSION, access_token: "next-member" });
+    });
+    queryClient.setQueryData(ACCOUNT_AGNOSTIC_KEY, ["next-member-row"]);
+    await act(async () => {
+      answer();
+      await signedOut;
+    });
+
+    expect(result.current.status).toBe("authenticated");
+    expect(await readAuthToken()).toBe("next-member");
+    expect(queryClient.getQueryData(ACCOUNT_AGNOSTIC_KEY)).toEqual([
+      "next-member-row",
+    ]);
+    expect(resetObservabilityOnLogout).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("AuthSessionProvider — cold start offline (#5935)", () => {

@@ -1787,7 +1787,7 @@ export interface Database {
       };
       /** `20261229201531` (#9419); service role only. */
       live_ai_connections: {
-        Args: { p_chapter_id: string; p_user_id: string };
+        Args: { p_user_id: string };
         Returns: Database['public']['Tables']['ai_connections']['Row'][];
       };
       /**

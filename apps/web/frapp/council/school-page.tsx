@@ -128,7 +128,8 @@ function Pages({
   const pages = useMySchoolPages(userId);
   const [picked, setPicked] = useState<string | null>(null);
   const out = useSignOut(onSignedOut);
-  if (pages.isPending) {
+  // Signing out drops the read a moment before the page asks to sign in.
+  if (pages.isPending || (out.pending && !pages.data)) {
     return (
       <Frame>
         <Reading />
