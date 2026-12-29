@@ -49,8 +49,9 @@ begin
       select
         (x.f).name,
         (x.f).who_can_see as list,
-        (x.f).minutes_series_key is not null
-          and (x.f).minutes_series_key <> 'root' as is_series,
+        -- The meetings' own page, which draws all of what it holds. A
+        -- repeating meeting's folder also shows only with something in it.
+        (x.f).minutes_series_key is not null as is_minutes,
         -- The connected Drive's own folder. The page skips it, so its files
         -- are listed at the top.
         (x.f).drive_folder_id is not null
@@ -65,7 +66,7 @@ begin
     -- Otherwise a folder stands for itself.
     grouped as materialized (
       select
-        n.name, n.list, n.is_series, n.is_drive,
+        n.name, n.list, n.is_minutes, n.is_drive,
         case
           when n.second_part = '' then n.name
           -- Sync shortens a long path to "Chapter files / … / Flyers", whose
@@ -100,7 +101,7 @@ begin
           and d.also_seen_by is null
           and d.event_id is null
           and d.meeting_id is null as follows_folder,
-        g.name is null or g.is_series or g.is_drive as is_listed,
+        g.name is null or g.is_minutes or g.is_drive as is_listed,
         -- An uploader sees their file in a folder that leaves them out. A
         -- Drive copy has no uploader in that sense.
         d.uploaded_by = v_user_id

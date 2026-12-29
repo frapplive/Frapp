@@ -10,7 +10,7 @@ import { resourcesViews } from "./backwork-view";
 import { memberBirthdaysQuery } from "./calendar-birthdays";
 import { useMeetingsOn } from "./chapter-gates";
 import { councilEventsQuery } from "./use-council-events";
-import { documentFoldersQuery, documentsQuery } from "./use-documents";
+import { documentsSummaryQuery } from "./use-documents";
 import { eventTypesQuery } from "./use-event-types";
 import { eventQuery, eventsQuery } from "./use-events";
 import {
@@ -79,10 +79,7 @@ export const PLACE_READS: Readonly<
         ],
   resources: ({ client, chapterId, access }) =>
     resourcesViews(access).includes("documents")
-      ? [
-          one(documentsQuery(client, chapterId, { minutes: true })),
-          one(documentFoldersQuery(client, chapterId)),
-        ]
+      ? [one(documentsSummaryQuery(client, chapterId))]
       : [],
   directory: ({ client, chapterId, permissions, access }) => [
     one(membersQuery(client, chapterId)),

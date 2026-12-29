@@ -315,7 +315,7 @@ describe("Find's Documents group (3C4)", () => {
     const { index } = library();
     const rows = searchResources(
       index,
-      prepareResourceSearch(index),
+      prepareResourceSearch(index.documents),
       "stewardship",
     );
     const results = buildFindResults({
@@ -346,7 +346,11 @@ describe("Find's Documents group (3C4)", () => {
 
   it("lists no Documents group without files, or when it is hidden", () => {
     const { index } = library();
-    const rows = searchResources(index, prepareResourceSearch(index), "bylaws");
+    const rows = searchResources(
+      index,
+      prepareResourceSearch(index.documents),
+      "bylaws",
+    );
     const base = {
       query: "bylaws",
       filter: "All" as const,

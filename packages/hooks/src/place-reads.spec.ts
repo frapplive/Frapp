@@ -68,9 +68,11 @@ describe("PLACE_READS", () => {
   it("asks once however often a row is pointed at", async () => {
     const resources = warm("resources");
     resources.start();
-    await vi.waitFor(() => expect(resources.paths()).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(resources.paths()).toEqual(["/v1/documents/summary"]),
+    );
     resources.start();
-    expect(resources.paths()).toHaveLength(2);
+    expect(resources.paths()).toHaveLength(1);
   });
 
   it("asks for no documents where Resources is only Backwork", () => {

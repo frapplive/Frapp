@@ -19,6 +19,43 @@ import {
   type ChannelAccessOption,
 } from "./channel-access";
 
+/** What every read of a list of documents is kept under. */
+export function documentListsKey(chapterId: string | null) {
+  return ["documents", chapterId, "list"] as const;
+}
+
+/** The read useDocumentsSummary makes, for a screen that loads it ahead. */
+export function documentsSummaryQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: ["documents", chapterId, "summary"],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/documents/summary", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * What Resources opens with (#7680): every folder with how many files it
+ * holds, and only the files the first page names. A folder's own files are
+ * `useDocuments({ folder })`.
+ */
+export function useDocumentsSummary(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...documentsSummaryQuery(client, chapterId),
+    enabled: options?.enabled ?? true,
+  });
+}
+
 /** The read useDocuments makes, for a screen that loads it ahead (#7607). */
 export function documentsQuery(
   client: FrappClient,
@@ -29,7 +66,7 @@ export function documentsQuery(
   const search = options?.search;
   const minutes = options?.minutes ? "true" : undefined;
   return queryOptions({
-    queryKey: ["documents", chapterId, "list", folder, search, minutes],
+    queryKey: [...documentListsKey(chapterId), folder, search, minutes],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/documents", {
         signal,
@@ -149,6 +186,11 @@ function useInvalidateDocumentFolders() {
   return () => {
     void queryClient.invalidateQueries({
       queryKey: ["documents", chapterId],
+    });
+    // An open file's own read (`useDocument`), which names it on its page.
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "documents" && queryKey.length === 2,
     });
   };
 }
@@ -790,9 +832,15 @@ export function useSetDocumentStar() {
       );
       return { key };
     },
-    onSettled: (_data, _error, _vars, context) => {
+    onSettled: (_data, _error, { target }, context) => {
       if (!context) return;
       void queryClient.invalidateQueries({ queryKey: context.key });
+      // Which carries the starred files, wherever they are filed.
+      if (target.kind === "document") {
+        void queryClient.invalidateQueries({
+          queryKey: ["documents", context.key[1], "summary"],
+        });
+      }
     },
   });
 }

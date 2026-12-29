@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
   CONTROL_WORDS,
@@ -12,6 +13,7 @@ import { useChatOnly } from "./chapter-gates";
 import { fileMenu, type ResourceViewer } from "./resource-menu";
 import {
   buildResourceIndex,
+  byName,
   changedTime,
   documentChangedAt,
   prepareResourceSearch,
@@ -22,12 +24,17 @@ import {
   type ResourceIndex,
   type ResourcePlace,
 } from "./resources-browse";
+import type { LibraryDocument } from "./document-library";
+import { heldRow, isSettledRefusal } from "./held-row";
 import {
+  documentListsKey,
+  useDocument,
   useDocumentAccessOptions,
-  useDocumentFolders,
   useDocuments,
+  useDocumentsSummary,
   type DocumentStarIds,
 } from "./use-documents";
+import { useActiveChapterId } from "./use-frapp-client";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
 /**
@@ -37,15 +44,21 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * out here, so web's page and the phone's screen draw one thing in the same
  * words and order.
  *
- * The library is read whole (`useDocuments({ minutes: true })` and the
- * folder list) and kept as places by `buildResourceIndex`; 3C1 timed that
- * read and the rules over the real chapter's 4,172 documents in 642
- * folders (numbers on #6453). Stepping into a folder, a search and Find's
- * Documents group read the same index, so none of them asks the server
- * again.
+ * It opens on a summary (`useDocumentsSummary`, #7680): every folder with
+ * what it holds, and only the files the page names, kept as places by
+ * `buildResourceIndex`. A folder's files are read when it is opened
+ * (`usePlaceFiles`), a file that isn't among these by its own read
+ * (`useResourceFile`), and the whole library only to search it
+ * (`useResourceSearchLibrary`): a real chapter's is 4,172 files.
  */
 
-export type ResourceFolderRow = components["schemas"]["DocumentFolderDto"];
+export type ResourceFolderRow = components["schemas"]["DocumentFolderDto"] &
+  Partial<
+    Pick<
+      components["schemas"]["CountedDocumentFolderDto"],
+      "files" | "changed_at"
+    >
+  >;
 export type ResourceDocumentRow = components["schemas"]["ChapterDocumentDto"];
 
 export type ResourcesIndex = ResourceIndex<
@@ -268,7 +281,7 @@ export function resourcesTop(
   const starredFolders = new Set(stars?.folder_ids ?? []);
   const starredFiles = new Set(stars?.document_ids ?? []);
   return {
-    count: index.documents.length - (minutes?.facts.files ?? 0),
+    count: index.count - (minutes?.facts.files ?? 0),
     first: [
       // A pinned folder at the first level is the first of the folders
       // instead, with its files under it.
@@ -308,16 +321,17 @@ export function resourcesTop(
     groups: index.folders
       .filter((place) => !apart(place))
       .map((place): ResourcesGroup => {
-        const rest = filesUnder(place)
-          .filter((doc) => !doc.pinned_at)
-          .sort(newestFirst);
+        const known = filesUnder(place);
+        const rest = known.filter((doc) => !doc.pinned_at).sort(newestFirst);
+        // Every pinned file is known, whatever else isn't.
+        const unpinned = place.facts.files - (known.length - rest.length);
         return {
           place,
           pinned: !!place.folder?.pinned_at,
           files: rest
             .slice(0, GROUP_FILES_SHOWN)
             .map((doc) => ({ doc, where: whereIn(index, place, doc) })),
-          all: rest.length > GROUP_FILES_SHOWN ? place.facts.files : null,
+          all: unpinned > GROUP_FILES_SHOWN ? place.facts.files : null,
         };
       })
       .sort(
@@ -395,8 +409,8 @@ export function useResourcesData(options?: {
   enabled?: boolean;
 }): ResourcesData {
   const enabled = options?.enabled ?? true;
-  const documents = useDocuments({ minutes: true, enabled });
-  const folders = useDocumentFolders({ enabled });
+  const summary = useDocumentsSummary({ enabled });
+  const folders = summary.data?.folders;
   const permissions = useMyPermissions({ enabled }).data?.permissions as
     string[] | undefined;
   const userId = useViewerUserId();
@@ -406,18 +420,16 @@ export function useResourcesData(options?: {
   // The tiers are read only by someone the API answers: who may add a file
   // somewhere, or manages documents (`accessOptions` refuses anyone else).
   const mayReadTiers =
-    manages ||
-    uploads ||
-    (folders.data ?? []).some((folder) => folder.my_can_add);
+    manages || uploads || (folders ?? []).some((folder) => folder.my_can_add);
   const access = useDocumentAccessOptions({ enabled: enabled && mayReadTiers });
   const accessOptions = access.data?.options;
 
   const index = useMemo(
     () =>
-      documents.data && folders.data
-        ? buildResourceIndex(folders.data, documents.data)
+      summary.data
+        ? buildResourceIndex(summary.data.folders, summary.data.documents)
         : null,
-    [documents.data, folders.data],
+    [summary.data],
   );
   const viewer = useMemo<ResourceViewer>(
     () => ({ userId, manages, uploads, readOnly }),
@@ -429,29 +441,129 @@ export function useResourcesData(options?: {
     [accessOptions],
   );
 
-  const failed = !index && (documents.isError || folders.isError) && enabled;
+  const failed = !index && summary.isError && enabled;
   return {
     index,
-    folderRows: folders.data ?? null,
+    folderRows: folders ?? null,
     viewer,
     audience,
     loading: enabled && !index && !failed,
     failed,
-    error: documents.error ?? folders.error ?? undefined,
-    retrying: documents.isFetching || folders.isFetching,
+    error: summary.error ?? undefined,
+    retrying: summary.isFetching,
     retry: () => {
-      if (documents.isError) void documents.refetch();
-      if (folders.isError) void folders.refetch();
+      if (summary.isError) void summary.refetch();
     },
   };
 }
 
+/** A read that failed with nothing to show, and the way to ask again. */
+export type ResourcesFailure = Pick<
+  ResourcesData,
+  "error" | "retrying" | "retry"
+>;
+
+function failureOf(read: {
+  error: unknown;
+  isFetching: boolean;
+  refetch: () => unknown;
+}): ResourcesFailure {
+  return {
+    error: read.error,
+    retrying: read.isFetching,
+    retry: () => void read.refetch(),
+  };
+}
+
 /**
- * The library's words, normalised once per library, so a keystroke in
- * Resources' field or in Find only matches.
+ * An open folder with all of its files. `place` is the one given until they
+ * are in, so its name, its path and the folders inside it show at once;
+ * `waiting` is how many files are still to come.
  */
-export function useResourceSearchLibrary(index: ResourcesIndex | null) {
-  return useMemo(() => (index ? prepareResourceSearch(index) : null), [index]);
+export function usePlaceFiles(place: ResourcesPlace | null | undefined): {
+  place: ResourcesPlace | null | undefined;
+  waiting: number;
+  failed: ResourcesFailure | null;
+} {
+  const reads = !!place?.folder && !place.whole;
+  const read = useDocuments({
+    folder: place?.folder?.name,
+    minutes: true,
+    enabled: reads,
+  });
+  const files = reads ? read.data : undefined;
+  const filled = useMemo(
+    () =>
+      place && files ? { ...place, files: byName(files), whole: true } : place,
+    [place, files],
+  );
+  return {
+    place: filled,
+    waiting: reads && !files && !read.isError ? (place.folder?.files ?? 0) : 0,
+    failed: reads && !files && read.isError ? failureOf(read) : null,
+  };
+}
+
+/**
+ * One file by its id, wherever it is: among the ones Resources opened with,
+ * in a list that was read since, or by its own read. `opening` is for its own
+ * page, which reads it whatever a list says; anything else asks only when no
+ * list has it.
+ *
+ * A meeting's minutes are never drawn from their own read, since the way on
+ * to them needs the library. A refusal (deleted, or not theirs any more)
+ * drops the file, and any other failure keeps what there is.
+ */
+export function useResourceFile(
+  id: string,
+  index: ResourcesIndex | null,
+  { opening = false }: { opening?: boolean } = {},
+): {
+  doc: ResourceDocumentRow | null;
+  waiting: boolean;
+  failed: ResourcesFailure | null;
+} {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  const listed = index?.documents.find((row) => row.id === id) ?? null;
+  const held =
+    listed || !id
+      ? undefined
+      : queryClient
+          .getQueriesData({ queryKey: documentListsKey(chapterId) })
+          .map(([key]) => heldRow<ResourceDocumentRow>(queryClient, key, id))
+          .find(Boolean);
+  const own = useDocument(id, { enabled: !listed && (opening || !held) });
+  const refused = own.isError && isSettledRefusal(own.error);
+  const found = refused ? undefined : (own.data ?? held);
+  const doc = listed ?? (found && found.meeting_id === null ? found : null);
+  return {
+    doc,
+    waiting: !doc && own.isLoading,
+    failed: !doc && own.isError && !refused ? failureOf(own) : null,
+  };
+}
+
+/**
+ * Every file, for a search, which matches names, folders and near misses at
+ * once: read once `enabled`, its words normalised once per library, so a
+ * keystroke only matches. `documents` is the same files as they came.
+ */
+export function useResourceSearchLibrary({ enabled }: { enabled: boolean }): {
+  library: LibraryDocument<ResourceDocumentRow>[] | null;
+  documents: readonly ResourceDocumentRow[] | null;
+  failed: ResourcesFailure | null;
+} {
+  const every = useDocuments({ minutes: true, enabled });
+  const documents = enabled ? (every.data ?? null) : null;
+  return {
+    library: useMemo(
+      () => (documents ? prepareResourceSearch(documents) : null),
+      [documents],
+    ),
+    documents,
+    failed: enabled && !documents && every.isError ? failureOf(every) : null,
+  };
 }
 
 /**
@@ -515,7 +627,7 @@ export function renamedFolderName(
 /**
  * Find's Documents group (3C4, #7296), for web's search dialog and the
  * phone's bar: the files that match `query`, newest change
- * first, from the library Resources reads. Nothing is read until `enabled`
+ * first, from the whole library. Nothing is read until `enabled`
  * (Find has its three letters and the member has Resources). `loading`
  * holds while the first read is out and `failed` once it failed, so Find
  * says it is searching, or that the files didn't load, rather than calling
@@ -534,7 +646,8 @@ export function useFindDocuments(
   retry: () => void;
 } {
   const resources = useResourcesData({ enabled });
-  const library = useResourceSearchLibrary(resources.index);
+  const { library, failed: unread } = useResourceSearchLibrary({ enabled });
+  const failure = resources.failed ? resources : unread;
   const documents = useMemo(
     () =>
       enabled && resources.index && library
@@ -544,10 +657,10 @@ export function useFindDocuments(
   );
   return {
     documents,
-    loading: enabled && resources.loading,
-    failed: enabled && resources.failed,
-    error: resources.error,
-    retrying: resources.retrying,
-    retry: resources.retry,
+    loading: enabled && !documents && !failure,
+    failed: enabled && !!failure,
+    error: failure?.error,
+    retrying: failure?.retrying ?? false,
+    retry: () => failure?.retry(),
   };
 }

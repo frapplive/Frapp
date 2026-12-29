@@ -53,6 +53,13 @@ export type ResourceFolderSource = {
   who_can_see?: readonly string[] | null;
   /** Set on a folder that mirrors a Google Drive folder. */
   drive_folder_id?: string | null;
+  /**
+   * How many files are directly in it and when one last changed, where the
+   * documents given are not all of them (`GET /v1/documents/summary`). Left
+   * out, the documents given are what it holds.
+   */
+  files?: number;
+  changed_at?: string | null;
 };
 
 /** The fields of a `GET /v1/documents` row a place reads. */
@@ -91,8 +98,10 @@ export type ResourcePlace<
   parent: ResourcePlace<F, D> | null;
   /** The folders inside it, in the list's order, "…" last. */
   folders: ResourcePlace<F, D>[];
-  /** The files directly in it, by name. */
+  /** The files directly in it, by name: all of them only once it is `whole`. */
   files: D[];
+  /** `files` is every file in it, so opening it has nothing left to read. */
+  whole: boolean;
   facts: ResourceFolderFacts;
   /**
    * Where it lives, as a search result says it: its path from the top,
@@ -121,6 +130,8 @@ export type ResourceIndex<
   byFolderName: ReadonlyMap<string, ResourcePlace<F, D>>;
   /** Every document given, in the order it arrived. */
   documents: readonly D[];
+  /** How many files there are, those not given included. */
+  count: number;
 };
 
 const GAP_PREFIX =
@@ -161,6 +172,11 @@ const TITLE_ORDER = new Intl.Collator("en", {
 
 function byTitle(a: { title: string }, b: { title: string }): number {
   return TITLE_ORDER.compare(a.title || "", b.title || "");
+}
+
+/** `files` in the order a folder lists them. */
+export function byName<D extends { title: string }>(files: readonly D[]): D[] {
+  return [...files].sort(byTitle);
 }
 
 /** How much of the connected folder's name sync keeps in a shortened path. */
@@ -209,7 +225,8 @@ function underTheirDrive<F extends ResourceFolderSource>(
 
 /**
  * The library as places. `folders` is the member's folder list in the
- * order the API gives it; `documents` is every document they see.
+ * order the API gives it; `documents` is every document they see, or the
+ * ones Resources opens with beside folders that carry their counts.
  */
 export function buildResourceIndex<
   F extends ResourceFolderSource,
@@ -248,13 +265,15 @@ export function buildResourceIndex<
   ): Place => {
     // The tree may hold a copy under another name (`underTheirDrive`).
     const folder = asGiven.get(node.folder.id) ?? node.folder;
+    const inFolder = filed.get(folder.name) ?? [];
     const place: Place = {
       key: folder.id,
       folder,
       label,
       parent,
       folders: [],
-      files: (filed.get(folder.name) ?? []).sort(byTitle),
+      files: byName(inFolder),
+      whole: inFolder.length >= (folder.files ?? 0),
       facts: emptyFacts(folder.who_can_see != null),
       where: "",
     };
@@ -281,6 +300,7 @@ export function buildResourceIndex<
         parent,
         folders: [],
         files: [],
+        whole: true,
         facts: emptyFacts(false),
         where: "",
       };
@@ -305,7 +325,7 @@ export function buildResourceIndex<
         place.folders.length > 0 &&
         !place.folder.name.includes(DOCUMENT_FOLDER_PATH_SEPARATOR),
     ) ?? null;
-  const topFiles = loose;
+  let topFiles = loose;
   if (wrapperPlace) {
     top = top.flatMap((place) => {
       if (place !== wrapperPlace) return [place];
@@ -316,9 +336,8 @@ export function buildResourceIndex<
         return inside;
       });
     });
-    topFiles.push(...wrapperPlace.files);
+    topFiles = [...topFiles, ...wrapperPlace.files];
   }
-  topFiles.sort(byTitle);
 
   const settle = (place: Place): void => {
     byKey.set(place.key, place);
@@ -326,13 +345,14 @@ export function buildResourceIndex<
     place.where = place.parent
       ? place.parent.where + DOCUMENT_FOLDER_PATH_SEPARATOR + place.label
       : place.label;
-    let files = place.files.length;
+    let files = Math.max(place.files.length, place.folder?.files ?? 0);
     let changedAt: string | null = null;
     const see = (iso: string | null) => {
       if (iso === null || changedTime(iso) === null) return;
       if (changedAt === null || newestFirst(iso, changedAt) < 0)
         changedAt = iso;
     };
+    see(place.folder?.changed_at ?? null);
     for (const doc of place.files) see(documentChangedAt(doc));
     for (const inside of place.folders) {
       settle(inside);
@@ -354,11 +374,15 @@ export function buildResourceIndex<
 
   return {
     folders: top,
-    files: topFiles,
+    files: byName(topFiles),
     wrapper: wrapperPlace?.folder ?? null,
     byKey,
     byFolderName,
     documents,
+    count: top.reduce(
+      (count, place) => count + place.facts.files,
+      topFiles.length,
+    ),
   };
 }
 
@@ -511,14 +535,11 @@ export type ResourceSearchRow<D extends ResourceDocumentSource> = {
  * keystroke only matches. `uploaderName` names an uploader from the roster;
  * left out, a search doesn't match uploaders.
  */
-export function prepareResourceSearch<
-  F extends ResourceFolderSource,
-  D extends ResourceDocumentSource,
->(
-  index: ResourceIndex<F, D>,
+export function prepareResourceSearch<D extends ResourceDocumentSource>(
+  documents: readonly D[],
   uploaderName: (userId: string) => string | null = () => null,
 ): LibraryDocument<D>[] {
-  return toLibraryDocuments(index.documents, uploaderName);
+  return toLibraryDocuments(documents, uploaderName);
 }
 
 /** Every folder name inside `place`, itself included, for a scoped search. */
