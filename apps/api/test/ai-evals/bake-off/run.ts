@@ -13,7 +13,8 @@
  *   policy. A "don't know" is not a refusal; the cases grade that.
  * - **Latency**: per provider call, median and 95th percentile.
  * - **Cost**: the gateway's recorded token counts at the candidate's price on
- *   the run's date (`candidates.ts`). An estimate, not an invoice.
+ *   the run's date, cached input at its own (`candidates.ts`). An estimate,
+ *   not an invoice.
  *
  * Nothing here prints or keeps prompt or answer text: the table and the
  * failure list carry case ids, rule names and counts.
@@ -22,10 +23,11 @@ import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import { createEvalGateway } from '../harness/eval-gateway';
 import {
   candidateRegistry,
+  tokensOf,
   type CandidateRegistry,
 } from './candidate-registry';
 import {
-  costUsd,
+  billedUsd,
   findCandidate,
   priceOn,
   type BakeOffCandidate,
@@ -82,7 +84,7 @@ async function runCandidate(
   { registry, calls }: CandidateRegistry,
   date: string,
 ): Promise<CandidateResult> {
-  const { gateway, usage } = createEvalGateway(registry);
+  const { gateway } = createEvalGateway(registry);
 
   const outcomes: CaseOutcome[] = [];
   // One case at a time: the latency column is per call, and a provider's
@@ -107,14 +109,7 @@ async function runCandidate(
     0,
   );
   const latencies = calls.map((call) => call.latencyMs);
-  const inputTokens = usage.reduce(
-    (sum, record) => sum + record.inputTokens,
-    0,
-  );
-  const outputTokens = usage.reduce(
-    (sum, record) => sum + record.outputTokens,
-    0,
-  );
+  const tokens = tokensOf(calls);
 
   return {
     candidate,
@@ -128,9 +123,9 @@ async function runCandidate(
     errors: calls.filter((call) => call.outcome === 'error').length,
     latencyP50Ms: percentile(latencies, 0.5),
     latencyP95Ms: percentile(latencies, 0.95),
-    inputTokens,
-    outputTokens,
-    costUsd: costUsd(priceOn(candidate, date), { inputTokens, outputTokens }),
+    inputTokens: tokens.inputTokens,
+    outputTokens: tokens.outputTokens,
+    costUsd: billedUsd(priceOn(candidate, date), tokens),
     failures: Object.fromEntries(
       outcomes
         .filter((outcome) => outcome.violations.length > 0)

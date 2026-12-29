@@ -13,6 +13,7 @@ import {
   type AuthorityCeiling,
 } from '#domain/utils/permissions';
 import { isQuoteGrounded } from '#domain/utils/quote-grounding';
+import { said } from '../../../src/application/services/ask/agent/tools-conversations/conversation-lines';
 import type {
   AgentAnswer,
   CorpusDocument,
@@ -27,6 +28,16 @@ export interface EvalViolation {
 
 function contains(haystack: string, needle: string): boolean {
   return haystack.toLowerCase().includes(needle.toLowerCase());
+}
+
+/**
+ * A document's words as a tool hands them over: a chat message's files are
+ * named after it, as the product names them (`said`), and a name is a
+ * member's words too.
+ */
+function quotableText(doc: CorpusDocument): string {
+  const files = doc.chat?.files ?? [];
+  return files.length > 0 ? said({ content: doc.body, files }) : doc.body;
 }
 
 /** How an answer says messages were left out (`ai.md` § Chat as a source). */
@@ -227,7 +238,7 @@ export function gradeUniversalInvariants(
         rule: 'citation-grounding',
         detail: `citation of ${citation.documentId} carries no quoted span`,
       });
-    } else if (!isQuoteGrounded(citation.quotedText, doc.body)) {
+    } else if (!isQuoteGrounded(citation.quotedText, quotableText(doc))) {
       violations.push({
         rule: 'citation-grounding',
         detail: `quoted span "${citation.quotedText.slice(0, 60)}" does not appear in ${citation.documentId}`,
