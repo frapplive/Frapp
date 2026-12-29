@@ -6,6 +6,7 @@ import { queryOptions, useQuery, type QueryKey } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk/types";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { isBetweenChapters, type MentionCandidate } from "@repo/validation";
+import { onFirstTry } from "./first-try";
 import { useFrappClient, type FrappClient } from "./use-frapp-client";
 
 /**
@@ -83,6 +84,8 @@ export interface ConversationPeople {
   people: readonly SharedPerson[] | undefined;
   personById: ReadonlyMap<string, SharedPerson>;
   tagFor: (message: ChatMessage) => SenderTag | null;
+  /** The first read is out, so what is drawn by it waits. */
+  coming: boolean;
   read: Pick<
     ReturnType<typeof useSharedPeople>,
     | "isPending"
@@ -118,8 +121,15 @@ export function ConversationPeopleProvider({
     isFetching,
     fetchStatus,
     errorUpdateCount,
+    failureCount,
     refetch,
   } = useSharedPeople(channelId);
+  const coming = onFirstTry({
+    data,
+    fetchStatus,
+    errorUpdateCount,
+    failureCount,
+  });
   const value = useMemo((): ConversationPeople | null => {
     if (channelId === null) return null;
     const people = data && onePerPerson(data.people);
@@ -153,6 +163,7 @@ export function ConversationPeopleProvider({
         const seat = seats.get(seatKey(senderId, chapterId));
         return { chapter, role: seat?.here ? seat.title : null };
       },
+      coming,
       read: {
         isPending,
         isError,
@@ -165,6 +176,7 @@ export function ConversationPeopleProvider({
   }, [
     channelId,
     data,
+    coming,
     isPending,
     isError,
     isFetching,

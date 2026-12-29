@@ -19,6 +19,7 @@ import {
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useChapterScope } from "./chapter-scope";
+import { useConversationPeople } from "./conversation-people";
 import { useCurrentChapter } from "./use-chapters";
 import { useDocuments } from "./use-documents";
 import { useEvents } from "./use-events";
@@ -225,7 +226,8 @@ export function sharedRecordShown(
 /**
  * Which kinds the composer's `+` offers: each while the chapter has its
  * module on (Tasks, Events, Chapter Files). All off until the chapter is
- * read, so `+` never opens a list that then vanishes. Both apps.
+ * read, so `+` never opens a list that then vanishes, and all off between
+ * chapters, where nobody else could open the record. Both apps.
  */
 export function useRecordMentionsOn(): {
   tasks: boolean;
@@ -234,15 +236,17 @@ export function useRecordMentionsOn(): {
   any: boolean;
 } {
   const chapter = useCurrentChapter();
+  const between = useConversationPeople() !== null;
   return useMemo(() => {
     const on = (module: "tasks" | "events" | "documents") =>
+      !between &&
       chapter.data !== undefined &&
       isModuleEnabled(chapter.data?.enabled_modules, module);
     const tasks = on("tasks");
     const events = on("events");
     const documents = on("documents");
     return { tasks, events, documents, any: tasks || events || documents };
-  }, [chapter.data]);
+  }, [between, chapter.data]);
 }
 
 /** An event the `+` list offers. */

@@ -201,7 +201,16 @@ vi.mock("@repo/hooks", async () => {
   const typing = await vi.importActual<
     typeof import("@repo/hooks/use-typing-row")
   >("@repo/hooks/use-typing-row");
+  const { betweenChaptersHooks } = await import("@/test/between-chapters");
   return {
+    ...(await betweenChaptersHooks({
+      useChannels: () => ({
+        data: state.channels,
+        isError: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      }),
+    })),
     ...names,
     ...gates,
     useTypingRow: typing.useTypingRow,
@@ -244,12 +253,6 @@ vi.mock("@repo/hooks", async () => {
       provider,
     }),
     useGifFavorites: () => ({ isStarred: () => false }),
-    useChannels: () => ({
-      data: state.channels,
-      isError: false,
-      isFetching: false,
-      refetch: vi.fn(),
-    }),
     useViewerUserId: () => state.viewerId,
     FrappClientProvider,
     useRosterCatchUp: members.useRosterCatchUp,
@@ -399,6 +402,7 @@ import {
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   REACTORS_WORDS,
+  BETWEEN_WORDS,
   SIDE_PANE_WORDS,
   EMPTY_PLACES,
 } from "@repo/validation";
@@ -419,6 +423,11 @@ import { channelPath } from "@/frapp/shell/places";
 import { TopPlace } from "@repo/ui/phone/top-name";
 import { FrappUi } from "@/frapp/ui/provider";
 import { suggestRow } from "@/test/suggest-rows";
+import { peopleAround } from "@/test/between-chapters";
+import {
+  sharedConversationFixture,
+  sharedPersonFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import { drawnText, screenText } from "@/test/screen-text";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
@@ -1834,5 +1843,91 @@ describe("a thread on the phone", () => {
         ],
       }),
     );
+  });
+
+  describe("between chapters", () => {
+    const drawBetween = async (
+      channel: Parameters<typeof sharedConversationFixture>[1] = {},
+    ) => {
+      state.channels = [
+        {
+          ...sharedConversationFixture("ch1", channel),
+          council: { id: "ifc", name: "State IFC" },
+        },
+      ];
+      state.thread = {
+        ...state.thread,
+        messages: [
+          reply("kai", "Friday works", {
+            from_chapter_id: "b",
+            reactions: { "reaction:👍": ["kai"] },
+          } as Partial<ChatMessage>),
+        ],
+      };
+      const Around = await peopleAround(async () => ({
+        data: {
+          chapters: [
+            { id: "b", name: "Beta Test", mark_text: "ΒΤ", color: "#6C2D7E" },
+          ],
+          people: [
+            sharedPersonFixture("kai", { name: "Kai Brooks", chapter_id: "b" }),
+          ],
+        },
+      }));
+      await act(async () => {
+        tree = create(<Around>{screen("m1", null)}</Around>);
+      });
+      await act(() => new Promise((answered) => setTimeout(answered)));
+    };
+    const fields = () =>
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput");
+    const chip = () =>
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
+      )[0]!;
+    beforeEach(() => {
+      liveRoster.on = true;
+    });
+    afterEach(() => {
+      liveRoster.on = false;
+    });
+
+    it("names and tags who replied, and takes a reply now or not at all", async () => {
+      scheduled.line = "Roses at 5, on Friday";
+      await drawBetween();
+      expect(screenText(tree!).split("\n")).toEqual(
+        expect.arrayContaining(["Kai Brooks", "ΒΤ", "President"]),
+      );
+      expect(fields()).toHaveLength(1);
+      expect(screenText(tree!)).not.toContain("Roses at 5, on Friday");
+    });
+
+    it("lets a chapter react under what its council announced, not reply", async () => {
+      await drawBetween({
+        type: "COUNCIL_ANNOUNCEMENTS",
+        job: null,
+        can_post: false,
+      });
+      expect(fields()).toEqual([]);
+      expect(screenText(tree!)).toContain(BETWEEN_WORDS.onlyCouncil);
+      await act(async () => chip().props.onPress());
+      expect(state.writes.react).toHaveBeenCalled();
+    });
+
+    it("says why nobody can reply while Frapp has stopped them", async () => {
+      state.hold = {
+        kind: "stop",
+        title: BETWEEN_WORDS.stopped,
+        detail: "Until December 9",
+        label: `${BETWEEN_WORDS.stopped}, until December 9`,
+        endsAt: null,
+      } as typeof state.hold;
+      await drawBetween({ can_post: false });
+      expect(screenText(tree!)).toContain(BETWEEN_WORDS.stopped);
+      expect(fields()).toEqual([]);
+      expect(chip().props.onPress).toBeUndefined();
+    });
   });
 });

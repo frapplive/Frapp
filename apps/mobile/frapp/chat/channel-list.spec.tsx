@@ -50,7 +50,15 @@ import {
   UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
 } from "@repo/hooks";
-import { CHANNEL_LIST_WORDS, showAllLabel } from "@repo/validation";
+import {
+  sharedConversationFixture,
+  sharedListFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
+import {
+  BETWEEN_WORDS,
+  CHANNEL_LIST_WORDS,
+  showAllLabel,
+} from "@repo/validation";
 import {
   KeptShellContextProvider,
   keptShellFrom,
@@ -146,6 +154,79 @@ describe("the phone's channel list", () => {
       throw new Error(`No button "${label}" in ${labels().join(", ")}`);
     await act(async () => node.props.onPress());
   };
+
+  describe("the conversations between chapters", () => {
+    const shared = () =>
+      sharedListFixture([
+        sharedConversationFixture("s-presidents", { name: "presidents" }),
+        sharedConversationFixture("s-announcements", {
+          type: "COUNCIL_ANNOUNCEMENTS",
+          job: null,
+          name: "announcements",
+          officers: 34,
+        }),
+      ]);
+
+    it("stand last, under the council's name, each with who is in it", async () => {
+      chatList.shared = shared();
+      await draw();
+      const lines = screenText(tree!).split("\n");
+      expect(lines.indexOf("State IFC")).toBeGreaterThan(
+        lines.indexOf("rides"),
+      );
+      expect(lines.slice(lines.indexOf("State IFC") + 1)).toEqual([
+        "presidents",
+        "17 presidents",
+        "announcements",
+        "34 officers",
+      ]);
+      await press("presidents, 17 presidents");
+      expect(onOpen).toHaveBeenCalledWith("s-presidents");
+    });
+
+    it("stand under With the chapters in the council's own Chat", async () => {
+      chatList.shared = shared();
+      chatList.council = true;
+      await draw();
+      const lines = screenText(tree!).split("\n");
+      expect(lines).toContain(BETWEEN_WORDS.withChapters);
+      expect(lines).not.toContain("State IFC");
+    });
+
+    it("preview a new message by its sender, whom no roster here names", async () => {
+      chatList.shared = sharedListFixture([
+        sharedConversationFixture("s-presidents", {
+          name: "presidents",
+          unread: {
+            channel_id: "s-presidents",
+            unread_count: 1,
+            mention_count: 0,
+            last_read_at: null,
+            first_unread_at: "2026-12-15T17:00:00Z",
+          },
+          latest: {
+            channel_id: "s-presidents",
+            sender_id: "kai",
+            sender_name: "Kai Brooks",
+            author_name: "Kai Brooks",
+            kind: "text",
+            content: "Dates by Friday",
+          } as never,
+        }),
+      ]);
+      await draw();
+      const said = screenText(tree!);
+      expect(said).toContain("Kai: Dates by Friday");
+      expect(said).not.toContain("17 presidents");
+    });
+
+    it("are drawn though the chapter has no channel of its own to show", async () => {
+      chatList.channels = [];
+      chatList.shared = shared();
+      await draw();
+      expect(screenText(tree!)).toContain("17 presidents");
+    });
+  });
 
   it("draws a chapter on day one: two channels under one heading", async () => {
     await draw();

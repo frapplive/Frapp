@@ -15,7 +15,7 @@ import { Face } from "@repo/ui/phone/face";
 import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { ViewWord } from "@repo/ui/phone/view-word";
-import { useOpenMember } from "../directory/use-open-member";
+import { useHasPage, useOpenMember } from "../directory/use-open-member";
 import type { PersonFace } from "./row-people";
 
 /**
@@ -43,6 +43,7 @@ function ReactorsSheet({
   viewerId,
   faceOf,
   onOpen,
+  hasPage,
 }: {
   open: boolean;
   onClose: () => void;
@@ -55,6 +56,8 @@ function ReactorsSheet({
   faceOf: (userId: string) => PersonFace;
   /** Opens a person's page. */
   onOpen?: (userId: string) => void;
+  /** Whether they have one (`useHasPage`). */
+  hasPage: (userId: string) => boolean;
 }) {
   const tab = tabs.find((each) => each.key === tabKey) ?? tabs[0] ?? null;
   return (
@@ -87,6 +90,7 @@ function ReactorsSheet({
             viewerId={viewerId}
             faceOf={faceOf}
             onOpen={onOpen}
+            hasPage={hasPage}
           />
         ) : null}
       </ScrollView>
@@ -99,11 +103,13 @@ function Reactors({
   viewerId,
   faceOf,
   onOpen,
+  hasPage,
 }: {
   tab: ReactorTab;
   viewerId: string | null;
   faceOf: (userId: string) => PersonFace;
   onOpen?: (userId: string) => void;
+  hasPage: (userId: string) => boolean;
 }) {
   // All lists what each member reacted with; an emoji's own tab needn't.
   const showEmojis = tab.key === ALL_REACTORS_TAB;
@@ -127,7 +133,11 @@ function Reactors({
               }
               title={name}
               label={showEmojis ? REACTORS_WORDS.row(name, emojis) : name}
-              onOpen={onOpen ? () => onOpen(row.userId) : undefined}
+              onOpen={
+                onOpen && hasPage(row.userId)
+                  ? () => onOpen(row.userId)
+                  : undefined
+              }
               trailing={
                 showEmojis ? (
                   <Text style={styles.emojis} importantForAccessibility="no">
@@ -187,6 +197,8 @@ export function useReactorsSheet({
     [scope],
   );
   const openMember = useOpenMember(viewerId);
+  // Read here: the sheet is drawn over the app, outside the conversation.
+  const hasPage = useHasPage();
   const close = useCallback(() => setTarget(null), []);
   const selectTab = useCallback(
     (tab: string) => setTarget((prev) => (prev ? { ...prev, tab } : prev)),
@@ -218,6 +230,7 @@ export function useReactorsSheet({
       viewerId={viewerId}
       faceOf={faceOf}
       onOpen={openMember}
+      hasPage={hasPage}
     />
   );
   return { open, sheet };

@@ -15,6 +15,7 @@
 import { channelDescription } from "@repo/hooks/channel-start";
 import {
   channelTakesCardAnswers,
+  isBetweenChapters,
   isDirectChannel as isDirectChannelType,
 } from "@repo/validation";
 import { isRecord } from "@/lib/more/narrow";
@@ -244,12 +245,18 @@ export function selectPostCapability(data: unknown): ChannelPostCapability {
     };
   }
   const isAuditLog = data.is_audit_log === true;
+  // Between chapters a job's channel is only ever closed by a stop, which has
+  // its own line (`useComposerHold`): ending one must not flash another.
+  const onlyStopped =
+    typeof data.type === "string" &&
+    isBetweenChapters({ type: data.type }) &&
+    data.type !== "COUNCIL_ANNOUNCEMENTS";
   return {
     // The server refuses every member post in the audit log; never offer one,
     // even from a row whose `can_post` is missing.
     canPost: isAuditLog
       ? false
-      : typeof data.can_post === "boolean"
+      : typeof data.can_post === "boolean" && !onlyStopped
         ? data.can_post
         : true,
     isAuditLog,

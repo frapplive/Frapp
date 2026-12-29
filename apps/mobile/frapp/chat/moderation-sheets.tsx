@@ -4,6 +4,7 @@ import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
 import {
   useBlockMember,
+  useBlockSharedPerson,
   useLiftChatTimeout,
   useMemberByUserId,
   useMuteMember,
@@ -215,21 +216,27 @@ export function BlockDialog({
   target,
   onClose,
   onNotAMember,
+  sharedChannelId = null,
 }: {
   target: ModerationTarget | null;
   onClose: () => void;
+  /** The conversation between chapters they are in, which is how one is found. */
+  sharedChannelId?: string | null;
   /**
    * The API answered "not a member" (`isMemberNotFound`), the one sure sign
    * they left: the caller stops offering Block for them, as today's does.
    */
   onNotAMember?: (userId: string) => void;
 }) {
-  const block = useBlockMember();
+  const between = sharedChannelId !== null;
+  const blockMember = useBlockMember();
+  const blockShared = useBlockSharedPerson(sharedChannelId ?? "");
   const form = useBlockForm({
     target,
     onClose,
     onNotAMember,
-    block,
+    block: between ? blockShared : blockMember,
+    between,
     toasts: BLOCK_TOASTS,
   });
 

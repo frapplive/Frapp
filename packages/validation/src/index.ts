@@ -429,7 +429,6 @@ export * from "./study-hours";
 export * from "./subscription";
 // The suggestions board (#8869).
 export * from "./suggestions";
-export * from "./team-reports";
 // Tasks for everyone: one group task, a copy each (#4295 step 3).
 export * from "./task-audience";
 export * from "./task-due";
@@ -444,6 +443,7 @@ export * from "./task-nudge";
 export * from "./task-proof";
 // Who a suggested task names, guessed from its own words (Paul, 2026-11-18).
 export * from "./task-suggestion-guess";
+export * from "./team-reports";
 // Tenant kinds and URL slugs (#5918).
 export * from "./tenant-slug";
 export * from "./thumbhash";

@@ -1,16 +1,21 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import {
   channelMemberTitle,
+  ConversationPeopleProvider,
   conversationTitle,
+  isSharedRow,
+  type SharedChannel,
   useChannelMemberGroups,
+  useMemberDisplayNames,
   useViewerUserId,
   type ChannelMemberRow,
 } from "@repo/hooks";
 import { awayWordFor } from "@repo/hooks/presence-status";
+import { useSharedMemberGroups } from "@repo/hooks/shared-people-groups";
 import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
-import { useOpenMember } from "../directory/use-open-member";
+import { useHasPage, useOpenMember } from "../directory/use-open-member";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Group } from "@repo/ui/phone/group";
@@ -24,7 +29,7 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
-import { useScreenChannel } from "./screen-channel";
+import { type ScreenChannel, useScreenChannel } from "./screen-channel";
 
 /**
  * Who can read a channel, on the phone (#6979, the phone's half of web's
@@ -44,6 +49,22 @@ import { useScreenChannel } from "./screen-channel";
  */
 export function MembersScreen({ channelId }: { channelId: string }) {
   const { channel } = useScreenChannel(channelId);
+  return channel && isSharedRow(channel) ? (
+    <ConversationPeopleProvider channel={channel}>
+      <SharedMembers channel={channel} />
+    </ConversationPeopleProvider>
+  ) : (
+    <ChannelReaders channelId={channelId} channel={channel} />
+  );
+}
+
+function ChannelReaders({
+  channelId,
+  channel,
+}: {
+  channelId: string;
+  channel: ScreenChannel | null;
+}) {
   const [query, setQuery] = useState("");
   const { members, names, rows, groups, searchable } = useChannelMemberGroups(
     channelId,
@@ -52,83 +73,179 @@ export function MembersScreen({ channelId }: { channelId: string }) {
   const { avatarFor, avatarTintFor, roleColorFor, byId } = names;
   const viewerId = useViewerUserId();
   const openMember = useOpenMember(viewerId);
-
-  let body;
-  if (members.isError && !members.data) {
-    body = (
-      <ErrorCard
-        title={SIDE_PANE_WORDS.membersFailed}
-        error={members.error}
-        retrying={members.isFetching}
-        onRetry={() => void members.refetch()}
-      />
-    );
-  } else if (!members.data) {
-    body = (
-      <Skeleton label={SIDE_PANE_WORDS.membersLoading}>
-        {/* The officers, each with their title, over everyone else. */}
-        <SkeletonHeading />
-        <Group>
-          <SkeletonRow size="base" meta />
-          <SkeletonRow size="base" meta width="short" />
-          <SkeletonRow size="base" meta />
-          <SkeletonRow size="base" meta />
-        </Group>
-        <SkeletonHeading />
-        <Group>
-          <SkeletonRow size="compact" />
-          <SkeletonRow size="compact" width="short" />
-          <SkeletonRow size="compact" />
-          <SkeletonRow size="compact" width="long" />
-          <SkeletonRow size="compact" />
-          <SkeletonRow size="compact" width="short" />
-        </Group>
-      </Skeleton>
-    );
-  } else {
-    body = (
-      <>
-        {groups.length === 0 ? (
-          <EmptyLine line={SIDE_PANE_WORDS.noMemberMatch} />
-        ) : (
-          groups.map((group) => (
-            <View key={group.key}>
-              <SectionHeader title={group.label} count={group.rows.length} />
-              <Group>
-                {group.rows.map((row) => (
-                  <MemberLine
-                    key={row.userId}
-                    row={row}
-                    title={channelMemberTitle(row, group.label)}
-                    src={avatarFor(row.userId)}
-                    tint={avatarTintFor(row.userId)}
-                    paint={roleColorFor(row.userId)}
-                    onOpen={() => openMember(row.userId)}
-                  />
-                ))}
-              </Group>
-            </View>
-          ))
-        )}
-      </>
-    );
-  }
-
   return (
-    <Screen
-      bar={{
-        backTo: channel
+    <MembersFrame
+      backTo={
+        channel
           ? isDirectChannel(channel)
             ? conversationTitle(channel, viewerId, byId)
             : `# ${channel.name}`
-          : undefined,
+          : undefined
+      }
+      read={members}
+      count={rows.length}
+      search={searchable ? { value: query, onChange: setQuery } : null}
+      loading={
+        <>
+          {/* The officers, each with their title, over everyone else. */}
+          <SkeletonHeading />
+          <Group>
+            <SkeletonRow size="base" meta />
+            <SkeletonRow size="base" meta width="short" />
+            <SkeletonRow size="base" meta />
+            <SkeletonRow size="base" meta />
+          </Group>
+          <SkeletonHeading />
+          <Group>
+            <SkeletonRow size="compact" />
+            <SkeletonRow size="compact" width="short" />
+            <SkeletonRow size="compact" />
+            <SkeletonRow size="compact" width="long" />
+            <SkeletonRow size="compact" />
+            <SkeletonRow size="compact" width="short" />
+          </Group>
+        </>
+      }
+    >
+      {groups.map((group) => (
+        <View key={group.key}>
+          <SectionHeader title={group.label} count={group.rows.length} />
+          <Group>
+            {group.rows.map((row) => (
+              <MemberLine
+                key={row.userId}
+                row={row}
+                title={channelMemberTitle(row, group.label)}
+                src={avatarFor(row.userId)}
+                tint={avatarTintFor(row.userId)}
+                paint={roleColorFor(row.userId)}
+                onOpen={() => openMember(row.userId)}
+              />
+            ))}
+          </Group>
+        </View>
+      ))}
+    </MembersFrame>
+  );
+}
+
+/**
+ * Who is in a conversation between chapters: the council's officers, then the
+ * chapters' (`sharedPeopleGroups`), each with their chapter's mark on their
+ * face. Only someone from the viewer's own chapter has a page to open.
+ */
+function SharedMembers({ channel }: { channel: SharedChannel }) {
+  const [query, setQuery] = useState("");
+  const { people, count, groups, searchable } = useSharedMemberGroups(
+    channel,
+    query,
+  );
+  const { avatarTintFor } = useMemberDisplayNames();
+  const hasPage = useHasPage();
+  const openMember = useOpenMember(useViewerUserId());
+  return (
+    <MembersFrame
+      backTo={`# ${channel.name}`}
+      read={people}
+      count={count}
+      search={searchable ? { value: query, onChange: setQuery } : null}
+      loading={
+        <>
+          <SkeletonHeading />
+          <Group>
+            <SkeletonRow size="base" meta />
+            <SkeletonRow size="base" meta width="short" />
+          </Group>
+          <SkeletonHeading />
+          <Group>
+            <SkeletonRow size="base" meta />
+            <SkeletonRow size="base" meta width="short" />
+            <SkeletonRow size="base" meta />
+            <SkeletonRow size="base" meta width="long" />
+            <SkeletonRow size="base" meta />
+          </Group>
+        </>
+      }
+    >
+      {groups.map((group) => (
+        <View key={group.key}>
+          <SectionHeader title={group.label} count={group.rows.length} />
+          <Group>
+            {group.rows.map(
+              ({ user_id: id, name, avatar_url, chapter, line }) => (
+                <Row
+                  key={id}
+                  size="base"
+                  lead={
+                    <Face
+                      name={name}
+                      src={avatar_url}
+                      tint={avatarTintFor(id)}
+                      size="medium"
+                      chapter={chapter}
+                    />
+                  }
+                  title={name}
+                  meta={line ?? undefined}
+                  onOpen={hasPage(id) ? () => openMember(id) : undefined}
+                />
+              ),
+            )}
+          </Group>
+        </View>
+      ))}
+    </MembersFrame>
+  );
+}
+
+/** The screen around either list: its search, and how it loads and fails. */
+function MembersFrame({
+  backTo,
+  read,
+  count,
+  search,
+  loading,
+  children,
+}: {
+  backTo: string | undefined;
+  read: {
+    data: unknown;
+    isError: boolean;
+    isFetching: boolean;
+    error: unknown;
+    refetch: () => unknown;
+  };
+  /** How many the search looks through. */
+  count: number;
+  search: { value: string; onChange: (query: string) => void } | null;
+  loading: ReactNode;
+  /** The groups the search leaves. */
+  children: ReactNode[];
+}) {
+  let body: ReactNode = children;
+  if (read.isError && !read.data) {
+    body = (
+      <ErrorCard
+        title={SIDE_PANE_WORDS.membersFailed}
+        error={read.error}
+        retrying={read.isFetching}
+        onRetry={() => void read.refetch()}
+      />
+    );
+  } else if (!read.data) {
+    body = (
+      <Skeleton label={SIDE_PANE_WORDS.membersLoading}>{loading}</Skeleton>
+    );
+  } else if (children.length === 0) {
+    body = <EmptyLine line={SIDE_PANE_WORDS.noMemberMatch} />;
+  }
+  return (
+    <Screen
+      bar={{
+        backTo,
         search:
-          searchable && members.data
-            ? {
-                value: query,
-                onChange: setQuery,
-                placeholder: SIDE_PANE_WORDS.searchMembers(rows.length),
-              }
+          search && read.data
+            ? { ...search, placeholder: SIDE_PANE_WORDS.searchMembers(count) }
             : null,
       }}
       refreshable

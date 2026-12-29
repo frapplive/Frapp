@@ -1,5 +1,12 @@
 import { failureLine } from "@repo/hooks/error-copy";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
@@ -21,6 +28,8 @@ import {
   conversationTitle,
   useComposerHold,
   useComposerSendLater,
+  ConversationPeopleProvider,
+  useConversationPeople,
   useConversationReaders,
   useMemberDisplayNames,
   useMyPermissions,
@@ -36,6 +45,7 @@ import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   can,
+  isBetweenChapters,
   isDirectChannel,
   MESSAGE_WORDS,
   SIDE_PANE_WORDS,
@@ -142,13 +152,15 @@ export function ThreadScreen({
     );
   }
   return (
-    <Thread
-      key={rootId}
-      channel={channel}
-      rootId={rootId}
-      messageId={messageId}
-      onMessageSettled={onMessageSettled}
-    />
+    <ConversationPeopleProvider channel={channel}>
+      <Thread
+        key={rootId}
+        channel={channel}
+        rootId={rootId}
+        messageId={messageId}
+        onMessageSettled={onMessageSettled}
+      />
+    </ConversationPeopleProvider>
   );
 }
 
@@ -166,6 +178,8 @@ function Thread({
   const focused = useIsFocused();
   const channelId = channel.id;
   const viewerId = useViewerUserId();
+  const between = isBetweenChapters(channel);
+  const namesComing = useConversationPeople()?.coming === true;
   const names = useMemberDisplayNames();
   const thread = useMessageThread(channelId, rootId, viewerId);
   // The first message as the channel under this screen holds it, live
@@ -208,13 +222,23 @@ function Thread({
     clearActionError();
   }, [actionError, clearActionError]);
 
+  // As the channel: a card is answered where the conversation takes
+  // answers, and counts who can read it.
+  const capability = selectPostCapability(channel);
+  const takesAnswers = !capability.isAuditLog && capability.takesCardAnswers;
   // Timed out or muted in the channel (#8299): the box takes the composer's
   // place, and replying and reacting go with it, as in the channel. A thread
-  // closed to replies anyway keeps its own line, as on web.
+  // closed to replies anyway keeps its own line, as on web, but for a stop,
+  // which closes one between chapters to everyone.
   const hold = useComposerHold(channel);
-  const repliesOpen = channelAllowsThreadReplies(channel);
-  const held = repliesOpen ? hold : null;
+  const repliesOpen = between
+    ? capability.canPost
+    : channelAllowsThreadReplies(channel);
+  const held = repliesOpen || hold?.kind === "stop" ? hold : null;
   const canReply = repliesOpen && !held;
+  // Where the member can't reply they can't react either, but for the
+  // chapters under what their council announces.
+  const canReact = canReply || (between && !hold);
   const { isOffline } = useConnection();
 
   // No member yet (the viewer still resolving): nothing is kept.
@@ -256,10 +280,6 @@ function Thread({
   const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
   const { react, unreact, act } = writes;
   const { retry, discard } = thread;
-  // As the channel: a card is answered where the conversation takes
-  // answers, and counts who can read it.
-  const capability = selectPostCapability(channel);
-  const takesAnswers = !capability.isAuditLog && capability.takesCardAnswers;
   const readerIds = useConversationReaders(channel);
   const scheduleFindTime = useOpenFindTimeSchedule(channel, readerIds);
   const toggleReaction = useMemo(
@@ -316,7 +336,10 @@ function Thread({
   const isAuditLog = channel.is_audit_log === true;
   const channelCanPost = isAuditLog
     ? false
-    : !hold && (channel.can_post ?? !channel.is_read_only);
+    : !hold &&
+      (between
+        ? capability.canPost
+        : (channel.can_post ?? !channel.is_read_only));
   const canPostFor = useCallback(
     (message: ChatMessage) =>
       mayWriteAs(message.id, rootId, { canPost: channelCanPost, canReply }),
@@ -329,15 +352,17 @@ function Thread({
     blockState,
     canPost: canPostFor,
     canReply: false,
-    canManage: can("channels:manage", permissions),
+    canManage: between
+      ? channel.can_remove === true
+      : can("channels:manage", permissions),
     isAuditLog,
-    canReact: canReply,
+    canReact,
     bubbles: density === "bubbles",
     toggleReaction,
     setPinned: null,
     remove: writes.remove,
     markUnread: null,
-    forwardTo,
+    forwardTo: between ? null : forwardTo,
     startEdit: out > 0 ? null : startEdit,
     channel,
     permissions,
@@ -362,8 +387,7 @@ function Thread({
       ...people,
       // A reply holds no thread of its own.
       openThread: null,
-      // As web's: where the member can't reply they can't react either.
-      canReact: canReply,
+      canReact,
       blockState,
       toggleReaction,
       retry: (message: ChatMessage) =>
@@ -386,7 +410,7 @@ function Thread({
       viewerId,
       density,
       people,
-      canReply,
+      canReact,
       blockState,
       toggleReaction,
       retry,
@@ -530,7 +554,7 @@ function Thread({
         />
       </InRoom>
     );
-  } else if (!root || rootView === "held") {
+  } else if (!root || rootView === "held" || namesComing) {
     body = (
       <InRoom>
         <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
@@ -677,6 +701,39 @@ function Thread({
   const where = direct
     ? conversationTitle(channel, viewerId, names.byId)
     : channel.name;
+  const footWith = (over: ReactNode) =>
+    canReply ? (
+      <Composer
+        over={over}
+        placeholder={SIDE_PANE_WORDS.threadPlaceholder}
+        draft={draft}
+        onDraft={setDraft}
+        onSend={sendDraft}
+        canSend={!!viewerId}
+        mentions={composerMentions}
+        error={null}
+        hold={isOffline ? SIDE_PANE_WORDS.offline : null}
+        onTyping={thread.emitTyping}
+        attach={threadAttach}
+        target={editing}
+        onCancelTarget={cancelEdit}
+        onSaveEdit={saveEdit}
+        // A thread's words are its own: they never land in the
+        // channel's, and a direct conversation's are never tidied.
+        dictation={{
+          key: `${channelId}|${rootId}`,
+          tidy: !direct && !between,
+        }}
+        // A reply naming `@Frapp` has nowhere to draw the answer, so
+        // it is held with where to ask instead (#7370).
+        ask={between ? null : askHere}
+        sendLater={between ? null : sendLater}
+      />
+    ) : held ? (
+      <ComposerHeld hold={held} over={over} />
+    ) : (
+      <ComposerRefusal line={channelClosedLine(channel)} over={over} />
+    );
   return (
     <AskCardForms>
       <ConversationFrame
@@ -699,45 +756,13 @@ function Thread({
         <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
           <ConversationStage
             foot={
-              <Scheduled channelId={channelId} threadRootId={rootId}>
-                {(scheduled) =>
-                  canReply ? (
-                    <Composer
-                      over={scheduled}
-                      placeholder={SIDE_PANE_WORDS.threadPlaceholder}
-                      draft={draft}
-                      onDraft={setDraft}
-                      onSend={sendDraft}
-                      canSend={!!viewerId}
-                      mentions={composerMentions}
-                      error={null}
-                      hold={isOffline ? SIDE_PANE_WORDS.offline : null}
-                      onTyping={thread.emitTyping}
-                      attach={threadAttach}
-                      target={editing}
-                      onCancelTarget={cancelEdit}
-                      onSaveEdit={saveEdit}
-                      // A thread's words are its own: they never land in the
-                      // channel's, and a direct conversation's are never tidied.
-                      dictation={{
-                        key: `${channelId}|${rootId}`,
-                        tidy: !direct,
-                      }}
-                      // A reply naming `@Frapp` has nowhere to draw the answer, so
-                      // it is held with where to ask instead (#7370).
-                      ask={askHere}
-                      sendLater={sendLater}
-                    />
-                  ) : held ? (
-                    <ComposerHeld hold={held} over={scheduled} />
-                  ) : (
-                    <ComposerRefusal
-                      line={channelClosedLine(channel)}
-                      over={scheduled}
-                    />
-                  )
-                }
-              </Scheduled>
+              between ? (
+                footWith(null)
+              ) : (
+                <Scheduled channelId={channelId} threadRootId={rootId}>
+                  {footWith}
+                </Scheduled>
+              )
             }
           >
             {body}

@@ -38,8 +38,11 @@ import { useConversationRows } from "@repo/hooks/use-conversation-rows";
 import { useMovedIn } from "@repo/hooks/use-moved-in";
 import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
+  ConversationPeopleProvider,
   conversationTitle,
+  isSharedRow,
   useAskPostStage,
+  useConversationPeople,
   useConversationReaders,
   useConversationOpenMark,
   useConversationReadCursor,
@@ -68,9 +71,11 @@ import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts } from "@repo/hooks/tab-counts";
 import {
+  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   can,
+  isBetweenChapters,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
   SHELL_WORDS,
@@ -99,6 +104,7 @@ import {
   channelSearchPath,
   createPath,
   eventPath,
+  membersPath,
   resourceFilePath,
   taskPath,
   threadPath,
@@ -245,13 +251,12 @@ export function ChannelScreen({
     channel ? { ...channel, title: name, direct } : null,
     () => router.push(channelPinnedPath(channelId)),
   );
-  const hasMembers = channel !== null && !direct;
+  const between = channel !== null && isBetweenChapters(channel);
+  const own = channel !== null && !direct && !between;
   // Ask with this channel attached (#7997); a direct conversation has no
-  // name for the server to read, so it has none.
-  const askRow = useAskAboutRow(
-    "channel",
-    channel && !direct ? channelId : null,
-  );
+  // name for the server to read, and one between chapters isn't the
+  // chapter's to read, so they have none.
+  const askRow = useAskAboutRow("channel", own ? channelId : null);
   const more: MenuEntry[] = channel
     ? [
         {
@@ -280,10 +285,19 @@ export function ChannelScreen({
   // pick 2026-12-11: no strip of its own). A press opens the meeting.
   const modules = useChapterModules();
   const meeting = useChannelMeeting(channelId, {
-    enabled: hasMembers && modules.isEnabled("events"),
+    enabled: own && modules.isEnabled("events"),
   });
   const clock = useNowDate();
   const meetingLine = meeting ? channelMeetingTitleLine(meeting, clock) : null;
+  // Between chapters, who is in it instead.
+  const peopleLine =
+    channel && isSharedRow(channel)
+      ? BETWEEN_WORDS.headerLine(
+          channel.job,
+          channel.officers,
+          channel.council_officers,
+        )
+      : null;
   return (
     <AskCardForms>
       <ConversationFrame
@@ -302,22 +316,29 @@ export function ChannelScreen({
                     track: "Channel: its meeting",
                     onPress: () => router.push(eventPath(meeting.id)),
                   }
-                : null
+                : peopleLine
+                  ? {
+                      words: peopleLine,
+                      track: "Channel: its people",
+                      onPress: () => router.push(membersPath(channelId)),
+                    }
+                  : null
             }
           />
         }
       >
         {menu.node}
         {channel ? (
-          <Conversation
-            key={channel.id}
-            channel={channel}
-            title={name}
-            direct={direct}
-            messageId={messageId}
-            onMessageSettled={onMessageSettled}
-            resume={resume}
-          />
+          <ConversationPeopleProvider key={channel.id} channel={channel}>
+            <Conversation
+              channel={channel}
+              title={name}
+              direct={direct}
+              messageId={messageId}
+              onMessageSettled={onMessageSettled}
+              resume={resume}
+            />
+          </ConversationPeopleProvider>
         ) : (
           <ChannelMissing channels={channels} channelId={channelId} />
         )}
@@ -375,6 +396,9 @@ function Conversation({
   onMessageSettled?: () => void;
   resume: boolean;
 }) {
+  const between = isBetweenChapters(channel);
+  // Its rows wait for who wrote them, so no name or tag changes once drawn.
+  const namesComing = useConversationPeople()?.coming === true;
   const focused = useIsFocused();
   const router = useRouter();
   const chat = useChatChannel(channel.id);
@@ -464,16 +488,24 @@ function Conversation({
 
   const capability = selectPostCapability(channel);
   const takesAnswers = capability.takesCardAnswers;
-  const refusal = capability.canPost ? null : channelClosedLine(channel);
-  // Timed out or muted here (#8299): the composer gives way to a box that
-  // says so, and posting, replying and reacting go with it, as on web. A DM
-  // is never held.
+  // Timed out or muted here (#8299), or stopped by Frapp from writing between
+  // chapters: the composer gives way to a box that says so, and posting,
+  // replying and reacting go with it, as on web. A DM is never held.
   const held = useComposerHold(channel);
-  // As on web: where the member can't post they can't react either.
-  const canReact = !refusal && !held;
-  const canPost = capability.isAuditLog
-    ? false
-    : !held && (channel.can_post ?? !channel.is_read_only);
+  // A stop closes a conversation to its council too, so it speaks first.
+  const refusal =
+    capability.canPost || held?.kind === "stop"
+      ? null
+      : channelClosedLine(channel);
+  // As on web: where the member can't post they can't react either, but for
+  // the chapters under what their council announces.
+  const canReact = (between || !refusal) && !held;
+  const canPost =
+    !capability.isAuditLog &&
+    !held &&
+    (between
+      ? capability.canPost
+      : (channel.can_post ?? !channel.is_read_only));
 
   // A thread is pushed over the conversation, which stays mounted under it,
   // so coming back finds the list where it was (#6979). Web's rule for where
@@ -514,10 +546,7 @@ function Conversation({
   });
   // `@Frapp` from this channel's composer (#4713, #7370): asked, not sent,
   // and drawn here for this member alone under the message newest now.
-  const channelAsk = useChannelAsk(
-    channel.id,
-    isDirectChannel(channel) ? null : channel.name,
-  );
+  const channelAsk = useChannelAsk(channel.id, direct ? null : channel.name);
   const askSend = channelAsk.send;
   const composerAsk = useMemo(
     () => ({
@@ -565,7 +594,7 @@ function Conversation({
   const forward = useForward({
     channelId: channel.id,
     focused,
-    canWait: !refusal,
+    canWait: !refusal && !between,
     putInBox: waits.replace,
     onLanded: followSend,
   });
@@ -624,18 +653,19 @@ function Conversation({
   // The same read the header's line makes (#7689), from the cache.
   const eventsOn = useChapterModules().isEnabled("events");
   const meeting = useChannelMeeting(channel.id, {
-    enabled: !direct && !capability.isAuditLog && eventsOn,
+    enabled: !direct && !between && !capability.isAuditLog && eventsOn,
   });
   // The album offer under a burst of the member's own photos (#6462,
   // #6892): a channel's own conversation only. A thread has its own screen
-  // and never gets it; a direct conversation and the audit log ask nothing.
+  // and never gets it; a direct conversation, one between chapters and the
+  // audit log ask nothing.
   const receipt = useReceipt(channel, viewerId);
   // Shared with web's conversation (`useAlbumOffer`).
   const album = useAlbumOffer({
     channelId: channel.id,
     messages: chat.messages,
     viewerId,
-    enabled: !direct && !capability.isAuditLog,
+    enabled: !direct && !between && !capability.isAuditLog,
     canKeep: can("channels:manage", permissions),
     toast,
     openAlbum: (albumId) => router.push(albumPath(albumId)),
@@ -654,7 +684,9 @@ function Conversation({
     blockState,
     canPost,
     canReply: allowsReplies,
-    canManage: can("channels:manage", permissions),
+    canManage: between
+      ? channel.can_remove === true
+      : can("channels:manage", permissions),
     isAuditLog: capability.isAuditLog,
     canReact,
     bubbles: density === "bubbles",
@@ -663,7 +695,7 @@ function Conversation({
     remove: chat.remove,
     markUnread,
     openThread: threads ? openThread : null,
-    forwardTo: isOut ? null : forward.forwardTo,
+    forwardTo: isOut || between ? null : forward.forwardTo,
     startReply: replyStarts,
     startEdit: isOut ? null : waits.startEdit,
     channel,
@@ -788,7 +820,7 @@ function Conversation({
     focusedRef.current = focused;
   }, [focused]);
   const important = useImportantMessages(
-    chat.unavailable ? null : channel.id,
+    chat.unavailable || between ? null : channel.id,
     chat.isLoading ? undefined : chat.messages,
     {
       isOnScreen: () =>
@@ -882,7 +914,9 @@ function Conversation({
   );
 
   const body =
-    rows.length === 0 && thread.heldCount === 0 ? (
+    namesComing && !chat.loadError ? (
+      <Waiting density={density} />
+    ) : rows.length === 0 && thread.heldCount === 0 ? (
       chat.loadError ? (
         <InRoom>
           <ErrorCard
@@ -961,7 +995,7 @@ function Conversation({
       </MentionChipTargetsContext.Provider>
     );
 
-  const signedIn = direct ? null : <SignedInCard />;
+  const signedIn = direct || between ? null : <SignedInCard />;
   // The composer floats over the messages' foot (#7834): the list scrolls
   // under its glass. `over` stands over the words whether or not the member
   // can post now.
@@ -1025,11 +1059,11 @@ function Conversation({
             : waiting.hold
         }
         // Tidied only where Frapp Intelligence may read the words: never
-        // a direct conversation's (#5826).
-        dictation={{ key: channel.id, tidy: !direct }}
-        ask={composerAsk}
+        // a direct conversation's (#5826), nor one between chapters.
+        dictation={{ key: channel.id, tidy: !direct && !between }}
+        ask={between ? null : composerAsk}
         askPost={waits.askPost}
-        sendLater={sendLater}
+        sendLater={between ? null : sendLater}
       />
     );
 
@@ -1038,7 +1072,7 @@ function Conversation({
       <ConversationStage
         backdrop={<ChatBackground background={background} />}
         foot={
-          capability.isAuditLog ? (
+          capability.isAuditLog || between ? (
             footWith(signedIn)
           ) : (
             <Scheduled channelId={channel.id}>
@@ -1055,7 +1089,9 @@ function Conversation({
         }
       >
         <OnBackground.Provider value={background !== null}>
-          <ChannelAskStage stage={channelAsk.send ? askPostStage : null}>
+          <ChannelAskStage
+            stage={channelAsk.send && !between ? askPostStage : null}
+          >
             {body}
           </ChannelAskStage>
         </OnBackground.Provider>

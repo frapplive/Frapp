@@ -73,6 +73,9 @@ vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => {
 });
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  ...(await (
+    await import("@/test/between-chapters")
+  ).betweenChaptersHooks(await import("@repo/hooks/use-chat"))),
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: undefined }),
   useViewerUserId: () => "u1",

@@ -3,7 +3,7 @@ import { phoneLook } from "../look/phone";
 import { chapterTagLook } from "./chapter-tag.look";
 import { chapterTagDrawn, type ChapterTagProps } from "./chapter-tag.model";
 
-export type { ChapterTagProps };
+export { chapterTagDrawn, type ChapterTagProps };
 
 const ui = phoneLook(chapterTagLook);
 /** Room beside words in a run, which takes no padding and never breaks here. */

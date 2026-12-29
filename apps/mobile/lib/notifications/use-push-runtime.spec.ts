@@ -739,6 +739,30 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     );
   });
 
+  it("opens a conversation between chapters in the one the push was for", async () => {
+    mockState.launchResponse = tap("chap-x", {
+      screen: "chat",
+      channelId: "s-presidents",
+      between: "true",
+    });
+    const { rerender } = renderHook(() => usePushRuntime());
+    await waitFor(() =>
+      expect(mockState.selectChapter).toHaveBeenCalledWith(
+        "chap-x",
+        expect.anything(),
+      ),
+    );
+    expect(mockState.router.push).not.toHaveBeenCalled();
+    mockState.activeChapterId = "chap-x";
+    rerender();
+
+    await waitFor(() =>
+      expect(mockState.router.push).toHaveBeenCalledWith(
+        "/channel?channel=s-presidents",
+      ),
+    );
+  });
+
   it("opens the target the switch took away, though its address was in front", async () => {
     mockState.pathname = "/directory";
     mockState.launchResponse = tap("chap-x", { screen: "members" });

@@ -76,6 +76,8 @@ const state = vi.hoisted(() => ({
         handlers: { onSuccess: (result: unknown) => void },
       ) => void
     >(),
+  /** Who the API says reads it. */
+  reportTo: "officers",
   markUnread: vi.fn(),
   copied: [] as string[],
   copiedPhotos: [] as unknown[],
@@ -489,7 +491,18 @@ vi.mock("@repo/hooks", async () => {
     await vi.importActual<typeof import("@repo/validation")>(
       "@repo/validation",
     );
+  const { betweenChaptersHooks } = await import("@/test/between-chapters");
   return {
+    ...(await betweenChaptersHooks({
+      useChannels: () => ({
+        data: state.channels,
+        isError: state.channelsFailed,
+        isFetching: false,
+        fetchStatus: "idle",
+        refetch: state.refetchChannels,
+      }),
+      useChannelUnreadCounts: () => ({ data: [], isError: false }),
+    })),
     useListMoving,
     arrivalDays,
     placeMovedIn,
@@ -523,7 +536,6 @@ vi.mock("@repo/hooks", async () => {
     countsLookUnread: sidebarRules.countsLookUnread,
     sidebarUnreadCounts: sidebarRules.sidebarUnreadCounts,
     useCategories: () => ({ data: [] }),
-    useChannelUnreadCounts: () => ({ data: [], isError: false }),
     useCategoryActions: () => ({ rename: vi.fn(), remove: vi.fn() }),
     useViewerUserId: () => "u2",
     useNotificationLevel: () => ({
@@ -579,13 +591,6 @@ vi.mock("@repo/hooks", async () => {
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
     useChatOnly: () => false,
     useCurrentChapter: () => ({ data: undefined }),
-    useChannels: () => ({
-      data: state.channels,
-      isError: state.channelsFailed,
-      isFetching: false,
-      fetchStatus: "idle",
-      refetch: state.refetchChannels,
-    }),
     FrappClientProvider,
     useRosterCatchUp: members.useRosterCatchUp,
     useMemberDisplayNames: members.useMemberDisplayNames,
@@ -955,6 +960,7 @@ import {
   ALBUM_OFFER_WORDS,
   ASK_COPY as ASK_ROW_COPY,
   albumMadeLine,
+  BETWEEN_WORDS,
   CHANNEL_ALBUM_WORDS,
   channelAlbumLine,
 } from "@repo/validation";
@@ -1000,6 +1006,11 @@ import { keyboardDismissFor, Timeline } from "./timeline";
 import { bubblesOf } from "@/test/bubbles";
 import { flatStyle } from "@/test/flat-style";
 import { suggestRow } from "@/test/suggest-rows";
+import { peopleAround } from "@/test/between-chapters";
+import {
+  sharedConversationFixture,
+  sharedPersonFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
   __blur: () => void;
@@ -3238,7 +3249,10 @@ describe("a channel on the phone", () => {
     it("sends a report with its reason, then says so", async () => {
       state.report.mockImplementation(
         (_input: unknown, handlers: { onSuccess: (r: unknown) => void }) =>
-          handlers.onSuccess({ alreadyReported: false }),
+          handlers.onSuccess({
+            alreadyReported: false,
+            report: { to: state.reportTo },
+          }),
       );
       await draw();
       await holdOn("Who's driving Friday?");
@@ -5877,6 +5891,232 @@ describe("a channel on the phone", () => {
     } finally {
       platform.OS = "ios";
     }
+  });
+
+  // People from several chapters are in it (`between-chapters.md`): nothing
+  // that belongs to one chapter is offered, and nobody is on a roster.
+  describe("a conversation between chapters", () => {
+    const people = {
+      chapters: [
+        { id: "a", name: "Alpha Test", mark_text: "ΑΤ", color: "#1F4E79" },
+        { id: "b", name: "Beta Test", mark_text: "ΒΤ", color: "#6C2D7E" },
+      ],
+      people: [
+        sharedPersonFixture("u2", { name: "Sam Rivera", chapter_id: "a" }),
+        sharedPersonFixture("kai", { name: "Kai Brooks", chapter_id: "b" }),
+      ],
+    };
+    const drawBetween = async (
+      channel: Parameters<typeof sharedConversationFixture>[1] = {},
+      get = async (): Promise<{ data?: unknown; error?: unknown }> => ({
+        data: people,
+      }),
+    ) => {
+      state.channels = [
+        {
+          ...sharedConversationFixture("ch1", {
+            name: "presidents",
+            ...channel,
+          }),
+          council: { id: "ifc", name: "State IFC" },
+        },
+      ];
+      const Around = await peopleAround(get);
+      await act(async () => {
+        tree = create(
+          <Around>
+            <FrappUi>
+              <ChannelScreen channelId="ch1" />
+            </FrappUi>
+          </Around>,
+        );
+      });
+      await act(() => new Promise((answered) => setTimeout(answered)));
+    };
+    const rowOf = (words: string) =>
+      pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(words),
+      )!;
+    const menu = () =>
+      pressables()
+        .filter((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
+    const fields = () =>
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput");
+    const chip = () =>
+      pressables().find(
+        (node) =>
+          node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
+      )!;
+    const dates = () =>
+      message("kai", "Dates by Friday", "2026-12-04T18:07:00Z", {
+        from_chapter_id: "b",
+        reactions: { "reaction:👍": ["kai"] },
+      } as Partial<ChatMessage>);
+
+    beforeEach(() => {
+      liveRoster.on = true;
+      state.chat = { ...state.chat, messages: [dates()] };
+    });
+    afterEach(() => {
+      liveRoster.on = false;
+      askAccess.current = "no";
+    });
+
+    it("says who is in it under its name, which opens them", async () => {
+      await drawBetween();
+      const line = "17 presidents, 2 council officers";
+      expect(screenText(tree!).split("\n")).toContain(line);
+      await press(line);
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        membersPath("ch1"),
+      );
+    });
+
+    it("names someone from another chapter, with their chapter and job, and opens nothing", async () => {
+      await drawBetween();
+      const lines = screenText(tree!).split("\n");
+      expect(lines).toEqual(
+        expect.arrayContaining(["Kai Brooks", "ΒΤ", "President"]),
+      );
+      const name = tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          node.props.children === "Kai Brooks",
+      );
+      expect(name.props.onPress).toBeUndefined();
+    });
+
+    it("lists who reacted, and opens nobody from another chapter", async () => {
+      await drawBetween();
+      await act(async () => chip().props.onLongPress());
+      expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
+      const row = tree!.root.findByProps({ testID: "reactor-row-kai" });
+      expect(drawnText(row)).toContain("Kai Brooks");
+      expect(
+        row.findAll((node) => (node.type as unknown) === "Pressable"),
+      ).toEqual([]);
+    });
+
+    it("waits for who wrote it, so no name changes once it is drawn", async () => {
+      let answer: (value: { data: unknown }) => void = () => undefined;
+      await drawBetween({}, () => new Promise((resolve) => (answer = resolve)));
+      expect(screenText(tree!)).not.toContain("Dates by Friday");
+      await act(async () => answer({ data: people }));
+      await act(() => new Promise((answered) => setTimeout(answered)));
+      expect(screenText(tree!)).toContain("Dates by Friday");
+      expect(screenText(tree!)).toContain("Kai Brooks");
+    });
+
+    it("draws the messages though who is in it can't be read", async () => {
+      await drawBetween({}, async () => ({ error: { message: "down" } }));
+      expect(screenText(tree!)).toContain("Dates by Friday");
+    });
+
+    it("holds in its More only what is the member's own", async () => {
+      askAccess.current = "yes";
+      await drawBetween();
+      await press(moreLabel("presidents"), {
+        nativeEvent: { pageX: 0, pageY: 0 },
+      });
+      expect(menu()).toEqual([
+        SIDE_PANE_WORDS.search,
+        "People",
+        "Notifications",
+        "Copy link",
+      ]);
+    });
+
+    it("offers nothing on a message that a chapter keeps to itself", async () => {
+      state.permissions = ["*"];
+      await drawBetween();
+      await act(async () => rowOf("Dates by Friday").props.onLongPress());
+      expect(menu()).toEqual([
+        MESSAGE_MENU_WORDS.reply,
+        MESSAGE_MENU_WORDS.replyInThread,
+        MESSAGE_MENU_WORDS.copyText,
+        MESSAGE_MENU_WORDS.mention,
+        MESSAGE_MENU_WORDS.markUnread,
+        MESSAGE_MENU_WORDS.copyLink,
+        "Report or block",
+      ]);
+    });
+
+    it("lets the council take someone's message down", async () => {
+      await drawBetween({ can_remove: true });
+      await act(async () => rowOf("Dates by Friday").props.onLongPress());
+      expect(menu()).toContain(MESSAGE_MENU_WORDS.delete);
+    });
+
+    it("says Frapp reads a report of it", async () => {
+      state.reportTo = "frapp";
+      state.report.mockImplementation((_input, handlers) =>
+        handlers.onSuccess({
+          alreadyReported: false,
+          report: { to: state.reportTo },
+        }),
+      );
+      try {
+        await drawBetween();
+        await act(async () => rowOf("Dates by Friday").props.onLongPress());
+        await press("Report or block");
+        await press(MESSAGE_MENU_WORDS.report);
+        await press(REPORT_REASON_OPTIONS[0]!.label);
+        await press(REPORT_SEND_LABEL);
+        expect(state.toasts.join()).toContain(BETWEEN_WORDS.reportSent);
+      } finally {
+        state.reportTo = "officers";
+      }
+    });
+
+    it("leaves Send later and the sign-in card out of the composer", async () => {
+      scheduled.line = "Roses at 5, on Friday";
+      await drawBetween();
+      expect(fields()).toHaveLength(1);
+      expect(screenText(tree!)).not.toContain("Roses at 5, on Friday");
+      expect(tree!.root.findAllByType("SignedInCard" as never)).toEqual([]);
+    });
+
+    it("lets a chapter read and react to what its council announces, not write", async () => {
+      await drawBetween({
+        type: "COUNCIL_ANNOUNCEMENTS",
+        job: null,
+        name: "announcements",
+        can_post: false,
+      });
+      expect(fields()).toEqual([]);
+      expect(screenText(tree!)).toContain(BETWEEN_WORDS.onlyCouncil);
+      await act(async () => chip().props.onPress());
+      expect(state.chat.react).toHaveBeenCalled();
+    });
+
+    it("says why nobody can write while Frapp has stopped them", async () => {
+      state.hold = {
+        kind: "stop",
+        title: BETWEEN_WORDS.stopped,
+        detail: "Until December 9",
+        label: `${BETWEEN_WORDS.stopped}, until December 9`,
+        endsAt: null,
+      } as ComposerHold;
+      await drawBetween({
+        type: "COUNCIL_ANNOUNCEMENTS",
+        job: null,
+        can_post: false,
+      });
+      const said = screenText(tree!);
+      expect(said).toContain(BETWEEN_WORDS.stopped);
+      expect(said).not.toContain(BETWEEN_WORDS.onlyCouncil);
+      expect(fields()).toEqual([]);
+      expect(chip().props.onPress).toBeUndefined();
+    });
+
+    it("gives a job's channel its composer back the moment a stop ends", async () => {
+      await drawBetween({ can_post: false });
+      expect(fields()).toHaveLength(1);
+      expect(screenText(tree!)).not.toContain(BETWEEN_WORDS.onlyCouncil);
+    });
   });
 });
 

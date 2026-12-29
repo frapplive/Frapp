@@ -1,3 +1,4 @@
+import type { SharedConversations } from "@repo/hooks/shared-conversations-cache";
 import { vi } from "vitest";
 
 /**
@@ -41,6 +42,9 @@ export const chatList = {
   permissions: [] as string[],
   /** `GET /v1/threads`, for the rows under each channel (#5277). */
   threads: [] as unknown[],
+  /** The conversations between chapters, and whether this is the council. */
+  shared: undefined as SharedConversations | undefined,
+  council: false,
 };
 
 export const fakeChannel = (
@@ -67,6 +71,8 @@ export function resetChatList() {
   chatList.writeErrors = [];
   chatList.permissions = [];
   chatList.threads = [];
+  chatList.shared = undefined;
+  chatList.council = false;
 }
 resetChatList();
 
@@ -104,7 +110,18 @@ export async function channelListHooks() {
   const badge = await vi.importActual<
     typeof import("@repo/hooks/channel-badge")
   >("@repo/hooks/channel-badge");
+  const { councilSections, isSharedRow, sharedChannelLine } =
+    await vi.importActual<typeof import("@repo/hooks/shared-conversations")>(
+      "@repo/hooks/shared-conversations",
+    );
+  const sharedRows = () =>
+    (chatList.shared?.councils ?? []).flatMap(({ channels }) => channels);
   return {
+    councilSections,
+    isSharedRow,
+    sharedChannelLine,
+    useSharedConversations: () => ({ data: chatList.shared }),
+    useIsCouncil: () => chatList.council,
     ...sidebar,
     ...sections,
     ...badge,
@@ -119,7 +136,19 @@ export async function channelListHooks() {
     useMemberDisplayNames: () => ({
       nameFor: (id: string) => ({ u1: "Sam Abernathy" })[id],
     }),
+    // The direct conversations' own reads.
     useChannelLatestMessages: () => ({ data: chatList.latest }),
+    useChannelUnreadCounts: () => ({ data: chatList.unread, isError: false }),
+    // What the swipe to the last conversation opens.
+    useAllChannels: () => ({
+      data: chatList.channels && [...chatList.channels, ...sharedRows()],
+    }),
+    useAllLatest: () => ({
+      data: [
+        ...chatList.latest,
+        ...sharedRows().flatMap(({ latest }) => latest ?? []),
+      ],
+    }),
     useChannels: () => ({
       data: chatList.channels,
       isError: chatList.channelsError,
@@ -136,9 +165,18 @@ export async function channelListHooks() {
       fetchStatus: chatList.categories ? "idle" : "fetching",
     }),
     useSidebarThreads: () => sidebarThreads(chatList.threads),
-    useChannelUnreadCounts: () => ({ data: chatList.unread, isError: false }),
-    useChannelNotificationPreferences: () => ({
-      data: chatList.levels,
+    useAllUnread: () => ({
+      data: chatList.unread && [
+        ...chatList.unread,
+        ...sharedRows().map(({ unread }) => unread),
+      ],
+      isError: false,
+    }),
+    useAllLevels: () => ({
+      data: [
+        ...chatList.levels,
+        ...sharedRows().map(({ notification }) => notification),
+      ],
       isError: false,
     }),
     useSidebarPreferences: () => ({

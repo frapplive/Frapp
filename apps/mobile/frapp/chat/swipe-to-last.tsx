@@ -4,7 +4,7 @@ import { GestureDetector } from "react-native-gesture-handler";
 import {
   conversationTitle,
   useActiveChapterId,
-  useChannels,
+  useAllChannels,
   useMemberDisplayNames,
   useViewerUserId,
   type LandingChannel,
@@ -52,7 +52,7 @@ export function useSwipeToLast(open: (channelId: string) => void): {
 } {
   const viewerId = useViewerUserId();
   const chapterId = useActiveChapterId();
-  const channelsQuery = useChannels();
+  const channelsQuery = useAllChannels();
   const channels = useMemo(
     () =>
       Array.isArray(channelsQuery.data)

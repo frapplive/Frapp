@@ -24,6 +24,7 @@ function senderOf({ author, flair, kit, openAuthor, menu }: RowParts) {
   return {
     name: author.name,
     tint: author.roleColor,
+    tag: author.tag,
     flair: flair ? { candles: kit.flair.candles } : null,
     onOpen: openAuthor,
     onHold: menu.hold,

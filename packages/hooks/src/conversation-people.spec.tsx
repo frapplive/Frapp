@@ -3,14 +3,17 @@ import { createElement, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { useChapterModulesRead } from "./chapter-gates";
 import { useComposerMentions } from "./composer-mentions";
 import {
   ConversationPeopleProvider,
   useConversationPeople,
   type SharedPerson,
 } from "./conversation-people";
+import { useRecordMentionsOn } from "./record-mentions";
 import { sharedPersonFixture } from "./shared-conversation-fixtures";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
+import { useCurrentChapter } from "./use-chapters";
 import { useChatRowPeople, useMentionTargets } from "./use-chat-row-people";
 import {
   resetRosterCatchUpForTests,
@@ -69,6 +72,10 @@ function inConversation<Result>(
               { id: "m1", user_id: ME, display_name: "Ana Reyes" },
               { id: "m2", user_id: "tess", display_name: "Tess Vaughn" },
             ],
+          };
+        case "/v1/chapters/current":
+          return {
+            data: { id: "chapter-1", enabled_modules: { polls: false } },
           };
         default:
           return { data: [] };
@@ -251,6 +258,50 @@ describe("a row between chapters", () => {
 
 const NO_TYPISTS: string[] = [];
 const NEW_SENDER = [{ sender_id: "new" }];
+
+describe("what one chapter switched on or off", () => {
+  const useSwitches = () => {
+    const chapter = useCurrentChapter();
+    return {
+      isRead: chapter.data !== undefined,
+      modules: useChapterModulesRead(chapter, false),
+      records: useRecordMentionsOn(),
+    };
+  };
+
+  it("decides in its own channels", async () => {
+    const { result } = inConversation(useSwitches, null);
+    await waitFor(() => expect(result.current.isRead).toBe(true));
+    expect(result.current.modules.pollsEnabled).toBe(false);
+    expect(result.current.records.any).toBe(true);
+  });
+
+  it("decides nothing between chapters: polls work, and no record is linked", async () => {
+    const { result } = inConversation(useSwitches, SHARED);
+    expect(result.current.modules).toMatchObject({
+      status: "ready",
+      pollsEnabled: true,
+    });
+    await waitFor(() => expect(result.current.isRead).toBe(true));
+    expect(result.current.modules.isEnabled("polls")).toBe(true);
+    expect(result.current.records.any).toBe(false);
+  });
+});
+
+describe("whose names are on their way", () => {
+  it("is said until the first read answers or fails", async () => {
+    const answered = inConversation(() => useConversationPeople(), SHARED);
+    expect(answered.result.current?.coming).toBe(true);
+    await waitFor(() =>
+      expect(answered.result.current?.people).toHaveLength(3),
+    );
+    expect(answered.result.current?.coming).toBe(false);
+
+    const failed = inConversation(() => useConversationPeople(), SHARED, null);
+    await waitFor(() => expect(failed.result.current?.read.isError).toBe(true));
+    expect(failed.result.current?.coming).toBe(false);
+  });
+});
 
 describe("someone who writes before they are known", () => {
   it("reads the people again, not the chapter's roster", async () => {
