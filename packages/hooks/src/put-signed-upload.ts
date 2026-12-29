@@ -20,6 +20,11 @@ import { recordPutFailure, recordUpload } from "./upload-record";
  */
 
 import { abortReason, throwIfAborted } from "@repo/api-sdk/abort";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
+
+/** How many files are on their way up. */
+let going = 0;
+countsAsUnsaved(() => going > 0);
 
 /** What a refused upload says when its surface has nothing more specific. */
 export const UPLOAD_REJECTED_COPY =
@@ -132,11 +137,14 @@ export interface PutSignedUploadInput {
 export async function putSignedUpload(
   input: PutSignedUploadInput,
 ): Promise<void> {
+  going += 1;
   try {
     await recordUpload(() => putToSignedUrl(input));
   } catch (error) {
     recordPutFailure(error);
     throw error;
+  } finally {
+    going -= 1;
   }
 }
 

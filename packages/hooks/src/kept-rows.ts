@@ -25,30 +25,39 @@ const KEPT_ROW_REWRITE_AFTER_MS = 60 * 60 * 1000;
 /** How far ahead of this device's clock a row's time may be (clock skew). */
 const KEPT_ROW_FUTURE_SLACK_MS = 60_000;
 
+/**
+ * The shape of what is kept. A row of another shape is dropped unread, so
+ * nothing draws an answer it can't read; a row of this one outlives a new
+ * version, so the first open after an update draws at once like any other.
+ * Raise it when a kept answer's fields change: `kept-shape.spec.ts` fails
+ * until you do.
+ */
+export const KEPT_ROW_SHAPE = 1;
+
 /** One kept answer, as stored. */
 export interface KeptRow {
   /** When the answer was fetched, ms since the epoch. */
   at: number;
-  /** The build that wrote it; a row from any other is dropped unread. */
-  build: string;
+  /** The {@link KEPT_ROW_SHAPE} it was written in. */
+  shape: number;
   data: unknown;
 }
 
+/** A row as it is stored. */
+export function keptRow(data: unknown, at: number): KeptRow {
+  return { at, shape: KEPT_ROW_SHAPE, data };
+}
+
 /**
- * Whether a stored row may be drawn: written by this build, at most
- * {@link KEPT_ROW_MAX_AGE_MS} old, and not from the future. A `null` build
- * takes a row from any.
+ * Whether a stored row may be drawn: of this shape, at most
+ * {@link KEPT_ROW_MAX_AGE_MS} old, and not from the future.
  */
-export function usableKeptRow(
-  row: unknown,
-  build: string | null,
-  now: number,
-): row is KeptRow {
+export function usableKeptRow(row: unknown, now: number): row is KeptRow {
   if (!row || typeof row !== "object") return false;
-  const { at, build: rowBuild } = row as Partial<KeptRow>;
+  const { at, shape } = row as Partial<KeptRow>;
   return (
     typeof at === "number" &&
-    (build === null || rowBuild === build) &&
+    shape === KEPT_ROW_SHAPE &&
     at <= now + KEPT_ROW_FUTURE_SLACK_MS &&
     now - at <= KEPT_ROW_MAX_AGE_MS
   );

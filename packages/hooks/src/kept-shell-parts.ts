@@ -28,16 +28,18 @@ export interface KeptShellPart {
   keep: (data: unknown, chapterId: string, viewerId: string | null) => unknown;
 }
 
+export const KEPT_CHAPTER_FIELDS = [
+  "name",
+  "logo_url",
+  "branding",
+  "theme_palette",
+  "enabled_modules",
+  "kind",
+  "recruitment_model",
+] as const;
+
 function keptChapter(data: unknown): unknown {
-  const row = pickFields(data, [
-    "name",
-    "logo_url",
-    "branding",
-    "theme_palette",
-    "enabled_modules",
-    "kind",
-    "recruitment_model",
-  ]);
+  const row = pickFields(data, KEPT_CHAPTER_FIELDS);
   return typeof row?.name === "string" ? row : undefined;
 }
 
@@ -50,21 +52,25 @@ function keptRoles(data: unknown, chapterId: string): unknown {
   return Array.isArray(membership?.role_ids) ? membership.role_ids : undefined;
 }
 
+export const KEPT_CATEGORY_FIELDS = ["id", "name", "display_order"] as const;
+
+export const KEPT_ARRANGEMENT_FIELDS = [
+  "pinned_channel_ids",
+  "collapsed_sections",
+  "unread_only",
+  "hide_muted",
+] as const;
+
 /** Headings only: not who may see or post, which decide things. */
 function keptCategories(data: unknown): unknown {
   if (!Array.isArray(data)) return undefined;
   return data.map(
-    (row: unknown) => pickFields(row, ["id", "name", "display_order"]) ?? {},
+    (row: unknown) => pickFields(row, KEPT_CATEGORY_FIELDS) ?? {},
   );
 }
 
 function keptArrangement(data: unknown): unknown {
-  const row = pickFields(data, [
-    "pinned_channel_ids",
-    "collapsed_sections",
-    "unread_only",
-    "hide_muted",
-  ]);
+  const row = pickFields(data, KEPT_ARRANGEMENT_FIELDS);
   return Array.isArray(row?.pinned_channel_ids) &&
     Array.isArray(row.collapsed_sections)
     ? row

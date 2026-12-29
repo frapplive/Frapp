@@ -548,6 +548,9 @@ export function createAskThreadStore() {
 
     draft: (key: string): string => threads.get(key)?.draft ?? "",
 
+    /** Some thread holds words or photos nobody sent. */
+    holdsUnsent: (): boolean => [...threads.values()].some(isUnsent),
+
     /** The question it was started with, handed over once. */
     takeQuestion: (key: string): AskFirstQuestion | null => {
       const thread = threads.get(key);

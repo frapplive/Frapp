@@ -481,14 +481,25 @@ export function forgetFirstPaint(): void {
   void Promise.resolve()
     .then(() => sessionStore.removeItem(ME_KEY))
     .catch(() => undefined);
-  void Promise.resolve()
-    .then(() => AsyncStorage.getAllKeys())
-    .then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key.startsWith(PREFIX))
-          .map((key) => AsyncStorage.removeItem(key)),
-      ),
-    )
-    .catch(() => undefined);
+  void removeKept(() => true);
+}
+
+/** Drops these parts of every member's kept copy, and nothing else. */
+export function forgetFirstPaintParts(
+  parts: readonly ScopedPart[],
+): Promise<void> {
+  return removeKept((key) => parts.some((part) => key.endsWith(`.${part}`)));
+}
+
+async function removeKept(which: (key: string) => boolean): Promise<void> {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    await Promise.all(
+      keys
+        .filter((key) => key.startsWith(PREFIX) && which(key))
+        .map((key) => AsyncStorage.removeItem(key)),
+    );
+  } catch {
+    // Best effort.
+  }
 }

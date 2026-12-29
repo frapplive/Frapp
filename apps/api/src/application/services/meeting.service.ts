@@ -605,6 +605,34 @@ export class MeetingService {
   }
 
   /**
+   * Every posted set of minutes the viewer may read, newest meeting first, by
+   * the same read rule as `list`, for a search that must not stop at the
+   * list's {@link MEETING_LIST_LIMIT} (#9421).
+   */
+  async listAllPosted(
+    chapterId: string,
+    viewerId: string,
+  ): Promise<MeetingWithoutTranscript[]> {
+    const found = new Map<string, MeetingWithoutTranscript>();
+    let before = '9999-12-31T00:00:00.000Z';
+    for (;;) {
+      const page = await this.meetingRepo.findPostedBefore(
+        chapterId,
+        before,
+        null,
+        MEETING_LIST_LIMIT,
+      );
+      const known = found.size;
+      for (const row of page) found.set(row.id, row);
+      if (page.length < MEETING_LIST_LIMIT || found.size === known) break;
+      // Just after the last one's start, so another at that time isn't missed.
+      const last = page[page.length - 1].event_start_time;
+      before = new Date(Date.parse(last) + 1).toISOString();
+    }
+    return this.readableRows(chapterId, viewerId, [...found.values()]);
+  }
+
+  /**
    * Activity's Minutes reads (#5949). The meetings tables are read in one
    * round trip (#6061 step 2, `IMeetingRepository.readActivityMinutes`);
    * deciding which drafts the viewer may still read then reads their events

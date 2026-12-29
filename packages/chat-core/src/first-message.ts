@@ -14,6 +14,7 @@
  * leaves them under the pencil (#7064).
  */
 import { FIRST_MESSAGE_WORDS } from "@repo/validation";
+import { countsAsUnsaved } from "./unsaved-work";
 
 const staged = new Map<
   string,
@@ -121,6 +122,7 @@ export type NewMessageDraft = {
 const NO_DRAFT: NewMessageDraft = { to: [], text: "" };
 const drafts = new Map<string, NewMessageDraft>();
 const listeners = new Set<() => void>();
+countsAsUnsaved(() => drafts.size > 0 || staged.size > 0);
 
 const draftKey = (viewerId: string | null, chapterId: string | null) =>
   `${viewerId ?? ""}:${chapterId ?? ""}`;

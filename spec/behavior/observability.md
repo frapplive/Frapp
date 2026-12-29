@@ -165,6 +165,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - Every move between screens is timed until its content shows (Paul, 2026-12-10). A new screen uses the shared skeleton while it loads, because that is how the timer knows the content hasn't arrived.
 - A file read straight from storage counts as one of the move's reads, because the stall alarm could otherwise not tell a slow download from a stuck screen.
 - What a swipe back brings is timed from its arrival, because the screen follows the finger and nobody is waiting. The move says `move.swiped`.
+- On web, a press that loaded the whole app again goes on being timed on the page that comes up, from the press. The move says `move.reloaded`.
 - CI counts a move's requests, not its time, because a runner's timing says nothing about a member's phone.
 - A chat or a thread opened from a notification is timed from the tap until the conversation has gone to its message (`ui.notification_open`), with how it ended: shown, unreachable, or left first.
 

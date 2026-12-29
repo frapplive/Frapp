@@ -14,6 +14,7 @@ import {
   plainName,
   quoted,
   readWindow,
+  type ReadWindow,
 } from './chapter-tool-kit';
 import { NotFoundError } from '#domain/errors/domain-error';
 
@@ -351,3 +352,42 @@ export const ATTENDANCE_WORDS: Record<EventAttendanceStatus, string> = {
   ABSENT: 'absent',
   EXCUSED: 'excused',
 };
+
+/**
+ * The ones on in `window`. The calendar read takes both ends in, and an
+ * all-day event is stored midnight to midnight, so it also gives the all-day
+ * events of the day before and the day after.
+ */
+export function eventsWithin(
+  events: readonly Event[],
+  window: ReadWindow,
+  timeZone: string,
+): Event[] {
+  const first = localDateIn(window.start, timeZone);
+  const last = localDateIn(new Date(window.end.getTime() - 1), timeZone);
+  return events.filter((event) => {
+    if (event.start_date && event.end_date) {
+      return event.start_date <= last && event.end_date >= first;
+    }
+    const start = Date.parse(event.start_time);
+    return (
+      start < window.end.getTime() &&
+      (start >= window.start.getTime() ||
+        Date.parse(event.end_time) > window.start.getTime())
+    );
+  });
+}
+
+/** The events with every one of `words` in their name, description or place. */
+export function eventsWithWords(
+  calendar: readonly Event[],
+  words: string,
+): Event[] {
+  const wanted = plainName(words).split(' ').filter(Boolean);
+  return calendar.filter((event) => {
+    const text = plainName(
+      `${event.name} ${event.description ?? ''} ${event.location ?? ''}`,
+    );
+    return wanted.every((word) => text.includes(word));
+  });
+}

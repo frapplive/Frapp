@@ -74,6 +74,8 @@ export function useMessageThread(
    * the ones it already has (#4297).
    */
   supabase: ThreadActionsClient,
+  /** False while nobody has seen the page it opened on, so it isn't read. */
+  seen = true,
 ) {
   const queryClient = useQueryClient();
   const api = useFrappClient();
@@ -164,7 +166,8 @@ export function useMessageThread(
   const readThrough = useRef("");
   useEffect(() => {
     const through = `${channelId}/${rootId}/${newestId ?? ""}`;
-    if (!metaLoaded || closed || readThrough.current === through) return;
+    if (!metaLoaded || !seen || closed) return;
+    if (readThrough.current === through) return;
     readThrough.current = through;
     void markThreadRead(api, channelId, rootId)
       // The thread card's "2 new" re-reads once the server has the cursor.
@@ -178,7 +181,7 @@ export function useMessageThread(
         ]),
       )
       .catch(() => undefined);
-  }, [api, queryClient, channelId, rootId, metaLoaded, newestId, closed]);
+  }, [api, queryClient, channelId, rootId, metaLoaded, newestId, seen, closed]);
 
   // The parent with its reactions and votes folded in, as a cache row is.
   const root = useMemo<ChatMessage | null>(() => {

@@ -33,7 +33,7 @@ export function eventsQueryKey(chapterId: string | null | undefined) {
  * sensitive"). What web's shell cache and the phone's kept rows keep of a
  * `GET /v1/events` answer (`spec/ui/resilience/caching.md` § Shell cache).
  */
-const KEPT_EVENT_LIST_FIELDS = [
+export const KEPT_EVENT_LIST_FIELDS = [
   "id",
   "name",
   "location",

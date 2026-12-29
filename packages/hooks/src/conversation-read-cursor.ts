@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import { claimViewedChannel, settleViewedChannel } from "./chat-activity";
 import { chatQuietSince } from "./chat-feed";
 import {
@@ -31,6 +32,13 @@ export const READ_SETTLE_MS = 500;
  * the stamp that read the message can land before the row it should clear.
  */
 const ARRIVAL_SLACK_MS = 10_000;
+
+/**
+ * The open conversation Mark unread was pressed in. Loading the app again
+ * would open it, and read it, so the app doesn't do that by itself meanwhile.
+ */
+let leftUnread: string | null = null;
+countsAsUnsaved(() => leftUnread !== null);
 
 /**
  * The read cursor of one open conversation, as both apps' new chat moves it
@@ -101,6 +109,7 @@ export function useConversationReadCursor(
     release.current = releaseViewed;
     return () => {
       current = false;
+      leftUnread = null;
       clearTimeout(settle);
       releaseViewed();
       release.current = null;
@@ -116,6 +125,7 @@ export function useConversationReadCursor(
     };
   }, [channelId, active, stamp, stampAsync, queryClient]);
   const markRead = useCallback(() => {
+    leftUnread = null;
     releaseChannelUnread(channelId);
     stamp(channelId);
   }, [channelId, stamp]);
@@ -127,6 +137,7 @@ export function useConversationReadCursor(
   const markUnread = useCallback(
     (messageId: string) => {
       holdChannelUnread(channelId);
+      leftUnread = channelId;
       release.current?.();
       release.current = null;
       unreadAsync(messageId).catch((error: unknown) =>

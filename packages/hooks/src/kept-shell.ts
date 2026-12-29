@@ -51,7 +51,7 @@ export const HOME_PARTS: readonly HomePart[] = [
   "ask",
 ];
 
-/** The heights that are heights: any build may have written them (`keptRowBuild`). */
+/** The heights that are heights. */
 function keptHeights(value: unknown): HomeHeights | null {
   if (!value || typeof value !== "object") return null;
   const heights: HomeHeights = {};
@@ -65,15 +65,6 @@ function keptHeights(value: unknown): HomeHeights | null {
 
 /** The rows that keep something other than a read's answer. */
 export type KeptOwnPart = typeof KEPT_OPEN_PART | typeof KEPT_HOME_PART;
-
-/**
- * The build a part's row must come from to be drawn, for `usableKeptRow`. An
- * answer's shape can change with a build; the heights are a few numbers, and
- * dropping them would move the channel list on the first open after a deploy.
- */
-export function keptRowBuild(part: string, build: string): string | null {
-  return part === KEPT_HOME_PART ? null : build;
-}
 
 /** The chapter as the shell draws it. Nothing about what it pays. */
 export type KeptChapter = {

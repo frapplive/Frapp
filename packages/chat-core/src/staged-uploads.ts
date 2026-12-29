@@ -1,5 +1,6 @@
 import type { OutboxAttachment } from "./adapters";
 import { nextUploadProgress } from "./attachments";
+import { countsAsUnsaved } from "./unsaved-work";
 import type {
   FailedUploadsNotice,
   RefusedUpload,
@@ -101,6 +102,7 @@ export function stagedUploads<Own>({
   const queue = new Map<string, (() => void)[]>();
   const running = new Map<string, number>();
   const listeners = new Set<Listener>();
+  countsAsUnsaved(() => waiting.size > 0);
   let keySeq = 0;
   /** Bumped by a drop of everything, so a pick opened before it can't land after. */
   let era = 0;

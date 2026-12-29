@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import { carryOver } from "@repo/chat-core/carry-over";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ACT_COPY } from "@repo/validation";
@@ -164,5 +166,18 @@ describe("useAskCardKept", () => {
       useAskCardKept("s-kept", "targets", ["a", "b"]),
     );
     expect(again.result.current[0]).toEqual(["a"]);
+  });
+
+  it("goes with the app when it loads a new version by itself, and holds none back", async () => {
+    const card = renderHook(() => useAskCardKept("s-gone", "points", "5"));
+    act(() => card.result.current[1]("10"));
+    expect(hasUnsavedWork()).toBe(false);
+    carryOver();
+    vi.resetModules();
+    const next = await import("./use-ask-proposal-card");
+    const again = renderHook(() =>
+      next.useAskCardKept("s-gone", "points", "5"),
+    );
+    expect(again.result.current[0]).toBe("10");
   });
 });

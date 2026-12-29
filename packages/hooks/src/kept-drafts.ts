@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import { useClientScopeIfAny } from "./use-frapp-client";
 
 /**
@@ -27,6 +28,7 @@ import { useClientScopeIfAny } from "./use-frapp-client";
  * either changes.
  */
 const drafts = new Map<string, unknown>();
+countsAsUnsaved(() => drafts.size > 0);
 
 /** One member's key in one chapter, for anything kept in memory. */
 export function keptKey(

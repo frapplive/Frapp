@@ -29,6 +29,8 @@ import {
   useOpenChannel,
 } from "./open-channel";
 import { NewPane } from "./new-pane";
+import { NewVersionWhileAway } from "../new-version/new-version";
+import { reloadFor } from "../new-version/reload-note";
 import { drawsBeforeCheck, shellPageFor } from "./pages";
 import { RememberAddress } from "./place-address";
 import { AwayHostProvider } from "./away-host";
@@ -47,6 +49,8 @@ import { KeepFrame } from "./keep-frame";
 import { MAIN_ID, SkipLink } from "./skip-link";
 import { WarmAhead } from "./warm-ahead";
 import { WhatsNewLater } from "./whats-new-later";
+
+const reloadForRing = () => reloadFor("ring");
 
 /**
  * The new Frapp's web shell (Stage 1.4, #6447): the window, the glass
@@ -80,12 +84,13 @@ export function FrappShell({ children }: { children: ReactNode }) {
   const palette = useChapterAccent();
   const accent = palette ? chapterAccentVars(palette) : null;
   const checked = useGateOpen();
-  useFollowReleaseRing();
+  useFollowReleaseRing(reloadForRing);
   return (
     <Window accent={accent ? (accent as CSSProperties) : undefined}>
       {checked ? <KeepFrame accent={accent} /> : null}
       {/* Click to content (#7604): every move in the shell is timed. */}
       <MoveTiming />
+      <NewVersionWhileAway />
       <OpenChannelProvider>
         <ShellLive>
           <AskHost>

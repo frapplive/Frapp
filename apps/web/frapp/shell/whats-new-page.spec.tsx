@@ -35,6 +35,11 @@ const state = vi.hoisted(() => ({
   record: vi.fn(),
   push: vi.fn(),
   fresh: [] as readonly string[],
+  pageSeen: true,
+}));
+
+vi.mock("../new-version/use-page-seen", () => ({
+  usePageSeen: () => state.pageSeen,
 }));
 
 vi.mock("@/lib/whats-new-fresh", () => ({
@@ -54,6 +59,17 @@ import { WhatsNewPage } from "./whats-new-page";
 
 /** What's new as a page in the new Frapp (3H, #7693; board P3HWhatsNew). */
 describe("WhatsNewPage", () => {
+  it("records nothing as seen until the page is on screen", () => {
+    window.localStorage.clear();
+    resetWhatsNewForTests();
+    state.pageSeen = false;
+    const { rerender } = render(<WhatsNewPage />);
+    expect(state.record).not.toHaveBeenCalled();
+    state.pageSeen = true;
+    rerender(<WhatsNewPage />);
+    expect(state.record).toHaveBeenCalledTimes(1);
+  });
+
   beforeEach(() => {
     window.localStorage.clear();
     resetWhatsNewForTests();
