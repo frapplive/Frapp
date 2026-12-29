@@ -59,6 +59,7 @@ export function ProfileFoot({
           <SettingsRow
             symbol="roles"
             title={OWN_PROFILE_WORDS.pickRoles}
+            track="own-settings: pick roles"
             onOpen={onPickRoles}
           />
         ) : null}
@@ -67,6 +68,7 @@ export function ProfileFoot({
           <SettingsRow
             symbol="suggestions"
             title={SUGGESTION_WORDS.door}
+            track="own-settings: suggestions"
             onOpen={() => open(SHELL_PATHS.suggestions)}
           />
         )}
@@ -89,6 +91,7 @@ export function ProfileFoot({
         <SettingsRow
           symbol="leave"
           title={SHELL_WORDS.signOut}
+          track="own-settings: sign out"
           opens={false}
           onOpen={() => void signOut()}
         />

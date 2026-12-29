@@ -69,13 +69,17 @@ export const phoneLinks = () => SETTINGS_PHONE_LINKS[phone()];
 export function settingsLinkPress(
   link: SettingsLink,
   go: (path: string) => void,
-): Pick<ComponentProps<typeof Row>, "onOpen" | "menu" | "tapsMenu"> {
+): Pick<ComponentProps<typeof Row>, "onOpen" | "menu" | "tapsMenu" | "track"> {
   if (link.id === "whats-new") {
-    return { onOpen: () => go(SHELL_PATHS.whatsNew) };
+    return {
+      track: "settings-link: whats new",
+      onOpen: () => go(SHELL_PATHS.whatsNew),
+    };
   }
   if (link.id === "rate") {
     // With the OS, not an in-app browser, so the store's own app opens.
     return {
+      track: "settings-link: rate",
       onOpen: () =>
         void Linking.openURL(
           STORE_REVIEW_URLS[phone()] ?? STORE_LISTING_URLS[phone()],
@@ -83,6 +87,7 @@ export function settingsLinkPress(
     };
   }
   return {
+    track: "settings-link: legal",
     tapsMenu: true,
     menu: LEGAL_LINKS.map((page) => ({
       label: page.label,

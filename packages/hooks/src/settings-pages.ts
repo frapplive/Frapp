@@ -706,7 +706,7 @@ const PHONE_LINKS: readonly SettingsLink[] = [
     id: "rate",
     title: SHELL_WORDS.rate,
     symbol: "rate",
-    keywords: ["review", "rating", "stars", "app store"],
+    keywords: ["review", "rating", "app store"],
   },
   {
     id: "legal",
@@ -792,11 +792,12 @@ export function findSettings(
       ),
   );
   const foundLinks = bestFirst(phoneLinks, linkScore);
+  // A row beside the settings never hides one: "rat" on the way to a rate
+  // keeps the setting under Rate Frapp.
   const best = Math.max(
     0,
     ...foundPages.map(pageScore),
     ...foundMatches.map((match) => scoreSetting(match.entry, query)),
-    ...foundLinks.map(linkScore),
   );
   const strong = (score: number) => score >= best * weakest;
   const pages = foundPages.filter((page) => strong(pageScore(page)));

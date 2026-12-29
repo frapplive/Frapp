@@ -93,6 +93,12 @@ describe("Search settings, as members type it", () => {
     expect(drawn(searchSettingsPages("what's new", PHONE))).toEqual([]);
   });
 
+  it("never hides a setting under Rate Frapp on the way to its word", () => {
+    expect(drawn(search("rat"))).toContain("service-rules");
+    expect(drawn(search("ra"))).toContain("service-rules");
+    expect(drawn(search("start"))).not.toContain("link:rate");
+  });
+
   it("has Rate Frapp only on a phone whose store takes reviews (#9409)", () => {
     const ids = (phone: "ios" | "android") =>
       SETTINGS_PHONE_LINKS[phone].map(({ id }) => id);

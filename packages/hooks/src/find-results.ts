@@ -72,7 +72,7 @@ type FindTarget =
   | { type: "setting"; settingId: string }
   /** A page of settings, by its name. */
   | { type: "settingsPage"; page: SettingsPageId }
-  /** What's new, or Terms and privacy: a row beside the phone's settings. */
+  /** One of the phone's own rows beside its settings (`SETTINGS_PHONE_LINKS`). */
   | { type: "settingsLink"; link: SettingsLink };
 
 export type FindResult = {
