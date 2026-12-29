@@ -71,6 +71,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     phone: [
       "On Android, the app no longer closes when the Terms come up or when you agree to them.",
+      "On iPhone, you can rate Frapp.",
     ],
   },
   {
