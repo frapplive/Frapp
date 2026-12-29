@@ -32,9 +32,10 @@ esac
 exit 0
 `;
 
-// Google's three APIs. `sees` is the verification attempt that finds the
-// record, and `signs` the attempt that signs in; `has` answers as an account that has the property already, and `level`
-// is what it may do there. Like curl, a refusal fails only when asked to.
+// Google's three APIs. `signs`, `gives` and `sees` are the first attempts that
+// sign in, are told the record, and have it found. `has` answers as an account
+// that has the property already, and `level` is what it may do there. Like curl,
+// a refusal fails only when asked to.
 const CURL = `#!/usr/bin/env bash
 token="$(cat)"
 printf '%s | %s\\n' "\${token##* }" "$*" >> "$STUB_DIR/curl.log"
@@ -48,7 +49,10 @@ case "$*" in
     echo x >> "$STUB_DIR/signs"
     [[ "$(wc -l < "$STUB_DIR/signs")" -ge "$STUB_SIGNS" ]] || refuse 403 "Permission 'iam.serviceAccounts.getAccessToken' denied"
     echo '{"accessToken":"account-token"}' ;;
-  *siteVerification/v1/token*) echo '{"method":"DNS_TXT","token":"google-site-verification=for-frapp-search"}' ;;
+  *siteVerification/v1/token*)
+    echo x >> "$STUB_DIR/gives"
+    [[ "$(wc -l < "$STUB_DIR/gives")" -ge "$STUB_GIVES" ]] || refuse 403 "The API has not been used in this project before"
+    echo '{"method":"DNS_TXT","token":"google-site-verification=for-frapp-search"}' ;;
   *siteVerification/v1/webResource*)
     echo x >> "$STUB_DIR/tries"
     [[ "$(wc -l < "$STUB_DIR/tries")" -ge "$STUB_SEES" ]] || refuse 400 "The token could not be found."
@@ -60,7 +64,7 @@ case "$*" in
 esac
 `;
 
-function run(args, { made = "", has = "", level = "siteOwner", signs = 1, sees = 1 } = {}) {
+function run(args, { made = "", has = "", level = "siteOwner", signs = 1, gives = 1, sees = 1 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "gcp-search-console-"));
   try {
     for (const [name, stub] of Object.entries({ gcloud: GCLOUD, curl: CURL, sleep: "#!/usr/bin/env bash\n" })) {
@@ -80,6 +84,7 @@ function run(args, { made = "", has = "", level = "siteOwner", signs = 1, sees =
         STUB_HAS: has,
         STUB_LEVEL: level,
         STUB_SIGNS: signs,
+        STUB_GIVES: gives,
         STUB_SEES: sees,
       },
     });
@@ -157,18 +162,20 @@ test("an account with the property but not as its owner isn't done", () => {
   }
 });
 
-test("a permission Google takes minutes to apply is waited for", () => {
-  const { status, stdout, stderr } = run(args, { signs: 30 });
+test("a permission, and an API just turned on, are waited for as long as Google can take", () => {
+  const { status, stdout, stderr } = run(args, { signs: 30, gives: 30 });
   assert.equal(status, 0, stderr);
   assert.match(stdout, /Done:/);
   // The reason is said once, not on every try.
   assert.equal(stderr.match(/getAccessToken' denied/g).length, 1);
+  assert.equal(stderr.match(/API has not been used/g).length, 1);
 });
 
 test("a record Google never sees fails, and says how to go on", () => {
   const { status, stdout, stderr, asked } = run(args, { sees: 1000 });
   assert.equal(status, 1);
   assert.match(stderr, /Google: The token could not be found\.\nGoogle still refuses\. Run this again/);
+  assert.match(stderr, /Check the record is saved exactly as shown above/);
   assert.doesNotMatch(stdout, /Done:/);
   assert.equal(verifications(asked).length, 40);
 });

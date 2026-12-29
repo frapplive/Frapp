@@ -146,14 +146,14 @@ In Squarespace: Domains > $DOMAIN > DNS > DNS Settings > Custom Records > Add re
 
 Your own google-site-verification record is there too. Leave it as it is, and
 keep both: Google goes on checking them. If this one is there already, from an
-earlier run, go straight on.
+earlier run, check it is exactly the same and go straight on.
 
 ADD
   read -r -p "Press Enter once it is saved. " || true
   echo
   # The wait has no limit, and a sign-in lasts an hour.
   keep_trying sign_in_as_account
-  keep_trying prove_domain
+  keep_trying prove_domain || { echo "Check the record is saved exactly as shown above." >&2; exit 1; }
   keep_trying add_property
 fi
 
