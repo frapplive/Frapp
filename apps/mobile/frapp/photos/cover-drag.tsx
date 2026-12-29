@@ -7,12 +7,12 @@ import {
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
-  runOnJS,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import type { AlbumPhoto, CoverFocus } from "@repo/hooks";
 import {
   coverDragAxis,
@@ -135,7 +135,7 @@ function Draggable({
       held.set(withTiming(0, { duration: motion.standard.duration }));
       const start = from.get();
       const end = at.get();
-      runOnJS(drop)(end.x - start.x, end.y - start.y);
+      scheduleOnRN(drop, end.x - start.x, end.y - start.y);
     });
 
   const slid = useAnimatedStyle(() => ({

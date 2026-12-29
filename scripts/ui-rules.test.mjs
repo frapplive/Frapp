@@ -321,6 +321,37 @@ test("a shared component's two drawings keep their own app's rules", async () =>
   );
 });
 
+test("the phone reaches the other thread by the names Worklets kept", async () => {
+  const old = [
+    [
+      'import { runOnJS, withTiming } from "react-native-reanimated";\nexport const a = [runOnJS, withTiming];',
+      "scheduleOnRN",
+    ],
+    [
+      'import { runOnUI } from "react-native-worklets";\nexport const a = runOnUI;',
+      "scheduleOnUI",
+    ],
+  ];
+  const legal = [
+    'import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";\nexport const a = [scheduleOnRN, scheduleOnUI];',
+    // A gesture's own switch, which shares the name.
+    'import { Gesture } from "react-native-gesture-handler";\nexport const a = Gesture.Tap().runOnJS(true);',
+  ];
+  await expectEach(
+    "mobile",
+    [
+      ...NEW_MOBILE_FILES,
+      MOBILE_FILE,
+      "lib/zz-ui-rules-probe.ts",
+      "lib/keyboard.tsx",
+    ],
+    old,
+  );
+  await expectEach("ui", ["src/zz-probe/zz-probe.phone.tsx"], old);
+  await expectNone("mobile", NEW_MOBILE_FILES[0], legal);
+  await expectNone("ui", "src/zz-probe/zz-probe.phone.tsx", legal);
+});
+
 test("web new tree: no arbitrary value, raw colour or unknown class", async () => {
   await expectEach("web", NEW_WEB_FILES, [
     [div("fr:p-[13px]"), ARBITRARY],

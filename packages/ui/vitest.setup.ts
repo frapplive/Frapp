@@ -49,8 +49,6 @@ vi.mock("react-native-reanimated", () => ({
   ReduceMotion: { Never: "never" },
   interpolate: (at: number, from: number[], to: number[]) =>
     to[from.indexOf(at)],
-  // There is one thread here: a call to the other one runs at once.
-  runOnJS: (call: unknown) => call,
   useAnimatedStyle: (styleOf: () => object) => styleOf(),
   useReducedMotion: () => false,
   useSharedValue: (first: unknown) => {
@@ -61,6 +59,12 @@ vi.mock("react-native-reanimated", () => ({
   withRepeat: vi.fn((value: unknown) => value),
   withSequence: (...values: unknown[]) => values.at(-1),
   withTiming: vi.fn((value: unknown) => value),
+}));
+
+// There is one thread here: a call to the other one runs at once.
+vi.mock("react-native-worklets", () => ({
+  scheduleOnRN: <A extends unknown[]>(call: (...args: A) => void, ...args: A) =>
+    call(...args),
 }));
 
 // A screen with no notch.

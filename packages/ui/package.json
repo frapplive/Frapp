@@ -52,7 +52,8 @@
     "react-native-gesture-handler": "*",
     "react-native-reanimated": "*",
     "react-native-safe-area-context": "*",
-    "react-native-svg": "*"
+    "react-native-svg": "*",
+    "react-native-worklets": "*"
   },
   "peerDependenciesMeta": {
     "@react-native-community/datetimepicker": {
@@ -92,6 +93,9 @@
       "optional": true
     },
     "react-native-svg": {
+      "optional": true
+    },
+    "react-native-worklets": {
       "optional": true
     }
   },

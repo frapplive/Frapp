@@ -13,12 +13,12 @@ import { BlurTargetView, BlurView } from "expo-blur";
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import Animated, {
-  runOnJS,
   scrollTo,
   useAnimatedRef,
   useFrameCallback,
   useSharedValue,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import {
   color,
   faceTint,
@@ -148,7 +148,7 @@ export function GlassTest() {
     scrollTo(list, 0, y, false);
     if (milliseconds >= RUN_MILLISECONDS) {
       counting.set(false);
-      runOnJS(finish)(counted, slow, worstFrame, milliseconds);
+      scheduleOnRN(finish, counted, slow, worstFrame, milliseconds);
     }
   });
 
