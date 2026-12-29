@@ -1,6 +1,10 @@
 "use client";
 
 import { faceLabel } from "@repo/validation";
+import {
+  chapterPlate,
+  type MarkedChapter,
+} from "../chapter-mark/chapter-mark.model";
 import { webLook } from "../look/web";
 import { Symbol } from "../symbol/symbol.web";
 import type { FaceLook } from "./face.look";
@@ -13,7 +17,7 @@ const uiClass = webLook<FaceLook>("face");
 
 /** The picture of a person or of a thing. */
 export function Face(props: FaceProps) {
-  const { name, src, away = null, symbol, badge, gold, on } = props;
+  const { name, src, away = null, symbol, badge, gold, on, chapter } = props;
   const { photo, without, onLoad, onError } = usePhoto(src);
   const { picks, fill, ink, symbolSize, letters } = faceDrawn(props);
   const face = (
@@ -54,19 +58,41 @@ export function Face(props: FaceProps) {
       {gold ? <span className={uiClass("gold")} /> : null}
     </span>
   );
-  if (!badge) return face;
+  if (!badge && !chapter) return face;
   return (
     <span className="fr:relative fr:grid fr:shrink-0">
       {face}
-      <span
-        aria-hidden="true"
-        className={uiClass("badge", { on }, "fr:-right-1 fr:-bottom-1")}
-      >
-        {typeof badge === "string" ? (
-          <span className={uiClass("mark")}>{badge}</span>
-        ) : (
-          badge
-        )}
+      {chapter ? (
+        <ChapterLetters chapter={chapter} on={on} />
+      ) : (
+        <span
+          aria-hidden="true"
+          className={uiClass("badge", { on }, "fr:-right-1 fr:-bottom-1")}
+        >
+          {typeof badge === "string" ? (
+            <span className={uiClass("mark")}>{badge}</span>
+          ) : (
+            badge
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function ChapterLetters({
+  chapter,
+  on,
+}: Pick<FaceProps, "on"> & { chapter: MarkedChapter }) {
+  const { letters, stub, ink } = chapterPlate(chapter);
+  return (
+    <span
+      aria-hidden="true"
+      className={uiClass("chapter", { on }, "fr:-right-2 fr:-bottom-1.5")}
+      style={{ backgroundColor: stub }}
+    >
+      <span className={uiClass("said", { ink }, "fr:max-w-full fr:truncate")}>
+        {letters}
       </span>
     </span>
   );

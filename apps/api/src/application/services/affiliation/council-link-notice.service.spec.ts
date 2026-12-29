@@ -31,6 +31,7 @@ const claimed = (over: Partial<CouncilChapterRow> = {}): CouncilChapterRow => ({
   notice_sent: 0,
   notice_attempts: 1,
   notice_in_app: false,
+  chat_since: null,
   ...over,
 });
 

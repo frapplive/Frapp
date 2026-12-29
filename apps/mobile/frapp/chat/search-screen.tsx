@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useViewerUserId } from "@repo/hooks";
+import { ConversationPeopleProvider, useViewerUserId } from "@repo/hooks";
 import type { SearchDatePreset } from "@repo/hooks/chat-search-filters";
 import {
   useConversationSearch,
@@ -21,7 +21,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { FoundMessage } from "@repo/ui/phone/found-message";
 import { requestJump } from "./jump-request";
-import { useScreenChannel } from "./screen-channel";
+import { type ScreenChannel, useScreenChannel } from "./screen-channel";
 
 /**
  * A search inside a conversation on the phone (#6993, the phone's half of
@@ -40,8 +40,22 @@ import { useScreenChannel } from "./screen-channel";
  * message, in this screen's place, so Back still leads to this one's.
  */
 export function SearchScreen({ channelId }: { channelId: string }) {
-  const router = useRouter();
   const { channel } = useScreenChannel(channelId);
+  return (
+    <ConversationPeopleProvider channel={channel ?? { id: channelId }}>
+      <Search channelId={channelId} channel={channel} />
+    </ConversationPeopleProvider>
+  );
+}
+
+function Search({
+  channelId,
+  channel,
+}: {
+  channelId: string;
+  channel: ScreenChannel | null;
+}) {
+  const router = useRouter();
   const viewerId = useViewerUserId();
   const search = useConversationSearch({ channelId, viewerId });
 

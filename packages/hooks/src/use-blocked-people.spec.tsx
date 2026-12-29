@@ -15,15 +15,23 @@ const member = (user_id: string, display_name: string) => ({
   display_name,
 });
 
+const row = (user_id: string, name: string, chapter_name: string) => ({
+  user_id,
+  name,
+  avatar_url: null,
+  chapter_name,
+  created_at: "2026-12-01T12:00:00.000Z",
+});
+
 function blocked({
-  members = [] as string[],
+  members = [] as ReturnType<typeof row>[],
   blocks = [] as { id: string; created_at: string }[],
   kind = "chapter",
 }) {
   const server = fakeSuggestionServer({
     blocks,
     also: {
-      "/v1/chat/blocks": { blocked_user_ids: members },
+      "/v1/blocks": { people: members },
       "/v1/members/roster": [member("tess", "Tess Vaughn")],
       "/v1/chapters/current": { id: "chapter-1", name: "Northfield", kind },
     },
@@ -46,11 +54,12 @@ function blocked({
   return { server, result };
 }
 
+const TESS = row("tess", "Tess Vaughn", "Northfield");
 const elsewhere = { id: "b1", created_at: "2026-12-01T12:00:00.000Z" };
 
 describe("Settings' Blocked members (#8869)", () => {
   it("names your chapter's, and says only when for another chapter's", async () => {
-    const { result } = blocked({ members: ["tess"], blocks: [elsewhere] });
+    const { result } = blocked({ members: [TESS], blocks: [elsewhere] });
     await waitFor(() => expect(result.current.list.status).toBe("ready"));
     await waitFor(() =>
       expect(result.current.list.people.map(({ name }) => name)).toEqual([
@@ -63,6 +72,18 @@ describe("Settings' Blocked members (#8869)", () => {
     });
   });
 
+  it("says which chapter someone is in only when it isn't this one", async () => {
+    const { result } = blocked({
+      members: [TESS, row("kai", "Kai Brooks", "Westfield")],
+    });
+    await waitFor(() =>
+      expect(result.current.list.people).toMatchObject([
+        { name: "Kai Brooks", where: "Westfield" },
+        { name: "Tess Vaughn", where: null },
+      ]),
+    );
+  });
+
   it("says Today for a block made today", async () => {
     const { result } = blocked({
       blocks: [{ id: "b1", created_at: new Date().toISOString() }],
@@ -72,7 +93,7 @@ describe("Settings' Blocked members (#8869)", () => {
   });
 
   it("never asks a council's space for the board's blocks", async () => {
-    const { server, result } = blocked({ members: ["tess"], kind: "council" });
+    const { server, result } = blocked({ members: [TESS], kind: "council" });
     await waitFor(() => expect(result.current.list.status).toBe("ready"));
     expect(server.reads("/v1/suggestions/blocks")).toHaveLength(0);
   });

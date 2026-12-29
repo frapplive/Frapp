@@ -115,6 +115,9 @@ const OUTSIDE_THE_APP: Readonly<Record<string, string>> = {
   "/found": "Founding a chapter (#6562).",
   "/sign-in": "Sign-in (#6564); /sign-up goes there since the flip.",
   "/desktop-sign-in": "The desktop app's browser hand-off (#4841).",
+  "/team/reports":
+    "Where Frapp's team handles what's reported between chapters, opened " +
+    "from its email.",
 };
 
 /**

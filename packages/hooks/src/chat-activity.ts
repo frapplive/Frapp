@@ -1,17 +1,103 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  useQueryClient,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 import type { MessageActivity } from "@repo/chat-core/realtime-manager";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import { useFrappClient } from "./use-frapp-client";
 import { chatFeedDown, chatFeedUp, noteChatArrival } from "./chat-feed";
 import { isChannelHeldUnread, trackActivityStamping } from "./read-cursor";
 import { isChannelGone } from "./gone-record";
 import {
+  invalidateSharedConversations,
+  sharedChannelIds,
+} from "./shared-conversations-cache";
+import {
+  CHANNEL_LIST_KEY,
   CHANNEL_UNREAD_COUNTS_KEY,
   forgetChannel,
   invalidateChannelSummaries,
+  invalidateChapterSummaries,
+  type ChannelUnreadCount,
 } from "./use-chat";
+
+/** The ids `GET /v1/channels` or its unread counts hold, or nothing yet. */
+function chapterChannelIds(queryClient: QueryClient): Set<string> {
+  const listed = queryClient.getQueryData<{ id: string }[]>(CHANNEL_LIST_KEY);
+  const counted = queryClient.getQueryData<ChannelUnreadCount[]>(
+    CHANNEL_UNREAD_COUNTS_KEY,
+  );
+  return new Set([
+    ...(listed ?? []).map((row) => row.id),
+    ...(counted ?? []).map((row) => row.channel_id),
+  ]);
+}
+
+/**
+ * Reads again the summaries the touched channels are drawn from: the
+ * chapter's own, the conversations between chapters, or both for a channel
+ * neither holds, which may be new to either. So a message in a busy chapter
+ * channel costs no read of the shared list, nor the other way round.
+ *
+ * The inbox also reports the member's other chapters. A channel that a full
+ * re-read still didn't list is one of those, and is passed over until what
+ * this chapter lists changes.
+ */
+function createSummaryRefresh(
+  queryClient: QueryClient,
+): (touched: ReadonlySet<string> | "all") => void {
+  let elsewhere = { among: "", ids: new Set<string>() };
+  const updates = () =>
+    [CHANNEL_UNREAD_COUNTS_KEY, SHARED_CONVERSATIONS_KEY].map(
+      (key) => queryClient.getQueryState(key)?.dataUpdateCount ?? 0,
+    );
+  return (touched) => {
+    if (touched === "all") {
+      invalidateChannelSummaries(queryClient);
+      return;
+    }
+    const chapter = chapterChannelIds(queryClient);
+    const shared = new Set(sharedChannelIds(queryClient));
+    const listed = () =>
+      [
+        ...chapterChannelIds(queryClient),
+        ...sharedChannelIds(queryClient),
+      ].sort();
+    const unknown = [...touched].filter(
+      (id) => !chapter.has(id) && !shared.has(id),
+    );
+    const skipped =
+      unknown.length > 0 && elsewhere.among === listed().join()
+        ? elsewhere.ids
+        : new Set<string>();
+    const fresh = unknown.filter((id) => !skipped.has(id));
+    if (fresh.length === 0) {
+      if ([...touched].some((id) => chapter.has(id))) {
+        invalidateChapterSummaries(queryClient);
+      }
+      if ([...touched].some((id) => shared.has(id))) {
+        void invalidateSharedConversations(queryClient);
+      }
+      return;
+    }
+    const before = updates();
+    void invalidateChannelSummaries(queryClient).then(() => {
+      // A read that failed, or that nothing on screen asked for, says nothing.
+      if (updates().some((count, at) => count <= before[at]!)) return;
+      const now = listed();
+      const missing = fresh.filter((id) => !now.includes(id));
+      if (missing.length === 0) return;
+      elsewhere = {
+        among: now.join(),
+        ids: new Set([...skipped, ...missing]),
+      };
+    });
+  };
+}
 
 /** What the chat realtime manager reports about traffic outside the open thread. */
 export type ChatActivity = MessageActivity;
@@ -142,8 +228,11 @@ export interface ChatActivityHandler {
 
 /**
  * Keeps the per-channel summaries live (#3698): `GET /v1/channels/unread`,
- * which drives every unread badge, the app badge and the rail's bold rows, and
- * `GET /v1/channels/latest`, which orders and previews the Messages screen.
+ * which drives every unread badge, the app badge and the rail's bold rows,
+ * `GET /v1/channels/latest`, which orders and previews the Messages screen,
+ * and `GET /v1/shared-conversations`, which carries both for the
+ * conversations between chapters. A round reads only the ones its messages
+ * are in ({@link createSummaryRefresh}).
  *
  * - A message from someone else in the thread the member is looking at
  *   re-stamps that channel's read cursor before the summaries are read again.
@@ -157,10 +246,10 @@ export interface ChatActivityHandler {
  *   this handler never reads the open channel's count behind its newest
  *   message. A read the counts query starts itself (stale, window focus) can
  *   still, until the held stamp lands.
- * - A `changed` (an edit or delete, #4442) reads both again and stamps
+ * - A `changed` (an edit or delete, #4442) reads them again and stamps
  *   nothing: no new message arrived to be read.
- * - Anything else reads both summaries again.
- * - A `resync` reads both again, and first re-stamps the channel being looked
+ * - Anything else reads them again.
+ * - A `resync` reads every summary again, and first re-stamps the channel being looked
  *   at: whatever arrived in it while the app was away, the member is now
  *   looking at, and nothing else would stamp it until they leave.
  * - A `joined` (the inbox's first join, nothing dropped) is a resync only if
@@ -171,7 +260,8 @@ export interface ChatActivityHandler {
  *   read yet need nothing: their first read starts after the join. A message
  *   in that gap in the channel being looked at may still count as unread
  *   until the member leaves it; it is on screen, and its rail row shows no
- *   badge while it is the active channel.
+ *   badge while it is the active channel. The conversations between chapters
+ *   are checked the same way, on their own read.
  *
  * - A `dropped` reads and stamps nothing: it is `chat-feed.ts`'s, which keeps
  *   what the feed can vouch for.
@@ -186,7 +276,7 @@ export interface ChatActivityHandler {
  * The re-reads themselves aren't waited on: a slow or retrying summary read
  * must not hold back the next message's update.
  *
- * Message traffic invalidates those two keys exactly, never the `["channels"]`
+ * Message traffic invalidates those keys exactly, never the `["channels"]`
  * prefix, which would also re-read the channel list, its categories and every
  * open channel's detail on every message in the chapter. Only `unavailable`,
  * which says the channel set itself changed, reads the prefix.
@@ -199,7 +289,13 @@ export function createChatActivityHandler(
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** Ends the pending `joined` check, if any. */
   let stopJoinCheck = () => {};
-  let refresh = false;
+  /** The channels whose summaries are out of date, or every one. */
+  let touched: Set<string> | "all" = new Set();
+  const touch = (channelId: string) => {
+    if (touched !== "all") touched.add(channelId);
+  };
+  const isTouched = () => touched === "all" || touched.size > 0;
+  const refreshSummaries = createSummaryRefresh(options.queryClient);
   const stamps = new Set<string>();
   let disposed = false;
   const closed = options.closed ?? (() => false);
@@ -218,23 +314,20 @@ export function createChatActivityHandler(
     // before the hold (#3723).
     const toStamp = [...stamps].filter((id) => !isChannelHeldUnread(id));
     stamps.clear();
-    const shouldRefresh = refresh || toStamp.length > 0;
-    refresh = false;
+    toStamp.forEach(touch);
     // A failed stamp still re-reads: the count is then the server's honest
     // answer, which is better than a badge left stale.
     await Promise.allSettled(toStamp.map((id) => options.markRead(id)));
     // Asked here, where every way to a read ends, the stamps sent on leaving
     // and a round that was already waiting included.
-    if (disposed || !shouldRefresh || closed()) return;
+    if (disposed || !isTouched() || closed()) return;
     // A stamp the throttle holds is behind the message it is for, so a read
     // of the counts now would count that message in the channel being read.
     // The re-read waits for the held stamp's round, at most one window
     // (#5937), or for the stamp being dropped.
-    if (heldStamps.size > 0) {
-      refresh = true;
-      return;
-    }
-    invalidateChannelSummaries(options.queryClient);
+    if (heldStamps.size > 0) return;
+    refreshSummaries(touched);
+    touched = new Set();
   };
 
   const flush = () => {
@@ -246,8 +339,9 @@ export function createChatActivityHandler(
   };
 
   /*
-    Decides, `joinCheckMs` after the join, whether a read of the unread counts
-    started after it. Such a read is seen two ways:
+    Decides, `joinCheckMs` after the join, whether a read under `queryKey`
+    started after it, and calls `missed` when none did. Such a read is seen
+    two ways:
     - a `fetch` action, dispatched when a read starts on an idle query;
     - a promise other than the one in flight at the join. A refetch that
       cancels and replaces a running one dispatches no `fetch` action, but
@@ -262,58 +356,63 @@ export function createChatActivityHandler(
     yet hands an invalidation the running promise and sends nothing new. So
     the resync waits for that read to settle first.
   */
-  const checkJoin = () => {
-    stopJoinCheck();
+  const checkRead = (queryKey: QueryKey, missed: () => void): (() => void) => {
     const cache = options.queryClient.getQueryCache();
-    const unread = cache.find({
-      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
-      exact: true,
-    });
+    const read = cache.find({ queryKey, exact: true });
     const neverRead =
-      !unread ||
-      (unread.state.dataUpdatedAt === 0 && unread.state.fetchStatus === "idle");
-    if (neverRead) return;
-    const promiseAtJoin = unread.promise;
+      !read ||
+      (read.state.dataUpdatedAt === 0 && read.state.fetchStatus === "idle");
+    if (neverRead) return () => {};
+    const promiseAtJoin = read.promise;
     let readSinceJoin = false;
     const sentSinceJoin = () =>
       readSinceJoin ||
-      (unread.promise !== undefined && unread.promise !== promiseAtJoin) ||
-      cache.find({ queryKey: CHANNEL_UNREAD_COUNTS_KEY, exact: true }) !==
-        unread;
+      (read.promise !== undefined && read.promise !== promiseAtJoin) ||
+      cache.find({ queryKey, exact: true }) !== read;
     const unsubscribe = cache.subscribe((event) => {
-      if (event.type !== "updated" || event.query !== unread) return;
+      if (event.type !== "updated" || event.query !== read) return;
       if (
         event.action.type === "fetch" ||
-        (event.action.type === "success" && unread.promise !== promiseAtJoin)
+        (event.action.type === "success" && read.promise !== promiseAtJoin)
       ) {
         readSinceJoin = true;
-        stopJoinCheck();
+        stop();
       }
     });
     let stopped = false;
     const timeout = setTimeout(() => {
-      if (sentSinceJoin()) {
-        stopJoinCheck();
-        return;
-      }
-      const running =
-        unread.state.fetchStatus === "fetching" ? unread.promise : undefined;
-      const resync = () => {
-        if (stopped || sentSinceJoin()) {
-          stopJoinCheck();
-          return;
-        }
-        stopJoinCheck();
-        handle({ type: "resync" });
+      const settle = () => {
+        const isMissed = !stopped && !sentSinceJoin();
+        stop();
+        if (isMissed) missed();
       };
-      if (running) running.then(resync, resync);
-      else resync();
+      const running =
+        !sentSinceJoin() && read.state.fetchStatus === "fetching"
+          ? read.promise
+          : undefined;
+      if (running) running.then(settle, settle);
+      else settle();
     }, joinCheckMs);
-    stopJoinCheck = () => {
+    const stop = () => {
       stopped = true;
       unsubscribe();
       clearTimeout(timeout);
-      stopJoinCheck = () => {};
+    };
+    return stop;
+  };
+
+  const checkJoin = () => {
+    stopJoinCheck();
+    const stopUnread = checkRead(CHANNEL_UNREAD_COUNTS_KEY, () =>
+      handle({ type: "resync" }),
+    );
+    const stopShared = checkRead(SHARED_CONVERSATIONS_KEY, () => {
+      sharedChannelIds(options.queryClient).forEach(touch);
+      timer ??= setTimeout(flush, delayMs);
+    });
+    stopJoinCheck = () => {
+      stopUnread();
+      stopShared();
     };
   };
 
@@ -351,7 +450,7 @@ export function createChatActivityHandler(
           // `flushStamps`. Stamping now would read what arrived since, unseen.
           // A re-read the held stamp deferred still runs.
           if (options.viewing() === channelId) stampNow(channelId);
-          else if (!refresh) return;
+          else if (!isTouched()) return;
           timer ??= setTimeout(flush, 0);
         },
         last + stampIntervalMs - now,
@@ -372,7 +471,7 @@ export function createChatActivityHandler(
         heldStamps.delete(channelId);
       }
     }
-    if (stamps.size === 0 && !refresh) return;
+    if (stamps.size === 0 && !isTouched()) return;
     if (timer) clearTimeout(timer);
     flush();
   };
@@ -393,13 +492,13 @@ export function createChatActivityHandler(
       return;
     }
     if (activity.type === "resync") {
-      refresh = true;
+      touched = "all";
       // Not throttled: it is rare (a rejoin, a return to the foreground), and
       // what arrived while away has to be read at once.
       const viewed = options.viewing();
       if (viewed) stampNow(viewed);
     } else if (activity.type === "changed") {
-      refresh = true;
+      touch(activity.channelId);
     } else {
       const viewerId = options.viewerId();
       const fromSomeoneElse =
@@ -409,7 +508,7 @@ export function createChatActivityHandler(
         stampThrottled(activity.channelId);
         return;
       }
-      refresh = true;
+      touch(activity.channelId);
     }
     timer ??= setTimeout(flush, delayMs);
   };
@@ -422,7 +521,7 @@ export function createChatActivityHandler(
     for (const held of heldStamps.values()) clearTimeout(held);
     heldStamps.clear();
     stamps.clear();
-    refresh = false;
+    touched = new Set();
   };
 
   return { handle, flushStamps, dispose };

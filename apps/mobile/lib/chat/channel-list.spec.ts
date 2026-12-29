@@ -3,7 +3,6 @@ import {
   isDirectChannel,
   selectCategories,
   selectChannels,
-  selectPostCapability,
 } from "./channel-list";
 
 /**
@@ -267,104 +266,6 @@ describe("isDirectChannel", () => {
         }),
       ).toBe(false);
     }
-  });
-});
-
-describe("selectPostCapability", () => {
-  it("reads can_post and is_read_only off the row", () => {
-    expect(
-      selectPostCapability({ can_post: false, is_read_only: true }),
-    ).toEqual({
-      canPost: false,
-      isAuditLog: false,
-      takesCardAnswers: true,
-    });
-    expect(
-      selectPostCapability({ can_post: true, is_read_only: false }),
-    ).toEqual({
-      canPost: true,
-      isAuditLog: false,
-      takesCardAnswers: true,
-    });
-  });
-
-  it("distinguishes can_post false without a who-can-post list from read-only", () => {
-    expect(
-      selectPostCapability({ can_post: false, is_read_only: false }),
-    ).toEqual({
-      canPost: false,
-      isAuditLog: false,
-      takesCardAnswers: true,
-    });
-  });
-
-  // `GET /v1/channels/{id}` still returns an archived Group DM to whoever can
-  // read it, with can_post false and is_read_only false (#2199).
-  it("reads archived_at, so an archived Group DM isn't mistaken for any other refusal", () => {
-    expect(
-      selectPostCapability({
-        can_post: false,
-        is_read_only: false,
-        archived_at: "2026-09-30T12:00:00.000Z",
-      }),
-    ).toEqual({
-      canPost: false,
-      isAuditLog: false,
-      takesCardAnswers: false,
-    });
-    expect(
-      selectPostCapability({
-        can_post: true,
-        is_read_only: false,
-        archived_at: null,
-      }),
-    ).toEqual({
-      canPost: true,
-      isAuditLog: false,
-      takesCardAnswers: true,
-    });
-  });
-
-  it("defaults to postable, not-read-only while the payload hasn't loaded", () => {
-    // Matches web's `canPost = true` default — the initial-fetch window
-    // should not flash the composer disabled.
-    expect(selectPostCapability(undefined)).toEqual({
-      canPost: true,
-      isAuditLog: false,
-      takesCardAnswers: true,
-    });
-    expect(selectPostCapability(null)).toEqual({
-      canPost: true,
-      isAuditLog: false,
-      takesCardAnswers: true,
-    });
-  });
-
-  it("defaults can_post to true on a malformed value rather than locking the composer", () => {
-    expect(
-      selectPostCapability({ can_post: "no", is_read_only: true }),
-    ).toEqual({
-      canPost: true,
-      isAuditLog: false,
-      takesCardAnswers: true,
-    });
-  });
-});
-
-// #3909: `#chapter-audit` is system-write only.
-describe("the audit log", () => {
-  it("never offers a post there, even when the row says can_post", () => {
-    expect(
-      selectPostCapability({
-        can_post: true,
-        is_read_only: true,
-        is_audit_log: true,
-      }),
-    ).toEqual({
-      canPost: false,
-      isAuditLog: true,
-      takesCardAnswers: true,
-    });
   });
 });
 

@@ -751,10 +751,9 @@ export class ChapterGuard implements CanActivate {
   ): void {
     if (READ_METHODS.has(method.toUpperCase())) return;
 
-    const moduleKey = this.reflector.getAllAndOverride<string | undefined>(
-      REQUIRED_MODULE_KEY,
-      [context.getHandler(), context.getClass()],
-    );
+    const moduleKey = this.reflector.getAllAndOverride<
+      string | null | undefined
+    >(REQUIRED_MODULE_KEY, [context.getHandler(), context.getClass()]);
     if (!moduleKey) return;
 
     assertModuleEnabled(enabledModules, moduleKey);

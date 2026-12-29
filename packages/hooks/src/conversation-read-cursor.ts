@@ -16,11 +16,8 @@ import {
   isChannelHeldUnread,
   releaseChannelUnread,
 } from "./read-cursor";
-import {
-  useChannelUnreadCounts,
-  useMarkChannelRead,
-  useMarkMessageUnread,
-} from "./use-chat";
+import { useAllUnread } from "./shared-conversations";
+import { useMarkChannelRead, useMarkMessageUnread } from "./use-chat";
 import { hasUnreadChannelNotifications } from "./use-notifications";
 
 /**
@@ -172,7 +169,7 @@ export function useConversationOpenMark(
   channelId: string,
   stamped: UnreadArrival | null = null,
 ): NewMessagesMark | null {
-  const counts = useChannelUnreadCounts();
+  const counts = useAllUnread();
   const [taken, setTaken] = useState<{
     channelId: string;
     arrival: UnreadArrival | null;

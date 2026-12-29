@@ -80,17 +80,20 @@ export type ThreadTools = {
   density?: RowKit["density"];
   /** Who is still in the chapter, for a menu's Report (`rosterMembership`). */
   isMember: MemberLookup;
-  /** `channels:manage`: pin and unpin the first message. */
+  /** `channels:manage`, or `can_remove` between chapters. */
   canManage: boolean;
-  /** The member may reply here (`channelAllowsThreadReplies`). */
+  /** The member may reply here, and react (`channelWriting`'s `thread`). */
   canReply: boolean;
+  canReact: boolean;
   /** And post in the channel, which an edit of the first message needs. */
   canPost: boolean;
   /** Timed out or muted in the channel (#8299): the box that says so. */
   held: ComposerHold | null;
   /** What stands in the composer's place when the member may not reply. */
-  closedLine: string;
+  closedLine: string | null;
   isAuditLog: boolean;
+  /** People from more than one chapter are in it. */
+  between: boolean;
   /**
    * The channel's row writes (`useChatChannel`): `null` for the first
    * message, which is a channel message, and the thread for a reply, whose
@@ -318,10 +321,12 @@ export function ThreadPane({
     isMember,
     canManage,
     canReply,
+    canReact,
     canPost,
     held,
     closedLine,
     isAuditLog,
+    between,
     act,
     readerIds,
     closePoll,
@@ -340,6 +345,7 @@ export function ThreadPane({
     canReply,
     canManage,
     isAuditLog,
+    between,
     takesAnswers: act !== null,
     list: null,
     extrasFor,
@@ -375,7 +381,7 @@ export function ThreadPane({
       menuOf,
       canReply: false,
       startReply: () => undefined,
-      canReact: canReply,
+      canReact,
       toggleReaction: reactionToggle(
         viewerId,
         (id, emoji) => settle(id, react(id, emoji, rootOf(id))),
@@ -416,7 +422,7 @@ export function ThreadPane({
       forwardOf,
       blockState,
       menuOf,
-      canReply,
+      canReact,
       react,
       unreact,
       settle,
@@ -643,7 +649,9 @@ export function ThreadPane({
       />
       <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       {body}
-      <ScheduledLine channelId={channelId} threadRootId={rootId} />
+      {between ? null : (
+        <ScheduledLine channelId={channelId} threadRootId={rootId} />
+      )}
       {canReply ? (
         <Composer
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
@@ -693,19 +701,19 @@ export function ThreadPane({
               if (messageId === rootId && !heldRoot) refreshRoot();
             })
           }
-          sendLater={sendLater}
+          sendLater={between ? null : sendLater}
         />
       ) : held ? (
         <ComposerHeld
           hold={held}
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
         />
-      ) : (
+      ) : closedLine ? (
         <ComposerClosed
           line={closedLine}
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
         />
-      )}
+      ) : null}
       {menu.node}
     </Pane>
   );

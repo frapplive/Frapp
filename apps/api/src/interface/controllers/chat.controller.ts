@@ -752,6 +752,7 @@ export class ChatController {
             attachment_count: Array.isArray(body.attachments)
               ? body.attachments.length
               : 0,
+            between: result.message.from_chapter_id != null,
           },
   )
   // Web's `/poll` and New poll dialog, and mobile's New poll sheet, post a `kind: 'poll'` message
@@ -766,6 +767,7 @@ export class ChatController {
         choice_mode: cardPollChoiceMode(poll),
         option_count: cardPollOptionIds(poll)?.length ?? 0,
         has_expiry: typeof poll.closes_at === 'string' && poll.closes_at !== '',
+        between: result.message.from_chapter_id != null,
       };
     },
   )
@@ -800,6 +802,7 @@ export class ChatController {
       gif,
       mention_picks: dto.mention_picks,
       enabled_modules: enabledModules,
+      between: true,
       // A role picker (#4958) is an officer's post listing marked roles;
       // the service calls this after its replay check.
       assertRolePicker: (roleIds) =>

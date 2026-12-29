@@ -7,6 +7,7 @@ import {
   useBlockedUserIds,
   useBlockMember,
   useReportMessage,
+  useUnblockEverywhere,
   useUnblockMember,
 } from "./use-chat-safety";
 import {
@@ -15,6 +16,7 @@ import {
   CHANNEL_UNREAD_COUNTS_KEY,
 } from "./use-chat";
 import { needsYouKeys } from "./needs-you";
+import { rosterQueryKey } from "./use-members";
 import { notificationKeys } from "./use-notifications";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -481,6 +483,164 @@ describe("useBlockMember / useUnblockMember", () => {
       ).toEqual({});
     },
   );
+});
+
+describe("blocks between chapters", () => {
+  /**
+   * The two lists as the server keeps them: a block made in a chapter is on
+   * both, one made between chapters on the second alone.
+   */
+  function setup(
+    first: { chapter?: string[]; between?: string[]; roster?: string[] } = {},
+    /** Who the server finds in the chapter. */
+    members: string[] = [ALICE],
+  ) {
+    const server = {
+      chapter: new Set(first.chapter),
+      between: new Set([...(first.between ?? []), ...(first.chapter ?? [])]),
+    };
+    const client = {
+      GET: vi.fn(async (path: string) =>
+        path === "/v1/blocks"
+          ? ok({
+              people: [...server.between].map((user_id) => ({
+                user_id,
+                name: "Kai Brooks",
+              })),
+            })
+          : blockList([...server.chapter]),
+      ),
+      POST: vi.fn(
+        async (path: string, { body }: { body: { user_id: string } }) => {
+          const own = path === "/v1/chat/blocks";
+          if (own && !members.includes(body.user_id)) {
+            return failed(404, { message: "Member not found" });
+          }
+          server.between.add(body.user_id);
+          if (own) server.chapter.add(body.user_id);
+          return ok(undefined);
+        },
+      ),
+      DELETE: vi.fn(
+        async (
+          path: string,
+          { params }: { params: { path: { userId: string } } },
+        ) => {
+          server.chapter.delete(params.path.userId);
+          // Another chapter's block on them stays when this one's ends.
+          if (path === "/v1/blocks/{userId}") {
+            server.between.delete(params.path.userId);
+          }
+          return ok(undefined);
+        },
+      ),
+    };
+    const queryClient = createTestQueryClient();
+    if (first.roster) {
+      queryClient.setQueryData(
+        rosterQueryKey(CHAPTER),
+        first.roster.map((user_id) => ({ user_id })),
+      );
+    }
+    const { result } = renderHook(
+      () => ({
+        chapter: useBlockedUserIds(),
+        between: useBlockedUserIds("between"),
+        block: useBlockMember(),
+        unblock: useUnblockMember(),
+        blockHere: useBlockMember("s-1"),
+        unblockEverywhere: useUnblockEverywhere(),
+      }),
+      { wrapper: createWrapper(queryClient, client) },
+    );
+    const blocked = () => [
+      result.current.chapter.ids.has(ALICE),
+      result.current.between.ids.has(ALICE),
+    ];
+    const settled = () =>
+      waitFor(() => {
+        expect(result.current.chapter.isRetrying).toBe(false);
+        expect(result.current.between.isRetrying).toBe(false);
+        expect(result.current.between.status).toBe("ready");
+      });
+    return { client, result, blocked, settled };
+  }
+
+  it("masks someone blocked in the chapter in both places", async () => {
+    const { result, blocked, settled } = setup();
+    await settled();
+    await act(() => result.current.block.mutateAsync(ALICE));
+    await waitFor(() => expect(blocked()).toEqual([true, true]));
+    await settled();
+    expect(blocked()).toEqual([true, true]);
+  });
+
+  const posted = (client: ReturnType<typeof setup>["client"]) =>
+    client.POST.mock.calls.map(([path]) => path);
+
+  it("blocks someone of the member's own chapter there, as anywhere in the chapter", async () => {
+    const { client, result, blocked, settled } = setup({ roster: [ALICE] });
+    await settled();
+    await act(() => result.current.blockHere.mutateAsync(ALICE));
+    expect(posted(client)).toEqual(["/v1/chat/blocks"]);
+    await waitFor(() => expect(blocked()).toEqual([true, true]));
+    await settled();
+    expect(blocked()).toEqual([true, true]);
+  });
+
+  it("blocks someone from another chapter by the conversation, and leaves the chapter's own list alone", async () => {
+    const { client, result, blocked, settled } = setup({ roster: [BOB] });
+    await settled();
+    await act(() => result.current.blockHere.mutateAsync(ALICE));
+    expect(client.POST.mock.calls).toEqual([
+      ["/v1/blocks", { body: { user_id: ALICE, channel_id: "s-1" } }],
+    ]);
+    await waitFor(() => expect(blocked()).toEqual([false, true]));
+    await settled();
+    expect(blocked()).toEqual([false, true]);
+  });
+
+  it.each([
+    ["with no roster to ask, in the chapter", {}, [ALICE], [true, true], 1],
+    ["with no roster to ask, in another", {}, [], [false, true], 2],
+    ["who just left the chapter", { roster: [ALICE] }, [], [false, true], 2],
+  ])(
+    "asks the server about someone %s",
+    async (_, first, members, on, asked) => {
+      const { client, result, blocked, settled } = setup(first, members);
+      await settled();
+      await act(() => result.current.blockHere.mutateAsync(ALICE));
+      expect(posted(client)).toHaveLength(asked);
+      await settled();
+      expect(blocked()).toEqual(on);
+    },
+  );
+
+  it("keeps someone masked between chapters while another block on them remains", async () => {
+    const { result, blocked, settled } = setup({ chapter: [ALICE] });
+    await settled();
+    await act(() => result.current.unblock.mutateAsync(ALICE));
+    await settled();
+    expect(blocked()).toEqual([false, true]);
+  });
+
+  it("ends it in both places when unblocked everywhere", async () => {
+    const { result, blocked, settled } = setup({ chapter: [ALICE] });
+    await settled();
+    expect(blocked()).toEqual([true, true]);
+    await act(() => result.current.unblockEverywhere.mutateAsync(ALICE));
+    await waitFor(() => expect(blocked()).toEqual([false, false]));
+    expect(result.current.between.unblocked.has(ALICE)).toBe(true);
+  });
+
+  it("is unavailable, never empty, for an answer it can't read", async () => {
+    const { result } = renderHook(() => useBlockedUserIds("between"), {
+      wrapper: createWrapper(createTestQueryClient(), {
+        GET: vi.fn().mockResolvedValue(ok({})),
+      }),
+    });
+    await waitFor(() => expect(result.current.status).toBe("unavailable"));
+  });
 });
 
 describe("useReportMessage", () => {

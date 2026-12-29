@@ -7,7 +7,11 @@ import { MAKE_FIND_TIME_EVENT_FAILED } from "@repo/chat-core/find-times";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { failureLine } from "@repo/hooks/error-copy";
 import { useMakeFindTimeEvent } from "@repo/hooks/use-find-time-schedule";
-import { CHAT_DETAILS_PANE, ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  CHAT_DETAILS_PANE,
+  isBetweenChapters,
+  ONE_SHOT_ADDRESS_PARAMS,
+} from "@repo/validation";
 import {
   closeAddress,
   consumeAddressParam,
@@ -78,7 +82,14 @@ export function useConversationPanes({
   const [asking, setAsking] = useState<
     AskedPane | { form: OpenForm } | { schedule: FindTimeSchedule } | null
   >(null);
-  const asked = typeof asking === "string" ? asking : null;
+  // Between chapters there is a search and a poll to make; the rest is a
+  // chapter's own channel's.
+  const between = isBetweenChapters(channel);
+  const asked =
+    typeof asking === "string" &&
+    (!between || asking === "search" || asking === "poll")
+      ? asking
+      : null;
   const form =
     typeof asking === "object" && asking && "form" in asking
       ? asking.form
@@ -105,7 +116,7 @@ export function useConversationPanes({
     asked,
     form,
     schedule: scheduling,
-    channel: !direct,
+    channel: !direct && !between,
   });
   // The shell's panel opened over a pane that was open here: that pane steps
   // out of sight and the conversation stays, since a member asks about what
@@ -129,6 +140,10 @@ export function useConversationPanes({
 
   const setMembers = (shown: boolean) =>
     remembers ? setMembersShown(shown) : setMembersHere(shown);
+  // The shell's panel closes for them, so over it this is the wide window's
+  // own choice, and is remembered as it is there.
+  const revealMembers = () =>
+    beside && !direct ? setMembersShown(true) : setMembers(true);
   // Opening is a step in history; closing goes Back over it when this tab
   // pushed it, as today's chat does, so Back never lands on the same page.
   // A thread takes the pane from a profile, which doesn't come back after.
@@ -156,18 +171,21 @@ export function useConversationPanes({
   const close = useCallback(() => setAsking(null), []);
 
   // The sidebar asked for one of this conversation's panes (#7833, #7899):
-  // its right click's Channel details or Pinned messages. Open it here, over
-  // a thread as the header would.
+  // its right click's Channel details, Pinned messages or People. Open it
+  // here, over a thread as the header would.
   const { paneAsked, paneOpened } = useOpenChannelDesk();
   const paneHere =
     paneAsked?.channelId === channel.id &&
     !(direct && paneAsked.pane === "details")
       ? paneAsked.pane
       : null;
-  const [paneTaken, setPaneTaken] = useState<AskedPane | null>(null);
+  const [paneTaken, setPaneTaken] = useState<typeof paneHere>(null);
   if (paneHere !== paneTaken) {
     setPaneTaken(paneHere);
-    if (paneHere) setAsking(paneHere);
+    if (paneHere === "members") {
+      setAsking(null);
+      revealMembers();
+    } else if (paneHere) setAsking(paneHere);
   }
   useEffect(() => {
     if (!paneHere) return;
@@ -191,10 +209,7 @@ export function useConversationPanes({
   const showMembers = () => {
     if (threadIsOpen) closeThread();
     openAsked(null);
-    // The shell's panel closes for them, so this is the wide window's own
-    // choice, and is remembered as it is there.
-    if (beside && !direct) setMembersShown(true);
-    else setMembers(true);
+    revealMembers();
   };
 
   // Beside `thread=`, `message=` is a reply in that thread (#4975), which

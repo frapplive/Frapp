@@ -182,7 +182,7 @@ export const FEATURE_EVENTS = {
   // Polls (a poll is a chat message of kind `poll`)
   'poll-created': {
     feature: 'polls',
-    properties: ['choice_mode', 'option_count', 'has_expiry'],
+    properties: ['choice_mode', 'option_count', 'has_expiry', 'between'],
   },
   'poll-voted': {
     feature: 'polls',
@@ -222,7 +222,7 @@ export const FEATURE_EVENTS = {
   // Chat
   'message-sent': {
     feature: 'chat',
-    properties: ['kind', 'is_reply', 'attachment_count'],
+    properties: ['kind', 'is_reply', 'attachment_count', 'between'],
   },
   'announcement-posted': { feature: 'announcements', properties: [] },
   'message-forwarded': { feature: 'chat', properties: ['has_comment'] },
@@ -233,7 +233,10 @@ export const FEATURE_EVENTS = {
     feature: 'chat',
     properties: ['type', 'is_read_only', 'has_category'],
   },
-  'message-reported': { feature: 'chat', properties: ['reason'] },
+  'message-reported': { feature: 'chat', properties: ['reason', 'to'] },
+  // Between chapters. Who was blocked is never sent.
+  'shared-person-blocked': { feature: 'chat', properties: [] },
+  'shared-person-unblocked': { feature: 'chat', properties: [] },
 
   // Documents and backwork
   'document-uploaded': {

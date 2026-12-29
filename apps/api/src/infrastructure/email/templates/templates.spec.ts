@@ -15,6 +15,7 @@ import { interestFormReceiptEmail } from './interest-form-receipt.email';
 import { inviteEmail } from './invite.email';
 import { contactEmailCodeEmail } from './contact-email-code.email';
 import { schoolCodeEmail } from './school-code.email';
+import { sharedReportEmail } from './shared-report.email';
 import { suggestionEmail } from './suggestion.email';
 import { waitlistJoinedEmail } from './waitlist.email';
 
@@ -441,6 +442,15 @@ describe('the onboarding emails in the new look (#6566)', () => {
     expect(subject).toBe('Suggestion: Pin messages in a channel');
     expect(text).toContain('Dates get buried.');
     expect(text).toContain('Jordan Reyes, Northfield');
+    expect(text).toContain(url);
+  });
+
+  it('tells the team why a message between chapters was reported, and where to read it', () => {
+    const url = 'https://app.frapp.live/team/reports';
+    const { subject, text } = renderEmail(
+      sharedReportEmail({ reason: 'self_harm', url }),
+    );
+    expect(subject).toBe('Reported message: self harm');
     expect(text).toContain(url);
   });
 

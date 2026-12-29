@@ -3,8 +3,8 @@ import { router } from "expo-router";
 import {
   countsLookUnread,
   sidebarUnreadCounts,
+  useAllUnread,
   useCategories,
-  useChannelUnreadCounts,
   useLeaveChannel,
   useNameConversationForm,
   HIDE_CONVERSATION_CONFIRM_ACTION,
@@ -142,6 +142,8 @@ export function useConversationActions({
  *   link, then Leave, red, behind a line.
  * - a one-to-one: the same without Name and People, and Hide in place of
  *   Leave.
+ * - one between chapters: People, Notifications, Mark as read and Copy link.
+ *   It is no chapter's to change.
  *
  * Notifications opens the levels and Mute for a while (`NotificationSheet`),
  * as the row's long press does. Leaving or hiding goes back to Messages;
@@ -169,7 +171,7 @@ export function useConversationMenu(
     () => (categories.data ?? []) as ChapterCategoryRow[],
     [categories.data],
   );
-  const counts = sidebarUnreadCounts(useChannelUnreadCounts());
+  const counts = sidebarUnreadCounts(useAllUnread());
   const direct = conversation?.direct === true;
   const actions = useConversationActions({
     titleOf: () => conversation?.title ?? "",
@@ -186,7 +188,7 @@ export function useConversationMenu(
     },
     pinnedMessages: onPinned,
     name: actions.name,
-    // A group's people, under its name, as web's ⋯ has them.
+    // A group's people, or those of a conversation between chapters.
     people: (channel) => router.push(membersPath(channel.id)),
     leave: actions.leave,
     onDeleted: () => router.dismissTo(TABS.chat.path),

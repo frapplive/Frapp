@@ -32,7 +32,11 @@ import { ChannelAccessService } from './channel-access.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { ChatBlockService } from './chat-block.service';
 import { ChatReactionNotifyService } from './chat-reaction-notify.service';
-import { ConflictError, InvalidInputError } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * Applies the shared poll rules to a chat-card vote, translating a rejection
@@ -155,11 +159,12 @@ export class ChatReactionService {
     deduplicated: boolean;
     updated?: boolean;
   }> {
-    const message = await this.channelAccess.assertMessageAccess(
+    const { message, channel } = await this.channelAccess.messageAndChannel(
       messageId,
       chapterId,
       userId,
       cardActionOperation(input.action_type),
+      { between: true },
     );
 
     // A deleted message takes no reaction, vote or card response, as it takes
@@ -178,6 +183,16 @@ export class ChatReactionService {
     const isVote = input.action_type === CARD_VOTE_ACTION_TYPE;
     const isAvailability = input.action_type === AVAILABILITY_ACTION_TYPE;
     let stored = payload;
+
+    // Between chapters a message takes a reaction, and a poll a vote. Every
+    // other card belongs to one chapter, so there is none here to answer.
+    if (
+      channel.seat &&
+      !isReactionActionType(input.action_type) &&
+      !(isVote && message.kind === 'poll')
+    ) {
+      throw new NotFoundError('Message not found');
+    }
 
     // A claim on a sign-up card (#3926) has its own write: the slot limits are
     // checked against everyone else's claims under a lock on the card, which
@@ -199,7 +214,8 @@ export class ChatReactionService {
       // gated, and neither is an emoji reaction on it, which belongs to chat.
       // Before the poll rules, so a closed poll in a disabled module reports
       // the module rather than a deadline nobody can act on.
-      assertModuleEnabled(enabledModules, 'polls');
+      // Between chapters no one chapter's switch decides it.
+      if (!channel.seat) assertModuleEnabled(enabledModules, 'polls');
       assertCardPollVoteAllowed(message.payload, payload);
     }
 

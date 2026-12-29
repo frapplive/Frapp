@@ -6,6 +6,7 @@ import type { ChatDensity } from "@repo/chat-core/density";
 import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { HolidayFlair } from "@repo/chat-core/holiday-flair";
 import type { ChatMessage } from "@repo/chat-core/types";
+import type { ChapterTagProps } from "@repo/ui/phone/chapter-tag";
 import type { View } from "react-native";
 
 /** What every row of one conversation shares, made once by the screen. */
@@ -34,6 +35,8 @@ export type RowKit = {
      * no one for Frapp's own posts, an imported author or someone who left.
      */
     profileId?: string | null;
+    /** Between chapters: the chapter they speak for, and their job there. */
+    tag?: ChapterTagProps | null;
   };
   /**
    * Told each author's name as a row draws it, its own and the one in a

@@ -44,16 +44,28 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     ],
   }),
 }));
+const names = vi.hoisted(() => () => ({
+  byId: { u1: "Elias Brandt", u2: "Ravi Shah", u3: "Sam 🏈" },
+  nameFor: (id: string) =>
+    ({ u1: "Elias Brandt", u2: "Ravi Shah", u3: "Sam 🏈" })[id] ?? null,
+  avatarFor: () => null,
+  avatarTintFor: () => null,
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberDisplayNames: () => ({
-    byId: { u1: "Elias Brandt", u2: "Ravi Shah", u3: "Sam 🏈" },
-    nameFor: (id: string) =>
-      ({ u1: "Elias Brandt", u2: "Ravi Shah", u3: "Sam 🏈" })[id] ?? null,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
+  useMemberDisplayNames: names,
+  useChapterDisplayNames: names,
 }));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => {
+  const { nothingShared } =
+    await import("@repo/hooks/shared-conversation-fixtures");
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/shared-conversations")
+    >()),
+    ...nothingShared(await import("@repo/hooks/use-chat")),
+  };
+});
 // What is typed is asked for at once here; the wait is the hook's own.
 vi.mock("@repo/hooks/use-debounced-value", () => ({
   useDebouncedValue: <T,>(value: T) => value,

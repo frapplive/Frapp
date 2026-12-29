@@ -7,7 +7,8 @@ import { MoveTiming } from "@/frapp/shell/content-marker";
  * The new Frapp's pages that stand outside the shell: Start a council (3H
  * step 3, #7695), which a founder may reach with no chapter yet, and
  * joining (Cutover 4.2, #6560): `/join`, whose invite shows before sign-in,
- * and `/welcome`, the steps after it; and sign-in. The new tree's own root,
+ * and `/welcome`, the steps after it; sign-in; and `/team/reports`, Frapp's
+ * own, for a team that may have no chapter. The new tree's own root,
  * as `(shell)/layout.tsx` has, but not its account gate, which sends an
  * account with no space to `/join`, and no shell; a signed-out visit draws
  * with no account read (`StandaloneGate`). Its

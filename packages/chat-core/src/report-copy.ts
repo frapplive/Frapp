@@ -1,6 +1,10 @@
 import { statusOf } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk/types";
-import { AI_REPORT_COPY } from "@repo/validation";
+import {
+  AI_REPORT_COPY,
+  BETWEEN_WORDS,
+  type ReportReader,
+} from "@repo/validation";
 
 /**
  * What a member reporting a message is told, on web and mobile alike (#2687).
@@ -52,6 +56,9 @@ export const REPORT_REASON_OPTIONS = (
 export const REPORT_SENT_TITLE = "Report sent";
 export const REPORT_SENT_BODY =
   "Your chapter's officers can see it. The member isn't told.";
+/** The same, by who the API says reads it: Frapp, for a message between chapters. */
+export const reportSentBody = (to: ReportReader): string =>
+  to === "frapp" ? BETWEEN_WORDS.reportSent : REPORT_SENT_BODY;
 
 /**
  * The API keeps one open report per member per message and hands the first one

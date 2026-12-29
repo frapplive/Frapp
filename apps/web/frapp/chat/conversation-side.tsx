@@ -5,6 +5,7 @@ import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { canSetChannelBackground, canSetChannelDisplayLock } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import { isCreateKind } from "@repo/hooks/create-drafts";
+import { isSharedRow } from "@repo/hooks/shared-conversations";
 import { unpinWithUndo } from "@repo/hooks/unpin-with-undo";
 import { CONVERSATION_MENU_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
@@ -18,7 +19,7 @@ import { ScheduledNewEventPane } from "./find-time-schedule-pane";
 import { FormPagePane } from "./form-pages";
 import { LinksPane } from "./links-pane";
 import { MeetingPane } from "./meeting-pane";
-import { MembersPane } from "./members-pane";
+import { MembersPane, SharedMembersPane } from "./members-pane";
 import { PinnedPane } from "./pinned-pane";
 import { SearchPane, type SearchHit } from "./search-pane";
 import type { SidePane } from "./side-pane";
@@ -104,6 +105,14 @@ export function ConversationSide({
       seek={panes.threadSeek}
       onSought={panes.threadSought}
       onClose={panes.closeThread}
+      back={back}
+    />
+  ) : side.kind === "members" && isSharedRow(channel) ? (
+    <SharedMembersPane
+      channel={channel}
+      onOpenMember={onOpenMember}
+      openId={openMemberId}
+      onClose={panes.closeMembers}
       back={back}
     />
   ) : side.kind === "members" ? (

@@ -1,5 +1,5 @@
 import { chapterMarkFor } from "@repo/hooks/chapter-identity";
-import { plateOf } from "@repo/theme/paper";
+import { plateOf, UNCOLORED } from "@repo/theme/paper";
 
 export type ChapterMarkProps = {
   name: string | null | undefined;
@@ -71,6 +71,12 @@ export function chapterMarkDrawn({
     },
   } as const;
 }
+
+/** A chapter's letters, and the two ends of what is cut from its color. */
+export const chapterPlate = ({ name, mark_text, color }: MarkedChapter) => ({
+  letters: chapterMarkDrawn({ name, text: mark_text }).letters,
+  ...plateOf(color ?? UNCOLORED),
+});
 
 /** A square to set letters in, a hundred across. */
 export const ACROSS = 100;

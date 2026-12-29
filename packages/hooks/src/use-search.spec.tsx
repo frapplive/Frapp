@@ -66,6 +66,46 @@ describe("useSearch", () => {
     });
   });
 
+  it("puts messages between chapters among the chapter's by time, each with its sender's name", async () => {
+    const hit = (id: string, created_at: string, over: object = {}) => ({
+      id,
+      created_at,
+      author_name: null,
+      ...over,
+    });
+    const client = {
+      GET: vi.fn().mockResolvedValue({
+        data: {
+          members: [],
+          messages: [
+            hit("new", "2026-12-20T00:00:00.000Z"),
+            hit("old", "2026-12-01T00:00:00.000Z"),
+          ],
+          between_messages: [
+            hit("shared", "2026-12-10T00:00:00.000Z", {
+              sender_name: "Kai Brooks",
+            }),
+          ],
+        },
+        error: undefined,
+        response: mockResponse(),
+      }),
+    };
+    const { result } = renderHook(() => useSearch("dues"), {
+      wrapper: createWrapper(queryClient, client),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    const { messages } = result.current.data?.payload as {
+      messages: { id: string; author_name: string | null }[];
+    };
+    expect(messages.map((each) => [each.id, each.author_name])).toEqual([
+      ["new", null],
+      ["shared", "Kai Brooks"],
+      ["old", null],
+    ]);
+  });
+
   it("fails while offline rather than waiting unsaid, and asks again once back", async () => {
     const mockClient = {
       GET: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),

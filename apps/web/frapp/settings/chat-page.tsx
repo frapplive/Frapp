@@ -200,7 +200,7 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
 function BlockedMembers({ onBack }: { onBack: () => void }) {
   const blocked = useBlockedPeople();
   const { people } = blocked;
-  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const { avatarTintFor } = useMemberDisplayNames();
   const [asking, setAsking] = useState<BlockedPerson | null>(null);
   const unblock = useUnblockPersonAsk(asking);
   const note =
@@ -249,7 +249,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
                   <Face
                     size="small"
                     name={person.name}
-                    src={avatarFor(person.userId)}
+                    src={person.avatar}
                     tint={avatarTintFor(person.userId)}
                   />
                 ) : (
@@ -257,7 +257,10 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
                 )
               }
               title={person.name}
-              meta={person.from === "suggestions" ? person.when : undefined}
+              meta={
+                (person.from === "chapter" ? person.where : person.when) ??
+                undefined
+              }
               trailing={
                 <Button
                   label={CHAT_PAGE_WORDS.unblock}

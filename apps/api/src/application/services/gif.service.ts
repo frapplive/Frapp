@@ -175,7 +175,7 @@ export class GifService {
   /**
    * Stars the GIF a chat message shows, from the message itself: its own GIF,
    * or the one a forward of a GIF carries. The member must be able to read the
-   * message (`ChannelAccessService.assertMessageAccess`), and the GIF is read
+   * message (`ChannelAccessService.messageAndChannel`), and the GIF is read
    * from the row, never taken from the client: `metadata.gif` is
    * server-written ({@link messageGif}), so it needs no token. A message
    * stores only the full rendition, so the Favorites tile draws that.
@@ -188,16 +188,18 @@ export class GifService {
     if (!this.gifs.isConfigured()) {
       throw new UnavailableError("GIFs aren't set up yet");
     }
-    const message = await this.channelAccess.assertMessageAccess(
+    const { message, channel } = await this.channelAccess.messageAndChannel(
       messageId,
       chapterId,
       userId,
+      'read',
+      { between: true },
     );
     if (message.is_deleted) throw new NotFoundError('Message not found');
     // As a read would mask the row (`chat-block-mask.ts`): a GIF whose author
     // the caller blocked is not one they were shown, so it is not offered.
     const blocked = new Set(
-      await this.blocks.listBlockedUserIds(chapterId, userId),
+      await this.blocks.blockedIn(channel, chapterId, userId),
     );
     const shown = (senderId: string | null | undefined) =>
       !senderId || !blocked.has(senderId);

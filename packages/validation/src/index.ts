@@ -54,6 +54,8 @@ export * from "./backwork";
 // ── Backwork course names and nicknames (#3848) ──
 export * from "./backwork-courses";
 export * from "./beta-off-modules";
+// Conversations people from more than one chapter are in (#3740).
+export * from "./between-chapters";
 // A member's birthday (#4959): its rules, its words, and where it falls.
 export * from "./birthday";
 export * from "./channel-access-lists";
@@ -443,6 +445,7 @@ export * from "./task-nudge";
 export * from "./task-proof";
 // Who a suggested task names, guessed from its own words (Paul, 2026-11-18).
 export * from "./task-suggestion-guess";
+export * from "./team-reports";
 // Tenant kinds and URL slugs (#5918).
 export * from "./tenant-slug";
 export * from "./thumbhash";

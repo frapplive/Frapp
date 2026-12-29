@@ -8,7 +8,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { throwUnlessOk } from "@repo/api-sdk";
 import { channelPreviewLine } from "@repo/chat-core/channel-preview";
-import { isDirectChannel } from "@repo/validation";
+import { isBetweenChapters, isDirectChannel } from "@repo/validation";
 import {
   AWAY_ROWS_MAX,
   AWAY_SUMMARY_EVENT,
@@ -31,11 +31,11 @@ import { useAiConsent } from "./use-ai";
 import { useAiSurfaces } from "./use-ai-surfaces";
 import type { AwayStretch, AwayStretchHold } from "./use-away-stretch";
 import {
-  useChannelLatestMessages,
-  useChannelNotificationPreferences,
-  useChannelUnreadCounts,
-  useChannels,
-} from "./use-chat";
+  useAllChannels,
+  useAllLatest,
+  useAllLevels,
+  useAllUnread,
+} from "./shared-conversations";
 import { useFrappClient } from "./use-frapp-client";
 import { useMemberDisplayNames } from "./use-members";
 import { useNowDate } from "./use-now";
@@ -118,10 +118,10 @@ export function useAwayCard(input: {
 
   const viewerId = useViewerUserId();
   const now = useNowDate();
-  const channelsQuery = useChannels();
-  const unreadQuery = useChannelUnreadCounts();
-  const latestQuery = useChannelLatestMessages();
-  const levels = useChannelNotificationPreferences();
+  const channelsQuery = useAllChannels();
+  const unreadQuery = useAllUnread();
+  const latestQuery = useAllLatest();
+  const levels = useAllLevels();
   const { nameFor } = useMemberDisplayNames();
   const surfaces = useAiSurfaces({ council: ai.council });
   const consented = useAiConsent().data?.answer === "yes";
@@ -208,10 +208,20 @@ export function useAwayCard(input: {
         line_count: lines,
         unread_count: unreadCount,
       });
+    // Frapp Intelligence never reads what is between chapters, so only the
+    // chapter's own unread can make a summary worth asking for.
+    const own = new Set(
+      channels
+        .filter((channel) => !isBetweenChapters(channel))
+        .map((channel) => channel.id),
+    );
     const skip = awaySummarySkip({
       available: !ai.off && surfaces.catchUp,
       consented,
-      unread: unreadCount,
+      unread: news.reduce(
+        (sum, row) => (own.has(row.channelId) ? sum + row.unread : sum),
+        0,
+      ),
     });
     change(at, (current) => ({
       ...current,

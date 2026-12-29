@@ -39,19 +39,22 @@ vi.mock("@/frapp/shell/use-shell-nav", () => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
+  const { betweenChaptersHooks } = await import("@/test/between-chapters");
   return {
     ...actual,
+    ...(await betweenChaptersHooks({
+      useChannels: () => ({
+        data: state.channels,
+        isError: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      }),
+    })),
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useViewerUserId: () => "me",
     useChannelMembers: () => ({ data: state.members }),
-    useChannels: () => ({
-      data: state.channels,
-      isError: false,
-      isFetching: false,
-      refetch: vi.fn(),
-    }),
   };
 });
 
@@ -59,7 +62,12 @@ import { SIDE_PANE_WORDS } from "@repo/validation";
 import { ChannelDetailsScreen } from "@/frapp/chat/channel-details-screen";
 import { channelDetailsPath, membersPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
+import { peopleAround } from "@/test/between-chapters";
 import { screenText, treeJson } from "@/test/screen-text";
+import {
+  sharedConversationFixture,
+  sharedPersonFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 
 describe("a channel's details screen on the phone", () => {
   let tree: ReactTestRenderer | undefined;
@@ -88,6 +96,38 @@ describe("a channel's details screen on the phone", () => {
   it("has its own address, not Members' (#7899 row 15)", () => {
     expect(channelDetailsPath("c1")).toBe("/channel-details?channel=c1");
     expect(channelDetailsPath("c1")).not.toBe(membersPath("c1"));
+  });
+
+  it("is only its members between chapters, where no chapter can change it", async () => {
+    const was = state.channels;
+    state.channels = [
+      {
+        ...sharedConversationFixture("c1"),
+        council: { id: "ifc", name: "State IFC" },
+      },
+    ];
+    const Around = await peopleAround(async () => ({
+      data: {
+        chapters: [],
+        people: [sharedPersonFixture("kai", { name: "Kai Brooks" })],
+      },
+    }));
+    try {
+      await act(async () => {
+        tree = create(
+          <Around>
+            <FrappUi>
+              <ChannelDetailsScreen channelId="c1" />
+            </FrappUi>
+          </Around>,
+        );
+      });
+      await act(() => new Promise((answered) => setTimeout(answered)));
+      expect(screenText(tree!)).toContain("Kai Brooks");
+      expect(state.details).toEqual([]);
+    } finally {
+      state.channels = was;
+    }
   });
 
   it("is titled with its channel, its details first, then a Members row that opens them", async () => {

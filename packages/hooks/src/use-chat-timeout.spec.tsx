@@ -9,6 +9,14 @@ const reads = vi.hoisted(() => ({
     | { until: string | null; mutes: { channel_id: string | null }[] }
     | undefined,
   tick: 0,
+  stopped: null as { until: string | null } | null,
+  reread: vi.fn(),
+}));
+vi.mock("./shared-conversations", () => ({
+  useSharedConversations: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? { stopped: reads.stopped, councils: [] } : undefined,
+    refetch: reads.reread,
+  }),
 }));
 vi.mock("@tanstack/react-query", async (actual) => ({
   ...(await actual<typeof import("@tanstack/react-query")>()),
@@ -32,6 +40,8 @@ describe("useComposerHold", () => {
     vi.setSystemTime(START);
     reads.tick = START;
     reads.data = undefined;
+    reads.stopped = null;
+    reads.reread.mockClear();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -65,6 +75,30 @@ describe("useComposerHold", () => {
     rerender();
     expect(result.current).toMatchObject({ kind: "timeout" });
     expect(result.current?.detail).toBe("1 hour left");
+  });
+
+  it("holds Frapp's stop between chapters only, and reads the list again as it ends", () => {
+    reads.stopped = { until: at(90_000) };
+    // A chapter's own timeout doesn't reach between chapters.
+    reads.data = { until: at(3_600_000), mutes: [] };
+    const between = { id: "s-1", name: "Presidents", type: "COUNCIL_JOB" };
+    const { result, rerender } = renderHook(
+      ({ channel }) => useComposerHold(channel),
+      { initialProps: { channel: GENERAL } },
+    );
+    expect(result.current).toMatchObject({ kind: "timeout" });
+    rerender({ channel: between });
+    expect(result.current).toMatchObject({
+      kind: "stop",
+      endsAt: START + 90_000,
+    });
+    expect(reads.reread).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(90_100);
+    });
+    rerender({ channel: between });
+    expect(result.current).toBeNull();
+    expect(reads.reread).toHaveBeenCalledTimes(1);
   });
 
   it("holds a mute with no end, and never a DM", () => {

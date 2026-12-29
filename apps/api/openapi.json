@@ -7980,6 +7980,129 @@
         ]
       }
     },
+    "/v1/blocks": {
+      "get": {
+        "operationId": "BlockController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockListDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Everyone the caller blocked, in any chapter",
+        "tags": [
+          "Chat"
+        ]
+      },
+      "post": {
+        "description": "404 unless they are in the conversation, or wrote something in it the caller can read.",
+        "operationId": "BlockController_block_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBlockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedPersonDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Block someone from another chapter (idempotent)",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/blocks/{userId}": {
+      "delete": {
+        "description": "Ends every block the caller made on them, the ones in their own chapters’ chat too.",
+        "operationId": "BlockController_unblock_v1",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unblock someone everywhere (idempotent)",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/users/me/devices": {
       "get": {
         "description": "One row per live Auth session: the device asking first (`current: true`), then the most recently used. Each says which app, what to call it and when it was last used. No location and no IP address.",
@@ -34573,6 +34696,390 @@
           "Chapters"
         ]
       }
+    },
+    "/v1/shared-conversations": {
+      "get": {
+        "description": "A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. Empty for anyone who isn’t an officer in one.",
+        "operationId": "SharedConversationController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedConversationListDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller’s conversations with other chapters, by council",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/shared-conversations/{id}/people": {
+      "get": {
+        "operationId": "SharedConversationController_people_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedConversationPeopleDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who is in a conversation between chapters",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/team/reports": {
+      "get": {
+        "description": "403 `frapp.team_only` for anyone who isn’t on Frapp’s team, here and on every route below. A report about the caller, or on a message they reported, is left out, and answers 404 below.",
+        "operationId": "TeamReportController_list_v1",
+        "parameters": [
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "open",
+              "type": "string",
+              "enum": [
+                "open",
+                "closed"
+              ]
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "description": "The `next` of the page above, for the one after it.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamReportPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Messages reported between chapters, newest first",
+        "tags": [
+          "Team"
+        ]
+      }
+    },
+    "/v1/team/reports/{id}/attachments": {
+      "get": {
+        "description": "409 once it is closed, when its files are released.",
+        "operationId": "TeamReportController_attachments_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TeamReportFileDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The files an open report holds",
+        "tags": [
+          "Team"
+        ]
+      }
+    },
+    "/v1/team/reports/{id}/close": {
+      "post": {
+        "description": "409 when it is already closed.",
+        "operationId": "TeamReportController_close_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamReportDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Close a report and leave its message",
+        "tags": [
+          "Team"
+        ]
+      }
+    },
+    "/v1/team/reports/{id}/remove-message": {
+      "post": {
+        "description": "Closes every open report on it. A message already gone still closes them. 409 when the report is already closed.",
+        "operationId": "TeamReportController_removeMessage_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamReportDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the reported message",
+        "tags": [
+          "Team"
+        ]
+      }
+    },
+    "/v1/team/reports/{id}/stop": {
+      "put": {
+        "description": "Works on an open or a closed report, and doesn’t close it. Again, it replaces how long. 409 when there is no account left to stop.",
+        "operationId": "TeamReportController_stop_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTeamReportStopDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamReportDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop who wrote it from writing to other chapters",
+        "tags": [
+          "Team"
+        ]
+      },
+      "delete": {
+        "operationId": "TeamReportController_liftStop_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Let them write to other chapters again",
+        "tags": [
+          "Team"
+        ]
+      }
     }
   },
   "info": {
@@ -37717,6 +38224,12 @@
             "nullable": true,
             "description": "Null for an imported archive message, which names its author in author_name instead. Kept on a masked row: the blocker chose the block, so reading their own list back is not a disclosure — and without it a client cannot reconcile a server-masked row against the list it applies itself."
           },
+          "from_chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "In a conversation between chapters, the chapter or council the sender wrote for. Null once it is deleted, and in every other channel."
+          },
           "author_name": {
             "type": "string",
             "nullable": true
@@ -38469,6 +38982,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "Null for an imported archive message, which names its author in author_name instead. Kept on a masked row: the blocker chose the block, so reading their own list back is not a disclosure — and without it a client cannot reconcile a server-masked row against the list it applies itself."
+          },
+          "from_chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "In a conversation between chapters, the chapter or council the sender wrote for. Null once it is deleted, and in every other channel."
           },
           "author_name": {
             "type": "string",
@@ -39372,6 +39891,14 @@
               "dismissed"
             ]
           },
+          "to": {
+            "type": "string",
+            "enum": [
+              "officers",
+              "frapp"
+            ],
+            "description": "Who reads it: the chapter’s own officers, or Frapp’s team for a message in a conversation between chapters."
+          },
           "created_at": {
             "type": "string"
           },
@@ -39403,6 +39930,7 @@
           "reason",
           "details",
           "status",
+          "to",
           "created_at",
           "resolved_at",
           "resolved_by",
@@ -39515,6 +40043,14 @@
               "dismissed"
             ]
           },
+          "to": {
+            "type": "string",
+            "enum": [
+              "officers",
+              "frapp"
+            ],
+            "description": "Who reads it: the chapter’s own officers, or Frapp’s team for a message in a conversation between chapters."
+          },
           "created_at": {
             "type": "string"
           },
@@ -39550,6 +40086,7 @@
           "reason",
           "details",
           "status",
+          "to",
           "created_at",
           "resolved_at",
           "resolved_by",
@@ -40386,6 +40923,10 @@
           "draws_chat_pushes": {
             "type": "boolean",
             "description": "Whether this build draws chat pushes itself, as a message from the sender with their photo (Android builds with the app's own notification receiver). The API then sends this token its chat pushes as data-only messages. Omitted means no, and is stored as false."
+          },
+          "opens_shared_chats": {
+            "type": "boolean",
+            "description": "Whether this build can open a conversation between chapters. Only a token that says so is pushed about one. Omitted means no, and is stored as false."
           }
         },
         "required": [
@@ -40828,6 +41369,72 @@
             ]
           }
         }
+      },
+      "BlockedPersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "chapter_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Their chapter when they were blocked; null once it is gone."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "avatar_url",
+          "chapter_name",
+          "created_at"
+        ]
+      },
+      "BlockListDto": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "description": "Everyone the caller blocked, in any chapter, newest first. In a conversation between chapters a client masks these people, and holds what it can’t mask while this read fails.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedPersonDto"
+            }
+          }
+        },
+        "required": [
+          "people"
+        ]
+      },
+      "CreateBlockDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Whom to block."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A conversation between chapters that the caller is in, and that the other person is in or wrote in."
+          }
+        },
+        "required": [
+          "user_id",
+          "channel_id"
+        ]
       },
       "MemberDeviceDto": {
         "type": "object",
@@ -45267,6 +45874,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "Null for an imported archive message, which names its author in author_name instead. Kept on a masked row: the blocker chose the block, so reading their own list back is not a disclosure — and without it a client cannot reconcile a server-masked row against the list it applies itself."
+          },
+          "from_chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "In a conversation between chapters, the chapter or council the sender wrote for. Null once it is deleted, and in every other channel."
           },
           "author_name": {
             "type": "string",
@@ -57219,6 +57832,12 @@
             "nullable": true,
             "description": "Null for an imported archive message, which names its author in author_name instead. Kept on a masked row: the blocker chose the block, so reading their own list back is not a disclosure — and without it a client cannot reconcile a server-masked row against the list it applies itself."
           },
+          "from_chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "In a conversation between chapters, the chapter or council the sender wrote for. Null once it is deleted, and in every other channel."
+          },
           "author_name": {
             "type": "string",
             "nullable": true
@@ -68172,6 +68791,595 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "SharedConversationStopDto": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null until Frapp lifts it."
+          }
+        },
+        "required": [
+          "until"
+        ]
+      },
+      "BetweenChapters": {
+        "type": "string",
+        "enum": [
+          "COUNCIL_JOB",
+          "COUNCIL_ANNOUNCEMENTS"
+        ]
+      },
+      "SharedLatestMessageDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sender_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The sender's `users.id`, or null for an imported archive message, which carries `author_name` instead."
+          },
+          "author_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "content": {
+            "type": "string",
+            "description": "The message body, cut to its first 500 characters, for a preview. Empty for a card or a file-only message. A record it mentions is in words: an event the caller may see by its name, any other as “a task”, “an event” or “a document”."
+          },
+          "kind": {
+            "type": "string",
+            "description": "The message kind (`text`, `event`, `system_audit`, ...)."
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "The audit payload, set only when `kind` is `system_audit`; null for every other kind."
+          },
+          "attachment_count": {
+            "type": "number"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "forwarded_from": {
+            "nullable": true,
+            "description": "When the latest message is a forward (#4864), its copy, `content` cut to 500, so a forward with no comment previews as “Forwarded: …”. Withheld (`sender_blocked: true`) when the caller blocked the original’s author. Null otherwise.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ForwardedMessageDto"
+              }
+            ]
+          },
+          "has_gif": {
+            "type": "boolean",
+            "description": "The latest message is a GIF (#4657). A GIF has no text, so a preview reads “GIF”."
+          },
+          "read_status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "read"
+            ],
+            "nullable": true,
+            "description": "Read receipts (#5519). On a DM or group DM whose latest message is the caller’s: `read` once every other member has read past it, `sent` until then. A member who turned read receipts off never counts as having read it, and a caller who turned them off always gets `sent`. Null on any other row."
+          },
+          "sender_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The sender’s own name. They may be from another chapter, so the caller’s roster can’t name them."
+          },
+          "from_chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chapter or council they wrote for; null once it is deleted."
+          }
+        },
+        "required": [
+          "channel_id",
+          "message_id",
+          "sender_id",
+          "author_name",
+          "content",
+          "kind",
+          "payload",
+          "attachment_count",
+          "created_at",
+          "forwarded_from",
+          "has_gif",
+          "read_status",
+          "sender_name",
+          "from_chapter_id"
+        ]
+      },
+      "SharedConversationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The channel id every `/v1/channels/{id}` chat route takes."
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetweenChapters"
+              }
+            ]
+          },
+          "job": {
+            "type": "string",
+            "enum": [
+              "Exec board",
+              "President",
+              "Vice president",
+              "Treasurer",
+              "Secretary",
+              "Risk manager",
+              "Social chair",
+              "Recruitment chair",
+              "Philanthropy chair",
+              "Scholarship chair",
+              "New member educator"
+            ],
+            "nullable": true,
+            "description": "The job its people have; null for the announcements channel."
+          },
+          "name": {
+            "type": "string"
+          },
+          "can_post": {
+            "type": "boolean",
+            "description": "False in an announcements channel for a chapter’s officers, and everywhere while `stopped` is set."
+          },
+          "can_remove": {
+            "type": "boolean",
+            "description": "Whether the caller can delete anyone’s message: a council officer who manages the council’s channels."
+          },
+          "officers": {
+            "type": "integer",
+            "description": "How many people are in it for a chapter."
+          },
+          "council_officers": {
+            "type": "integer",
+            "description": "How many people are in it for the council."
+          },
+          "chapters": {
+            "type": "integer",
+            "description": "How many chapters `officers` are from."
+          },
+          "unread": {
+            "$ref": "#/components/schemas/ChannelUnreadCountDto"
+          },
+          "latest": {
+            "nullable": true,
+            "description": "Null when there is nothing in it the caller may read.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedLatestMessageDto"
+              }
+            ]
+          },
+          "notification": {
+            "description": "The caller’s own, for the chapter or council they are using.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChannelNotificationPreferenceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "job",
+          "name",
+          "can_post",
+          "can_remove",
+          "officers",
+          "council_officers",
+          "chapters",
+          "unread",
+          "latest",
+          "notification"
+        ]
+      },
+      "SharedConversationCouncilDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its mark shows; null for its initials."
+          },
+          "color": {
+            "type": "string",
+            "example": "#6C2D7E",
+            "description": "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold."
+          },
+          "channels": {
+            "description": "Announcements first, then the jobs in their usual order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedConversationDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mark_text",
+          "color",
+          "channels"
+        ]
+      },
+      "SharedConversationListDto": {
+        "type": "object",
+        "properties": {
+          "stopped": {
+            "nullable": true,
+            "description": "Set while Frapp has stopped the caller from writing to other chapters. Posting, replying and reacting answer 403 `chat.shared_stopped`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedConversationStopDto"
+              }
+            ]
+          },
+          "councils": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedConversationCouncilDto"
+            }
+          }
+        },
+        "required": [
+          "stopped",
+          "councils"
+        ]
+      },
+      "SharedConversationPersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Their own name, never the nickname their chapter gave them."
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Which of `chapters` they are here for. Null once it, or their account, is deleted."
+          },
+          "here": {
+            "type": "boolean",
+            "description": "False for someone who left, whose earlier messages the caller can still see."
+          },
+          "council": {
+            "type": "boolean",
+            "description": "They are here for the council."
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "Their role in that chapter or council, while they are here."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "avatar_url",
+          "chapter_id",
+          "here",
+          "council",
+          "title"
+        ]
+      },
+      "SharedConversationPeopleDto": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "description": "One row for each person and chapter, so someone who wrote for two has two.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedConversationPersonDto"
+            }
+          },
+          "chapters": {
+            "description": "The council too, when its officers are in `people`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilEventTenantDto"
+            }
+          }
+        },
+        "required": [
+          "people",
+          "chapters"
+        ]
+      },
+      "TeamReportAttachmentsDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "kinds": {
+            "description": "Their content types, each once.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "count",
+          "kinds"
+        ]
+      },
+      "TeamReportWhereDto": {
+        "type": "object",
+        "properties": {
+          "council_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null once the council is deleted."
+          },
+          "job": {
+            "type": "string",
+            "enum": [
+              "Exec board",
+              "President",
+              "Vice president",
+              "Treasurer",
+              "Secretary",
+              "Risk manager",
+              "Social chair",
+              "Recruitment chair",
+              "Philanthropy chair",
+              "Scholarship chair",
+              "New member educator"
+            ],
+            "nullable": true,
+            "description": "Null for the council’s announcements."
+          }
+        },
+        "required": [
+          "council_name",
+          "job"
+        ]
+      },
+      "TeamReportPersonDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "chapter_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "chapter_name"
+        ]
+      },
+      "TeamReportStopDto": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null until it is lifted."
+          }
+        },
+        "required": [
+          "until"
+        ]
+      },
+      "TeamReportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "reviewed",
+              "actioned"
+            ],
+            "description": "`reviewed` was closed with nothing done; `actioned` had its message removed."
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null while it is open."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spam",
+              "harassment",
+              "hate",
+              "violence",
+              "sexual",
+              "self_harm",
+              "other"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the person who reported it added."
+          },
+          "words": {
+            "type": "string",
+            "nullable": true,
+            "description": "The message as it read when it was reported."
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/TeamReportAttachmentsDto"
+          },
+          "message_gone": {
+            "type": "boolean",
+            "description": "The message is deleted."
+          },
+          "where": {
+            "$ref": "#/components/schemas/TeamReportWhereDto"
+          },
+          "person": {
+            "nullable": true,
+            "description": "Who wrote it; null once their account is deleted.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TeamReportPersonDto"
+              }
+            ]
+          },
+          "reported_by": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TeamReportPersonDto"
+              }
+            ]
+          },
+          "stop": {
+            "nullable": true,
+            "description": "Set while who wrote it can’t write to other chapters.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TeamReportStopDto"
+              }
+            ]
+          },
+          "can_stop": {
+            "type": "boolean",
+            "description": "False when there is no account left to stop."
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "status",
+          "closed_at",
+          "reason",
+          "note",
+          "words",
+          "attachments",
+          "message_gone",
+          "where",
+          "person",
+          "reported_by",
+          "stop",
+          "can_stop"
+        ]
+      },
+      "TeamReportPageDto": {
+        "type": "object",
+        "properties": {
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamReportDto"
+            }
+          },
+          "next": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Send it as `before` for the next page; null on the last."
+          }
+        },
+        "required": [
+          "reports",
+          "next"
+        ]
+      },
+      "TeamReportFileDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "byte_size": {
+            "type": "number",
+            "nullable": true
+          },
+          "download_url": {
+            "type": "string",
+            "description": "Signed download URL, valid for an hour."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "byte_size",
+          "download_url"
+        ]
+      },
+      "SetTeamReportStopDto": {
+        "type": "object",
+        "properties": {
+          "for": {
+            "type": "string",
+            "enum": [
+              "week",
+              "until_lifted"
+            ]
+          }
+        },
+        "required": [
+          "for"
         ]
       }
     }

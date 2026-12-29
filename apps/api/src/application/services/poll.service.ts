@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { ChannelOperation } from '#domain/utils/channel-access';
+import { chapterRunsChannel } from '#domain/utils/channel-access';
 import {
   isPollClosed,
   validateIndexedPollVote,
@@ -12,20 +12,24 @@ import type {
   IPollVoteRepository,
   PollVoteOptionTotalRow,
 } from '#domain/repositories/poll-vote.repository.interface';
-import type { ChatMessage } from '#domain/entities/chat.entity';
+import type { ChatMessage, OpenedChannel } from '#domain/entities/chat.entity';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
 import type {
   PollMetadata,
   PollWithResults,
 } from '#domain/entities/poll-vote.entity';
 import { stampCardClosed } from './card-close';
-import { ChannelAccessService } from './channel-access.service';
+import {
+  ChannelAccessService,
+  type BetweenOption,
+  type MessageOperation,
+} from './channel-access.service';
+import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { ChatBlockService } from './chat-block.service';
 import { maskBlockedPoll } from './chat-block-mask';
 import {
   InvalidInputError,
   NotAllowedError,
-  NotFoundError,
 } from '#domain/errors/domain-error';
 
 @Injectable()
@@ -52,7 +56,7 @@ export class PollService {
     // Voting writes into the poll's channel — authorize before revealing
     // anything about the poll (type, expiry, options). "vote" clears the same
     // read-only gate as posting.
-    const message = await this.loadPollForOperation(
+    const { message } = await this.loadPollForOperation(
       messageId,
       chapterId,
       userId,
@@ -122,7 +126,7 @@ export class PollService {
   ): Promise<PollWithResults> {
     // Reading a poll exposes its question, options, and tallies — authorize a
     // "read" against the channel before returning any of it.
-    const message = await this.loadPollForOperation(
+    const { message } = await this.loadPollForOperation(
       messageId,
       chapterId,
       userId,
@@ -226,30 +230,30 @@ export class PollService {
     messageId: string,
     chapterId: string,
     userId: string,
-    operation: ChannelOperation,
+    operation: MessageOperation,
     // Only `close` takes a chat-card poll (`kind: 'poll'`, #3794). Every other
     // operation here reads or writes the REST shape (`metadata`, `poll_votes`);
     // a card votes through `chat_message_actions` instead.
-    { allowCard = false }: { allowCard?: boolean } = {},
-  ): Promise<ChatMessage> {
-    const message = await this.messageRepo.findById(messageId);
-    if (!message) {
-      throw new NotFoundError('Poll not found');
-    }
-
-    await this.channelAccess.assertChannelAccess(
-      message.channel_id,
+    {
+      allowCard = false,
+      ...options
+    }: BetweenOption & {
+      allowCard?: boolean;
+    } = {},
+  ): Promise<{ message: ChatMessage; channel: OpenedChannel }> {
+    const opened = await this.channelAccess.messageAndChannel(
+      messageId,
       chapterId,
       userId,
       operation,
+      options,
     );
 
-    if (allowCard && message.kind === 'poll') return message;
-    if (message.type !== 'POLL') {
+    const { kind, type } = opened.message;
+    if (!(allowCard && kind === 'poll') && type !== 'POLL') {
       throw new InvalidInputError('Message is not a poll');
     }
-
-    return message;
+    return opened;
   }
 
   /**
@@ -277,15 +281,18 @@ export class PollService {
     messageId: string,
     userId: string,
     chapterId: string,
+    enabledModules: EnabledModules,
     canModerate: () => Promise<boolean> = () => Promise.resolve(false),
   ): Promise<ChatMessage> {
-    const message = await this.loadPollForOperation(
+    const { message, channel } = await this.loadPollForOperation(
       messageId,
       chapterId,
       userId,
       'close',
-      { allowCard: true },
+      { allowCard: true, between: true },
     );
+    // Between chapters no one chapter's switch decides it.
+    if (!channel.seat) assertModuleEnabled(enabledModules, 'polls');
 
     // Mirrors `editMessage`'s guard (chat-edit.service.ts) — deletion is soft, so
     // the row is still reachable by id, and a close must not resurrect a
@@ -296,7 +303,10 @@ export class PollService {
       throw new InvalidInputError('Cannot close a deleted poll');
     }
 
-    if (message.sender_id !== userId && !(await canModerate())) {
+    if (
+      message.sender_id !== userId &&
+      !(chapterRunsChannel(channel) && (await canModerate()))
+    ) {
       throw new NotAllowedError(
         'Only the poll creator or a member who manages channels can close it',
       );

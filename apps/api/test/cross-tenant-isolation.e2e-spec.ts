@@ -426,6 +426,24 @@ describe('Cross-tenant isolation (e2e)', () => {
     });
   });
 
+  it("opens what is reported between chapters to nobody outside Frapp's team, whatever their chapter lets them do", async () => {
+    app = await boot({ active_chapter_id: CHAPTER_B });
+    const server = app.getHttpServer();
+    const report = `${V1}/team/reports/${TASK_A}`;
+
+    for (const asked of [
+      request(server).get(`${V1}/team/reports`),
+      request(server).get(`${report}/attachments`),
+      request(server).post(`${report}/close`),
+      request(server).post(`${report}/remove-message`),
+      request(server).put(`${report}/stop`).send({ for: 'week' }),
+      request(server).delete(`${report}/stop`),
+    ]) {
+      const res = await asBob(asked);
+      expect([res.status, res.body.code]).toEqual([403, 'frapp.team_only']);
+    }
+  });
+
   describe('resource ids from another chapter', () => {
     beforeEach(async () => {
       app = await boot({ active_chapter_id: CHAPTER_B });

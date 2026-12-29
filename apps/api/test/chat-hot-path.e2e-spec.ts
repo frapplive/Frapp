@@ -145,6 +145,7 @@ describe('Chat hot path (e2e)', () => {
 
   const channelRepoMock: jest.Mocked<IChatChannelRepository> = {
     findById: jest.fn(),
+    findSharedById: jest.fn(),
     findByChapter: jest.fn(),
     findByIds: jest.fn(),
     findDm: jest.fn(),
@@ -177,6 +178,7 @@ describe('Chat hot path (e2e)', () => {
   const messageRepoMock: jest.Mocked<IChatMessageRepository> = {
     findById: jest.fn(),
     findDeletedAmong: jest.fn().mockResolvedValue([]),
+    findBegan: jest.fn().mockResolvedValue(new Map()),
     findLiveEventCards: jest.fn().mockResolvedValue([]),
     findByChannel: jest.fn(),
     findPinnedByChannel: jest.fn(),

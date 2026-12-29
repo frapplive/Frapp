@@ -279,7 +279,10 @@ export function useClaimPresidency() {
  * invalidate `["roles", chapterId]`, refresh it. A member's role changing
  * elsewhere is caught by the minute's staleness, as the roster is.
  */
-export function useMentionRoles(channelId?: string | null) {
+export function useMentionRoles(
+  channelId?: string | null,
+  options?: { enabled?: boolean },
+) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
@@ -298,6 +301,6 @@ export function useMentionRoles(channelId?: string | null) {
       return withHereMention(data);
     },
     staleTime: 60_000,
-    enabled: !!chapterId,
+    enabled: !!chapterId && (options?.enabled ?? true),
   });
 }

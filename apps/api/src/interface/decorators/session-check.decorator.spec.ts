@@ -56,6 +56,7 @@ const ROSTER = [
   'GET activity/now',
   'GET ai/suggestions',
   // Retired (#8308): always an empty list.
+  'GET blocks',
   'GET bookmarks',
   'GET channels',
   'GET channels/:id',
@@ -96,6 +97,8 @@ const ROSTER = [
   'GET role-tiers',
   'GET search',
   'GET semesters',
+  'GET shared-conversations',
+  'GET shared-conversations/:id/people',
   // The caller's own study hours: what they owe, their minutes, their timer and their sessions, with the names of who marked them; no credentials, signed URLs, account data, or admin records. Everyone else's (`week`, `semester`, `members/:userId`) still calls getUser.
   'GET study-hours/mine',
   'GET tasks',

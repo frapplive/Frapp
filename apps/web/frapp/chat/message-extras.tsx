@@ -72,6 +72,8 @@ export function useMessageExtras(input: {
   blockState: BlockState;
   permissions: readonly string[] | undefined;
   canManage: boolean;
+  /** People from more than one chapter are in it. */
+  between: boolean;
   nameFor: (userId: string) => string | null;
   /** A Block the API refused as "not a member": stop offering it for them. */
   onNotAMember: (userId: string) => void;
@@ -97,6 +99,7 @@ export function useMessageExtras(input: {
     blockState,
     permissions,
     canManage,
+    between,
     nameFor,
     onNotAMember,
     flag,
@@ -198,10 +201,11 @@ export function useMessageExtras(input: {
           target={blocking}
           onClose={() => setBlocking(null)}
           onNotAMember={onNotAMember}
+          sharedChannelId={between ? channel.id : null}
         />
       </>
     ),
-    [timingOut, muting, blocking, onNotAMember],
+    [timingOut, muting, blocking, onNotAMember, between, channel.id],
   );
 
   return { extrasFor, node };

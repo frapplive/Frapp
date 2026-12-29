@@ -153,6 +153,24 @@ describe("channelRowActions", () => {
     });
   });
 
+  it("offers only a member's own rows between chapters, whoever they are", () => {
+    for (const type of ["COUNCIL_JOB", "COUNCIL_ANNOUNCEMENTS"]) {
+      expect(
+        channelRowActions(
+          input({
+            channel: { type, name: "Presidents" },
+            permissions: ["*"],
+            unread: true,
+            surface: { ...MOBILE, copyLink: true, people: true },
+          }),
+        ),
+      ).toEqual({
+        member: ["mark-read", "notifications", "people", "copy-link"],
+        officer: [],
+      });
+    }
+  });
+
   describe("a channel's photo album", () => {
     const surface = { ...WEB, photoAlbum: true };
     const offered = (

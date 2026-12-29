@@ -27,7 +27,7 @@ export const READ_RECEIPTS_COPY = {
 export function useReadReceiptsSetting() {
   const queryClient = useQueryClient();
   const reread = useCallback(
-    () => invalidateChannelSummaries(queryClient),
+    () => void invalidateChannelSummaries(queryClient),
     [queryClient],
   );
   return useUserSettingSwitch("read_receipts", reread);

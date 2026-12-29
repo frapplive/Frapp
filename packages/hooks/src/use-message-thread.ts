@@ -34,6 +34,7 @@ import {
   type OutgoingGif,
 } from "@repo/chat-core/types";
 import { cacheFromPage, selectMessages } from "@repo/chat-core/cache";
+import { announceTyping } from "./announce-typing";
 import { memberThreadKeys } from "./member-threads";
 import {
   readThreadPage,
@@ -294,8 +295,8 @@ export function useMessageThread(
 
   const emitTyping = useCallback(() => {
     if (!viewerId) return;
-    chatRealtime.emitTyping(channelId, viewerId, undefined, rootId);
-  }, [channelId, rootId, viewerId]);
+    announceTyping(queryClient, channelId, viewerId, rootId);
+  }, [queryClient, channelId, rootId, viewerId]);
 
   return {
     root,

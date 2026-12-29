@@ -26,6 +26,11 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import {
+  onePerPerson,
+  useConversationPeople,
+  type SharedPerson,
+} from "./conversation-people";
 import { accessibleChaptersQuery } from "./use-chapters";
 import { invalidatePointReads } from "./use-points";
 import { forgetGoneQueries, memberOwnQuery } from "./gone-record";
@@ -158,11 +163,99 @@ export function useChapterRoster(options?: { enabled?: boolean }) {
   });
 }
 
+/**
+ * Who can be named where this is drawn: the chapter's roster, or inside a
+ * conversation between chapters (`ConversationPeopleProvider`) the people of
+ * that conversation, who are on no roster together.
+ */
+interface NamedPeople {
+  rows: readonly KeptRosterRow[] | undefined;
+  /** What this device last saw, for while the first read is out. */
+  kept: readonly KeptRosterRow[] | null;
+  /** One key per set of people, for {@link useRosterCatchUp}'s memory. */
+  of: string | null;
+  isPending: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  fetchStatus: "fetching" | "paused" | "idle";
+  errorUpdateCount: number;
+  refetch: () => Promise<unknown>;
+  /** The read as the cache holds it at this moment, not as last drawn. */
+  now: () => {
+    rows: readonly KeptRosterRow[];
+    fetchStatus: "fetching" | "paused" | "idle";
+    dataUpdatedAt: number;
+    dataUpdateCount: number;
+  } | null;
+}
+
+function useChapterPeople(): NamedPeople {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  const kept = useContext(CachedRosterContext);
+  const query = useChapterRoster();
+  const now = useCallback(() => {
+    const state = queryClient.getQueryState<readonly KeptRosterRow[]>(
+      rosterQueryKey(chapterId),
+    );
+    return state?.data ? { ...state, rows: state.data } : null;
+  }, [queryClient, chapterId]);
+  return {
+    rows: query.data,
+    kept,
+    of: chapterId,
+    isPending: query.isPending,
+    isError: query.isError,
+    isFetching: query.isFetching,
+    fetchStatus: query.fetchStatus,
+    errorUpdateCount: query.errorUpdateCount,
+    refetch: query.refetch,
+    now,
+  };
+}
+
+/** Real names only: a nickname and a role's color are their own chapter's. */
+function asRosterRow(person: SharedPerson): RosterRow {
+  return {
+    user_id: person.user_id,
+    display_name: person.name,
+    nickname: null,
+    avatar_url: person.avatar_url,
+    role_color: null,
+    title: person.title,
+  };
+}
+
+function usePeopleHere(): NamedPeople {
+  const queryClient = useQueryClient();
+  const chapter = useChapterPeople();
+  const here = useConversationPeople();
+  const people = here?.people;
+  const rows = useMemo(() => people?.map(asRosterRow), [people]);
+  const queryKey = here?.queryKey;
+  const now = useCallback(() => {
+    const state =
+      queryKey &&
+      queryClient.getQueryState<{ people: SharedPerson[] }>(queryKey);
+    return state?.data
+      ? { ...state, rows: onePerPerson(state.data.people).map(asRosterRow) }
+      : null;
+  }, [queryClient, queryKey]);
+  if (!here) return chapter;
+  return {
+    ...here.read,
+    rows,
+    kept: null,
+    of: `between:${here.channelId}`,
+    now,
+  };
+}
+
 /** What the roster query held when an id was asked for: which read it was. */
 type RosterRead = { updatedAt: number; count: number };
 
 /**
- * The ids each chapter's roster has been re-read for, and the read it held
+ * The ids each set of people has been re-read for, and the read it held
  * then. Shared by every surface for the life of the app, so one id costs one
  * re-read however many screens name it or however often they remount.
  */
@@ -182,6 +275,9 @@ export function resetRosterCatchUpForTests(): void {
  * typing row for that long, which during the beta's onboarding is most of
  * their first conversation.
  *
+ * Inside a conversation between chapters it is that conversation's people
+ * that are read again: someone given a job there since they were read.
+ *
  * Pass the surface's typists and the rows it draws. Once a re-read lands, an
  * id it didn't bring is never asked for again in that chapter, so a member
  * who really is gone (a removed member's old messages, an imported author)
@@ -195,9 +291,7 @@ export function useRosterCatchUp(
   typists: readonly string[],
   rows: readonly { sender_id?: string | null }[] = [],
 ): void {
-  const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
-  const { data, fetchStatus, refetch } = useChapterRoster();
+  const { rows: data, of, fetchStatus, refetch, now } = usePeopleHere();
   // A string, so a fresh array of the same ids each render reruns nothing.
   const wanted = useMemo(
     () =>
@@ -217,24 +311,22 @@ export function useRosterCatchUp(
   const triedAt = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!chapterId || !data || !wanted) return;
+    if (!of || !data || !wanted) return;
     // Read live: another surface may have started a read in this same commit.
-    const roster = queryClient.getQueryState<typeof data>(
-      rosterQueryKey(chapterId),
-    );
-    if (!roster?.data || roster.fetchStatus !== "idle") return;
+    const roster = now();
+    if (!roster || roster.fetchStatus !== "idle") return;
     const changed = triedAt.current !== change;
     triedAt.current = change;
-    let asked = rosterCatchUpAsked.get(chapterId);
+    let asked = rosterCatchUpAsked.get(of);
     if (!asked) {
       asked = new Map();
-      rosterCatchUpAsked.set(chapterId, asked);
+      rosterCatchUpAsked.set(of, asked);
     }
     const read = {
       updatedAt: roster.dataUpdatedAt,
       count: roster.dataUpdateCount,
     };
-    const known = new Set(roster.data.map((row) => row.user_id));
+    const known = new Set(roster.rows.map((row) => row.user_id));
     const missing = wanted.split(",").filter((id) => {
       if (known.has(id)) return false;
       const before = asked.get(id);
@@ -246,7 +338,7 @@ export function useRosterCatchUp(
     if (missing.length === 0) return;
     for (const id of missing) asked.set(id, read);
     void refetch();
-  }, [chapterId, data, fetchStatus, queryClient, refetch, wanted, change]);
+  }, [of, data, fetchStatus, now, refetch, wanted, change]);
 }
 
 export interface MemberDisplayNames {
@@ -334,25 +426,38 @@ export interface MemberDisplayNames {
  * callback, no per-row object churn), while `byId` is what
  * `directChannelDisplayName` wants, since it resolves a channel's whole
  * `member_ids` list.
+ *
+ * Inside a conversation between chapters it names that conversation's people.
  */
 export function useMemberDisplayNames(): MemberDisplayNames {
-  const query = useChapterRoster();
+  return useNamesOf(usePeopleHere());
+}
+
+/**
+ * The chapter's own names, wherever this is drawn: for something from
+ * elsewhere shown inside a conversation between chapters, as a search's hits
+ * can be.
+ */
+export function useChapterDisplayNames(): MemberDisplayNames {
+  return useNamesOf(useChapterPeople());
+}
+
+function useNamesOf(query: NamedPeople): MemberDisplayNames {
   // No roster has landed and the first read is under way: fetching, or
   // paused offline (the phone's `offlineFirst` reads pause a retry while
   // offline, which `isLoading` misses). `errorUpdateCount`, not `isError`: a
   // refetch of a read with no data puts it back to `pending`, so `isError`
   // drops for every retry.
   const rosterLoading =
-    query.data === undefined &&
+    query.rows === undefined &&
     query.errorUpdateCount === 0 &&
     (query.isFetching || query.fetchStatus === "paused");
   // While the live roster is out, the names this device last saw (#5049,
   // #6061): a revisit or a cold launch names people at once instead of
   // "Member 2f4a1c", offline included. A failed or finished read never falls
   // back to it.
-  const kept = useContext(CachedRosterContext);
   const rows: readonly KeptRosterRow[] | undefined =
-    query.data ?? (rosterLoading && kept ? kept : undefined);
+    query.rows ?? (rosterLoading && query.kept ? query.kept : undefined);
 
   // No `unknown`-parsing here, unlike the channel selectors: this route ships a
   // response DTO, so the SDK gives the rows a real type.
@@ -381,7 +486,7 @@ export function useMemberDisplayNames(): MemberDisplayNames {
     [nicknameById, byId],
   );
 
-  const rosterLanded = query.data !== undefined;
+  const rosterLanded = query.rows !== undefined;
   const typistLabelFor = useCallback(
     (userId: string) => {
       const name = chatNameFor(userId);
@@ -456,7 +561,7 @@ export function useMemberDisplayNames(): MemberDisplayNames {
     isPending: query.isPending,
     rosterLoading,
     isError: query.isError,
-    hasData: query.data !== undefined,
+    hasData: query.rows !== undefined,
     isFetching: query.isFetching,
     refetch,
   };
@@ -476,17 +581,11 @@ export interface HeldRoster {
  * only agree. Never for drawing: nothing redraws when it changes.
  */
 export function useHeldRoster(): HeldRoster {
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  const kept = useContext(CachedRosterContext);
-  return useMemo(() => {
-    const read = () =>
-      queryClient.getQueryState<readonly KeptRosterRow[]>(
-        rosterQueryKey(chapterId),
-      );
-    return {
+  const { now, kept } = usePeopleHere();
+  return useMemo(
+    () => ({
       nameOf: (userId) => {
-        const rows = read()?.data ?? kept;
+        const rows = now()?.rows ?? kept;
         const row = rows?.find((each) => each.user_id === userId);
         return (
           row &&
@@ -495,13 +594,12 @@ export function useHeldRoster(): HeldRoster {
         );
       },
       readAt: () => {
-        const roster = read();
-        return roster?.data && roster.fetchStatus === "idle"
-          ? roster.dataUpdatedAt
-          : null;
+        const roster = now();
+        return roster?.fetchStatus === "idle" ? roster.dataUpdatedAt : null;
       },
-    };
-  }, [queryClient, chapterId, kept]);
+    }),
+    [now, kept],
+  );
 }
 
 /**

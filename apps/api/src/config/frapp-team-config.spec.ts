@@ -1,5 +1,6 @@
 import {
   frappTeamEmails,
+  isFrappTeam,
   teamAccountEmails,
   validateFrappTeamEnv,
 } from './frapp-team-config';
@@ -10,6 +11,14 @@ describe('FRAPP_TEAM_EMAILS', () => {
       FRAPP_TEAM_EMAILS: ' One@Example.com, two@example.com ,',
     });
     expect([...team]).toEqual(['one@example.com', 'two@example.com']);
+  });
+
+  it('knows one of them in any case, and nobody without an address or a list', () => {
+    const env = { FRAPP_TEAM_EMAILS: 'one@example.com' };
+    expect(isFrappTeam(' One@Example.com', env)).toBe(true);
+    expect(isFrappTeam('two@example.com', env)).toBe(false);
+    expect(isFrappTeam(null, env)).toBe(false);
+    expect(isFrappTeam('', {})).toBe(false);
   });
 
   it('is nobody when unset or blank', () => {

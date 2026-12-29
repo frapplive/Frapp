@@ -1,3 +1,4 @@
+import { plateOf } from "@repo/theme/paper";
 import { color, faceTint, opacity, timing } from "@repo/theme/tokens";
 import { act, type ReactTestInstance } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -128,15 +129,32 @@ it("draws the badge outside the face's clip, unread", () => {
   expect(badge.parent).toBe(onWeb(web, "frame").parent);
 });
 
-it("rings the badge in what the face stands on", () => {
+const delta = { name: "Delta Nu Rho", mark_text: "ΔΝΡ", color: "#2f8f5b" };
+
+it.each([
+  ["badge", { badge: "@" }],
+  ["chapter", { chapter: delta }],
+])("rings the %s in what the face stands on", (part, worn) => {
   const ring = (on?: "float") =>
-    styleOnPhone(
-      faceLook,
-      draw(PhoneFace, { ...maya, badge: "@", on }),
-      "badge",
-    ).borderColor;
+    styleOnPhone(faceLook, draw(PhoneFace, { ...maya, ...worn, on }), part)
+      .borderColor;
   expect(ring()).toBe(color.pane);
   expect(ring("float")).toBe(color.float);
+});
+
+it("wears a chapter's letters on its color, in place of a badge and unread", () => {
+  const props = { ...maya, badge: "@", chapter: delta };
+  const { stub } = plateOf(delta.color);
+  const web = draw(WebFace, props);
+  const phone = draw(PhoneFace, props);
+  expect(words(web)).toEqual(["MK", "ΔΝΡ"]);
+  expect(words(phone)).toEqual(["MK", "ΔΝΡ"]);
+  expect(onWeb(web, "chapter").props).toMatchObject({
+    "aria-hidden": "true",
+    style: { backgroundColor: stub },
+  });
+  expect(styleOnPhone(faceLook, phone, "chapter").backgroundColor).toBe(stub);
+  expect(onWeb(web, "frame").props["aria-label"]).toBe("Maya Kim");
 });
 
 it.each([

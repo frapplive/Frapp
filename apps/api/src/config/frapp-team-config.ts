@@ -14,18 +14,29 @@ function entries(env: Env, name: string): string[] {
 
 /**
  * Who answers the suggestions board as Frapp (#8869;
- * `spec/behavior/suggestions.md` § Frapp's team): `FRAPP_TEAM_EMAILS`, the
- * addresses the team signs in with, separated by commas. Unset, nobody is on
- * the team and the board has no team view.
+ * `spec/behavior/suggestions.md` § Frapp's team) and reads what's reported
+ * between chapters: `FRAPP_TEAM_EMAILS`, the addresses the team signs in with,
+ * separated by commas. Unset, nobody is on the team.
  */
 export function frappTeamEmails(env: Env = process.env): ReadonlySet<string> {
   return new Set(entries(env, TEAM_EMAILS));
 }
 
 /**
+ * Whether this is one of them. Pass only an address Auth verified
+ * (`verifiedEmailOf`), or null: anyone can type an email.
+ */
+export function isFrappTeam(
+  email: string | null,
+  env: Env = process.env,
+): boolean {
+  return !!email && frappTeamEmails(env).has(email.trim().toLowerCase());
+}
+
+/**
  * The team's own sign-in emails (`TEAM_ACCOUNT_EMAILS`), whose rows may say
  * who they are about (`spec/behavior/observability.md` § Records). Apart from
- * `frappTeamEmails`, which gives a right on the suggestions board.
+ * `frappTeamEmails`, which gives rights.
  */
 export function teamAccountEmails(env: Env = process.env): string[] {
   return entries(env, 'TEAM_ACCOUNT_EMAILS');

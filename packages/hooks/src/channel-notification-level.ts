@@ -12,11 +12,8 @@ import {
   type ChatNotificationLevel,
 } from "@repo/validation";
 import { onFirstTry } from "./first-try";
-import {
-  useChannelNotificationPreferences,
-  useSetChannelMute,
-  useSetChannelNotificationLevel,
-} from "./use-chat";
+import { useAllLevels } from "./shared-conversations";
+import { useSetChannelMute, useSetChannelNotificationLevel } from "./use-chat";
 
 /** One way a conversation can notify you, as a picker or a menu lists it. */
 type NotificationLevelOption = {
@@ -148,7 +145,7 @@ export function useNotificationLevel(
   channelId: string,
   onError: (error: unknown) => void,
 ) {
-  const preferences = useChannelNotificationPreferences();
+  const preferences = useAllLevels();
   const preference = preferences.data?.find(
     (row) => row.channel_id === channelId,
   );

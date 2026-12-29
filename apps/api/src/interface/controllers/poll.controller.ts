@@ -19,6 +19,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { FreeTier } from '../decorators/subscription.decorator';
+import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import {
@@ -27,6 +28,7 @@ import {
 } from '../decorators/feature-event.decorator';
 import {
   CurrentChapterId,
+  CurrentEnabledModules,
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
@@ -77,6 +79,11 @@ export class PollController {
   }
 
   @Post('polls/:messageId/close')
+  // It closes a poll between chapters too, which no one chapter's switch
+  // decides, so the service checks the module.
+  @RequireModule(null)
+  // Councils too: a poll card in a council's chat closes through this route.
+  @TenantKinds('chapter', 'council')
   // Any member reaches it, as with voting; the service decides. Its creator
   // may close a poll without `polls:create` (posting a card never needed it,
   // #3007), and a `channels:manage` holder may close anyone's (#4046).
@@ -92,14 +99,20 @@ export class PollController {
     @Param('messageId', ParseUUIDPipe) messageId: string,
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
   ) {
     // Resolved here rather than by `@RequirePermissions`, as chat's
     // `setChannelDisplayLock` does, since the creator needs no permission.
     // Lazy: the service asks only when the caller isn't the poll's creator.
-    return this.pollService.close(messageId, userId, chapterId, () =>
-      this.rbacService.memberHasAnyPermission(chapterId, userId, [
-        SystemPermissions.CHANNELS_MANAGE,
-      ]),
+    return this.pollService.close(
+      messageId,
+      userId,
+      chapterId,
+      enabledModules,
+      () =>
+        this.rbacService.memberHasAnyPermission(chapterId, userId, [
+          SystemPermissions.CHANNELS_MANAGE,
+        ]),
     );
   }
 

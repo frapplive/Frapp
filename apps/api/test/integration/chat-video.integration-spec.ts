@@ -117,7 +117,12 @@ describeIntegration('Chat video against live storage (#3478)', () => {
       storage,
       unused,
       // The mint authorizes as a post; who may post is the unit suites' to prove.
-      { assertChannelAccess: async () => ({ id: channelId }) } as never,
+      {
+        assertChannelAccess: async () => ({
+          id: channelId,
+          chapter_id: chapterId,
+        }),
+      } as never,
       unused,
       unused,
     );

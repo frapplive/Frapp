@@ -338,6 +338,27 @@ describe('ResendEmailProvider', () => {
     expect(body.text).toContain('What was said');
   });
 
+  it("sends a report between chapters to Frapp's team and nobody else", async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const provider = new ResendEmailProvider({
+      apiKey: 're_test',
+      fromAddress: 'Frapp <invites@mail.frapp.live>',
+    });
+
+    await expect(
+      provider.sendSharedReportEmail({
+        reason: 'harassment',
+        url: 'https://app.example.com/team/reports',
+      }),
+    ).resolves.toBe(true);
+
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
+    expect(body.to).toBe('team@frapp.live');
+    expect(body.cc ?? body.bcc).toBeUndefined();
+  });
+
   it('sends the waitlist confirmation with the founding offer and a reply-to (#7520)', async () => {
     const fetchMock = jest
       .spyOn(global, 'fetch')

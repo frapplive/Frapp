@@ -42,6 +42,9 @@ import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 import { useChannelDraft } from "./use-channel-draft";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { accessHold } from "@repo/hooks/access-hold";
+import { announceTyping } from "@repo/hooks/announce-typing";
+import { useConversationPeople } from "@repo/hooks/conversation-people";
+import { isSharedChannel } from "@repo/hooks/shared-conversations-cache";
 import { useToast } from "@/lib/hooks/use-toast";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import {
@@ -487,8 +490,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     chat-core fetcher, so reactions and poll tallies render on first paint.
   */
   const fetchPage = useMemo(
-    () => createHistoryPageFetcher(apiClient, supabase),
-    [apiClient, supabase],
+    () =>
+      createHistoryPageFetcher(
+        apiClient,
+        supabase,
+        (id) => !isSharedChannel(queryClient, id),
+      ),
+    [apiClient, supabase, queryClient],
   );
 
   /*
@@ -759,12 +767,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         clientMessageId: opts?.clientMessageId,
       });
       // A send confirmed live may have a hint for its sender (#6299).
-      if (result.sent) void askChatHint(apiClient, result.sent);
+      if (result.sent) void askChatHint(ctx, channelId, result.sent);
       // Clears only the text that was sent: anything typed while the POST
       // was out is the next message and stays in the composer (#4141).
       if (!keepDraft) await clearAfterSend(content);
     },
-    [apiClient, cancelPendingSave, clearAfterSend, channelId, ctx],
+    [cancelPendingSave, clearAfterSend, channelId, ctx],
   );
 
   /**
@@ -935,8 +943,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   const emitTyping = useCallback(() => {
     if (!channelId || !userId) return;
-    chatRealtime.emitTyping(channelId, userId);
-  }, [channelId, userId]);
+    announceTyping(queryClient, channelId, userId);
+  }, [queryClient, channelId, userId]);
 
   /*
     Read through `ctx.outbox`, never a separately-bound scope: it is the same
@@ -1112,8 +1120,16 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     "first chunk"). Driven off `dataUpdatedAt` rather than the message array so
     a realtime merge — which is a `setQueryData`, and so bumps that timestamp —
     refreshes the cache the same way the initial backfill does.
+
+    Not one between chapters: what other chapters wrote isn't kept on this
+    member's disk.
   */
-  usePersistedChannelTail(channelId, messages, query.dataUpdatedAt);
+  const between = useConversationPeople() !== null;
+  usePersistedChannelTail(
+    between ? null : channelId,
+    messages,
+    query.dataUpdatedAt,
+  );
 
   return {
     messages,

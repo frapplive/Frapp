@@ -358,6 +358,12 @@ describe("block-list provenance through the merge (#2315)", () => {
     expect(toRawRow(vouched).sender_blocked).toBe(true);
     expect(normalizeRow(toRawRow(vouched))).toEqual(vouched);
   });
+
+  test("the chapter a message was sent for survives a restore", () => {
+    const row = normalizeRow(echoRow({ from_chapter_id: "chapter-1" }));
+    expect(row.from_chapter_id).toBe("chapter-1");
+    expect(normalizeRow(toRawRow(row))).toEqual(row);
+  });
 });
 
 describe("thread fields (#3785)", () => {
@@ -713,8 +719,16 @@ describe("single-pass batch merges", () => {
   test("preserves input cache immutability and unmodified message references", () => {
     let base = cacheFromPage(
       [
-        row({ id: "m1", client_message_id: "cm1", created_at: "2026-08-15T00:00:00Z" }),
-        row({ id: "m2", client_message_id: "cm2", created_at: "2026-08-15T00:02:00Z" }),
+        row({
+          id: "m1",
+          client_message_id: "cm1",
+          created_at: "2026-08-15T00:00:00Z",
+        }),
+        row({
+          id: "m2",
+          client_message_id: "cm2",
+          created_at: "2026-08-15T00:02:00Z",
+        }),
       ],
       [voteAction("a1", "u1")],
     );
@@ -868,7 +882,13 @@ describe("single-pass batch merges", () => {
     // Applying an already-indexed action id in mergeUnheldRows is a no-op.
     const { cache: next } = mergeUnheldRows(
       page,
-      [row({ id: "m2", client_message_id: "cm2", created_at: "2026-08-15T00:05:00Z" })],
+      [
+        row({
+          id: "m2",
+          client_message_id: "cm2",
+          created_at: "2026-08-15T00:05:00Z",
+        }),
+      ],
       [
         {
           ...voteAction("a1", "u3"),

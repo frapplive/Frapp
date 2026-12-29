@@ -49,7 +49,7 @@ import {
 import {
   classifyChatError,
   messageAttachmentsBody,
-  refreshTimeoutIfRefused,
+  refreshHoldIfRefused,
   RATE_LIMITED_COPY,
   type FrappApiClient,
 } from "./chat-client";
@@ -429,14 +429,14 @@ export async function sendThreadReply(
     );
     return { error: null };
   } catch (err) {
-    refreshTimeoutIfRefused(queryClient, err);
+    refreshHoldIfRefused(queryClient, err);
     const classified = classifyChatError(err);
     const reason =
       classified.status === 429 && !classified.busy
         ? RATE_LIMITED_COPY
         : classified.message;
     writeConversationCache(queryClient, key, (prev) =>
-      markFailed(prev, clientId, reason),
+      markFailed(prev, clientId, reason, { final: classified.final }),
     );
     return { error: reason };
   }
