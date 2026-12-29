@@ -57,6 +57,12 @@ export interface PushToken {
    * notifications elsewhere.
    */
   draws_chat_pushes: boolean;
+  /**
+   * Whether the phone's build can open a conversation between chapters
+   * (#9340). A push about one goes only to a token that says so, because an
+   * older app has nowhere to open it.
+   */
+  opens_shared_chats: boolean;
 }
 
 export interface NotificationPreference {

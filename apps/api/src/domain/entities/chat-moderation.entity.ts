@@ -74,6 +74,7 @@ export type ChatReportResolutionStatus =
  */
 export interface ChatMessageReport {
   id: string;
+  /** The chapter whose officers read it. */
   chapter_id: string;
   /** Null once the reported message was hard-deleted; the snapshot survives. */
   message_id: string | null;
@@ -136,6 +137,25 @@ export interface ChatMessageReport {
    * a release succeeds, which is what the hourly sweep looks for.
    */
   evidence_released_at: string | null;
+}
+
+/**
+ * A row of `chat_message_reports`: a chapter's report, or one from a
+ * conversation between chapters, which only Frapp's team reads (#9340).
+ */
+export interface ChatMessageReportRow extends Omit<
+  ChatMessageReport,
+  'chapter_id'
+> {
+  /** Null is a report to Frapp. */
+  chapter_id: string | null;
+  /** Who the reporter spoke for. Only on a report to Frapp. */
+  reporter_chapter_id: string | null;
+  /** Who the reported message spoke for. Only on a report to Frapp. */
+  reported_chapter_id: string | null;
+  /** When its email to the team goes next. Null owes none. */
+  mail_due_at: string | null;
+  mail_attempts: number;
 }
 
 /**
@@ -216,6 +236,32 @@ export interface ChatMemberBlock {
   chapter_id: string;
   blocker_user_id: string;
   blocked_user_id: string;
+  created_at: string;
+}
+
+/**
+ * A block on a person in every conversation between chapters (#9340). A block
+ * made inside a chapter counts there too, so readers ask
+ * `shared_blocked_user_ids` and never this table alone.
+ */
+export interface UserBlock {
+  blocker_user_id: string;
+  blocked_user_id: string;
+  /** Who the blocked person spoke for then. Null once that chapter is deleted. */
+  chapter_id: string | null;
+  created_at: string;
+}
+
+/**
+ * Frapp's team stopped this person from writing to other chapters (#9340).
+ * Stopping again overwrites the row, and lifting deletes it.
+ */
+export interface ChatSharedStop {
+  user_id: string;
+  /** Null until the team lifts it. A past time is no stop. */
+  until: string | null;
+  stopped_by: string | null;
+  report_id: string | null;
   created_at: string;
 }
 

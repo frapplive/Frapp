@@ -33,6 +33,11 @@ export interface CouncilChapterRow extends CouncilChapter {
   notice_attempts: number;
   /** The one that is due is in their notifications already; only emails are owed. */
   notice_in_app: boolean;
+  /**
+   * When the link was last accepted: the chapter's people read nothing older in
+   * the council's channels (#9340). Null unless accepted. A trigger sets it.
+   */
+  chat_since: string | null;
 }
 
 /** What `set_council_chapter_status` and `set_school_chapter_status` refuse with. */

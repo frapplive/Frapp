@@ -182,6 +182,7 @@ describe('NotificationService', () => {
     last_registered_at: '2026-02-27T00:00:00.000Z',
     notifications_enabled: null,
     draws_chat_pushes: false,
+    opens_shared_chats: false,
   };
   /** What `basePushToken` goes to the provider as. */
   const basePushTarget = {

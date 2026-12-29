@@ -19,7 +19,7 @@ import type {
   ReportEvidence,
 } from '#domain/repositories/chat-moderation.repository.interface';
 import type {
-  ChatMessageReport,
+  ChatMessageReportRow,
   ChatMessageReportView,
   ChatReportResolutionStatus,
   ChatReportStatus,
@@ -502,13 +502,14 @@ function latest(a: string | null, b: string | null): string | null {
 
 function toEvidence(
   row: Pick<
-    ChatMessageReport,
+    ChatMessageReportRow,
     'id' | 'chapter_id' | 'status' | 'reported_attachments'
   >,
 ): ReportEvidence {
   return {
     id: row.id,
-    chapter_id: row.chapter_id,
+    // Null is a report to Frapp, which no chapter's queue reads.
+    chapter_id: row.chapter_id as string,
     status: row.status,
     reported_attachments: readAttachments(row.reported_attachments),
   };
@@ -559,6 +560,10 @@ function stripReportRow(row: Record<string, unknown>): ChatMessageReportView {
   const rest = omitColumns<Record<string, unknown>>(row, [
     'reporter_user_id',
     'evidence_released_at',
+    'reporter_chapter_id',
+    'reported_chapter_id',
+    'mail_due_at',
+    'mail_attempts',
   ]);
   rest.reported_attachments = readAttachments(row.reported_attachments).map(
     ({ filename, content_type, byte_size }) => ({

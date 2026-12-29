@@ -229,7 +229,7 @@ The standards are [`engineering.md`](../engineering.md). Which checks block a me
 ## 12. Chat Hot-Path Architecture
 
 - A retry sends the same `client_message_id`. A unique index turns the second insert into the first one's answer.
-- `canAccessChannel` in `apps/api/src/domain/utils/channel-access.ts` decides who may read, post, vote and the rest. The database function `chat_channel_readable_by` is its twin, for reads that come straight from a client (through `can_read_chat_channel`) and for who gets a chat signal. Change both together.
+- `canAccessChannel` in `apps/api/src/domain/utils/channel-access.ts` decides who may read, post, vote and the rest. The database function `chat_channel_open_to_member` is its twin, for reads that come straight from a client (through `can_read_chat_channel`) and for who gets a chat signal. Change both together. A [council's job channels](../behavior/chat/between-chapters.md#a-councils-job-channels) have one rule and no twin: `council_channel_seats`, which the API asks too.
 - A row that arrives by Realtime doesn't know who is looking. `chat-core` hides blocked senders on live rows, and the API hides them on reads. A new way to show messages must do one of the two.
 - A push is sent at most once. The worker claims the message id in `chat_push_dispatches` before it sends, so a crash in between loses that push instead of sending it twice.
 - After every reconnect the worker looks back 15 minutes for messages nobody claimed.
