@@ -23,7 +23,7 @@ runs:
     # that it covers everything, so a weekly image update needs no apt.
     - name: Restore cached OS packages
       id: restore
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/pw-os-debs
         key: ${{ steps.key.outputs.key }}
@@ -139,7 +139,7 @@ runs:
     # entry would hold this image's key without them.
     - name: Save cached OS packages
       if: steps.restore.outputs.cache-hit != 'true' && steps.install.outputs.save != 'false'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/pw-os-debs
         key: ${{ steps.key.outputs.key }}

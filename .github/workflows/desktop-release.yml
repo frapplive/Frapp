@@ -134,7 +134,7 @@ jobs:
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -146,7 +146,7 @@ jobs:
 
       # The commit's files, read by the fingerprint and nothing else.
       - name: Check out the commit to plan
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.commit.outputs.sha }}
           path: planned
@@ -175,7 +175,7 @@ jobs:
     steps:
       # The planned commit (`main` may have moved since).
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
@@ -183,7 +183,7 @@ jobs:
       # Hand-written, not ./.github/actions/node-setup: the workspace is the
       # planned commit, and a local action would load from that tree. Matches node-setup's step (`node-setup-action.test.mjs`).
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -195,7 +195,7 @@ jobs:
         run: npm run build -w apps/desktop
 
       - name: Upload the compiled shell
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-dist
           path: apps/desktop/dist
@@ -240,7 +240,7 @@ jobs:
     steps:
       # The planned commit's packaging files, images and tool lockfile.
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
@@ -296,7 +296,7 @@ jobs:
 
       # Hand-written for the same reason as in `build`.
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -468,7 +468,7 @@ jobs:
       # finds them (scripts/ci/desktop-production.mjs); a run by hand
       # publishes from the same artifact.
       - name: Upload the signed files
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-production-signed-${{ matrix.os }}-${{ needs.plan.outputs.fingerprint }}
           path: |
@@ -487,7 +487,7 @@ jobs:
       # a higher version (plan-desktop-release.mjs). Last, so it never names a
       # run whose signed files didn't arrive.
       - name: Mark this as the newest signed build
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-production-newest-${{ matrix.os }}
           path: apps/desktop/release/wrapper.json
@@ -511,7 +511,7 @@ jobs:
     outputs:
       attempt: ${{ github.run_attempt }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/node-setup
@@ -551,7 +551,7 @@ jobs:
           exit 1
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Read the provider ids
         id: ids
@@ -597,7 +597,7 @@ jobs:
           exit 1
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Read the provider ids
         id: ids
@@ -632,7 +632,7 @@ jobs:
       actions: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
