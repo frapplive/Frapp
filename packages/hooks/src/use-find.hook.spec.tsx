@@ -64,6 +64,7 @@ vi.mock("./use-settings-pages", () => ({
 }));
 
 import { SEARCH_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
+import { SETTINGS_PHONE_LINKS } from "./settings-pages";
 import { useFind } from "./use-find";
 
 const ACCESS = {
@@ -219,12 +220,13 @@ describe("useFind", () => {
 
   it("finds a settings page by its name on the phone, and the rows beside your settings", () => {
     const settings = (typed: string) =>
-      typing(typed, { app: "phone" })
+      typing(typed, { app: "phone", links: SETTINGS_PHONE_LINKS.ios })
         .current.kinds.find(({ group }) => group === "Settings")
         ?.rows.map(({ label }) => label);
     expect(settings("theme")).toContain("Appearance");
     expect(settings("privacy policy")).toContain("Terms and privacy");
     expect(settings("release notes")).toContain("What's new");
+    expect(settings("app store")).toContain("Rate Frapp");
   });
 
   it("finds a council only its channels, and on the phone your own settings", () => {

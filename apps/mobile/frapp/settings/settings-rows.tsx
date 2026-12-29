@@ -1,6 +1,13 @@
 import type { ComponentProps } from "react";
+import { Platform } from "react-native";
+import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import { SETTINGS_SEARCH_COPY, type SettingsLink } from "@repo/hooks";
+import {
+  SETTINGS_PHONE_LINKS,
+  SETTINGS_SEARCH_COPY,
+  type SettingsLink,
+} from "@repo/hooks";
+import { STORE_LISTING_URLS, STORE_REVIEW_URLS } from "@repo/validation";
 import { color } from "@repo/theme/phone";
 import { LEGAL_LINKS } from "@/lib/more/legal";
 import { SHELL_PATHS } from "../shell/places";
@@ -48,10 +55,16 @@ export function SettingsRow({
   );
 }
 
+const phone = () => (Platform.OS === "android" ? "android" : "ios");
+
+/** The rows this phone has beside your pages of settings. */
+export const phoneLinks = () => SETTINGS_PHONE_LINKS[phone()];
+
 /**
- * What a press on What's new, or on Terms and privacy, does: the first opens
- * its page (`go` is the shell's push, `useShellNav`), the second its two
- * pages' names beside the row. Spread on the link's row.
+ * What a press on one of `phoneLinks` does. What's new opens its page (`go`
+ * is the shell's push, `useShellNav`), Rate Frapp the store's review page,
+ * and Terms and privacy its two pages' names beside the row. Spread on the
+ * link's row.
  */
 export function settingsLinkPress(
   link: SettingsLink,
@@ -59,6 +72,15 @@ export function settingsLinkPress(
 ): Pick<ComponentProps<typeof Row>, "onOpen" | "menu" | "tapsMenu"> {
   if (link.id === "whats-new") {
     return { onOpen: () => go(SHELL_PATHS.whatsNew) };
+  }
+  if (link.id === "rate") {
+    // With the OS, not an in-app browser, so the store's own app opens.
+    return {
+      onOpen: () =>
+        void Linking.openURL(
+          STORE_REVIEW_URLS[phone()] ?? STORE_LISTING_URLS[phone()],
+        ).catch(() => errorToast({ line: SETTINGS_SEARCH_COPY.storeFailed })),
+    };
   }
   return {
     tapsMenu: true,

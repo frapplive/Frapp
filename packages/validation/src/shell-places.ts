@@ -60,6 +60,8 @@ export const SHELL_WORDS = {
   /** Your own look: the page that holds corners and spacing (#6720). */
   appearance: "Appearance",
   whatsNew: "What's new",
+  /** The phone's way to the store's review page. */
+  rate: "Rate Frapp",
   /** The officer setup checklist (#6563); its page says the chapter's name. */
   setup: "Setup",
   signOut: "Sign out",

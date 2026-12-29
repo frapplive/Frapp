@@ -1,10 +1,6 @@
 import { View } from "react-native";
 import { useAuthSession } from "@/lib/auth-session";
-import {
-  SETTINGS_PHONE_LINKS,
-  useSettingsPages,
-  useWarmSettingsPages,
-} from "@repo/hooks";
+import { useSettingsPages, useWarmSettingsPages } from "@repo/hooks";
 import type { SettingsPage } from "@repo/hooks/settings-pages";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { PREVIEW_WORDS, SHELL_WORDS, SUGGESTION_WORDS } from "@repo/validation";
@@ -14,7 +10,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { Group } from "@repo/ui/phone/group";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import type { SymbolName } from "@repo/ui/phone/symbol";
-import { SettingsRow, settingsLinkPress } from "./settings-rows";
+import { SettingsRow, phoneLinks, settingsLinkPress } from "./settings-rows";
 import { VersionLine } from "./version-line";
 
 /** Opened from the notifications themselves (`OwnNotifications`), not from here. */
@@ -74,7 +70,7 @@ export function ProfileFoot({
             onOpen={() => open(SHELL_PATHS.suggestions)}
           />
         )}
-        {SETTINGS_PHONE_LINKS.map((link) => (
+        {phoneLinks().map((link) => (
           <SettingsRow
             key={link.id}
             symbol={link.symbol}

@@ -24,7 +24,7 @@ const PHONE: SettingsPagesContext = {
 };
 
 const search = (query: string, ctx = PHONE) =>
-  searchSettingsPages(query, ctx, { links: SETTINGS_PHONE_LINKS });
+  searchSettingsPages(query, ctx, { links: SETTINGS_PHONE_LINKS.ios });
 
 /** Every find, in the order drawn: each group's pages, settings, then rows. */
 const drawn = (groups: readonly SettingsMatchGroup[]) =>
@@ -81,6 +81,8 @@ describe("Search settings, as members type it", () => {
     ["rush", "page:recruitment"],
     ["password", "page:account"],
     ["what's new", "link:whats-new"],
+    ["review", "link:rate"],
+    ["rate frapp", "link:rate"],
     ["terms", "link:legal"],
     ["privacy", "link:legal"],
   ])("finds %s", (query, expected) => {
@@ -89,6 +91,13 @@ describe("Search settings, as members type it", () => {
 
   it("finds the phone's own rows only where they are drawn", () => {
     expect(drawn(searchSettingsPages("what's new", PHONE))).toEqual([]);
+  });
+
+  it("has Rate Frapp only on a phone whose store takes reviews (#9409)", () => {
+    const ids = (phone: "ios" | "android") =>
+      SETTINGS_PHONE_LINKS[phone].map(({ id }) => id);
+    expect(ids("ios")).toEqual(["whats-new", "rate", "legal"]);
+    expect(ids("android")).toEqual(["whats-new", "legal"]);
   });
 
   it("names a setting's tab only where the page's name doesn't", () => {

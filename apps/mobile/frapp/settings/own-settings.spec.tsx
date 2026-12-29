@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 
 const state = vi.hoisted(() => ({
@@ -9,6 +10,7 @@ const state = vi.hoisted(() => ({
   warm: vi.fn(),
   ring: undefined as string | undefined,
   signOut: vi.fn(),
+  toast: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
@@ -38,6 +40,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 });
 vi.mock("@/frapp/shell/use-shell-access", () => ({
   useShellAccess: () => ({ council: state.council }),
+}));
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ signOut: state.signOut }),
@@ -122,6 +128,7 @@ describe("your settings on your Profile", () => {
     expect(names()).toEqual([
       "Suggestions for Frapp",
       "What's new",
+      "Rate Frapp",
       "Terms and privacy",
       "Gallery",
       "Glass test",
@@ -131,6 +138,21 @@ describe("your settings on your Profile", () => {
     expect(router.push).toHaveBeenCalledWith("/whats-new");
     await press("Sign out");
     expect(state.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the App Store's review page, and says so when it can't (#9409)", async () => {
+    const opened = vi.mocked(Linking.openURL);
+    await draw(<ProfileFoot />);
+    await press("Rate Frapp");
+    expect(opened).toHaveBeenCalledWith(
+      "https://apps.apple.com/app/id6812025642?action=write-review",
+    );
+    expect(state.toast).not.toHaveBeenCalled();
+    opened.mockRejectedValueOnce(new Error("no App Store"));
+    await press("Rate Frapp");
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "The App Store couldn't be opened." }),
+    );
   });
 
   it("offers Pick your roles while there is one to pick", async () => {

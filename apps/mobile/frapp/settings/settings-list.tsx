@@ -4,7 +4,6 @@ import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   SETTINGS_CLUSTER_NAMES,
-  SETTINGS_PHONE_LINKS,
   SETTINGS_SEARCH_COPY,
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
@@ -46,7 +45,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "@repo/ui/phone/toast";
-import { SettingsRow, settingsLinkPress } from "./settings-rows";
+import { SettingsRow, phoneLinks, settingsLinkPress } from "./settings-rows";
 
 /** What holds each area's pages, which Back from one names: your Profile, or Chapter settings. */
 export const SETTINGS_LIST_TITLES: Readonly<Record<SettingsArea, string>> = {
@@ -164,8 +163,8 @@ export function ChapterSettingsScreen() {
     () =>
       typed
         ? searchSettingsPages(typed, context, {
-            // What's new and Terms and privacy are rows of Your settings.
-            links: SETTINGS_PHONE_LINKS,
+            // They are rows of Your settings.
+            links: phoneLinks(),
           })
         : null,
     [typed, context],
