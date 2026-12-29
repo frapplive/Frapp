@@ -63,7 +63,6 @@ import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { ResourcesFileBars } from "./resources-bars";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
 const FOLDER_IMPORT_WORDS = {
@@ -158,7 +157,12 @@ export function FolderImportPane({
     );
   }
   return (
-    <Pane aria-label={W.title}>
+    <Pane
+      aria-label={W.title}
+      // A folder dropped this soon isn't taken, nor opened by the browser.
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => event.preventDefault()}
+    >
       <PaneHeader
         title={W.title}
         back={{ to: RESOURCES_WORDS.resources, onBack }}
@@ -173,10 +177,38 @@ export function FolderImportPane({
             onRetry={() => void every.refetch()}
           />
         ) : (
-          <ResourcesFileBars count={5} />
+          <DropArea unmet={RESOURCES_WORDS.loading} />
         )}
       </PaneBody>
     </Pane>
+  );
+}
+
+/** Where a folder is dropped or picked, `unmet` until one can be. */
+function DropArea({
+  unmet,
+  onFolder,
+  onFiles,
+}: {
+  unmet: string | null;
+  onFolder?: () => void;
+  onFiles?: () => void;
+}) {
+  return (
+    <div className="fr:flex fr:flex-col fr:items-center fr:gap-3 fr:pt-16 fr:text-center">
+      <h2 className="fr:m-0 fr:text-display">{W.dropHere}</h2>
+      <p className="fr:m-0 fr:text-label fr:text-text-muted">{W.dropLine}</p>
+      <div className="fr:flex fr:gap-2">
+        <Button
+          label={W.chooseFolder}
+          symbol="upFolder"
+          variant="main"
+          unmet={unmet}
+          onClick={onFolder}
+        />
+        <Button label={W.chooseFiles} unmet={unmet} onClick={onFiles} />
+      </div>
+    </div>
   );
 }
 
@@ -353,26 +385,11 @@ function FolderImportForm({
       />
       <PaneBody className="fr:gap-4">
         {empty ? (
-          <div className="fr:flex fr:flex-col fr:items-center fr:gap-3 fr:pt-16 fr:text-center">
-            <h2 className="fr:m-0 fr:text-display">{W.dropHere}</h2>
-            <p className="fr:m-0 fr:text-label fr:text-text-muted">
-              {W.dropLine}
-            </p>
-            <div className="fr:flex fr:gap-2">
-              <Button
-                label={W.chooseFolder}
-                symbol="upFolder"
-                variant="main"
-                unmet={hold}
-                onClick={() => pickFolder.current?.click()}
-              />
-              <Button
-                label={W.chooseFiles}
-                unmet={hold}
-                onClick={() => pickFiles.current?.click()}
-              />
-            </div>
-          </div>
+          <DropArea
+            unmet={hold}
+            onFolder={() => pickFolder.current?.click()}
+            onFiles={() => pickFiles.current?.click()}
+          />
         ) : view.applied && run ? (
           <ImportProgress view={view} run={run} />
         ) : run ? (

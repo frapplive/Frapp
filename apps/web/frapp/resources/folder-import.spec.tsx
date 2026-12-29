@@ -259,16 +259,19 @@ describe("Import a folder", () => {
 });
 
 describe("before every file is here to look for copies in (#7680)", () => {
-  it("keeps the pane and its way back, with bars", async () => {
+  it("draws where a folder goes, its buttons grey, and its way back", async () => {
     state.every = { isError: false };
     const onBack = draw();
     expect(
       screen.getByRole("heading", { name: "Import a folder" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("status", { name: RESOURCES_WORDS.loading }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Drop a folder here")).toBeNull();
+    expect(screen.getByText("Drop a folder here")).toBeInTheDocument();
+    for (const name of ["Choose a folder", "Choose files"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    }
     await userEvent.click(screen.getByRole("button", { name: /Resources/ }));
     expect(onBack).toHaveBeenCalledOnce();
   });
