@@ -25,6 +25,7 @@ import { decorateThread } from "@repo/chat-core/grouping";
 import { useThreadJump } from "@repo/hooks/thread-jump";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import {
   MESSAGE_WORDS,
   NO_DRAFT_PICKS,
@@ -39,6 +40,7 @@ import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "@repo/ui/web/menu";
+import { usePageSeen } from "../new-version/use-page-seen";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
@@ -170,6 +172,7 @@ export type ThreadTools = {
  * other (#6844).
  */
 const threadDrafts = new Map<string, { text: string; picks: DraftPicks }>();
+countsAsUnsaved(() => threadDrafts.size > 0);
 const NO_DRAFT = { text: "", picks: NO_DRAFT_PICKS };
 
 /**
@@ -229,7 +232,7 @@ export function ThreadPane({
   const { viewerId } = tools;
   // Under the title: "# Brothers", or a group's people (R6Thread).
   const conversation = direct ? name : `# ${name}`;
-  const thread = useMessageThread(channelId, rootId, viewerId);
+  const thread = useMessageThread(channelId, rootId, viewerId, usePageSeen());
   const root = heldRoot ?? thread.root;
   const { thread: blocked, blockState } = useThreadBlockList(
     thread.messages,

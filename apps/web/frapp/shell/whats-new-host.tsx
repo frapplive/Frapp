@@ -11,6 +11,7 @@ import {
 import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { useHouseOverApp } from "../house/house";
+import { usePageSeen } from "../new-version/use-page-seen";
 import { cn } from "../ui/cn";
 import { Dialog } from "@repo/ui/web/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -47,10 +48,14 @@ export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";
 export function WhatsNewHost() {
   const pathname = usePathname();
   const fresh = useFreshReleaseLines();
+  const houseOver = useHouseOverApp();
+  // Nor in an app that loaded a new version while hidden: it would be marked
+  // seen with nobody there.
+  const pageSeen = usePageSeen();
   const { shown, close } = useWhatsNewDecision(
     pathname,
     SUPPRESSED_PREFIXES,
-    useHouseOverApp(),
+    houseOver || !pageSeen,
   );
 
   if (!shown) return null;

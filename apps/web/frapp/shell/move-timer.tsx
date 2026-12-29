@@ -10,6 +10,7 @@ import {
   webMoveTimer,
 } from "../ui/content-ready";
 import { isTextEntry } from "@repo/ui/web/text-entry";
+import { useReloadNotes } from "../new-version/new-version";
 
 /**
  * Keys that can move: Enter and Space on a control (not typed into a
@@ -36,6 +37,7 @@ export function isMovingKey(event: KeyboardEvent): boolean {
  * wait, and a hidden tab's timers run late (#8053).
  */
 export function MoveTimerHost() {
+  useReloadNotes();
   useEffect(() => {
     const pressed = () => webMoveTimer.press();
     const keyed = (event: KeyboardEvent) => {

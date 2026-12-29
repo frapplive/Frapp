@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { StrictMode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { carryOver } from "@repo/chat-core/carry-over";
 
 /**
  * Cover for the presence hook's own responsibilities.
@@ -827,4 +828,26 @@ describe("useChapterPresence, the away grace", () => {
     rerender({ away: true });
     expect(fake.track.mock.calls.at(-1)![0]).toMatchObject({ away: true });
   });
+});
+
+test("a page a new version loaded while its member was away goes on from when they left", async () => {
+  vi.useFakeTimers();
+  window.dispatchEvent(new Event("keydown"));
+  const mounted = renderHook(() =>
+    useChapterPresence({ chapterId: CHAPTER, viewerId: "me" }),
+  );
+  await settleAttach();
+  act(() => void window.dispatchEvent(new Event("keydown")));
+  const left = Date.now();
+  vi.advanceTimersByTime(IDLE_AFTER_MS + 60_000);
+  carryOver();
+  mounted.unmount();
+  fake = makeFakeChannel();
+  vi.resetModules();
+  const next = await import("./use-chapter-presence");
+  renderHook(() =>
+    next.useChapterPresence({ chapterId: CHAPTER, viewerId: "me" }),
+  );
+  await settleAttach();
+  expect(fake.track.mock.calls[0]?.[0].ts).toBe(left);
 });

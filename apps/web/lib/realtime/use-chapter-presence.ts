@@ -7,6 +7,7 @@ import {
   type PresenceChannel,
 } from "@repo/hooks/use-chapter-presence";
 import type { OwnStatus } from "@repo/hooks/member-status";
+import { carriesOver } from "@repo/chat-core/carry-over";
 import { attachRealtimeChannel } from "@/lib/realtime/supabase-realtime";
 
 export type { ChapterPresence } from "@repo/hooks/use-chapter-presence";
@@ -31,7 +32,20 @@ const attach: PresenceAttach = (topic, configure, options) =>
     options,
   );
 
+/**
+ * When the member last did something here. A new version loads while they are
+ * away, and starting it over from the load would show them Online.
+ */
+let lastActiveAt: number | null = null;
+carriesOver("presence", {
+  take: () => lastActiveAt ?? performance.timeOrigin,
+  give: (at) => {
+    if (typeof at === "number") lastActiveAt = at;
+  },
+});
+
 const activity: PresenceActivitySource = {
+  latest: () => lastActiveAt,
   subscribe(onActivity) {
     function onEvent() {
       // `visibilitychange` fires in both directions. Stamping on *hide* would
@@ -39,6 +53,7 @@ const activity: PresenceActivitySource = {
       // who alt-tabs 10s before crossing into Idle would read Online for a
       // further five minutes.
       if (document.visibilityState !== "visible") return;
+      lastActiveAt = Date.now();
       onActivity();
     }
     for (const event of ACTIVITY_EVENTS) {

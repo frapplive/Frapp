@@ -1560,6 +1560,23 @@ export const timing = {
   /** The web: how long Frapp may take to open before its frame says so. */
   startSlow: 10_000,
   /**
+   * The web: how long the app is hidden, or on screen with nobody touching
+   * it, before its member counts as away and it may load a new version.
+   */
+  awayHidden: 60_000,
+  awayStill: 600_000,
+  /** The web: the least time between two looks for a new version. */
+  newVersionLook: 900_000,
+  /**
+   * The web: how often it asks whether its member is away. A hidden page's
+   * timers run about once a minute, so no oftener.
+   */
+  awayTick: 60_000,
+  /** The web: how long what a page notes as it goes tells of the next load. */
+  reloadNoteLasts: 60_000,
+  /** The web: how far a page's own start may read after the last one went. */
+  pageHandover: 1_000,
+  /**
    * The phone: how long a photo pick still holds its place in the message
    * box, and Send with it, once its screen has gone (#8182).
    */

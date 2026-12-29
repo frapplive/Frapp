@@ -23,6 +23,7 @@ import {
   UNREACHABLE_COPY,
 } from "@repo/chat-core/jump";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import {
   FrappClientProvider,
   resolveAuthorLabel,
@@ -54,11 +55,21 @@ import { emojiSources, notoPath } from "@/tests/emoji";
  * thread's data is today's hook (`useMessageThread`, specified where it
  * lives); these pin what the pane draws and which write each act sends.
  */
-const thread = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+const thread = vi.hoisted(() => ({
+  current: {} as Record<string, unknown>,
+  seen: undefined as boolean | undefined,
+}));
+const page = vi.hoisted(() => ({ seen: true }));
+vi.mock("../new-version/use-page-seen", () => ({
+  usePageSeen: () => page.seen,
+}));
 // jsdom lays nothing out: a link's reply is scrolled to with this.
 vi.mock("@repo/ui/web/scroll-within", () => ({ scrollWithin: vi.fn() }));
 vi.mock("@/lib/chat/use-message-thread", () => ({
-  useMessageThread: () => thread.current,
+  useMessageThread: (_c: string, _r: string, _v: string, seen: boolean) => {
+    thread.seen = seen;
+    return thread.current;
+  },
 }));
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
   useThreadBlockList: (messages: ChatMessage[]) => ({
@@ -371,6 +382,24 @@ function withRoster(get: ReturnType<typeof vi.fn>, chapterId: string) {
     );
   };
 }
+
+// First, while no other test has left a draft behind.
+it("reads nothing on a page nobody has seen, and holds a new version back for a draft", () => {
+  const view = pane();
+  expect(thread.seen).toBe(true);
+  const field = screen.getByRole("textbox");
+  fireEvent.change(field, { target: { value: "On my way" } });
+  view.unmount();
+  expect(hasUnsavedWork()).toBe(true);
+  pane();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
+  expect(hasUnsavedWork()).toBe(false);
+  page.seen = false;
+  cleanup();
+  pane();
+  expect(thread.seen).toBe(false);
+  page.seen = true;
+});
 
 describe("someone who joined after the roster loaded (#8288)", () => {
   beforeEach(() => {

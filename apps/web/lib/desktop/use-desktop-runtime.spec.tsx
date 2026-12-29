@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { carryOver } from "@repo/chat-core/carry-over";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 
 const state = vi.hoisted(() => ({
   notifications: undefined as unknown,
@@ -178,6 +180,37 @@ describe("useDesktopRuntime", () => {
     state.prefs = [];
     rerender();
     expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(true);
+  });
+
+  it("raises what landed while a new version loaded, and nothing it had raised", async () => {
+    state.notifications = [chatRow("old", "c-1", 1)];
+    const { rerender, unmount } = renderHook(() => useDesktopRuntime(opens));
+    state.notifications = [
+      chatRow("raised", "c-2", 2),
+      chatRow("old", "c-1", 1),
+    ];
+    rerender();
+    expect(shown).toHaveLength(1);
+    // A click on it is answered by this page, so the reload waits a moment.
+    expect(hasUnsavedWork()).toBe(true);
+    vi.useFakeTimers({ now: Date.now() + 5 * 60_000 });
+    expect(hasUnsavedWork()).toBe(false);
+
+    carryOver();
+    vi.resetModules();
+    const next = await import("./use-desktop-runtime");
+    unmount();
+    shown.length = 0;
+    state.notifications = [
+      chatRow("landed", "c-3", 3),
+      chatRow("raised", "c-2", 2),
+      chatRow("old", "c-1", 1),
+    ];
+    renderHook(() => next.useDesktopRuntime(opens));
+    expect(shown.map(({ options }) => options.tag)).toHaveLength(1);
+    shown[0]!.onclick?.();
+    expect(state.push).toHaveBeenCalledWith("/opened/landed");
+    vi.useRealTimers();
   });
 
   it("raises nothing for what was already waiting when the app opened", () => {

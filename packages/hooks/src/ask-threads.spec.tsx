@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createFrappClient } from "@repo/api-sdk";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import {
   ASK_STREAM_VERSION,
   encodeAskStreamEvent,
@@ -806,4 +807,23 @@ describe("a list that can't be read", () => {
       expect(result.current).toMatchObject({ shows: "empty", failed: null }),
     );
   });
+});
+
+it("holds a new version back for words nobody sent and for an answer still coming", async () => {
+  const server = api();
+  const app = open(server);
+  const key = app.start();
+  expect(hasUnsavedWork()).toBe(false);
+  act(() => app.result.current.thread.keepDraft("Half a question"));
+  expect(hasUnsavedWork()).toBe(true);
+  act(() => app.result.current.thread.keepDraft(""));
+  expect(hasUnsavedWork()).toBe(false);
+  app.show(key);
+  const asked = await app.ask("What is quorum?");
+  expect(hasUnsavedWork()).toBe(true);
+  await answered(asked);
+  expect(hasUnsavedWork()).toBe(false);
+  act(() => app.result.current.thread.keepDraft("Another"));
+  app.unmount();
+  expect(hasUnsavedWork()).toBe(false);
 });
