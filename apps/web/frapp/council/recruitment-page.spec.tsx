@@ -118,7 +118,9 @@ vi.mock("./recruitment-dialogs", () => ({
 const { CouncilRecruitmentPage } = await import("./recruitment-page");
 
 const DAY = 24 * 60 * 60 * 1000;
-const from = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+// Read once: people made a millisecond apart would sort by it.
+const NOW = Date.now();
+const from = (days: number) => new Date(NOW + days * DAY).toISOString();
 const SEASON = {
   term: "Spring 2027",
   opens_at: from(-10),
