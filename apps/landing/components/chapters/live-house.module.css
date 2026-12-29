@@ -10,7 +10,8 @@
   opacity: 1;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+/* On a phone it's there at once: it covers more than half the screen, and WebKit would draw all of that again for every frame of a fade. */
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
   .house {
     transition: opacity 0.6s;
   }
