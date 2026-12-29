@@ -928,6 +928,63 @@ test("mobile new tree: a part with its own inset is in no box that adds it again
   }
 });
 
+test("phone: a View that switches what gives it a native view keeps one (#7504)", async () => {
+  const ownViewHits = async (app, file, view) => {
+    const [result] = await linter(app).lintText(
+      `const styles = StyleSheet.create({
+        plain: { gap: space[2] },
+        dim: { opacity: opacity.disabled },
+        gone: { display: "none" },
+        over: { zIndex: 1 },
+      });
+      export const A = () => ${view};`,
+      { filePath: path.join(home(app), file) },
+    );
+    return result.messages.filter(
+      (m) => m.ruleId === "phone-own-view/switched",
+    );
+  };
+  const places = [
+    ["mobile", MOBILE_FILE],
+    ...NEW_MOBILE_FILES.map((file) => ["mobile", file]),
+    ["ui", "src/bar/bar.phone.tsx"],
+  ];
+  for (const [app, file] of places) {
+    for (const view of [
+      '<View pointerEvents={on ? "auto" : "none"} />',
+      "<View accessibilityElementsHidden={on} />",
+      '<View importantForAccessibility={on ? "no-hide-descendants" : "auto"} />',
+      "<View aria-hidden={!on}>{null}</View>",
+      "<View accessible={Boolean(label)} />",
+      "<View onTouchStart={on ? go : undefined} />",
+      "<View style={[styles.plain, on && styles.dim]} />",
+      "<View style={[styles.plain, on ? styles.gone : null]} />",
+      "<View style={on ? styles.over : styles.plain} />",
+      "<View style={{ opacity: on ? 1 : opacity.disabled }} />",
+      // Kept only some of the time is not kept.
+      "<View collapsable={on} accessibilityElementsHidden={on} />",
+    ]) {
+      const hits = await ownViewHits(app, file, view);
+      assert.equal(hits.length, 1, `${file}: ${view}`);
+    }
+  }
+  for (const view of [
+    "<View collapsable={false} accessibilityElementsHidden={on} />",
+    "<View collapsable={false} style={on && styles.dim} />",
+    // Always the same, so nothing in it ever moves.
+    '<View pointerEvents="none" accessibilityElementsHidden />',
+    "<View accessibilityElementsHidden={true} />",
+    '<View pointerEvents="none" style={on && styles.dim} />',
+    "<View style={[styles.dim, on && styles.plain]} />",
+    "<View onTouchStart={go} />",
+    // Reanimated and Pressable keep every view of their own.
+    '<Animated.View pointerEvents={on ? "auto" : "none"} />',
+    "<Pressable style={on && styles.dim} />",
+  ]) {
+    assert.deepEqual(await ownViewHits("mobile", MOBILE_FILE, view), [], view);
+  }
+});
+
 test("mobile new tree: controls side by side share one height (#8315)", async () => {
   const SHARE = "Controls side by side share one height";
   for (const file of NEW_MOBILE_FILES) {

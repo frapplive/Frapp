@@ -26,6 +26,7 @@ import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import { type Accent, useAccent } from "../around/around.phone";
 import {
   isShare,
+  kindOf,
   roleOf,
   rulesOf,
   SHARES,
@@ -204,6 +205,19 @@ const resolve = (
 });
 
 /**
+ * Whether one of a box's options dims it or clips it. React Native gives a
+ * plain view a native view that holds its children only while something like
+ * that needs it, so a pick that came and went would move them all to another
+ * native parent. That drops a field's keyboard, and on Android it closes the
+ * app when the screen leaves just then (#7504). Such a box keeps its view.
+ */
+const keepsItsView = (it: Look, part: string) =>
+  kindOf(it, part) === "box" &&
+  rulesOf(it, part).some(
+    ({ of, style }) => of && (style.opacity ?? style.overflow) !== undefined,
+  );
+
+/**
  * A look on the phone: the props a part's view takes, which are its styles and
  * the name a test finds it by (`chat-card.stripe`). Call it once, beside the
  * component. The same picks always give the same props object, so a memoised
@@ -225,7 +239,10 @@ export function phoneLook<
       return [part, rules.map(({ of }, at) => ({ of, style: sheet[at]! }))];
     }),
   );
-  const drawn = new Map<string, { testID: string; style: PartStyle[] }>();
+  const drawn = new Map<
+    string,
+    { testID: string; style: PartStyle[]; collapsable?: false }
+  >();
   const variants = Object.keys(it.variants);
   return (part: P, picks: Picks<V> = {}) => {
     const key = [part, ...variants.map((name) => picks[name] ?? "")].join("|");
@@ -237,6 +254,7 @@ export function phoneLook<
           .get(part)!
           .filter(({ of }) => !of || picks[of.variant] === of.option)
           .map(({ style }) => style),
+        ...(keepsItsView(it, part) && { collapsable: false }),
       };
       drawn.set(key, props);
     }

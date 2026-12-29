@@ -187,136 +187,131 @@ export function Bar<Key extends string>({
     transform: [{ translateY: space[6] * row.get() }],
   }));
 
+  // It hides itself: a plain View around it that did would move it to another
+  // native parent as the screens under it are replaced (#7504).
   return (
-    <View
-      pointerEvents={away ? "none" : "box-none"}
+    <Animated.View
+      pointerEvents={away ? "none" : "auto"}
       accessibilityElementsHidden={away}
       importantForAccessibility={away ? "no-hide-descendants" : "auto"}
-      style={[styles.dock, { bottom }]}
+      style={[styles.bar, { bottom }, dock]}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      testID="bar"
     >
-      <Animated.View
-        style={[styles.bar, dock]}
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-        testID="bar"
-      >
-        <Glass style={styles.glass} />
-        <Animated.View style={[styles.row, top]}>
-          <Animated.View
-            style={[styles.lead, lead]}
-            accessibilityElementsHidden={!led}
-            importantForAccessibility={led ? "auto" : "no-hide-descendants"}
-            pointerEvents={led ? "auto" : "none"}
-          >
-            {opened ? (
-              led && cancel ? (
-                <Round
-                  symbol="close"
-                  label={CONTROL_WORDS.cancel}
-                  track="Cancel"
-                  onPress={cancel.onPress}
-                />
-              ) : null
-            ) : here ? (
-              <Pressable
-                {...pressTag("Show places")}
-                accessibilityRole="button"
-                accessibilityLabel={showPlaces(here.label)}
-                onPress={onUnfold}
-                style={({ pressed }) => [
-                  styles.here,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <PlaceGlyph place={here} on alone />
-              </Pressable>
-            ) : null}
-          </Animated.View>
-          <Animated.View
-            // What someone types in one screen's search isn't the next one's.
-            key={middle === "search" ? `search ${screen}` : middle}
-            entering={swapIn}
-            style={styles.middle}
-          >
-            {middle === "holds" ? (
-              holds
-            ) : search ? (
-              <Search search={search} away={away} onUse={setUse} />
-            ) : middle === "cancel" && cancel ? (
-              <Option
-                option={{
-                  label: CONTROL_WORDS.cancel,
-                  track: "Cancel",
-                  onPress: cancel.onPress,
-                }}
+      <Glass style={styles.glass} />
+      <Animated.View style={[styles.row, top]}>
+        <Animated.View
+          style={[styles.lead, lead]}
+          accessibilityElementsHidden={!led}
+          importantForAccessibility={led ? "auto" : "no-hide-descendants"}
+          pointerEvents={led ? "auto" : "none"}
+        >
+          {opened ? (
+            led && cancel ? (
+              <Round
+                symbol="close"
+                label={CONTROL_WORDS.cancel}
+                track="Cancel"
+                onPress={cancel.onPress}
               />
-            ) : middle === "line" ? (
-              line && <Line line={line} />
-            ) : (
-              <>
-                {fact ? <Fact fact={fact} onNeeds={setFactNeeds} /> : null}
-                {options.map((option) => (
-                  <Option
-                    key={option.track ?? option.label}
-                    option={option}
-                    alone={fact !== null}
-                  />
-                ))}
-              </>
-            )}
-          </Animated.View>
-          <MainButton
-            main={hidden ? null : main}
-            fold={(folded && !opened) || use === "held"}
-            most={width * MAIN_SHARE}
-            room={middle === "fact" && width > 0 ? beside : undefined}
-          />
+            ) : null
+          ) : here ? (
+            <Pressable
+              {...pressTag("Show places")}
+              accessibilityRole="button"
+              accessibilityLabel={showPlaces(here.label)}
+              onPress={onUnfold}
+              style={({ pressed }) => [styles.here, pressed && styles.pressed]}
+            >
+              <PlaceGlyph place={here} on alone />
+            </Pressable>
+          ) : null}
         </Animated.View>
         <Animated.View
-          style={[styles.places, under]}
-          accessibilityRole="tablist"
-          accessibilityElementsHidden={one}
-          importantForAccessibility={one ? "no-hide-descendants" : "auto"}
-          pointerEvents={one ? "none" : "auto"}
+          // What someone types in one screen's search isn't the next one's.
+          key={middle === "search" ? `search ${screen}` : middle}
+          entering={swapIn}
+          style={styles.middle}
         >
-          <Lens
-            at={places.findIndex((place) => place.key === current)}
-            of={places.length}
-            width={width}
-          />
-          {places.map((place) => {
-            const on = place.key === current;
-            const count =
-              place.count && place.count.value > 0 ? place.count : null;
-            return (
-              <Pressable
-                key={place.key}
-                accessibilityRole="tab"
-                accessibilityLabel={
-                  count ? `${place.label}, ${count.spoken}` : place.label
-                }
-                accessibilityState={{ selected: on }}
-                {...pressTag(`${place.key} tab`)}
-                onPress={() => onPlace?.(place.key)}
-                onPressIn={() => onPlacePressIn?.(place.key)}
-                style={({ pressed }) => [
-                  styles.place,
-                  pressed && !on && styles.placePressed,
-                ]}
-              >
-                <PlaceGlyph place={place} on={on} />
-                <Text
-                  style={[styles.placeWord, on && styles.placeWordOn]}
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
-                >
-                  {place.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {middle === "holds" ? (
+            holds
+          ) : search ? (
+            <Search search={search} away={away} onUse={setUse} />
+          ) : middle === "cancel" && cancel ? (
+            <Option
+              option={{
+                label: CONTROL_WORDS.cancel,
+                track: "Cancel",
+                onPress: cancel.onPress,
+              }}
+            />
+          ) : middle === "line" ? (
+            line && <Line line={line} />
+          ) : (
+            <>
+              {fact ? <Fact fact={fact} onNeeds={setFactNeeds} /> : null}
+              {options.map((option) => (
+                <Option
+                  key={option.track ?? option.label}
+                  option={option}
+                  alone={fact !== null}
+                />
+              ))}
+            </>
+          )}
         </Animated.View>
+        <MainButton
+          main={hidden ? null : main}
+          fold={(folded && !opened) || use === "held"}
+          most={width * MAIN_SHARE}
+          room={middle === "fact" && width > 0 ? beside : undefined}
+        />
       </Animated.View>
-    </View>
+      <Animated.View
+        style={[styles.places, under]}
+        accessibilityRole="tablist"
+        accessibilityElementsHidden={one}
+        importantForAccessibility={one ? "no-hide-descendants" : "auto"}
+        pointerEvents={one ? "none" : "auto"}
+      >
+        <Lens
+          at={places.findIndex((place) => place.key === current)}
+          of={places.length}
+          width={width}
+        />
+        {places.map((place) => {
+          const on = place.key === current;
+          const count =
+            place.count && place.count.value > 0 ? place.count : null;
+          return (
+            <Pressable
+              key={place.key}
+              accessibilityRole="tab"
+              accessibilityLabel={
+                count ? `${place.label}, ${count.spoken}` : place.label
+              }
+              accessibilityState={{ selected: on }}
+              {...pressTag(`${place.key} tab`)}
+              onPress={() => onPlace?.(place.key)}
+              onPressIn={() => onPlacePressIn?.(place.key)}
+              style={({ pressed }) => [
+                styles.place,
+                pressed && !on && styles.placePressed,
+              ]}
+            >
+              <PlaceGlyph place={place} on={on} />
+              <Text
+                style={[styles.placeWord, on && styles.placeWordOn]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
+              >
+                {place.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </Animated.View>
+    </Animated.View>
   );
 }
 
@@ -402,12 +397,12 @@ function PlaceGlyph({
 }
 
 const styles = StyleSheet.create({
-  dock: {
+  bar: {
     position: "absolute",
     left: size.screenInset,
     right: size.screenInset,
+    justifyContent: "flex-end",
   },
-  bar: { justifyContent: "flex-end" },
   glass: { ...StyleSheet.absoluteFill, borderRadius: radius.drop },
   row: {
     position: "absolute",

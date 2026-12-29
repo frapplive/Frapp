@@ -9,6 +9,7 @@ import {
   TEST_FILES,
 } from "@repo/eslint-config/ui-rules";
 import { phoneInsetConfig } from "@repo/eslint-config/phone-inset";
+import { phoneOwnViewConfig } from "@repo/eslint-config/phone-own-view";
 
 /**
  * A dynamic `import()` of a non-Expo-Go native module (see the rule below).
@@ -187,6 +188,7 @@ export default [
   // the `no-restricted-syntax` objects below never replace it.
   controlsShareASizeConfig,
   phoneInsetConfig,
+  phoneOwnViewConfig,
   // New-tree files excused from one of #6685's rules, each with its reason.
   // Every other rule still applies, and the token rules are never excused.
   ...[

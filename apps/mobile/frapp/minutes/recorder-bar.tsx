@@ -106,6 +106,7 @@ function Recorder({
           {/* Grey in their place until the microphone is open, so nothing
               moves when it is (Paul's pending rule). */}
           <View
+            collapsable={false}
             style={[styles.controls, !live && styles.held]}
             pointerEvents={live ? "auto" : "none"}
             accessibilityElementsHidden={!live}

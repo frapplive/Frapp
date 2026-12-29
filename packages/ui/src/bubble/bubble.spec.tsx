@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { describe, expect, it } from "vitest";
 import { draw, drawnAlike, styleOnPhone } from "../../testing/parts";
 import { bubbleLook } from "./bubble.look";
@@ -31,4 +32,11 @@ it("tucks its corners at the speaker's side, toward the rest of its stack", () =
     "borderTopRightRadius",
     "borderBottomRightRadius",
   ]);
+});
+
+it("keeps its own native view as a message is sent (#7504)", () => {
+  for (const sending of [true, false])
+    expect(
+      draw(PhoneBubble, { sending, children: null }).findByType(View).props,
+    ).toHaveProperty("collapsable", false);
 });

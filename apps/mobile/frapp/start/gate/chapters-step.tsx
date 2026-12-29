@@ -93,6 +93,7 @@ export function ChaptersStep() {
                 chapters.map((chapter, index) => (
                   <View
                     key={chapter.id}
+                    collapsable={false}
                     style={
                       // The one pressed stays as it was: it is what opens.
                       yours.picked !== null &&
