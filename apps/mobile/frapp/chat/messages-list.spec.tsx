@@ -38,6 +38,14 @@ const state = vi.hoisted(() => ({
   threads: [] as unknown[],
 }));
 
+const memberDisplayNames = vi.hoisted(() => () => ({
+  byId: { me: "Sam Rivera", u1: "Jordan Ellis", u2: "Ava Stone" },
+  nameFor: (id: string) =>
+    ({ me: "Sam Rivera", u1: "Jordan Ellis", u2: "Ava Stone" })[id] ?? null,
+  avatarFor: () => null,
+  avatarTintFor: () => null,
+}));
+
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -88,7 +96,7 @@ vi.mock("@repo/hooks", async () => {
     useChapterAccent: () => null,
     useViewerUserId: () => "me",
     useActiveChapterId: () => "chapter",
-    useChannels: () => ({
+    useAllChannels: () => ({
       data: state.channels,
       isError: state.channelsError,
       isFetching: false,
@@ -96,15 +104,9 @@ vi.mock("@repo/hooks", async () => {
       error: Object.assign(new Error("down"), { status: 503 }),
       refetch: state.refetch,
     }),
-    useMemberDisplayNames: () => ({
-      byId: { me: "Sam Rivera", u1: "Jordan Ellis", u2: "Ava Stone" },
-      nameFor: (id: string) =>
-        ({ me: "Sam Rivera", u1: "Jordan Ellis", u2: "Ava Stone" })[id] ?? null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-    }),
-    useChannelLatestMessages: () => ({ data: state.latest }),
-    useChannelUnreadCounts: () => ({
+    useMemberDisplayNames: memberDisplayNames,
+    useAllLatest: () => ({ data: state.latest }),
+    useAllUnread: () => ({
       data: state.unread,
       isError: state.unreadError,
       refetch: state.readUnread,
@@ -114,6 +116,15 @@ vi.mock("@repo/hooks", async () => {
     useReopenConversation: reopen.useReopenConversation,
   };
 });
+// What `useConversationFace` reads, mocked where each one lives.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useViewerUserId: () => "me",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMemberDisplayNames: memberDisplayNames,
+}));
 // `useReopenConversation` reads it inside `@repo/hooks`, so it is mocked
 // where it imports it from.
 vi.mock("@repo/hooks/use-chat", () => ({
@@ -156,6 +167,7 @@ vi.mock("@/frapp/chat/conversation-menu", () => ({
   useConversationActions: () => ({
     name: () => {},
     leave: () => {},
+    report: () => {},
     node: null,
   }),
 }));
@@ -168,6 +180,7 @@ vi.mock("@repo/ui/phone/toast", async () => ({
 }));
 
 import { CONVERSATION_READ_STATUS_LABEL } from "@repo/chat-core/channel-preview";
+import { directFixture } from "@repo/hooks/shared-conversation-fixtures";
 import { unreadAnnouncement } from "@repo/hooks/channel-badge";
 import { HIDDEN_CONVERSATIONS_LABEL } from "@repo/hooks/hide-conversation";
 import {
@@ -314,6 +327,36 @@ describe("the phone's Messages", () => {
     expect(rows().find((label) => label.startsWith("Jordan Ellis"))).toContain(
       CONVERSATION_READ_STATUS_LABEL.read,
     );
+  });
+
+  it("lists someone at another chapter among them by time, with their letters", async () => {
+    const latest = {
+      channel_id: "sdm",
+      created_at: "2026-12-02T10:00:00Z",
+      sender_id: "kai",
+      content: "Dates by Friday",
+    };
+    state.channels = [
+      ...state.channels!,
+      { ...directFixture("sdm"), name: "Kai Reyes" } as never,
+    ];
+    state.latest.push(latest);
+    state.unread = [{ channel_id: "sdm", unread_count: 1, mention_count: 0 }];
+    await draw();
+    const text = screenText(tree!);
+    expect(text.indexOf("Ava Stone")).toBeLessThan(text.indexOf("Kai Reyes"));
+    expect(text.indexOf("Kai Reyes")).toBeLessThan(
+      text.indexOf("Jordan Ellis"),
+    );
+    // As from one person: their words, with no name before them.
+    expect(text.split("\n")).toEqual(
+      expect.arrayContaining(["ΔΝΡ", "Dates by Friday"]),
+    );
+    expect(rows().find((label) => label.startsWith("Kai Reyes"))).toContain(
+      "Delta Nu Rho",
+    );
+    await press("Kai Reyes");
+    expect(onOpen).toHaveBeenCalledWith("sdm");
   });
 
   it("marks one with something new with a dot, and says so", async () => {

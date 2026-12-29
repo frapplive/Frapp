@@ -14,25 +14,26 @@ import {
   HIDDEN_CONVERSATIONS_LABEL,
   NEW_MESSAGE_TITLE,
   orderConversations,
-  otherMemberId,
   previewNames,
   sidebarUnreadCounts,
   unreadAnnouncement,
   useActiveChapterId,
-  useChannelLatestMessages,
-  useChannels,
-  useChannelUnreadCounts,
+  useAllChannels,
+  useAllLatest,
+  useAllUnread,
   useMemberDisplayNames,
   useReopenConversation,
   useSidebarPreferences,
   useViewerUserId,
   useSidebarThreads,
 } from "@repo/hooks";
+import { useConversationFace } from "@repo/hooks/conversation-face";
 import { useChatTabCounts } from "@repo/hooks/tab-counts";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
   CONVERSATION_MENU_WORDS,
   isDirectChannel,
+  isOneToOne,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
   SHELL_WORDS,
@@ -146,10 +147,10 @@ type MessagesView = "everyone" | "unread";
  * conversation you already have" (#6989).
  */
 export function useListedConversations() {
-  const query = useChannels();
+  const query = useAllChannels();
   const viewerId = useViewerUserId();
   const names = useMemberDisplayNames();
-  const latest = useChannelLatestMessages();
+  const latest = useAllLatest();
   const { pinnedIds } = useSidebarPreferences();
 
   const { shown, hidden } = useMemo(() => {
@@ -187,7 +188,7 @@ export function useListedConversations() {
     const row = latestById.get(channel.id);
     return row
       ? channelPreviewLine(row, {
-          isOneToOne: channel.type === "DM",
+          isOneToOne: isOneToOne(channel),
           viewerId,
           ...previewNames(names.nameFor),
         })
@@ -237,8 +238,8 @@ export function MessagesList({
   const { query, ordered, hidden, latestById, titleOf, previewOf } =
     useListedConversations();
   const viewerId = useViewerUserId();
-  const names = useMemberDisplayNames();
-  const unread = useChannelUnreadCounts();
+  const faceOf = useConversationFace();
+  const unread = useAllUnread();
   const threadsByChannel = useSidebarThreads();
   const [hiddenFolded, setHiddenFolded] = useState(true);
   const searching = search.trim().length > 0;
@@ -275,17 +276,12 @@ export function MessagesList({
   });
 
   const row = (channel: ListedConversation, kept: boolean) => {
-    const other =
-      channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
     const channelCounts = kept ? undefined : counts?.get(channel.id);
     return (
       <Fragment key={channel.id}>
         <ConversationRow
           title={titleOf(channel)}
-          face={{
-            src: other ? names.avatarFor(other) : null,
-            tint: other ? names.avatarTintFor(other) : null,
-          }}
+          face={faceOf(channel)}
           line={kept ? null : previewOf(channel)}
           status={
             kept
@@ -396,6 +392,7 @@ export function useConversationMenus({
     },
     name: actions.name,
     leave: actions.leave,
+    report: actions.report,
   });
   return {
     entriesFor: menus.entriesFor,

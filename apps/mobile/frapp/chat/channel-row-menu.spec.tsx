@@ -120,7 +120,9 @@ import {
   newChannelHereLabel,
   type ChapterCategoryRow,
 } from "@repo/hooks";
+import { directFixture } from "@repo/hooks/shared-conversation-fixtures";
 import {
+  BETWEEN_WORDS,
   CHANNEL_ALBUM_WORDS,
   CONVERSATION_MENU_WORDS,
   categorySectionKey,
@@ -247,6 +249,26 @@ describe("a channel's and a category's menu on the phone (#7899)", () => {
       "—",
       `${HIDE_CONVERSATION_LABEL} · hide`,
     ]);
+  });
+
+  it("reports a conversation with someone at another chapter, last", async () => {
+    const report = vi.fn();
+    await draw({ leave: vi.fn(), pinnedMessages: vi.fn(), report });
+    const outside = { ...directFixture("sdm"), name: "Kai Reyes" };
+    const entries = menus.entriesFor(outside);
+    expect(read(entries)).toEqual([
+      `${CHANNEL_NOTIFICATIONS_LABEL} · notifications`,
+      `${COPY_CHANNEL_LINK_LABEL} · link`,
+      "—",
+      `${HIDE_CONVERSATION_LABEL} · hide`,
+      `${BETWEEN_WORDS.report} · report`,
+    ]);
+    await select(entries, BETWEEN_WORDS.report);
+    expect(report).toHaveBeenCalledWith(outside);
+    const member = { id: "d1", name: "", type: "DM" };
+    expect(read(menus.entriesFor(member)).join()).not.toContain(
+      BETWEEN_WORDS.report,
+    );
   });
 
   it("opens the levels with Mute for a while from Notifications, and writes the pick", async () => {

@@ -1,9 +1,13 @@
-import { messageReportProblem } from "@repo/hooks/moderation-forms";
+import {
+  conversationReportProblem,
+  messageReportProblem,
+} from "@repo/hooks/moderation-forms";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
+  REPORT_CONVERSATION_ALREADY_BODY,
   REPORT_DETAILS_LABEL,
   REPORT_FORM_PROMPT,
   REPORT_REASON_NEEDED,
@@ -12,9 +16,13 @@ import {
   REPORT_SENT_TITLE,
   reportSentBody,
 } from "@repo/chat-core/report-copy";
-import { useReportMessage } from "@repo/hooks";
-import { REPORT_DETAILS_MAX_LENGTH, toastLine } from "@repo/validation";
-import { space } from "@repo/theme/phone";
+import { useReportConversation, useReportMessage } from "@repo/hooks";
+import {
+  BETWEEN_WORDS,
+  REPORT_DETAILS_MAX_LENGTH,
+  toastLine,
+} from "@repo/validation";
+import { color, space, text } from "@repo/theme/phone";
 import { Field, TextArea } from "@repo/ui/phone/field";
 import { PickerList } from "@repo/ui/phone/picker";
 import { Sheet } from "@repo/ui/phone/sheet";
@@ -77,10 +85,57 @@ export function ReportSheet({
   );
 }
 
+/** Reports a conversation with someone at another chapter, to Frapp's team. */
+export function ReportConversationSheet({
+  channelId,
+  onClose,
+}: {
+  /** The conversation being reported, or `null` while the sheet is shut. */
+  channelId: string | null;
+  onClose: () => void;
+}) {
+  const report = useReportConversation();
+  return (
+    <ReportForm
+      open={channelId !== null}
+      track={BETWEEN_WORDS.reportConversation}
+      line={BETWEEN_WORDS.reportLine}
+      pending={report.isPending}
+      onClose={onClose}
+      onSend={(reason, details, close) => {
+        if (!channelId) return;
+        report.mutate(
+          { channelId, reason, details },
+          {
+            onSuccess: ({ alreadyReported }) => {
+              toast({
+                line: alreadyReported
+                  ? toastLine(
+                      REPORT_ALREADY_TITLE,
+                      REPORT_CONVERSATION_ALREADY_BODY,
+                    )
+                  : toastLine(REPORT_SENT_TITLE, reportSentBody("frapp")),
+                track: "report-sheet: conversation report sent",
+              });
+              close();
+            },
+            onError: (error) =>
+              errorToast({
+                line: conversationReportProblem(error),
+                track: "report-sheet: conversation report failed",
+              }),
+          },
+        );
+      }}
+    />
+  );
+}
+
 /** The form itself, whatever is being reported and whoever reads it. */
 export function ReportForm({
   open,
   track,
+  line,
   pending,
   onSend,
   onClose,
@@ -88,6 +143,8 @@ export function ReportForm({
   open: boolean;
   /** What it is recorded under when it opens and closes. */
   track: string;
+  /** Under its title, where who reads what isn't plain. */
+  line?: string;
   pending: boolean;
   /** `close` once it has gone: a failure keeps what was written. */
   onSend: (reason: ReportReason, details: string, close: () => void) => void;
@@ -117,6 +174,7 @@ export function ReportForm({
       }}
     >
       <View style={styles.body}>
+        {line ? <Text style={styles.line}>{line}</Text> : null}
         <PickerList
           inline
           label={REPORT_FORM_PROMPT}
@@ -138,4 +196,5 @@ export function ReportForm({
 
 const styles = StyleSheet.create({
   body: { gap: space[5], paddingBottom: space[2] },
+  line: { ...text("body"), color: color.textMuted },
 });

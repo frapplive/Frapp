@@ -2,15 +2,18 @@ import { useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   countsLookUnread,
-  otherMemberId,
   sidebarUnreadCounts,
   unreadAnnouncement,
-  useChannelUnreadCounts,
+  useAllUnread,
   useMemberDisplayNames,
   useSidebarPreferences,
   useViewerUserId,
 } from "@repo/hooks";
-import { firstNameOf, MESSAGES_PAGE_WORDS } from "@repo/validation";
+import {
+  useConversationFace,
+  type ConversationFace,
+} from "@repo/hooks/conversation-face";
+import { firstNameOf, isOneToOne, MESSAGES_PAGE_WORDS } from "@repo/validation";
 import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
@@ -41,8 +44,8 @@ export function PeopleStrip({
   onOpen: (channelId: string) => void;
 }) {
   const { ordered, titleOf, previewOf, query } = useListedConversations();
-  const viewerId = useViewerUserId();
-  const unread = useChannelUnreadCounts();
+  const facesOf = useFaces();
+  const unread = useAllUnread();
   const counts = sidebarUnreadCounts({
     data: unread.data,
     isError: unread.isError,
@@ -77,8 +80,8 @@ export function PeopleStrip({
             <Person
               key={channel.id}
               title={titleOf(channel)}
-              direct={channel.type === "DM"}
-              people={peopleOf(channel, viewerId ?? null)}
+              direct={isOneToOne(channel)}
+              faces={facesOf(channel)}
               bubble={channel.id === speaks ? previewOf(channel) : null}
               unread={fresh && unreadAnnouncement(fresh, true)}
               menu={menus.entriesFor(channel)}
@@ -92,22 +95,33 @@ export function PeopleStrip({
   );
 }
 
-/** Whose faces it wears: the other person's, or a group's first two. */
-function peopleOf(
-  channel: ListedConversation,
-  viewerId: string | null,
-): string[] {
-  if (channel.type === "DM") {
-    const other = otherMemberId(channel, viewerId);
-    return other ? [other] : [];
-  }
-  return (channel.member_ids ?? []).filter((id) => id !== viewerId).slice(0, 2);
+type NamedFace = ConversationFace & { name: string | null };
+
+/** Whose faces one wears: the other person's, or a group's first two. */
+function useFaces(): (channel: ListedConversation) => readonly NamedFace[] {
+  const viewerId = useViewerUserId();
+  const names = useMemberDisplayNames();
+  const faceOf = useConversationFace();
+  return (channel) => {
+    const one = faceOf(channel);
+    // Named by the conversation, which is named for them.
+    if (one) return [{ ...one, name: null }];
+    if (isOneToOne(channel)) return [];
+    return (channel.member_ids ?? [])
+      .filter((id) => id !== viewerId)
+      .slice(0, 2)
+      .map((id) => ({
+        name: names.nameFor(id) ?? null,
+        src: names.avatarFor(id),
+        tint: names.avatarTintFor(id),
+      }));
+  };
 }
 
 function Person({
   title,
   direct,
-  people,
+  faces,
   bubble,
   unread,
   menu,
@@ -115,7 +129,7 @@ function Person({
 }: {
   title: string;
   direct: boolean;
-  people: readonly string[];
+  faces: readonly NamedFace[];
   /** The new line itself, over the face. */
   bubble: string | null;
   /** What is new in it, in words, `null` when nothing is. */
@@ -123,17 +137,11 @@ function Person({
   menu: readonly MenuEntry[];
   onOpen: () => void;
 }) {
-  const names = useMemberDisplayNames();
   const open = useGuardedBySwipe(onOpen) ?? undefined;
   const box = useRef<View>(null);
   const thing = useThingMenu(menu, { label: title, box });
-  const faceOf = (id: string, faceSize: "medium" | "strip") => (
-    <Face
-      name={names.nameFor(id) ?? title}
-      src={names.avatarFor(id)}
-      tint={names.avatarTintFor(id)}
-      size={faceSize}
-    />
+  const draw = ({ name, ...face }: NamedFace, faceSize: "medium" | "strip") => (
+    <Face name={name ?? title} {...face} size={faceSize} />
   );
   return (
     <>
@@ -141,7 +149,9 @@ function Person({
         ref={box}
         {...pressTag("Person atop Chat")}
         accessibilityRole="button"
-        accessibilityLabel={[title, unread, bubble].filter(Boolean).join(", ")}
+        accessibilityLabel={[title, faces[0]?.chapter?.name, unread, bubble]
+          .filter(Boolean)
+          .join(", ")}
         {...thing.actions}
         onPress={open}
         onLongPress={thing.onLongPress}
@@ -155,13 +165,13 @@ function Person({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          {people.length > 1 ? (
+          {faces.length > 1 ? (
             <>
-              <View style={styles.back}>{faceOf(people[0]!, "medium")}</View>
-              <View style={styles.front}>{faceOf(people[1]!, "medium")}</View>
+              <View style={styles.back}>{draw(faces[0]!, "medium")}</View>
+              <View style={styles.front}>{draw(faces[1]!, "medium")}</View>
             </>
-          ) : people[0] ? (
-            faceOf(people[0], "strip")
+          ) : faces[0] ? (
+            draw(faces[0], "strip")
           ) : (
             <Face name={title} size="strip" />
           )}

@@ -94,8 +94,14 @@ vi.mock("../chat/conversation-menu", () => ({
   useConversationActions: () => ({
     name: () => {},
     leave: () => {},
+    report: () => {},
     node: null,
   }),
+}));
+
+// No conversation here is with one person, so none has a face of its own.
+vi.mock("@repo/hooks/conversation-face", () => ({
+  useConversationFace: () => () => undefined,
 }));
 
 vi.mock("../ask/ask-access", () => ({ useMayAsk: () => "no" }));
