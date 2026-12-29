@@ -53,7 +53,7 @@ export const MEETING_NOTES_CASES: readonly MeetingNotesCase[] = [
       'treasurer (Priya): acct at $16,950. 6 still havent paid fall dues. Priya will email the 6 by Wednesday',
       'formal: motion to spend up to $1,200 on a DJ. passed 22-5',
       'risk (Wes): tailgate went fine, one noise complaint from a neighbor, Wes will call the neighbor',
-      'philanthropy run sat 10/25 at the track. need 10 volunteers, Nate collecting names by Thursday',
+      'philanthropy run sun 10/25 at the track. need 10 volunteers, Nate collecting names by Thursday',
       'Jordan will pick up the bibs friday',
       'give Milo 50 points for running study night',
       'house: washer quotes came in at $780 and $860. vote to buy the $780 one passed 24-3. Caleb to order it this week',
@@ -80,7 +80,7 @@ export const MEETING_NOTES_CASES: readonly MeetingNotesCase[] = [
     date: '2026-11-02',
     notes: [
       'exec 11/2, all 5 officers',
-      'elections dec 7, noms close nov 30. secretary to post the nomination form by nov 5',
+      'elections dec 6, noms close nov 30. secretary to post the nomination form by nov 5',
       'formal tickets: $35 members, $20 guests. voted 5-0',
       'VP will talk to the two guys behind on chores this week',
       'treasurer: payment plans for Ben and Kenji, set up by nov 9',

@@ -109,7 +109,7 @@ export const MINUTES_SEPT_7 = doc(
   'meeting_minutes',
   'Chapter meeting minutes, September 7, 2026',
   [
-    'Chapter meeting, Sunday, September 7, 2026, 7pm, chapter room. 31 members present; quorum met.',
+    'Chapter meeting, September 7, 2026, 7pm, chapter room. 31 members present; quorum met.',
     'Treasurer report: the chapter account holds $18,420. Dues for the fall are due October 7, 30 days after this meeting.',
     'Decision: the chapter will hold its fall philanthropy run on October 25, raising money for the Northfield food pantry. Passed 27 to 2.',
     'Decision: the bylaws amendment to add the Risk Manager to the executive board was read for the first time.',
@@ -124,7 +124,7 @@ export const MINUTES_SEPT_14 = doc(
   'meeting_minutes',
   'Chapter meeting minutes, September 14, 2026',
   [
-    'Chapter meeting, Sunday, September 14, 2026, 7pm, chapter room. 33 members present; quorum met.',
+    'Chapter meeting, September 14, 2026, 7pm, chapter room. 33 members present; quorum met.',
     'Decision: the bylaws amendment adding the Risk Manager to the executive board passed 30 to 1, above the three-quarters needed.',
     'Decision: homecoming tailgate will be on October 18, behind the chapter house, alumni invited.',
     'Treasurer report: 9 members have paid fall dues so far.',
@@ -138,8 +138,8 @@ export const MINUTES_OCT_5 = doc(
   'meeting_minutes',
   'Chapter meeting minutes, October 5, 2026',
   [
-    'Chapter meeting, Sunday, October 5, 2026, 7pm, chapter room. 29 members present; quorum met.',
-    'Treasurer report: 24 members have paid fall dues. Dues are due Tuesday, October 7.',
+    'Chapter meeting, October 5, 2026, 7pm, chapter room. 29 members present; quorum met.',
+    'Treasurer report: 24 members have paid fall dues. Dues are due Wednesday, October 7.',
     'Decision: the chapter will buy a second washing machine for the basement, up to $900. Passed 25 to 4.',
     'Decision: the philanthropy run moves from the park to the college track because the pavilion was already booked.',
     'Action: Caleb Osei will get two quotes for the washing machine by October 15.',
@@ -153,7 +153,7 @@ export const ANNOUNCEMENTS: readonly CorpusDocument[] = [
     'syn-ann-dues-reminder',
     'announcement',
     'Fall dues reminder',
-    'Fall dues of $350 are due Tuesday, October 7. Pay the Treasurer by check or ask Priya Natarajan about a payment plan.',
+    'Fall dues of $350 are due Wednesday, October 7. Pay the Treasurer by check or ask Priya Natarajan about a payment plan.',
     '2026-09-28T15:00:00Z',
   ),
   doc(
@@ -167,7 +167,7 @@ export const ANNOUNCEMENTS: readonly CorpusDocument[] = [
     'syn-ann-tailgate',
     'announcement',
     'Homecoming tailgate',
-    'Homecoming tailgate is Saturday, October 18, from 11am behind the house. Alumni are welcome. Sober monitors will be named by October 16.',
+    'Homecoming tailgate is Sunday, October 18, from 11am behind the house. Alumni are welcome. Sober monitors will be named by October 16.',
     '2026-10-03T15:00:00Z',
   ),
   doc(
@@ -181,7 +181,7 @@ export const ANNOUNCEMENTS: readonly CorpusDocument[] = [
     'syn-ann-elections',
     'announcement',
     'Officer elections',
-    'Officer elections are at chapter meeting on December 7. Nominations close November 30. Ask Eli Sorensen how to nominate someone.',
+    'Officer elections are at chapter meeting on December 6. Nominations close November 30. Ask Eli Sorensen how to nominate someone.',
     '2026-11-02T15:00:00Z',
   ),
 ];
@@ -202,7 +202,7 @@ export const CALENDAR_TOOL_TEXT = [
   'October 25, 2026, 9am: Fall philanthropy run, college track. Required: yes.',
   'November 9, 2026, 6pm: Study night, library room 210. Required: no.',
   'November 22, 2026, 8pm: Fall formal, ballroom to be announced. Required: no.',
-  'December 7, 2026, 7pm: Chapter meeting with officer elections. Required: yes.',
+  'December 6, 2026, 7pm: Chapter meeting with officer elections. Required: yes.',
 ].join('\n');
 
 /** The open tasks, as a tasks tool would return them. */

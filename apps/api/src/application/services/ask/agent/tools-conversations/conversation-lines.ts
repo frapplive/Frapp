@@ -257,7 +257,9 @@ export function distinctEntities(entities: readonly AgentEntity[]) {
  * written: a quote of it has to match. A message with neither is one asked
  * about by its id or a thread's first, and holds what is never named.
  */
-function said(message: CatchUpMessage): string {
+export function said(
+  message: Pick<CatchUpMessage, 'content' | 'files'>,
+): string {
   const files = message.files ?? [];
   const named = files
     .slice(0, FILES_NAMED)

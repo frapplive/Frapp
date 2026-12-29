@@ -4,8 +4,7 @@
  * Everything that decides what reaches a model and what comes back is the
  * product's: the catalog lookup, the citation check, the schema parse. Only
  * the three seams are stand-ins (consent allows, spend is unlimited), plus a
- * usage recorder the caller can read, because the bake-off costs each call
- * from the token counts the gateway records.
+ * usage recorder the caller can read.
  *
  * Which model answers is the registry's business. Pass the scripted one for
  * the suite's own run, or a bake-off candidate's (`bake-off/candidates.ts`).

@@ -16,7 +16,10 @@
  * differ.
  */
 import type { AiProvider } from '#domain/adapters/language-model.interface';
-import { AI_MODEL_CATALOG } from '#domain/constants/ai-model-catalog';
+import {
+  AI_MODEL_CATALOG,
+  aiCostMicroUsd,
+} from '#domain/constants/ai-model-catalog';
 
 /**
  * The incumbent's price is the catalog's, so the gateway's spend estimate
@@ -32,6 +35,12 @@ export interface CandidatePrice {
   from: string;
   inputUsdPerMillionTokens: number;
   outputUsdPerMillionTokens: number;
+  /**
+   * Input read from the provider's cache and written to it. A candidate has
+   * both or neither; without them all input is at the input price.
+   */
+  cacheReadUsdPerMillionTokens?: number;
+  cacheWriteUsdPerMillionTokens?: number;
 }
 
 export interface BakeOffCandidate {
@@ -58,6 +67,8 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
         from: '2026-01-01',
         inputUsdPerMillionTokens: INCUMBENT.inputUsdPerMillionTokens,
         outputUsdPerMillionTokens: INCUMBENT.outputUsdPerMillionTokens,
+        cacheReadUsdPerMillionTokens: INCUMBENT.cacheReadUsdPerMillionTokens,
+        cacheWriteUsdPerMillionTokens: INCUMBENT.cacheWriteUsdPerMillionTokens,
       },
     ],
     priceSource:
@@ -73,10 +84,28 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
         from: '2026-01-01',
         inputUsdPerMillionTokens: 4,
         outputUsdPerMillionTokens: 20,
+        cacheReadUsdPerMillionTokens: 0.2,
+        cacheWriteUsdPerMillionTokens: 5,
       },
     ],
     priceSource:
       "Anthropic's model table, read 2026-12-27. Needs 30-day data retention",
+    paid: true,
+  },
+  {
+    id: 'claude-sonnet-5-6',
+    provider: 'anthropic',
+    model: 'claude-sonnet-5-6',
+    prices: [
+      {
+        from: '2026-01-01',
+        inputUsdPerMillionTokens: 2,
+        outputUsdPerMillionTokens: 10,
+        cacheReadUsdPerMillionTokens: 0.1,
+        cacheWriteUsdPerMillionTokens: 2.5,
+      },
+    ],
+    priceSource: "Anthropic's model table, read 2026-12-28",
     paid: true,
   },
   {
@@ -88,6 +117,8 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
         from: '2026-01-01',
         inputUsdPerMillionTokens: SONNET.inputUsdPerMillionTokens,
         outputUsdPerMillionTokens: SONNET.outputUsdPerMillionTokens,
+        cacheReadUsdPerMillionTokens: SONNET.cacheReadUsdPerMillionTokens,
+        cacheWriteUsdPerMillionTokens: SONNET.cacheWriteUsdPerMillionTokens,
       },
     ],
     priceSource:
@@ -103,6 +134,8 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
         from: '2026-01-01',
         inputUsdPerMillionTokens: 0.1,
         outputUsdPerMillionTokens: 0.5,
+        cacheReadUsdPerMillionTokens: 0.01,
+        cacheWriteUsdPerMillionTokens: 0.125,
       },
     ],
     priceSource:
@@ -181,14 +214,29 @@ export function priceOn(
   return price;
 }
 
-/** Estimated cost in US dollars from token counts. */
-export function costUsd(
-  price: CandidatePrice,
-  tokens: { inputTokens: number; outputTokens: number },
-): number {
+/** What a call used. All four are needed: a price without the cache is not the bill. */
+export interface BilledTokens {
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number;
+  cacheWriteTokens: number;
+}
+
+/**
+ * What the provider bills, priced by the ledger's own arithmetic at the
+ * candidate's prices. Both cache counts are already in `inputTokens`.
+ */
+export function billedUsd(price: CandidatePrice, tokens: BilledTokens): number {
   return (
-    (tokens.inputTokens * price.inputUsdPerMillionTokens +
-      tokens.outputTokens * price.outputUsdPerMillionTokens) /
-    1_000_000
+    aiCostMicroUsd(
+      {
+        ...AI_MODEL_CATALOG['ask.agent'],
+        inputUsdPerMillionTokens: price.inputUsdPerMillionTokens,
+        outputUsdPerMillionTokens: price.outputUsdPerMillionTokens,
+        cacheReadUsdPerMillionTokens: price.cacheReadUsdPerMillionTokens,
+        cacheWriteUsdPerMillionTokens: price.cacheWriteUsdPerMillionTokens,
+      },
+      { ...tokens, cacheCreationInputTokens: tokens.cacheWriteTokens },
+    ) / 1_000_000
   );
 }
