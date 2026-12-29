@@ -513,8 +513,8 @@ function targetScreenOf(row: CachedNotificationRow): string | null {
 /**
  * Whether opening one of `screens` reads the row, as `POST
  * /v1/notifications/read` decides it. An ask to join a council points at the
- * Directory, whose first list says nothing of it, so only
- * {@link useMarkJoinRequestNoticesSeen} reads it (#9332).
+ * Directory, whose first list says nothing of it, so only the list of who
+ * asked reads it (`useMarkJoinRequestNoticesSeen`, #9332).
  */
 function isReadByScreens(
   row: CachedNotificationRow,
@@ -528,16 +528,27 @@ function isReadByScreens(
   );
 }
 
+/** A cached list's rows, whatever the cache holds. */
+function cachedRows(rows: unknown): CachedNotificationRow[] {
+  if (!Array.isArray(rows)) return [];
+  return (rows as unknown[]).filter(
+    (row): row is CachedNotificationRow => !!row && typeof row === "object",
+  );
+}
+
 /** The newest listed row that points at `screen`, by id, or null for none. */
 export function newestNoticeFor(rows: unknown, screen: string): string | null {
-  if (!Array.isArray(rows)) return null;
-  const newest = (rows as unknown[]).find(
-    (row): row is CachedNotificationRow =>
-      !!row &&
-      typeof row === "object" &&
-      targetScreenOf(row as CachedNotificationRow) === screen,
-  );
+  const newest = cachedRows(rows).find((row) => targetScreenOf(row) === screen);
   return typeof newest?.id === "string" ? newest.id : null;
+}
+
+/** The listed notices that someone asked to join a council. */
+export function joinRequestNotices(
+  rows: unknown,
+): { id: string; unread: boolean }[] {
+  return cachedRows(rows)
+    .filter((row) => isJoinRequestNotice(targetOf(row)))
+    .map((row) => ({ id: String(row.id), unread: row.read_at === null }));
 }
 
 /**
@@ -748,58 +759,26 @@ export function useMarkNotificationScreensSeen(
   screens: readonly string[],
   { enabled = true }: { enabled?: boolean } = {},
 ): void {
-  const screensKey = screens.join(",");
-  const wanted = useMemo(() => screensKey.split(","), [screensKey]);
-  const shows = useCallback(
-    (row: CachedNotificationRow) => isReadByScreens(row, wanted),
-    [wanted],
-  );
-  useMarkShownRead(shows, { enabled, screens: wanted });
-}
-
-/**
- * Mark read the notices that someone asked to join a council, while the list
- * of who asked is in front of the member (#9332). Nothing else but opening the
- * notice, or Mark all read, reads one.
- */
-export function useMarkJoinRequestNoticesSeen({
-  enabled = true,
-}: { enabled?: boolean } = {}): void {
-  useMarkShownRead(isJoinRequestRow, { enabled });
-}
-
-const isJoinRequestRow = (row: CachedNotificationRow) =>
-  isJoinRequestNotice(targetOf(row));
-
-/** Reads the unread rows `shows` picks out: by `screens`, or else by id. */
-function useMarkShownRead(
-  shows: (row: CachedNotificationRow) => boolean,
-  { enabled, screens }: { enabled: boolean; screens?: readonly string[] },
-): void {
   const { data } = useNotifications();
   const { mutate } = useMarkNotificationsRead();
+  const screensKey = screens.join(",");
   const unreadKey = useMemo(() => {
-    if (!Array.isArray(data)) return "";
-    return (data as unknown[])
-      .filter(
-        (row): row is CachedNotificationRow =>
-          !!row &&
-          typeof row === "object" &&
-          (row as CachedNotificationRow).read_at === null &&
-          shows(row as CachedNotificationRow),
-      )
+    if (!screensKey) return "";
+    const wanted = screensKey.split(",");
+    return cachedRows(data)
+      .filter((row) => row.read_at === null && isReadByScreens(row, wanted))
       .map((row) => String(row.id))
       .sort()
       .join(",");
-  }, [data, shows]);
+  }, [data, screensKey]);
   const attempted = useRef("");
   useEffect(() => {
     if (!enabled || !unreadKey) return;
-    const attempt = `${screens?.join(",") ?? ""}|${unreadKey}`;
+    const attempt = `${screensKey}|${unreadKey}`;
     if (attempted.current === attempt) return;
     attempted.current = attempt;
-    mutate(screens ?? { ids: unreadKey.split(",") });
-  }, [enabled, mutate, screens, unreadKey]);
+    mutate(screensKey.split(","));
+  }, [enabled, mutate, screensKey, unreadKey]);
 }
 
 /**

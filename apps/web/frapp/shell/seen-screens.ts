@@ -4,7 +4,7 @@
  *
  * A notification row names where it points in `data.target.screen`
  * (`spec/behavior/notifications.md` § Deep Linking). Opening the page that
- * screen maps to reads those rows (§ How an in-app row is marked read), so
+ * screen maps to reads those rows (§ The in-app list), so
  * this is the inverse of the bell's `openEntry`: page → screens. Chat is
  * absent on purpose: a chat row is read by reading its channel, which the API
  * does on `POST /v1/channels/{id}/read`. Billing is absent too: since #3827

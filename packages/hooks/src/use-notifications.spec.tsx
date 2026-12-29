@@ -8,7 +8,6 @@ import {
   markChannelNotificationsReadInCache,
   markNotificationReadOnOpenMutationKey,
   notificationKeys,
-  useMarkJoinRequestNoticesSeen,
   useMarkNotificationRead,
   useMarkNotificationScreensSeen,
   useMarkNotificationsRead,
@@ -483,6 +482,7 @@ describe("marking many notifications read in one request (#3929)", () => {
   });
 });
 
+/** The list of who asked is what reads one: `use-join-requests.spec.tsx`. */
 describe("an ask to join a council (#9332)", () => {
   const listKey = notificationKeys.list("chapter-1", undefined);
   const notice = (id: string, target: Record<string, string>) => ({
@@ -540,18 +540,6 @@ describe("an ask to join a council (#9332)", () => {
     await waitFor(() => expect(fetchList).toHaveBeenCalled());
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(post).not.toHaveBeenCalled();
-  });
-
-  it("is read by id, alone, once the list of who asked is open", async () => {
-    const { post, unread } = open([ask, joined], () =>
-      useMarkJoinRequestNoticesSeen(),
-    );
-    await waitFor(() =>
-      expect(post).toHaveBeenCalledWith("/v1/notifications/read", {
-        body: { ids: ["ask"] },
-      }),
-    );
-    await waitFor(() => expect(unread()).toEqual(["joined"]));
   });
 });
 

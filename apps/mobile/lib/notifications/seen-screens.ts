@@ -2,7 +2,7 @@
  * Which notifications a screen shows the subject of.
  *
  * Opening the screen a notification points at reads it
- * (`spec/behavior/notifications.md` § How an in-app row is marked read). This
+ * (`spec/behavior/notifications.md` § The in-app list). This
  * is the inverse of where a tap lands: `targets.ts`' `ROUTES` names an old
  * route and `frapp/flip-map.ts`' `arrivalOf` the screen it opens now, so the
  * keys here are those screens' routes, and the spec walks every screen through

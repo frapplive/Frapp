@@ -2,11 +2,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { joinRequestName, useJoinRequests } from "./use-join-requests";
+import {
+  joinRequestName,
+  useJoinRequests,
+  useMarkJoinRequestNoticesSeen,
+} from "./use-join-requests";
+import { notificationKeys } from "./use-notifications";
 
 /** Who asked to join a council, over its Invited list (#8757). */
 const h = vi.hoisted(() => ({
-  kind: "council",
+  /** What the space's own read says. */
+  current: {} as { data?: { kind: string }; isError?: boolean },
   api: { GET: vi.fn(), POST: vi.fn() },
 }));
 vi.mock("./use-frapp-client", () => ({
@@ -14,7 +20,7 @@ vi.mock("./use-frapp-client", () => ({
   useActiveChapterId: () => "council-1",
 }));
 vi.mock("./use-chapters", () => ({
-  useCurrentChapter: () => ({ data: { id: "council-1", kind: h.kind } }),
+  useCurrentChapter: () => h.current,
 }));
 
 const ROW = {
@@ -41,7 +47,7 @@ function draw() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.kind = "council";
+  h.current = { data: { kind: "council" } };
   h.api.GET.mockResolvedValue({ data: [ROW] });
   h.api.POST.mockResolvedValue({});
 });
@@ -122,10 +128,134 @@ describe("useJoinRequests", () => {
   });
 
   it("reads nothing in a chapter", () => {
-    h.kind = "chapter";
+    h.current = { data: { kind: "chapter" } };
     const { result } = draw();
     expect(result.current).toMatchObject({ rows: [], loading: false });
     expect(h.api.GET).not.toHaveBeenCalled();
+  });
+});
+
+describe("the notices of who asked (#9332)", () => {
+  const notice = (id: string, target: Record<string, string>) => ({
+    id,
+    read_at: null as string | null,
+    created_at: "2026-12-22T15:00:00Z",
+    data: { target },
+  });
+  const askOf = (id: string) =>
+    notice(id, { screen: "members", view: "invited" });
+  const JOINED = notice("joined", { screen: "members", memberUserId: "u-9" });
+  const ADA = { ...ROW, id: "ask-2", name: "Ada Park" };
+  const response = { ok: true, status: 200 };
+
+  /** The Invited list with its reader, `held` being who it last knew asked. */
+  function open(asks: () => Promise<unknown>, held?: unknown[]) {
+    let notices = [askOf("n-1"), JOINED];
+    const reads: string[][] = [];
+    h.api.GET.mockImplementation(async (path: string) =>
+      path === "/v1/council/join-requests"
+        ? asks()
+        : { data: notices, response },
+    );
+    h.api.POST.mockImplementation(
+      async (_path: string, { body }: { body: { ids: string[] } }) => {
+        const read_at = "2026-12-22T15:01:00Z";
+        reads.push(body.ids);
+        notices = notices.map((row) =>
+          body.ids.includes(row.id) ? { ...row, read_at } : row,
+        );
+        return { data: { read_at, updated: body.ids.length }, response };
+      },
+    );
+    // Both apps hold a read a while, so drawing a list doesn't read it again.
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+    });
+    if (held)
+      client.setQueryData(["council", "council-1", "join-requests"], held);
+    const hook = renderHook(
+      () => {
+        useMarkJoinRequestNoticesSeen();
+        return useJoinRequests(tell);
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    return {
+      ...hook,
+      reads,
+      settled: () => waitFor(() => expect(client.isFetching()).toBe(0)),
+      /** As the realtime ping has the notices read again. */
+      arrive: async (row: ReturnType<typeof askOf>) => {
+        notices = [row, ...notices];
+        await act(() =>
+          client.invalidateQueries({ queryKey: notificationKeys.all }),
+        );
+      },
+    };
+  }
+
+  it("are read by id once, and no other notice with them", async () => {
+    const { reads, settled } = open(async () => ({ data: [ROW] }));
+    await waitFor(() => expect(reads).toEqual([["n-1"]]));
+    await settled();
+    expect(reads).toHaveLength(1);
+  });
+
+  it("wait for a list older than the ask to show it", async () => {
+    let land: (answer: unknown) => void = () => {};
+    const { result, reads } = open(
+      () => new Promise((resolve) => (land = resolve)),
+      [],
+    );
+    await waitFor(() => expect(result.current.retrying).toBe(true));
+    expect(result.current.rows).toEqual([]);
+    expect(reads).toEqual([]);
+    await act(async () => land({ data: [ROW] }));
+    await waitFor(() => expect(reads).toEqual([["n-1"]]));
+    expect(result.current.rows).toEqual([ROW]);
+  });
+
+  it("bring in who asks while the list is open", async () => {
+    let asked = [ROW];
+    const { result, reads, arrive } = open(async () => ({ data: asked }));
+    await waitFor(() => expect(reads).toEqual([["n-1"]]));
+    asked = [ROW, ADA];
+    await arrive(askOf("n-2"));
+    await waitFor(() => expect(reads).toEqual([["n-1"], ["n-2"]]));
+    expect(result.current.rows).toEqual([ROW, ADA]);
+  });
+
+  it("stay unread when the list couldn't be read again", async () => {
+    const { result, reads, settled } = open(
+      async () => ({ error: { statusCode: 503 } }),
+      [],
+    );
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+    await settled();
+    expect(reads).toEqual([]);
+  });
+
+  it("stay unread when the officer leaves before it answers", async () => {
+    let land: (answer: unknown) => void = () => {};
+    const { result, reads, unmount } = open(
+      () => new Promise((resolve) => (land = resolve)),
+      [],
+    );
+    await waitFor(() => expect(result.current.retrying).toBe(true));
+    unmount();
+    await act(async () => land({ data: [ROW] }));
+    expect(reads).toEqual([]);
+  });
+
+  it("are read only over a list that was read, when the space's own read failed", async () => {
+    h.current = { isError: true };
+    const { result, reads } = open(async () => ({ data: [ROW] }));
+    await waitFor(() => expect(reads).toEqual([["n-1"]]));
+    expect(result.current.rows).toEqual([ROW]);
   });
 });
 

@@ -1,13 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { JOIN_REQUEST_WORDS as WORDS } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { canTryAgain, failureLine } from "./error-copy";
-import { useCurrentChapter } from "./use-chapters";
+import { useIsCouncil } from "./tenant-kind";
 import type { Tell } from "./use-failure-line";
+import {
+  joinRequestNotices,
+  useMarkNotificationsRead,
+  useNotifications,
+} from "./use-notifications";
 
 /** Someone asking to join the council that is open (#8757). */
 export type JoinRequest = components["schemas"]["JoinRequestDto"];
@@ -28,7 +33,7 @@ const joinRequestsKey = (chapterId: string | null) => [
 export function useOpenJoinRequests(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
-  const council = useCurrentChapter().data?.kind === "council";
+  const council = useIsCouncil();
   return useQuery({
     queryKey: joinRequestsKey(chapterId),
     queryFn: async ({ signal }) => {
@@ -40,6 +45,44 @@ export function useOpenJoinRequests(options?: { enabled?: boolean }) {
     },
     enabled: (options?.enabled ?? true) && council && !!chapterId,
   });
+}
+
+/**
+ * Mark read the notices that someone asked to join the council, while the list
+ * of who asked is in front of an officer (#9332). Nothing else but opening the
+ * notice, or Mark all read, reads one.
+ *
+ * The list can be older than the notice, so who asked is read again first, on
+ * arrival and for each new notice, and a read that fails leaves them unread.
+ */
+export function useMarkJoinRequestNoticesSeen({
+  enabled = true,
+}: { enabled?: boolean } = {}): void {
+  // The list has its own read of these; this one only asks for it again.
+  const { refetch } = useOpenJoinRequests({ enabled: false });
+  const { mutate } = useMarkNotificationsRead();
+  const notices = joinRequestNotices(useNotifications().data);
+  const listed = notices.map((notice) => notice.id).join(",");
+  const unread = useRef<string[]>([]);
+  useEffect(() => {
+    unread.current = notices
+      .filter((notice) => notice.unread)
+      .map((notice) => notice.id);
+  });
+  useEffect(() => {
+    if (!enabled || !listed) return;
+    let left = false;
+    refetch({ throwOnError: true }).then(
+      () => {
+        if (left || unread.current.length === 0) return;
+        mutate({ ids: unread.current });
+      },
+      () => undefined,
+    );
+    return () => {
+      left = true;
+    };
+  }, [enabled, listed, mutate, refetch]);
 }
 
 /**
