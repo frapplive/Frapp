@@ -1,3 +1,5 @@
+import { isBetweenChapters } from "@repo/validation";
+
 /**
  * Which channel web's Chat opens on when nothing named one: the member's last
  * channel, else the chapter's default channel (`is_default`, set by an
@@ -23,10 +25,14 @@
  * flagged `hidden`, but landing on it would put back on screen the
  * conversation they just put away. A remembered channel the member can no
  * longer see is simply absent from the list and falls through.
+ *
+ * A conversation between chapters is landed on only as the last channel: what
+ * someone types on opening Chat is meant for their own chapter.
  */
 export type LandingChannel = {
   id: string;
   name: string;
+  type?: string;
   hidden?: boolean;
   /** The chapter's default channel, from `GET /v1/channels`. */
   is_default?: boolean;
@@ -61,9 +67,11 @@ export function landingChannelId(
   channels: readonly LandingChannel[],
   lastChannelId?: string | null,
 ): string | null {
-  const listed = channels.filter((channel) => !channel.hidden);
+  const listed = channels.filter(
+    (channel) => !channel.hidden && !isBetweenChapters(channel),
+  );
   return (
-    lastChannelLandingId(listed, lastChannelId) ??
+    lastChannelLandingId(channels, lastChannelId) ??
     listed.find((channel) => channel.is_default)?.id ??
     listed.find((channel) => channel.name === "general")?.id ??
     listed.find(canTalkIn)?.id ??

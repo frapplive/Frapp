@@ -169,7 +169,30 @@ describe("sendThreadReply (#3785)", () => {
     expect(result.error).toBeTruthy();
     const row = cacheOf(queryClient)?.byId["client-1"];
     expect(row?._status).toBe("failed");
+    expect(row?._final).toBeUndefined();
     expect(row?.thread_root_id).toBe(ROOT);
+  });
+
+  test("a reply Frapp's stop refused can't be sent again, as in the channel", async () => {
+    const queryClient = new QueryClient();
+    const api = {
+      POST: vi.fn(async () => ({
+        data: undefined,
+        error: { statusCode: 403, code: "chat.shared_stopped", message: "No" },
+        response: { status: 403 },
+      })),
+    } as unknown as FrappApiClient;
+    await sendThreadReply(queryClient, api, {
+      channelId: CH,
+      rootId: ROOT,
+      senderId: "me",
+      content: "hello",
+      clientMessageId: "client-1",
+    });
+    expect(cacheOf(queryClient)?.byId["client-1"]).toMatchObject({
+      _status: "failed",
+      _final: true,
+    });
   });
 
   test.each([

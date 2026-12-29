@@ -24,10 +24,8 @@ import {
   newChannelHereLabel,
   type ChannelRowActionKey,
 } from "./channel-row-actions";
-import {
-  useChannelNotificationPreferences,
-  useMarkChannelRead,
-} from "./use-chat";
+import { useAllLevels } from "./shared-conversations";
+import { useMarkChannelRead } from "./use-chat";
 import {
   useSetChannelPinned,
   useSidebarPinsKnown,
@@ -139,7 +137,7 @@ export function useChannelRowMenuModel({
     albumFailed?: (error: unknown) => void;
     /** Names a group conversation (#7220). */
     name?: (channel: RowMenuChannel) => void;
-    /** Lists a group conversation's people (#7899). */
+    /** Lists a conversation's people (#7899): a group's, or one between chapters. */
     people?: (channel: RowMenuChannel) => void;
     /** Asks first, then hides a one-to-one or leaves a group. */
     leave?: (channel: RowMenuChannel) => void;
@@ -149,7 +147,7 @@ export function useChannelRowMenuModel({
     deleteCategory?: (categoryId: string) => void;
   };
 }) {
-  const levels = useChannelNotificationPreferences();
+  const levels = useAllLevels();
   const writes = useChannelNotificationWrites(onError);
   const { pinnedIds } = useSidebarPreferences();
   const pinsKnown = useSidebarPinsKnown();

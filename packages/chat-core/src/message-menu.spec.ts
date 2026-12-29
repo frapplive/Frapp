@@ -243,6 +243,25 @@ describe("today's rows the new look keeps (#7590)", () => {
   });
 });
 
+describe("a message between chapters", () => {
+  it("offers no row for what a chapter keeps to its own channels", () => {
+    const { main, rare, last } = messageMenuRows({
+      ...everything(false),
+      canFlag: true,
+      canMention: true,
+      canAddToAgenda: true,
+      canRemovePreview: true,
+      canTimeOut: true,
+      canMute: true,
+      canBlock: true,
+      between: true,
+    });
+    expect(main).toEqual(["reply", "replyInThread", "copyText"]);
+    expect(rare).toEqual(["closePoll", "mention", "markUnread", "copyLink"]);
+    expect(last).toEqual(["report", "block", "delete"]);
+  });
+});
+
 describe("mayWriteAs", () => {
   const post = { canPost: true, canReply: false };
   const answer = { canPost: false, canReply: true };
@@ -316,6 +335,16 @@ describe("messageMenuInputFor", () => {
       canForward: true,
       forwardIn: "rare",
     });
+  });
+
+  it("lets nobody forward out of a conversation between chapters", () => {
+    const { actions, rows } = messageMenuInputFor(
+      normalizeRow(raw()),
+      VIEWER,
+      context({ between: true, canManageChannel: true }),
+    );
+    expect(actions).toMatchObject({ canForward: false, canDelete: true });
+    expect(messageMenuRows(rows).rare).not.toContain("pin");
   });
 
   it("offers Pin to a manager, and no Mark unread on the viewer's own", () => {

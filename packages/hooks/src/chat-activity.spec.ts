@@ -15,6 +15,7 @@ import {
   type MockInstance,
 } from "vitest";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import {
   CHAT_ACTIVITY_COALESCE_MS,
   CHAT_JOIN_CHECK_MS,
@@ -42,6 +43,18 @@ const message = (channelId: string, senderId: string | null): ChatActivity => ({
   senderId,
 });
 
+const count = (channel_id: string): ChannelUnreadCount => ({
+  channel_id,
+  unread_count: 0,
+  mention_count: 0,
+});
+
+/** The conversations between chapters, as far as the handler reads them. */
+const sharedList = (...ids: string[]) => ({
+  stopped: null,
+  councils: [{ id: "council-1", channels: ids.map((id) => ({ id })) }],
+});
+
 describe("createChatActivityHandler (#3698)", () => {
   let queryClient: QueryClient;
   let invalidate: MockInstance<QueryClient["invalidateQueries"]>;
@@ -52,6 +65,11 @@ describe("createChatActivityHandler (#3698)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     queryClient = new QueryClient();
+    queryClient.setQueryData(CHANNEL_UNREAD_COUNTS_KEY, [
+      count("c1"),
+      count("c2"),
+    ]);
+    queryClient.setQueryData(SHARED_CONVERSATIONS_KEY, sharedList("s1"));
     invalidate = vi.spyOn(queryClient, "invalidateQueries");
     markRead = vi.fn<(channelId: string) => Promise<unknown>>(
       async () => undefined,
@@ -99,8 +117,105 @@ describe("createChatActivityHandler (#3698)", () => {
       exact: true,
     });
     // Never the whole prefix: that would re-read the channel list per message.
-    expect(invalidatedKeys()).not.toContainEqual(CHANNEL_LIST_KEY);
+    // Nor the conversations between chapters, which it isn't one of.
+    expect(invalidate).toHaveBeenCalledTimes(2);
     expect(markRead).not.toHaveBeenCalled();
+  });
+
+  test("a message between chapters re-reads only that list", async () => {
+    const { handle } = handler();
+    handle(message("s1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(invalidatedKeys()).toEqual([SHARED_CONVERSATIONS_KEY]);
+  });
+
+  test("a message in the conversation between chapters being viewed is read, then re-read", async () => {
+    viewing = "s1";
+    const { handle } = handler();
+    handle(message("s1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(markRead).toHaveBeenCalledWith("s1");
+    expect(invalidatedKeys()).toEqual([SHARED_CONVERSATIONS_KEY]);
+  });
+
+  test("a channel neither list holds yet re-reads both", async () => {
+    const { handle } = handler();
+    handle(message("new", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(invalidatedKeys()).toEqual([
+      CHANNEL_UNREAD_COUNTS_KEY,
+      CHANNEL_LATEST_MESSAGES_KEY,
+      SHARED_CONVERSATIONS_KEY,
+    ]);
+  });
+
+  describe("a channel of the member's other chapter", () => {
+    let counts: string[];
+    let sharedFails: boolean;
+    const reads = { unread: 0, shared: 0 };
+
+    beforeEach(async () => {
+      counts = ["c1"];
+      sharedFails = false;
+      reads.unread = 0;
+      reads.shared = 0;
+      queryClient.clear();
+      new QueryObserver(queryClient, {
+        queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+        queryFn: async () => {
+          reads.unread += 1;
+          return counts.map(count);
+        },
+      }).subscribe(() => {});
+      new QueryObserver(queryClient, {
+        queryKey: SHARED_CONVERSATIONS_KEY,
+        retry: false,
+        queryFn: async () => {
+          reads.shared += 1;
+          if (sharedFails) throw new Error("down");
+          return sharedList("s1");
+        },
+      }).subscribe(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const hear = async (
+      { handle }: ReturnType<typeof handler>,
+      channelId: string,
+    ) => {
+      handle(message(channelId, OTHER));
+      await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    };
+
+    test("is asked about once, then costs nothing", async () => {
+      const activity = handler();
+      await hear(activity, "elsewhere");
+      expect(reads).toEqual({ unread: 2, shared: 2 });
+      await hear(activity, "elsewhere");
+      expect(reads).toEqual({ unread: 2, shared: 2 });
+      // A channel that is here still is.
+      await hear(activity, "s1");
+      expect(reads).toEqual({ unread: 2, shared: 3 });
+    });
+
+    test("is asked about again once what is listed here changes", async () => {
+      const activity = handler();
+      await hear(activity, "elsewhere");
+      counts = ["c1", "c2"];
+      await hear(activity, "c1");
+      expect(reads).toEqual({ unread: 3, shared: 2 });
+      await hear(activity, "elsewhere");
+      expect(reads).toEqual({ unread: 4, shared: 3 });
+    });
+
+    test("is asked about again when a read that would list it failed", async () => {
+      const activity = handler();
+      sharedFails = true;
+      await hear(activity, "s2");
+      sharedFails = false;
+      await hear(activity, "s2");
+      expect(reads).toEqual({ unread: 3, shared: 3 });
+    });
   });
 
   test("a channel Realtime refused re-reads the channel list at once, and stamps nothing (#5765)", async () => {
@@ -153,7 +268,7 @@ describe("createChatActivityHandler (#3698)", () => {
     handle(message("c2", OTHER));
     handle({ type: "resync" });
     await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledTimes(3);
   });
 
   test("someone else's message in the thread being viewed re-stamps it read before the re-read", async () => {
@@ -227,8 +342,8 @@ describe("createChatActivityHandler (#3698)", () => {
 
     landStamp();
     await vi.advanceTimersByTimeAsync(0);
-    // The first round's re-read, then the second's.
-    expect(invalidate).toHaveBeenCalledTimes(4);
+    // One re-read, begun after both, counts both.
+    expect(invalidate).toHaveBeenCalledTimes(2);
   });
 
   test("a slow re-read holds back nothing after it", async () => {
@@ -254,14 +369,18 @@ describe("createChatActivityHandler (#3698)", () => {
     handle({ type: "resync" });
     await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
     expect(markRead).toHaveBeenCalledWith("c1");
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledTimes(3);
   });
 
-  test("a resync re-reads both summaries", async () => {
+  test("a resync re-reads every summary", async () => {
     const { handle } = handler();
     handle({ type: "resync" });
     await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidatedKeys()).toEqual([
+      CHANNEL_UNREAD_COUNTS_KEY,
+      CHANNEL_LATEST_MESSAGES_KEY,
+      SHARED_CONVERSATIONS_KEY,
+    ]);
   });
 
   test("an edit or delete re-reads the latest lines and counts, and stamps nothing, even in the thread being viewed (#4442)", async () => {
@@ -399,6 +518,25 @@ describe("createChatActivityHandler: the inbox's first join (#4961)", () => {
     await vi.advanceTimersByTimeAsync(CHAT_JOIN_CHECK_MS * 2);
     expect(reads).toBe(2);
     expect(markRead).not.toHaveBeenCalled();
+  });
+
+  test("the conversations between chapters are checked by their own read", async () => {
+    let sharedReads = 0;
+    const stopShared = new QueryObserver(queryClient, {
+      queryKey: SHARED_CONVERSATIONS_KEY,
+      queryFn: async () => {
+        sharedReads += 1;
+        return sharedList("s1");
+      },
+    }).subscribe(() => {});
+    await mountBadge();
+    handler().handle({ type: "joined" });
+    // The chapter's counts are read after the join; the other list isn't.
+    await queryClient.refetchQueries({ queryKey: CHANNEL_UNREAD_COUNTS_KEY });
+    await vi.advanceTimersByTimeAsync(CHAT_JOIN_CHECK_MS);
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect({ reads, sharedReads }).toEqual({ reads: 2, sharedReads: 2 });
+    stopShared();
   });
 
   test("a read still in flight at the join is not enough", async () => {

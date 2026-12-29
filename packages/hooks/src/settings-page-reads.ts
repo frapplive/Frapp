@@ -22,7 +22,7 @@ import { billingStatusQuery } from "./use-billing";
 import { categoriesQuery, chapterChatLevelQuery } from "./use-chat";
 import { chapterChatBackgroundQuery } from "./use-chat-background";
 import { chatReportsQuery } from "./use-chat-reports";
-import { blockListQuery } from "./use-chat-safety";
+import { sharedBlocksQuery } from "./use-chat-safety";
 import { customFieldsQuery } from "./use-custom-fields";
 import { discordAuthorLinkQuery } from "./use-discord-author-link";
 import { eventTypesQuery } from "./use-event-types";
@@ -142,7 +142,7 @@ export const SETTINGS_PAGE_READS: Readonly<
     one(notificationPreferencesQuery(ctx.client, ctx.chapterId)),
     one(chapterChatLevelQuery(ctx.client, ctx.chapterId)),
   ],
-  chat: (ctx) => [one(blockListQuery(ctx.client, ctx.chapterId))],
+  chat: (ctx) => [one(sharedBlocksQuery(ctx.client))],
   // Your corners and spacing are read where the app starts.
   appearance: () => [],
   "linked-apps": (ctx) => [

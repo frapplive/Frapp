@@ -5,6 +5,10 @@ import {
   spacedMentionNames,
   withNicknameAliases,
 } from "@repo/validation";
+import {
+  asMentionCandidate,
+  useConversationPeople,
+} from "./conversation-people";
 import { useChannelMembers } from "./use-chat";
 import { useChapterRoster } from "./use-members";
 import { useMentionRoles } from "./use-roles";
@@ -26,13 +30,29 @@ import { useMentionRoles } from "./use-roles";
  * costs a name that stays plain text, never a ping. Picker only: chips and
  * readers of the text keep the chapter-wide data, since a message's names
  * are resolved chapter-wide.
+ *
+ * In a conversation between chapters it is the people who are in it now, and
+ * no roles, with nothing standing in: the chapter's roster is mostly people
+ * who aren't there.
  */
 export function useMentionPickerSources(channelId: string | null | undefined) {
+  const people = useConversationPeople();
+  const between = people?.channelId === channelId ? people : null;
+  const enabled = !between;
   const roster = useChapterRoster().data;
-  const readers = useChannelMembers(channelId).data;
-  const chapterRoles = useMentionRoles().data;
-  const channelRoles = useMentionRoles(channelId).data;
+  const readers = useChannelMembers(channelId, { enabled }).data;
+  const chapterRoles = useMentionRoles(null, { enabled }).data;
+  const channelRoles = useMentionRoles(channelId, { enabled }).data;
   const members = useMemo(() => {
+    if (between) {
+      return between.people
+        ?.filter((person) => person.here)
+        .map((person) => ({
+          ...asMentionCandidate(person),
+          avatar_url: person.avatar_url,
+          real_name: person.name,
+        }));
+    }
     if (!roster) return roster;
     const ids =
       channelId && readers
@@ -48,21 +68,25 @@ export function useMentionPickerSources(channelId: string | null | undefined) {
         // Typing their real name still finds them (`mentionSuggestions`).
         real_name: member.display_name,
       }));
-  }, [roster, channelId, readers]);
+  }, [between, roster, channelId, readers]);
   // The names with a space in them stay chapter-wide, since a message's text
   // is read chapter-wide: a pick inside "@Jane Doe" replaces all of it. A
   // spaced nickname is one of them.
   const spacedNames = useMemo(
     () =>
-      spacedMentionNames(
-        withNicknameAliases(roster ?? [], nicknamesOf(roster ?? [])),
-        (chapterRoles ?? []).map((role) => role.name),
-      ),
-    [roster, chapterRoles],
+      between
+        ? spacedMentionNames((between.people ?? []).map(asMentionCandidate), [])
+        : spacedMentionNames(
+            withNicknameAliases(roster ?? [], nicknamesOf(roster ?? [])),
+            (chapterRoles ?? []).map((role) => role.name),
+          ),
+    [between, roster, chapterRoles],
   );
   return {
     members,
-    roles: (channelId ? channelRoles : undefined) ?? chapterRoles,
+    roles: between
+      ? []
+      : ((channelId ? channelRoles : undefined) ?? chapterRoles),
     spacedNames,
   };
 }

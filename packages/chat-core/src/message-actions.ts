@@ -315,6 +315,11 @@ export interface MessageActionsContext {
    * entries can't be deleted (`canDeleteMessage`).
    */
   inAuditLog?: boolean;
+  /**
+   * The conversation is between chapters (`isBetweenChapters`), so nothing
+   * said in it is passed on, and nothing on it is one chapter's to change.
+   */
+  between?: boolean;
 }
 
 /**
@@ -412,8 +417,9 @@ export function messageActionsFor(
     ),
     canReport: canReportMessage(message, viewerId),
     canBlock: canBlockSender(message, viewerId, context.isMember),
-    canForward: canForwardMessage(message),
-    canRemovePreview: canRemoveLinkPreview(message, viewerId),
+    canForward: !context.between && canForwardMessage(message),
+    canRemovePreview:
+      !context.between && canRemoveLinkPreview(message, viewerId),
   };
 }
 

@@ -49,16 +49,28 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
 }));
+const names = vi.hoisted(() => () => ({
+  byId: { u1: "Elias Brandt", u2: "Ravi Shah" },
+  nameFor: (id: string) =>
+    ({ u1: "Elias Brandt", u2: "Ravi Shah" })[id] ?? null,
+  avatarFor: () => null,
+  avatarTintFor: () => null,
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberDisplayNames: () => ({
-    byId: { u1: "Elias Brandt", u2: "Ravi Shah" },
-    nameFor: (id: string) =>
-      ({ u1: "Elias Brandt", u2: "Ravi Shah" })[id] ?? null,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
+  useMemberDisplayNames: names,
+  useChapterDisplayNames: names,
 }));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => {
+  const { nothingShared } =
+    await import("@repo/hooks/shared-conversation-fixtures");
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/shared-conversations")
+    >()),
+    ...nothingShared(await import("@repo/hooks/use-chat")),
+  };
+});
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,

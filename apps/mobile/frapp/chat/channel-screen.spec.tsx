@@ -203,6 +203,16 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // Imported authors' own pictures (#1231): none here.
   useAuthorAvatars: () => ({ data: undefined }),
 }));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => {
+  const { nothingShared } =
+    await import("@repo/hooks/shared-conversation-fixtures");
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/shared-conversations")
+    >()),
+    ...nothingShared(await import("@repo/hooks/use-chat")),
+  };
+});
 // Not a public path of `@repo/hooks`, so mocked by its file.
 vi.mock(
   "../../../../packages/hooks/src/use-chat-sidebar",

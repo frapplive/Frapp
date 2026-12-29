@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { chatTabCounts, sidebarUnreadCounts } from "./channel-sidebar";
-import { useChannelUnreadCounts, useChannels } from "./use-chat";
+import { useAllChannels, useAllUnread } from "./shared-conversations";
 
 export { useDueTaskCount } from "./calendar-task-view";
 
@@ -14,9 +14,9 @@ export function useChatTabCounts(but?: string): {
   pings: number;
   conversations: number;
 } {
-  const channels = useChannels().data as
+  const channels = useAllChannels().data as
     { id: string; type: string }[] | undefined;
-  const { data, isError } = useChannelUnreadCounts();
+  const { data, isError } = useAllUnread();
   return useMemo(
     () => chatTabCounts(channels, sidebarUnreadCounts({ data, isError }), but),
     [channels, data, isError, but],

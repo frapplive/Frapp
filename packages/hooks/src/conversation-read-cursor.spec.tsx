@@ -54,7 +54,9 @@ vi.mock("./use-chat", () => ({
     mutateAsync: stampAsync,
   }),
   useMarkMessageUnread: () => ({ mutateAsync: calls.unread }),
-  useChannelUnreadCounts: () => ({ data: calls.counts }),
+}));
+vi.mock("./shared-conversations", () => ({
+  useAllUnread: () => ({ data: calls.counts }),
 }));
 
 async function stampAsync(variables: { id: string; previous: boolean }) {

@@ -64,6 +64,19 @@ describe("landingChannelId with no #general and no default", () => {
     ).toBe("a");
   });
 
+  it("never starts a member between chapters, but goes back to one they had open", () => {
+    const presidents = {
+      id: "s-1",
+      name: "Presidents",
+      type: "COUNCIL_JOB",
+      can_post: true,
+    };
+    const news = { id: "news", name: "announcements", can_post: false };
+    expect(landingChannelId([presidents, news])).toBe("news");
+    expect(landingChannelId([presidents])).toBeNull();
+    expect(landingChannelId([presidents, news], "s-1")).toBe("s-1");
+  });
+
   it("still lands on the first row when nothing else is listed", () => {
     expect(
       landingChannelId([

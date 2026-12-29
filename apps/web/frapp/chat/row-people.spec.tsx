@@ -18,6 +18,7 @@ const season = vi.hoisted(() => ({
 
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useChapterRoster: () => ({ data: undefined }),
   useMemberDisplayNames: () => ({
     nameFor: displayNames.nameFor,
     chatNameFor: (id: string) => displayNames.nameFor(id),

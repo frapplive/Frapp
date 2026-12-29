@@ -23,6 +23,9 @@ import {
   CHAT_MUTED_REFUSAL,
   CHAT_TIMED_OUT_CODE,
   CHAT_TIMED_OUT_REFUSAL,
+  SHARED_CONVERSATIONS_KEY,
+  SHARED_STOPPED_CODE,
+  SHARED_STOPPED_REFUSAL,
   MODULE_DISABLED_CODE,
   MODULE_OFF_COPY,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
@@ -377,6 +380,17 @@ export function classifyChatError(error: unknown): {
       final: false,
     };
   }
+  // Frapp's team stopped this person from writing to other chapters: a resend
+  // fails until it ends, as with a module that is off.
+  if (codeOf(error) === SHARED_STOPPED_CODE) {
+    return {
+      terminal: true,
+      status,
+      message: SHARED_STOPPED_REFUSAL,
+      busy: false,
+      final: true,
+    };
+  }
   // A busy server's 429 (Cloud Run's `Rate exceeded.` when every copy of the
   // API is full) is nobody's pace: it reads as busy on every chat write.
   const busy =
@@ -455,26 +469,30 @@ export const RATE_LIMITED_COPY =
  */
 export function definitiveRefusalMessage(error: unknown): string | null {
   if (error instanceof Error) return null;
-  const { terminal, status } = classifyChatError(error);
+  const { terminal, status, message } = classifyChatError(error);
   if (status === 429) {
     return isServerBusy(error) ? SERVER_BUSY_COPY : RATE_LIMITED_COPY;
   }
   if (!terminal) return null;
-  const reason = serverReasonOf(error);
-  return reason === null ? null : chatRefusalCopy(reason, status);
+  return serverReasonOf(error) === null ? null : message;
 }
 
 /**
- * A write the API refused for a chat timeout (#6006) or a mute (#6334):
- * re-read the member's own moderation (one read holds both), so the
- * composer's "Timed out" or "Muted in #…" box (`composerHold`) replaces it
- * now rather than at the next poll. Anything else is left alone.
+ * A write the API refused because of what holds the member's composer
+ * (`composerHold`): re-read where that hold is kept, so its box replaces the
+ * composer now rather than at the next poll. A timeout (#6006) and a mute
+ * (#6334) share one read; a stop comes with the conversations between
+ * chapters. Anything else is left alone.
  */
-export function refreshTimeoutIfRefused(
+export function refreshHoldIfRefused(
   queryClient: QueryClient,
   error: unknown,
 ): void {
   const code = codeOf(error);
+  if (code === SHARED_STOPPED_CODE) {
+    void queryClient.invalidateQueries({ queryKey: SHARED_CONVERSATIONS_KEY });
+    return;
+  }
   if (code !== CHAT_TIMED_OUT_CODE && code !== CHAT_MUTED_CODE) return;
   void queryClient.invalidateQueries({
     queryKey: [MY_CHAT_TIMEOUT_QUERY_ROOT],
@@ -794,7 +812,7 @@ async function queueAndPost(
       mergeServerRow(cache, message),
     );
   } catch (err) {
-    refreshTimeoutIfRefused(ctx.queryClient, err);
+    refreshHoldIfRefused(ctx.queryClient, err);
     const classified = classifyChatError(err);
     const { terminal, status, final } = classified;
     // A 429 reads as the one-minute sentence, unless it is a busy server's,
@@ -1329,7 +1347,7 @@ export async function react(
         false,
       ),
     );
-    refreshTimeoutIfRefused(ctx.queryClient, err);
+    refreshHoldIfRefused(ctx.queryClient, err);
     const { message } = classifyChatError(err);
     ctx.toast?.({
       title: "Couldn't react",
@@ -1408,7 +1426,7 @@ async function writeHeldRow(
       mergeHeldServerRow(cache, data as RawChatMessage),
     );
   } catch (err) {
-    refreshTimeoutIfRefused(ctx.queryClient, err);
+    refreshHoldIfRefused(ctx.queryClient, err);
     const { message } = classifyChatError(err);
     ctx.toast?.({ title, description: message, variant: "destructive" });
     ctx.onError?.({ title, description: message });
@@ -1715,7 +1733,7 @@ export async function actOnCard(
     }
     refreshNeedsYou(ctx.queryClient);
   } catch (err) {
-    refreshTimeoutIfRefused(ctx.queryClient, err);
+    refreshHoldIfRefused(ctx.queryClient, err);
     const { message } = classifyChatError(err);
     ctx.toast?.({
       title: "Couldn't record action",

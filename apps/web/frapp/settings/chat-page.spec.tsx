@@ -38,9 +38,14 @@ vi.mock(
 );
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
-  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
+  useUnblockMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUnblockEverywhere: () => ({
+    mutateAsync: state.unblock,
+    isPending: false,
+  }),
   useBlockedUserIds: () => ({
     ids: state.blocked,
+    people: [],
     unblocked: new Set(),
     isPaused: state.paused,
     status: state.status,
