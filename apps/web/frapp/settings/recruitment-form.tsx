@@ -53,7 +53,7 @@ import { tellAs } from "@repo/ui/web/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { Footnote } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 import { CopyButton } from "@repo/ui/web/copy-button";
 
 /**
@@ -139,8 +139,8 @@ export function InterestFormView({ item }: { item?: string }) {
     return (
       <TwoColumns
         coming
-        first={<SectionSkeleton headed={false} rows={3} row={{}} />}
-        side={<SectionSkeleton rows={1} row={{}} />}
+        first={<SkeletonSection headed={false} rows={3} row={{}} />}
+        side={<SkeletonSection rows={1} row={{}} />}
       />
     );
   }

@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RolesPageData } from "./roles-page";
 import { roleFixture } from "./roles-page-fixtures";
@@ -121,7 +121,7 @@ describe("useRoleView's Included in", () => {
     save.mutateAsync.mockRejectedValue(error);
     const { page, failed, now } = view();
     await act(async () => page.inclusions[0]!.set(false));
-    expect(now().inclusions[0]!.on).toBe(true);
+    await waitFor(() => expect(now().inclusions[0]!.on).toBe(true));
     expect(failed).toHaveBeenCalledExactlyOnceWith(
       "Couldn't update Studying abroad",
       error,

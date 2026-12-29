@@ -40,7 +40,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton } from "@repo/ui/web/skeleton";
 import { tellAs, tellNoticeAs } from "@repo/ui/web/toast";
 import { CouncilMatches } from "./council-matches";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Chapter profile › School and council's School and Councils on web
@@ -82,8 +82,8 @@ export function SchoolAndCouncil() {
     return (
       <Skeleton label={COPY.title}>
         <div className="fr:flex fr:flex-col fr:gap-6">
-          <SectionSkeleton rows={1} row={{}} />
-          <SectionSkeleton rows={1} row={{}} />
+          <SkeletonSection rows={1} row={{}} />
+          <SkeletonSection rows={1} row={{}} />
         </div>
       </Skeleton>
     );

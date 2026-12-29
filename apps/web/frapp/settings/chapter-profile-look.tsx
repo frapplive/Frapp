@@ -39,10 +39,15 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
-import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
+import {
+  Choices,
+  ConfigGate,
+  ReadOnlyLine,
+  SkeletonField,
+} from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
 import { SavedField } from "./saved-field";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Chapter profile's Look pages on web (3F4, #7446): Chapter mark and
@@ -87,7 +92,15 @@ export function MarkView({
     <>
       {settings.canManage ? null : <ReadOnlyLine />}
       <LogoRow settings={settings} branding={branding} />
-      <ConfigGate settings={settings} rows={2}>
+      <ConfigGate
+        settings={settings}
+        bars={
+          <>
+            <SkeletonField />
+            <SkeletonSection headed={false} rows={1} />
+          </>
+        }
+      >
         <div className="fr:flex fr:flex-col fr:gap-6">
           <div {...settingMark("short-name")}>
             <SavedField
@@ -260,13 +273,13 @@ export function BackgroundView({
       <Skeleton label={WORDS.background}>
         <TwoColumns
           first={
-            <SectionSkeleton
+            <SkeletonSection
               headed={false}
               rows={CHAPTER_BACKGROUND_OPTIONS.length}
               row={{ meta: false }}
             />
           }
-          side={<SectionSkeleton headed={false} rows={1} row={{}} />}
+          side={<SkeletonSection headed={false} rows={1} row={{}} />}
         />
       </Skeleton>
     );
@@ -315,6 +328,7 @@ export function BackgroundView({
             <Row
               title={season.label}
               meta={season.meta}
+              wrap="whole"
               trailing={
                 <Switch
                   track="chapter-profile-look: season label"

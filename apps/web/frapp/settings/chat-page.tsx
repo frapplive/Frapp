@@ -169,7 +169,7 @@ function SwitchRow({
       setting={settingId}
       title={copy.label}
       meta={copy.description}
-      wrap
+      wrap="whole"
       trailing={
         <Switch
           track="chat-page: copy label"

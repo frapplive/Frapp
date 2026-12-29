@@ -60,7 +60,6 @@ function useInvalidateAfterTierWrite() {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
     void queryClient.invalidateQueries({
       queryKey: myPermissionsQueryKey(chapterId),
     });
@@ -71,6 +70,8 @@ function useInvalidateAfterTierWrite() {
     void queryClient.invalidateQueries({
       queryKey: rosterQueryKey(chapterId),
     });
+    // Returned, so a write settles once the tiers and roles are read again.
+    return queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
   };
 }
 
@@ -145,6 +146,7 @@ export function useDeleteRoleTier() {
       if (error) throw error;
       return data;
     },
-    onSuccess: invalidate,
+    // Not waited for: its page would read as gone before it closes.
+    onSuccess: () => void invalidate(),
   });
 }

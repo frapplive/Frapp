@@ -27,7 +27,7 @@ import { Skeleton } from "@repo/ui/web/skeleton";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { Symbol } from "@repo/ui/web/symbol";
 import { TwoColumns } from "../ui/two-columns";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /** Each kind of device's symbol: a phone, a laptop, a globe (`N-PhoneStates`). */
 const KIND_SYMBOL = {
@@ -56,8 +56,8 @@ export function DevicesPage() {
     return (
       <Skeleton label={settingsPageById("devices").title}>
         <TwoColumns
-          first={<SectionSkeleton rows={1} />}
-          side={<SectionSkeleton />}
+          first={<SkeletonSection rows={1} />}
+          side={<SkeletonSection />}
         />
       </Skeleton>
     );

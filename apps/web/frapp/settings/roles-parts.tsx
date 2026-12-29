@@ -25,7 +25,7 @@ import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /*
  * The pieces Settings › Roles and permissions' views share on web (3F5,
@@ -163,8 +163,8 @@ function ViewSkeleton() {
   return (
     <Skeleton label={ROLES_PAGE_WORDS.title}>
       <TwoColumns
-        first={<SectionSkeleton headed={false} rows={5} />}
-        side={<SectionSkeleton rows={5} />}
+        first={<SkeletonSection headed={false} rows={5} />}
+        side={<SkeletonSection rows={5} />}
       />
     </Skeleton>
   );

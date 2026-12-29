@@ -31,7 +31,7 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { ViewHead } from "./roles-parts";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 const newTab = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -64,7 +64,7 @@ export function ClaudePage({ onBack }: { onBack: () => void }) {
         <StringLightsScene lit={connected === true}>
           {connected === undefined ? (
             <Skeleton label={CLAUDE_WORDS.name}>
-              <SectionSkeleton headed={false} rows={3} />
+              <SkeletonSection headed={false} rows={3} />
             </Skeleton>
           ) : connected ? (
             <AskClaude />
@@ -92,6 +92,7 @@ function Sample({ connectUrl }: { connectUrl: string | undefined }) {
               size="compact"
               lead={<Day>{day}</Day>}
               title={what}
+              wrap
               trailing={<RowValue>{when}</RowValue>}
             />
           ))}

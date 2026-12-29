@@ -85,6 +85,7 @@ export function ReportsPage({
                     key={kind}
                     title={WORDS.kinds[kind]}
                     meta={WORDS.holds[kind]}
+                    wrap="whole"
                     onOpen={() => setOpen(kind)}
                     trailing={<RowArrow />}
                   />
@@ -126,6 +127,7 @@ function Analytics() {
               <Row
                 title={WORDS.analytics}
                 meta={WORDS.analyticsLine}
+                wrap="whole"
                 trailing={
                   <Switch
                     label={WORDS.analytics}

@@ -31,12 +31,16 @@ describe("TwoColumns", () => {
     expect(screen.getByText("rest")).toBeInTheDocument();
   });
 
-  it("leaves a part nothing is in empty, so the other takes the width", () => {
-    const { container } = render(
-      <TwoColumns first={null} side={<p>side</p>} rest={null} />,
-    );
-    const grid = container.firstElementChild!.firstElementChild!;
-    expect(grid.children).toHaveLength(2);
-    expect(grid.children[0]).toBeEmptyDOMElement();
+  // Where each stands in the browser: tests/visual/settings-fit.spec.ts.
+  it("stands the side beside what there is, with no first or with no rest", () => {
+    const grid = (parts: Partial<Parameters<typeof TwoColumns>[0]>) =>
+      render(<TwoColumns first={null} side={<p>side</p>} {...parts} />)
+        .container.firstElementChild!.firstElementChild!;
+    for (const parts of [{ first: <p>first</p> }, { rest: <p>rest</p> }]) {
+      expect(grid(parts)).toHaveClass("fr:@two-up:grid-cols-2");
+      expect(grid(parts).children[1]).toHaveClass("fr:@two-up:col-start-2");
+    }
+    expect(grid({})).not.toHaveClass("fr:@two-up:grid-cols-2");
+    expect(grid({}).children[1]).not.toHaveClass("fr:@two-up:col-start-2");
   });
 });

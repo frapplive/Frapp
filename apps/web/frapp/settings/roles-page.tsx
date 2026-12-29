@@ -71,7 +71,7 @@ import { RoleView } from "./roles-role";
 import { TierView } from "./roles-tier";
 import { isSettingsList } from "./use-one-column";
 import { TwoColumns } from "../ui/two-columns";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /** Where the page is: its list, or a view opened inside the window. */
 type Place =
@@ -197,14 +197,14 @@ function OverviewSkeleton() {
       <TwoColumns
         first={
           <>
-            <SectionSkeleton rows={4} />
-            <SectionSkeleton rows={3} />
+            <SkeletonSection rows={4} />
+            <SkeletonSection rows={3} />
           </>
         }
         side={
           <>
-            <SectionSkeleton rows={3} />
-            <SectionSkeleton />
+            <SkeletonSection rows={3} />
+            <SkeletonSection />
           </>
         }
       />
@@ -466,8 +466,8 @@ function GroupsView({
       {groups.isPending ? (
         <Skeleton label={ROLES_PAGE_WORDS.groups}>
           <TwoColumns
-            first={<SectionSkeleton row={{}} />}
-            side={<SectionSkeleton row={{}} />}
+            first={<SkeletonSection row={{}} />}
+            side={<SkeletonSection row={{}} />}
           />
         </Skeleton>
       ) : !groups.data ? (

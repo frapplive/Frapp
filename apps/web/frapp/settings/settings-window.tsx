@@ -65,12 +65,13 @@ import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AccountPage } from "./account-page";
 import { AppearanceSettings } from "./appearance";
 import { ChapterProfilePage } from "./chapter-profile-page";
 import { PageLock } from "./page-lock";
+import { SkeletonSection } from "./skeleton-section";
 import { ChapterChatPage } from "./chapter-chat-page";
 import { CalendarPage } from "./calendar-page";
 import { MeetingsPage } from "./meetings-page";
@@ -503,11 +504,10 @@ export function SettingsWindow(props: {
                     failure ??
                     (loading ? (
                       <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>
-                        <Group>
-                          <SkeletonRow lead="none" />
-                          <SkeletonRow lead="none" />
-                          <SkeletonRow lead="none" />
-                        </Group>
+                        <TwoColumns
+                          first={<SkeletonSection />}
+                          side={<SkeletonSection />}
+                        />
                       </Skeleton>
                     ) : page ? (
                       <OpenPage

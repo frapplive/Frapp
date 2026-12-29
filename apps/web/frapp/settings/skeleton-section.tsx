@@ -3,7 +3,7 @@ import { Group } from "@repo/ui/web/group";
 import { SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 
 /** A group of a page's rows under its heading, while it is read. */
-export function SectionSkeleton({
+export function SkeletonSection({
   headed = true,
   rows = 2,
   row = { size: "compact" },

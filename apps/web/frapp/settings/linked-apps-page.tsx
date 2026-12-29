@@ -126,6 +126,7 @@ function LinkedRow({
         lead={lead}
         title={name}
         meta={state.detail}
+        wrap="whole"
         trailing={
           <>
             {mark ? (
@@ -161,6 +162,7 @@ function FailedRow({
         lead={lead}
         title={name}
         meta={line}
+        wrap="whole"
         trailing={
           <IconButton
             symbol="retry"

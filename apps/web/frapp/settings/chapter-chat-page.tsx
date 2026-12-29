@@ -658,6 +658,7 @@ function BirthdayPosts() {
             size="compact"
             title={BIRTHDAY_POSTS_COPY.label}
             meta={BIRTHDAY_POSTS_COPY.hint}
+            wrap="whole"
             trailing={
               !manages ? (
                 // Null while the channel's name isn't known: no guess.

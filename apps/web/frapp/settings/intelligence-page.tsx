@@ -36,7 +36,7 @@ import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Your Frapp Intelligence page in the new Frapp (3F3, #7445; R15Settings):
@@ -79,8 +79,8 @@ export function IntelligencePage({
       <Skeleton label={FRAPP_AI_COPY.settingsTitle}>
         <TwoColumns
           coming
-          first={<SectionSkeleton headed={false} rows={2} />}
-          side={changesChapter ? <SectionSkeleton rows={1} /> : null}
+          first={<SkeletonSection headed={false} rows={2} />}
+          side={changesChapter ? <SkeletonSection rows={1} /> : null}
         />
       </Skeleton>
     );
@@ -135,6 +135,7 @@ export function IntelligencePage({
                 setting="frapp-ai"
                 title={FRAPP_AI_COPY.settingsSwitch}
                 meta={FRAPP_AI_COPY.settingsCaption}
+                wrap="whole"
                 trailing={
                   <Switch
                     label={FRAPP_AI_COPY.settingsSwitch}

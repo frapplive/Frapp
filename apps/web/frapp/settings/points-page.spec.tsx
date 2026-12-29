@@ -183,7 +183,7 @@ describe("Settings › Chapter › Points and hours", () => {
     render(<PointsPage />);
     const at = (name: string) =>
       screen.getByRole("heading", { name }).closest("section")!.parentElement!;
-    expect(at("Tools").previousElementSibling).toBe(at("Goal"));
+    expect(at("Tools")).toBe(at("Rules"));
     expect(at("Goal").previousElementSibling).toBe(at("Rules"));
     expect(at("Goal").lastElementChild).toHaveTextContent("Who can");
   });

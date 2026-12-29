@@ -28,7 +28,7 @@ import { tellAs } from "@repo/ui/web/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
 import { TwoColumns } from "../ui/two-columns";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Settings › Chapter › Chat › Channels (3F7, #7449): New channel, the
@@ -65,8 +65,8 @@ export function ChannelsView({
       <Skeleton label={CHAPTER_CHAT_WORDS.channels}>
         <TwoColumns
           coming
-          first={<SectionSkeleton />}
-          side={<SectionSkeleton />}
+          first={<SkeletonSection />}
+          side={<SkeletonSection />}
         />
       </Skeleton>
     );

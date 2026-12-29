@@ -323,6 +323,7 @@ function ServiceRulesGroup() {
           <Row
             title={WORDS.proofLabel}
             meta={WORDS.proofHint}
+            wrap="whole"
             trailing={
               <Switch
                 label={WORDS.proofLabel}

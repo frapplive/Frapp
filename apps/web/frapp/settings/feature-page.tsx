@@ -41,7 +41,7 @@ import { TwoColumns } from "../ui/two-columns";
  * Each page fills its own sections (`parts`); a tool or a permission opens
  * as a view inside the window with a way back, as Blocked members does on
  * Chat. The model is `@repo/hooks`' `settings-feature-page.ts`, which the
- * phone's `feature-page-screen.tsx` draws in the same order and words.
+ * phone's `feature-page-screen.tsx` draws in the same words.
  */
 
 /** What a page puts on one tab, each section drawn only when given. */
@@ -160,8 +160,9 @@ function FeatureTabBody({
   const switched = useFeatureModule(tab.module);
   const shown = featureTabOpen(tab, switched.on);
   const words = FEATURE_PAGE_WORDS.sections;
-  // Side by side with the room, read left to right: Rules beside Goal, Tools
-  // under Rules, and Who can last on the right (#9424).
+  // Side by side with the room: Rules beside Goal, Tools under Rules, and Who
+  // can last on the right (#9424). In one column each side reads whole, so Tab
+  // goes down the page in both.
   const [first, second, third] = [
     section(words.rules, parts.rules),
     section(words.goal, parts.goal),
@@ -176,7 +177,12 @@ function FeatureTabBody({
       {shown ? (
         <TwoColumns
           coming={parts.rulesComing}
-          first={first}
+          first={
+            <>
+              {first}
+              {parts.rulesComing ? null : third}
+            </>
+          }
           side={
             <>
               {second}
@@ -194,7 +200,6 @@ function FeatureTabBody({
               ) : null}
             </>
           }
-          rest={third}
         />
       ) : null}
     </div>

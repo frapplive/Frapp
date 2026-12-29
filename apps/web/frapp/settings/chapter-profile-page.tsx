@@ -47,7 +47,7 @@ import { SavedOnPlate } from "./saved-field";
 import { BackgroundView, MarkView } from "./chapter-profile-look";
 import { ProfilePlate } from "./profile-plate";
 import { TwoColumns } from "../ui/two-columns";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Settings › Chapter › Chapter profile: the chapter's own card
@@ -273,7 +273,7 @@ function Overview({
         <TwoColumns
           coming
           first={<SkeletonTicket next />}
-          side={<SectionSkeleton headed={false} rows={4} />}
+          side={<SkeletonSection headed={false} rows={4} />}
         />
       </Skeleton>
     );

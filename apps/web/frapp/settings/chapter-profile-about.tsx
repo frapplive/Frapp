@@ -30,8 +30,14 @@ import { ViewOnly } from "@repo/ui/web/locked";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { tellAs } from "@repo/ui/web/toast";
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
-import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
+import {
+  Choices,
+  ConfigGate,
+  ReadOnlyLine,
+  SkeletonField,
+} from "./chapter-profile-field";
 import { SavedField } from "./saved-field";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Chapter profile's About the chapter pages on web (3F4, #7446): Identity
@@ -49,6 +55,17 @@ function Fields({ children }: { children: ReactNode }) {
         {children}
       </div>
     </div>
+  );
+}
+
+/** A page's fields while they are read. */
+function FieldBars({ count }: { count: number }) {
+  return (
+    <Fields>
+      {Array.from({ length: count }, (_, index) => (
+        <SkeletonField key={index} />
+      ))}
+    </Fields>
   );
 }
 
@@ -75,7 +92,7 @@ export function IdentityView({
   const stored = chapterIdentityDraftOf(settings.branding);
   const field = chapterIdentityFieldSave(settings, save);
   return (
-    <ConfigGate settings={settings} rows={4}>
+    <ConfigGate settings={settings} bars={<FieldBars count={4} />}>
       {settings.canManage ? null : <ReadOnlyLine />}
       <Fields>
         {settings.lettersHidden ? null : (
@@ -154,7 +171,12 @@ export function TypeView({ settings }: { settings: ChapterProfileSettings }) {
         // this page (#8916). The type beside it is picked once.
         first={<SchoolAndCouncil />}
         side={
-          <ConfigGate settings={settings} rows={5}>
+          <ConfigGate
+            settings={settings}
+            bars={
+              <SkeletonSection rows={CHAPTER_TYPE_OPTIONS.length} row={{}} />
+            }
+          >
             <div
               {...settingMark("organization-type")}
               className="fr:flex fr:flex-col fr:gap-1"
@@ -221,7 +243,7 @@ export function VocabularyView({
   const locked = !settings.canManage;
   const saveWord = chapterVocabularyFieldSave(save);
   return (
-    <ConfigGate settings={settings} rows={6}>
+    <ConfigGate settings={settings} bars={<FieldBars count={6} />}>
       {settings.canManage ? null : <ReadOnlyLine />}
       <div {...settingMark("vocabulary")}>
         <Fields>

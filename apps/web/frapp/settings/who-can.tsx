@@ -20,7 +20,7 @@ import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Who can on a feature page (3F7, #7449; R12Chapter): one row per
@@ -45,7 +45,7 @@ function useWhoCanHere() {
 /** The rows here are the full height, with no line under their title. */
 const ROW = { meta: false } as const;
 
-/** A tab's last section: in one column it comes after the tools too. */
+/** A tab's last section. */
 export function WhoCanGroup({
   moduleKey,
   onOpen,
@@ -57,7 +57,7 @@ export function WhoCanGroup({
   const rows = whoCan.rowsFor(moduleKey);
   if (rows.length === 0) return null;
   return (
-    <section className="fr:order-last fr:flex fr:flex-col fr:gap-1 fr:@two-up:order-none">
+    <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={WHO_CAN_WORDS.heading} />
       {whoCan.failed ? (
         <ErrorCard title={WHO_CAN_WORDS.failed} onRetry={whoCan.retry} />
@@ -95,8 +95,8 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
     return (
       <Skeleton label={WHO_CAN_WORDS.loading}>
         <TwoColumns
-          first={<SectionSkeleton row={ROW} />}
-          side={<SectionSkeleton row={ROW} />}
+          first={<SkeletonSection row={ROW} />}
+          side={<SkeletonSection row={ROW} />}
         />
       </Skeleton>
     );

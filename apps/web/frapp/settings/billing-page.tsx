@@ -56,7 +56,7 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { useCopying } from "@repo/ui/web/copy";
 import { CopyWordsButton } from "@repo/ui/web/copy-button";
 import { TwoColumns } from "../ui/two-columns";
-import { SectionSkeleton } from "./section-skeleton";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452; Frapp
@@ -119,7 +119,7 @@ export function BillingPage() {
         }
         side={
           plan.loading ? (
-            <SectionSkeleton />
+            <SkeletonSection />
           ) : (
             <>
               {ofChapter ? <FreeMonthsSection /> : null}

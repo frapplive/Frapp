@@ -1,6 +1,11 @@
 import { STRING_LIGHTS, STRING_LIGHTS_SCENE } from "@repo/theme/string-lights";
 import { accent, timing } from "@repo/theme/phone";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { withDelay } from "react-native-reanimated";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { draw } from "../../testing/parts";
@@ -56,9 +61,15 @@ it.each([false, true])(
       drawn.map(() => (lit ? 1 : 0)),
     );
     const all = scene.findAll(({ type }) => typeof type === "string");
-    expect(
-      all.filter(({ children }) => children.includes("said")),
-    ).toHaveLength(1);
+    const said = all.filter(({ children }) => children.includes("said"));
+    expect(said).toHaveLength(1);
+    // Claude's tile, what they say, then Frapp's.
+    const row = said[0]!.parent!.children as ReactTestInstance[];
+    expect(row.map((part) => part.findAllByType("svg").length > 0)).toEqual([
+      true,
+      false,
+      true,
+    ]);
     expect(all.flatMap(values).filter((at) => /NaN/.test(at))).toEqual([]);
   },
 );

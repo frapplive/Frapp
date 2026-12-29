@@ -93,7 +93,7 @@ export function roleRowValue(data: RolesPageData, roleId: string): string {
   );
 }
 
-/** What `PermissionSwitches` takes, the same on web and the phone. */
+/** What a list of permission switches takes, the same on web and the phone. */
 export type PermissionSwitchesProps = {
   holderName: string;
   /** Strings the holder carries that the registry doesn't list. */
