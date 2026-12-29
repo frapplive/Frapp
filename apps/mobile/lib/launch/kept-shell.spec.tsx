@@ -21,7 +21,7 @@ import {
   useMemberDisplayNames,
 } from "@repo/hooks";
 import { useKeptShell } from "@repo/hooks/kept-shell";
-import { KEPT_ROW_MAX_AGE_MS } from "@repo/hooks/kept-rows";
+import { KEPT_ROW_MAX_AGE_MS, KEPT_ROW_SHAPE } from "@repo/hooks/kept-rows";
 import { taskKeys } from "@repo/hooks/use-tasks";
 
 const session = vi.hoisted(() => ({
@@ -42,8 +42,6 @@ vi.mock("@/lib/session-store", () => ({
     removeItem: async () => undefined,
   },
 }));
-const build = vi.hoisted(() => ({ value: "ios/1.0.0+1|embedded" }));
-vi.mock("./kept-shell-build", () => ({ keptShellBuild: () => build.value }));
 
 import {
   firstPaintGeneration,
@@ -51,6 +49,7 @@ import {
   forgetFirstPaint,
 } from "./first-paint-cache";
 import {
+  forgetKeptShell,
   writeKeptShellRow,
   keepShellAnswers,
   readKeptShell,
@@ -71,7 +70,6 @@ const storage = vi.mocked(AsyncStorage) as unknown as Record<
 const SCOPE: KeptShellScope = {
   authUserId: "auth-1",
   chapterId: "chapter-1",
-  build: "ios/1.0.0+1|embedded",
 };
 
 const SAM = { user_id: "u-sam", display_name: "Sam Lee" };
@@ -80,11 +78,11 @@ function put(
   part: "roster" | "events" | "tasks" | "home",
   data: unknown,
   { user = "auth-1", chapter = "chapter-1", at = Date.now() - 60_000 } = {},
-  rowBuild = SCOPE.build,
+  shape = KEPT_ROW_SHAPE,
 ) {
   store.set(
     firstPaintKey(user, chapter, part),
-    JSON.stringify({ at, build: rowBuild, data }),
+    JSON.stringify({ at, shape, data }),
   );
 }
 
@@ -94,7 +92,7 @@ function stored(
   chapter = "chapter-1",
 ) {
   const raw = store.get(firstPaintKey(user, chapter, part));
-  return raw ? (JSON.parse(raw) as { data: unknown; build: string }) : null;
+  return raw ? (JSON.parse(raw) as { data: unknown; shape: number }) : null;
 }
 
 async function settled() {
@@ -115,7 +113,6 @@ async function fetchFor(
 beforeEach(() => {
   vi.clearAllMocks();
   store.clear();
-  build.value = SCOPE.build;
   session.value = {
     status: "authenticated",
     userId: "auth-1",
@@ -146,16 +143,19 @@ describe("readKeptShell", () => {
     expect(await readKeptShell(SCOPE)).toEqual({ roster: [SAM] });
   });
 
-  it("drops a row another build wrote, so a new build never draws an old shape", async () => {
-    put("roster", [SAM], {}, "ios/0.9.0+7|embedded");
-    put("events", [{ id: "e1" }], {}, "ios/1.0.0+1|some-update");
+  it("drops a row of another shape, so an answer it can't read is never drawn", async () => {
+    put("roster", [SAM], {}, KEPT_ROW_SHAPE - 1);
+    put("events", [{ id: "e1" }]);
 
-    expect(await readKeptShell(SCOPE)).toEqual({});
+    expect(await readKeptShell(SCOPE)).toEqual({ events: [{ id: "e1" }] });
   });
 
-  it("keeps the heights over the channel list across builds, so an update doesn't move it", async () => {
-    put("home", { now: 87 }, {}, "ios/0.9.0+7|embedded");
-    expect(await readKeptShell(SCOPE)).toEqual({ home: { now: 87 } });
+  it("drops a row from before rows said their shape", async () => {
+    store.set(
+      firstPaintKey("auth-1", "chapter-1", "roster"),
+      JSON.stringify({ at: Date.now(), build: "ios/1.0.0+1", data: [SAM] }),
+    );
+    expect(await readKeptShell(SCOPE)).toEqual({});
   });
 
   it("drops a row older than a week, one from the future and a broken one", async () => {
@@ -170,7 +170,7 @@ describe("readKeptShell", () => {
 
   it("deletes its own rows that can't be drawn, after the read", async () => {
     put("roster", [SAM]);
-    put("events", [{ id: "e1" }], {}, "ios/0.9.0+7|embedded");
+    put("events", [{ id: "e1" }], {}, KEPT_ROW_SHAPE - 1);
     expect(await readKeptShell(SCOPE)).toEqual({ roster: [SAM] });
     await settled();
 
@@ -207,7 +207,7 @@ describe("keepShellAnswers", () => {
     stop();
 
     expect(stored("roster")).toEqual(
-      expect.objectContaining({ data: [SAM], build: SCOPE.build }),
+      expect.objectContaining({ data: [SAM], shape: KEPT_ROW_SHAPE }),
     );
     expect(stored("events")?.data).toEqual([
       {
@@ -500,4 +500,16 @@ describe("useKeptCopy", () => {
     expect((await readKeptShell(SCOPE)).open).toBeUndefined();
     expect(client.getQueryData(eventsQueryKey("chapter-1"))).toBeUndefined();
   });
+});
+
+it("drops only the shell's rows for a screen that threw, every chapter's", async () => {
+  put("events", []);
+  put("home", {}, { chapter: "chapter-2" });
+  const tails = firstPaintKey("auth-1", "chapter-1", "tails");
+  store.set(tails, "{}");
+  store.set("something.else.events", "1");
+  await forgetKeptShell();
+  expect([...store.keys()].sort()).toEqual(
+    [tails, "something.else.events"].sort(),
+  );
 });

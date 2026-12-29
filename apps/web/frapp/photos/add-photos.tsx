@@ -14,6 +14,7 @@ import {
   type ChannelPhoto,
 } from "@repo/hooks";
 import { albumAudience } from "@repo/hooks/album-audience";
+import { useCountsAsUnsaved } from "@repo/hooks/unsaved-guard";
 import {
   describeLoadFailure,
   errorCopy,
@@ -117,6 +118,7 @@ export function AddPhotosPane({
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const adder = useAddToAlbum();
   const count = uploads.length + picks.size;
+  useCountsAsUnsaved(count > 0);
   const busy = adder.pending;
   const audience = albumAudience({
     album: usePhotoAlbum(albumId).data,

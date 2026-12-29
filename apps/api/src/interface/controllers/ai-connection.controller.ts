@@ -159,6 +159,18 @@ export class AiConnectionController {
       ),
     };
   }
+
+  @Post(':requestId/release')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Let another account answer it. Safe to repeat.' })
+  @ApiNoContentResponse()
+  @ApiGoneResponse({ description: 'It expired or was answered.' })
+  release(
+    @Param('requestId') requestId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<void> {
+    return this.connections.release(requestId, userId);
+  }
 }
 
 /** The caller, with the token the auth guard has already accepted. */

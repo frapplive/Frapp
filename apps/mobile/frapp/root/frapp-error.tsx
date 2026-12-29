@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/react-native";
 import { usePathname, type ErrorBoundaryProps } from "expo-router";
 import { createReportOnce } from "@repo/observability";
 import { FRAPP_ERROR_WORDS } from "@repo/validation";
+import { forgetKeptShell } from "@/lib/launch/kept-shell";
 import { noteCrash } from "@/lib/rating/rating-record";
 import { GateFrame } from "../gate/gate-frame";
 import { UntilChecked } from "../gate/until-checked";
@@ -38,6 +39,9 @@ const reportFrappError = createReportOnce<{
   routePath?: string;
 }>((error, { boundary, routePath }) => {
   void noteCrash();
+  // What this phone kept may be what broke the screen, and it outlives an
+  // update, so the next launch starts without it.
+  void forgetKeptShell();
   Sentry.captureException(error, {
     tags: {
       error_boundary: boundary,

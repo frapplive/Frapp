@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Linking from "expo-linking";
-import { TextInput, type ViewStyle } from "react-native";
+import { AccessibilityInfo, TextInput, type ViewStyle } from "react-native";
 
 type Channel = { id: string; name: string; category?: string };
 
@@ -34,6 +34,8 @@ const state = vi.hoisted(() => ({
   suggestions: [] as { text: string; request: boolean }[],
   /** How many of them are still being read. */
   coming: 0,
+  /** The search waits out the rate limit. */
+  held: false,
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -143,6 +145,10 @@ vi.mock("@repo/hooks/use-search", async (importOriginal) => ({
     return state.search;
   },
 }));
+vi.mock("@repo/hooks/search-pace", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/search-pace")>()),
+  useSearchHeld: () => state.held,
+}));
 vi.mock("@repo/hooks/use-channel-jump", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-channel-jump")>()),
   useChannelJump: () => ({
@@ -213,6 +219,7 @@ describe("the bar's open panel", () => {
       refetch: vi.fn(async () => undefined),
     };
     state.asked = [];
+    state.held = false;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -574,6 +581,23 @@ describe("the bar's open panel", () => {
     const said = screenText(tree!);
     expect(said).toContain(SEARCH_WORDS.searching);
     expect(said).not.toContain("Nothing for");
+  });
+
+  it("says that it asks again after too many searches, above what it found here", async () => {
+    state.held = true;
+    state.search.isFetching = true;
+    await draw();
+    await type("banquet");
+    const said = screenText(tree!);
+    expect(said).toContain("banquet-planning");
+    expect(said.indexOf(SEARCH_WORDS.tooMany)).toBeGreaterThan(-1);
+    expect(said.indexOf(SEARCH_WORDS.tooMany)).toBeLessThan(
+      said.indexOf("banquet-planning"),
+    );
+    // By hand: iOS has no live region.
+    expect(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    ).toHaveBeenCalledWith(SEARCH_WORDS.tooMany, { queue: true });
   });
 
   it("repeats the word on a miss, and says what was looked through", async () => {

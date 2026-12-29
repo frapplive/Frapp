@@ -21,8 +21,9 @@ function setUp() {
     findById: jest.fn(async () => connection),
     findByClient: jest.fn(async (): Promise<AiConnection | null> => null),
     findByMember: jest.fn(async (): Promise<AiConnection[]> => [connection]),
-    clientIdsOf: jest.fn(async () => ['client-1']),
+    findLive: jest.fn(async (): Promise<AiConnection[]> => [connection]),
     connect: jest.fn(async () => connection),
+    releaseRequest: jest.fn(async () => true),
     putBack: jest.fn(async () => undefined),
     markUsed: jest.fn(),
     remove: jest.fn(async () => undefined),
@@ -313,18 +314,61 @@ describe('AiConnectionService', () => {
       `${CLAUDE}?error=access_denied`,
     );
     expect(signIns.answer).toHaveBeenCalledWith('r', 'member-token', false);
+    // Tied to this account again, in case it was let go of and they stayed.
+    expect(signIns.open.mock.invocationCallOrder[0]).toBeLessThan(
+      signIns.answer.mock.invocationCallOrder[0],
+    );
     expect(connections.connect).not.toHaveBeenCalled();
+  });
+
+  it('declines nothing that was answered already', async () => {
+    const { service, signIns } = setUp();
+    signIns.open.mockResolvedValue({ redirectUrl: `${CLAUDE}?code=c` });
+    await expect(service.decline('r', asker)).rejects.toThrow('expired');
+    expect(signIns.answer).not.toHaveBeenCalled();
+  });
+
+  it('lets go of a request for another account, and says so when it is over', async () => {
+    const { service, connections, signIns, analytics } = setUp();
+    await service.release('r', 'user-1');
+    expect(connections.releaseRequest).toHaveBeenCalledWith('user-1', 'r');
+    // Opening it would tie it to this account again.
+    expect(signIns.open).not.toHaveBeenCalled();
+    expect(analytics.track).toHaveBeenCalledWith(
+      'ai-app-connect-released',
+      'user-1',
+      expect.objectContaining({ properties: { outcome: 'released' } }),
+    );
+    analytics.track.mockClear();
+    connections.releaseRequest.mockResolvedValue(false);
+    await expect(service.release('r', 'user-1')).rejects.toThrow('expired');
+    expect(analytics.track).toHaveBeenCalledWith(
+      'ai-app-connect-released',
+      'user-1',
+      expect.objectContaining({ properties: { outcome: 'expired' } }),
+    );
   });
 
   it('lists each connected app once, since its first connection', async () => {
     const { service, connections } = setUp();
-    connections.findByMember.mockResolvedValue([
+    connections.findLive.mockResolvedValue([
       { ...connection, id: 'connection-2', created_at: '2026-12-30T00:00:00Z' },
       connection,
+      { ...connection, id: 'elsewhere', chapter_id: 'chapter-2' },
     ]);
     expect(await service.connected('chapter-1', 'user-1')).toEqual([
       { app: 'claude', connected_at: connection.created_at },
     ]);
+    expect(await service.connected('chapter-3', 'user-1')).toEqual([]);
+  });
+
+  it("doesn't call an app connected once its sign-in has ended", async () => {
+    const { service, connections, signIns } = setUp();
+    connections.findLive.mockResolvedValue([]);
+    expect(await service.connected('chapter-1', 'user-1')).toEqual([]);
+    // And its approval goes, so connecting again asks which chapter.
+    await service.open('r', asker);
+    expect(signIns.revoke.mock.calls).toEqual([['client-1', 'member-token']]);
   });
 
   describe('disconnect', () => {

@@ -41,7 +41,6 @@ import {
   type MinutesTopic,
   type TranscriptTurn,
   memberLabel,
-  TASK_AUDIENCE_COPY,
   SUGGESTION_KIND_COPY,
 } from "@repo/validation";
 import { useChatOnly, useMeetingsOn } from "./chapter-gates";
@@ -373,18 +372,14 @@ export function minutesTasksOf(parts: {
         : null;
       if (!mark) {
         // Not a task (yet): whoever the minutes named, as the item names
-        // them (one member, several, or everyone invited), and its day.
+        // them, and its day.
         const named = item.assignee_ids ?? [];
-        const owner = item.audience
-          ? TASK_AUDIENCE_COPY.everyone
-          : named.length > 0
-            ? TASK_AUDIENCE_COPY.peopleNames(named.map(nameOf))
-            : minutesActionOwner({
-                ownerId: item.owner_user_id,
-                task: null,
-                group: null,
-                nameOf,
-              });
+        const owner = minutesActionOwner({
+          item,
+          task: null,
+          group: null,
+          nameOf,
+        });
         return {
           index: row.index,
           title: item.text,
@@ -430,7 +425,7 @@ export function minutesTasksOf(parts: {
         };
       }
       const owner = minutesActionOwner({
-        ownerId: item.owner_user_id,
+        item,
         task: mark,
         group: mark.group,
         nameOf,

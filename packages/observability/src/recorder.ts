@@ -1091,6 +1091,11 @@ export function createRecorder({
       comingBack.add(kept);
       return () => void comingBack.delete(kept);
     },
+    /** Whether the app was behind another at any time while what failed with `error` ran. */
+    wasAway: (error: unknown): boolean =>
+      typeof error === "object" &&
+      error !== null &&
+      happenedDuring.get(error)?.away === true,
     /** Whether the device has a connection: what waits without one says so. */
     online: (is: boolean) => {
       offline = !is;

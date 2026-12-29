@@ -443,7 +443,7 @@ describe('SearchService', () => {
         expect(result.members).toEqual([]);
         // A channel-scoped query is definitionally a chat search; firing the
         // other three would be work no such caller renders, once per
-        // debounced keystroke on an @ThrottleExpensiveRead() route.
+        // debounced keystroke.
         expect(repo.searchBackwork).not.toHaveBeenCalled();
         expect(repo.searchEvents).not.toHaveBeenCalled();
         expect(repo.searchMembers).not.toHaveBeenCalled();

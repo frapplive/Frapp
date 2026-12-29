@@ -173,6 +173,10 @@ import { SupabaseMeetingActionItemTaskRepository } from '../../infrastructure/su
   // The acting agent saves its proposals here (#718).
   // Report this reads one suggestion the reporter can see (#4315).
   // Ask reads the change log of its own cards (2026-12-01).
-  exports: [AiSuggestionService, AiSuggestionChangeLogService],
+  exports: [
+    AiSuggestionService,
+    AiSuggestionChangeLogService,
+    MeetingTaskSuggestionsService,
+  ],
 })
 export class AiSuggestionModule {}

@@ -18,12 +18,12 @@
  * refresh after it, with the network back, goes through without a reload, and
  * `refetchFailedReadsOnTokenRefresh` brings the failed reads back.
  *
- * Only the token endpoint is bounded. The calls that send an email before
+ * Of the rest, only a sign-out is bounded. The calls that send an email before
  * they answer (`/otp`, `/signup`, `/resend`, `/recover`, an email change) can
  * wait on a slow mail provider, and aborting one doesn't stop the email: the
  * member would see an error for a code already on its way, then the
- * per-email cooldown on a second try. A sign-out (`/logout`) that failed
- * would keep the session while the page moves on to sign-in. Token requests
+ * per-email cooldown on a second try. A sign-out (`/logout`) has its own,
+ * shorter one ({@link SIGN_OUT_TIMEOUT_MS}). Token requests
  * answer in well under a second; 15 seconds also keeps the refresh's own
  * retries (supabase-js tries again while inside its 30-second tick) to two.
  *
@@ -35,17 +35,22 @@
 export const AUTH_REQUEST_TIMEOUT_MS = 15_000;
 
 /**
- * Wraps `fetch` so a token request to Supabase Auth is aborted once
- * {@link AUTH_REQUEST_TIMEOUT_MS} pass without an answer. Every other request
+ * How long a sign-out waits for Auth to end the session (`/auth/v1/logout`).
+ * supabase-js has dropped this browser's copy before it asks, so the page is
+ * already signed out and only waiting to leave for sign-in.
+ */
+export const SIGN_OUT_TIMEOUT_MS = 3_000;
+
+/**
+ * Wraps `fetch` so a token request or a sign-out sent to Supabase Auth is
+ * aborted once its limit passes without an answer. Every other request
  * (the rest of Auth, Storage, PostgREST) goes through untouched; an upload
  * sets its own limit by size. A caller's own signal still stops the request.
  */
-export function withAuthRequestTimeout(
-  base: typeof fetch,
-  timeoutMs = AUTH_REQUEST_TIMEOUT_MS,
-): typeof fetch {
+export function withAuthRequestTimeout(base: typeof fetch): typeof fetch {
   return (input, init) => {
-    if (!isTokenRequest(input)) return base(input, init);
+    const timeoutMs = timeoutFor(input);
+    if (timeoutMs === null) return base(input, init);
     const controller = new AbortController();
     const callerSignal =
       init?.signal ?? (input instanceof Request ? input.signal : undefined);
@@ -60,12 +65,14 @@ export function withAuthRequestTimeout(
   };
 }
 
-function isTokenRequest(input: RequestInfo | URL): boolean {
+function timeoutFor(input: RequestInfo | URL): number | null {
   const url =
     typeof input === "string"
       ? input
       : input instanceof URL
         ? input.href
         : input.url;
-  return /\/auth\/v1\/token(?:\?|$)/.test(url);
+  if (/\/auth\/v1\/token(?:\?|$)/.test(url)) return AUTH_REQUEST_TIMEOUT_MS;
+  if (/\/auth\/v1\/logout(?:\?|$)/.test(url)) return SIGN_OUT_TIMEOUT_MS;
+  return null;
 }

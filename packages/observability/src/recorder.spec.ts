@@ -301,6 +301,36 @@ describe("still waiting", () => {
     expect(saved().map(({ seq }) => seq)).toEqual([1, 2]);
   });
 
+  it("knows by its error whether a call ran while the app was away, or as it left", async () => {
+    const { recorder, connect } = device();
+    connect("a");
+    /** Whether the app was away for a read that fails after `meanwhile`. */
+    const away = async (meanwhile: () => void, then?: () => void) => {
+      const error = new TypeError("Failed to fetch");
+      const ended = recorder.call(call(READ));
+      await after(1);
+      meanwhile();
+      ended({ outcome: "failed", error });
+      then?.();
+      await after(1);
+      recorder.back();
+      return recorder.wasAway(error);
+    };
+    const nothing = () => undefined;
+    expect(await away(nothing)).toBe(false);
+    expect(await away(recorder.away)).toBe(true);
+    expect(
+      await away(() => {
+        recorder.away();
+        recorder.back();
+      }),
+    ).toBe(true);
+    expect(await away(nothing, recorder.away)).toBe(true);
+    recorder.away();
+    expect(await away(recorder.back)).toBe(true);
+    expect(recorder.wasAway(undefined)).toBe(false);
+  });
+
   it("says that there was no connection when the device hears so just after the failure", async () => {
     const { recorder, connect, sent } = device();
     connect("a");
@@ -2016,7 +2046,14 @@ describe("a recorder that breaks", () => {
     );
     expect(functions.map(([name]) => name).sort()).toEqual(
       // These read or set a word, and hold nothing that could throw.
-      [...Object.keys(ways), "back", "covered", "online", "visit"].sort(),
+      [
+        ...Object.keys(ways),
+        "back",
+        "covered",
+        "online",
+        "visit",
+        "wasAway",
+      ].sort(),
     );
   });
 

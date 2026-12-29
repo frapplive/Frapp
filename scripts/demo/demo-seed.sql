@@ -403,7 +403,7 @@ FROM (VALUES
  ('Reconcile October dues ledger','Match Stripe payouts against the invoice list.',2,-1,'COMPLETED',20),
  ('Post chapter meeting minutes','Upload to Documents and pin in #announcements.',4,-3,'COMPLETED',5),
  ('Schedule alumni panel speakers','Four alumni confirmed, need a fifth from engineering.',3,8,'TODO',15),
- ('Fix the house laundry room door','House manager to get two quotes.',8,2,'OVERDUE',10),
+ ('Fix the house laundry room door','House manager to get two quotes.',8,-2,'TODO',10),
  ('Renew intramural team registration','Basketball roster locks at the end of the month.',9,12,'TODO',5),
  ('Draft spring budget proposal','Line items for social, philanthropy, and house improvements.',2,20,'TODO',25),
  ('Collect new member bios','For the chapter website and the Founders Day program.',19,4,'IN_PROGRESS',10),

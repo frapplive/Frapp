@@ -3,7 +3,6 @@ import type { QueryClient, Query } from "@tanstack/react-query";
 import {
   KEPT_HOME_PART,
   KEPT_OPEN_PART,
-  keptRowBuild,
   type KeptOwnPart,
   type KeptShellPartName,
 } from "@repo/hooks/kept-shell";
@@ -12,11 +11,15 @@ import { currentUserIdOf } from "@repo/hooks/use-user";
 import {
   KEPT_ROW_MAX_CHARS,
   createKeptRowRewriteGate,
+  keptRow,
   sameQueryKey,
   usableKeptRow,
-  type KeptRow,
 } from "@repo/hooks/kept-rows";
-import { firstPaintGeneration, firstPaintKey } from "./first-paint-cache";
+import {
+  firstPaintGeneration,
+  firstPaintKey,
+  forgetFirstPaintParts,
+} from "./first-paint-cache";
 
 /**
  * The phone's shell rows: what a member's phone last read of the chapter,
@@ -55,15 +58,13 @@ import { firstPaintGeneration, firstPaintKey } from "./first-paint-cache";
  * `forgetFirstPaint`) and drop any write still pending (the shared
  * generation). Another chapter's rows go when a scope starts
  * (`sweepOtherScopes`), and each read deletes this scope's own rows that are
- * stale or from another build, as web's read does.
+ * stale or of another shape, as web's read does.
  *
- * **Versioned per build.** A row records the build that wrote it
- * ({@link keptShellBuild}: the native version and build, and the over-the-air
- * update running), and a row from another build is dropped unread, so a new
- * build never draws an old shape: the first launch after an update loads live.
- * The sections' heights are the exception (`keptRowBuild`).
- * How old, how big and from which build a row may be are the rules web's shell
- * cache follows too (`@repo/hooks` kept-rows).
+ * **An update keeps them.** A row says which shape it was written in
+ * (`KEPT_ROW_SHAPE`), and only a row of another shape is dropped unread, so
+ * the first launch after an update draws like any other. How old, how big and
+ * of which shape a row may be are the rules web's shell cache follows too
+ * (`@repo/hooks` kept-rows).
  *
  * Every entry point swallows: a failure costs one ordinary launch.
  */
@@ -83,15 +84,14 @@ const ROW_NAMES: readonly KeptRowName[] = [
 /** What was kept, by part. */
 export type KeptShellRows = Partial<Record<KeptRowName, unknown>>;
 
-/** Who and where a row belongs to, and which build is reading or writing. */
+/** Who and where a row belongs to. */
 export interface KeptShellScope {
   authUserId: string;
   chapterId: string;
-  build: string;
 }
 
 /**
- * This scope's rows. Stale, foreign-build and broken ones are dropped unread
+ * This scope's rows. Stale, other-shaped and broken ones are dropped unread
  * and deleted after the read, where a failure costs nothing.
  */
 export async function readKeptShell(
@@ -114,7 +114,7 @@ export async function readKeptShell(
       } catch {
         // A broken row reads as none, and goes.
       }
-      if (usableKeptRow(row, keptRowBuild(name, scope.build), now)) {
+      if (usableKeptRow(row, now)) {
         kept[name] = row.data;
       } else {
         drop.push(key);
@@ -127,6 +127,14 @@ export async function readKeptShell(
     .then(() => Promise.all(drop.map((key) => AsyncStorage.removeItem(key))))
     .catch(() => undefined);
   return kept;
+}
+
+/**
+ * Deletes every shell row, for a screen that threw: a kept row may be what
+ * broke it, and it outlives an app update. Best effort.
+ */
+export function forgetKeptShell(): Promise<void> {
+  return forgetFirstPaintParts(ROW_NAMES);
 }
 
 /** Keep one answer, unless the scope it started under has been forgotten. */
@@ -143,11 +151,7 @@ export function writeKeptShellRow(
     .then(() => {
       // Checked again: sign-out may have run while this waited its turn.
       if (writeGeneration !== firstPaintGeneration()) return;
-      const value = JSON.stringify({
-        at,
-        build: scope.build,
-        data,
-      } satisfies KeptRow);
+      const value = JSON.stringify(keptRow(data, at));
       if (value.length > KEPT_ROW_MAX_CHARS) {
         return AsyncStorage.removeItem(key);
       }

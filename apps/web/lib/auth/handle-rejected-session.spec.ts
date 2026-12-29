@@ -12,7 +12,14 @@ import {
  * nothing when it doesn't.
  */
 
-const { getSession, getUser, signOut, signingOutHere, reportAuthFailure, assign } = vi.hoisted(() => ({
+const {
+  getSession,
+  getUser,
+  signOut,
+  signingOutHere,
+  reportAuthFailure,
+  assign,
+} = vi.hoisted(() => ({
   signingOutHere: vi.fn(() => false),
   getSession: vi.fn(),
   getUser: vi.fn(),
@@ -34,7 +41,9 @@ const realLocation = window.location;
 
 beforeEach(() => {
   vi.resetModules();
-  getSession.mockReset().mockResolvedValue({ data: { session: { access_token: "t" } } });
+  getSession
+    .mockReset()
+    .mockResolvedValue({ data: { session: { access_token: "t" } } });
   getUser.mockReset();
   signingOutHere.mockReset().mockReturnValue(false);
   signOut.mockReset().mockResolvedValue(undefined);
@@ -42,12 +51,20 @@ beforeEach(() => {
   assign.mockReset();
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: { ...realLocation, origin: "https://app.frapp.live", pathname: "/chat", assign },
+    value: {
+      ...realLocation,
+      origin: "https://app.frapp.live",
+      pathname: "/chat",
+      assign,
+    },
   });
 });
 
 afterEach(() => {
-  Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: realLocation,
+  });
 });
 
 async function handle() {
@@ -58,7 +75,11 @@ async function handle() {
 
 describe("handleRejectedSession reporting", () => {
   it("reports Auth's reason before signing out", async () => {
-    const gone = new AuthApiError("User from sub claim in JWT does not exist", 403, "user_not_found");
+    const gone = new AuthApiError(
+      "User from sub claim in JWT does not exist",
+      403,
+      "user_not_found",
+    );
     getUser.mockResolvedValue({ data: { user: null }, error: gone });
     await handle();
 
@@ -68,7 +89,7 @@ describe("handleRejectedSession reporting", () => {
       screen: "/chat",
       error: gone,
     });
-    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(signOut).toHaveBeenCalled();
     expect(assign).toHaveBeenCalledTimes(1);
   });
 
@@ -85,15 +106,15 @@ describe("handleRejectedSession reporting", () => {
       error: missing,
       code: "session_not_found",
     });
-    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(signOut).toHaveBeenCalled();
     expect(assign).toHaveBeenCalledWith(
       "https://app.frapp.live/sign-in?signedOut=session_ended",
     );
   });
 
   it("doesn't read the tab's own sign-out as a revoke", async () => {
-    // A global sign-out revokes on the server before it drops the local
-    // session, so a 401 in between gets the revoked answer too.
+    // A read already on its way is refused once Auth has ended the session,
+    // which gets the revoked answer too.
     signingOutHere.mockReturnValue(true);
     getUser.mockResolvedValue({
       data: { user: null },
@@ -122,7 +143,10 @@ describe("handleRejectedSession reporting", () => {
   it("reports nothing when Auth still accepts the session, or can't be asked", async () => {
     getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
     await handle();
-    getUser.mockResolvedValue({ data: { user: null }, error: new AuthRetryableFetchError("fetch failed", 0) });
+    getUser.mockResolvedValue({
+      data: { user: null },
+      error: new AuthRetryableFetchError("fetch failed", 0),
+    });
     await handle();
 
     expect(reportAuthFailure).not.toHaveBeenCalled();

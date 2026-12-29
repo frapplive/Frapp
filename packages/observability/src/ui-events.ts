@@ -183,7 +183,9 @@ export const UI_EVENTS = {
    * A request to Frapp's API failed. `route` is its pattern as the contract
    * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or
    * `none` when no answer came (offline, timed out, cut off), and `code`
-   * the API's error code or what the call failed with.
+   * the API's error code or what the call failed with. Reads that got no
+   * answer are one event for each time the connection dropped, and none while
+   * the app was away (`recordCall`).
    */
   "request-failed": ["route", "method", "status", "code"],
   /**
@@ -237,6 +239,15 @@ export const UI_EVENTS = {
    * `ms` how long that took, or until the member opened Frapp again.
    */
   "start-stuck": ["cause", "reloads", "itself", "ms"],
+  /**
+   * The web app loaded itself whole again, told by the page that came up
+   * after. `how` is `away` (it took a new version while nobody was using it),
+   * `press` (a move did it, in front of the member), `ring` (it opened on the
+   * other ring's build) or `error` (Reload on the error page); `updated` is whether
+   * a new version came with it. `ms` is how long it took, from the press or
+   * from the page going, until the app ran; `away_ms` how long they had been away.
+   */
+  "app-reloaded": ["how", "updated", "ms", "away_ms"],
   /**
    * The phone reached a moment to ask for a store rating (#9409): a message
    * sent, then the chat list left alone. `result` is `asked` (the store was

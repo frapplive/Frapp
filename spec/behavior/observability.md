@@ -26,6 +26,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - Build a new screen from the kit's controls, sheets and toasts, and copy through the app's `writeClipboard`. They record the press, the sheet, the toast and the copy. A hand-made control records nothing useful.
 - A control's recorded name is its `track` prop or its fixed label. It is never built from data, because the name would carry a member's or a chapter's words out.
 - Any other UI event is one of `UI_EVENTS`, sent with `captureUiEvent`. Its name says what happened in kebab-case, and it carries only the keys listed for it there. Add a new event to that list first.
+- `request-failed` counts failures somebody could have seen. Reads that got no answer are one event until something is answered again, because a dropped connection fails everything a screen is reading at once, and none when the app was away for any of it. A write that got no answer always counts. Every call still has its own row ([§ Records](#records)).
 - A flow that can fail, stall or be abandoned says so in an event. One that can fail without a trace is a defect.
 - Never sent: what a member types, message, document or photo content, member names, and the words a row shows. The Privacy Policy promises this in section 1, so changing it changes that page too.
 - Nothing is sent while the chapter is opted out.
@@ -164,6 +165,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - Every move between screens is timed until its content shows (Paul, 2026-12-10). A new screen uses the shared skeleton while it loads, because that is how the timer knows the content hasn't arrived.
 - A file read straight from storage counts as one of the move's reads, because the stall alarm could otherwise not tell a slow download from a stuck screen.
 - What a swipe back brings is timed from its arrival, because the screen follows the finger and nobody is waiting. The move says `move.swiped`.
+- On web, a press that loaded the whole app again goes on being timed on the page that comes up, from the press. The move says `move.reloaded`.
 - CI counts a move's requests, not its time, because a runner's timing says nothing about a member's phone.
 - A chat or a thread opened from a notification is timed from the tap until the conversation has gone to its message (`ui.notification_open`), with how it ended: shown, unreachable, or left first.
 
@@ -219,6 +221,7 @@ Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None 
 | `ai-app-connect-opened`  | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                                       | `client`, `status`                   |
 | `ai-app-connected`       | A member connects an app to a chapter                                                                                                           | `client`                             |
 | `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                            | `client`                             |
+| `ai-app-connect-released` | A member on the connect page lets the request go, to answer it from another account. `outcome` is `released` or `expired`                      | `outcome`                            |
 | `ai-app-tool-called`     | A connected app asks something. `outcome` is `answered`, `failed` or `switched_off` (the member's roles no longer allow an AI app)                 | `client`, `tool`, `outcome`, `latency_ms` |
 | `ai-app-disconnected`    | A member disconnects an app from a chapter in Settings                                                                                          | `client`                             |
 

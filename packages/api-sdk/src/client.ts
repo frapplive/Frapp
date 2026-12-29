@@ -1,5 +1,5 @@
 import createClient, { Middleware } from "openapi-fetch";
-import { abortReason } from "./abort";
+import { abortable, abortReason } from "./abort";
 import { codeOf, failureOf } from "./api-error";
 import {
   CLIENT_BUILD_HEADER,
@@ -258,7 +258,10 @@ const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
  * request goes out on a controller that both abort. The global `fetch` is
  * read per call, so an instrumented one (Sentry's) installed after the client
  * was built is still the one used. The timeout also rejects by itself rather
- * than only aborting, so a `fetch` that ignores its signal still lets go.
+ * than only aborting, so a `fetch` that ignores its signal still lets go. A
+ * cancel does the same, because on iOS a body cancelled as it downloads never
+ * settles: each search replaced while its answer came in was counted as one
+ * that timed out, ten seconds later (#9399).
  */
 const fetchWithTimeout =
   (timeoutOf: (request: Request) => number) =>
@@ -268,7 +271,8 @@ const fetchWithTimeout =
     const answered = noteApiRequest(request.method);
     let ok = false;
     const controller = new AbortController();
-    const callerSignal = request.signal as AbortSignal | null | undefined;
+    const callerSignal =
+      (request.signal as AbortSignal | null | undefined) ?? undefined;
     // Never removed: a stream's body outlives this function, and the caller
     // must still be able to stop it. It goes with the caller's signal.
     if (callerSignal?.aborted) controller.abort(abortReason(callerSignal));
@@ -289,7 +293,10 @@ const fetchWithTimeout =
     });
     try {
       const response = await Promise.race([
-        globalThis.fetch(request, { ...init, signal: controller.signal }),
+        abortable(
+          globalThis.fetch(request, { ...init, signal: controller.signal }),
+          callerSignal,
+        ),
         timedOut,
       ]);
       if (isStream(response)) {
@@ -298,7 +305,10 @@ const fetchWithTimeout =
       }
       const body = NULL_BODY_STATUSES.has(response.status)
         ? null
-        : await Promise.race([response.text(), timedOut]);
+        : await Promise.race([
+            abortable(response.text(), callerSignal),
+            timedOut,
+          ]);
       ok = response.ok;
       return new Response(body, {
         status: response.status,

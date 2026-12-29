@@ -32,6 +32,7 @@ import { BarPanel } from "@repo/ui/phone/bar-panel";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
+import { useSays } from "@repo/ui/phone/says";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
@@ -116,6 +117,9 @@ export function ShellPanel({
     typed,
     links: phoneLinks(),
   });
+  // Here, not in the results: they come with the first letter, and a line
+  // that comes with them would count as already standing.
+  useSays(find.waiting);
   const starts = useNewActionKeys().filter(
     (key) => NEW_ACTION_LABELS[key] !== main,
   );

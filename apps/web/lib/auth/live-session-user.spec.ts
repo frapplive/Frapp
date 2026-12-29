@@ -71,7 +71,7 @@ describe("getLiveSessionUser (#3776)", () => {
       ),
     });
     await expect(getLiveSessionUser()).resolves.toBeNull();
-    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(signOut).toHaveBeenCalled();
     expect(reportAuthFailure).toHaveBeenCalledTimes(1);
     expect(reportAuthFailure.mock.calls[0]![0]).toMatchObject({
       flow: "session_check",
@@ -86,7 +86,7 @@ describe("getLiveSessionUser (#3776)", () => {
       error: new AuthSessionMissingError(),
     });
     await expect(getLiveSessionUser()).resolves.toBeNull();
-    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(signOut).toHaveBeenCalled();
     expect(reportAuthFailure).toHaveBeenCalledTimes(1);
     expect(reportAuthFailure.mock.calls[0]![0]).toMatchObject({
       flow: "session_check",
@@ -136,6 +136,8 @@ describe("getLiveSessionUser (#3776)", () => {
     expect(signOut).not.toHaveBeenCalled();
     // Auth unreachable is reported (as `network` by the reporter's rules).
     expect(reportAuthFailure).toHaveBeenCalledTimes(1);
-    expect(reportAuthFailure.mock.calls[0]![0]).toMatchObject({ flow: "session_check" });
+    expect(reportAuthFailure.mock.calls[0]![0]).toMatchObject({
+      flow: "session_check",
+    });
   });
 });

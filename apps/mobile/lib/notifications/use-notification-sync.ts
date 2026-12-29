@@ -15,7 +15,8 @@
  *   `@repo/chat-core/change-topics`, the definition web uses, and the attach
  *   goes through `@repo/chat-core/topic-attach` (realtime-resilience rule 1).
  *   A ping missed while the socket is down is covered by the refetch on
- *   foreground that `refetchOnWindowFocus` already does.
+ *   foreground that `refetchOnWindowFocus` already does, and so is one heard
+ *   in the background, which reads nothing there.
  *
  * - **The report queue.** A new report's row reads the queue again, so an
  *   officer with it open sees the report (#9006).
@@ -26,6 +27,7 @@
  *   anything.
  */
 import { useEffect, useMemo } from "react";
+import { AppState } from "react-native";
 import { usePathname } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -57,7 +59,9 @@ export function useNotificationSyncRuntime(): void {
       changeTopic("notifications", viewerId),
       (channel) =>
         channel.on("broadcast", { event: CHANGE_EVENT }, () => {
-          void invalidateNotificationLists(queryClient);
+          void invalidateNotificationLists(queryClient, {
+            later: AppState.currentState === "background",
+          });
         }),
       // Private routes the join through `realtime.messages` RLS, which is what
       // limits this topic to its own member.

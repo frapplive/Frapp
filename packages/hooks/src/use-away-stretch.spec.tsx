@@ -1,6 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { carryOver } from "@repo/chat-core/carry-over";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { AWAY_AFTER_MS } from "@repo/validation";
 import {
   AWAY_HEARTBEAT_MS,
@@ -199,5 +201,51 @@ describe("useAwayStretch", () => {
     expect(result.current.stretch).not.toBeNull();
     act(() => result.current.end(at));
     expect(result.current.stretch).toBeNull();
+  });
+});
+
+describe("a new version loading by itself", () => {
+  it("keeps the card, and waits for a summary still being written", async () => {
+    const since = Date.now() - AWAY_AFTER_MS - 60_000;
+    store.set(KEY_A, String(since));
+    const { result, unmount } = watch();
+    await waitFor(() => expect(result.current.stretch?.since).toBe(since));
+    const { at } = result.current.stretch!;
+    act(() => {
+      result.current.change(at, (now) => ({
+        ...now,
+        ids: new Set(["c1", "c2"]),
+        gone: new Set(["c2"]),
+      }));
+      result.current.claimSummary(at);
+    });
+    expect(hasUnsavedWork()).toBe(true);
+    act(() =>
+      result.current.change(at, (now) => ({
+        ...now,
+        summary: { state: "none" },
+      })),
+    );
+    expect(hasUnsavedWork()).toBe(false);
+
+    carryOver();
+    unmount();
+    vi.resetModules();
+    const next = await import("./use-away-stretch");
+    const page = renderHook(() =>
+      next.useAwayStretch({
+        viewerId: "u1",
+        chapterId: "chA",
+        watching: true,
+        host,
+      }),
+    );
+    expect(page.result.current.stretch).toMatchObject({
+      since,
+      at,
+      ids: new Set(["c1", "c2"]),
+      gone: new Set(["c2"]),
+      summary: { state: "none" },
+    });
   });
 });

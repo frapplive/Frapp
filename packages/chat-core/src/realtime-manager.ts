@@ -554,6 +554,15 @@ class ChatRealtimeManager {
   private inboxRefused = false;
   /** The page is hidden: see `setViewerAway`. */
   private viewerAway = false;
+  /** The phone's app is closed: see `pause`. */
+  private paused = false;
+  /**
+   * Threads whose catch-up read a pause kept back, or that failed. Their cursor
+   * stays where it is, live rows or not, until a read lands: moved past what
+   * was missed, it would never be asked for again. Each debt is its own object,
+   * so a read that went out before one doesn't settle it.
+   */
+  private owedReads = new Map<string, object>();
   private inboxBackoffStep = 0;
   private inboxRetryTimer: ReturnType<typeof setTimeout> | null = null;
   /**
@@ -688,6 +697,8 @@ class ChatRealtimeManager {
     if (this.typingTickHandle) clearInterval(this.typingTickHandle);
     this.typingTickHandle = null;
     this.stopPolling();
+    this.paused = false;
+    this.owedReads.clear();
     // Must reset here, not in stopPolling: a backfill that never settles would
     // otherwise leave the flag latched on this module singleton, and the next
     // configure() would come up with polling permanently short-circuited.
@@ -742,6 +753,7 @@ class ChatRealtimeManager {
    */
   beginNewestRead(channelId: string): NewestReadHandle {
     this.cleanExitWitnesses.delete(channelId);
+    const owed = this.owedReads.get(channelId);
     const seq = (this.newestReadSeq += 1);
     const read: NewestReadState = {
       seq,
@@ -762,6 +774,7 @@ class ChatRealtimeManager {
       complete: (newestMessageId: string | null) => {
         if (settled) return;
         settled = true;
+        this.settleOwed(channelId, owed);
         this.advanceLastSeen(channelId, newestMessageId);
         const state = this.channels.get(channelId);
         if (state) state.heldUnseen = false;
@@ -809,7 +822,11 @@ class ChatRealtimeManager {
     if (!state) return;
     state.refCount -= 1;
     if (state.refCount > 0) return;
-    if (state.status === "live" && this.inboxLive) {
+    if (
+      state.status === "live" &&
+      this.inboxLive &&
+      !this.owedReads.has(channelId)
+    ) {
       this.cleanExitWitnesses.set(channelId, {
         inboxEpoch: this.inboxEpoch,
         activityEpoch: this.channelActivityEpoch.get(channelId) ?? 0,
@@ -834,6 +851,23 @@ class ChatRealtimeManager {
     const channel = state.channel;
     state.channel = null;
     if (channel) void this.ctx?.supabase.removeChannel(channel);
+  }
+
+  /**
+   * The phone's app was closed. Channels stay joined for as long as the phone
+   * lets them, but no thread is read over REST until `resume()`, which reads
+   * each one anyway: a phone cuts a closed app off from the network without
+   * telling it, so those reads only failed, with nobody there. Web never calls
+   * this, because a hidden tab keeps its connection and its unread counts.
+   */
+  pause(): void {
+    this.paused = true;
+    this.emitStatus();
+  }
+
+  /** Between `pause` and `resume`. A change of it is told as a status is. */
+  isPaused(): boolean {
+    return this.paused;
   }
 
   /**
@@ -867,7 +901,11 @@ class ChatRealtimeManager {
    * network returns.
    */
   resume(): void {
-    if (!this.ctx || this.offline) return;
+    this.paused = false;
+    if (!this.ctx || this.offline) {
+      this.emitStatus();
+      return;
+    }
     this.inboxEpoch += 1;
     const realtime = this.ctx.supabase.realtime;
     // A socket known to be down rejoins every channel, and each rejoin reads
@@ -1386,8 +1424,10 @@ class ChatRealtimeManager {
             mergeServerRow(cache, echo),
           );
           if (!isUpdate) {
-            this.liveLastSeen.set(state.channelId, next.id);
-            this.writeLastSeen(state.channelId, next.id);
+            if (!this.owedReads.has(state.channelId)) {
+              this.liveLastSeen.set(state.channelId, next.id);
+              this.writeLastSeen(state.channelId, next.id);
+            }
             this.applyEarlyActions(next.id);
           }
           return;
@@ -2240,6 +2280,10 @@ class ChatRealtimeManager {
     channelId: string,
     options: { held?: boolean } = {},
   ): Promise<void> {
+    if (this.paused) {
+      this.oweRead(channelId);
+      return;
+    }
     if (options.held && this.holdsRows(channelId)) {
       await this.mergeHeldBackfill(channelId);
       return;
@@ -2268,9 +2312,11 @@ class ChatRealtimeManager {
       await this.mergeBackfill(channelId);
       return;
     }
+    const owed = this.owedReads.get(channelId);
     try {
       const rows = await ctx.backfill(channelId, { limit: FIRST_PAGE_LIMIT });
       if (this.ctx !== ctx) return;
+      this.settleOwed(channelId, owed);
 
       const sinceIdx = rows.findIndex((row) => row.id === since);
       if (sinceIdx !== -1) {
@@ -2331,6 +2377,18 @@ class ChatRealtimeManager {
       if (newestId) this.advanceLastSeen(channelId, newestId);
     } catch {
       // Non-fatal, like the backfill: the next return or rejoin reads again.
+      if (this.ctx === ctx) this.oweRead(channelId);
+    }
+  }
+
+  private oweRead(channelId: string): void {
+    this.owedReads.set(channelId, {});
+  }
+
+  /** A read landed: `owed` is what the thread owed as it went out. */
+  private settleOwed(channelId: string, owed: object | undefined): void {
+    if (this.owedReads.get(channelId) === owed) {
+      this.owedReads.delete(channelId);
     }
   }
 
@@ -2362,16 +2420,19 @@ class ChatRealtimeManager {
 
   /** Whether the read was the newest page, not one after a cursor. */
   private async mergeBackfill(channelId: string): Promise<boolean> {
-    if (!this.ctx) return false;
+    const ctx = this.ctx;
+    if (!ctx) return false;
     let newestRead = false;
+    const owed = this.owedReads.get(channelId);
     try {
       const {
         rows,
         limit,
         gone,
         newest: wasNewest,
-      } = await this.readBackfill(this.ctx.backfill, channelId);
+      } = await this.readBackfill(ctx.backfill, channelId);
       newestRead = wasNewest;
+      this.settleOwed(channelId, owed);
       if (gone) this.dropPurged(channelId, gone, rows);
       if (rows.length === 0) return newestRead;
       // The page is the newest rows after the cursor, so a full one may not
@@ -2392,7 +2453,9 @@ class ChatRealtimeManager {
       }
       if (newest) this.writeLastSeen(channelId, newest);
     } catch {
-      // A backfill failure is non-fatal; live subscription will catch up.
+      // Non-fatal: live rows still land, and the next return or rejoin reads
+      // what this one didn't.
+      if (this.ctx === ctx) this.oweRead(channelId);
     }
     return newestRead;
   }

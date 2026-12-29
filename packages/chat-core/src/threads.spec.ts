@@ -14,7 +14,8 @@ import {
   SIDEBAR_THREADS_PER_CHANNEL,
   sidebarThreadsByChannel,
 } from "./threads";
-import { emptyCache } from "./cache";
+import { emptyCache, mergeServerRow } from "./cache";
+import { hasUnsavedWork } from "./unsaved-work";
 import type { ChannelCache, RawChatMessage } from "./types";
 import { normalizeRow } from "./types";
 import type { FrappApiClient } from "./chat-client";
@@ -170,6 +171,51 @@ describe("sendThreadReply (#3785)", () => {
     const row = cacheOf(queryClient)?.byId["client-1"];
     expect(row?._status).toBe("failed");
     expect(row?.thread_root_id).toBe(ROOT);
+  });
+
+  test("counts as unsaved until it sends, its echo lands, or it is discarded", async () => {
+    const queryClient = new QueryClient();
+    let answer: (value: unknown) => void = () => {};
+    const api = {
+      POST: vi.fn(() => new Promise((done) => (answer = done))),
+    } as unknown as FrappApiClient;
+    const send = () =>
+      sendThreadReply(queryClient, api, {
+        channelId: CH,
+        rootId: ROOT,
+        senderId: "me",
+        content: "hello",
+        clientMessageId: "client-1",
+      });
+    const refused = {
+      data: undefined,
+      error: { message: "No" },
+      response: { status: 500 },
+    };
+
+    let sent = send();
+    expect(hasUnsavedWork()).toBe(true);
+    answer(refused);
+    await sent;
+    expect(hasUnsavedWork()).toBe(true);
+    // It had arrived after all: the thread's feed brings the server's row.
+    queryClient.setQueryData<ChannelCache>(
+      chatThreadRepliesKey(CH, ROOT),
+      (now) =>
+        mergeServerRow(
+          now ?? emptyCache(),
+          reply("server-1", { client_message_id: "client-1" }),
+        ),
+    );
+    expect(hasUnsavedWork()).toBe(false);
+
+    queryClient.clear();
+    sent = send();
+    answer(refused);
+    await sent;
+    expect(hasUnsavedWork()).toBe(true);
+    discardThreadReply(queryClient, CH, ROOT, "client-1");
+    expect(hasUnsavedWork()).toBe(false);
   });
 
   test.each([
