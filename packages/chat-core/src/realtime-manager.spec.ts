@@ -2703,6 +2703,71 @@ describe("ChatRealtimeManager — an edit or delete made while the client was aw
     expect(newestPageReads()).toHaveLength(0);
   });
 
+  describe("a live row after a gap nobody read", () => {
+    /** Answers as the API does: what is after the cursor, or the newest page. */
+    const answers = async (_id: string, query: { since?: string }) => {
+      const newer = server.findIndex(({ id }) => id === query.since);
+      return newer === -1 ? server : server.slice(0, newer);
+    };
+    const live = (n: number) =>
+      channel().emitPostgresChange({ eventType: "INSERT", new: at(n) });
+    const drop = async (missed: number) => {
+      channel().trigger("CHANNEL_ERROR");
+      server = [at(missed), ...server];
+      await vi.advanceTimersByTimeAsync(1_000);
+      channel().trigger("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(0);
+    };
+
+    test.each([true, false])(
+      "hides nothing sent while the phone's app was closed (socket up on its return: %s)",
+      async (up) => {
+        await liveHoldingThree();
+        backfill.mockImplementation(answers);
+        chatRealtime.pause();
+        await drop(4);
+        server = [at(5), ...server];
+        live(5);
+        expect(cache().byId.m4).toBeUndefined();
+
+        (supabase as unknown as { realtime: unknown }).realtime = {
+          isConnected: () => up,
+          connect: vi.fn(),
+        };
+        if (!up) channel().trigger("CHANNEL_ERROR");
+        chatRealtime.resume();
+        await vi.advanceTimersByTimeAsync(0);
+        if (!up) channel().trigger("SUBSCRIBED");
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(Object.keys(cache().byId).sort()).toEqual([
+          "m1",
+          "m2",
+          "m3",
+          "m4",
+          "m5",
+        ]);
+        // Read, so live rows move the cursor again.
+        live(6);
+        expect(kv.get("chat:lastSeen:c1")).toBe("m6");
+      },
+    );
+
+    test("doesn't hide it for good when the rejoin's read failed", async () => {
+      await liveHoldingThree();
+      backfill.mockRejectedValue(new Error("offline"));
+      await drop(4);
+      server = [at(5), ...server];
+      live(5);
+      expect(kv.get("chat:lastSeen:c1")).toBe("m3");
+
+      backfill.mockImplementation(answers);
+      await drop(6);
+      expect(cache().byId.m4).toBeDefined();
+      expect(kv.get("chat:lastSeen:c1")).toBe("m6");
+    });
+  });
+
   test("a failed read leaves the thread as it was", async () => {
     await liveHoldingThree();
     const before = cache();
@@ -3152,6 +3217,49 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
       signalAction(inbox(), "INSERT", reaction("m-c1"), "c2");
       await vi.advanceTimersByTimeAsync(EARLY_ACTION_MS);
       expect(held("m-c1")).toEqual([]);
+    });
+  });
+
+  describe("pause()", () => {
+    test("reads no thread while the phone's app is closed, however its channel fares, and all of them after", async () => {
+      chatRealtime.subscribe("c1");
+      chatRealtime.subscribe("c2");
+      const topic = (id: string) => channels.get(`chat:channel:${id}`)!;
+      topic("c1").trigger("SUBSCRIBED");
+      topic("c2").trigger("SUBSCRIBED");
+      inbox().trigger("SUBSCRIBED");
+      backfill.mockClear();
+
+      chatRealtime.pause();
+      topic("c1").trigger("CHANNEL_ERROR");
+      // Past the degrade window and a poll or two, and then the rejoin.
+      await vi.advanceTimersByTimeAsync(
+        POLL_DEGRADE_AFTER_MS + POLL_INTERVAL_MS * 2,
+      );
+      topic("c1").trigger("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(backfill).not.toHaveBeenCalled();
+
+      chatRealtime.resume();
+      expect(backfill.mock.calls.map(([id]) => id as string).sort()).toEqual([
+        "c1",
+        "c2",
+      ]);
+    });
+
+    test("ends on the way back offline too, so the network's return reads", async () => {
+      chatRealtime.subscribe("c1");
+      channels.get("chat:channel:c1")!.trigger("SUBSCRIBED");
+      backfill.mockClear();
+      chatRealtime.pause();
+      offline = true;
+      netListener!(false);
+      chatRealtime.resume();
+      offline = false;
+      netListener!(true);
+      await vi.advanceTimersByTimeAsync(0);
+      channels.get("chat:channel:c1")!.trigger("SUBSCRIBED");
+      expect(backfill).toHaveBeenCalledTimes(1);
     });
   });
 

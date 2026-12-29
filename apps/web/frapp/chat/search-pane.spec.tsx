@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_MIN_QUERY_LENGTH, type SearchFilters } from "@repo/hooks";
-import { SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
+import { SEARCH_WORDS, SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
 import { SearchPane } from "./search-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
@@ -21,6 +21,7 @@ type Answer = {
 const search = vi.hoisted(() => ({
   asked: [] as { query: string; filters: SearchFilters | undefined }[],
   answer: {} as Answer,
+  held: false,
 }));
 
 vi.mock("@repo/hooks/use-search", async (importOriginal) => ({
@@ -29,6 +30,10 @@ vi.mock("@repo/hooks/use-search", async (importOriginal) => ({
     search.asked.push({ query, filters });
     return search.answer;
   },
+}));
+vi.mock("@repo/hooks/search-pace", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/search-pace")>()),
+  useSearchHeld: () => search.held,
 }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
@@ -97,6 +102,7 @@ const last = () => search.asked.at(-1);
 beforeEach(() => {
   search.asked = [];
   search.answer = answer([]);
+  search.held = false;
 });
 afterEach(cleanup);
 
@@ -221,6 +227,25 @@ describe("the search pane", () => {
     expect(
       screen.getByLabelText(SIDE_PANE_WORDS.searching),
     ).toBeInTheDocument();
+  });
+
+  it("says that it asks again after too many searches, to a screen reader too", async () => {
+    search.held = true;
+    search.answer = {
+      isFetching: true,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    };
+    pane();
+    await userEvent.type(
+      screen.getByPlaceholderText(SIDE_PANE_WORDS.searchPlaceholder),
+      "formal",
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(SEARCH_WORDS.tooMany);
+    // And on screen, in place of the list's shape.
+    expect(screen.getAllByText(SEARCH_WORDS.tooMany)).toHaveLength(2);
+    expect(screen.queryByLabelText(SIDE_PANE_WORDS.searching)).toBeNull();
   });
 
   it("closes with its X, and with Escape once the field is empty", async () => {

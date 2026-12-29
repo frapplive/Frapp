@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
 import {
+  invalidateNotificationLists,
   markNotificationReadMutationKey,
   markChannelNotificationsReadInCache,
   markNotificationReadOnOpenMutationKey,
@@ -540,6 +541,28 @@ describe("an ask to join a council (#9332)", () => {
     await waitFor(() => expect(fetchList).toHaveBeenCalled());
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe("invalidateNotificationLists", () => {
+  it("with `later`, reads nothing now and leaves the list for the app's return", async () => {
+    const queryClient = createTestQueryClient();
+    const fetchList = vi.fn(async () => ({ data: [], error: undefined }));
+    renderHook(() => useNotifications(), {
+      wrapper: createWrapper({ GET: fetchList }, queryClient),
+    });
+    await waitFor(() => expect(fetchList).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    await act(() => invalidateNotificationLists(queryClient, { later: true }));
+    expect(fetchList).toHaveBeenCalledTimes(1);
+    const [list] = queryClient
+      .getQueryCache()
+      .findAll({ queryKey: notificationKeys.list("chapter-1", undefined) });
+    expect(list!.isStale()).toBe(true);
+
+    await act(() => invalidateNotificationLists(queryClient));
+    expect(fetchList).toHaveBeenCalledTimes(2);
   });
 });
 

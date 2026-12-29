@@ -458,11 +458,16 @@ function markCachedRowsRead(
 /**
  * Refetch the mounted in-app lists. Narrower than `notificationKeys.all`,
  * which would refetch a mounted preferences screen for a read that cannot
- * change it.
+ * change it. With `later`, they are only marked old, for the app's return to
+ * the front to read: a closed phone app's own reads are cut off.
  */
-export function invalidateNotificationLists(queryClient: QueryClient) {
+export function invalidateNotificationLists(
+  queryClient: QueryClient,
+  { later = false }: { later?: boolean } = {},
+) {
   return queryClient.invalidateQueries({
     predicate: (query) => isNotificationListKey(query.queryKey),
+    refetchType: later ? "none" : "active",
   });
 }
 

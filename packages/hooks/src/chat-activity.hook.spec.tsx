@@ -24,6 +24,7 @@ describe("useChatActivityHandler (#3698)", () => {
   let queryClient: QueryClient;
   let post: ReturnType<typeof vi.fn>;
   let foreground: boolean;
+  let closed: boolean;
   let release: (() => void) | null;
 
   beforeEach(() => {
@@ -31,6 +32,7 @@ describe("useChatActivityHandler (#3698)", () => {
     queryClient = new QueryClient();
     post = vi.fn(async () => ({ data: {}, error: undefined }));
     foreground = true;
+    closed = false;
     release = null;
   });
 
@@ -43,9 +45,15 @@ describe("useChatActivityHandler (#3698)", () => {
 
   function render() {
     const wrapper = createHookWrapper({ client: { POST: post }, queryClient });
-    return renderHook(() => useChatActivityHandler(VIEWER, () => foreground), {
-      wrapper,
-    });
+    return renderHook(
+      () =>
+        useChatActivityHandler(
+          VIEWER,
+          () => foreground,
+          () => closed,
+        ),
+      { wrapper },
+    );
   }
 
   test("a message in the claimed thread, in the foreground, stamps it read on the app's client", async () => {
@@ -94,6 +102,32 @@ describe("useChatActivityHandler (#3698)", () => {
     await act(() => vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS));
 
     expect(post).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      exact: true,
+    });
+  });
+
+  test("while the phone's app is closed, nothing is read until its return", async () => {
+    foreground = false;
+    closed = true;
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = render();
+
+    act(() => {
+      result.current({ type: "joined" });
+      result.current({ type: "message", channelId: "c1", senderId: OTHER });
+      result.current({ type: "resync" });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS));
+    expect(invalidate).not.toHaveBeenCalled();
+    // The feed itself is still heard.
+    expect(isChatFeedUp()).toBe(true);
+
+    foreground = true;
+    closed = false;
+    act(() => result.current({ type: "resync" }));
+    await act(() => vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS));
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: CHANNEL_UNREAD_COUNTS_KEY,
       exact: true,

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindPostHogAdapterForTests,
   captureUiEvent,
@@ -207,6 +207,79 @@ describe("captureUiEvent", () => {
     // The recorder's own post never records that it failed.
     recordCall({ ...call, route: "/v1/rows" })(refused);
     expect(captured()).toHaveLength(2);
+  });
+
+  describe("reads that got no answer", () => {
+    const { adapter, calls } = createMemoryPostHogAdapter();
+    const none = { outcome: "failed", status: null, code: null } as const;
+    const ok = { outcome: "ok", status: 200, code: null } as const;
+    /** How a call to `route` ended, and the routes PostHog then heard of. */
+    const ends = (
+      route: string,
+      ended: Parameters<ReturnType<typeof recordCall>>[0],
+      call: Partial<Parameters<typeof recordCall>[0]> = {},
+    ) => {
+      calls.length = 0;
+      recordCall({
+        method: "GET",
+        read: true,
+        route: `/v1/${route}`,
+        requestId: "req_1",
+        chapterId: null,
+        waitedMs: 0,
+        batch: false,
+        ...call,
+      })(ended);
+      vi.runAllTimers();
+      return calls.flatMap((each) =>
+        each.type === "capture" ? [each.properties?.route] : [],
+      );
+    };
+    const away = new TypeError("Network request failed");
+    beforeEach(() => {
+      vi.useFakeTimers();
+      bindPostHogAdapterForTests(adapter);
+      setRecorder({
+        call: () => () => undefined,
+        wasAway: (error: unknown) => error === away,
+      } as unknown as Recorder);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      setRecorder(null);
+      bindPostHogAdapterForTests(null);
+    });
+
+    it("are one event until something is answered, whatever it answers", () => {
+      expect(ends("events", none)).toEqual(["events"]);
+      expect(ends("tasks", { ...none, outcome: "timed_out" })).toEqual([]);
+      expect(ends("search", { ...none, outcome: "abandoned" })).toEqual([]);
+      expect(ends("tasks", none)).toEqual([]);
+      expect(ends("tasks", ok)).toEqual([]);
+      expect(ends("tasks", none)).toEqual(["tasks"]);
+      const refused = { outcome: "refused", status: 404, code: null } as const;
+      expect(ends("events", refused)).toEqual(["events"]);
+      expect(ends("events", none)).toEqual(["events"]);
+    });
+
+    it("are none while the app was away, which starts no drop either", () => {
+      expect(ends("events", { ...none, error: away })).toEqual([]);
+      expect(ends("tasks", none)).toEqual(["tasks"]);
+    });
+
+    it("start no drop as a batch, or as the recorder's own post", () => {
+      expect(ends("bootstrap", none, { batch: true })).toEqual([]);
+      expect(ends("rows", none, { read: false })).toEqual([]);
+      expect(ends("tasks", none)).toEqual(["tasks"]);
+    });
+
+    it("never hide a write that was lost", () => {
+      const write = { method: "POST", read: false };
+      expect(ends("events", none)).toEqual(["events"]);
+      expect(ends("tasks", none, write)).toEqual(["tasks"]);
+      expect(ends("tasks", { ...none, error: away }, write)).toEqual(["tasks"]);
+      expect(ends("events", none)).toEqual([]);
+    });
   });
 
   it("drops a sheet name built from data", () => {
