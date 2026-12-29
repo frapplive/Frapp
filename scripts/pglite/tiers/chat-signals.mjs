@@ -33,6 +33,7 @@ console.log("\n=== Functional: who gets chat's live signals (#5754) ===");
     pair: id(36),
     tier: id(37),
     other: id(35),
+    shared: id(38),
   };
   const TIER = id(41);
   const nameOf = Object.fromEntries(
@@ -102,6 +103,12 @@ console.log("\n=== Functional: who gets chat's live signals (#5754) ===");
         ('${C.annOnly}', '${HOUSE}', 'private-t', 'PRIVATE', '{${U.ann}}'),
         ('${C.pair}', '${HOUSE}', 'pair-t', 'PRIVATE', '{${U.ann},${U.ben}}'),
         ('${C.dm}', '${HOUSE}', 'dm-t', 'DM', '{${U.ann},${U.ben}}');
+      -- Both have written, so the limits on a first message are past.
+      insert into chat_channels (id, name, type, seat_pair) values
+        ('${C.shared}', 'shared-t', 'SHARED_DM', 'ann|outsider');
+      insert into chat_channel_seats (channel_id, user_id, chapter_id, wrote_at) values
+        ('${C.shared}', '${U.ann}', '${HOUSE}', now()),
+        ('${C.shared}', '${U.outsider}', '${OTHER_HOUSE}', now());
     `);
 
     // ── Messages ──────────────────────────────────────────────────────────
@@ -163,6 +170,16 @@ console.log("\n=== Functional: who gets chat's live signals (#5754) ===");
       "another house's message stays there",
       who(await sent(message(105, C.other, U.outsider))),
       ["outsider"],
+    );
+    check(
+      "a direct message between two chapters reaches its two people, and neither chapter's president",
+      who(
+        await sent(
+          `insert into chat_messages (id, channel_id, sender_id, content, from_chapter_id)
+           values ('${id(130)}', '${C.shared}', '${U.ann}', 'the secret', '${HOUSE}')`,
+        ),
+      ),
+      ["ann", "outsider"],
     );
     check(
       "imported history tells nobody",
