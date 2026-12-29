@@ -25,26 +25,27 @@ import { Group } from "@repo/ui/web/group";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { StringLights } from "@repo/ui/web/string-lights";
+import { Skeleton } from "@repo/ui/web/skeleton";
+import { StringLightsScene } from "@repo/ui/web/string-lights";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { ViewHead } from "./roles-parts";
+import { SectionSkeleton } from "./section-skeleton";
 
 const newTab = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 /**
  * Settings › Linked apps › Claude (#9371): a member's own Claude and the open
- * chapter under one string of lights. Unlit, it shows what Claude could
- * answer and Connect, which goes to Claude's own page; lit, it is what to ask
- * next. The phone's is `apps/mobile/frapp/settings/claude-screen.tsx`.
+ * chapter under one string of lights, a scene that fills the page (#9424).
+ * Unlit, it shows what Claude could answer and Connect, which goes to Claude's
+ * own page; lit, it is what to ask next. The phone's is `apps/mobile/frapp/settings/claude-screen.tsx`.
  */
 export function ClaudePage({ onBack }: { onBack: () => void }) {
   const { apps, connected, addUrl } = useClaudeLink();
   return (
     <section
-      className="fr:flex fr:max-w-ask-column fr:flex-col fr:gap-1"
+      className="fr:flex fr:min-h-full fr:flex-col fr:gap-1"
       {...settingMark("claude")}
     >
       <ViewHead
@@ -59,19 +60,18 @@ export function ClaudePage({ onBack }: { onBack: () => void }) {
           error={apps.error}
           onRetry={() => void apps.refetch()}
         />
-      ) : connected === undefined ? (
-        <Skeleton label={CLAUDE_WORDS.name}>
-          <Group>
-            <SkeletonRow lead="none" size="compact" />
-            <SkeletonRow lead="none" size="compact" />
-            <SkeletonRow lead="none" size="compact" />
-          </Group>
-        </Skeleton>
       ) : (
-        <div className="fr:flex fr:flex-col fr:gap-4">
-          <StringLights lit={connected} />
-          {connected ? <AskClaude /> : <Sample connectUrl={addUrl} />}
-        </div>
+        <StringLightsScene lit={connected === true}>
+          {connected === undefined ? (
+            <Skeleton label={CLAUDE_WORDS.name}>
+              <SectionSkeleton headed={false} rows={3} />
+            </Skeleton>
+          ) : connected ? (
+            <AskClaude />
+          ) : (
+            <Sample connectUrl={addUrl} />
+          )}
+        </StringLightsScene>
       )}
     </section>
   );
@@ -97,7 +97,7 @@ function Sample({ connectUrl }: { connectUrl: string | undefined }) {
           ))}
         </Group>
       </div>
-      <div className="fr:flex fr:justify-end">
+      <div className="fr:flex fr:justify-end fr:@two-up:justify-center">
         <ButtonLink
           label={LINKED_APPS_WORDS.connect}
           says={`${LINKED_APPS_WORDS.connect} ${CLAUDE_WORDS.name}`}

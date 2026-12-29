@@ -31,6 +31,7 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
+import { TwoColumns } from "../ui/two-columns";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
@@ -47,12 +48,12 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine } from "@repo/ui/web/add-line";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { Footnote } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
+import { SectionSkeleton } from "./section-skeleton";
 import { CopyButton } from "@repo/ui/web/copy-button";
 
 /**
@@ -136,11 +137,11 @@ export function InterestFormView({ item }: { item?: string }) {
 
   if (editor.query.isPending) {
     return (
-      <Group>
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-      </Group>
+      <TwoColumns
+        coming
+        first={<SectionSkeleton headed={false} rows={3} row={{}} />}
+        side={<SectionSkeleton rows={1} row={{}} />}
+      />
     );
   }
   if (editor.query.isError || !editor.settings) {
@@ -178,144 +179,158 @@ export function InterestFormView({ item }: { item?: string }) {
       ) : (
         <ReadOnlyLine why={WORDS.form.readOnlyWord} />
       )}
-      <Group>
-        <Row
-          title={WORDS.form.open}
-          trailing={
-            <Switch
-              label={WORDS.form.open}
-              checked={form.is_open}
-              disabled={locked || editor.pending}
-              locked={role}
-              onCheckedChange={(next) => void editor.update({ is_open: next })}
-            />
-          }
-        />
-        <Row
-          title={WORDS.form.link}
-          meta={interestFormShownLink(formUrl(form.path))}
-          trailing={<LinkTools path={form.path} name={WORDS.form.defaultQr} />}
-        />
-        <Row
-          title={WORDS.form.askReferrer}
-          trailing={
-            <Switch
-              label={WORDS.form.askReferrer}
-              checked={form.ask_referrer}
-              disabled={locked || editor.pending}
-              locked={role}
-              onCheckedChange={(next) =>
-                void editor.update({ ask_referrer: next })
-              }
-            />
-          }
-        />
-      </Group>
-
-      <div className="fr:flex fr:flex-col fr:gap-1">
-        <SavedField
-          key={form.id}
-          label={WORDS.form.blurb}
-          value={form.blurb ?? ""}
-          maxLength={INTEREST_FORM_BLURB_MAX_LENGTH}
-          placeholder={WORDS.form.blurbHint}
-          disabled={locked}
-          locked={role}
-          onSave={editor.saveBlurb}
-        />
-      </div>
-
-      <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={WORDS.form.questions} />
-        {editor.questions.length === 0 ? (
-          <Group>
-            <EmptyPlace
-              place="questions"
-              onAdd={manage ? () => setStep(NEW_QUESTION) : undefined}
-              unmet={addQuestionUnmet(editor, isOffline)}
-            />
-          </Group>
-        ) : (
-          <Group>
-            {editor.questions.map((question) => (
+      <TwoColumns
+        first={
+          <>
+            <Group>
               <Row
-                key={question.id}
-                title={question.title}
-                meta={questionSummary(question)}
-                onOpen={() => setStep(question.id)}
-                trailing={<RowArrow />}
+                title={WORDS.form.open}
+                trailing={
+                  <Switch
+                    label={WORDS.form.open}
+                    checked={form.is_open}
+                    disabled={locked || editor.pending}
+                    locked={role}
+                    onCheckedChange={(next) =>
+                      void editor.update({ is_open: next })
+                    }
+                  />
+                }
               />
-            ))}
-          </Group>
-        )}
-        <Footnote>{WORDS.form.questionsHint}</Footnote>
-        {manage && editor.questions.length > 0 ? (
-          <div className="fr:mt-2">
-            <Button
-              label={WORDS.form.addQuestion}
-              symbol="plus"
-              onClick={() => setStep(NEW_QUESTION)}
-              unmet={addQuestionUnmet(editor, isOffline)}
-            />
-          </div>
-        ) : null}
-      </section>
+              <Row
+                title={WORDS.form.link}
+                meta={interestFormShownLink(formUrl(form.path))}
+                trailing={
+                  <LinkTools path={form.path} name={WORDS.form.defaultQr} />
+                }
+              />
+              <Row
+                title={WORDS.form.askReferrer}
+                trailing={
+                  <Switch
+                    label={WORDS.form.askReferrer}
+                    checked={form.ask_referrer}
+                    disabled={locked || editor.pending}
+                    locked={role}
+                    onCheckedChange={(next) =>
+                      void editor.update({ ask_referrer: next })
+                    }
+                  />
+                }
+              />
+            </Group>
 
-      <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={WORDS.form.labels} />
-        <Group>
-          {editor.settings.labels.length === 0 && !manage ? (
-            <EmptyLine line={WORDS.noCodes} />
-          ) : null}
-          {editor.settings.labels.map((code) => (
-            <Row
-              key={code.id}
-              title={interestFormLabelName(code.label)}
-              trailing={
-                <LinkTools
-                  path={code.path}
-                  name={interestFormLabelName(code.label)}
-                  onRemove={
-                    manage
-                      ? {
-                          run: () =>
-                            setRemoving({
-                              id: code.id,
-                              name: interestFormLabelName(code.label),
-                            }),
-                          disabled: isOffline,
+            <div className="fr:flex fr:flex-col fr:gap-1">
+              <SavedField
+                key={form.id}
+                label={WORDS.form.blurb}
+                value={form.blurb ?? ""}
+                maxLength={INTEREST_FORM_BLURB_MAX_LENGTH}
+                placeholder={WORDS.form.blurbHint}
+                disabled={locked}
+                locked={role}
+                onSave={editor.saveBlurb}
+              />
+            </div>
+          </>
+        }
+        side={
+          <>
+            <section className="fr:flex fr:flex-col fr:gap-1">
+              <SectionHeader title={WORDS.form.questions} />
+              {editor.questions.length === 0 ? (
+                <Group>
+                  <EmptyPlace
+                    place="questions"
+                    onAdd={manage ? () => setStep(NEW_QUESTION) : undefined}
+                    unmet={addQuestionUnmet(editor, isOffline)}
+                  />
+                </Group>
+              ) : (
+                <Group>
+                  {editor.questions.map((question) => (
+                    <Row
+                      key={question.id}
+                      title={question.title}
+                      meta={questionSummary(question)}
+                      onOpen={() => setStep(question.id)}
+                      trailing={<RowArrow />}
+                    />
+                  ))}
+                </Group>
+              )}
+              <Footnote>{WORDS.form.questionsHint}</Footnote>
+              {manage && editor.questions.length > 0 ? (
+                <div className="fr:mt-2">
+                  <Button
+                    label={WORDS.form.addQuestion}
+                    symbol="plus"
+                    onClick={() => setStep(NEW_QUESTION)}
+                    unmet={addQuestionUnmet(editor, isOffline)}
+                  />
+                </div>
+              ) : null}
+            </section>
+
+            <section className="fr:flex fr:flex-col fr:gap-1">
+              <SectionHeader title={WORDS.form.labels} />
+              <Group>
+                {editor.settings.labels.length === 0 && !manage ? (
+                  <EmptyLine line={WORDS.noCodes} />
+                ) : null}
+                {editor.settings.labels.map((code) => (
+                  <Row
+                    key={code.id}
+                    title={interestFormLabelName(code.label)}
+                    trailing={
+                      <LinkTools
+                        path={code.path}
+                        name={interestFormLabelName(code.label)}
+                        onRemove={
+                          manage
+                            ? {
+                                run: () =>
+                                  setRemoving({
+                                    id: code.id,
+                                    name: interestFormLabelName(code.label),
+                                  }),
+                                disabled: isOffline,
+                              }
+                            : undefined
                         }
-                      : undefined
-                  }
-                />
-              }
-            />
-          ))}
-          {manage && !editor.codesFull ? (
-            <AddLine
-              label={WORDS.form.addLabel}
-              placeholder={WORDS.form.addLabel}
-              maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
-              disabled={isOffline || editor.adding}
-              onAdd={editor.addCode}
-            />
-          ) : null}
-        </Group>
-        <Footnote>
-          {editor.codesFull ? WORDS.codesFull : WORDS.form.labelsHint}
-        </Footnote>
-      </section>
-
-      {manage ? (
-        <div>
-          <Button
-            label={WORDS.form.replace}
-            variant="quiet"
-            onClick={() => setReplacing(true)}
-            unmet={isOffline ? OFFLINE_WORD : null}
-          />
-        </div>
-      ) : null}
+                      />
+                    }
+                  />
+                ))}
+                {manage && !editor.codesFull ? (
+                  <AddLine
+                    label={WORDS.form.addLabel}
+                    placeholder={WORDS.form.addLabel}
+                    maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
+                    disabled={isOffline || editor.adding}
+                    onAdd={editor.addCode}
+                  />
+                ) : null}
+              </Group>
+              <Footnote>
+                {editor.codesFull ? WORDS.codesFull : WORDS.form.labelsHint}
+              </Footnote>
+            </section>
+          </>
+        }
+        rest={
+          manage ? (
+            <div>
+              <Button
+                label={WORDS.form.replace}
+                variant="quiet"
+                onClick={() => setReplacing(true)}
+                unmet={isOffline ? OFFLINE_WORD : null}
+              />
+            </div>
+          ) : null
+        }
+      />
       <ConfirmDelete
         open={removing !== null}
         onOpenChange={(open) => {

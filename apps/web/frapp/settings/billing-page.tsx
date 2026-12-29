@@ -55,6 +55,8 @@ import { settingMark } from "@repo/hooks/settings-search";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useCopying } from "@repo/ui/web/copy";
 import { CopyWordsButton } from "@repo/ui/web/copy-button";
+import { TwoColumns } from "../ui/two-columns";
+import { SectionSkeleton } from "./section-skeleton";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452; Frapp
@@ -78,8 +80,7 @@ export function BillingPage() {
   const [view, setView] = useState<"page" | "plan">("page");
   const [canceling, setCanceling] = useState(false);
   const handoff = useHandoff();
-  // Said once the plan is read, so a council never sees a chapter's parts.
-  const ofChapter = !plan.loading && !plan.council;
+  const ofChapter = !plan.council;
   const receipts = plan.canManage && plan.hasReceipts;
   const cancels = plan.canManage && plan.canCancel;
   const back = (
@@ -100,57 +101,74 @@ export function BillingPage() {
     );
   }
   return (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      <section
-        {...settingMark("plan")}
-        className="fr:flex fr:flex-col fr:gap-2"
-      >
-        <SectionHeader title={WORDS.title} />
-        <PlanRow plan={plan} stripeReturn={stripeReturn} handoff={handoff} />
-      </section>
-      {ofChapter ? <FreeMonthsSection /> : null}
-      <section
-        id="plan-cancel-or-close"
-        {...settingMark("cancel-chapter")}
-        className="fr:flex fr:flex-col fr:gap-1"
-      >
-        <SectionHeader title={WORDS.more} />
-        {ofChapter || receipts || cancels ? (
-          <Group>
-            {ofChapter ? (
-              <Row
-                size="compact"
-                title={planMatrixTitle(plan.onPaidPlan)}
-                onOpen={() => setView("plan")}
-                value={WORDS.modules(planMatrixModuleCount())}
-              />
-            ) : null}
-            {receipts ? (
-              <Row
-                size="compact"
-                title={WORDS.receipts}
-                onOpen={() => handoff.go({ to: "portal" })}
-                trailing={<RowArrow />}
-              />
-            ) : null}
-            {cancels ? (
-              <Row
-                size="compact"
-                title={WORDS.cancelPlan}
-                onOpen={() => setCanceling(true)}
-                trailing={<RowArrow />}
-              />
-            ) : null}
-          </Group>
-        ) : null}
-        <p className="fr:m-0 fr:pt-2 fr:text-label fr:text-text-muted">
-          {WORDS.closeBefore(plan.council)} {email}.
-        </p>
-      </section>
+    <>
+      <TwoColumns
+        coming={plan.loading}
+        first={
+          <section
+            {...settingMark("plan")}
+            className="fr:flex fr:flex-col fr:gap-1"
+          >
+            <SectionHeader title={WORDS.title} />
+            <PlanRow
+              plan={plan}
+              stripeReturn={stripeReturn}
+              handoff={handoff}
+            />
+          </section>
+        }
+        side={
+          plan.loading ? (
+            <SectionSkeleton />
+          ) : (
+            <>
+              {ofChapter ? <FreeMonthsSection /> : null}
+              <section
+                id="plan-cancel-or-close"
+                {...settingMark("cancel-chapter")}
+                className="fr:flex fr:flex-col fr:gap-1"
+              >
+                <SectionHeader title={WORDS.more} />
+                {ofChapter || receipts || cancels ? (
+                  <Group>
+                    {ofChapter ? (
+                      <Row
+                        size="compact"
+                        title={planMatrixTitle(plan.onPaidPlan)}
+                        onOpen={() => setView("plan")}
+                        value={WORDS.modules(planMatrixModuleCount())}
+                      />
+                    ) : null}
+                    {receipts ? (
+                      <Row
+                        size="compact"
+                        title={WORDS.receipts}
+                        onOpen={() => handoff.go({ to: "portal" })}
+                        trailing={<RowArrow />}
+                      />
+                    ) : null}
+                    {cancels ? (
+                      <Row
+                        size="compact"
+                        title={WORDS.cancelPlan}
+                        onOpen={() => setCanceling(true)}
+                        trailing={<RowArrow />}
+                      />
+                    ) : null}
+                  </Group>
+                ) : null}
+                <p className="fr:m-0 fr:pt-2 fr:text-label fr:text-text-muted">
+                  {WORDS.closeBefore(plan.council)} {email}.
+                </p>
+              </section>
+            </>
+          )
+        }
+      />
       {canceling ? (
         <CancelPlanDialog plan={plan} onClose={() => setCanceling(false)} />
       ) : null}
-    </div>
+    </>
   );
 }
 

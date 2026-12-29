@@ -173,10 +173,19 @@ describe("Settings › Chapter › Points and hours", () => {
     state.config = null;
     const view = render(<PointsPage />);
     expect(screen.getByRole("heading", { name: "Rules" })).toBeInTheDocument();
-    expect(screen.queryByText("Points goal")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Tools" })).toBeNull();
     state.config = CONFIG;
     view.rerender(<PointsPage />);
-    expect(screen.getByText("Points goal")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tools" })).toBeInTheDocument();
+  });
+
+  it("stands Tools under Rules, and Who can last beside them (#9424)", () => {
+    render(<PointsPage />);
+    const at = (name: string) =>
+      screen.getByRole("heading", { name }).closest("section")!.parentElement!;
+    expect(at("Tools").previousElementSibling).toBe(at("Goal"));
+    expect(at("Goal").previousElementSibling).toBe(at("Rules"));
+    expect(at("Goal").lastElementChild).toHaveTextContent("Who can");
   });
 
   it("saves a limit on leaving its field, with the other as stored", async () => {

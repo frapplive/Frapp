@@ -94,7 +94,7 @@ function Frame({
           className={
             narrow
               ? "fr:my-auto fr:flex fr:w-dialog fr:max-w-full fr:shrink-0 fr:flex-col fr:gap-5"
-              : "fr:flex fr:w-settings-page fr:max-w-full fr:shrink-0 fr:flex-col fr:gap-6"
+              : "fr:flex fr:w-school-page fr:max-w-full fr:shrink-0 fr:flex-col fr:gap-6"
           }
         >
           {children}

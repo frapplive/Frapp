@@ -457,7 +457,8 @@ const CHOICE_LABEL: Record<Exclude<OverrideChoice, "tier">, string> = {
  */
 export function useRoleOverrides(
   role: TieredRole,
-  tier: TierRow,
+  /** `null` for a role outside the tiers, whose page draws its own switches. */
+  tier: TierRow | null,
   {
     reachHolds,
     isHidden,
@@ -480,9 +481,10 @@ export function useRoleOverrides(
       }),
     (error) => failed(ROLES_PAGE_WORDS.saveFailed(role.name), error),
   );
+  const tierPermissions = tier?.permissions ?? [];
   const groups = permissionGroups(
     [
-      ...tier.permissions,
+      ...tierPermissions,
       ...role.permissions,
       ...Object.keys(role.permission_overrides),
     ],
@@ -491,7 +493,7 @@ export function useRoleOverrides(
   /** One permission's row: what it ends up with and the answers offered. */
   const rowOf = (permission: string) => {
     const row = overrideRow({
-      tierPermissions: tier.permissions,
+      tierPermissions,
       storedOverride: role.permission_overrides[permission],
       override: overlay.overrideOf(permission),
       permission,

@@ -505,14 +505,26 @@ export const size = {
    */
   bubble: 576,
   /**
-   * The Settings window (R12You): its list of pages beside the page, and
-   * the widest the page grows, so a row's value stays near its label on a
-   * wide window. 788 until #7573, when Paul found the page a narrow column
-   * in a half-empty window: a feature page's sections now sit two up once
-   * the page is wide enough (`feature-page.tsx`).
+   * The Settings window: the widest and tallest it grows, standing in the
+   * middle of a bigger screen, and its list of pages. The page beside the
+   * list has no width of its own: it fills what the window gives it, its
+   * groups side by side from `container.twoUp` (#9424).
    */
+  settingsWindow: 1600,
+  settingsWindowTall: 1000,
   settingsList: 296,
-  settingsPage: 1120,
+  /**
+   * Claude's page there, once it is one scene (`string-lights`): the shortest
+   * and tallest the night grows, each app's tile, the least room a tile keeps
+   * at its side, and what is said between them.
+   */
+  lightsNight: 440,
+  lightsNightTall: 760,
+  lightsTile: 100,
+  lightsSide: 210,
+  lightsTalk: 560,
+  /** What a council shares with its school, a page of its own in the middle. */
+  schoolPage: 1120,
   /**
    * A number typed in a row (`NumberField`, #7573): wide enough for five
    * digits at the label size, right-aligned, beside its unit.
@@ -911,10 +923,9 @@ export type RadiusToken = keyof typeof radius;
  */
 export const container = {
   /**
-   * A Settings feature page puts its sections two up (Rules beside Goal,
-   * Tools beside Who can) from this wide (#7573), so a wide window isn't a
-   * narrow column with half the pane empty. Two columns of about 370 hold a
-   * row's title and its value without truncating either.
+   * A page puts its parts side by side from this wide: Settings' groups, a
+   * meeting's minutes (`frapp/ui/two-columns.tsx`). Two columns of about 370
+   * hold a row's title and its value without truncating either.
    */
   twoUp: 760,
   /**

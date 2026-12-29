@@ -25,7 +25,7 @@ import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { CutSection } from "./cut-section";
-import { MinutesColumns } from "./minutes-columns";
+import { TwoColumns } from "../ui/two-columns";
 import { PressedTask, TaskStack } from "@repo/ui/web/task-card";
 import { MeetingStack, PressedMeeting } from "@repo/ui/web/day-ticket";
 
@@ -78,7 +78,7 @@ export function MinutesRead({
       </MinutesSection>
     ) : null;
   return (
-    <MinutesColumns
+    <TwoColumns
       first={
         inShort ? (
           <MinutesSection title={inShort.heading}>

@@ -409,8 +409,12 @@ const LAYOUT_SIZES = new Set([
   "emptyArtRow",
   "emptyArtRowPhone",
   "emptyLine",
+  "settingsWindow",
   "settingsList",
-  "settingsPage",
+  "lightsTile",
+  "lightsSide",
+  "lightsTalk",
+  "schoolPage",
   "startWords",
   "startColumn",
 ]);

@@ -29,13 +29,14 @@ import { Tabs } from "@repo/ui/web/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 import { PermissionView, WhoCanGroup } from "./who-can";
+import { TwoColumns } from "../ui/two-columns";
 
 /**
  * A feature page of Settings (3F7, #7449; R12Chapter): one of the seven
  * pages named for a place in the sidebar, a tab per module (`?tab=`), and on
  * each tab, in this order, the module's switch, Rules, Goal, Tools and Who
- * can; past the switch the sections sit two up on a wide page (#7573). A module that is off shows only its
- * switch. Every row shows its value and saves at once.
+ * can. A module that is off shows only its switch. Every row shows its value
+ * and saves at once.
  *
  * Each page fills its own sections (`parts`); a tool or a permission opens
  * as a view inside the window with a way back, as Blocked members does on
@@ -159,24 +160,26 @@ function FeatureTabBody({
   const switched = useFeatureModule(tab.module);
   const shown = featureTabOpen(tab, switched.on);
   const words = FEATURE_PAGE_WORDS.sections;
+  // Side by side with the room, read left to right: Rules beside Goal, Tools
+  // under Rules, and Who can last on the right (#9424).
+  const [first, second, third] = [
+    section(words.rules, parts.rules),
+    section(words.goal, parts.goal),
+    section(words.tools, parts.tools),
+    parts.more,
+  ].filter(Boolean);
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
       {tab.module ? (
         <SwitchSection settings={tab.module} module={switched} />
       ) : null}
       {shown ? (
-        // Two up once the page has the room (#7573): Rules beside Goal,
-        // Tools beside Who can, read left to right as R12Chapter's order.
-        <div
-          data-feature-sections=""
-          className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-6 fr:@two-up:grid-cols-2"
-        >
-          <Section title={words.rules}>{parts.rules}</Section>
-          {parts.rulesComing ? null : (
+        <TwoColumns
+          coming={parts.rulesComing}
+          first={first}
+          side={
             <>
-              <Section title={words.goal}>{parts.goal}</Section>
-              <Section title={words.tools}>{parts.tools}</Section>
-              {parts.more}
+              {second}
               {tab.module ? (
                 <WhoCanGroup
                   moduleKey={tab.module.key}
@@ -190,22 +193,21 @@ function FeatureTabBody({
                 />
               ) : null}
             </>
-          )}
-        </div>
+          }
+          rest={third}
+        />
       ) : null}
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  if (!children) return null;
-  return (
+const section = (title: string, body: ReactNode) =>
+  body ? (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={title} />
-      {children}
+      {body}
     </section>
-  );
-}
+  ) : null;
 
 /**
  * The module's switch (R12Chapter): "On" beside it while on. An always-on

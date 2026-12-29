@@ -6,7 +6,7 @@ import {
   SkeletonTicket,
   SkeletonWords,
 } from "@repo/ui/web/skeleton";
-import { MinutesColumns } from "./minutes-columns";
+import { TwoColumns } from "../ui/two-columns";
 
 /**
  * Minutes while they are read: In short, then a card. With their ticket over
@@ -19,7 +19,7 @@ export function MinutesBars({ ticket = false }: { ticket?: boolean }) {
       className="fr:flex fr:flex-col fr:gap-6"
     >
       {ticket ? <SkeletonTicket next /> : null}
-      <MinutesColumns
+      <TwoColumns
         first={
           <div className={PART_CLASS}>
             <SkeletonHeading />

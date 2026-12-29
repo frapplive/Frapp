@@ -46,12 +46,14 @@ import { ConfigGate } from "./chapter-profile-field";
 import { SavedOnPlate } from "./saved-field";
 import { BackgroundView, MarkView } from "./chapter-profile-look";
 import { ProfilePlate } from "./profile-plate";
+import { TwoColumns } from "../ui/two-columns";
+import { SectionSkeleton } from "./section-skeleton";
 
 /**
  * Settings › Chapter › Chapter profile: the chapter's own card
  * (`./profile-plate`), each field of it saving when it is left with a quiet
- * check and no Save button (#6033), then a row for each thing with a page of
- * its own, which opens inside the window.
+ * check and no Save button (#6033), and beside it a row for each thing with a
+ * page of its own, which opens inside the window.
  *
  * Every write goes through today's routes with today's guards, sending
  * what today's Chapter tab sends (`@repo/hooks/chapter-tab`). The phone's
@@ -268,7 +270,11 @@ function Overview({
       />
     ) : (
       <Skeleton label={WORDS.title}>
-        <SkeletonTicket next />
+        <TwoColumns
+          coming
+          first={<SkeletonTicket next />}
+          side={<SectionSkeleton headed={false} rows={4} />}
+        />
       </Skeleton>
     );
   }
@@ -284,62 +290,71 @@ function Overview({
     />
   );
   return (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      <ProfilePlate
-        settings={settings}
-        profile={profile}
-        name={{ label: WORDS.name, max: CHAPTER_NAME_MAX_LENGTH }}
-        colorOpen={colorOpen}
-        onMark={() => onOpen("mark")}
-      >
-        <PlateRow
-          label={WORDS.university}
-          value={(atClass) => (
-            <span {...settingMark("university")} className={FILLS_CLASS}>
-              <SavedOnPlate
-                at={atClass}
-                label={WORDS.university}
-                value={profile.university}
-                maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
-                disabled={isOffline}
-                locked={locked}
-                onSave={save("university")}
-              />
-            </span>
+    <TwoColumns
+      first={
+        <ProfilePlate
+          settings={settings}
+          profile={profile}
+          name={{ label: WORDS.name, max: CHAPTER_NAME_MAX_LENGTH }}
+          colorOpen={colorOpen}
+          onMark={() => onOpen("mark")}
+        >
+          <PlateRow
+            label={WORDS.university}
+            value={(atClass) => (
+              <span {...settingMark("university")} className={FILLS_CLASS}>
+                <SavedOnPlate
+                  at={atClass}
+                  label={WORDS.university}
+                  value={profile.university}
+                  maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
+                  disabled={isOffline}
+                  locked={locked}
+                  onSave={save("university")}
+                />
+              </span>
+            )}
+          />
+          <PlateRow
+            label={WORDS.donationLink}
+            value={(atClass) => (
+              <span {...settingMark("donation-link")} className={FILLS_CLASS}>
+                <SavedOnPlate
+                  at={atClass}
+                  label={WORDS.donationLink}
+                  placeholder={WORDS.addDonationLink}
+                  // Nothing can clear a link yet: blank puts it back.
+                  required
+                  value={profile.donation_url}
+                  inputMode="url"
+                  disabled={isOffline}
+                  locked={locked}
+                  onSave={save("donation_url")}
+                />
+              </span>
+            )}
+          />
+        </ProfilePlate>
+      }
+      side={
+        <>
+          <Group>
+            {row(
+              "background",
+              chatBackgroundValue(background.data?.background),
+            )}
+            {configQuery.data
+              ? chapterAboutRows(settings).map(({ view, value }) =>
+                  row(view, value),
+                )
+              : null}
+          </Group>
+          {configQuery.data ? null : (
+            <ConfigGate settings={settings}>{null}</ConfigGate>
           )}
-        />
-        <PlateRow
-          label={WORDS.donationLink}
-          value={(atClass) => (
-            <span {...settingMark("donation-link")} className={FILLS_CLASS}>
-              <SavedOnPlate
-                at={atClass}
-                label={WORDS.donationLink}
-                placeholder={WORDS.addDonationLink}
-                // Nothing can clear a link yet: blank puts it back.
-                required
-                value={profile.donation_url}
-                inputMode="url"
-                disabled={isOffline}
-                locked={locked}
-                onSave={save("donation_url")}
-              />
-            </span>
-          )}
-        />
-      </ProfilePlate>
-      <Group>
-        {row("background", chatBackgroundValue(background.data?.background))}
-        {configQuery.data
-          ? chapterAboutRows(settings).map(({ view, value }) =>
-              row(view, value),
-            )
-          : null}
-      </Group>
-      {configQuery.data ? null : (
-        <ConfigGate settings={settings}>{null}</ConfigGate>
-      )}
-    </div>
+        </>
+      }
+    />
   );
 }
 

@@ -30,9 +30,10 @@ import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
+import { TwoColumns } from "../ui/two-columns";
 
 /**
  * Settings › Semester: since when this one runs, with the button that ends
@@ -48,7 +49,8 @@ import { tellAs } from "@repo/ui/web/toast";
  * promotion path enforces.
  *
  * The phone's screens are `apps/mobile/frapp/settings/semester-screen.tsx`:
- * the same rows in the same order and words.
+ * the same rows in the same order and words, its first with "This semester" as
+ * the row's title.
  */
 export function SemesterPage({
   context,
@@ -101,69 +103,85 @@ function SemesterOverview({
   const { started } = useSemesterDraft();
   const { since, opensOn } = semesterRowValues(status, list);
   return (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      <Group>
-        <Row
-          setting="new-semester"
-          title={COPY.currentRow}
-          meta={since ?? undefined}
-          trailing={
-            canStart ? (
-              <Button
-                label={started ? COPY.openDraft : COPY.newShort}
-                variant="main"
-                track="New semester"
-                // A draft opens whenever: only a new one waits for the month.
-                unmet={started ? null : opensOn}
-                onClick={onStart}
-              />
-            ) : null
-          }
+    <TwoColumns
+      first={
+        <section className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader title={COPY.currentRow} />
+          <Group>
+            <Row
+              setting="new-semester"
+              wrap
+              title={
+                since ??
+                (status === "loading" ? <SkeletonWords /> : COPY.currentRow)
+              }
+              trailing={
+                canStart ? (
+                  <Button
+                    label={started ? COPY.openDraft : COPY.newShort}
+                    variant="main"
+                    track="New semester"
+                    // A draft opens whenever: only a new one waits for the month.
+                    unmet={started ? null : opensOn}
+                    onClick={onStart}
+                  />
+                ) : null
+              }
+            />
+          </Group>
+        </section>
+      }
+      side={<ArchivedSemesters archives={archives} />}
+    />
+  );
+}
+
+function ArchivedSemesters({ archives }: { archives: Archives }) {
+  const { status, archives: list } = archives;
+  return (
+    <section
+      id="settings-archived-semesters"
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
+      <SectionHeader title={COPY.archived} />
+      {status === "loading" ? (
+        <Skeleton label={COPY.loadingArchives}>
+          <Group>
+            <SkeletonRow lead="none" size="compact" />
+            <SkeletonRow lead="none" size="compact" />
+          </Group>
+        </Skeleton>
+      ) : status === "error" ? (
+        <ErrorCard
+          title={COPY.loadFailed}
+          onRetry={archives.retry}
+          retrying={archives.retrying}
         />
-      </Group>
-      <section
-        id="settings-archived-semesters"
-        className="fr:flex fr:flex-col fr:gap-1"
-      >
-        <SectionHeader title={COPY.archived} />
-        {status === "loading" ? (
-          <Skeleton label={COPY.loadingArchives}>
-            <Group>
-              <SkeletonRow lead="none" size="compact" />
-              <SkeletonRow lead="none" size="compact" />
-            </Group>
-          </Skeleton>
-        ) : status === "error" ? (
-          <ErrorCard
-            title={COPY.loadFailed}
-            onRetry={archives.retry}
-            retrying={archives.retrying}
-          />
-        ) : list.length === 0 ? (
-          <Group>
-            <EmptyPlace place="records" />
-          </Group>
-        ) : (
-          <Group>
-            {list.map((archive) => (
-              <Row
-                key={archive.id}
-                size="compact"
-                title={archive.label}
-                trailing={
-                  <RowValue>
-                    {SEMESTER_PAGE_WORDS.range(
-                      archive.start_date,
-                      archive.end_date,
-                    )}
-                  </RowValue>
-                }
-              />
-            ))}
-          </Group>
-        )}
-      </section>
-    </div>
+      ) : list.length === 0 ? (
+        <Group>
+          <EmptyPlace place="records" />
+        </Group>
+      ) : (
+        <Group>
+          {list.map((archive) => (
+            <Row
+              key={archive.id}
+              size="compact"
+              title={archive.label}
+              trailingFolds
+              trailing={
+                <RowValue>
+                  {SEMESTER_PAGE_WORDS.range(
+                    archive.start_date,
+                    archive.end_date,
+                  )}
+                </RowValue>
+              }
+            />
+          ))}
+        </Group>
+      )}
+    </section>
   );
 }
 

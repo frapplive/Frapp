@@ -32,9 +32,11 @@ import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast, toast } from "@repo/ui/web/toast";
+import { TwoColumns } from "../ui/two-columns";
+import { SectionSkeleton } from "./section-skeleton";
 
 /**
  * Your Frapp Intelligence page in the new Frapp (3F3, #7445; R15Settings):
@@ -67,7 +69,6 @@ export function IntelligencePage({
   const consent = consentQuery.data;
   const chapterAi = settingEntryById("chapter-ai");
   const changesChapter =
-    !!consent &&
     !!chapterAi &&
     // A council's routes refuse the chapter's AI switches.
     !context.council &&
@@ -76,9 +77,11 @@ export function IntelligencePage({
   if (consentQuery.isPending) {
     return (
       <Skeleton label={FRAPP_AI_COPY.settingsTitle}>
-        <Group>
-          <SkeletonRow lead="none" size="compact" />
-        </Group>
+        <TwoColumns
+          coming
+          first={<SectionSkeleton headed={false} rows={2} />}
+          side={changesChapter ? <SectionSkeleton rows={1} /> : null}
+        />
       </Skeleton>
     );
   }
@@ -122,44 +125,50 @@ export function IntelligencePage({
   }
 
   return (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      <section className="fr:flex fr:flex-col fr:gap-1">
-        <Group>
-          <Row
-            size="compact"
-            setting="frapp-ai"
-            title={FRAPP_AI_COPY.settingsSwitch}
-            meta={FRAPP_AI_COPY.settingsCaption}
-            trailing={
-              <Switch
-                label={FRAPP_AI_COPY.settingsSwitch}
-                checked={on}
-                disabled={isOffline || choice.pending}
-                onCheckedChange={(next) => void (next ? turnOn() : turnOff())}
+    <>
+      <TwoColumns
+        first={
+          <section className="fr:flex fr:flex-col fr:gap-1">
+            <Group>
+              <Row
+                size="compact"
+                setting="frapp-ai"
+                title={FRAPP_AI_COPY.settingsSwitch}
+                meta={FRAPP_AI_COPY.settingsCaption}
+                trailing={
+                  <Switch
+                    label={FRAPP_AI_COPY.settingsSwitch}
+                    checked={on}
+                    disabled={isOffline || choice.pending}
+                    onCheckedChange={(next) =>
+                      void (next ? turnOn() : turnOff())
+                    }
+                  />
+                }
               />
-            }
-          />
-          {on ? <DeleteThreadsRow /> : null}
-        </Group>
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {FRAPP_AI_COPY.settingsFootnote}{" "}
-          <a
-            href={PRIVACY_URL}
-            target="_blank"
-            rel="noreferrer"
-            className={cn(
-              "fr:rounded-chip fr:text-text fr:underline fr:underline-offset-2",
-              FOCUS_CLASS,
-            )}
-          >
-            {FRAPP_AI_COPY.privacyLink}
-          </a>
-          .
-        </p>
-      </section>
-      {changesChapter ? <ChapterSwitchesRow /> : null}
+              {on ? <DeleteThreadsRow /> : null}
+            </Group>
+            <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+              {FRAPP_AI_COPY.settingsFootnote}{" "}
+              <a
+                href={PRIVACY_URL}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(
+                  "fr:rounded-chip fr:text-text fr:underline fr:underline-offset-2",
+                  FOCUS_CLASS,
+                )}
+              >
+                {FRAPP_AI_COPY.privacyLink}
+              </a>
+              .
+            </p>
+          </section>
+        }
+        side={changesChapter ? <ChapterSwitchesRow /> : null}
+      />
       {meet.consentDialog}
-    </div>
+    </>
   );
 }
 
@@ -232,7 +241,7 @@ function ChapterSwitchesRow() {
   const settings = useAiChapterSettings();
   const entry = settingEntryById("chapter-ai");
   const href = entry ? settingNewWebPath(entry) : null;
-  if (!settings.data || !href) return null;
+  if (!href) return null;
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       {chapter?.name ? <SectionHeader title={chapter.name} /> : null}
@@ -241,10 +250,14 @@ function ChapterSwitchesRow() {
           size="compact"
           title={INTELLIGENCE_PAGE_WORDS.chapterRow}
           href={href}
-          value={INTELLIGENCE_PAGE_WORDS.chapterValue(
-            aiSwitchesInEffect(settings.data),
-            AI_SWITCHES.length,
-          )}
+          value={
+            settings.data
+              ? INTELLIGENCE_PAGE_WORDS.chapterValue(
+                  aiSwitchesInEffect(settings.data),
+                  AI_SWITCHES.length,
+                )
+              : null
+          }
         />
       </Group>
     </section>

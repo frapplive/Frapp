@@ -54,6 +54,7 @@ import { CHAT_PATH, shellPageFor } from "../shell/pages";
 import { useOpenedOver, useReturnTo } from "../shell/place-address";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
+import { TwoColumns } from "../ui/two-columns";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -102,8 +103,9 @@ import { VersionLine } from "./version-line";
  *
  * Search settings sits pinned over the list, which scrolls under it on its
  * own (#7573), and draws its matches where the page would be, under the two
- * groups' names, each with where it lives. The page column takes the
- * window's width up to `settings-page`, so a wide window isn't half empty.
+ * groups' names, each with where it lives. The page fills the panel beside
+ * the list, its groups side by side where there is room (`TwoColumns`), and
+ * on a very large screen it is the window that stops growing (#9424).
  *
  * A phone's window has room for one of the two (#8859): the list first, the
  * matches of a search in its place, then the page that was picked, with an
@@ -405,7 +407,7 @@ export function SettingsWindow(props: {
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
-          className="fr:fixed fr:inset-10 fr:max-rail:inset-window-inset fr:z-dialog fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none"
+          className="fr:fixed fr:inset-10 fr:m-auto fr:max-h-settings-window-tall fr:max-w-settings-window fr:max-rail:inset-window-inset fr:z-dialog fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none"
         >
           {/* The window's own host: a popover or a picker on a page floats
               inside the window, above it, not under it at the shell's
@@ -478,9 +480,9 @@ export function SettingsWindow(props: {
                     place.top = event.currentTarget.scrollTop;
                 }}
                 data-scroll-gutter
-                className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
+                className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
               >
-                <div className="fr:flex fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
+                <div className="fr:flex fr:shrink-0 fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
                   {oneColumn ? (
                     <IconButton
                       symbol="back"
@@ -495,7 +497,8 @@ export function SettingsWindow(props: {
                   </h1>
                   {closeButton}
                 </div>
-                <div className="fr:@container fr:mt-4 fr:max-w-settings-page">
+                {/* All the room under the title, so a page can fill it. */}
+                <div className="fr:@container fr:mt-4 fr:shrink-0 fr:grow">
                   {results ??
                     failure ??
                     (loading ? (
@@ -710,42 +713,39 @@ function SearchResults({
   if (found.length === 0) {
     return <EmptyLine line={SETTINGS_WINDOW_WORDS.none} />;
   }
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-3">
-      {found.map(({ area, pages, matches }) => (
-        <div key={area} className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
-          <Group>
-            {pages.map((page) => (
-              <Row
-                key={page.id}
-                lead={
-                  <span className="fr:text-text-muted">
-                    <PageSymbol page={page} />
-                  </span>
-                }
-                title={<LitWords text={page.title} words={words} />}
-                label={page.title}
-                onOpen={() =>
-                  onOpen(settingsPagePath(page), { kind: "page", id: page.id })
-                }
-                trailing={<RowArrow />}
-              />
-            ))}
-            {matches.map((match) => (
-              <SettingRow
-                key={match.entry.id}
-                entry={match.entry}
-                meta={match.hint}
-                words={words}
-                onOpen={(href) =>
-                  onOpen(href, { kind: "setting", id: match.entry.id })
-                }
-              />
-            ))}
-          </Group>
-        </div>
-      ))}
+  const [best, other] = found.map(({ area, pages, matches }) => (
+    <div key={area} className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
+      <Group>
+        {pages.map((page) => (
+          <Row
+            key={page.id}
+            lead={
+              <span className="fr:text-text-muted">
+                <PageSymbol page={page} />
+              </span>
+            }
+            title={<LitWords text={page.title} words={words} />}
+            label={page.title}
+            onOpen={() =>
+              onOpen(settingsPagePath(page), { kind: "page", id: page.id })
+            }
+            trailing={<RowArrow />}
+          />
+        ))}
+        {matches.map((match) => (
+          <SettingRow
+            key={match.entry.id}
+            entry={match.entry}
+            meta={match.hint}
+            words={words}
+            onOpen={(href) =>
+              onOpen(href, { kind: "setting", id: match.entry.id })
+            }
+          />
+        ))}
+      </Group>
     </div>
-  );
+  ));
+  return <TwoColumns first={best} side={other} />;
 }

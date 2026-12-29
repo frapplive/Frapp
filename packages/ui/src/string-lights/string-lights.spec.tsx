@@ -1,4 +1,4 @@
-import { STRING_LIGHTS } from "@repo/theme/string-lights";
+import { STRING_LIGHTS, STRING_LIGHTS_SCENE } from "@repo/theme/string-lights";
 import { accent, timing } from "@repo/theme/phone";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { withDelay } from "react-native-reanimated";
@@ -7,20 +7,26 @@ import { draw } from "../../testing/parts";
 import { UiContext } from "../around/around.phone";
 import { StringLights as PhoneLights } from "./string-lights.phone";
 import { stringLightsStates } from "./string-lights.states";
-import { StringLights as WebLights } from "./string-lights.web";
+import {
+  StringLights as WebLights,
+  StringLightsScene,
+} from "./string-lights.web";
 
 const values = (part: { props: Record<string, unknown> }) =>
   Object.values(part.props).map(String);
 
+/** The lights in a drawing on web: how lit each is, one after another. */
+const lightsIn = (drawn: ReturnType<typeof draw>) =>
+  drawn
+    .findAllByType("g")
+    .filter(({ props: at }) => at.style?.transitionDelay)
+    .map(({ props: at }) => at.style as { opacity: number });
+
 describe.each(Object.entries(stringLightsStates))("%s", (_, { props }) => {
   it("draws every light and both marks on both, and nothing off the grid", () => {
     const onWeb = draw(WebLights, props);
-    const lights = onWeb
-      .findAllByType("g")
-      .filter(({ props: at }) => at.style?.transitionDelay);
-    expect(lights).toHaveLength(STRING_LIGHTS.wide.lights.length);
-    expect(new Set(lights.map(({ props: at }) => at.style.opacity))).toEqual(
-      new Set([props.lit ? 1 : 0]),
+    expect(lightsIn(onWeb).map(({ opacity }) => opacity)).toEqual(
+      STRING_LIGHTS.wide.lights.map(() => (props.lit ? 1 : 0)),
     );
     const onPhone = draw(PhoneLights, props);
     for (const drawn of [onWeb, onPhone]) {
@@ -36,6 +42,26 @@ describe.each(Object.entries(stringLightsStates))("%s", (_, { props }) => {
     }
   });
 });
+
+it.each([false, true])(
+  "stands what they say between the two, once, in a scene lit %s",
+  (lit) => {
+    const scene = draw(StringLightsScene, { lit, children: "said" });
+    // The picture for a narrow page, and the scene for a wide one.
+    const drawn = [
+      ...STRING_LIGHTS.wide.lights,
+      ...STRING_LIGHTS_SCENE.strand.lights,
+    ];
+    expect(lightsIn(scene).map(({ opacity }) => opacity)).toEqual(
+      drawn.map(() => (lit ? 1 : 0)),
+    );
+    const all = scene.findAll(({ type }) => typeof type === "string");
+    expect(
+      all.filter(({ children }) => children.includes("said")),
+    ).toHaveLength(1);
+    expect(all.flatMap(values).filter((at) => /NaN/.test(at))).toEqual([]);
+  },
+);
 
 describe("on the phone", () => {
   beforeEach(() => vi.mocked(withDelay).mockClear());
