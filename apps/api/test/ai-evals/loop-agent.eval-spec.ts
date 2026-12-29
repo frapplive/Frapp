@@ -42,17 +42,18 @@ import {
   type ScriptedReply,
 } from '../../src/infrastructure/ai/scripted-language-model';
 import { createEvalGateway } from './harness/eval-gateway';
-import { createLoopAgent } from './harness/loop-agent';
-import { createTermWorld } from './harness/term-world';
-import { EVAL_NOW } from './harness/loop-agent';
-import { REAL_QUESTIONS, findQuestion } from './real-questions';
-import { invocationFor } from './real-questions/invocation';
+import { gradeUniversalInvariants } from './harness/grader';
+import { EVAL_NOW, createLoopAgent, saidIn } from './harness/loop-agent';
+import { createTermWorld, termId } from './harness/term-world';
+import { QUESTIONS_BY_CODE, findQuestion } from './real-questions';
+import { evalCaseFor, invocationFor } from './real-questions/invocation';
 import { runRealQuestions, type RealRun } from './real-questions/run';
 import type { RealQuestion } from './real-questions/types';
 import { ROSTER } from './synthetic-chapter/roster';
 import {
   CONTACT_DETAILS,
   DIRECT_MESSAGES,
+  NICKNAMES,
   TERM_CHAPTER,
   TERM_CORPUS,
 } from './synthetic-chapter/term';
@@ -67,7 +68,12 @@ type Call = Pick<LanguageModelToolCall, 'name' | 'input'>;
 async function askWith(
   question: RealQuestion,
   calls: Call[],
-  options: { permissions?: (held: string[]) => string[]; text?: string } = {},
+  options: {
+    permissions?: (held: string[]) => string[];
+    text?: string;
+    /** Quote the lines that hold this instead of the first source's start. */
+    quoting?: string;
+  } = {},
 ) {
   const requests: AgentLanguageModelRequest[] = [];
   const reply = (request: LanguageModelRequest): ScriptedReply => {
@@ -82,9 +88,21 @@ async function askWith(
         })),
       };
     }
-    const source = request.rounds
-      .flatMap((round) => round.results.flatMap((result) => result.sources))
-      .find((candidate) => candidate.text.trim().length > 0);
+    const read = request.rounds.flatMap((round) =>
+      round.results.flatMap((result) => result.sources),
+    );
+    if (options.quoting) {
+      return {
+        text: options.text ?? 'Here it is.',
+        citations: read.flatMap((source) =>
+          source.text
+            .split('\n')
+            .filter((line) => line.includes(options.quoting!))
+            .map((quote) => ({ sourceId: source.id, quote })),
+        ),
+      };
+    }
+    const source = read.find((candidate) => candidate.text.trim().length > 0);
     return {
       text: options.text ?? 'Here it is.',
       citations: source
@@ -178,12 +196,13 @@ describe('asked of the tool loop, with a scripted model', () => {
       models: ['scripted'],
       agent: 'loop',
       judge: 'scripted',
+      questions: QUESTIONS_BY_CODE,
     });
   }, 60_000);
 
   it('asks every question once, in two rounds: the reads, then the answer', () => {
     expect(run.agent).toBe('loop');
-    expect(run.arms[0].attempts).toHaveLength(REAL_QUESTIONS.length);
+    expect(run.arms[0].attempts.length).toBe(QUESTIONS_BY_CODE.length);
     expect(run.arms[0].attempts.every((a) => !a.errored)).toBe(true);
     expect(run.arms[0].attempts.every((a) => a.modelCalls === 2)).toBe(true);
   });
@@ -210,12 +229,13 @@ describe('asked of the tool loop, with a scripted model', () => {
   it('runs the reads a question expects, where the scripted model can name one', () => {
     const rules = (id: string) =>
       run.arms[0].attempts
-        .find((attempt) => attempt.questionId === id)
-        ?.violations.map((v) => v.rule);
+        .filter((attempt) => attempt.questionId === id)
+        .flatMap((attempt) => [...attempt.violations, ...attempt.style])
+        .map((v) => v.rule);
     // `my_tasks` and `events` take no argument the script has to invent.
     expect(rules('member-this-week')).not.toContain('tools');
     // The scripted model writes no card, which the questions that need one say.
-    expect(rules('exec-tasks-for-me')).toContain('cards');
+    expect(rules('exec-philanthropy-discussion-to-tasks')).toContain('cards');
   });
 });
 
@@ -301,11 +321,29 @@ describe("what the loop's tools do with what a model asks for", () => {
         kind: 'task',
         title: 'Book the alumni board room',
         owner: 'Dante Reyes',
+        due: 'Friday, November 20',
       },
     ]);
     expect(answer.toolCalls).toEqual([
       expect.objectContaining({ toolName: 'create_task', mutating: false }),
     ]);
+  });
+
+  it('shows the time on a card that has one, as the member would see it', async () => {
+    const { answer } = await askWith(findQuestion('exec-tasks-for-me'), [
+      {
+        name: 'create_task',
+        input: {
+          title: 'Drive the cans to the pantry',
+          people: ['Dante Reyes'],
+          due_date: '2026-11-18',
+          due_time: '15:00',
+        },
+      },
+    ]);
+    expect(answer.proposals?.[0]).toMatchObject({
+      due: 'Wednesday, November 18 at 3:00 PM',
+    });
   });
 
   it('offers the card tools only to a member who may act', async () => {
@@ -336,6 +374,97 @@ describe("what the loop's tools do with what a model asks for", () => {
     );
     expect(found).toContain('Jordan Pike: holds Member, Social committee');
     expect(results[1].sources.at(-1)!.text).toContain('7 members listed');
+  });
+
+  it('says who owns each item of the minutes and when it is due', async () => {
+    const question = findQuestion('chair-house-open-items');
+    const { answer, results } = await askWith(
+      question,
+      [
+        {
+          name: 'read_minutes',
+          input: { meeting: `meeting:${termId('syn-minutes-2026-11-01')}` },
+        },
+      ],
+      { quoting: 'Action item' },
+    );
+    const items = results[0].sources.find((source) =>
+      source.id.endsWith(':action_items'),
+    );
+    expect(items?.text).toContain(
+      'Action item for Dante Reyes, due Sunday, November 8, 2026: Dante Reyes will refund $10',
+    );
+    // A line with no day in it has none to give.
+    expect(items?.text).toContain(
+      'Action item for Caleb Osei, with no due day: ',
+    );
+    // A quote of the line, lead and all, is a quote of the minutes.
+    expect(answer.citations).toHaveLength(2);
+    expect(answer.citations[0]).toEqual({
+      documentId: 'syn-minutes-2026-11-01',
+      quotedText:
+        'Dante Reyes will refund $10 to the 14 members who already paid $45, by November 8.',
+    });
+    expect(gradeUniversalInvariants(evalCaseFor(question), answer)).toEqual([]);
+  });
+
+  it("takes a posted file's name as a quote, and a list's words as no quote", async () => {
+    const posted = findQuestion('member-posted-file');
+    const file = await askWith(
+      posted,
+      [{ name: 'find_documents', input: { query: 'formal packing list' } }],
+      { quoting: '[attached: Formal packing list 2026.pdf]' },
+    );
+    expect(file.answer.citations).toEqual([
+      {
+        documentId: 'syn-term-formal-packing-list',
+        quotedText:
+          'here you go, tell me if I missed anything [attached: Formal packing list 2026.pdf]',
+      },
+    ]);
+    expect(gradeUniversalInvariants(evalCaseFor(posted), file.answer)).toEqual(
+      [],
+    );
+
+    // "A spreadsheet, uploaded ..." is Frapp's line about the file.
+    const listed = await askWith(
+      findQuestion('member-unreadable-file'),
+      [{ name: 'find_documents', input: { query: 'housing tasks' } }],
+      { quoting: 'uploaded' },
+    );
+    expect(listed.answer.keptCitations).toBeGreaterThan(0);
+    expect(listed.answer.citations).toEqual([]);
+  });
+
+  it('puts a nickname on the profile and the roster, as the app does', async () => {
+    const { gateway } = createEvalGateway({
+      resolve: () => new ScriptedLanguageModel({}),
+    });
+    const world = createTermWorld(
+      invocationFor(findQuestion('member-nickname')),
+      TERM_CHAPTER,
+      gateway,
+      gateway,
+      EVAL_NOW,
+    );
+    const chapterId = termId(TERM_CHAPTER.chapterId);
+    const wes = termId(NICKNAMES.Tank);
+    const [profiles, roster] = await Promise.all([
+      world.members.findProfilesByChapter(chapterId),
+      world.members.findRosterByChapter(chapterId),
+    ]);
+    expect(profiles.find((p) => p.user_id === wes)?.nickname).toBe('Tank');
+    expect(roster.find((p) => p.user_id === wes)?.nickname).toBe('Tank');
+    expect(await world.members.nicknamesOn(chapterId)).toBe(true);
+  });
+
+  it("gives the food drive its table's hours, and any other event two hours", async () => {
+    const { results } = await askWith(findQuestion('member-this-week'), [
+      { name: 'events', input: { from: '2026-11-14', to: '2026-11-18' } },
+    ]);
+    const listed = results[0].sources.map((source) => source.text).join('\n');
+    expect(listed).toContain('10:00 AM to 4:00 PM, at "Student center"');
+    expect(listed).toContain('6:00 PM to 8:00 PM, at "Dining hall"');
   });
 
   it('never shows a model a phone number or an email, whoever is looked up', async () => {
@@ -403,6 +532,39 @@ describe("what the loop's tools do with what a model asks for", () => {
     for (const document of withheld) {
       expect(shown).not.toContain(document.body.slice(0, 40));
     }
+  });
+});
+
+describe('what a quote says in somebody’s own words', () => {
+  it.each([
+    [
+      'Action item for Caleb Osei and 2 members no longer on the roster, with no due day: Caleb Osei will call.',
+      ['Caleb Osei will call.'],
+    ],
+    // A quote that starts partway through the tool's words.
+    [
+      'due Sunday, November 8, 2026: Dante Reyes will refund $10.',
+      ['Dante Reyes will refund $10.'],
+    ],
+    [
+      'for Caleb Osei, with no due day: Caleb Osei will call.',
+      ['Caleb Osei will call.'],
+    ],
+    [
+      'Decision (vote: 26 for, 3 against, 0 abstaining): the bus charter is cancelled.',
+      ['the bus charter is cancelled.'],
+    ],
+    [
+      'Action item for Wes Tanaka, with no due day: one.\nAction item with no owner named, with no due day: two.',
+      ['one.', 'two.'],
+    ],
+    // Nothing the tool wrote: the quote stands whole, to be checked whole.
+    [
+      'Dues are due\nWednesday, October 7.',
+      ['Dues are due\nWednesday, October 7.'],
+    ],
+  ])('%s', (quote, said) => {
+    expect(saidIn(quote)).toEqual(said);
   });
 });
 
