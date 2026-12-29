@@ -110,16 +110,13 @@ export async function channelListHooks() {
   const badge = await vi.importActual<
     typeof import("@repo/hooks/channel-badge")
   >("@repo/hooks/channel-badge");
-  const { councilSections, isSharedRow, sharedChannelLine } =
-    await vi.importActual<typeof import("@repo/hooks/shared-conversations")>(
-      "@repo/hooks/shared-conversations",
-    );
+  const { councilSections } = await vi.importActual<
+    typeof import("@repo/hooks/shared-conversations")
+  >("@repo/hooks/shared-conversations");
   const sharedRows = () =>
     (chatList.shared?.councils ?? []).flatMap(({ channels }) => channels);
   return {
     councilSections,
-    isSharedRow,
-    sharedChannelLine,
     useSharedConversations: () => ({ data: chatList.shared }),
     useIsCouncil: () => chatList.council,
     ...sidebar,

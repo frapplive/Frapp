@@ -176,11 +176,9 @@ describe("the phone's channel list", () => {
       );
       expect(lines.slice(lines.indexOf("State IFC") + 1)).toEqual([
         "presidents",
-        "17 presidents",
         "announcements",
-        "34 officers",
       ]);
-      await press("presidents, 17 presidents");
+      await press("presidents");
       expect(onOpen).toHaveBeenCalledWith("s-presidents");
     });
 
@@ -217,14 +215,13 @@ describe("the phone's channel list", () => {
       await draw();
       const said = screenText(tree!);
       expect(said).toContain("Kai: Dates by Friday");
-      expect(said).not.toContain("17 presidents");
     });
 
     it("are drawn though the chapter has no channel of its own to show", async () => {
       chatList.channels = [];
       chatList.shared = shared();
       await draw();
-      expect(screenText(tree!)).toContain("17 presidents");
+      expect(screenText(tree!)).toContain("presidents");
     });
   });
 

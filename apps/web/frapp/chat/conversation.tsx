@@ -663,7 +663,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
   // What sits behind the messages, already while they load (#8028). A
   // task's pill and code paint an opaque fill over it
   // (`OnBackground` says why).
-  const background = useConversationBackground(between ? null : channel);
+  const background = useConversationBackground(channel);
   // Today's "1 important message" (#4186), over the top of the messages.
   const important = useImportantMessages(
     between ? null : channelId,

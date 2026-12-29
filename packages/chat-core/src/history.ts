@@ -214,9 +214,17 @@ export async function readMessageActions(
 export function createHistoryPageFetcher(
   apiClient: FrappApiClient,
   supabase: SupabaseClient | null,
+  /**
+   * Whether `GET /v1/channels/{id}/open` answers for this one. A conversation
+   * between chapters reads its messages on their own, so asking for the open
+   * first would only cost it a refusal.
+   */
+  opensWhole: (channelId: string) => boolean = () => true,
 ): FetchHistoryPage {
   return async (channelId, query, options) => {
-    const rows = await readMessageRows(apiClient, channelId, query, options);
+    const rows = await readMessageRows(apiClient, channelId, query, {
+      opening: options?.opening && opensWhole(channelId),
+    });
     const messageIds = rows.map((row) => row.id).filter(Boolean);
     // Rows a channel open answered (#7465) come with their actions, read by
     // the API under the table's own rule; only other rows read them here.

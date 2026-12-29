@@ -48,8 +48,6 @@ import { useChannelsLand, useKeptHomePlaces } from "@repo/hooks/home-places";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import {
   councilSections,
-  isSharedRow,
-  sharedChannelLine,
   useAllLevels,
   useAllUnread,
   useSharedConversations,
@@ -80,7 +78,6 @@ import { useChannelRowMenus } from "./channel-menu";
 import {
   CHANNEL_ROW_BASE_CLASS,
   ChannelListSkeleton,
-  SHARED_CHANNEL_ROW_BASE_CLASS,
 } from "./channel-list-skeleton";
 import { HomeSections } from "./home-sections";
 import { ListHeading } from "./list-heading";
@@ -475,7 +472,6 @@ export function ChannelList({
         channel.id === openChannelId && !listsThread(threads, openThreadId);
       const state = current ? "current" : looksUnread ? "unread" : "read";
       const index = railIndex++;
-      const line = isSharedRow(channel) ? sharedChannelLine(channel) : null;
       rows.push(
         drag.row(
           index,
@@ -492,9 +488,7 @@ export function ChannelList({
               {...warmsAddress(chatAddress(channel.id))}
               onClick={() => onOpen(channel.id)}
               className={cn(
-                line === null
-                  ? CHANNEL_ROW_BASE_CLASS
-                  : SHARED_CHANNEL_ROW_BASE_CLASS,
+                CHANNEL_ROW_BASE_CLASS,
                 "fr:cursor-pointer",
                 CHANNEL_ROW_CLASSES[state],
                 FOCUS_INSIDE_CLASS,
@@ -508,20 +502,8 @@ export function ChannelList({
                   drag.grips(index) && RAIL_LEAD_UNDER_GRIP_CLASS,
                 )}
               />
-              <span className="fr:min-w-0 fr:flex-1">
-                <span className="fr:block fr:truncate">
-                  <EmojiText text={channel.name} />
-                </span>
-                {line === null ? null : (
-                  <span
-                    className={cn(
-                      "fr:block fr:truncate fr:text-meta fr:font-regular",
-                      current ? "fr:text-accent-text" : "fr:text-text-muted",
-                    )}
-                  >
-                    {line}
-                  </span>
-                )}
+              <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+                <EmojiText text={channel.name} />
               </span>
               {counts && looksUnread ? (
                 <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>

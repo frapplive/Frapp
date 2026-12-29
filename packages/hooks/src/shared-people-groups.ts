@@ -33,6 +33,9 @@ type SharedMemberGroup = {
   rows: SharedMemberRow[];
 };
 
+const byWord = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { sensitivity: "base" });
+
 const NOBODY: SharedPeople = { people: [], chapters: [] };
 
 /**
@@ -49,12 +52,18 @@ export function sharedPeopleGroups(
   const here = filterChannelMembers(
     onePerPerson(people).filter((person) => person.here),
     query,
-  ).sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
   );
+  // By chapter, so one school's list reads the same in each job's channel.
+  const chapterOf = (person: SharedPerson) =>
+    chapterById.get(person.chapter_id ?? "")?.name ?? "";
   const rowsOf = (council: boolean): SharedMemberRow[] =>
     here
       .filter((person) => person.council === council)
+      .sort(
+        (a, b) =>
+          (council ? 0 : byWord(chapterOf(a), chapterOf(b))) ||
+          byWord(a.name, b.name),
+      )
       .map(({ user_id, name, avatar_url, chapter_id, title }) => {
         const chapter = chapterById.get(chapter_id ?? "") ?? null;
         const line = council

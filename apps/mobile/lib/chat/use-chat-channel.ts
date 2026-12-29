@@ -166,6 +166,7 @@ import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 
 import { getSupabaseClient } from "@/lib/supabase";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
+import { isSharedChannel } from "@repo/hooks/shared-conversations-cache";
 import { useKeptChannel } from "@repo/hooks/use-kept-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
@@ -588,8 +589,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   // channel's older-page status — per channel, because this screen stays
   // mounted across channel switches. Web's hook reads through the same one.
   const fetchPage = useMemo(
-    () => createHistoryPageFetcher(apiClient, supabase),
-    [apiClient, supabase],
+    () =>
+      createHistoryPageFetcher(
+        apiClient,
+        supabase,
+        (id) => !isSharedChannel(queryClient, id),
+      ),
+    [apiClient, supabase, queryClient],
   );
   const pager = useMemo(
     () => createHistoryPager(queryClient, fetchPage),

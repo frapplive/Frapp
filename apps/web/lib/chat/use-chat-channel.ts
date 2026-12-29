@@ -43,6 +43,7 @@ import { useChannelDraft } from "./use-channel-draft";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { accessHold } from "@repo/hooks/access-hold";
 import { useConversationPeople } from "@repo/hooks/conversation-people";
+import { isSharedChannel } from "@repo/hooks/shared-conversations-cache";
 import { useToast } from "@/lib/hooks/use-toast";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import {
@@ -488,8 +489,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     chat-core fetcher, so reactions and poll tallies render on first paint.
   */
   const fetchPage = useMemo(
-    () => createHistoryPageFetcher(apiClient, supabase),
-    [apiClient, supabase],
+    () =>
+      createHistoryPageFetcher(
+        apiClient,
+        supabase,
+        (id) => !isSharedChannel(queryClient, id),
+      ),
+    [apiClient, supabase, queryClient],
   );
 
   /*

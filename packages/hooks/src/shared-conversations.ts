@@ -4,7 +4,6 @@ import { useCallback, useMemo } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
   BETWEEN_WORDS,
-  councilJobPeople,
   councilSectionKey,
   SHARED_CONVERSATIONS_KEY,
 } from "@repo/validation";
@@ -149,13 +148,6 @@ export function councilSections(
 /** Whether a row from `useAllChannels` is a conversation between chapters. */
 export function isSharedRow(channel: object): channel is SharedChannel {
   return "council" in channel && "council_officers" in channel;
-}
-
-/** Under a conversation's name: "17 presidents", "34 officers". */
-export function sharedChannelLine(
-  channel: Pick<SharedConversation, "job" | "officers">,
-): string {
-  return councilJobPeople(channel.job, channel.officers);
 }
 
 type OwnRead<Row> = {

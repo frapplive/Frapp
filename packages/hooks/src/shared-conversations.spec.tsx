@@ -15,7 +15,6 @@ import {
 } from "./shared-conversation-fixtures";
 import {
   councilSections,
-  sharedChannelLine,
   useAllChannels,
   useAllLatest,
   useAllLevels,
@@ -344,12 +343,6 @@ describe("a council's section in Chat", () => {
       "Treasurers",
       "Presidents",
     ]);
-  });
-
-  it("says who is in each under its name", () => {
-    expect(
-      councilSections(list, false)[0]?.channels.map(sharedChannelLine),
-    ).toEqual(["34 officers", "1 treasurer", "17 presidents"]);
   });
 });
 

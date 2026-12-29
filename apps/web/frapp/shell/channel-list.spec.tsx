@@ -823,7 +823,7 @@ describe("the channel list", () => {
       state.levels = [{ channel_id: "p", level: "all" }];
     });
 
-    it("come last, under the council's name, each with who is in it", async () => {
+    it("come last, under the council's name, as any channel is", async () => {
       const onOpen = vi.fn();
       render(<ChannelList openChannelId={null} onOpen={onOpen} />);
       const list = screen.getByRole("group", { name: CHANNEL_LIST_WORDS.list });
@@ -832,7 +832,7 @@ describe("the channel list", () => {
         text.indexOf("announcements"),
       );
       const row = screen.getByRole("button", { name: /Presidents/ });
-      expect(row).toHaveTextContent("Presidents17 presidents");
+      expect(row).toHaveTextContent(/^Presidents$/);
       await userEvent.click(row);
       expect(onOpen).toHaveBeenCalledWith("p");
     });

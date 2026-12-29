@@ -17,10 +17,8 @@ import {
   councilSections,
   countsLookUnread,
   groupChannelsByCategory,
-  isSharedRow,
   previewNames,
   quietsPlainUnread,
-  sharedChannelLine,
   sidebarMutedChannelIds,
   sidebarSections,
   sidebarUnreadCounts,
@@ -485,9 +483,7 @@ export function useChannelList({
             viewerId,
             ...previewNames(nameFor),
           })
-        : isSharedRow(channel)
-          ? sharedChannelLine(channel)
-          : undefined;
+        : undefined;
       const mark =
         addressed > 0 ? <UnreadCount count={addressed} /> : <UnreadDot />;
       const row = (
@@ -507,7 +503,7 @@ export function useChannelList({
               ? [channel.name, unreadAnnouncement(counts), line]
                   .filter(Boolean)
                   .join(", ")
-              : [channel.name, line].filter(Boolean).join(", ")
+              : channel.name
           }
           trailing={
             looksUnread ? (
