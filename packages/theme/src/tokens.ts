@@ -1604,6 +1604,11 @@ export const timing = {
    * tap: the second half of a double tap was meant for the step before it.
    */
   stepTakesTaps: 350,
+  /**
+   * Connecting an app: how long the browser gets to leave for it before the
+   * page takes it that this tab stays.
+   */
+  tabStays: 4000,
   /** Signed in: the longest the door waits to hear whether there is an app to open. */
   chapterKnown: 2000,
   /**

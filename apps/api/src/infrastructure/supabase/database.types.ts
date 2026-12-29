@@ -2282,6 +2282,11 @@ export interface Database {
         };
         Returns: boolean;
       };
+      /** `20261229191819` (#9416); service role only. */
+      release_app_sign_in_request: {
+        Args: { p_user_id: string; p_request_id: string };
+        Returns: boolean;
+      };
       /**
        * `20261119181810` (#5471). Undoes a minutes reminder the API could not
        * send: takes back the caller's ask, un-counts the asks it spoke for and

@@ -78,6 +78,7 @@ describe("leaveWhenSignedOutElsewhere", () => {
       ["/members", 1],
       ["/sign-in", 0],
       ["/join", 0],
+      ["/connect", 0],
       ["/check-in", 0],
       ["/f/sigma-spring", 0],
       ["/no-such-page", 1],
@@ -128,7 +129,13 @@ describe("signInFirst", () => {
   });
 
   it("leaves an invite, sign-in and the public pages open", async () => {
-    for (const path of ["/join?token=abc", "/sign-in", "/withdraw", "/bid"]) {
+    for (const path of [
+      "/join?token=abc",
+      "/connect?authorization_id=r",
+      "/sign-in",
+      "/withdraw",
+      "/bid",
+    ]) {
       await arrive(path, none);
       expect(replace, path).not.toHaveBeenCalled();
     }
