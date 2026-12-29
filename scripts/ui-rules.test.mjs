@@ -331,6 +331,7 @@ test("the phone reaches the other thread by the names Worklets kept", async () =
       'import { runOnUI } from "react-native-worklets";\nexport const a = runOnUI;',
       "scheduleOnUI",
     ],
+    ['export { runOnJS } from "react-native-reanimated";', "scheduleOnRN"],
   ];
   const legal = [
     'import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";\nexport const a = [scheduleOnRN, scheduleOnUI];',
@@ -347,7 +348,15 @@ test("the phone reaches the other thread by the names Worklets kept", async () =
     ],
     old,
   );
-  await expectEach("ui", ["src/zz-probe/zz-probe.phone.tsx"], old);
+  await expectEach(
+    "ui",
+    [
+      "src/zz-probe/zz-probe.phone.tsx",
+      "src/zz-probe/zz-probe.model.ts",
+      "src/zz-probe/zz-probe.spec.tsx",
+    ],
+    old,
+  );
   await expectNone("mobile", NEW_MOBILE_FILES[0], legal);
   await expectNone("ui", "src/zz-probe/zz-probe.phone.tsx", legal);
 });

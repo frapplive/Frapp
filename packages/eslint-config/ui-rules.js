@@ -196,14 +196,15 @@ const mobileUiRules = {
 
 // Not a ruling: Reanimated deprecated these for Worklets' own names, and new
 // screens kept taking them. A gesture's `.runOnJS(true)` is another API.
-mobileUiRules.oldThreadCalls = [
+export const oldThreadCalls = [
   {
     selector:
-      "ImportDeclaration[source.value=/^react-native-(reanimated|worklets)$/] > ImportSpecifier[imported.name=/^runOn(JS|UI)$/]",
+      ":matches(ImportDeclaration, ExportNamedDeclaration)[source.value=/^react-native-(reanimated|worklets)$/] > :matches(ImportSpecifier[imported.name=/^runOn(JS|UI)$/], ExportSpecifier[local.name=/^runOn(JS|UI)$/])",
     message:
       "runOnJS and runOnUI are deprecated. Call scheduleOnRN or scheduleOnUI from react-native-worklets, with the arguments after the function: scheduleOnRN(onDrop, from, to).",
   },
 ];
+mobileUiRules.oldThreadCalls = oldThreadCalls;
 
 const PHONE_VIEW_SWITCH_MESSAGE =
   "No boxed switch for a screen's views (owner ruling 2026-11-24, which binds the current app; the new tree draws its own View switch, #6445). Pass them to ScreenShell as `views`, or draw ViewLabels from @/components/view-labels; Segmented is only for a short pick inside a form.";
