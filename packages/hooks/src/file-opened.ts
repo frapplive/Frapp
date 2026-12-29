@@ -37,10 +37,19 @@ export interface OpeningRecord {
  * eleven times with nothing to see, and only the PDF left a trace.
  */
 export function recordOpening(
-  facts: { way: "viewer" | "share"; from: FileFrom; type?: string },
+  {
+    since,
+    ...facts
+  }: {
+    way: "viewer" | "share";
+    from: FileFrom;
+    type?: string;
+    /** When it was asked for, where the wait began before this. */
+    since?: number;
+  },
   now: () => number = Date.now,
 ): OpeningRecord {
-  const openedAt = now();
+  const openedAt = since ?? now();
   let type = facts.type;
   let mb: number | undefined;
   let ended: "shown" | "over" | null = null;
@@ -79,12 +88,12 @@ export function recordOpening(
 }
 
 /**
- * Records a file whose viewer never opened, because its link didn't come or
- * the member left first. Once the link is `here`, the viewer's own record says
+ * Records a file whose viewer never opened, because its link didn't come, it
+ * has no copy to draw or the member left first. Once the link is `here`, the viewer's own record says
  * the rest.
  */
 export function useLinkRecord(
-  link: "coming" | "failed" | "here",
+  link: "coming" | "failed" | "no-copy" | "here",
   { from, type }: { from: FileFrom; type?: string },
 ): void {
   const waiting = useRef<OpeningRecord | null>(null);
@@ -103,6 +112,7 @@ export function useLinkRecord(
     }
     waiting.current.typed(latest.current);
     if (link === "failed") waiting.current.failed("link");
+    if (link === "no-copy") waiting.current.failed("no-copy");
   }, [link, from]);
   useEffect(() => () => waiting.current?.left(), []);
 }

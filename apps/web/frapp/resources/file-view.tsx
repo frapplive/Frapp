@@ -342,6 +342,8 @@ export function PdfFile({
   onRetry,
   freshUrl,
   from,
+  type,
+  since,
   fillsWindow,
 }: {
   url: string;
@@ -353,6 +355,10 @@ export function PdfFile({
   freshUrl: () => Promise<string | null>;
   /** Where it was opened, for the record of how that went (`file-opened`). */
   from: FileFrom;
+  /** What the member opened, by its extension, when this is an Office file's copy. */
+  type?: string;
+  /** When it was asked for, when its copy had to be waited for. */
+  since?: number;
   /** It is in a `Viewer`, over the whole window: a message's PDF. */
   fillsWindow?: boolean;
 }) {
@@ -362,10 +368,10 @@ export function PdfFile({
   useEffect(() => {
     if (stale) onStale?.();
   }, [stale, onStale]);
-  const latest = useRef({ freshUrl, from });
+  const latest = useRef({ freshUrl, from, type, since });
   useEffect(() => {
-    latest.current = { freshUrl, from };
-  }, [freshUrl, from]);
+    latest.current = { freshUrl, from, type, since };
+  }, [freshUrl, from, type, since]);
   const opening = useRef<{ record: OpeningRecord; showing: boolean } | null>(
     null,
   );
@@ -374,7 +380,8 @@ export function PdfFile({
     const record = recordOpening({
       way: "viewer",
       from: latest.current.from,
-      type: "pdf",
+      type: latest.current.type ?? "pdf",
+      since: latest.current.since,
     });
     const mine = { record, showing: false };
     opening.current = mine;

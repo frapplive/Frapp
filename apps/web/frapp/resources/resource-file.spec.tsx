@@ -51,6 +51,8 @@ const state = vi.hoisted(() => ({
   /** A link per file, where a test needs two files' links to differ. */
   links: {} as Record<string, string>,
   deleteFile: vi.fn(),
+  preview: undefined as { state: string; url: string | null } | undefined,
+  rereadPreview: vi.fn(),
 }));
 
 const pdf = vi.hoisted(() => ({
@@ -252,6 +254,7 @@ beforeEach(() => {
   state.data = data();
   state.queried = [];
   state.links = {};
+  state.preview = undefined;
   state.documentQuery.data = { downloadUrl: "https://storage/inline" };
   state.documentQuery.isError = false;
   state.documentQuery.error = null;
@@ -875,11 +878,11 @@ describe("other files", () => {
     expect(pdf.openPdf).not.toHaveBeenCalled();
   });
 
-  it("offers a Sheet in Google Drive, with Download beside it, and asks for no link", () => {
+  it("offers a Sheet with no copy in Google Drive, with Download beside it", () => {
     open("d-sheet");
     draw();
     expect(
-      screen.getByText("Excel spreadsheets can't be previewed yet"),
+      screen.getByText("This file can't be previewed"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Open in Google Drive" }),
@@ -887,18 +890,63 @@ describe("other files", () => {
     expect(
       screen.getByRole("button", { name: "Download" }),
     ).toBeInTheDocument();
-    expect(state.queried.every((query) => !query.enabled)).toBe(true);
+    expect(recorded()).toEqual([
+      expect.objectContaining({
+        outcome: "failed",
+        code: "no-copy",
+        type: "xlsx",
+      }),
+    ]);
   });
 
-  it("offers Download for a file that isn't on Drive and can't be previewed", () => {
+  it("offers Download for a file that isn't on Drive and can't be previewed, and asks for no link", () => {
     open("d-notes");
     draw();
+    expect(state.queried.every((query) => !query.enabled)).toBe(true);
     expect(
       screen.getByText("Download it to open it on your device"),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Open in Google Drive" }),
     ).toBeNull();
+  });
+});
+
+describe("a Word, Excel or PowerPoint file", () => {
+  it("waits as a PDF does while its copy is made, then draws that", async () => {
+    state.preview = { state: "converting", url: null };
+    open("d-sheet");
+    const view = draw();
+    expect(pdf.loadPdfJs).toHaveBeenCalled();
+    expect(pdf.openPdf).not.toHaveBeenCalled();
+    expect(screen.queryByText(/can't be previewed/)).toBeNull();
+    expect(state.queried.every((query) => !query.enabled)).toBe(true);
+
+    state.preview = { state: "ready", url: "https://storage/copy" };
+    view.rerender(
+      <ShellWideProvider>
+        <ResourcesPage />
+      </ShellWideProvider>,
+    );
+    expect(await screen.findByText(`Page 1 of ${PAGES}`)).toBeInTheDocument();
+    expect(pdf.openPdf.mock.calls[0]![0]).toBe("https://storage/copy");
+    await waitFor(() =>
+      expect(recorded()).toEqual([
+        expect.objectContaining({ outcome: "shown", type: "xlsx" }),
+      ]),
+    );
+  });
+
+  it("says it didn't load when the copy couldn't be made, and tries again", async () => {
+    state.preview = { state: "failed", url: null };
+    state.rereadPreview.mockImplementation(() => {
+      state.preview = { state: "ready", url: "https://storage/copy" };
+    });
+    open("d-sheet");
+    draw();
+    expect(screen.getByText("The file didn't load")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(`Page 1 of ${PAGES}`)).toBeInTheDocument();
   });
 });
 
@@ -1196,7 +1244,7 @@ describe("moving between files", () => {
     open("d-icon");
     draw();
     expect(
-      screen.getByText("This file can't be previewed yet"),
+      screen.getByText("This file can't be previewed"),
     ).toBeInTheDocument();
   });
 });

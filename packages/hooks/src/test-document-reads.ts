@@ -17,6 +17,9 @@ export function documentReadMocks(source: {
   files?: readonly DocumentRow[];
   fileReads?: FileReads;
   rereadFiles?: () => void;
+  /** What an Office file's PDF copy is read as: none when left out. */
+  preview?: { state: string; url: string | null };
+  rereadPreview?: () => void;
 }) {
   const every = () =>
     source.files ??
@@ -45,6 +48,19 @@ export function documentReadMocks(source: {
       read(!!id && options?.enabled !== false, () =>
         every().find((doc) => doc.id === id),
       ),
+    useDocumentPreview: (_id: string, options: { enabled: boolean }) => ({
+      data: options.enabled
+        ? (source.preview ?? { state: "none", url: null })
+        : undefined,
+      isError: false,
+      error: null,
+      isFetching: false,
+      isPaused: false,
+      refetch: async () => {
+        source.rereadPreview?.();
+        return { data: source.preview };
+      },
+    }),
     useHeldDocument: () => undefined,
     useRereadFolders: () => async () => ({ data: undefined }),
   };
