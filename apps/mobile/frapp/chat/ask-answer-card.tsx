@@ -87,6 +87,7 @@ export function AskAnswerCard({
               quote: "",
             }))}
             entities={NO_ENTITIES}
+            sources={sources}
             marker={marker}
           />
           {notes.map((note) => (

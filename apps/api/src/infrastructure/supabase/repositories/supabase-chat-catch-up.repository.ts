@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { documentFileKind } from '@repo/validation';
 import type {
   CatchUpFileMessageRow,
+  CatchUpFilesFound,
   CatchUpMessagePlace,
   CatchUpMessageRow,
   CatchUpStretch,
@@ -37,12 +38,26 @@ interface FileRow {
   message: CatchUpMessageRow & { channel_id: string };
 }
 
+/** How a video or a voice message is named, for one stored with no type. */
+const VIDEO_OR_AUDIO_NAME =
+  /\.(mp4|m4v|mov|webm|avi|mkv|3gp|mp3|m4a|aac|wav|ogg|oga|opus|flac|amr|caf)$/i;
+
 /** A photo, a video or a voice message: its name says nothing about it. */
 function isMedia(file: Omit<FileRow, 'message'>): boolean {
   return (
     /^(image|video|audio)\//i.test(file.content_type ?? '') ||
-    documentFileKind(file) === 'image'
+    documentFileKind(file) === 'image' ||
+    VIDEO_OR_AUDIO_NAME.test(file.filename)
   );
+}
+
+/**
+ * A word as `ilike` looks for it anywhere in a name. Whatever isn't a letter
+ * or a digit matches any one character, so nothing typed can end the filter
+ * or widen it, and "w-9" still finds "W-9.pdf".
+ */
+function anywhere(word: string): string {
+  return `%${word.replace(/[^\p{L}\p{N}]/gu, '_')}%`;
 }
 
 interface Row extends CatchUpMessageRow {
@@ -53,13 +68,27 @@ interface RootRow extends Row {
   is_deleted: boolean;
 }
 
-function isWrittenRow(row: RootRow): boolean {
+/** What says a message with no words still holds something: its files. */
+interface WithAttachments {
+  chat_message_attachments?: readonly unknown[];
+}
+const ATTACHMENT_IDS =
+  'chat_message_attachments!chat_message_attachments_message_id_fkey(id)';
+
+function holdsSomething(row: { content: string } & WithAttachments): boolean {
+  return row.content !== '' || (row.chat_message_attachments?.length ?? 0) > 0;
+}
+
+function isMembersRow(row: RootRow): boolean {
   return (
     !row.is_deleted &&
     row.kind !== undefined &&
-    (WRITTEN_KINDS as readonly string[]).includes(row.kind) &&
-    row.content !== ''
+    (WRITTEN_KINDS as readonly string[]).includes(row.kind)
   );
+}
+
+function isWrittenRow(row: RootRow): boolean {
+  return isMembersRow(row) && row.content !== '';
 }
 
 function toMessage(row: Row): CatchUpMessageRow {
@@ -90,19 +119,30 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  /** A channel's written, undeleted messages, in a chapter channel only. */
-  private written(chapterId: string, channelId: string, count = true) {
+  /**
+   * A channel's written, undeleted messages, in a chapter channel only.
+   * `including` is the message the caller asked about, kept when it is only a
+   * file.
+   */
+  private written(
+    chapterId: string,
+    channelId: string,
+    options: { count?: boolean; including?: string } = {},
+  ) {
+    const { count = true, including } = options;
     const base = count
       ? this.supabase.from('chat_messages').select(COLUMNS, { count: 'exact' })
       : this.supabase.from('chat_messages').select(COLUMNS);
-    return base
+    const inChannel = base
       .eq('channel_id', channelId)
       .eq('chat_channels.chapter_id', chapterId)
       .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
       .eq('chat_channels.is_audit_log', false)
       .eq('is_deleted', false)
-      .in('kind', WRITTEN_KINDS)
-      .neq('content', '');
+      .in('kind', WRITTEN_KINDS);
+    return including === undefined
+      ? inChannel.neq('content', '')
+      : inChannel.or(`content.neq.,id.eq.${including}`);
   }
 
   /** {@link IChatCatchUpRepository.findRushRootIds}; a stretch here uses it too. */
@@ -130,8 +170,11 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
     before?: string;
     limit: number;
     keep: 'newest' | 'oldest';
+    including?: string;
   }): Promise<CatchUpStretch> {
-    let query = this.written(input.chapterId, input.channelId);
+    let query = this.written(input.chapterId, input.channelId, {
+      including: input.including,
+    });
     if (input.from !== undefined) query = query.gte('created_at', input.from);
     if (input.before !== undefined) {
       query = query.lt('created_at', input.before);
@@ -248,11 +291,9 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       laterRoots =
         anchorRootIdx >= 0 ? sortedRoots.slice(anchorRootIdx + 1) : sortedRoots;
 
-      let anchorReplyQuery = this.written(
-        input.chapterId,
-        input.channelId,
-        false,
-      )
+      let anchorReplyQuery = this.written(input.chapterId, input.channelId, {
+        count: false,
+      })
         .eq('thread_root_id', anchorRootId)
         .gte('created_at', place.created_at);
       if (input.before !== undefined) {
@@ -293,11 +334,9 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       }
       const firstRemaining = input.limit - assembled.length;
       if (firstRemaining > 0) {
-        let firstReplyQuery = this.written(
-          input.chapterId,
-          input.channelId,
-          false,
-        ).eq('thread_root_id', firstRoot.id);
+        let firstReplyQuery = this.written(input.chapterId, input.channelId, {
+          count: false,
+        }).eq('thread_root_id', firstRoot.id);
         if (input.before !== undefined) {
           firstReplyQuery = firstReplyQuery.lt('created_at', input.before);
         }
@@ -321,11 +360,9 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       for (const chunk of chunkIds(laterRoots.map((row) => row.id))) {
         const left = remaining - laterReplies.length;
         if (left <= 0) break;
-        let replyQuery = this.written(
-          input.chapterId,
-          input.channelId,
-          false,
-        ).in('thread_root_id', chunk);
+        let replyQuery = this.written(input.chapterId, input.channelId, {
+          count: false,
+        }).in('thread_root_id', chunk);
         if (input.before !== undefined) {
           replyQuery = replyQuery.lt('created_at', input.before);
         }
@@ -379,7 +416,7 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       const { data, error } = await this.supabase
         .from('chat_messages')
         .select(
-          'id, channel_id, created_at, thread_root_id, content, chat_message_attachments!chat_message_attachments_message_id_fkey(id), chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
+          `id, channel_id, created_at, thread_root_id, content, ${ATTACHMENT_IDS}, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)`,
         )
         .in('id', chunk)
         .eq('chat_channels.chapter_id', input.chapterId)
@@ -391,17 +428,10 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       rows.push(
         ...(
           (data ?? []) as unknown as Array<
-            CatchUpMessagePlace & {
-              id: string;
-              content: string;
-              chat_message_attachments?: readonly unknown[];
-            }
+            CatchUpMessagePlace &
+              WithAttachments & { id: string; content: string }
           >
-        ).filter(
-          (row) =>
-            row.content !== '' ||
-            (row.chat_message_attachments?.length ?? 0) > 0,
-        ),
+        ).filter(holdsSomething),
       );
     }
     const rush = await this.findRushRootIds([
@@ -444,44 +474,85 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
     channelIds: readonly string[];
     words: readonly string[];
     limit: number;
-  }): Promise<CatchUpFileMessageRow[]> {
-    if (input.channelIds.length === 0) return [];
-    let query = this.files(input.chapterId).in('channel_id', [
-      ...input.channelIds,
+  }): Promise<CatchUpFilesFound> {
+    // The files with the whole name are read on their own: a busy chapter
+    // posts more files that share one common word ("2026") than one read
+    // takes, and an older one with every word would be past the end of it.
+    const [whole, any] = await Promise.all([
+      input.words.length > 1 ? this.filesNamed(input, 'all') : null,
+      this.filesNamed(input, 'any'),
     ]);
-    // Photos outnumber files, and would fill the limit. A file imported with
-    // no type stays, and `isMedia` reads its name.
-    for (const media of ['image', 'video', 'audio']) {
-      query = query.or(
-        `content_type.is.null,content_type.not.ilike.${media}/%`,
-      );
-    }
-    if (input.words.length > 0) {
-      query = query.or(
-        input.words.map((word) => `filename.ilike.%${word}%`).join(','),
-      );
-    }
-    const { data, error } = await query
-      // By when it was posted: an imported file's own row is as new as the
-      // import.
-      .order('message(created_at)', { ascending: false })
-      .limit(input.limit);
-    if (error) throw new SupabaseQueryError(error);
     const byMessage = new Map<string, CatchUpFileMessageRow>();
-    for (const row of (data ?? []) as unknown as FileRow[]) {
+    for (const row of [...(whole?.rows ?? []), ...any.rows]) {
       if (isMedia(row)) continue;
       const { message } = row;
       const found = byMessage.get(message.id);
-      if (found) found.files.push(row.filename);
-      else {
+      if (!found) {
         byMessage.set(message.id, {
           ...toMessage(message),
           channel_id: message.channel_id,
           files: [row.filename],
         });
+      } else if (!found.files.includes(row.filename)) {
+        found.files.push(row.filename);
       }
     }
-    return [...byMessage.values()];
+    return { messages: [...byMessage.values()], cut: any.cut };
+  }
+
+  /** The newest `limit` files whose name holds every word, or any of them. */
+  private async filesNamed(
+    input: {
+      chapterId: string;
+      channelIds: readonly string[];
+      words: readonly string[];
+      limit: number;
+    },
+    match: 'all' | 'any',
+  ): Promise<{ rows: FileRow[]; cut: boolean }> {
+    // In chunks: a member of an imported chapter can open hundreds of
+    // channels, and one `in` list that long is a 414 (`chunkIds`).
+    const pages = await Promise.all(
+      chunkIds(input.channelIds).map(async (channelIds) => {
+        let query = this.files(input.chapterId).in('channel_id', channelIds);
+        // Photos outnumber files, and would fill the limit. A file imported
+        // with no type stays, and `isMedia` reads its name.
+        for (const media of ['image', 'video', 'audio']) {
+          query = query.or(
+            `content_type.is.null,content_type.not.ilike.${media}/%`,
+          );
+        }
+        if (match === 'all') {
+          for (const word of input.words) {
+            query = query.ilike('filename', anywhere(word));
+          }
+        } else if (input.words.length > 0) {
+          query = query.or(
+            input.words
+              .map((word) => `filename.ilike.${anywhere(word)}`)
+              .join(','),
+          );
+        }
+        const { data, error } = await query
+          // By when it was posted: an imported file's own row is as new as
+          // the import.
+          .order('message(created_at)', { ascending: false })
+          // One more than is kept says whether there were more.
+          .limit(input.limit + 1);
+        if (error) throw new SupabaseQueryError(error);
+        return (data ?? []) as unknown as FileRow[];
+      }),
+    );
+    const rows = pages
+      .flat()
+      .sort(
+        (a, b) =>
+          Date.parse(b.message.created_at) - Date.parse(a.message.created_at),
+      );
+    return {
+      rows: rows.slice(0, input.limit),
+      cut: rows.length > input.limit,
+    };
   }
 
   async fileNames(input: {
@@ -508,13 +579,14 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
     channelId: string;
     rootId: string;
     limit: number;
+    including?: string;
   }): Promise<CatchUpStretch | null> {
     // The thread exists when its first message is a timeline row of this
     // channel, whatever that row is: a thread can hang off a card, or off a
     // message deleted since.
     const root = await this.supabase
       .from('chat_messages')
-      .select(`${COLUMNS}, is_deleted`)
+      .select(`${COLUMNS}, is_deleted, ${ATTACHMENT_IDS}`)
       .eq('channel_id', input.channelId)
       .eq('chat_channels.chapter_id', input.chapterId)
       .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
@@ -524,13 +596,16 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       .maybeSingle();
     if (root.error) throw new SupabaseQueryError(root.error);
     if (!root.data) return null;
-    const first = root.data as RootRow;
+    const first = root.data as unknown as RootRow & WithAttachments;
     // A thread under a recruitment candidate's card is never summarized.
     if (first.kind === 'rush') return null;
-    // Read only when it is conversation, by the rule `written` applies.
-    const firstRead = isWrittenRow(first);
+    // Read only when a member posted it. One that is only a file is read too:
+    // it is what the thread is about.
+    const firstRead = isMembersRow(first) && holdsSomething(first);
 
-    const replies = await this.written(input.chapterId, input.channelId)
+    const replies = await this.written(input.chapterId, input.channelId, {
+      including: input.including,
+    })
       .eq('thread_root_id', input.rootId)
       .order('created_at', { ascending: false })
       // The first message is always read, so the replies get one fewer.

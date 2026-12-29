@@ -20,6 +20,14 @@ export interface CatchUpFileMessageRow extends CatchUpMessageRow {
   files: string[];
 }
 
+/** What a lookup of files by name found (#9330). */
+export interface CatchUpFilesFound {
+  /** Newest first, those with every word of the name before the rest. */
+  messages: CatchUpFileMessageRow[];
+  /** More files matched than were read, so an older one can be missing. */
+  cut: boolean;
+}
+
 /** Where one written message sits (#4900): what a read around it needs. */
 export interface CatchUpMessagePlace {
   channel_id: string;
@@ -45,8 +53,9 @@ export interface CatchUpStretch {
  * them (`20261112170000_ai_corpus_chat.sql`). Only messages a member wrote
  * are returned: text, announcements and imported history, not deleted and
  * not empty. Cards (events, polls, tasks) and system rows are not
- * conversation. A message that is only a file has no words, so it is read by
- * its file's name alone (`findFileMessages`).
+ * conversation. A message that is only a file has no words, so it is found by
+ * its file's name (`findFileMessages`), and a stretch leaves it out unless it
+ * is the message asked about (`including`) or the first of a thread.
  *
  * Nothing here authorizes or filters by consent. The caller has checked that
  * the member can read the channel, and decides whose messages are read.
@@ -62,6 +71,8 @@ export interface IChatCatchUpRepository {
     channelId: string;
     rootId: string;
     limit: number;
+    /** The message asked about, read even when it is only a file. */
+    including?: string;
   }): Promise<CatchUpStretch | null>;
 
   /**
@@ -78,6 +89,8 @@ export interface IChatCatchUpRepository {
     before?: string;
     limit: number;
     keep: 'newest' | 'oldest';
+    /** The message asked about, read even when it is only a file. */
+    including?: string;
   }): Promise<CatchUpStretch>;
 
   /**
@@ -99,8 +112,7 @@ export interface IChatCatchUpRepository {
   /**
    * Where a message is, when it is one this repository would read: written
    * by a member, or only a file they posted, not deleted, in a chapter
-   * channel of this chapter, and not
-   * under a recruitment candidate's card. Null otherwise, so a message id
+   * channel of this chapter, and not under a recruitment candidate's card. Null otherwise, so a message id
    * from a direct message or another chapter finds nothing.
    */
   locateMessage(input: {
@@ -120,19 +132,20 @@ export interface IChatCatchUpRepository {
   }): Promise<Map<string, CatchUpMessagePlace>>;
 
   /**
-   * The messages of these channels that carry a file, newest first (#9330):
-   * with `words`, only files whose name holds at least one of them. Photos,
-   * videos and voice messages are not files here: their names are the
-   * phone's, and say nothing. Rows under a recruitment candidate's card are
-   * the caller's to drop (`ChatCatchUpService.readableAmong`).
+   * The messages of these channels that carry a file (#9330): with `words`,
+   * only files whose name holds at least one of them. `limit` holds the files
+   * with every word and the files with any to that many each. Photos, videos
+   * and voice messages are not files here: their names are the phone's, and
+   * say nothing. Rows under a recruitment candidate's card are the caller's
+   * to drop (`ChatCatchUpService.readableAmong`).
    */
   findFileMessages(input: {
     chapterId: string;
     channelIds: readonly string[];
-    /** Letters and digits only (`wordStems`). Empty for the newest files. */
+    /** Empty for the newest files. */
     words: readonly string[];
     limit: number;
-  }): Promise<CatchUpFileMessageRow[]>;
+  }): Promise<CatchUpFilesFound>;
 
   /** The names of the files each of these messages carries, by message id. */
   fileNames(input: {

@@ -208,7 +208,7 @@ export function Timeline({
    */
   landing?: JumpLanding | null;
   /** The list is still on its way to that message, or just got there. */
-  keepLanding?: () => void;
+  keepLanding: () => void;
   /**
    * A jump is under way or has just landed: it owns where the list opens, so
    * the "New" line isn't scrolled to over it.

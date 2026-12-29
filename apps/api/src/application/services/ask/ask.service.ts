@@ -18,6 +18,7 @@ import {
   type AskStep,
   type AskStreamEvent,
   type AskUnavailableReason,
+  addEventDays,
   askStepKind,
 } from '@repo/validation';
 import {
@@ -309,9 +310,7 @@ export function longDate(date: Date, timeZone: string): string {
 
 /** The day `days` after the one a clock in `timeZone` shows, `YYYY-MM-DD`. */
 function dayFrom(now: Date, days: number, timeZone: string): string {
-  const day = new Date(`${localDateIn(now, timeZone)}T12:00:00Z`);
-  day.setUTCDate(day.getUTCDate() + days);
-  return day.toISOString().slice(0, 10);
+  return addEventDays(localDateIn(now, timeZone), days) as string;
 }
 
 /** The days a member calls by a word, and how far each is from today. */

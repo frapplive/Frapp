@@ -78,9 +78,9 @@ export const JUMP_PLACE_AGAIN_MS = 1000;
 export function useJumpToMessage<L extends JumpableList>(
   rows: readonly { message: { id: string } }[],
   resetKey: string | null,
-  placedOffset?: PlacedOffset,
+  placedOffset: PlacedOffset | undefined,
   /** Each time a jump that has to wait for rows moves on, arriving included. */
-  onNearer?: () => void,
+  onNearer: () => void,
 ) {
   const listRef = useRef<L>(null);
   const rowsRef = useRef(rows);
@@ -188,7 +188,7 @@ export function useJumpToMessage<L extends JumpableList>(
         const index = indexOf(target);
         if (index === -1) return;
         scrollTo(index);
-        onNearerRef.current?.();
+        onNearerRef.current();
       }, JUMP_RETRY_MS);
     },
     [scrollTo],

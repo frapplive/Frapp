@@ -7,7 +7,7 @@ import type {
 /**
  * The two reads of files posted in chat, over messages held in memory: a
  * name is matched the way the database matches it, one of the words anywhere
- * in it, newest message first.
+ * in it, newest message first. Every match is given, so none is ever cut.
  */
 export function chatFileReads(
   chapterId: string,
@@ -24,8 +24,8 @@ export function chatFileReads(
     .filter((row) => row.files.length > 0);
   return {
     findFileMessages: (input) =>
-      Promise.resolve(
-        filed
+      Promise.resolve({
+        messages: filed
           .filter(
             (row) =>
               input.chapterId === chapterId &&
@@ -40,9 +40,9 @@ export function chatFileReads(
             ),
           }))
           .filter((row) => row.files.length > 0)
-          .sort((a, b) => b.created_at.localeCompare(a.created_at))
-          .slice(0, input.limit),
-      ),
+          .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+        cut: false,
+      }),
     fileNames: (input) =>
       Promise.resolve(
         new Map(

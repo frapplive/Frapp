@@ -183,7 +183,6 @@ function Words({
 
 const NO_CHANNELS = () => false;
 const NO_LINKS: readonly AskLink[] = [];
-const NO_SOURCES: readonly AskSource[] = [];
 
 /** A finished answer's words, each cited line or item ending in its markers. */
 export function AskMarkdown({
@@ -191,7 +190,7 @@ export function AskMarkdown({
   citations,
   entities,
   links = NO_LINKS,
-  sources = NO_SOURCES,
+  sources,
   marker,
   canOpenChannel = NO_CHANNELS,
 }: {
@@ -200,8 +199,8 @@ export function AskMarkdown({
   entities: readonly AskEntity[];
   /** `answer.links`, under the names they read by (`useAskLinks`). */
   links?: readonly AskLink[];
-  /** `answer.sources`: a channel named beside a message cited from it opens there. */
-  sources?: readonly AskSource[];
+  /** `answer.sources`: a channel named opens at a message cited from it. */
+  sources: readonly AskSource[];
   marker: AskMarkerDraw;
   canOpenChannel?: (channelId: string) => boolean;
 }) {

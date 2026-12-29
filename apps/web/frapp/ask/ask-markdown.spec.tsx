@@ -17,6 +17,7 @@ describe("AskMarkdown", () => {
         text="Formal is **April 11**."
         citations={[{ source: 0, at: 23, quote: "" }]}
         entities={[]}
+        sources={[]}
         marker={marker}
       />,
     );
@@ -35,6 +36,7 @@ describe("AskMarkdown", () => {
           { type: "channel", id: "c1", name: "officers" },
           { type: "channel", id: "c2", name: "exec" },
         ]}
+        sources={[]}
         marker={marker}
         canOpenChannel={(id) => id === "c1"}
       />,
@@ -46,13 +48,20 @@ describe("AskMarkdown", () => {
     );
     expect(screen.queryByRole("link", { name: "#exec" })).toBeNull();
     rerender(
-      <AskMarkdown text={text} citations={[]} entities={[]} marker={marker} />,
+      <AskMarkdown
+        text={text}
+        citations={[]}
+        entities={[]}
+        sources={[]}
+        marker={marker}
+      />,
     );
     expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("opens a channel at the message cited from it, and counts the press", () => {
-    const text = "You asked in #officers. Nobody has answered in #officers.";
+    const text =
+      "You asked in #officers. Nobody has answered in #officers or #exec.";
     const said = {
       id: "s1",
       kind: "chat",
@@ -67,22 +76,27 @@ describe("AskMarkdown", () => {
         <AskMarkdown
           text={text}
           citations={[{ source: 0, at: text.indexOf(" Nobody"), quote: "" }]}
-          entities={[{ type: "channel", id: "c1", name: "officers" }]}
+          entities={[
+            { type: "channel", id: "c1", name: "officers" },
+            { type: "channel", id: "c2", name: "exec" },
+          ]}
           sources={[said]}
           marker={marker}
           canOpenChannel={() => true}
         />
       </SourceOpened>,
     );
-    const [asked, unanswered] = screen.getAllByRole("link", {
-      name: "#officers",
-    });
-    expect(asked).toHaveAttribute("href", "/chat?channel=c1&message=m1");
-    // Nothing is cited after this one, so it opens the channel.
-    expect(unanswered).toHaveAttribute("href", "/chat?channel=c1");
-    fireEvent.click(unanswered!);
+    const named = screen.getAllByRole("link", { name: "#officers" });
+    expect(named).toHaveLength(2);
+    for (const link of named) {
+      expect(link).toHaveAttribute("href", "/chat?channel=c1&message=m1");
+    }
+    // Nothing is cited from this one, so it opens the channel.
+    const uncited = screen.getByRole("link", { name: "#exec" });
+    expect(uncited).toHaveAttribute("href", "/chat?channel=c2");
+    fireEvent.click(uncited);
     expect(opened).not.toHaveBeenCalled();
-    fireEvent.click(asked!);
+    fireEvent.click(named[0]!);
     expect(opened).toHaveBeenCalledTimes(1);
   });
 
@@ -101,6 +115,7 @@ describe("AskMarkdown", () => {
             has_image: false,
           },
         ]}
+        sources={[]}
         marker={marker}
       />,
     );
@@ -131,6 +146,7 @@ describe("AskMarkdown", () => {
           { source: 2, at: at(second, "part."), quote: "" },
         ]}
         entities={[]}
+        sources={[]}
         marker={draw}
       />,
     );

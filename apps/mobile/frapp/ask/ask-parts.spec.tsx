@@ -52,6 +52,7 @@ describe("AskMarkdown on the phone", () => {
         text="Formal is **April 11**."
         citations={[{ source: 0, at: 23, quote: "" }]}
         entities={[]}
+        sources={[]}
         marker={marker}
       />,
     );
@@ -75,6 +76,7 @@ describe("AskMarkdown on the phone", () => {
           { source: 2, at: at(second, "part."), quote: "" },
         ]}
         entities={[]}
+        sources={[]}
         marker={marker}
       />,
     );
@@ -102,6 +104,7 @@ describe("AskMarkdown on the phone", () => {
           { type: "channel", id: "c1", name: "officers" },
           { type: "channel", id: "c2", name: "exec" },
         ]}
+        sources={[]}
         marker={marker}
         canOpenChannel={(id) => id === "c1"}
         onOpenChannel={open}

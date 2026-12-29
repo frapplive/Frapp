@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { documentFileKind } from '@repo/validation';
+import { documentFileKind, isModuleEnabled } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
@@ -19,6 +19,7 @@ import type {
   AgentToolResult,
 } from '../agent-tool';
 import {
+  CHAT_OFF_NOTE,
   FILE_NAME_MAX,
   distinctEntities,
   fitSources,
@@ -33,7 +34,10 @@ import { DOCUMENT_SOURCE_TYPE } from './search-records.tool';
 
 /** Files one result lists. */
 const LISTED = 15;
-/** Files posted in channels one lookup reads, newest first. */
+/**
+ * Files posted in channels one lookup reads, newest first: this many with
+ * every word of the name, and this many with any of them.
+ */
 const CHAT_FILES_READ = 60;
 
 const KINDS = ['any', 'pdf', 'word', 'spreadsheet', 'slides', 'image'] as const;
@@ -156,15 +160,56 @@ interface ChatFiles {
   files: FoundFile[];
   /** Messages whose file has the whole name, left out for consent. */
   withheld: WithheldMessage[];
+  /** Why a file posted in a channel can be missing here. Null when none can. */
+  unread: keyof typeof UNREAD | null;
 }
+
+/**
+ * What a lookup did not read of the files posted in channels. Said whenever
+ * the file asked for wasn't found, so "it isn't there" is never said of a
+ * place nobody looked.
+ */
+const UNREAD = {
+  off: `${CHAT_OFF_NOTE} Files posted in channels were not looked for either.`,
+  pictures:
+    'Pictures posted in channels have no names to look up, so one may be there: look for it in the messages.',
+  older:
+    'Only the newest files posted in channels were looked through, so an older one may be there: try the one word of its name that the fewest files would have.',
+} as const;
 
 /**
  * Said when no file holds every word of the name. Handed the one file whose
  * name held "roster", Ask gave it to a member who had asked for a different
  * roster.
  */
-const PART_OF_THE_NAME =
-  "No file you can open, in Documents or posted in a channel, has every word of that name. When a word one lacks is what tells the one asked for from another, it is a different file: look for the one asked for in the messages too, and if you don't find it, say so before you name one of these.";
+function partOfTheName(where: string, chatOff: boolean): string {
+  const none = where
+    ? `No file you can open, ${where}, has every word of that name.`
+    : 'No file listed here has every word of that name.';
+  const then = chatOff
+    ? "say you couldn't find the one asked for before you name one of these."
+    : "look for the one asked for in the messages too, and if you don't find it, say so before you name one of these.";
+  return `${none} When a word one lacks is what tells the one asked for from another, it is a different file: ${then}`;
+}
+
+/** Said when no file matches at all. */
+function noFile(
+  kind: Kind,
+  named: boolean,
+  where: string,
+  chatOff: boolean,
+): string {
+  const file = kind === 'any' ? 'file' : `file that is ${KIND_WORDS[kind]}`;
+  if (!named) {
+    return where
+      ? `There is no ${file} you can open ${where}.`
+      : `No ${file} was found.`;
+  }
+  const none = where
+    ? `No ${file} you can open, ${where}, has a name with those words.`
+    : `No ${file} was found with those words in its name.`;
+  return `${none} Try fewer or other words from its name${chatOff ? '.' : ', and look for it in the messages.'}`;
+}
 
 /**
  * Which words of the name each file listed lacks, by its id. In the note and
@@ -196,15 +241,18 @@ function lackNote(
  * them by its name (Paul, 2026-12-28, #9330). It is the message it was posted
  * in: the source opens there, and every rule of a message a model reads holds
  * (`ChatCatchUpService.readableAmong`). What is in it is never read.
+ *
+ * No module turns the tool off: a chapter without Documents still posts files
+ * in its channels. The library is read only while Documents is on.
  */
 @Injectable()
 export class FindDocumentsTool implements AgentReadTool<Args> {
   readonly name = 'find_documents';
   readonly description =
-    "Finds files by their name, or lists the newest ones: those in the chapter's Documents, with each file's format, folder and upload date and whether Frapp can read what is in it, and those posted in the channels the member can open, with the message each was posted in. Use it whenever the member names a file or says they just uploaded one; read_document then reads one in Documents that Frapp can read.";
+    "Finds files by their name, or lists the newest ones: those in the chapter's Documents, with each file's format, folder and upload date and whether Frapp can read what is in it, and those posted in the channels the member can open, with the message each was posted in (never a photo, a video or a voice message). Use it whenever the member names a file or says they just uploaded one; read_document then reads one in Documents that Frapp can read.";
   readonly reading = 'Looking through files';
   readonly permission = SystemPermissions.MEMBERS_VIEW;
-  readonly module = 'documents';
+  readonly module = null;
   readonly effect = 'read' as const;
   readonly input = input;
 
@@ -230,6 +278,20 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
           b.score - a.score ||
           b.at.localeCompare(a.at),
       );
+    const where = [
+      this.documentsOn(context) ? 'in Documents' : null,
+      chat.unread === null ? 'posted in a channel' : null,
+    ]
+      .filter(Boolean)
+      .join(' or ');
+    const chatOff = chat.unread === 'off';
+    // Nothing is missing from a full list of the newest files, or once a file
+    // has every word of the name.
+    const answered = words.length
+      ? matching[0]?.missing.length === 0
+      : chat.unread === 'older' && matching.length > LISTED;
+    const unread =
+      chat.unread === null || answered ? null : UNREAD[chat.unread];
     const hidden = withheldNote(chat.withheld, timeZone);
     const leftOut = {
       leftOutMessages: chat.withheld.length,
@@ -237,13 +299,9 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
     };
     const ranked = matching.slice(0, LISTED);
     if (ranked.length === 0) {
-      const ofKind =
-        args.kind === 'any' ? '' : ` that is ${KIND_WORDS[args.kind]}`;
-      const none = words.length
-        ? `No file you can open${ofKind}, in Documents or posted in a channel, has a name with those words. Try fewer or other words from its name, and look for it in the messages.`
-        : `There is no file${ofKind} that you can open.`;
+      const none = noFile(args.kind, words.length > 0, where, chatOff);
       return {
-        ...nothing(chapterId, [none, hidden].filter(Boolean).join(' ')),
+        ...nothing(chapterId, [none, unread, hidden].filter(Boolean).join(' ')),
         ...leftOut,
       };
     }
@@ -264,7 +322,7 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
     const fitted = fitSources(built.map(({ source }) => source));
     const shown = new Set(fitted.sources.map(({ id }) => id));
     const notes = [
-      matching[0].missing.length > 0 ? PART_OF_THE_NAME : null,
+      matching[0].missing.length > 0 ? partOfTheName(where, chatOff) : null,
       lackNote(
         built
           .filter(({ source }) => shown.has(source.id))
@@ -273,6 +331,7 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
       matching.length > ranked.length || fitted.dropped > 0
         ? 'More files matched than are listed here: the closest names first, then the newest. Add words from the name to narrow it.'
         : null,
+      unread,
       hidden,
     ].filter((line) => line !== null);
     return {
@@ -288,13 +347,18 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
     };
   }
 
-  /** The files in Documents this member may see. */
+  private documentsOn(context: AgentToolContext): boolean {
+    return isModuleEnabled(context.enabledModules, 'documents');
+  }
+
+  /** The files in Documents this member may see: none with Documents off. */
   private async inDocuments(
     kind: Kind,
     words: readonly string[],
     context: AgentToolContext,
   ): Promise<FoundFile[]> {
     const { chapterId, userId, timeZone } = context;
+    if (!this.documentsOn(context)) return [];
     const library = await this.documents.findByChapter(chapterId, userId);
     return library
       .filter((doc) => doc.chapter_id === chapterId && isOfKind(doc, kind))
@@ -325,11 +389,8 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
   ): Promise<ChatFiles> {
     const { chapterId, userId, timeZone } = context;
     const reader = { chapterId, userId };
-    // A name with no word in it ("W-9") is looked up in Documents alone: the
-    // database is only ever handed letters and digits.
-    const lookups = words.filter((word) => /^[\p{L}\p{N}]+$/u.test(word));
-    if (words.length > 0 && lookups.length === 0) {
-      return { files: [], withheld: [] };
+    if (kind === 'image') {
+      return { files: [], withheld: [], unread: 'pictures' };
     }
     const channels = new Map(
       (await this.scope.openChannels(context)).map((channel) => [
@@ -337,14 +398,13 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
         channel,
       ]),
     );
-    const rows = (
-      await this.catchUp.findFiles(
-        reader,
-        [...channels.keys()],
-        lookups,
-        CHAT_FILES_READ,
-      )
-    )
+    const found = await this.catchUp.findFiles(
+      reader,
+      [...channels.keys()],
+      words,
+      CHAT_FILES_READ,
+    );
+    const rows = found.messages
       .map((row) => ({
         ...row,
         files: row.files.filter((name) =>
@@ -356,10 +416,11 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
       }))
       .filter((row) => row.files.length > 0);
     const rowOf = new Map(rows.map((row) => [row.id, row]));
-    const { messages, withheld } = await this.catchUp.readableAmong(
+    const { messages, withheld, chatOff } = await this.catchUp.readableAmong(
       reader,
       rows,
     );
+    if (chatOff) return { files: [], withheld: [], unread: 'off' };
     const roles = await this.scope.authorRoles(
       context,
       messages.map((message) => message.senderId),
@@ -368,8 +429,9 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
       const row = rowOf.get(message.id);
       const channel = channels.get(row?.channel_id ?? '');
       if (!row || !channel) return [];
-      // What was said with a file names it as often as its own name does:
-      // "the parking roster", on "Fall 2026.xlsx".
+      // What was said with a file can hold the rest of its name: "for
+      // parking", on "Fall roster.xlsx". A file whose own name has none of
+      // the words is `search_messages`' to find, by what was said with it.
       const missing = notIn([...row.files, message.content], words);
       return [
         {
@@ -396,6 +458,7 @@ export class FindDocumentsTool implements AgentReadTool<Args> {
             ({ id }) => notIn(rowOf.get(id)?.files ?? [], words).length === 0,
           )
         : [],
+      unread: found.cut ? 'older' : null,
     };
   }
 }

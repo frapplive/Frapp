@@ -1619,6 +1619,27 @@ describe('AskService', () => {
     expect(events.some((event) => event.type === 'done')).toBe(false);
   });
 
+  it("tells the model today and the days beside it, by the asker's clock (#9330)", async () => {
+    const { service, loop } = build({});
+    // Half past ten at night on November 12 in New York, the 13th in London.
+    const late = new Date('2026-11-13T03:30:00.000Z');
+    for await (const event of service.ask(input(), late)) void event;
+    const { system } = (loop.run.mock.calls as unknown[][])[0][0] as {
+      system: string;
+    };
+    expect(system).toContain(
+      'Today is Thursday, November 12, 2026. Yesterday was Wednesday, November 11, 2026, and tomorrow is Friday, November 13, 2026.',
+    );
+    // The two rules behind a wrong file handed over, and "On December 28"
+    // written on December 28.
+    expect(system).toContain(
+      'check that what you found is the very thing the member asked about',
+    );
+    expect(system).toContain(
+      'call today, yesterday and tomorrow by those words',
+    );
+  });
+
   it('labels chat as chat, and flags the answer', async () => {
     const chat = source({
       id: 'passage:c1',

@@ -389,10 +389,50 @@ describe("remarkAskChannelMessages", () => {
     ).toEqual(["0", "channel", "1"]);
   });
 
-  it("opens the channel when its message is cited in another paragraph", () => {
+  it("opens at the last message cited before it, when none is cited after it there", () => {
     expect(
       opensAt(
-        ["See #officers for more.", "The vote passed."],
+        ["Dues are up. Then late fees. Ask in #officers.", "The vote passed."],
+        [
+          ["up.", 0],
+          ["fees.", 1],
+          ["passed.", 2],
+        ],
+        ["officers", "officers", "officers"],
+      ),
+    ).toEqual(["1"]);
+  });
+
+  it("opens the name that leads a list at the first message the list cites", () => {
+    expect(
+      opensAt(
+        ["In #officers:", "Dues are up.", "The vote passed."],
+        [
+          ["up.", 1],
+          ["passed.", 0],
+        ],
+        ["officers", "officers"],
+      ),
+    ).toEqual(["1"]);
+  });
+
+  it("opens a name that ends an answer at the last message cited above it", () => {
+    expect(
+      opensAt(
+        ["Dues are up.", "The vote passed.", "Both are in #officers."],
+        [
+          ["up.", 0],
+          ["passed.", 1],
+        ],
+        ["officers", "officers"],
+      ),
+    ).toEqual(["1"]);
+  });
+
+  it("opens the channel when nothing in the answer is cited from it", () => {
+    expect(
+      opensAt(
+        ["See #exec for more.", "The vote passed."],
         [["passed.", 0]],
         ["officers"],
       ),

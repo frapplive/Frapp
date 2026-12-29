@@ -111,7 +111,7 @@ function build(options: {
     // Not read by Catch me up: Ask History's check (#7425).
     locateMessages: jest.fn(async () => new Map()),
     // Nor these: Ask's tools read the names of files (#9330).
-    findFileMessages: jest.fn(async () => []),
+    findFileMessages: jest.fn(async () => ({ messages: [], cut: false })),
     fileNames: jest.fn(async () => new Map([['m-1', ['Budget.xlsx']]])),
   };
   const blocks = {
@@ -338,7 +338,13 @@ describe('ChatCatchUpService', () => {
         stretches.readChannelWindow.mock.calls.map(([call]) => call),
       ).toEqual([
         expect.objectContaining({ before: at, limit: 4, keep: 'newest' }),
-        expect.objectContaining({ from: at, limit: 5, keep: 'oldest' }),
+        // The message asked about is kept even when it is only a file.
+        expect.objectContaining({
+          from: at,
+          limit: 5,
+          keep: 'oldest',
+          including: 'msg-hit',
+        }),
       ]);
       expect(read?.notRead).toBe(0);
     });
@@ -360,6 +366,7 @@ describe('ChatCatchUpService', () => {
         channelId: CHANNEL,
         rootId: 'msg-root',
         limit: 20,
+        including: 'msg-reply',
       });
 
       const root = build({

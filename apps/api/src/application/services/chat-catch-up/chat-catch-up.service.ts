@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { isDirectChannel } from '@repo/validation';
 import {
   CHAT_CATCH_UP_REPOSITORY,
-  type CatchUpFileMessageRow,
+  type CatchUpFilesFound,
   type CatchUpMessagePlace,
   type CatchUpMessageRow,
   type CatchUpStretch,
@@ -222,11 +222,13 @@ export class ChatCatchUpService {
         ...scope,
         rootId: threadRootId,
         limit,
+        ...(messageId === null ? {} : { including: messageId }),
       });
       if (!thread) return null;
       stretch = thread;
     } else if (place) {
-      // The message itself opens the later half, so it is always read.
+      // The message itself opens the later half, so it is always read, one
+      // that is only a file included.
       const before = Math.floor((limit - 1) / 2);
       const [earlier, later] = await Promise.all([
         before > 0
@@ -242,6 +244,7 @@ export class ChatCatchUpService {
           from: place.created_at,
           limit: limit - before,
           keep: 'oldest',
+          ...(messageId === null ? {} : { including: messageId }),
         }),
       ]);
       stretch = {
@@ -419,16 +422,17 @@ export class ChatCatchUpService {
 
   /**
    * The messages of these channels that carry a file whose name holds one of
-   * `words`, or the newest that carry one (#9330). The rows as stored: the
-   * caller has checked this reader can open each channel, and gives a model
-   * only what {@link readableAmong} lets through.
+   * `words`, or the newest that carry one, and whether there were more than
+   * `limit` (#9330). The rows as stored: the caller has checked this reader
+   * can open each channel, and gives a model only what {@link readableAmong}
+   * lets through.
    */
   async findFiles(
     reader: ChatReader,
     channelIds: readonly string[],
     words: readonly string[],
     limit: number,
-  ): Promise<CatchUpFileMessageRow[]> {
+  ): Promise<CatchUpFilesFound> {
     return this.stretches.findFileMessages({
       chapterId: reader.chapterId,
       channelIds,

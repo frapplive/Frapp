@@ -18,11 +18,13 @@ function fakeList() {
   };
 }
 
+const NOTHING = () => {};
+
 function setup(initialRows = rows("a", "b", "c", "d"), resetKey = "chan-1") {
   const list = fakeList();
   const hook = renderHook(
     ({ r, key }: { r: typeof initialRows; key: string }) =>
-      useJumpToMessage<JumpableList>(r, key),
+      useJumpToMessage<JumpableList>(r, key, undefined, NOTHING),
     { initialProps: { r: initialRows, key: resetKey } },
   );
   (hook.result.current.listRef as { current: JumpableList | null }).current =
@@ -80,6 +82,7 @@ describe("useJumpToMessage", () => {
         rows("a", "b", "c", "d"),
         "chan-1",
         placed,
+        NOTHING,
       ),
     );
     (hook.result.current.listRef as { current: JumpableList | null }).current =
@@ -114,8 +117,11 @@ describe("useJumpToMessage", () => {
     const list = fakeList();
     let drawn = false;
     const hook = renderHook(() =>
-      useJumpToMessage<JumpableList>(rows("a", "b"), "chan-1", () =>
-        drawn ? 0 : null,
+      useJumpToMessage<JumpableList>(
+        rows("a", "b"),
+        "chan-1",
+        () => (drawn ? 0 : null),
+        NOTHING,
       ),
     );
     (hook.result.current.listRef as { current: JumpableList | null }).current =

@@ -254,7 +254,8 @@ export function distinctEntities(entities: readonly AgentEntity[]) {
 /**
  * A message's words, and the names of the files posted with it. A name is a
  * member's words too, so it stands after the colon with them, exactly as
- * written: a quote of it has to match.
+ * written: a quote of it has to match. A message with neither is one asked
+ * about by its id or a thread's first, and holds what is never named.
  */
 function said(message: CatchUpMessage): string {
   const files = message.files ?? [];
@@ -262,14 +263,16 @@ function said(message: CatchUpMessage): string {
     .slice(0, FILES_NAMED)
     .map((name) => flat(name, FILE_NAME_MAX));
   const rest = files.length - named.length;
-  return [
-    flat(message.content, MESSAGE_TEXT_MAX),
-    named.length > 0
-      ? `[attached: ${named.join(', ')}${rest > 0 ? `, and ${rest} more` : ''}]`
-      : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  return (
+    [
+      flat(message.content, MESSAGE_TEXT_MAX),
+      named.length > 0
+        ? `[attached: ${named.join(', ')}${rest > 0 ? `, and ${rest} more` : ''}]`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ') || '[a photo, a video or a voice message]'
+  );
 }
 
 /**
