@@ -46,7 +46,8 @@ the targets resolve — so add the row in the same change that adds the topic fi
 | Reports and export                                   | [`reports.md`](reports.md)                 |
 | Legal (ToS, Privacy, FERPA)                          | [`legal.md`](legal.md)                     |
 | Data retention                                       | [`data-retention.md`](data-retention.md)   |
-| Campus spaces, cross-chapter messages, campus moderation (proposed) | [`campus-spaces.md`](campus-spaces.md) |
+| Messages between chapters, and a council's job channels (approved; being built) | [`chat/between-chapters.md`](chat/between-chapters.md) |
+| Campus spaces and campus moderation (proposed)       | [`campus-spaces.md`](campus-spaces.md) |
 | Alumni features                                      | [`alumni.md`](alumni.md)                   |
 | Chapter branding                                     | [`branding.md`](branding.md)               |
 | Settings shell, customization, audit                 | [`settings/`](settings/README.md)          |
@@ -65,7 +66,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 
 ## Security Invariants
 - Every endpoint needs a sign-in. A new public one is a deliberate addition, and its token, signature or limit is its credential.
-- All data access is scoped by `chapter_id`. No endpoint reaches another chapter's data, except the suggestions board, which every chapter reads without names ([`suggestions.md`](suggestions.md#who-sees-a-name)).
+- All data access is scoped by `chapter_id`. No endpoint reaches another chapter's data, except the suggestions board, which every chapter reads without names ([`suggestions.md`](suggestions.md#who-sees-a-name)), and [messages between chapters](chat/between-chapters.md).
 - The Stripe webhook has no rate limit, because Stripe sends bursts from a few shared addresses and a 429 would drop billing events. Its signature is the control.
 - The calendar feed has no ordinary limit either, because calendar services share addresses the same way. Its token is the control, and only lookups that find no link are limited.
 - A request over a limit that carries an invalid sign-in token gets a 401 and not a 429, so the app refreshes or signs out as it would anyway.

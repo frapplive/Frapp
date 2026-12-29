@@ -20,6 +20,7 @@ What someone changing a council's calendar or its scan check-in has to know and 
 ## The code
 
 - The council's link never changes, so it can go on a slide. The code on the page it opens keeps changing, so a photo of it stops working soon after it is taken.
+- An officer can hold up the same changing code on their own phone (Show the code, [#9148](https://github.com/frapplive/Frapp/issues/9148)). It reads the slide link's page, so it closes with check-in and is never the still picture.
 - The page is public, because the computer in the room is often nobody's own. Its key is separate from the event's id, which chapters can read, so nobody in a chapter can work the link out.
 - The picture of the code is for a room with no internet. It can't change, so a photo of it works for as long as check-in is open. That is the price of having it.
 - Someone in the room can still send the code to a friend, who has a short time to use it. Checking location would stop that by asking everyone for theirs, so it isn't done.

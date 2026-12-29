@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { ControlSize } from "../control-size/control-size";
+import type { PlateSide } from "../stands-on/stands-on";
 import type { SymbolName } from "../symbol/symbol.model";
 
 /**
@@ -10,7 +11,7 @@ import type { SymbolName } from "../symbol/symbol.model";
  *   quiet button beside it is.
  * - `glass`: a round of glass over a drawn sky, on the phone.
  * - `paper`: a ticket's bright end, in ink. `card`: the dark of a colored
- *   card, in its light ink.
+ *   card, in its light ink. On a plate it takes the one that reads there.
  */
 export type IconButtonSurface = "plain" | "filled" | "glass" | "paper" | "card";
 
@@ -46,6 +47,10 @@ export type IconButtonProps = {
    */
   track?: string;
 };
+
+/** What it stands on, where its caller doesn't say. */
+export const standsOn = (side: PlateSide | null): IconButtonSurface =>
+  side === null ? "plain" : side === "day" ? "paper" : "card";
 
 /** What an icon button wears, worked out once for both drawings. */
 export function iconButtonPicks(

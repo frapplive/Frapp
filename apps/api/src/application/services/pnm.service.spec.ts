@@ -85,7 +85,7 @@ function list(over: Partial<MasterList> = {}): MasterList {
       {
         id: CH_A,
         name: 'Alpha',
-        branding: { short_name: 'ALF' },
+        branding: { short_name: 'ALF', colors: { accent: '#3E7BD6' } },
         invited: false,
         interested: 2,
         bids: 1,
@@ -153,6 +153,7 @@ function setup() {
     createSeason: jest.fn(),
     updateSeason: jest.fn(),
     readMasterList: jest.fn().mockResolvedValue(list()),
+    readRecruitmentCounts: jest.fn().mockResolvedValue(list()),
     advanceSeasons: jest.fn().mockResolvedValue([]),
     findRegistrantIds: jest.fn().mockResolvedValue(['pnm-1']),
     findAllRegistrantIds: jest.fn().mockResolvedValue(['pnm-1', 'pnm-2']),
@@ -240,6 +241,27 @@ describe('PnmService — the master list', () => {
     ]);
     expect(chapters[0]).not.toHaveProperty('branding');
     expect(chapters[0]).toHaveProperty('mark_text');
+    expect(chapters.map((c) => c.color)).toEqual(['#3E7BD6', '#DDB844']);
+  });
+
+  it('gives the counts alone from a read that logs nobody', async () => {
+    const { service, pnms } = setup();
+
+    const counts = await service.recruitmentCounts(COUNCIL, ACTOR);
+    const { season, chapters } = await service.masterList(COUNCIL, ACTOR, null);
+
+    expect(counts).toEqual({ season, chapters, signed_up: 2 });
+    expect(pnms.readRecruitmentCounts).toHaveBeenCalledWith(COUNCIL, ACTOR);
+    expect(pnms.readMasterList).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives no counts to a council that runs no recruitment', async () => {
+    const { service, chapters } = setup();
+    chapters.findById.mockResolvedValue(council({ recruitment_model: 'none' }));
+
+    await expect(
+      service.recruitmentCounts(COUNCIL, ACTOR),
+    ).rejects.toBeInstanceOf(NotAllowedError);
   });
 
   it('never carries a phone number or a pick by itself: only whether there is one, and who joined', async () => {

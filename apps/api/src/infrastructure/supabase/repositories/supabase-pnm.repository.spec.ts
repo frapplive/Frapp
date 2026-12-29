@@ -146,6 +146,21 @@ describe('SupabasePnmRepository — two councils at one school', () => {
     ]);
   });
 
+  it('readRecruitmentCounts shows nobody, so asks for nobody to be logged', async () => {
+    const { harness, repo } = setup();
+    await repo.readRecruitmentCounts(CHAPTER_A, 'user-1');
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'council_school_list',
+        args: {
+          p_council_id: CHAPTER_A,
+          p_actor_user_id: 'user-1',
+          p_fields: [],
+        },
+      },
+    ]);
+  });
+
   it('asks nothing for no PNMs', async () => {
     const { harness, repo } = setup();
     await expect(repo.findLivePnmsAtSchool(CHAPTER_A, [])).resolves.toEqual([]);

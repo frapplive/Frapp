@@ -1,5 +1,6 @@
 "use client";
 
+import type { SymbolName } from "@repo/theme/symbols";
 import { failureLine } from "./error-copy";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
@@ -74,6 +75,32 @@ export function useCouncilChapters(options?: { enabled?: boolean }) {
       });
       if (error) throw error;
       return (data ?? []) as CouncilChapterRow[];
+    },
+    enabled: (options?.enabled ?? true) && !!councilId,
+    staleTime: 30_000,
+  });
+}
+
+/** What the council's events asked of one of its chapters this semester. */
+export type CouncilChapterSemester =
+  components["schemas"]["CouncilEventChapterDetailDto"]["semester"];
+
+/** That, newest first (`council:calendar_manage`). */
+export function useCouncilChapterSemester(
+  chapterId: string,
+  options?: { enabled?: boolean },
+) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    queryKey: [...councilChaptersKey(councilId), "semester", chapterId],
+    queryFn: async ({ signal }): Promise<CouncilChapterSemester> => {
+      const { data, error } = await client.GET(
+        "/v1/council/chapters/{chapterId}/semester",
+        { params: { path: { chapterId } }, signal },
+      );
+      if (error) throw error;
+      return data ?? [];
     },
     enabled: (options?.enabled ?? true) && !!councilId,
     staleTime: 30_000,
@@ -431,13 +458,24 @@ export function councilMemberSteps(
   return [row.link.status === "suspended" ? "reinstate" : "suspend", "remove"];
 }
 
-/** Each member step's words, and whether it destroys something. */
+/** Each member step's words and symbol, and whether it destroys something. */
 export const COUNCIL_MEMBER_STEP_WORDS: Readonly<
-  Record<CouncilMemberStep, { label: string; danger: boolean }>
+  Record<
+    CouncilMemberStep,
+    { label: string; icon: SymbolName; danger: boolean }
+  >
 > = {
-  reinstate: { label: COUNCIL_CHAPTERS_COPY.reinstate, danger: false },
-  suspend: { label: COUNCIL_CHAPTERS_COPY.suspend, danger: false },
-  remove: { label: COUNCIL_CHAPTERS_COPY.remove, danger: true },
+  reinstate: {
+    label: COUNCIL_CHAPTERS_COPY.reinstate,
+    icon: "retry",
+    danger: false,
+  },
+  suspend: {
+    label: COUNCIL_CHAPTERS_COPY.suspend,
+    icon: "block",
+    danger: false,
+  },
+  remove: { label: COUNCIL_CHAPTERS_COPY.remove, icon: "close", danger: true },
 };
 
 /**

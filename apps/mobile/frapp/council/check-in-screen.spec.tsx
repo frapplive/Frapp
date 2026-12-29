@@ -26,8 +26,13 @@ import { forgetScans, peekScanReturn } from "@/frapp/council/kept-scan";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
-const COUNCIL = { id: "c", name: "Interfraternity Council", mark_text: "IFC" };
-const CHI = { id: "chi", name: "Chi Phi", mark_text: null };
+const COUNCIL = {
+  id: "c",
+  name: "Interfraternity Council",
+  mark_text: "IFC",
+  color: "#33475b",
+};
+const CHI = { id: "chi", name: "Chi Phi", mark_text: null, color: "#b3261e" };
 const START = {
   pass: "pass-1",
   event: { id: "e1", name: "Hazing prevention" },
@@ -128,7 +133,10 @@ describe("a council event's code in the app", () => {
       mine: { data: { here: null } },
       typed: { data: { ...HERE, already: false } },
     });
+    // The event's own ticket, over whose event it is.
+    expect(words).toContain("Hazing prevention");
     expect(words).toContain(WORDS.title);
+    expect(words).toContain("Interfraternity Council");
     await act(async () =>
       last(new RegExp(`^${WORDS.name}$`), "onChangeText").props.onChangeText(
         "Sam Ortiz",
@@ -141,6 +149,8 @@ describe("a council event's code in the app", () => {
       h.POST.mock.calls.find(([path]) => path.endsWith("/typed"))?.[1].body,
     ).toMatchObject({ pass: "pass-1", name: "Sam Ortiz", chapter_id: "chi" });
     expect(said()).toContain(WORDS.youreHere);
+    expect(said()).toContain("Hazing prevention");
+    expect(said()).toContain("Sam Ortiz");
     expect(said()).toContain(WORDS.someoneElse);
   });
 

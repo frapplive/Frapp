@@ -170,6 +170,11 @@ export interface CalendarEvent extends EventTimingFields {
    * asks the viewer to come, `needed` how many the chapter sends.
    */
   council?: { name: string; mine: boolean; needed: number };
+  /**
+   * On a council's own calendar, one of its events: the color its kind has,
+   * for a council has no types, and what it asks of each chapter.
+   */
+  own?: { color: EventTypeColorKey; asks: string | null };
   /** Who made it: its menu gives them Edit and Delete too (`eventGrantsFor`). */
   created_by?: string | null;
 }
@@ -553,6 +558,7 @@ function eventDetails(
 ): string[] {
   return [
     event.location,
+    event.own?.asks,
     event.council?.name,
     event.council?.needed
       ? COUNCIL_VISIT_WORDS.fromUs(event.council.needed)
@@ -703,6 +709,17 @@ function stillOpen(task: CalendarTask): boolean {
   return task.state === "open" || task.state === "overdue";
 }
 
+/** Its type's color, or its kind's on a council's own calendar. */
+function colorOf(
+  event: CalendarEvent,
+  types: ReadonlyMap<string, CalendarType>,
+): EventTypeColorKey | null {
+  if (event.own) return event.own.color;
+  return event.event_type_id
+    ? (types.get(event.event_type_id)?.color ?? null)
+    : null;
+}
+
 function eventRow(
   event: CalendarEvent,
   types: ReadonlyMap<string, CalendarType>,
@@ -748,7 +765,7 @@ function eventRow(
       typeName: type?.name,
       council: !!event.council,
     }),
-    color: type?.color ?? null,
+    color: colorOf(event, types),
     required: input.required(event.attendance),
     mark,
     on,
@@ -1053,9 +1070,7 @@ export function calendarMonth(
       today: day === today,
       events: (parts.events.get(day) ?? []).map((event) => ({
         event,
-        color: event.event_type_id
-          ? (types.get(event.event_type_id)?.color ?? null)
-          : null,
+        color: colorOf(event, types),
       })),
       birthdays: parts.birthdays.get(day) ?? [],
       tasks: parts.tasks.get(day) ?? [],
@@ -1186,6 +1201,12 @@ export function useCalendarData(
 
 export type CalendarData = ReturnType<typeof useCalendarData>;
 
+/** What a list of days or a month is drawn from: a chapter's, or a council's. */
+export type CalendarDrawn = Omit<
+  CalendarScheduleInput,
+  "invited" | "required" | "from" | "now"
+> & { attendance: Pick<CalendarScheduleInput, "invited" | "required"> };
+
 /** Whether Schedule has nothing at all: no day with a row, nothing overdue. */
 export function nothingOnSchedule(schedule: CalendarSchedule): boolean {
   return (
@@ -1195,9 +1216,9 @@ export function nothingOnSchedule(schedule: CalendarSchedule): boolean {
   );
 }
 
-/** Schedule from {@link useCalendarData}'s answer. */
+/** Schedule from {@link useCalendarData}'s answer, or a council's. */
 export function useCalendarSchedule(
-  data: CalendarData,
+  data: CalendarDrawn,
   now: Date,
   /** The day it opens on. */
   from: string,
@@ -1237,9 +1258,9 @@ export function useCalendarSchedule(
   );
 }
 
-/** Month from {@link useCalendarData}'s answer. */
+/** Month from {@link useCalendarData}'s answer, or a council's. */
 export function useCalendarMonth(
-  data: CalendarData,
+  data: CalendarDrawn,
   now: Date,
   month: string,
 ): ReturnType<typeof calendarMonth> {

@@ -131,6 +131,8 @@ describe('CouncilAskService', () => {
         {
           link_id: 'link',
           chapter_name: 'Beta Theta Omega',
+          mark_text: null,
+          color: expect.stringMatching(/^#[0-9A-F]{6}$/i),
           asked_by: {
             name: 'Morgan Ellis',
             title: 'President',

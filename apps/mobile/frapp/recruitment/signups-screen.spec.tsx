@@ -332,7 +332,7 @@ describe("Recruitment's code at the table on the phone", () => {
     expect(state.awake).not.toHaveBeenCalled();
     await press(FORM_CODE_WORDS.fullScreen);
     expect(text()).toContain("Theta Delta");
-    expect(state.awake).toHaveBeenCalledWith("form-code", expect.anything());
+    expect(state.awake).toHaveBeenCalledWith("code", expect.anything());
     await press(CONTROL_WORDS.close);
     expect(text()).not.toContain("Theta Delta");
   });

@@ -10,6 +10,24 @@ export const chapterMarkStates: Record<string, ChapterMarkProps> = {
     size: "wide",
     tone: "neutral",
   },
+  "a member chapter, in a council's list": {
+    name: "Delta Nu Rho",
+    text: null,
+    size: "wide",
+    color: "#2f8f5b",
+  },
+  "one of several a candidate picked": {
+    name: "Kappa Omega Rho",
+    text: null,
+    size: "small",
+    color: "#8c2f4b",
+  },
+  "bare, on a card of its color": {
+    name: "Delta Nu Rho",
+    text: null,
+    size: "bare",
+    on: "#2f8f5b",
+  },
   "another chapter's picture, in a list": {
     name: "Sigma Alpha Epsilon",
     logoUrl: "/brand/signet-emblem-B.png",

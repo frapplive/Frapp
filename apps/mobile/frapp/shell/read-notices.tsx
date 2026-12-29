@@ -1,4 +1,7 @@
-import { useMarkNotificationScreensSeen } from "@repo/hooks";
+import {
+  useMarkJoinRequestNoticesSeen,
+  useMarkNotificationScreensSeen,
+} from "@repo/hooks";
 import { useAppActive } from "@/lib/use-app-active";
 import { useInFront } from "@repo/ui/phone/in-front";
 
@@ -8,8 +11,18 @@ import { useInFront } from "@repo/ui/phone/in-front";
  * pathname `lib/notifications/seen-screens.ts` can't tell from the others.
  */
 export function ReadNotices({ screen }: { screen: string }) {
+  useMarkNotificationScreensSeen([screen], { enabled: useLookedAt() });
+  return null;
+}
+
+/** The same for who asked to join a council, on the list that shows them. */
+export function ReadJoinRequestNotices() {
+  useMarkJoinRequestNoticesSeen({ enabled: useLookedAt() });
+  return null;
+}
+
+function useLookedAt(): boolean {
   const active = useAppActive();
   const inFront = useInFront();
-  useMarkNotificationScreensSeen([screen], { enabled: active && inFront });
-  return null;
+  return active && inFront;
 }

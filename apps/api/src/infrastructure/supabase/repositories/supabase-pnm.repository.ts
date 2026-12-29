@@ -111,6 +111,21 @@ export class SupabasePnmRepository implements IPnmRepository {
     return data as unknown as MasterList | null;
   }
 
+  async readRecruitmentCounts(
+    councilId: string,
+    actorUserId: string,
+  ): Promise<MasterList | null> {
+    // `p_fields` is what the reader is shown of each person, and is what is
+    // logged: nothing here, so nobody is logged as read.
+    const { data, error } = await this.supabase.rpc('council_school_list', {
+      p_council_id: councilId,
+      p_actor_user_id: actorUserId,
+      p_fields: [],
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data as unknown as MasterList | null;
+  }
+
   async findRegistrantIds(
     councilId: string,
     pnmIds: string[],

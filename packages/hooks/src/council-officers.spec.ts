@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   councilJobAnswer,
   councilJobMatches,
+  councilPresidents,
+  emailHref,
   NOBODY,
+  officersOfChapter,
   officersOfJob,
   withCouncilJobAnswer,
   type ChapterCouncilMatches,
@@ -10,7 +13,12 @@ import {
 } from "./council-officers";
 import { optionMatchesSearch } from "./fuzzy-match";
 
-const chapter = (id: string, name: string) => ({ id, name, mark_text: null });
+const chapter = (id: string, name: string) => ({
+  id,
+  name,
+  mark_text: null,
+  color: "#3E7BD6",
+});
 type Person = CouncilChapterOfficers["jobs"][number]["people"][number];
 const person = (over: Partial<Person>): Person => ({
   user_id: "u1",
@@ -164,5 +172,80 @@ describe("councilJobAnswer (#8921)", () => {
     expect(after("r1")).toMatchObject({ state: "matched", role_ids: ["r1"] });
     expect(after(NOBODY)).toMatchObject({ state: "none", role_ids: [] });
     expect(after(NOBODY, matches("none"))).toMatchObject({ state: "open" });
+  });
+});
+
+describe("one chapter's officers (#9148)", () => {
+  const jordan = person({});
+  const maya = person({
+    user_id: "u2",
+    name: "Maya Kim",
+    title: "Archon Eponymos",
+    email: null,
+    email_state: "off",
+  });
+  const casey = person({ user_id: "u3", name: "Casey Lin", title: "Steward" });
+  const job = (
+    name: CouncilChapterOfficers["jobs"][number]["job"],
+    state: CouncilChapterOfficers["jobs"][number]["state"],
+    people: Person[] = [],
+  ) => ({ job: name, state, people });
+  const officers: CouncilChapterOfficers = {
+    chapter: chapter("a", "Alpha"),
+    jobs: [
+      job("Exec board", "own", [jordan, maya, casey]),
+      job("President", "own", [jordan]),
+      job("Vice president", "open"),
+      job("Treasurer", "matched", [jordan, maya]),
+      job("Secretary", "open"),
+      job("Social chair", "none"),
+    ],
+  };
+
+  it("names each once, with every job they do, and exec board alone by its own title", () => {
+    expect(
+      officersOfChapter(officers).people.map(({ name, jobs }) => [name, jobs]),
+    ).toEqual([
+      ["Jordan Ellis", "President and Treasurer"],
+      ["Maya Kim", "Treasurer"],
+      ["Casey Lin", "Steward"],
+    ]);
+  });
+
+  it("says why nobody does a job, a line for each reason", () => {
+    expect(officersOfChapter(officers).gaps).toEqual([
+      { line: "Not matched yet", jobs: "Vice president and Secretary" },
+      { line: "They don't have this role", jobs: "Social chair" },
+    ]);
+  });
+
+  it("misses the exec board only where it has nobody else either", () => {
+    const board = { ...officers.jobs[0]!, job: "Exec board" as const };
+    const alone = { ...board, state: "open" as const, people: [] };
+    expect(
+      officersOfChapter({ ...officers, jobs: [officers.jobs[0]!, alone] }).gaps,
+    ).toEqual([]);
+    expect(officersOfChapter({ ...officers, jobs: [alone] }).gaps).toEqual([
+      { line: "Not matched yet", jobs: "Exec board" },
+    ]);
+  });
+
+  it("knows each chapter's president, and leaves out one with none", () => {
+    expect([
+      ...councilPresidents([
+        officers,
+        row("b", "Beta", "matched", [jordan, casey]),
+        row("c", "Gamma", "open"),
+      ]),
+    ]).toEqual([
+      ["a", "Jordan Ellis"],
+      ["b", "Jordan Ellis and Casey Lin"],
+    ]);
+  });
+
+  it("writes to an address as it is, whatever is in it", () => {
+    expect(emailHref(["a@example.com", "b?c&d@example.com"])).toBe(
+      "mailto:a@example.com,b%3Fc%26d@example.com",
+    );
   });
 });

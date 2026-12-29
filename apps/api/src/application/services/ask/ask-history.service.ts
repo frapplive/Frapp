@@ -4,6 +4,7 @@ import {
   ASK_HISTORY_MADE,
   askHistoryMadeKind,
   askHistoryTitle,
+  askSourceTarget,
   type AskHistoryMade,
   type AskAnswer,
   type AskConversation,
@@ -32,7 +33,7 @@ import { reportCaughtFailure } from '../../../infrastructure/observability/repor
 import { AiConsentService } from '../ai/ai-consent.service';
 import {
   AskHistoryAccessService,
-  type AskHistoryVerdict,
+  type AskHistoryCheck,
 } from './ask-history-access.service';
 import { AskPhotosService } from './ask-photos.service';
 import {
@@ -160,6 +161,27 @@ function takenOut(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
     // A record's name is content too, and goes with the answer.
     ...(record.photos?.length ? { photos: record.photos } : {}),
   };
+}
+
+/**
+ * A saved answer with each reply's thread on its source, so the reply opens
+ * in its thread (`AskSourceTarget`). An answer saved before the thread was
+ * kept gets it here, for this reading alone.
+ */
+function inThreads(
+  record: AskHistoryTurnRecord,
+  threadRoots: ReadonlyMap<string, string>,
+): AskHistoryTurnRecord {
+  if (!record.answer || threadRoots.size === 0) return record;
+  const sources = record.answer.sources.map((source) => {
+    const target = askSourceTarget(source);
+    if (target?.type !== 'message') return source;
+    const thread_root_id = threadRoots.get(target.message_id);
+    return thread_root_id
+      ? { ...source, target: { ...target, thread_root_id } }
+      : source;
+  });
+  return { ...record, answer: { ...record.answer, sources } };
 }
 
 /** A card's turn without the names of what was attached to its question. */
@@ -498,7 +520,7 @@ export class AskHistoryService implements OnModuleInit {
         },
       ];
     });
-    const verdicts = await this.verdicts(
+    const { verdicts, threadRoots } = await this.verdicts(
       owner,
       enabledModules,
       checked.map(({ asks }) => asks),
@@ -524,7 +546,7 @@ export class AskHistoryService implements OnModuleInit {
     ]);
     const records = opened.map(({ row, record }) => ({
       row,
-      record: shown.get(row.id) ?? record,
+      record: shown.get(row.id) ?? inThreads(record, threadRoots),
     }));
     const links = await this.photos.links(
       records.flatMap(({ record }) => record.photos ?? []),
@@ -541,8 +563,8 @@ export class AskHistoryService implements OnModuleInit {
     owner: AskConversationOwner,
     enabledModules: Record<string, boolean> | null,
     turns: Parameters<AskHistoryAccessService['check']>[2],
-  ): Promise<AskHistoryVerdict[]> {
-    if (turns.length === 0) return [];
+  ): Promise<AskHistoryCheck> {
+    if (turns.length === 0) return { verdicts: [], threadRoots: new Map() };
     try {
       return await this.access.check(owner, enabledModules, turns);
     } catch (error) {
@@ -553,7 +575,10 @@ export class AskHistoryService implements OnModuleInit {
           'Ask History: a chat could not be checked; its answers are withheld',
         error,
       });
-      return turns.map(() => 'withhold');
+      return {
+        verdicts: turns.map(() => 'withhold'),
+        threadRoots: new Map(),
+      };
     }
   }
 

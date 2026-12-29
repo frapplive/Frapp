@@ -1,0 +1,29 @@
+/* GENERATED from mark-row.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-mark-row-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-mark-row-frame {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-mark-row-frame:where(.ui-mark-row-frame--size-wide) {
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-mark-row-more {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-mark-row-more {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

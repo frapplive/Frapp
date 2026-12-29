@@ -91,6 +91,9 @@ describe("parseProviderIds", () => {
       cloudRunMinInstances: "1",
       cloudRunMaxInstances: "1",
       apiWatchMinutes: "10",
+      searchAccount: "frapp-search@prod-456.iam.gserviceaccount.com",
+      automationProvider:
+        "projects/930610426605/locations/global/workloadIdentityPools/github/providers/frapplive-frapp-automation",
       vercelTeamId: "team_abc",
       vercelWebProjectId: "prj_web",
       vercelLandingProjectId: "prj_landing",

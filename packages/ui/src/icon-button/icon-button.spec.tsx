@@ -15,6 +15,7 @@ import type { Live } from "../look/look";
 import { REACH_CLASS } from "../focus/focus.web";
 import { Glass } from "../glass/glass.phone";
 import { HoverWords } from "../hover-word/hover-word.web";
+import { OnPlateProvider } from "../stands-on/stands-on";
 import { PaneHeaderFoldContext } from "../pane-fold/pane-fold.web";
 import { Symbol as PhoneSymbol } from "../symbol/symbol.phone";
 import { Symbol as WebSymbol } from "../symbol/symbol.web";
@@ -124,6 +125,25 @@ it("looks held while its menu is open, and takes no second press while busy", ()
   const ready = phone(more, onPress).findByType(Pressable);
   act(() => ready.props.onPress({}));
   expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+it("takes what reads on the end of a plate it stands on", () => {
+  const more = { symbol: "more", label: "More" } as const;
+  const on = (side: "day" | "night", said = {}) => {
+    const button = draw(OnPlateProvider, {
+      value: side,
+      children: createElement(PhoneButton, { ...more, ...said, onPress() {} }),
+    }).findByType(Pressable);
+    const symbol = button.findByType(PhoneSymbol);
+    return symbol.props.tint;
+  };
+  const alone = (surface: "paper" | "card") =>
+    phone({ ...more, surface }).findByType(PhoneSymbol).props.tint;
+  expect(on("day")).toBe(alone("paper"));
+  expect(on("night")).toBe(alone("card"));
+  expect(alone("paper")).not.toBe(alone("card"));
+  // What its caller says still wins.
+  expect(on("day", { surface: "card" })).toBe(alone("card"));
 });
 
 it("in a web header folded tight is the small square (#7817)", () => {

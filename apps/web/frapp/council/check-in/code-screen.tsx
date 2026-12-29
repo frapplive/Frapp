@@ -3,13 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import {
   COUNCIL_CHECK_IN_WORDS as WORDS,
+  COUNCIL_SCREEN_LINES,
   type CouncilScreen,
+  type CouncilScreenState,
 } from "@repo/hooks/council-check-in";
 import {
   councilCheckInIsGone,
   useCouncilScreen,
 } from "@repo/hooks/use-council-check-in";
 import { drawQr } from "@repo/formatting/qr";
+import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 import { ScanCode } from "@repo/ui/web/scan-code";
 import { cn } from "../../ui/cn";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -17,12 +20,12 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton } from "@repo/ui/web/skeleton";
 import { useScreenAwake } from "../../ui/screen-awake";
 import { Window } from "../../ui/window";
-import { MemberMark } from "../recruitment-tables";
 
 /**
  * The page behind the link on a council's slide (#8909; boards ce-4, ce-9):
- * the code to scan, how many are here, and each chapter's mark lighting as it
- * sends enough. It opens signed out, on whatever laptop runs the slides.
+ * the code to scan, how many are here, and each chapter's mark, in its own
+ * color, lighting as it sends enough. It opens signed out, on whatever laptop
+ * runs the slides.
  */
 export function CodeScreen({ screenKey }: { screenKey: string }) {
   const read = useCouncilScreen(screenKey);
@@ -61,13 +64,13 @@ function Stage({
   state,
 }: {
   screen: CouncilScreen;
-  state: "code" | "closed" | "offline";
+  state: CouncilScreenState;
 }) {
   const code = state === "code" ? screen.code : null;
   return (
     <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-6 fr:overflow-y-auto fr:p-6 fr:narrow:px-12 fr:narrow:py-8">
       <header className="fr:flex fr:items-center fr:gap-3">
-        <MemberMark chapter={screen.council} />
+        <ChapterMark {...markOf(screen.council)} size="wide" />
         <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-title">
           {screen.council.name}
         </p>
@@ -79,11 +82,7 @@ function Stage({
             {screen.name}
           </p>
           <h1 className="fr:m-0 fr:text-display-stage fr:text-balance">
-            {state === "code"
-              ? WORDS.scan
-              : state === "closed"
-                ? WORDS.closed
-                : WORDS.offline}
+            {COUNCIL_SCREEN_LINES[state]}
           </h1>
           {screen.people > 0 ? (
             <p className="fr:m-0 fr:flex fr:items-baseline fr:gap-3 fr:narrow:mt-6">
@@ -122,7 +121,7 @@ function Stage({
                 !chapter.lit && "fr:opacity-disabled",
               )}
             >
-              <MemberMark chapter={chapter} />
+              <ChapterMark {...markOf(chapter)} size="wide" />
             </li>
           ))}
         </ul>

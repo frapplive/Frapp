@@ -2,7 +2,7 @@
  * Which notifications a screen shows the subject of.
  *
  * Opening the screen a notification points at reads it
- * (`spec/behavior/notifications.md` § How an in-app row is marked read). This
+ * (`spec/behavior/notifications.md` § The in-app list). This
  * is the inverse of where a tap lands: `targets.ts`' `ROUTES` names an old
  * route and `frapp/flip-map.ts`' `arrivalOf` the screen it opens now, so the
  * keys here are those screens' routes, and the spec walks every screen through
@@ -11,7 +11,8 @@
  * `POST /v1/channels/{id}/read`. `chat_reports` has no
  * screen here, so its row is read by tapping it, or by opening the queue on
  * web. School and council is a page of Settings, which shares one pathname, so
- * it reads its own rows (`frapp/shell/read-notices.tsx`).
+ * it reads its own rows (`frapp/shell/read-notices.tsx`), as the Directory's
+ * Invited list does for an ask to join a council (#9332).
  */
 import { COUNCIL_NOTICE_SCREENS } from "@repo/validation";
 import { PLACE_PATHS, SHELL_PATHS, TABS } from "@/frapp/shell/places";

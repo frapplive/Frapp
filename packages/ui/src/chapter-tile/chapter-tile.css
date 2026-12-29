@@ -1,0 +1,147 @@
+/* GENERATED from chapter-tile.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-chapter-tile-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-frame {
+    flex-grow: 1;
+    width: 100%;
+    border-radius: var(--fr-radius-group);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-chapter-tile-cut {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-cut {
+    flex-grow: 1;
+    width: 100%;
+    border-radius: var(--fr-radius-group);
+    overflow: hidden;
+  }
+  .ui-chapter-tile-top {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-top {
+    width: 100%;
+    min-height: var(--fr-spacing-control);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+  }
+  .ui-chapter-tile-letters {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-letters {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    flex: 1 1 0%;
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-chapter-tile-letters:where(.ui-chapter-tile-letters--ink-dark) {
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-chapter-tile-done {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-done {
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-chapter-tile-done:where(.ui-chapter-tile-done--ink-dark) {
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-chapter-tile-rest {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-rest {
+    width: 100%;
+    flex-grow: 1;
+    gap: var(--fr-spacing-2);
+    padding-top: var(--fr-spacing-1_5);
+    padding-bottom: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+  }
+  .ui-chapter-tile-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-name {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-grow: 1;
+    min-height: var(--fr-spacing-10);
+    width: 100%;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-chapter-tile-count {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-count {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-chapter-tile-track {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-track {
+    position: absolute;
+    left: var(--fr-spacing-0);
+    right: var(--fr-spacing-0);
+    bottom: var(--fr-spacing-0);
+    height: var(--fr-spacing-1);
+    background-color: var(--fr-color-paper-label-night);
+  }
+  .ui-chapter-tile-fill {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-tile-fill {
+    height: 100%;
+  }
+}

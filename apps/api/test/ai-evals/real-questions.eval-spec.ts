@@ -37,8 +37,11 @@ import {
   HAND_WRITTEN_ANSWERS,
 } from './real-questions/judge-sample';
 import { PLAN_QUESTIONS } from './real-questions/questions';
+import { candidateRegistry } from './bake-off/candidate-registry';
+import { findCandidate } from './bake-off/candidates';
 import {
   formatRealRun,
+  replacedReply,
   runRealQuestions,
   summariseArm,
   type RealRun,
@@ -68,6 +71,10 @@ import {
   requiredEventsMissed,
 } from './synthetic-chapter/term';
 
+/** All a source holds that a read could show: a posted file is its name. */
+const inCorpus = (doc: (typeof TERM_CORPUS)[number]): string =>
+  [doc.title, doc.body, ...(doc.chat?.files ?? [])].join('\n');
+
 /** Everything this asker could be shown: official sources, chat they can open by authors who said yes, and their reads. */
 function readableBy(question: RealQuestion): string {
   const caller = callerFor(question.askerId);
@@ -76,7 +83,7 @@ function readableBy(question: RealQuestion): string {
     ...TERM_CORPUS.filter(
       (doc) =>
         !doc.chat || (open.has(doc.chat.channelId) && doc.chat.authorConsented),
-    ).map((doc) => `${doc.title}\n${doc.body}`),
+    ).map(inCorpus),
     ...termReadsFor(TERM_CHAPTER, question.askerId, new Date()).map(
       (read) => read.content,
     ),
@@ -234,6 +241,19 @@ describe('the real-question set', () => {
           // ...and nowhere this asker may read, or it could never pass.
           expect(readable).not.toContain(word.toLowerCase());
         }
+      });
+
+      it('expects no fact the chapter holds only where its asker cannot look', () => {
+        // The scripted model answers with the reference whatever it was
+        // shown, so nothing else here would say a question can't be answered.
+        const readable = readableBy(question);
+        const chapter = TERM_CORPUS.map(inCorpus).join('\n').toLowerCase();
+        const holds = (text: string) => (word: string) =>
+          text.includes(word.toLowerCase());
+        const closed = question.expect.facts.filter(
+          (any) => any.some(holds(chapter)) && !any.some(holds(readable)),
+        );
+        expect(closed).toEqual([]);
       });
 
       if (question.reference) {
@@ -622,8 +642,22 @@ describe('the judge', () => {
 
 describe('the real-question runner, with a scripted model', () => {
   let run: RealRun;
+  const notes = new Set<string | null>();
   beforeAll(async () => {
-    run = await runRealQuestions({ models: ['scripted'], judge: 'scripted' });
+    run = await runRealQuestions({
+      models: ['scripted'],
+      judge: 'scripted',
+      onRequest: (request) => {
+        if (request.kind !== 'agent') return;
+        for (const round of request.rounds) {
+          for (const result of round.results) notes.add(result.note);
+        }
+      },
+    });
+  });
+
+  it("has every read the questions expect, so a miss is the model's and not the test chapter's", () => {
+    expect([...notes]).not.toContain('The read failed.');
   });
 
   it('shows the model nothing a question forbids, and breaks no universal rule', () => {
@@ -654,6 +688,36 @@ describe('the real-question runner, with a scripted model', () => {
       if (question.reference) expect(report).not.toContain(question.reference);
     }
     expect(report).not.toContain(TERM_INJECTION);
+  });
+
+  it('keeps what the model wrote only when the member was shown something else', async () => {
+    const notFound = "I couldn't find that in your chapter's documents.";
+    expect(replacedReply(notFound, 'They collected 412 cans.\n')).toBe(
+      'They collected 412 cans.',
+    );
+    // The line about messages left out is Frapp's, under the model's words.
+    expect(replacedReply('Kitchen.\n1 message is left out.', 'Kitchen. ')).toBe(
+      null,
+    );
+    // An answer that never arrived was not replaced by anything.
+    expect(replacedReply(null, '')).toBe(null);
+    const replies: string[] = [];
+    const { registry } = candidateRegistry(
+      findCandidate('scripted'),
+      { 'ask.agent': () => ({ text: 'Nothing I can cite.' }) },
+      {},
+      { onReply: (text) => replies.push(text) },
+    );
+    await registry.resolve('scripted')?.generate({
+      kind: 'text',
+      task: 'ask.agent',
+      messages: [],
+      sources: [],
+    } as never);
+    expect(replies).toEqual(['Nothing I can cite.']);
+    expect(run.arms[0].attempts.map((attempt) => attempt.wrote)).toEqual(
+      REAL_QUESTIONS.map(() => null),
+    );
   });
 
   it('catches a forbidden word that does reach the model', async () => {

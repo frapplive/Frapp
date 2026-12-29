@@ -55,6 +55,7 @@ import {
   COUNCIL_NOTICE_SCREENS,
   RUSH_SETTINGS_NOTIFICATION_SCREEN,
   WEB_ADDRESS_PARAMS,
+  isJoinRequestNotice,
   phoneAddressFor,
 } from "@repo/validation";
 import { asRoute, openHref } from "../href";
@@ -327,7 +328,7 @@ export function resolveNotificationTarget(
   if (taskId) return taskTarget(taskId, str(target, "view"));
   // "Sam asked to join" (a council, #8757): the Invited list, where it is
   // answered (`directoryPath("invited")`).
-  if (screen === "members" && str(target, "view") === "invited") {
+  if (isJoinRequestNotice(target)) {
     return {
       pathname: ROUTES.members!.pathname,
       params: { list: "invited" },

@@ -1,22 +1,17 @@
 import { useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import type Svg from "react-native-svg";
 import { formatTimeOfDay } from "@repo/formatting";
+import { councilEventTicket } from "@repo/hooks/council-event-ticket";
 import {
   COUNCIL_EVENT_WORDS as WORDS,
-  councilChapterStandingAt,
+  councilChapterFigure,
   councilCheckInOffered,
   councilCount,
   councilEventChapterGroups,
-  councilEventDay,
-  councilEventFacts,
-  councilEventOver,
-  councilEventTotal,
-  councilEventWhen,
+  councilEventDone,
   councilPersonLine,
-  councilSemester,
   councilShare,
   councilSheetRows,
   isCouncilOnly,
@@ -24,6 +19,7 @@ import {
   type CouncilEventPerson,
 } from "@repo/hooks/council-events";
 import { failureLine } from "@repo/hooks/error-copy";
+import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
 import {
   councilEventIsGone,
   useCouncilEvent,
@@ -33,7 +29,7 @@ import {
   useCouncilCalendarAccess,
 } from "@repo/hooks/use-council-events";
 import { useNowDate } from "@repo/hooks/use-now";
-import { SHELL_PLACE_NAMES } from "@repo/validation";
+import { moreLabel, SHELL_PLACE_NAMES } from "@repo/validation";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { asRoute } from "@/lib/href";
 import { shareCodePicture } from "@/lib/share-code-picture";
@@ -41,14 +37,20 @@ import { ConfirmDelete } from "../settings/roles-parts";
 import {
   councilEventChapterPath,
   councilEventEditPath,
-  SHELL_PATHS,
+  PLACE_PATHS,
 } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "@repo/theme/phone";
+import { color, space, text } from "@repo/theme/phone";
+import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
+import { ChapterTile, ChapterTiles } from "@repo/ui/phone/chapter-tile";
+import { OpenedDay } from "@repo/ui/phone/day-ticket";
+import { AtInset } from "@repo/ui/phone/edge";
+import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
+import { HeaderMenu } from "@repo/ui/phone/header-menu";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
@@ -56,13 +58,20 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
+import {
+  Skeleton,
+  SkeletonClassCards,
+  SkeletonHeading,
+  SkeletonRow,
+  SkeletonTicket,
+} from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, tellAs } from "@repo/ui/phone/toast";
+import { TICKET_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
+import { ChapterSemester } from "./chapter-semester";
 import { CodePicture } from "./code-picture";
-import { CouncilCount, EventHead, Headline } from "./event-rows";
-import { MemberMark } from "./recruitment-rows";
+import { Headline } from "./event-rows";
+import { ShowCode } from "./show-code";
 import { copyText } from "@repo/ui/phone/copy";
 
 const tell = tellAs("council-event");
@@ -84,8 +93,13 @@ function Waiting({ read }: { read: ReturnType<typeof useCouncilEvent> }) {
   } else {
     body = (
       <Skeleton label={WORDS.eventLoading}>
-        <SkeletonRow lead="thing" />
-        <SkeletonRow lead="thing" />
+        <View style={styles.body}>
+          <SkeletonTicket next />
+          <View>
+            <SkeletonHeading />
+            <SkeletonClassCards over="page" />
+          </View>
+        </View>
       </Skeleton>
     );
   }
@@ -93,9 +107,9 @@ function Waiting({ read }: { read: ReturnType<typeof useCouncilEvent> }) {
 }
 
 /**
- * One event on a council's calendar, on the phone (#8909; board cv-2): when
- * and where, check-in with the ways to show its code, how many are here, and
- * each chapter's count. Web's `CouncilEventPane`.
+ * One event on a council's calendar, on the phone (#8909, #9148): its ticket,
+ * check-in with the ways to show its code, and a tile for each chapter that
+ * lights once it has sent enough. Web's `CouncilEventPane`.
  */
 export function CouncilEventScreen({ eventId }: { eventId: string }) {
   const read = useCouncilEvent(eventId);
@@ -111,9 +125,12 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
   const actions = useCouncilEventActions(event.id, tell);
   const [deleting, setDeleting] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const over = councilEventOver(event, now) && !event.check_in_open;
-  const councilOnly = isCouncilOnly(event);
-  const total = councilEventTotal(event);
+  const checksIn =
+    manage && !isCouncilOnly(event) && councilCheckInOffered(event, now);
+  const links = useCouncilEventLinks(event.id, checksIn);
+  const { screen, picture } = links.data ?? {};
+  const drawing = useRef<Svg | null>(null);
+  const [showing, setShowing] = useState(false);
 
   const download = () =>
     actions.download(async (people) => {
@@ -130,7 +147,7 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
       () =>
         router.canGoBack()
           ? router.back()
-          : router.replace(asRoute(SHELL_PATHS.councilCalendar)),
+          : router.replace(asRoute(PLACE_PATHS.calendar)),
       (error: unknown) => {
         setRemoving(false);
         setDeleting(false);
@@ -141,6 +158,39 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
       },
     );
   };
+  const codes: MenuEntry[] = checksIn
+    ? [
+        {
+          label: WORDS.copyLink,
+          icon: "link",
+          hint: WORDS.forSlide,
+          disabled: !screen,
+          onSelect: () => {
+            if (!screen) return;
+            copyText(
+              screen,
+              WORDS.linkCopied,
+              "council event: code link",
+              WORDS.linkNotCopied,
+            );
+          },
+        },
+        {
+          label: WORDS.sharePicture,
+          icon: "photo",
+          hint: WORDS.noInternet,
+          disabled: !picture,
+          onSelect: () => {
+            if (!drawing.current) return;
+            void shareCodePicture(drawing.current, event.name).then(
+              (shared) => {
+                if (!shared) tell(WORDS.pictureFailed, "failed");
+              },
+            );
+          },
+        },
+      ]
+    : [];
   const downloads: MenuEntry[] =
     names && event.people > 0
       ? [
@@ -159,6 +209,7 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
           icon: "edit",
           onSelect: () => nav(councilEventEditPath(event.id)),
         },
+        ...codes,
         ...downloads,
         "separator",
         {
@@ -172,56 +223,43 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
 
   return (
     <Screen
-      bar={{ backTo: SHELL_PLACE_NAMES.calendar }}
-
+      bar={{
+        backTo: SHELL_PLACE_NAMES.calendar,
+        main:
+          checksIn && event.check_in_open
+            ? {
+                label: WORDS.showCodeShort,
+                symbol: "qrCode",
+                onPress: () => setShowing(true),
+              }
+            : null,
+      }}
       refreshable
-      header={<Header title={event.name} more={more} />}
     >
       <View style={styles.body}>
         <ReadOnlyRow />
-        <EventHead
-          when={
-            over
-              ? councilEventDay(event.starts_at, now)
-              : councilEventWhen(event.starts_at, now)
-          }
-          facts={councilEventFacts(event)}
-        />
-        {manage && !councilOnly && councilCheckInOffered(event, now) ? (
-          <CheckIn event={event} actions={actions} />
-        ) : null}
-        {event.description?.trim() ? (
-          <Text selectable style={[styles.words, styles.inset]}>
-            {event.description.trim()}
-          </Text>
-        ) : null}
-        {!councilOnly && (!over || event.check_in_used) ? (
-          <Headline
-            words={
-              over
-                ? WORDS.came(event.people.toLocaleString())
-                : WORDS.hereCount(councilCount(total))
-            }
-            share={!over && total.needed > 0 ? councilShare(total) : null}
-          />
+        <EventHead event={event} now={now} more={more} />
+        {checksIn ? (
+          <View>
+            <Group>
+              <CheckInRow event={event} actions={actions} />
+            </Group>
+            {links.isError ? (
+              <GroupNote tone="bad">{WORDS.linksFailed}</GroupNote>
+            ) : null}
+          </View>
         ) : null}
         {councilEventChapterGroups(event, now).map((group) => (
           <View key={group.key}>
             <SectionHeader title={group.title} count={group.chapters.length} />
-            <Group>
+            <ChapterTiles>
               {group.chapters.map((chapter) => (
-                <Row
+                <ChapterTile
                   key={chapter.id}
-                  size="base"
-                  lead={<MemberMark chapter={chapter} />}
-                  title={chapter.name}
+                  chapter={chapter}
+                  count={councilCount(chapter)}
+                  share={councilShare(chapter)}
                   track="council event: chapter"
-                  trailing={
-                    <CouncilCount
-                      count={chapter}
-                      standing={councilChapterStandingAt(chapter, event, now)}
-                    />
-                  }
                   onOpen={
                     names
                       ? () => nav(councilEventChapterPath(event.id, chapter.id))
@@ -229,9 +267,10 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
                   }
                 />
               ))}
-            </Group>
+            </ChapterTiles>
           </View>
         ))}
+        {picture ? <CodePicture value={picture} drawnRef={drawing} /> : null}
       </View>
       <ConfirmDelete
         open={deleting}
@@ -245,88 +284,70 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
         track="council event: delete"
         onConfirm={remove}
       />
+      {showing ? (
+        <ShowCode
+          event={event}
+          links={links}
+          onClose={() => setShowing(false)}
+        />
+      ) : null}
     </Screen>
   );
 }
 
-/** Check-in's switch, and the code: full screen, as a link, as a picture. */
-function CheckIn({
+/** The event as its ticket, opened, with its ⋯ on it. */
+function EventHead({
+  event,
+  now,
+  more,
+}: {
+  event: CouncilEventDetail;
+  now: Date;
+  more: readonly MenuEntry[];
+}) {
+  useTopName(event.name, TICKET_NAME_AWAY);
+  const { over, ticket } = councilEventTicket(event, now);
+  const menu =
+    more.length > 0 ? (
+      <HeaderMenu
+        // An opened day's end is dark, where a ticket's is bright.
+        surface={over ? "card" : "paper"}
+        label={moreLabel(event.name)}
+        entries={more}
+      />
+    ) : null;
+  return (
+    <AtInset>
+      {over ? (
+        <OpenedDay {...ticket} name={event.name} menu={menu} />
+      ) : (
+        <EventTicket {...ticket} name={event.name} menu={menu} />
+      )}
+    </AtInset>
+  );
+}
+
+function CheckInRow({
   event,
   actions,
 }: {
   event: CouncilEventDetail;
   actions: ReturnType<typeof useCouncilEventActions>;
 }) {
-  const links = useCouncilEventLinks(event.id, true);
-  const drawing = useRef<Svg | null>(null);
   const open = actions.checkInAsked ?? event.check_in_open;
-  const screen = links.data?.screen;
-  const picture = links.data?.picture;
   return (
-    <View>
-      <Group>
-        <Row
-          size="base"
-          title={open ? WORDS.checkInOpen : WORDS.checkInClosed}
-          trailing={
-            <Switch
-              checked={open}
-              label={WORDS.checkIn}
-              track="Council check-in"
-              onCheckedChange={actions.setCheckIn}
-            />
-          }
+    <Row
+      size="base"
+      title={open ? WORDS.checkInOpen : WORDS.checkInClosed}
+      trailing={
+        <Switch
+          checked={open}
+          label={WORDS.checkIn}
+          track="Council check-in"
+          onCheckedChange={actions.setCheckIn}
         />
-        {screen ? (
-          <Row
-            size="base"
-            lead={<Symbol name="expandPane" tint={color.textMuted} />}
-            title={WORDS.showCodeShort}
-            onOpen={() =>
-              void WebBrowser.openBrowserAsync(screen).catch(() =>
-                tell(WORDS.codeNotOpened, "failed"),
-              )
-            }
-          />
-        ) : null}
-        {screen ? (
-          <Row
-            size="base"
-            lead={<Symbol name="link" tint={color.textMuted} />}
-            title={WORDS.copyLink}
-            trailing={<Text style={styles.aside}>{WORDS.forSlide}</Text>}
-            onOpen={() =>
-              copyText(
-                screen,
-                WORDS.linkCopied,
-                "council event: code link",
-                WORDS.linkNotCopied,
-              )
-            }
-          />
-        ) : null}
-        {picture ? (
-          <Row
-            size="base"
-            lead={<Symbol name="photo" tint={color.textMuted} />}
-            title={WORDS.sharePicture}
-            trailing={<Text style={styles.aside}>{WORDS.noInternet}</Text>}
-            onOpen={() => {
-              if (!drawing.current) return;
-              void shareCodePicture(drawing.current, event.name).then(
-                (shared) => {
-                  if (!shared) tell(WORDS.pictureFailed, "failed");
-                },
-              );
-            }}
-          />
-        ) : null}
-      </Group>
-      {links.isError ? (
-        <GroupNote tone="bad">{WORDS.linksFailed}</GroupNote>
-      ) : null}
-      {picture ? <CodePicture value={picture} drawnRef={drawing} /> : null}
-    </View>
+      }
+    />
   );
 }
 
@@ -366,9 +387,8 @@ function ChapterBody({
   const actions = useCouncilEventActions(event.id, tell);
   const [removing, setRemoving] = useState<CouncilEventPerson | null>(null);
   const [pending, setPending] = useState(false);
-  const over = councilEventOver(event, now) && !event.check_in_open;
-  const standing = councilChapterStandingAt(chapter, event, now);
-  const semester = read.data ? councilSemester(read.data) : null;
+  const paint = useMemberAvatarPaint();
+  const figure = councilChapterFigure(chapter, event, now);
   const remove = () => {
     if (!removing) return;
     setPending(true);
@@ -391,14 +411,24 @@ function ChapterBody({
     body = (
       <>
         {read.data.people.length === 0 ? (
-          <EmptyLine line={over ? WORDS.nobodyCame : WORDS.nobodyYet} />
+          <EmptyLine
+            line={
+              councilEventDone(event, now) ? WORDS.nobodyCame : WORDS.nobodyYet
+            }
+          />
         ) : (
           <Group>
             {read.data.people.map((person) => (
               <Row
                 key={person.id}
                 size="base"
-                lead={<Face size="small" name={person.name} />}
+                lead={
+                  <Face
+                    size="small"
+                    name={person.name}
+                    tint={paint(person.id, null)}
+                  />
+                }
                 title={person.name}
                 meta={councilPersonLine(person) ?? undefined}
                 track="council event: person"
@@ -427,30 +457,7 @@ function ChapterBody({
             ))}
           </Group>
         )}
-        {semester ? (
-          <View>
-            <SectionHeader
-              title={WORDS.semester}
-              count={WORDS.semesterFull(semester.full, semester.events.length)}
-            />
-            <Group>
-              {semester.events.map((each) => (
-                <Row
-                  key={each.id}
-                  size="base"
-                  title={each.name}
-                  meta={councilEventDay(each.starts_at, now)}
-                  trailing={
-                    <CouncilCount
-                      count={each}
-                      standing={each.here >= each.needed ? "full" : "short"}
-                    />
-                  }
-                />
-              ))}
-            </Group>
-          </View>
-        ) : null}
+        <ChapterSemester counted detail={read.data} />
       </>
     );
   } else if (read.isError) {
@@ -474,21 +481,20 @@ function ChapterBody({
   return (
     <Screen
       bar={{ backTo: event.name }}
-
       refreshable
-      header={<Header title={chapter.name} />}
+      header={
+        <Header
+          title={chapter.name}
+          lead={
+            <View style={styles.mark}>
+              <ChapterMark {...markOf(chapter)} size="wide" />
+            </View>
+          }
+        />
+      }
     >
       <View style={styles.body}>
-        {over && !event.check_in_used ? null : (
-          <Headline
-            words={
-              over
-                ? WORDS.came(councilCount(chapter))
-                : WORDS.hereCount(councilCount(chapter))
-            }
-            share={standing === "open" ? councilShare(chapter) : null}
-          />
-        )}
+        {figure ? <Headline {...figure} /> : null}
         {body}
       </View>
       <ConfirmDelete
@@ -508,8 +514,8 @@ function ChapterBody({
 
 const styles = StyleSheet.create({
   body: { gap: space[4] },
-  inset: { paddingHorizontal: size.screenInset },
-  words: { ...text("body"), color: color.text },
+  // By the name's first line, which starts a little under the row's top.
+  mark: { paddingTop: space[1] },
   aside: {
     ...text("meta"),
     color: color.textMuted,

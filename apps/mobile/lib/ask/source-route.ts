@@ -3,7 +3,10 @@ import {
   type AskSource,
   type AskSourcePage,
 } from "@repo/validation";
-import type { NotificationTarget } from "@/lib/notifications/targets";
+import {
+  threadTarget,
+  type NotificationTarget,
+} from "@/lib/notifications/targets";
 
 /**
  * Where an Ask source opens on the phone (`spec/behavior/ai.md` § Frapp Intelligence; #451),
@@ -19,8 +22,8 @@ import type { NotificationTarget } from "@/lib/notifications/targets";
  * - A backwork file (#5209) is fetched the same way and downloads: the phone
  *   has no Backwork screen yet (#357), and the member wanted the file.
  * - Minutes open the minutes screen.
- * - A channel message opens its channel. The phone's channel screen has no
- *   jump-to-message yet, so the member lands at the newest message.
+ * - A channel message opens its channel at the message, and a reply its
+ *   thread at the reply.
  * - Live data opens the screen it was read from: the asker's own points on
  *   Points, the chapter's standings in the Directory sorted by points
  *   (#5950). Dues has no screen (its front end was taken out, Paul
@@ -64,10 +67,19 @@ export function askSourceOpening(source: AskSource): AskSourceOpening | null {
     case "message":
       return {
         kind: "route",
-        target: {
-          pathname: "/chat-thread",
-          params: { channelId: target.channel_id },
-        },
+        target: target.thread_root_id
+          ? threadTarget(
+              target.channel_id,
+              target.thread_root_id,
+              target.message_id,
+            )
+          : {
+              pathname: "/chat-thread",
+              params: {
+                channelId: target.channel_id,
+                focusMessageId: target.message_id,
+              },
+            },
       };
     case "page": {
       const route = PAGES[target.page];

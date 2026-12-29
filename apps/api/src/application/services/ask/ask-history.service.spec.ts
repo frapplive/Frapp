@@ -296,7 +296,10 @@ function memoryBucket() {
 function accessWorld() {
   const world = {
     channels: new Set(['ch-general', 'ch-exec']),
-    messages: new Map<string, { channel_id: string; is_deleted: boolean }>([
+    messages: new Map<
+      string,
+      { channel_id: string; is_deleted: boolean; thread_root_id?: string }
+    >([
       ['m-1', { channel_id: 'ch-general', is_deleted: false }],
       ['m-exec', { channel_id: 'ch-exec', is_deleted: false }],
     ]),
@@ -349,7 +352,7 @@ function accessWorld() {
                     {
                       channel_id: row.channel_id,
                       created_at: NOW.toISOString(),
-                      thread_root_id: null,
+                      thread_root_id: row.thread_root_id ?? null,
                     },
                   ] as const,
                 ]
@@ -1664,6 +1667,29 @@ describe('AskHistoryService', () => {
       expect(await removed(followed!.id)).toBe(false);
       world.follows = [];
       expect(await removed(followed!.id)).toBe(true);
+    });
+
+    it('opens a reply in its thread, on an answer saved without one, and saves nothing (#9330)', async () => {
+      const { saveAnswer, service, world, memory } = build();
+      world.messages.set('m-reply', {
+        channel_id: 'ch-general',
+        is_deleted: false,
+        thread_root_id: 'm-1',
+      });
+      const said = (message_id: string) => ({
+        type: 'message',
+        channel_id: 'ch-general',
+        message_id,
+      });
+      const saved = await saveAnswer(ME);
+      fromBefore(memory, cites(said('m-reply'), said('m-1')));
+      const before = memory.turns[0].sealed;
+      const { turns } = await service.read(saved!.id, ME, NOW, null);
+      expect(turns[0].answer!.sources.map(({ target }) => target)).toEqual([
+        { ...said('m-reply'), thread_root_id: 'm-1' },
+        said('m-1'),
+      ]);
+      expect(memory.turns[0].sealed).toBe(before);
     });
 
     it('takes out an answer naming a channel the owner has since left', async () => {

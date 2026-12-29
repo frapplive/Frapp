@@ -515,7 +515,7 @@ export type RushSignUpRow = {
   label: string;
   value: string;
   /** The `tel:` or `mailto:` address that reaches them, for a phone or email. */
-  href?: string;
+  href?: `tel:${string}` | `mailto:${string}`;
   /** The referrer's row, when the form matched a member. */
   referrer?: RushSignUpReferrer;
 };
@@ -578,7 +578,7 @@ export function rushSignUpRows(
             key: "phone",
             label: WORDS.phone,
             value: formatPhone(submission.phone),
-            href: `tel:${submission.phone}`,
+            href: `tel:${submission.phone}` as const,
           },
         ]
       : []),
@@ -586,7 +586,7 @@ export function rushSignUpRows(
       key: "email",
       label: WORDS.email,
       value: submission.email,
-      href: `mailto:${submission.email}`,
+      href: `mailto:${submission.email}` as const,
     },
   ];
 }

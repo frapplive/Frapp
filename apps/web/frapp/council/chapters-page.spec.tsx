@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render as renderBare,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import { plateOf } from "@repo/theme/paper";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_PLACES, nothingMatchesLine } from "@repo/validation";
@@ -38,6 +40,15 @@ const state = vi.hoisted(() => ({
   directoryRead: vi.fn<() => unknown>(),
   post: vi.fn(),
   remove: vi.fn(),
+  /** One chapter's page, read over the stand-in client. */
+  semester: vi.fn<() => unknown>(),
+  recruitment: vi.fn<() => unknown>(),
+  model: "open_bidding" as string,
+  params: new URLSearchParams(),
+  windowForm: "wide",
+  pushAddress: vi.fn(),
+  replaceAddress: vi.fn(),
+  closeAddress: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
@@ -53,11 +64,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         newSettings: true,
       }),
     }),
-    useCouncilChapters: (options?: { enabled?: boolean }) => {
-      state.chaptersEnabled.push(options?.enabled);
-      return { ...state.chapters, refetch: state.refetch };
-    },
-    useCouncil: () => ({ data: state.council }),
     useCurrentChapter: () => ({
       data: {
         id: "council-1",
@@ -69,22 +75,39 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   };
 });
 
+vi.mock("@repo/hooks/use-councils", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCouncil: () => ({ data: state.council }),
+}));
+
 /** Who the council can write to (#8921): the read is a stand-in. */
 const officers = vi.hoisted(() => ({
   chapters: [] as CouncilChapterOfficers[],
   enabled: [] as boolean[],
+  failed: false,
+  retry: vi.fn(),
 }));
 vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
   const { officersOfJob } = await import("@repo/hooks/council-officers");
   const { useState } = await import("react");
   return {
     ...(await importOriginal<object>()),
+    useCouncilOfficers: ({ enabled }: { enabled: boolean }) => {
+      officers.enabled.push(enabled);
+      return enabled && !officers.failed
+        ? { data: officers.chapters, isError: false }
+        : { isError: officers.failed, refetch: officers.retry };
+    },
     useCouncilOfficerList: ({ enabled }: { enabled: boolean }) => {
       officers.enabled.push(enabled);
       const [job, setJob] = useState<CouncilJob>("Exec board");
       const { people, gaps, emails } = officersOfJob(officers.chapters, job);
       return {
-        query: { data: officers.chapters, isPending: false, isError: false },
+        query: {
+          data: enabled ? officers.chapters : undefined,
+          isPending: !enabled,
+          isError: false,
+        },
         job,
         setJob,
         people,
@@ -102,6 +125,10 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@repo/hooks/use-council-chapters")
   >()),
+  useCouncilChapters: (options?: { enabled?: boolean }) => {
+    state.chaptersEnabled.push(options?.enabled);
+    return { ...state.chapters, refetch: state.refetch };
+  },
   useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
   useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
   useCouncilInviteCandidates: () => ({
@@ -113,6 +140,16 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
+  useSearchParams: () => state.params,
+  usePathname: () => "/chapters",
+}));
+vi.mock("@/lib/address/address", () => ({
+  pushAddress: (changes: unknown) => state.pushAddress(changes),
+  replaceAddress: (changes: unknown) => state.replaceAddress(changes),
+  closeAddress: (names: unknown) => state.closeAddress(names),
+}));
+vi.mock("../shell/use-window-form", () => ({
+  useWindowForm: () => state.windowForm,
 }));
 
 vi.mock("../shell/use-shell-access", () => ({
@@ -121,6 +158,7 @@ vi.mock("../shell/use-shell-access", () => ({
       permissions: state.permissions,
       enabledModules: {},
       kind: state.kind,
+      recruitmentModel: state.model,
     },
   }),
 }));
@@ -137,7 +175,13 @@ const { FrappClientProvider } = await import("@repo/hooks");
 /** The invites sent by email run on the real hooks, over a stand-in client. */
 const client = {
   GET: async (path: string) =>
-    path.endsWith("/candidates") ? state.directoryRead() : state.invites(),
+    path.endsWith("/candidates")
+      ? state.directoryRead()
+      : path.endsWith("/semester")
+        ? state.semester()
+        : path.endsWith("/counts")
+          ? state.recruitment()
+          : state.invites(),
   POST: state.post,
   DELETE: state.remove,
 };
@@ -158,6 +202,7 @@ const listing = {
   org_archetype: "ifc",
   university: "Rensselaer Polytechnic Institute",
   mark_text: null as string | null,
+  color: "#1e3a8a",
 };
 
 function row(
@@ -195,11 +240,11 @@ const president = (
   state: CouncilChapterOfficers["jobs"][number]["state"],
   people: CouncilChapterOfficers["jobs"][number]["people"] = [],
 ): CouncilChapterOfficers => ({
-  chapter: { id, name, mark_text: null },
+  chapter: { id, name, mark_text: null, color: "#1e3a8a" },
   jobs: [{ job: "President", state, people }],
 });
 const OFFICERS = [
-  president("c1", "Northfield", "matched", [
+  president("chapter-2", "Northfield", "matched", [
     {
       user_id: "u1",
       name: "Jordan Ellis",
@@ -208,7 +253,7 @@ const OFFICERS = [
       email_state: "shared",
     },
   ]),
-  president("c2", "Omega Pi", "own", [
+  president("chapter-4", "Omega Pi", "own", [
     {
       user_id: "u2",
       name: "Maya Kim",
@@ -217,13 +262,14 @@ const OFFICERS = [
       email_state: "off",
     },
   ]),
-  president("c3", "Theta Xi", "open"),
+  president("chapter-3", "Theta Xi", "open"),
 ];
 
 beforeEach(() => {
   vi.clearAllMocks();
   officers.chapters = OFFICERS;
   officers.enabled = [];
+  officers.failed = false;
   state.permissions = ["*"];
   state.kind = "council";
   state.chapters = {
@@ -238,6 +284,14 @@ beforeEach(() => {
   state.decide.mockResolvedValue({});
   state.invite.mockResolvedValue({});
   state.chaptersEnabled = [];
+  state.refetch.mockResolvedValue({});
+  state.semester.mockReturnValue({ data: [] });
+  state.recruitment.mockReturnValue({
+    data: { season: null, seasons: [], chapters: [], candidates: [] },
+  });
+  state.model = "open_bidding";
+  state.params = new URLSearchParams();
+  state.windowForm = "wide";
   state.invites.mockReturnValue({ data: [] });
   state.directory = [];
   state.directoryRead.mockImplementation(() => ({ data: state.directory }));
@@ -272,13 +326,11 @@ describe("a council's Chapters", () => {
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
   });
 
-  it("says who asked and when on a request, and when on an invite (#8916)", () => {
+  it("says who asked on a request, and when on an invite (#8916)", () => {
     render(<ChaptersPage />);
     const waiting = section(/Waiting on you/);
-    expect(waiting).toHaveTextContent(
-      "Morgan Ellis, President · morgan@northfield.edu",
-    );
-    expect(waiting).toHaveTextContent(/Asked December 23/);
+    expect(waiting).toHaveTextContent("Morgan Ellis");
+    expect(waiting).toHaveTextContent("Asked December 23");
     const invited = section(/^Invited$/);
     expect(invited).toHaveTextContent(/Invited December 23/);
     expect(invited).not.toHaveTextContent("Morgan Ellis");
@@ -296,7 +348,7 @@ describe("a council's Chapters", () => {
     expect(screen.queryByText(/Invited December 23/)).toBeNull();
   });
 
-  it("leads each chapter with its own letters on a neutral tile, else its initials (#6071)", () => {
+  it("leads each chapter with its own letters on its own color, else its initials (#6071)", () => {
     state.chapters.data = [
       {
         ...row("1", "Sigma Chi", "accepted"),
@@ -312,10 +364,10 @@ describe("a council's Chapters", () => {
     const letters = within(members).getByText("ΣΧ");
     expect(within(members).queryByText("SC")).toBeNull();
     expect(within(members).getByText("NO")).toBeTruthy();
-    // Another chapter's mark, never in the council's colour.
-    const { className } = letters.parentElement!;
-    expect(className).toContain("ui-chapter-mark-frame--tone-neutral");
-    expect(className).not.toContain("--tone-accent");
+    // Another chapter's mark, never in the council's color.
+    const tile = letters.parentElement!;
+    expect(tile.className).not.toContain("--tone-accent");
+    expect(tile.style.backgroundColor).not.toBe("");
   });
 
   it('opens a member\'s steps on a right click too, as its "..." does (#8570)', async () => {
@@ -340,26 +392,6 @@ describe("a council's Chapters", () => {
     expect(state.decide).toHaveBeenCalledWith({
       linkId: "link-1",
       status: "accepted",
-    });
-  });
-
-  it("asks before declining a request, from a quiet button, not a one-item menu", async () => {
-    const user = userEvent.setup();
-    render(<ChaptersPage />);
-    expect(
-      screen.queryByRole("button", { name: "More for Sigma Tau" }),
-    ).toBeNull();
-    await user.click(
-      screen.getByRole("button", { name: "Decline: Sigma Tau" }),
-    );
-    expect(state.decide).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole("dialog", {
-      name: "Decline Sigma Tau?",
-    });
-    await user.click(within(dialog).getByRole("button", { name: "Decline" }));
-    expect(state.decide).toHaveBeenCalledWith({
-      linkId: "link-1",
-      status: "declined",
     });
   });
 
@@ -687,13 +719,74 @@ describe("a council's Chapters", () => {
 
   it("never reads a council route in a chapter's space", () => {
     state.kind = "chapter";
+    state.chapters = { ...state.chapters, data: undefined, isPending: true };
     render(<ChaptersPage />);
+    // Nor says it has no chapters before the space is known.
+    expect(screen.queryByText(EMPTY_PLACES.chapters.line)).toBeNull();
     expect(state.chaptersEnabled.every((enabled) => enabled === false)).toBe(
       true,
     );
     expect(
       screen.queryByRole("button", { name: "Invite a chapter" }),
     ).toBeNull();
+  });
+});
+
+describe("the chapters' rows and cards (#9148)", () => {
+  const approved = {
+    review: { status: "approved" },
+    council_type: "ifc",
+    name: "RPI IFC",
+  };
+
+  it("puts the president under a member's name, and nothing where there is none", () => {
+    state.council = approved;
+    render(<ChaptersPage />);
+    const members = section(/Member chapters/);
+    const item = (name: string) =>
+      within(members).getByText(name).closest("[role=listitem]")!;
+    expect(item("Northfield")).toHaveTextContent("Jordan Ellis");
+    expect(item("Theta Xi")).toHaveTextContent(/Theta Xi\s*Suspended/);
+  });
+
+  it("opens a chapter beside the list, and a request from its row", async () => {
+    render(<ChaptersPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Northfield" }));
+    expect(state.pushAddress).toHaveBeenLastCalledWith({
+      chapter: "chapter-2",
+    });
+    await userEvent.click(screen.getByRole("button", { name: /^Sigma Tau/ }));
+    expect(state.pushAddress).toHaveBeenLastCalledWith({
+      chapter: "chapter-1",
+    });
+  });
+
+  it("changes the chapter that is open in place", async () => {
+    state.params = new URLSearchParams({ chapter: "chapter-2" });
+    render(<ChaptersPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Theta Xi, Suspended" }),
+    );
+    expect(state.replaceAddress).toHaveBeenCalledWith({ chapter: "chapter-3" });
+    expect(state.pushAddress).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing for a delegate who may read only the names", () => {
+    state.permissions = ["members:view"];
+    state.model = "none";
+    render(<ChaptersPage />);
+    expect(screen.getByText("Northfield")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Northfield" })).toBeNull();
+  });
+
+  it("lists thirty chapters", () => {
+    state.chapters.data = Array.from({ length: 30 }, (_, at) =>
+      row(`m${at}`, `Chapter number ${at + 1}`, "accepted"),
+    );
+    render(<ChaptersPage />);
+    expect(
+      within(section(/Member chapters/)).getAllByRole("listitem"),
+    ).toHaveLength(30);
   });
 });
 
@@ -707,7 +800,6 @@ describe("a council's Officers (#8921)", () => {
   it("shows who does a job in each chapter, and who has no one", async () => {
     state.council = approved;
     render(<ChaptersPage />);
-    expect(officers.enabled).not.toContain(true);
     await userEvent.click(screen.getByRole("tab", { name: "Officers" }));
     await userEvent.click(screen.getByRole("button", { name: "President" }));
 
@@ -737,5 +829,234 @@ describe("a council's Officers (#8921)", () => {
     render(<ChaptersPage />);
     expect(screen.queryByRole("tab", { name: "Officers" })).toBeNull();
     expect(officers.enabled).not.toContain(true);
+  });
+});
+
+describe("one chapter beside the list (#9148)", () => {
+  const event = (id: string, name: string, needed: number, here: number) => ({
+    id,
+    name,
+    starts_at: "2026-12-08T23:00:00Z",
+    needed,
+    here,
+  });
+  const counts = {
+    chapter_id: "chapter-2",
+    name: "Northfield",
+    mark_text: null,
+    color: "#1e3a8a",
+    invited: false,
+    interested: 14,
+    bids: 3,
+    bids_out: 1,
+    joined: 0,
+  };
+  const season = (closes_at: string) => ({
+    data: {
+      season: { term: "Fall 2026", closes_at },
+      signed_up: 40,
+      chapters: [counts],
+    },
+  });
+  const openedAt = async (id: string) => {
+    state.params = new URLSearchParams({ chapter: id });
+    window.history.replaceState({}, "", `/chapters?chapter=${id}`);
+    render(<ChaptersPage />);
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    return within(screen.getAllByRole("region").at(-1)!);
+  };
+  /** "Picked by14 candidates": a line of its card, label then value. */
+  const line = (pane: ReturnType<typeof within>, label: string) =>
+    pane.getByText(label).parentElement!.parentElement!.textContent;
+
+  beforeEach(() => {
+    state.council = {
+      review: { status: "approved" },
+      council_type: "ifc",
+      name: "RPI IFC",
+    };
+    officers.chapters = OFFICERS;
+    state.semester.mockReturnValue({
+      data: [
+        event("e1", "Presidents' meeting", 1, 1),
+        event("e2", "Scholarship dinner", 10, 5),
+        event("e3", "Council dinner", 0, 4),
+      ],
+    });
+    state.recruitment.mockReturnValue(season("2099-01-01T00:00:00Z"));
+  });
+
+  it("says how a member is doing, who to write to, and its semester", async () => {
+    const pane = await openedAt("chapter-2");
+    const name = pane.getByRole("heading", { name: "Northfield" });
+    expect(name).toBeVisible();
+    expect(name.closest("[style]")).toHaveStyle({
+      backgroundColor: plateOf(listing.color).stub,
+    });
+    // An event that asked nothing of it isn't one it can be short on.
+    expect(line(pane, "Council events")).toBe("Council events1 of 2 full");
+    expect(line(pane, "Picked by")).toBe("Picked by14 candidates");
+    expect(line(pane, "Bids out")).toBe("Bids out1");
+    expect(line(pane, "Joined")).toBe("Joined0");
+    expect(pane.getByRole("link", { name: "Email officers" })).toHaveAttribute(
+      "href",
+      "mailto:jordan@example.com",
+    );
+    expect(
+      pane.getByRole("link", { name: "Email Jordan Ellis" }),
+    ).toHaveAttribute("href", "mailto:jordan@example.com");
+    expect(pane.getByText("5 of 10")).toBeVisible();
+    expect(pane.getByLabelText("Short")).toBeVisible();
+    expect(pane.queryByText("Council dinner")).toBeNull();
+  });
+
+  it("asks before suspending it, from its own menu", async () => {
+    const pane = await openedAt("chapter-2");
+    await userEvent.click(
+      pane.getByRole("button", { name: "More for Northfield" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Suspend/ }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Suspend Northfield?" }),
+    ).toBeVisible();
+    expect(state.decide).not.toHaveBeenCalled();
+  });
+
+  it("says why nobody can be written to", async () => {
+    officers.chapters = [president("chapter-2", "Northfield", "open")];
+    const pane = await openedAt("chapter-2");
+    expect(pane.getByText("No one to email")).toBeVisible();
+    expect(pane.getByText("Not matched yet")).toBeVisible();
+    expect(pane.getByText("President")).toBeVisible();
+    expect(pane.queryByRole("link", { name: "Email officers" })).toBeNull();
+  });
+
+  it("says a suspended one is, and offers no officers of it", async () => {
+    officers.enabled = [];
+    const pane = await openedAt("chapter-3");
+    expect(pane.getByText("Suspended")).toBeVisible();
+    expect(pane.queryByText("Officers")).toBeNull();
+    expect(pane.queryByRole("link", { name: "Email officers" })).toBeNull();
+  });
+
+  it("answers a request there: who asked, Accept, and Decline asked first", async () => {
+    const pane = await openedAt("chapter-1");
+    expect(pane.getByText("Asked to join")).toBeVisible();
+    expect(line(pane, "Asked by")).toBe("Asked byMorgan Ellis, President");
+    expect(line(pane, "School email")).toBe(
+      "School emailmorgan@northfield.edu",
+    );
+    expect(line(pane, "Asked")).toBe("AskedDecember 23");
+    expect(state.semester).not.toHaveBeenCalled();
+    expect(state.recruitment).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      pane.getByRole("button", { name: "Decline: Sigma Tau" }),
+    );
+    expect(state.decide).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", {
+      name: "Decline Sigma Tau?",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Decline" }),
+    );
+    expect(state.decide).toHaveBeenCalledWith({
+      linkId: "link-1",
+      status: "declined",
+    });
+    // Nothing of it is left to look at.
+    await waitFor(() =>
+      expect(state.closeAddress).toHaveBeenCalledWith(["chapter"]),
+    );
+  });
+
+  it("leaves a chapter opened since where it is", async () => {
+    let done = () => {};
+    state.decide.mockReturnValueOnce(
+      new Promise((resolve) => (done = () => resolve({}))),
+    );
+    const pane = await openedAt("chapter-1");
+    await userEvent.click(
+      pane.getByRole("button", { name: "Decline: Sigma Tau" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Decline" }),
+    );
+    window.history.replaceState({}, "", "/chapters?chapter=chapter-2");
+    await act(async () => done());
+    expect(state.closeAddress).not.toHaveBeenCalled();
+  });
+
+  it("accepts a request there", async () => {
+    const pane = await openedAt("chapter-1");
+    await userEvent.click(
+      pane.getByRole("button", { name: "Accept: Sigma Tau" }),
+    );
+    expect(state.decide).toHaveBeenCalledWith({
+      linkId: "link-1",
+      status: "accepted",
+    });
+  });
+
+  it("says when an invited one was, and asks before cancelling", async () => {
+    const pane = await openedAt("chapter-4");
+    expect(line(pane, "Invite sent")).toBe("Invite sentDecember 23");
+    await userEvent.click(
+      pane.getByRole("button", { name: "Cancel invite: Omega Pi" }),
+    );
+    expect(
+      await screen.findByRole("dialog", {
+        name: "Cancel the invite to Omega Pi?",
+      }),
+    ).toBeVisible();
+  });
+
+  it("says one it doesn't have isn't in the council, once read again", async () => {
+    state.params = new URLSearchParams({ chapter: "chapter-99" });
+    render(<ChaptersPage />);
+    expect(
+      await screen.findByText("This chapter isn't in your council."),
+    ).toBeVisible();
+    expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it("shows only what the viewer may read, and reads nothing else", async () => {
+    state.permissions = ["members:view", "council:recruitment_view"];
+    const pane = await openedAt("chapter-2");
+    expect(line(pane, "Picked by")).toBe("Picked by14 candidates");
+    expect(pane.queryByText("Council events")).toBeNull();
+    expect(pane.queryByRole("button", { name: /More for/ })).toBeNull();
+    expect(state.semester).not.toHaveBeenCalled();
+    expect(officers.enabled).not.toContain(true);
+  });
+
+  it("never tells a delegate who is waiting", async () => {
+    state.permissions = ["members:view", "council:recruitment_view"];
+    state.params = new URLSearchParams({ chapter: "chapter-1" });
+    render(<ChaptersPage />);
+    expect(
+      await screen.findByText("This chapter isn't in your council."),
+    ).toBeVisible();
+    expect(screen.queryByText("Sigma Tau")).toBeNull();
+  });
+
+  it("says what didn't load in its place, and keeps the rest", async () => {
+    state.semester.mockReturnValue({ error: { status: 503 } });
+    officers.failed = true;
+    const pane = await openedAt("chapter-2");
+    expect(pane.getByText("Couldn't load this semester")).toBeVisible();
+    expect(pane.getByText("Couldn't load the officers")).toBeVisible();
+    expect(line(pane, "Picked by")).toBe("Picked by14 candidates");
+  });
+
+  it("takes the page in a narrow window, with the way back", async () => {
+    state.windowForm = "phone";
+    const pane = await openedAt("chapter-2");
+    expect(screen.queryByText("Member chapters")).toBeNull();
+    await userEvent.click(pane.getByRole("button", { name: /Chapters/ }));
+    expect(state.closeAddress).toHaveBeenCalledWith(["chapter"]);
   });
 });

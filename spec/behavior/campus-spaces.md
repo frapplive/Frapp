@@ -40,9 +40,9 @@ This doc is one part of #4192's design. It covers everything at a school that is
 | # | Decision | Why, in one line |
 |---|---|---|
 | C1 | The campus feed is a **feed of posts**, not a chat channel. Councils and Frapp staff post to it; everyone verified at the school reads it | A campus of thousands needs one place that says what matters, and a chat channel at that size is noise |
-| C2 | Campus channels and messages between chapters are **school-scoped chat channels**: `chat_channels` gains a `school_id`, with `chapter_id` null for them | Neither chapter can own a conversation between two chapters, and a council-owned channel would vanish at a school with no council |
-| C3 | Nothing on a campus surface is read live from a chapter. A chapter **publishes** an event or a role contact to the campus, and **chapter membership changes push a person's chapter affiliation up** ([§ 2.4](#24-a-persons-chapter-on-campus)). Campus pages read only those copies | Decision 11 |
-| C4 | Messaging someone at another chapter starts as a **request** they accept, ignore or block | Slack Connect, Discord and Instagram all gate first contact; #3719 and #3740 ask for the same |
+| C2 | Campus channels are **school-scoped chat channels**: `chat_channels` gains a `school_id`, with `chapter_id` null for them. Messages between chapters were decided separately ([§ 3](#3-messages-between-chapters)) | A council-owned channel would vanish at a school with no council |
+| C3 | Nothing on a campus surface is read live from a chapter. A chapter **publishes** an event to the campus, and **chapter membership changes push a person's chapter affiliation up** ([§ 2.4](#24-a-persons-chapter-on-campus)). Campus pages read only those copies | Decision 11 |
+| C4 | Decided and moved to [§ 3](#3-messages-between-chapters) | |
 | C5 | The school directory is **hidden by default**, PNMs are never listed in it, and a chapter can cap how visible its own members are | Students didn't sign up to be findable by a whole campus; a chapter's roster is its own data |
 | C6 | Campus moderators are council officers holding `council:campus_moderate`, plus Frapp staff over every school. **A campus ban needs a second moderator from a different chapter, or staff** | Council officers are brothers in competing chapters, so one officer must not be able to exile a rival |
 | C7 | A block made on a campus surface is a **person-level block**, separate from today's chapter-scoped block, and it never tells the blocked person | Campus spaces sit outside any chapter, and the chapter block's "not delivering, never refusing" rule must carry over |
@@ -60,7 +60,7 @@ This doc is one part of #4192's design. It covers everything at a school that is
 | **Interest channels** | Topic channels (`#intramurals`, `#philanthropy`, `#housing`), created on request | Members who join each one | Same, unless the channel is read-only | No |
 | **Council channels to the campus** | A council's read-only channel that the whole school may follow, for a council that wants more than feed posts | Followers | The council's posters | No |
 
-**Not a space:** a chapter's own channels never appear on campus. A chapter that wants a campus presence publishes events and role contacts, and its members join campus channels as themselves.
+**Not a space:** a chapter's own channels never appear on campus. A chapter that wants a campus presence publishes events, and its members join campus channels as themselves.
 
 ### 2.2 The campus feed
 
@@ -93,7 +93,6 @@ These ship after Campus 0 ([§ 8](#8-phasing)), but their shape is fixed now so 
 | Unread counts | `get_channel_unread_counts`, with its chapter-keyed block skip | A school-scoped count that skips `user_blocks` |
 | Reports | `chat_message_reports.chapter_id` is `not null` (`20260915210000`); the queue and removal resolve inside the caller's chapter | `school_id` with exactly one of the two set, and the campus queue ([§ 5.2](#52-who-moderates)) |
 | Attachments and report holds | Objects at `chapters/<chapterId>/chat/<channelId>/…` (`chat-attachment.service.ts`); holds found per chapter | A `schools/<schoolId>/chat/…` prefix, and holds found per school |
-| One DM per pair | `chat_channels_dm_pair_key` is unique on `(chapter_id, lower id, higher id)` (`20260930231000`); with `chapter_id` null, Postgres treats the nulls as distinct and the index never fires | A matching unique index on `(school_id, lower id, higher id)` for school-scoped DMs |
 | In-app notification rows | `notifications.chapter_id` is `not null` (initial schema) | See [§ 7.3](#73-settings) |
 
 What else changes:
@@ -133,65 +132,14 @@ Many rules below need to know which chapter a person is in: the chapter beside a
 
 ## 3. Messages between chapters
 
-This answers #3740 ("message members of other chapters") and #3719 ("reach a role at another chapter"), within one school. Messages across schools aren't proposed.
+Decided apart from the rest of this doc on 2026-12-29 and being built. The rules are in [`chat/between-chapters.md`](chat/between-chapters.md), and nothing below overrides them. They differ from what this section proposed:
 
-### 3.1 Requests
-
-**The first message to someone outside your chapters is a request (C4).** It lands in the recipient's **Requests**, not their DM list, and shows:
-- the sender's name, photo, school and chapter, with the *Verified at RPI* mark;
-- the role they're writing as, if they're writing to a role (below);
-- the first message, up to 500 characters, with no attachments and no links shown as links.
-
-The recipient picks one:
-- **Accept.** The request becomes a school-scoped DM (C2) in both people's lists, under "Other chapters". Either person can now message freely.
-- **Ignore.** The request leaves their list. The sender isn't told and still sees it as sent. For 30 days, any further request from that sender to this person is accepted as sent and silently dropped, exactly as a block drops it, so an ignore and a block look the same to the sender.
-- **Block** ([§ 5.4](#54-block)). Also ignores the request. Further requests are accepted as sent and dropped for as long as the block lasts. The sender can't tell the difference from an ignore, or from a request still waiting.
-- **Report** ([§ 5.3](#53-report)). Files a report and offers Block.
-
-**No request is needed** between people who already share a chapter or a council (they use today's chapter-scoped DM), or who are both in a campus channel and one replies to the other's message there. A reply in a channel is public anyway; a DM still needs a request.
-
-**Who may send one.**
-- Verified school members with status `member`. PNMs and alumni can't send requests by default; a PNM writes to a chapter through its interest form, which the recruitment spec owns.
-- **Each person chooses who may request them**, in `/me` → Privacy: *Anyone at my school* (the default for officers who publish a role contact), *People in my councils' chapters*, or *Nobody*. With *Nobody*, they can still be reached through a role contact if they hold one.
-
-### 3.2 Writing to a role ("Pi Phi social chair")
-
-#3719's case: an officer at one chapter needs whoever holds a job at another, without knowing who that is this semester.
-
-- **A chapter publishes role contacts.** An officer with `chapter-config:manage` picks which of its roles appear on campus (say *Social chair*, *Philanthropy chair*, *Recruitment chair*, *President*), and the label they appear under. That's a push-up (C3): campus pages read the published list, never the chapter's roles table.
-- **The holders opt in once.** A member holding a published role is asked "Your chapter lists *Social chair* on the RPI campus. People from other chapters can send requests to it." with *OK* and *Don't route to me*. A role with no opted-in holder shows as "No one available" rather than disappearing.
-- **Which roles can be published.** At most five per chapter, and never a role carrying the `MEMBER`, `NEW_MEMBER` or `ALUMNI` system key, so a chapter can't publish its base role and make every member an "officer" for the directory ([§ 4.1](#41-who-appears-and-how)).
-- **Who holds it is pushed up, not read.** Assigning or removing a published role writes or deletes a `campus_role_holders` row for an opted-in holder, the same push shape as [§ 2.4](#24-a-persons-chapter-on-campus).
-- **A request to a role** goes to every opted-in holder, as one request with the role named: "From Alex Chen (Sigma Chi), to Pi Beta Phi · Social chair". The first holder to accept owns the conversation, and the others see "Accepted by Jordan". Nobody outside the chapter learns who the holders are until one accepts, and a directory card never shows a published role.
-- **When the role changes hands**, an open request moves to the new holders. An accepted DM stays between the two people; the role was the introduction, not a shared inbox.
-  - *Alternative considered:* a shared role inbox the next holder inherits, like a team email address. Rejected for now, because it turns a person's DM history into chapter data on handover; a later "role channel" could do it deliberately.
-
-### 3.3 Limits
-
-| Limit | Value (proposed) | Why |
-|---|---|---|
-| New requests a person can send | 10 a day, 30 a week | A request is an interruption; this is enough for an officer coordinating a mixer |
-| Requests to one chapter's role | 3 a week from one person | Stops one person hammering a single officer |
-| After Ignore or Block | Further requests to that person are accepted and silently dropped (30 days after an ignore; while a block lasts) | The ignore must mean something, and a refusal here would tell the sender they were ignored or blocked |
-| Accounts verified less than 24 hours ago | Can't send requests | A new account is the usual spam vector (Discord's verification levels do the same with account age, [guide](https://www.howtogeek.com/873251/how-to-protect-your-discord-server-from-spam-and-attacks/), unverified) |
-| Requests ignored or blocked | 5 of a sender's last 10 ignored or blocked files an automatic report on the sender in the campus queue. Nothing changes for the sender until a moderator acts | A sender most people refuse is sending something unwanted, but an automatic pause would tell them that particular recipients refused them |
-
-A refused send tells the sender plainly and with the limit: "You've sent 10 requests today. You can send more tomorrow." Only the volume limits, the new-account limit and a moderator's timeout ever refuse a send. Each depends on the sender's own activity or a moderator's action, never on what a recipient did, so none of them reveals a recipient's choice.
-
-### 3.4 Officers and outside conversations
-
-- **No officer can read a member's DMs with another chapter.** That's already true of every DM today ([`chat/README.md` § Officer action](chat/README.md#officer-action-removing-a-reported-message)), and a cross-chapter DM belongs to neither chapter.
-- **A report on a cross-chapter DM goes to the campus queue** ([§ 5.2](#52-who-moderates)), not to either chapter's queue, because either chapter's officers would be judging their own brother.
-- **Leaving a chapter** keeps a person's cross-chapter DMs: they're school-scoped, and school membership stays. **Leaving the school** (`left_at` set) archives them, readable by id but closed to new messages.
-
-### 3.5 Comparable products
-
-| Product | First contact | What we take |
-|---|---|---|
-| **Slack Connect DMs** | The sender invites by email; the recipient accepts, ignores, or blocks, and a block stops future invitations from that email ([help](https://slack.com/help/articles/1500001422062)) | Accept / ignore / block; an ignore isn't announced |
-| **Discord message requests** | DMs from non-friends go to a Requests folder that shows shared servers, with Accept and Ignore and a Spam tab ([help](https://support.discord.com/hc/articles/7924992471191)) | Show the context the two people share (school, chapter) on the request |
-| **Instagram message requests** | Messages from people you don't follow wait in Requests; the sender doesn't see "Seen" until accepted (background) | The sender can't tell whether the request was read |
-| **GroupMe Campus** | Search verified students at your school and add them, filtered by class year and major ([v16 blog](https://groupme.com/blog/v16)) | Not taken: adding without a request is what #3740 asks us to avoid |
+- A conversation has no owning chapter and no school either. Each person in it speaks for one chapter.
+- Jobs come from the matching a chapter already makes for its council, not from a list of published roles. There are no role inboxes.
+- Leaving a chapter ends its conversations.
+- Reports go to Frapp, not to campus moderators.
+- A request is accepted, declined or left alone, and nobody has a setting for who may send one. Being found is one switch.
+- A school needs no council for them, as long as Frapp has checked both chapters.
 
 ## 4. School directory
 
@@ -202,12 +150,12 @@ A refused send tells the sender plainly and with the limit: "You've sent 10 requ
 | Level | Who can find you | Shown |
 |---|---|---|
 | `hidden` (default) | Nobody by browsing. People in a campus channel with you see your name and chapter there | — |
-| `officers` | Officers of other chapters and councils at your school: opted-in holders of a published role contact ([§ 3.2](#32-writing-to-a-role-pi-phi-social-chair)), and members of a council's Executive board or Officers tier | Name, photo, chapter (if shown), class year |
+| `officers` | Officers of other chapters and councils at your school: officers by the matching in [`council-officers.md`](council-officers.md#which-role-does-a-job), and members of a council's Executive board or Officers tier | Name, photo, chapter (if shown), class year |
 | `school` | Every verified `member` at the school | Same |
 
 - **Never shown in the directory:** email, phone, chapter-private profile fields ([`members.md` § Custom Fields](members.md#custom-fields)), and any role, published or not.
 - **Searching** is by name, chapter and class year. There's no "list everyone" view, and a search returns at most 25 results, so the directory can't be scraped page by page through the app.
-- **Message** on a directory card sends a request ([§ 3](#3-messages-between-chapters)), subject to that person's request setting.
+- **Message** on a directory card starts a conversation by the rules in [`chat/between-chapters.md`](chat/between-chapters.md#who-can-write-to-whom).
 
 **What each status appears as:**
 
@@ -261,7 +209,7 @@ Frapp already answers 1.2 inside a chapter ([`chat/README.md` § Report and bloc
 | `council:campus_moderate` | Work the campus report queue, remove reported content, time people out of campus spaces, approve interest channels, propose a campus ban |
 
 - **Both keys seed on the council's Executive board tier** and can be moved like any key. Neither is explicit-grant: a council's `*` admin holds them.
-- **Every verified council at a school moderates the whole school's campus spaces,** not just its own posts. At a school with an IFC and a Panhellenic council, both sets of moderators see one queue. A school with no verified council on Frapp has no campus chat, no interest channels and no cross-chapter DMs; its feed shows staff posts only, and its reports go straight to staff.
+- **Every verified council at a school moderates the whole school's campus spaces,** not just its own posts. At a school with an IFC and a Panhellenic council, both sets of moderators see one queue. A school with no verified council on Frapp has no campus chat and no interest channels; its feed shows staff posts only, and its reports go straight to staff.
 - **Frapp staff** moderate every school, with the same actions plus account-wide ones. Frapp has no staff tooling today (no staff role or admin console turned up in `apps/api/src` or the migrations, derived). School-layer already needs a staff queue (domain verification, council verification, duplicate councils), so campus escalations are **one more queue in that same staff console**, not a second one ([Q2](#9-open-questions-for-paul)).
   - **Staff identity is platform-level,** not a `school_members` status: a staff member has no verified row at most schools, so `SchoolGuard` must admit a Frapp staff identity on campus read and moderation routes. School-layer's `school_members.status = 'staff'` is undefined there; this doc doesn't use it (raised to the hub).
 - **Channel moderators.** The requester of an interest channel moderates it: they can remove a reported message in it, and time someone out of that channel for up to one hour. They can't act on a report about a member of their own chapter, and every action goes in the moderation log. Any campus moderator outranks them and can undo their actions.
@@ -278,10 +226,10 @@ Frapp already answers 1.2 inside a chapter ([`chat/README.md` § Report and bloc
 
 ### 5.3 Report
 
-Everything in [`chat/README.md` § Report](chat/README.md#report) holds for campus chat and cross-chapter DMs, with the campus queue in place of the chapter queue: report as a read, filed as the caller, an evidence snapshot with held attachments, one open report per person per message, one-way resolution, the reporter never disclosed, and report-scoped removal that never opens a DM.
+Everything in [`chat/README.md` § Report](chat/README.md#report) holds for campus chat, with the campus queue in place of the chapter queue: report as a read, filed as the caller, an evidence snapshot with held attachments, one open report per person per message, one-way resolution, the reporter never disclosed, and report-scoped removal that never opens a DM.
 
 What's new:
-- **What can be reported:** a campus feed post, a campus chat message, a cross-chapter DM message or request, a directory profile (photo or name), an interest channel itself (its name and purpose), and a published campus event.
+- **What can be reported:** a campus feed post, a campus chat message, a directory profile (photo or name), an interest channel itself (its name and purpose), and a published campus event.
 - **Reasons**, picked from a list: harassment or bullying, hate, sexual content, threats or violence, spam or scams, personal information shared without consent, hazing, impersonation, and other. *Hazing* and *threats* go to the top of the queue and also notify staff at once.
 - **Automatic hide on independent reports.** When three different verified school members, from at least two different chapters, report the same campus message or post within 24 hours, it's hidden from everyone but its author, marked *Hidden while moderators review it*, until a moderator decides. A report from someone the author has blocked, or from someone in the author's own chapter, doesn't count toward the three. That's Yik Yak's community-vote removal ([Guardrails](https://yikyak.notion.site/Community-Guardrails-2fd5f5274f30415784956efbdf986f1b), unverified) without letting one chapter brigade another. DMs are exempt: a DM has one other reader.
 - **Timely response.** A campus report not resolved within 24 hours escalates to the staff queue, and the reporter sees "Frapp is reviewing this" in place of "Moderators are reviewing this". Apple asks for "timely responses"; 24 hours is a proposed number.
@@ -291,7 +239,7 @@ What's new:
 
 **A campus block is person-level (C7).** Today's block is scoped to one chapter ([`chat/README.md` § Block](chat/README.md#block)), keyed on user ids in `chat_member_blocks`. A campus surface belongs to no chapter, so it needs a block that does:
 
-- **Scope.** A block made from a campus surface (a campus message, a request, a cross-chapter DM, a directory card) applies to every campus surface at every school, and to cross-chapter DMs. It does **not** change chapter-scoped blocks, and a chapter-scoped block doesn't reach campus surfaces.
+- **Scope.** A block made from a campus surface (a campus message, a directory card) applies to every campus surface at every school. It does **not** change chapter-scoped blocks, and a chapter-scoped block doesn't reach campus surfaces.
 - **When the two people also share a chapter,** the block sheet adds one checkbox, ticked by default: "Also block in Phi Gamma Delta." That writes today's chapter-scoped block too, so blocking someone on campus doesn't leave them in your chapter's chat unexpectedly.
 - **Silent, as today.** The blocked person isn't told and can't find out. Their request "sends"; their DM "sends"; nothing arrives. They still see the blocker's feed posts and campus messages, because hiding those from them would also be an oracle. They can't find the blocker in the directory, which is indistinguishable from the blocker being hidden.
 - **What it hides from the blocker:** the blocked person's campus messages (tombstoned as today), requests, DMs, reactions, directory card, their RSVPs in an event's "who's going", **and feed posts and campus events they authored**, shown as *A post from someone you blocked* with *Show anyway*. A council post speaks for the council, but the blocker chose not to see this person, and in the MVP feed posts and events are the only campus content, so a block that skipped them would block nothing there. A separate *Mute RPI IFC* hides a whole council's posts.
@@ -323,7 +271,7 @@ What's new:
 | Feed posts | 5 a day per council; at most 2 of them pushed ([§ 7](#7-notifications)) |
 | Interest channel requests | 1 open request per person |
 | Reports | 20 a day per person, so the queue can't be flooded; beyond that a report files silently without counting toward an auto-hide |
-| DM requests | [§ 3.3](#33-limits) |
+| DM requests | [`chat/between-chapters.md` § Limits](chat/between-chapters.md#limits) |
 
 Discord's slowmode and verification-level account-age gates are the model ([guide](https://www.howtogeek.com/873251/how-to-protect-your-discord-server-from-spam-and-attacks/), unverified). Every limit is enforced server-side; a client that skips its own check gets a `429` with the limit named.
 
@@ -379,8 +327,6 @@ Discord's slowmode and verification-level account-age gates are the model ([guid
 | Council feed post, school-wide | NORMAL, at most 2 per council per day; the rest in-app only | Yes | Campus row in the switcher |
 | Staff notice | NORMAL, staff only | Yes | Yes |
 | Your post or message was removed, or a restriction | NORMAL | Yes | Yes |
-| A DM request to you or a role you hold | NORMAL, one per request; a second request from the same person in the window doesn't push | Yes | Requests count |
-| A DM in an accepted cross-chapter conversation | Same as a chapter DM today | Same | Same |
 | An @-mention or a reply to you in campus chat | NORMAL | Yes | Yes (red: it addresses you) |
 | Other campus chat messages | None by default | No | None; a campus channel with unread shows bold, never a count |
 | Campus event published | None | No | None |
@@ -393,7 +339,7 @@ Discord's slowmode and verification-level account-age gates are the model ([guid
 
 ### 7.2 The inbox and the switcher
 
-- **Campus becomes one more entry in `GET /v1/me/unread`**, counted beside each chapter and council: unread feed posts since your last visit, pending requests, mentions and replies, and unread cross-chapter DMs. The UI design's switcher shows it on the School row.
+- **Campus becomes one more entry in `GET /v1/me/unread`**, counted beside each chapter and council: unread feed posts since your last visit, mentions and replies. The UI design's switcher shows it on the School row.
   - **This extends that endpoint's shape.** As designed, it returns counts per tenant from the caller's `members` rows, and school-layer says the endpoint adds no table. The campus isn't a tenant, so its entry is computed from the caller's `school_members` row, the campus tables, and a new per-person `campus_read_state(user_id, school_id, feed_seen_at)` (raised to the hub).
 - **The red crest dot** stays for "you were addressed": a request, a mention, a reply, a DM, a moderation notice. A new feed post adds to the campus row's count but never lights the red dot.
 - **Notifications stay one inbox** across spaces, each item naming its space (UI part 2). Campus items read "RPI campus" or the council's name.
@@ -422,10 +368,10 @@ The recruitment spec owns the IFC MVP: the pipeline, forms, the master list, eli
 |---|---|---|
 | **Campus 0** (alongside the IFC MVP, if Paul accepts) | The campus feed (council posts, pins, audiences); *Share in #announcements* from a council post; campus events, published by councils (season dates, kickoff) and by chapters, with campus RSVP; the campus notification categories and the campus row in `/v1/me/unread`; report and person-level block on feed posts and campus events; the staff queue | The #4192 concept's phases 1–2 (the new addresses and the school layer); a verified council; Paul on [Q2](#9-open-questions-for-paul) (the staff queue) |
 | **Campus 1** | School-scoped chat channels (C2); `#campus`; the campus report queue, auto-hide, timeouts, the two-moderator ban, appeals and the moderation log; slow mode and new-account limits | Campus 0; Paul on [Q3](#9-open-questions-for-paul) |
-| **Campus 2** | Cross-chapter DM requests; role contacts (#3719); the school directory with chapter caps; the affiliation push-up ([§ 2.4](#24-a-persons-chapter-on-campus)) if Campus 1 didn't need it first | Campus 1, because requests and DMs need its moderation; Paul on [Q8](#9-open-questions-for-paul) |
+| **Campus 2** | The school directory with chapter caps; the affiliation push-up ([§ 2.4](#24-a-persons-chapter-on-campus)) if Campus 1 didn't need it first | Campus 1; Paul on [Q8](#9-open-questions-for-paul) |
 | **Later** | Interest channels; council channels to the campus; the weekly digest; threads under feed posts | Campus 2, after a season of real moderation load |
 
-**Why not chat in Campus 0.** Campus chat and DMs between chapters are the part with real harassment risk, and the part App Review probes. They need the whole moderation stack (a queue, a second moderator, appeals, staff escalation) before they open, and nothing in the IFC's recruitment flow needs them. The feed and events need far less: their authors are council officers acting under their council's name.
+**Why not chat in Campus 0.** Campus chat is the part with real harassment risk, and the part App Review probes. It needs the whole moderation stack (a queue, a second moderator, appeals, staff escalation) before it opens, and nothing in the IFC's recruitment flow needs it. The feed and events need far less: their authors are council officers acting under their council's name.
 
 **What Campus 0 still has to get right for App Review.** A feed post and a campus event are UGC. Both need Report on every item and a Block on the author that hides their posts and events ([§ 5.4](#54-block)), the staff queue behind them, and the Terms accepted at campus verification. Without those, Campus 0 fails 1.2 on day one.
 
@@ -435,7 +381,7 @@ The recruitment spec owns the IFC MVP: the pipeline, forms, the master list, eli
 
 ⚑ marks a raise-first item (AGENTS.md § Past decisions: security, legal or App Store copy, production, removing a feature). Nothing on it is built until Paul says go.
 
-1. **Q1 Accept the shape, and Campus 0's timing?** A campus feed and campus events beside the IFC MVP (not in the recruitment spec's MVP today); campus chat and cross-chapter DMs as school-scoped channels later; requests to reach another chapter. This also answers #3719 and #3740, which are yours and parked.
+1. **Q1 Accept the shape, and Campus 0's timing?** A campus feed and campus events beside the IFC MVP (not in the recruitment spec's MVP today); campus chat as school-scoped channels later.
 2. **Q2 ⚑ Frapp staff as moderators of last resort.** Someone at Frapp has to own a staff queue with a 24-hour response for escalated campus reports, threats and hazing reports, and every ban appeal. No staff tooling exists. Who owns it, and is 24 hours a promise Frapp can keep?
 3. **Q3 ⚑ Does the no-pre-post-filter decision (2026-09-28) extend to campus spaces?** This design keeps it, adding automatic hide on independent reports and new-account limits. The App Review note would need a campus line either way.
 4. **Q4 Person-level blocks everywhere?** This design adds a campus block and leaves chapter blocks as they are, with a checkbox to block in a shared chapter too. The simpler alternative makes every block person-level, which reverses the chapter-scoped rule in `chat/README.md` § Block.
@@ -447,7 +393,7 @@ The recruitment spec owns the IFC MVP: the pipeline, forms, the master list, eli
 
 **Raised to the hub for the sibling designs** (not Paul's):
 - **Permissions.** School-layer's `council:announce` reaches chapters' council contacts. This doc adds `council:campus_post` and defines `council:campus_moderate`; the permission table in `school-layer.md` § 5.1 should gain them when both are accepted.
-- **Schema.** `chat_channels.school_id`, `chat_message_reports.school_id`, `notifications.school_id`, `school_member_chapters` and `campus_role_holders` are changes school-layer's § 9 doesn't list.
+- **Schema.** `chat_channels.school_id`, `chat_message_reports.school_id`, `notifications.school_id` and `school_member_chapters` are changes school-layer's § 9 doesn't list.
 - **School page reads.** School-layer § 4.2 says school pages read only `schools`, active `school_chapters` and public tenant fields. Campus pages also read the campus feed, campus events and RSVPs, opted-in `school_members` rows and the affiliation push-up. All are campus-owned or pushed up, so decision 11 holds, but § 4.2's list needs widening.
 - **Staff.** School-layer's `school_members.status = 'staff'` has no defined meaning or transition. This doc treats Frapp staff as a platform identity that `SchoolGuard` admits, not a school status, and shares school-layer's staff console.
 - **Unread.** `/v1/me/unread` gains a campus entry computed from school tables ([§ 7.2](#72-the-inbox-and-the-switcher)).
@@ -459,10 +405,10 @@ If Paul accepts this, the PR that builds each part rewrites these in the same ch
 
 | Spec | What changes |
 |---|---|
-| [`chat/README.md`](chat/README.md) | Channels gain the school scope (with § 2.3's table of chapter-keyed pieces); DMs gain requests, the cross-chapter kind and a school-scoped pair key; Report and block gain the campus queue, auto-hide, hide-then-delete removal and the person-level block |
+| [`chat/README.md`](chat/README.md) | Channels gain the school scope (with § 2.3's table of chapter-keyed pieces); Report and block gain the campus queue, auto-hide, hide-then-delete removal and the person-level block |
 | [`notifications.md`](notifications.md) | The three campus categories; `notifications.school_id` and campus rows in the history whichever chapter is active; campus preferences keyed on the school; the campus caps |
 | [`events.md`](events.md) | *Show on campus*, withdrawal when the audience is limited, and campus RSVP beside chapter attendance |
-| [`members.md`](members.md) | The chapter's campus directory cap and published role contacts |
+| [`members.md`](members.md) | The chapter's campus directory cap |
 | [`legal.md`](legal.md) | Terms acceptance at campus verification |
 | [`data-retention.md`](data-retention.md) | Account deletion and leaving a school: person-level blocks, campus RSVPs, requests and the moderation log |
 | [`multi-tenancy.md`](multi-tenancy.md) | School-scoped channels are the second named exception to chapter scoping, beside school-layer's |

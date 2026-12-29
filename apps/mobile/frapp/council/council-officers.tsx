@@ -1,13 +1,16 @@
-import { Linking, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { DIRECTORY_WORDS, type useCouncilOfficerList } from "@repo/hooks";
 import {
   COUNCIL_JOBS,
   COUNCIL_OFFICERS_WORDS as WORDS,
   MEMBER_CONTACT_COPY,
 } from "@repo/validation";
-import { ChapterMark } from "@repo/ui/phone/chapter-mark";
+import { emailHref } from "@repo/hooks/council-officers";
+import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
+import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
 import { size, space } from "@repo/theme/phone";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
+import { Face } from "@repo/ui/phone/face";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
@@ -16,6 +19,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { ViewWord } from "@repo/ui/phone/view-word";
 import { copyText } from "@repo/ui/phone/copy";
+import { reachPerson } from "../ui/reach-person";
 
 const JOBS = COUNCIL_JOBS.map((job) => ({ value: job, label: job }));
 
@@ -31,12 +35,13 @@ export function CouncilOfficers({
   list: ReturnType<typeof useCouncilOfficerList>;
 }) {
   const { query, people, gaps } = list;
+  const paint = useMemberAvatarPaint();
   if (query.isPending) {
     return (
       <Skeleton label={WORDS.loading}>
-        <SkeletonRow lead="thing" />
-        <SkeletonRow lead="thing" />
-        <SkeletonRow lead="thing" />
+        <SkeletonRow />
+        <SkeletonRow />
+        <SkeletonRow />
       </Skeleton>
     );
   }
@@ -67,7 +72,7 @@ export function CouncilOfficers({
             {people.map((row) => (
               <Row
                 key={row.key}
-                lead={<Mark chapter={row.chapter} />}
+                lead={<Face name={row.name} tint={paint(row.userId, null)} />}
                 title={row.name}
                 meta={row.meta}
                 // A long chapter's name would cut the role off.
@@ -89,7 +94,7 @@ export function CouncilOfficers({
               <Row
                 key={row.key}
                 emphasis="read"
-                lead={<Mark chapter={row.chapter} />}
+                lead={<ChapterMark {...markOf(row.chapter)} size="wide" />}
                 title={row.chapter.name}
                 meta={row.line}
               />
@@ -102,13 +107,13 @@ export function CouncilOfficers({
 }
 
 /** What a person's address offers, as the member card's does. */
-function emailMenu(email: string): MenuEntry[] {
+export function emailMenu(email: string): MenuEntry[] {
   return [
     {
       label: DIRECTORY_WORDS.email,
       icon: "email",
-      onSelect: () =>
-        void Linking.openURL(`mailto:${email}`).catch(() => undefined),
+      track: "Email an officer",
+      onSelect: () => reachPerson(emailHref([email])),
     },
     {
       label: MEMBER_CONTACT_COPY.copyEmail,
@@ -122,21 +127,6 @@ function emailMenu(email: string): MenuEntry[] {
         ),
     },
   ];
-}
-
-function Mark({
-  chapter,
-}: {
-  chapter: { name: string; mark_text: string | null };
-}) {
-  return (
-    <ChapterMark
-      name={chapter.name}
-      size="wide"
-      tone="neutral"
-      text={chapter.mark_text}
-    />
-  );
 }
 
 const styles = StyleSheet.create({

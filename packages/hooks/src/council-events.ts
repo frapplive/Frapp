@@ -2,6 +2,7 @@ import { localDateTimeToIso } from "@repo/chat-core/dispatch";
 import { EVENT_FORM_WORDS } from "@repo/chat-core/event-form";
 import { eventQuickDraftFrom } from "@repo/chat-core/event-quick-draft";
 import type { components } from "@repo/api-sdk";
+import type { PictureName } from "@repo/theme/pictures";
 import {
   formatTimeOfDay,
   formatWeekdayDay,
@@ -18,7 +19,9 @@ import {
   joinNames,
   type CouncilEventNeed,
   type CouncilEventNeedKind,
+  type EventTypeColorKey,
 } from "@repo/validation";
+import { eventPicture } from "./event-picture";
 
 /**
  * A council's events (#8909, `spec/behavior/council-events.md`): the words,
@@ -38,11 +41,6 @@ export type CouncilEventSheetRow =
 export const COUNCIL_EVENT_WORDS = {
   // The calendar
   event: "event",
-  views: "Calendar views",
-  upcoming: "Upcoming",
-  past: "Past",
-  loading: "Loading the calendar",
-  cantLoad: "The calendar didn't load",
   noAccess: "Your council's officers can open the calendar for you",
   councilOnly: "Council only",
   // The form
@@ -57,7 +55,6 @@ export const COUNCIL_EVENT_WORDS = {
   allChaptersShort: "All chapters",
   someChapters: (count: number) =>
     count === 1 ? "1 chapter" : `${count.toLocaleString()} chapters`,
-  findChapter: "Find a chapter",
   eachSends: "Each sends",
   anyone: "Anyone",
   number: "Number",
@@ -84,6 +81,8 @@ export const COUNCIL_EVENT_WORDS = {
   full: "Full",
   came: (count: string) => `${count} came`,
   hereCount: (count: string) => `${count} here`,
+  sentEnough: (full: number, of: number) =>
+    `${full.toLocaleString()} of ${of.toLocaleString()} ${of === 1 ? "chapter" : "chapters"} sent enough`,
   edit: "Edit",
   delete: "Delete event",
   deleteTitle: (name: string) => `Delete ${name}?`,
@@ -97,7 +96,6 @@ export const COUNCIL_EVENT_WORDS = {
   checkInFailed: "Check-in didn't change",
   showCode: "Show the code full screen",
   showCodeShort: "Show the code",
-  codeNotOpened: "The code didn't open",
   copyLink: "Copy link",
   forSlide: "For a slide",
   picture: "Download picture",
@@ -125,12 +123,6 @@ export const COUNCIL_EVENT_WORDS = {
   downloadFailed: "The names didn't download",
   exportFile: "sign-in sheet",
 } as const;
-
-export const COUNCIL_EVENT_VIEWS = [
-  { value: "upcoming", label: COUNCIL_EVENT_WORDS.upcoming },
-  { value: "past", label: COUNCIL_EVENT_WORDS.past },
-] as const;
-export type CouncilEventView = (typeof COUNCIL_EVENT_VIEWS)[number]["value"];
 
 export const COUNCIL_EVENT_NEED_OPTIONS = [
   { value: "anyone", label: COUNCIL_EVENT_WORDS.anyone },
@@ -168,6 +160,14 @@ export function councilEventOver(
 ): boolean {
   const end = parseInstant(event.ends_at);
   return end !== null && end.getTime() <= now.getTime();
+}
+
+/** It has ended, and no officer still has its check-in open. */
+export function councilEventDone(
+  event: { ends_at: string; check_in_open: boolean },
+  now: Date,
+): boolean {
+  return councilEventOver(event, now) && !event.check_in_open;
 }
 
 /** How long after it ends an event still offers Check-in, for a code shown last. */
@@ -210,87 +210,58 @@ export function isCouncilOnly(event: { chapter_ids: string[] | null }) {
   return event.chapter_ids !== null && event.chapter_ids.length === 0;
 }
 
-function rolesWord(count: number): string {
-  return count === 1 ? "1 role" : `${count.toLocaleString()} roles`;
-}
+/** "president", and "VP Recruitment" as it is. */
+const roleInLine = (role: string) =>
+  /^[A-Z][a-z]+(\s[a-z]+)*$/.test(role) ? role.toLowerCase() : role;
 
-/** What the calendar's row says at its end: "Council only", "80%", "8 each". */
+/**
+ * What an event asks for: "8 from each chapter", "Each chapter's president",
+ * or nothing where anyone may come. Several roles are counted, and `named` on
+ * the event's own page.
+ */
 export function councilEventAsk(
   event: CouncilEventNeed & { chapter_ids: string[] | null },
+  { named = false } = {},
 ): string | null {
   if (isCouncilOnly(event)) return COUNCIL_EVENT_WORDS.councilOnly;
+  const roles = event.need_roles;
   switch (event.need_kind) {
     case "anyone":
       return null;
     case "number":
-      return `${(event.need_value ?? 0).toLocaleString()} each`;
+      return `${(event.need_value ?? 0).toLocaleString()} from each chapter`;
     case "percent":
-      return `${event.need_value ?? 0}%`;
+      return `${event.need_value ?? 0}% of each chapter`;
     case "roles":
-      return rolesWord(event.need_roles.length);
+      return named || roles.length === 1
+        ? `Each chapter's ${joinNames(roles.map(roleInLine))}`
+        : `${roles.length.toLocaleString()} roles from each chapter`;
   }
 }
 
-/** The event page's line: "Union 214 · 8 from each chapter". */
-export function councilEventFacts(
-  event: CouncilEventNeed & {
-    chapter_ids: string[] | null;
-    location: string | null;
-  },
-): string {
-  const ask = isCouncilOnly(event)
-    ? COUNCIL_EVENT_WORDS.councilOnly
-    : event.need_kind === "number"
-      ? `${(event.need_value ?? 0).toLocaleString()} from each chapter`
-      : event.need_kind === "percent"
-        ? `${event.need_value ?? 0}% of each chapter`
-        : event.need_kind === "roles"
-          ? joinNames(event.need_roles)
-          : null;
-  return [event.location?.trim(), ask].filter(Boolean).join(" · ");
-}
-
-export type CouncilEventMonth = {
-  key: string;
-  /** "January", with the year outside this one. */
-  title: string;
-  events: CouncilEventRow[];
+/** The color of each kind of event, by the thing drawn on its ticket. */
+const KIND_COLORS: Partial<Record<PictureName, EventTypeColorKey>> = {
+  gavel: "sand",
+  board: "sand",
+  door: "teal",
+  lamp: "sky",
+  mugs: "pink",
+  trophy: "green",
+  sneaker: "lime",
+  compass: "coral",
+  frame: "coral",
 };
 
-/** The calendar's list, by month: what is ahead soonest first, or the past newest first. */
-export function councilEventMonths(
-  events: readonly CouncilEventRow[],
-  view: CouncilEventView,
-  now: Date,
-): CouncilEventMonth[] {
-  const past = view === "past";
-  const shown = events
-    .filter((event) => councilEventOver(event, now) === past)
-    .sort((a, b) => {
-      const by = Date.parse(a.starts_at) - Date.parse(b.starts_at);
-      return past ? -by : by;
-    });
-  const months: CouncilEventMonth[] = [];
-  for (const event of shown) {
-    const start = parseInstant(event.starts_at);
-    if (!start) continue;
-    const key = localIsoDate(start).slice(0, 7);
-    const last = months.at(-1);
-    if (last?.key === key) last.events.push(event);
-    else {
-      months.push({
-        key,
-        title: start.toLocaleDateString(undefined, {
-          month: "long",
-          ...(start.getFullYear() === now.getFullYear()
-            ? {}
-            : { year: "numeric" }),
-        }),
-        events: [event],
-      });
-    }
-  }
-  return months;
+/**
+ * What a council's own event has on its ticket. A council has no event types,
+ * so its name says both.
+ */
+export function councilEventEnd(name: string): {
+  picture: PictureName;
+  color: EventTypeColorKey;
+} {
+  const picture = eventPicture({ name });
+  return { picture, color: KIND_COLORS[picture] ?? "amber" };
 }
 
 // Counts -------------------------------------------------------------------------
@@ -310,7 +281,7 @@ export function councilChapterStandingAt(
 ): CouncilEventStanding | null {
   if (chapter.needed === 0) return null;
   if (chapter.here >= chapter.needed) return "full";
-  if (councilEventOver(event, now) && !event.check_in_open) {
+  if (councilEventDone(event, now)) {
     return event.check_in_used ? "short" : null;
   }
   return "open";
@@ -323,9 +294,34 @@ export function councilCount(count: { needed: number; here: number }): string {
     : `${count.here.toLocaleString()} of ${count.needed.toLocaleString()}`;
 }
 
-/** How much of what was asked is here, from 0 to 1, for its bar. */
-export function councilShare(count: { needed: number; here: number }): number {
-  return count.needed === 0 ? 0 : Math.min(1, count.here / count.needed);
+/** How much of what was asked is here, from 0 to 1; null where nothing was. */
+export function councilShare(count: {
+  needed: number;
+  here: number;
+}): number | null {
+  return count.needed === 0 ? null : Math.min(1, count.here / count.needed);
+}
+
+/**
+ * One chapter's own figure at the event: "3 of 8 here", with a bar while it
+ * can still fill. Nothing for an event that never opened check-in.
+ */
+export function councilChapterFigure(
+  chapter: CouncilEventChapter,
+  event: CouncilEventDetail,
+  now: Date,
+): { words: string; share: number | null } | null {
+  const count = councilCount(chapter);
+  if (councilEventDone(event, now)) {
+    return event.check_in_used
+      ? { words: COUNCIL_EVENT_WORDS.came(count), share: null }
+      : null;
+  }
+  const open = councilChapterStandingAt(chapter, event, now) === "open";
+  return {
+    words: COUNCIL_EVENT_WORDS.hereCount(count),
+    share: open ? councilShare(chapter) : null,
+  };
 }
 
 /**
@@ -396,7 +392,7 @@ export function councilEventChapterGroups(
 
 /** A chapter's semester: the events that asked something of it, and how many it filled. */
 export function councilSemester(
-  detail: CouncilEventChapterDetail,
+  detail: Pick<CouncilEventChapterDetail, "semester">,
 ): { full: number; events: CouncilEventChapterDetail["semester"] } | null {
   const asked = detail.semester.filter((event) => event.needed > 0);
   if (asked.length === 0) return null;
@@ -461,10 +457,12 @@ export interface CouncilEventDraft {
   description: string;
 }
 
+/** A blank one, on `day` where it was opened from one. */
 export function newCouncilEventDraft(
   now: Date = new Date(),
+  day?: string,
 ): CouncilEventDraft {
-  const { date, startTime, endTime } = eventQuickDraftFrom({}, now);
+  const { date, startTime, endTime } = eventQuickDraftFrom({ date: day }, now);
   return {
     name: "",
     date,

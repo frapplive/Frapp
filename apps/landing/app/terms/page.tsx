@@ -58,7 +58,7 @@ const sections = [
     paragraphs: [
       "You may not use Frapp to violate laws, infringe intellectual property rights, distribute malicious content, or attempt unauthorized access to systems or data.",
       "Frapp has zero tolerance for objectionable content and abusive users. Do not post content that is hateful, harassing, threatening, sexually explicit or violent, and do not bully, intimidate or impersonate anyone.",
-      "You are responsible for what you post. You can report a message or block a member in the Frapp app. Your chapter's officers are notified of reports, and can remove reported messages and remove members who break these terms. To raise a concern with us directly, email team@frapp.live.",
+      "You are responsible for what you post. You can report a message or block a member in the Frapp app. Your chapter's officers are notified of reports, and can remove reported messages and remove members who break these terms. In a conversation with another chapter, reports come to us. To raise a concern with us directly, email team@frapp.live.",
       "Frapp may remove content, and suspend or close accounts, that violate these terms or threaten security, legal compliance, or platform integrity.",
     ],
   },
@@ -75,7 +75,7 @@ export default function TermsPage() {
   return (
     <LegalDocument
       title="Terms of Service"
-      lastUpdated="September 2026"
+      lastUpdated="December 2026"
       sections={sections}
     />
   );

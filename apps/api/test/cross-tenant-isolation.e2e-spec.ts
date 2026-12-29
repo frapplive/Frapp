@@ -1259,6 +1259,7 @@ describe('Cross-tenant isolation (e2e)', () => {
         '/council/chapters/invites/candidates',
         '/council/recruitment/pnms',
         `/council/recruitment/pnms/${PNM_B}/phone`,
+        '/council/recruitment/counts',
         '/council/recruitment/duplicates',
       ]) {
         const res = await asBob(request(server).get(`${V1}${path}`), CHAPTER_B);

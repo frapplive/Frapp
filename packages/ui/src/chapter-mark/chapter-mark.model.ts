@@ -12,19 +12,34 @@ export type ChapterMarkProps = {
   text?: string | null;
   /**
    * `base` in a row, `wide` for another chapter's in a list, its letters never
-   * cut, `large` at the head of a list or a card, `page` on a page of its own.
-   * `fill`: whatever holds it says its size and its corners (a code to scan),
-   * and its letters grow with it.
+   * cut, `small` for one of several in a row, `large` at the head of a list or
+   * a card, `page` on a page of its own. `fill`: whatever holds it says its
+   * size and its corners (a code to scan), and its letters grow with it.
+   * `bare`: letters alone, on the bright end of its own card (`on`).
    */
-  size?: "base" | "wide" | "large" | "page" | "fill";
+  size?: "base" | "small" | "wide" | "large" | "page" | "fill" | "bare";
   /**
-   * `neutral`: another chapter's, listed in this space. The space's own color
-   * marks only its own mark and what is selected.
+   * `neutral`: another space's, whose color isn't known here. The space's own
+   * color marks only its own mark and what is selected.
    */
   tone?: "accent" | "neutral";
+  /** Another chapter's own color, which its tile is cut from. */
+  color?: string | null;
   /** It stands on a plate of this color, where its own tile would be lost. */
   on?: string;
 };
+
+/** A chapter as a council's lists have it: its name, letters and color. */
+export type MarkedChapter = {
+  name: string;
+  mark_text: string | null;
+  /** `null` once it has left, so its color isn't known here. */
+  color: string | null;
+};
+
+/** What a chapter's mark says, to draw it on a tile of its own. */
+export const markOf = ({ name, mark_text, color }: MarkedChapter) =>
+  ({ name, text: mark_text, color, tone: "neutral" }) as const;
 
 export function chapterMarkDrawn({
   name,
@@ -33,18 +48,27 @@ export function chapterMarkDrawn({
   text,
   size = "base",
   tone = "accent",
+  color,
   on,
 }: ChapterMarkProps) {
   const mark = chapterMarkFor({ name, logo_url: logoUrl, branding });
+  const bare = size === "bare";
   const plate = on ? plateOf(on) : null;
+  const own = !plate && color ? plateOf(color) : null;
   // `wide` is as wide as its letters: a picture has none, so it stands square.
   const at = size === "wide" && mark.logoUrl ? "base" : size;
   return {
     picture: mark.logoUrl,
     letters: text ?? mark.text,
     /** The letters' own color, where the plate says it. */
-    ink: plate?.stub,
-    picks: { size: at, tone: plate ? plate.ink : tone },
+    ink: bare ? undefined : plate?.stub,
+    /** What its tile is cut from, where that is its own color. */
+    cut: own?.stub,
+    picks: {
+      size: at,
+      tone: own || bare ? undefined : plate ? plate.ink : tone,
+      ink: own?.ink ?? (bare ? plate?.ink : undefined),
+    },
   } as const;
 }
 

@@ -2,6 +2,12 @@
 
 import { chapterMarkStates } from "@repo/ui/states/chapter-mark";
 import { ChapterMark } from "@repo/ui/web/chapter-mark";
+import { MarkRow } from "@repo/ui/web/mark-row";
+import { markRowStates } from "@repo/ui/states/mark-row";
+import { ChapterTile, ChapterTiles } from "@repo/ui/web/chapter-tile";
+import { chapterTileStates } from "@repo/ui/states/chapter-tile";
+import { SeasonCard } from "@repo/ui/web/season-card";
+import { seasonCardStates } from "@repo/ui/states/season-card";
 import { WarnStrip } from "@repo/ui/web/warn-strip";
 import { warnStripStates } from "@repo/ui/states/warn-strip";
 import { Button } from "@repo/ui/web/button";
@@ -35,6 +41,30 @@ export function Marks() {
       {Object.entries(chapterMarkStates).map(([state, mark]) => (
         <Sample key={state} label={`a chapter’s mark: ${state}`}>
           <ChapterMark {...mark} />
+        </Sample>
+      ))}
+
+      {Object.entries(markRowStates).map(([state, row]) => (
+        <Sample key={state} label={`chapters’ marks in a row: ${state}`}>
+          <MarkRow {...row} />
+        </Sample>
+      ))}
+
+      <Sample stack label="chapters as tiles, by how much each has sent">
+        <ChapterTiles>
+          {Object.entries(chapterTileStates).map(([state, tile]) => (
+            <ChapterTile
+              key={state}
+              {...tile}
+              onOpen={tile.track ? () => {} : undefined}
+            />
+          ))}
+        </ChapterTiles>
+      </Sample>
+
+      {Object.entries(seasonCardStates).map(([state, season]) => (
+        <Sample key={state} stack label={`a season: ${state}`}>
+          <SeasonCard {...season} />
         </Sample>
       ))}
 

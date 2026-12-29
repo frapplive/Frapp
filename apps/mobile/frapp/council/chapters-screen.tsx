@@ -1,53 +1,46 @@
 import { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   chapterListingLine,
   councilChapterStanding,
-  councilChapterWaiting,
-  councilChaptersView,
   chapterInviteDay,
-  councilMemberSteps,
+  COUNCIL_CHAPTER_WORDS,
   COUNCIL_CHAPTERS_LISTS,
-  COUNCIL_MEMBER_STEP_WORDS,
   councilIdentity,
   groupCouncilChapters,
   invitedChapters,
-  useCouncil,
   useCouncilChapterInvites,
-  useCouncilChapters,
+  useCouncilChapterList,
+  useCouncilChaptersAccess,
   useCouncilChapterSteps,
-  useCouncilOfficerList,
   useInviteOptions,
   type CouncilChapterInvite,
   type CouncilChapterRow,
   type CouncilChaptersList,
-  type CouncilMemberStep,
   type InviteOption,
 } from "@repo/hooks";
 import {
   COUNCIL_CHAPTERS_COPY as COPY,
   COUNCIL_HOME_COPY,
   COUNCIL_OFFICERS_WORDS,
-  CONTROL_WORDS,
   can,
-  councilPending,
-  hasCouncilChapters,
   moreLabel,
 } from "@repo/validation";
-import { ChapterMark } from "@repo/ui/phone/chapter-mark";
+import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
 import { ChapterEmailSheet } from "./chapter-email-sheet";
 import { CouncilNotice } from "./council-notice";
 import { CouncilOfficers } from "./council-officers";
+import { ChapterStepDialog } from "./chapter-steps";
 import { InviteSheet } from "../directory/invite-sheet";
+import { councilChapterPath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, size, space, text } from "@repo/theme/phone";
+import { useShellNav } from "../shell/use-shell-nav";
+import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { useCopyEmails } from "../ui/copy-emails";
-import { Dialog } from "@repo/ui/phone/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
-import type { SymbolName } from "@repo/ui/phone/symbol";
 import { PickerList } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
@@ -59,43 +52,24 @@ import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
+import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
 import { ViewWord } from "@repo/ui/phone/view-word";
 import { tellAs } from "@repo/ui/phone/toast";
 
 const tell = tellAs("chapters-screen: line");
 
 /**
- * A council's Chapters on the phone (#8307): web's
- * `frapp/council/chapters-page.tsx` on the same hooks, model and steps
- * (`useCouncilChapterSteps`), pushed from the council's page, where web's
- * sidebar opens it.
+ * A council's Chapters on the phone (#8307, #9148): web's
+ * `frapp/council/chapters-page.tsx` on the same hooks and steps, pushed from
+ * the council's page. A row or a card opens that chapter
+ * (`chapter-screen.tsx`); a member's row holds its steps under a long press.
  *
- * What needs the council's answer comes first (chapters asking to join,
- * each with Accept and a quiet Decline), then the member chapters (Suspend
- * or Reinstate and Remove from council in the row's "..." and its long
- * press), then invites still out (a quiet Cancel invite). Anything that
- * takes something away is asked first. Slack Connect's invitations,
- * GitHub's membership requests and Discord's members lay out who is
- * waiting, who is in and who was invited the same way. A chapter that isn't
- * on Frapp yet is invited by an officer's email (#9071), in the same list
- * and the same section.
- *
- * Each chapter shows by its public listing only: its own text mark on a
- * neutral tile (#6071; its logo is Paul's call, #8493) and its name, with
- * its kind and school in Invite a chapter, where they are searched; the
- * council's school is said once, over the list (#8570). Every council member reads the list; only
- * `council:chapters_manage` invites, answers, suspends and removes, and
- * opens Officers beside it (#8921): who to write to in every chapter
- * (`council-officers.tsx`).
+ * Every council member reads the list. Only `council:chapters_manage`
+ * invites, answers, suspends and removes, and opens Officers beside it
+ * (#8921): who to write to in every chapter (`council-officers.tsx`).
  */
 export function ChaptersScreen() {
-  const {
-    chapter,
-    permissions = [],
-    access,
-    council: isCouncil,
-  } = useShellAccess();
-  const canManage = can("council:chapters_manage", permissions);
+  const { chapter, permissions = [], access } = useShellAccess();
   const canInviteDelegates = can("members:invite", permissions);
   const space = chapter as
     | {
@@ -105,23 +79,17 @@ export function ChaptersScreen() {
         university?: string | null;
       }
     | undefined;
-  const { data: council } = useCouncil(space?.id, { enabled: isCouncil });
-  const held = councilPending(council?.review);
-  const view = councilChaptersView({
-    council: isCouncil,
-    read: hasCouncilChapters(access),
-    canManage,
-    approved: council !== undefined && !held,
-  });
-  // Held until the space is known to be a council that this member may
-  // read: a chapter's space never sends a read the API refuses (the gate
-  // moves it on).
-  const chaptersQuery = useCouncilChapters({ enabled: view.read });
+  const who = useCouncilChaptersAccess(access, space?.id);
+  const { council, held, isCouncil, view } = who;
+  const listed = useCouncilChapterList(who);
+  const { query: chaptersQuery, officers } = listed;
   const invitesQuery = useCouncilChapterInvites({ enabled: view.invited });
+  const nav = useShellNav();
+  const open = (row: CouncilChapterRow) =>
+    nav(councilChapterPath(row.chapter.id));
   const [list, setList] = useState<CouncilChaptersList>("chapters");
   useOpenedAgain(() => setList("chapters"));
   const onOfficers = view.officers && list === "officers";
-  const officers = useCouncilOfficerList({ enabled: onOfficers });
   const copyEmails = useCopyEmails(officers.emails);
   const steps = useCouncilChapterSteps({ held, tell });
   const [inviting, setInviting] = useState(false);
@@ -152,35 +120,19 @@ export function ChaptersScreen() {
       ]
     : [];
 
-  // A member's menu, by the shared steps (`councilMemberSteps`), as web's.
-  // While its step runs the rows stay, held, so the "..." never vanishes.
-  const memberEntries = (row: CouncilChapterRow): MenuEntry[] => {
-    const busy = steps.busy(row);
-    return councilMemberSteps(row, canManage).flatMap((step): MenuEntry[] => {
-      const entry: MenuEntry = {
-        label: COUNCIL_MEMBER_STEP_WORDS[step].label,
-        icon: MEMBER_STEP_ICONS[step],
-        danger: COUNCIL_MEMBER_STEP_WORDS[step].danger || undefined,
-        disabled: busy || undefined,
-        onSelect: () => steps.member(row, step),
-      };
-      return COUNCIL_MEMBER_STEP_WORDS[step].danger
-        ? ["separator", entry]
-        : [entry];
-    });
-  };
-
   let body;
   if (onOfficers) {
     body = <CouncilOfficers list={officers} />;
   } else if (isCouncil && !view.read) {
     body = <EmptyLine line={COPY.noAccess} />;
-  } else if (chaptersQuery.isPending) {
+  } else if (listed.coming) {
+    // Each lands with a line under its name where its president is shown.
+    const landsWithLine = who.coming || view.officers;
     body = (
       <Skeleton label={COPY.candidatesLoading}>
-        <SkeletonRow lead="thing" meta={false} />
-        <SkeletonRow lead="thing" meta={false} />
-        <SkeletonRow lead="thing" meta={false} />
+        <SkeletonRow lead="thing" meta={landsWithLine} />
+        <SkeletonRow lead="thing" meta={landsWithLine} />
+        <SkeletonRow lead="thing" meta={landsWithLine} />
       </Skeleton>
     );
   } else if (chaptersQuery.isError && !chaptersQuery.data) {
@@ -198,37 +150,31 @@ export function ChaptersScreen() {
         {view.requests && sets.requests.length > 0 ? (
           <View>
             <SectionHeader title={COPY.requests} count={sets.requests.length} />
-            <Group>
-              {sets.requests.map((row) => (
-                <ChapterRow
-                  key={row.link.id}
-                  row={row}
-                  waiting
-                  trailing={
-                    <>
-                      <Button
-                        size="small"
-                        label={COPY.accept}
-                        says={`${COPY.accept}: ${row.chapter.name}`}
-                        track={COPY.accept}
-                        pending={steps.busy(row)}
-                        onPress={() => steps.accept(row)}
-                      />
-                      {/* One rare step: a quiet button that asks first,
-                          never a "..." holding one item (#7900). */}
-                      <IconButton
-                        size="small"
-                        symbol="close"
-                        label={`${COPY.decline}: ${row.chapter.name}`}
-                        track={COPY.decline}
-                        busy={steps.busy(row)}
-                        onPress={() => steps.ask(row, "decline")}
-                      />
-                    </>
-                  }
-                />
-              ))}
-            </Group>
+            <TaskStack>
+              {sets.requests.map((row) => {
+                const { name } = row.chapter;
+                return (
+                  <PressedTask
+                    key={row.link.id}
+                    track="Chapter asking to join"
+                    title={name}
+                    line={COUNCIL_CHAPTER_WORDS.askedToJoin(
+                      row.link.asked_by?.name ?? null,
+                    )}
+                    lead={<ChapterMark {...markOf(row.chapter)} size="wide" />}
+                    onOpen={() => open(row)}
+                    take={{
+                      word: COPY.accept,
+                      label: `${COPY.accept}: ${name}`,
+                      track: COPY.accept,
+                      unmet: null,
+                      pending: steps.busy(row),
+                      onPress: () => steps.accept(row),
+                    }}
+                  />
+                );
+              })}
+            </TaskStack>
           </View>
         ) : null}
 
@@ -236,26 +182,15 @@ export function ChaptersScreen() {
           <View>
             <SectionHeader title={COPY.members} count={sets.members.length} />
             <Group>
-              {sets.members.map((row) => {
-                const entries = memberEntries(row);
-                return (
-                  <ChapterRow
-                    key={row.link.id}
-                    row={row}
-                    menu={entries.length > 0 ? entries : undefined}
-                    trailing={
-                      entries.length > 0 ? (
-                        <MoreMenu
-                          size="small"
-                          label={moreLabel(row.chapter.name)}
-                          track="Chapter actions"
-                          entries={entries}
-                        />
-                      ) : undefined
-                    }
-                  />
-                );
-              })}
+              {sets.members.map((row) => (
+                <ChapterRow
+                  key={row.link.id}
+                  row={row}
+                  president={listed.president(row)}
+                  menu={steps.menu(row, who.canManage)}
+                  onOpen={who.opens ? () => open(row) : undefined}
+                />
+              ))}
             </Group>
           </View>
         ) : sets.requests.length === 0 ? (
@@ -286,8 +221,9 @@ export function ChaptersScreen() {
                       key={item.id}
                       row={item.row}
                       // Held invites haven't been sent, so they have no day.
-                      waiting={!held}
+                      day={held ? null : chapterInviteDay(item.row.link)}
                       emphasis="read"
+                      onOpen={() => open(item.row)}
                       trailing={
                         <IconButton
                           size="small"
@@ -317,7 +253,6 @@ export function ChaptersScreen() {
     );
   }
 
-  const { asking } = steps;
   return (
     <Screen
       bar={{
@@ -337,6 +272,7 @@ export function ChaptersScreen() {
       header={
         <Header
           title={COPY.title}
+          line={school ?? undefined}
           picture="columns"
           view={
             view.officers ? (
@@ -353,31 +289,8 @@ export function ChaptersScreen() {
       }
     >
       <CouncilNotice />
-      {school ? (
-        <Text style={[styles.meta, styles.inset]}>{school}</Text>
-      ) : null}
       {body}
-      <Dialog
-        track="chapters-screen: title"
-        open={asking !== null}
-        onClose={steps.dismiss}
-        title={asking ? asking.words.title(asking.name) : ""}
-        actions={
-          <>
-            <Button
-              variant="quiet"
-              label={CONTROL_WORDS.cancel}
-              onPress={steps.dismiss}
-            />
-            <Button
-              variant="danger"
-              label={asking?.words.confirm ?? ""}
-              track="Confirm chapter step"
-              onPress={steps.confirm}
-            />
-          </>
-        }
-      />
+      <ChapterStepDialog steps={steps} />
       {canInviteDelegates ? (
         <InviteSheet
           open={invitingDelegates}
@@ -401,45 +314,40 @@ export function ChaptersScreen() {
 }
 
 /**
- * One chapter: its mark, its name, "Suspended" under it for a suspended
- * member, and what can be done; one waiting on an answer says who asked, and
- * when.
+ * One chapter: its mark, its name over its president's, "Suspended" in its
+ * place for a suspended member, or the day an invite went out.
  */
 function ChapterRow({
   row,
-  waiting = false,
+  president,
+  day,
   trailing,
   menu,
   emphasis,
+  onOpen,
 }: {
   row: CouncilChapterRow;
-  /** Says who asked and the day, for a link still waiting. */
-  waiting?: boolean;
+  president?: string;
+  /** The day it was invited, while that waits. */
+  day?: string | null;
   trailing?: React.ReactNode;
   menu?: readonly MenuEntry[];
   emphasis?: "read";
+  /** Left out where the viewer may read nothing more of it. */
+  onOpen?: () => void;
 }) {
   const standing = councilChapterStanding(row);
-  const asked = waiting ? councilChapterWaiting(row) : null;
   return (
     <Row
-      lead={
-        <ChapterMark
-          name={row.chapter.name}
-          size="wide"
-          tone="neutral"
-          text={row.chapter.mark_text}
-        />
-      }
+      lead={<ChapterMark {...markOf(row.chapter)} size="wide" />}
       title={row.chapter.name}
-      meta={standing ?? asked?.who ?? asked?.day ?? undefined}
+      meta={standing ?? president ?? day ?? undefined}
       metaTone={standing ? "warn" : "muted"}
       metaSymbol={standing ? "block" : undefined}
-      detail={asked?.who ? (asked.day ?? undefined) : undefined}
-      wrap={Boolean(asked?.who)}
       emphasis={emphasis}
       menu={menu}
       track="Council chapter"
+      onOpen={onOpen}
       trailing={trailing}
     />
   );
@@ -459,7 +367,7 @@ function EmailInviteRow({
   held: boolean;
   steps: ReturnType<typeof useCouncilChapterSteps>["emailInvite"];
 }) {
-  const { name, mark_text } = invite.chapter;
+  const { name } = invite.chapter;
   const busy = steps.busy(invite);
   const cancel = () => steps.cancel(invite);
   const onFrapp = invite.chapter_id !== null;
@@ -483,9 +391,7 @@ function EmailInviteRow({
   const day = held ? undefined : (chapterInviteDay(invite) ?? undefined);
   return (
     <Row
-      lead={
-        <ChapterMark name={name} size="wide" tone="neutral" text={mark_text} />
-      }
+      lead={<ChapterMark {...markOf(invite.chapter)} size="wide" />}
       title={name}
       meta={invite.email ?? day}
       detail={invite.email ? day : undefined}
@@ -566,14 +472,7 @@ function InviteChapterSheet({
               label: item.chapter.name,
               detail: chapterListingLine(item.chapter) || undefined,
               group: group.heading,
-              lead: (
-                <ChapterMark
-                  name={item.chapter.name}
-                  size="wide"
-                  tone="neutral"
-                  text={item.chapter.mark_text}
-                />
-              ),
+              lead: <ChapterMark {...markOf(item.chapter)} size="wide" />,
             })),
           )}
           onPick={(id) => {
@@ -586,19 +485,6 @@ function InviteChapterSheet({
   );
 }
 
-/** Each member step's symbol on the phone. */
-const MEMBER_STEP_ICONS: Record<CouncilMemberStep, SymbolName> = {
-  reinstate: "retry",
-  suspend: "block",
-  remove: "close",
-};
-
 const styles = StyleSheet.create({
-  inset: { paddingHorizontal: size.screenInset },
-  meta: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingBottom: space[3],
-  },
   sections: { gap: space[4] },
 });

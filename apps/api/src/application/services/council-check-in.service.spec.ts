@@ -88,7 +88,11 @@ function setup(
       return Promise.resolve();
     },
   );
-  const tenant = (id: string) => ({ id, name: `Name ${id}`, branding: null });
+  const tenant = (id: string) => ({
+    id,
+    name: `Name ${id}`,
+    branding: id === 'lambda' ? { colors: { accent: '#3E7BD6' } } : null,
+  });
   const service = new CouncilCheckInService(
     repo as unknown as ICouncilEventRepository,
     {
@@ -137,6 +141,10 @@ describe('the big screen', () => {
       ['lambda', true],
       ['sigma', false],
     ]);
+    expect(screen.chapters.map(({ color }) => color)).toEqual([
+      '#3E7BD6',
+      '#DDB844',
+    ]);
     expect(screen.chapters[0]).not.toHaveProperty('people');
   });
 
@@ -170,7 +178,10 @@ describe('a scan', () => {
     const { service, repo } = setup();
     const token = await scanned(service);
     const { pass, chapters } = await service.start('event-1', token);
-    expect(chapters.map((chapter) => chapter.id)).toEqual(['lambda', 'sigma']);
+    expect(chapters.map(({ id, color }) => [id, color])).toEqual([
+      ['lambda', '#3E7BD6'],
+      ['sigma', '#DDB844'],
+    ]);
 
     jest.setSystemTime(NOW + 5 * 60_000);
     await expect(service.start('event-1', token)).rejects.toMatchObject({

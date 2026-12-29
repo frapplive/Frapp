@@ -15,7 +15,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
-import { INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
+import { INBOX_FIRST_PAGE_SIZE, isJoinRequestNotice } from "@repo/validation";
 
 /**
  * Query keys for this module.
@@ -510,16 +510,45 @@ function targetScreenOf(row: CachedNotificationRow): string | null {
   return typeof screen === "string" ? screen : null;
 }
 
+/**
+ * Whether opening one of `screens` reads the row, as `POST
+ * /v1/notifications/read` decides it. An ask to join a council points at the
+ * Directory, whose first list says nothing of it, so only the list of who
+ * asked reads it (`useMarkJoinRequestNoticesSeen`, #9332).
+ */
+function isReadByScreens(
+  row: CachedNotificationRow,
+  screens: readonly string[],
+): boolean {
+  const target = targetOf(row);
+  return (
+    typeof target?.screen === "string" &&
+    screens.includes(target.screen) &&
+    !isJoinRequestNotice(target)
+  );
+}
+
+/** A cached list's rows, whatever the cache holds. */
+function cachedRows(rows: unknown): CachedNotificationRow[] {
+  if (!Array.isArray(rows)) return [];
+  return (rows as unknown[]).filter(
+    (row): row is CachedNotificationRow => !!row && typeof row === "object",
+  );
+}
+
 /** The newest listed row that points at `screen`, by id, or null for none. */
 export function newestNoticeFor(rows: unknown, screen: string): string | null {
-  if (!Array.isArray(rows)) return null;
-  const newest = (rows as unknown[]).find(
-    (row): row is CachedNotificationRow =>
-      !!row &&
-      typeof row === "object" &&
-      targetScreenOf(row as CachedNotificationRow) === screen,
-  );
+  const newest = cachedRows(rows).find((row) => targetScreenOf(row) === screen);
   return typeof newest?.id === "string" ? newest.id : null;
+}
+
+/** The listed notices that someone asked to join a council. */
+export function joinRequestNotices(
+  rows: unknown,
+): { id: string; unread: boolean }[] {
+  return cachedRows(rows)
+    .filter((row) => isJoinRequestNotice(targetOf(row)))
+    .map((row) => ({ id: String(row.id), unread: row.read_at === null }));
 }
 
 /**
@@ -693,9 +722,12 @@ export function useMarkNotificationsRead() {
           queryClient,
           (row) => {
             if (ids && !ids.has(row.id as string)) return false;
-            if (screens && screens.length > 0) {
-              const screen = targetScreenOf(row);
-              if (screen === null || !screens.includes(screen)) return false;
+            if (
+              screens &&
+              screens.length > 0 &&
+              !isReadByScreens(row, screens)
+            ) {
+              return false;
             }
             const createdAt =
               typeof row.created_at === "string"
@@ -731,19 +763,10 @@ export function useMarkNotificationScreensSeen(
   const { mutate } = useMarkNotificationsRead();
   const screensKey = screens.join(",");
   const unreadKey = useMemo(() => {
-    if (!screensKey || !Array.isArray(data)) return "";
+    if (!screensKey) return "";
     const wanted = screensKey.split(",");
-    return (data as unknown[])
-      .filter((row): row is CachedNotificationRow => {
-        if (!row || typeof row !== "object") return false;
-        const candidate = row as CachedNotificationRow;
-        const screen = targetScreenOf(candidate);
-        return (
-          candidate.read_at === null &&
-          screen !== null &&
-          wanted.includes(screen)
-        );
-      })
+    return cachedRows(data)
+      .filter((row) => row.read_at === null && isReadByScreens(row, wanted))
       .map((row) => String(row.id))
       .sort()
       .join(",");

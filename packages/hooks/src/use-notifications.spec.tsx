@@ -482,6 +482,67 @@ describe("marking many notifications read in one request (#3929)", () => {
   });
 });
 
+/** The list of who asked is what reads one: `use-join-requests.spec.tsx`. */
+describe("an ask to join a council (#9332)", () => {
+  const listKey = notificationKeys.list("chapter-1", undefined);
+  const notice = (id: string, target: Record<string, string>) => ({
+    id,
+    read_at: null,
+    created_at: "2026-01-01T00:00:00.000Z",
+    data: { target },
+  });
+  const ask = notice("ask", { screen: "members", view: "invited" });
+  const joined = notice("joined", { screen: "members", memberUserId: "u-9" });
+  const READ_AT = "2026-01-01T00:01:00.000Z";
+  const ok = (data: unknown) => ({
+    data,
+    error: undefined,
+    response: { ok: true, status: 200 },
+  });
+
+  function open(rows: unknown[], hook: () => void) {
+    const queryClient = createTestQueryClient();
+    const post = vi
+      .fn()
+      .mockResolvedValue(ok({ read_at: READ_AT, updated: 1 }));
+    // The first read answers; the refetch after a write is held, so the
+    // cache shows what the write itself stamped.
+    const fetchList = vi
+      .fn()
+      .mockResolvedValueOnce(ok(rows))
+      .mockReturnValue(new Promise(() => undefined));
+    renderHook(hook, {
+      wrapper: createWrapper({ GET: fetchList, POST: post }, queryClient),
+    });
+    const unread = () =>
+      queryClient
+        .getQueriesData<Array<{ id: string; read_at: string | null }>>({
+          queryKey: listKey.slice(0, 2),
+        })
+        .flatMap(([, data]) => data ?? [])
+        .filter((row) => row.read_at === null)
+        .map((row) => row.id);
+    return { post, fetchList, unread, queryClient };
+  }
+
+  it("keeps its dot when the Directory opens, beside a notice the visit reads", async () => {
+    const { post, unread } = open([ask, joined], () =>
+      useMarkNotificationScreensSeen(["members"]),
+    );
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(unread()).toEqual(["ask"]));
+  });
+
+  it("sends nothing from the Directory when it is the only one unread", async () => {
+    const { post, fetchList, queryClient } = open([ask], () =>
+      useMarkNotificationScreensSeen(["members"]),
+    );
+    await waitFor(() => expect(fetchList).toHaveBeenCalled());
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(post).not.toHaveBeenCalled();
+  });
+});
+
 describe("markChannelNotificationsReadInCache (#3788)", () => {
   const listKey = notificationKeys.list("chapter-1", undefined);
   const chat = (channelId: string) => ({ target: { screen: "chat", channelId } });

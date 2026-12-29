@@ -2,10 +2,11 @@
 //
 // The job asks GitHub for an OIDC token, trades it at Google's Security Token
 // Service for a federated token, and uses that to mint a one-hour access token
-// for the project's `frapp-deployer` account. Google accepts the GitHub token
-// only for this repository, its owner and the job's own GitHub environment
-// (scripts/gcp/bootstrap.sh sets that condition), so no other job can act in
-// production's project.
+// for one of the project's service accounts: `frapp-deployer` for a deploy,
+// `frapp-search` for the Google check. Google accepts the GitHub token only for
+// this repository, its owner and the job's own GitHub environment
+// (`ensure_github_sign_in` in scripts/gcp/lib.sh sets that condition), so no
+// other job can act in production's project.
 //
 // Three plain HTTPS calls rather than google-github-actions/auth: this runs
 // after the Infisical injection, and no third-party action in the deploy job
@@ -87,7 +88,7 @@ async function federatedToken({ oidcToken, provider, fetchImpl = fetch }) {
 }
 
 /** A one-hour access token for `serviceAccount`, minted with a federated token. */
-async function serviceAccountToken({ federated, serviceAccount, fetchImpl = fetch }) {
+async function serviceAccountToken({ federated, serviceAccount, scope, fetchImpl }) {
   const url =
     `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/` +
     `${encodeURIComponent(serviceAccount)}:generateAccessToken`;
@@ -96,7 +97,7 @@ async function serviceAccountToken({ federated, serviceAccount, fetchImpl = fetc
     {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${federated}` },
-      body: JSON.stringify({ scope: [CLOUD_PLATFORM_SCOPE], lifetime: "3600s" }),
+      body: JSON.stringify({ scope: [scope], lifetime: "3600s" }),
     },
     { fetchImpl, retryMethods: TOKEN_RETRY_METHODS },
   );
@@ -107,9 +108,19 @@ async function serviceAccountToken({ federated, serviceAccount, fetchImpl = fetc
   return body.accessToken;
 }
 
-/** The whole chain: an access token for `serviceAccount`, from this job's identity. */
-export async function deployerAccessToken({ provider, serviceAccount, env = process.env, fetchImpl = fetch }) {
+/**
+ * The whole chain: an access token for `serviceAccount`, from this job's
+ * identity. A Google API outside Google Cloud, such as Search Console, takes
+ * only a token minted with its own `scope`.
+ */
+export async function googleAccessToken({
+  provider,
+  serviceAccount,
+  scope = CLOUD_PLATFORM_SCOPE,
+  env = process.env,
+  fetchImpl = fetch,
+}) {
   const oidcToken = await githubOidcToken({ audience: providerAudience(provider), env, fetchImpl });
   const federated = await federatedToken({ oidcToken, provider, fetchImpl });
-  return serviceAccountToken({ federated, serviceAccount, fetchImpl });
+  return serviceAccountToken({ federated, serviceAccount, scope, fetchImpl });
 }

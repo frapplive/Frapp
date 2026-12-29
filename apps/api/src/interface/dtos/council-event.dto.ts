@@ -157,6 +157,13 @@ export class CouncilEventTenantDto implements CouncilEventTenant {
     description: 'What its mark shows; null for its initials.',
   })
   mark_text: string | null;
+
+  @ApiProperty({
+    example: '#6C2D7E',
+    description:
+      "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.",
+  })
+  color: string;
 }
 
 class CouncilEventBaseDto implements CouncilEventView {

@@ -91,6 +91,13 @@ export interface AttemptResult {
    * when the answer never arrived.
    */
   answer: string | null;
+  /**
+   * What the model wrote last, when the member was shown something else: an
+   * answer whose quotes all failed, or that cited nothing, is replaced by
+   * "couldn't find that" (`AskService`), which reads as a bad search. Null
+   * when what it wrote is what was shown.
+   */
+  wrote: string | null;
   tools: string[];
   cards: number;
 }
@@ -150,6 +157,15 @@ function buildJudge(
   return { judge: createJudge(adapter, candidate.model), candidate };
 }
 
+/** What the model wrote last, when it is not what the member was shown. */
+export function replacedReply(
+  shown: string | null,
+  wrote: string,
+): string | null {
+  const reply = wrote.trim();
+  return shown === null || shown.includes(reply) ? null : reply;
+}
+
 export async function runRealQuestions(
   options: RealRunOptions,
 ): Promise<RealRun> {
@@ -178,6 +194,7 @@ export async function runRealQuestions(
     built && options.judgeWith ? { ...built, judge: options.judgeWith } : built;
   let watch: readonly string[] = [];
   let shown = new Set<string>();
+  let lastReply = '';
   const onRequest: CandidateOptions['onRequest'] = (
     request: LanguageModelRequest,
   ) => {
@@ -196,6 +213,9 @@ export async function runRealQuestions(
       metered: candidateRegistry(candidate, SCRIPTED, env, {
         ...(effort === 'catalog' ? {} : { effort }),
         onRequest,
+        onReply: (text) => {
+          lastReply = text;
+        },
       }),
     }));
   });
@@ -215,6 +235,7 @@ export async function runRealQuestions(
         const evalCase = evalCaseFor(question);
         watch = question.expect.neverShown ?? [];
         shown = new Set();
+        lastReply = '';
         const usageFrom = usage.length;
         const callsFrom = arm.metered.calls.length;
         const startedAt = performance.now();
@@ -287,6 +308,7 @@ export async function runRealQuestions(
           ...tokens,
           costUsd: costUsd(price, tokens),
           answer: text,
+          wrote: replacedReply(text, lastReply),
           tools,
           cards,
         });

@@ -48,6 +48,24 @@ describe("New event", () => {
     ),
   });
 
+  it("starts on the day it was opened from", () => {
+    const { result } = renderHook(
+      () =>
+        useCouncilEventForm({
+          editing: null,
+          day: "2027-02-02",
+          onClose: vi.fn(),
+          onSaved: vi.fn(),
+        }),
+      { wrapper: wrapper() },
+    );
+    expect(result.current.draft).toMatchObject({
+      date: "2027-02-02",
+      endDate: "2027-02-02",
+    });
+    expect(result.current.changed).toBe(false);
+  });
+
   it("sends once however often Create is pressed, and hands the event back", async () => {
     let answer: (value: unknown) => void = () => undefined;
     api.POST.mockReturnValue(new Promise((resolve) => (answer = resolve)));
