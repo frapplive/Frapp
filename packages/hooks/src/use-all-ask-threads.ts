@@ -15,10 +15,7 @@ import {
   useRenameAskConversation,
 } from "./use-ask-history";
 import type { FailureToasts } from "./use-failure-line";
-
-/** A typed name as it is kept: one line, with no space at either end. */
-export const askThreadName = (typed: string): string =>
-  typed.replace(/\s+/g, " ").trim();
+import { oneSpaced } from "./use-typed-school";
 
 /**
  * All threads (#7369, #8548), worked out once for web's pane
@@ -53,15 +50,21 @@ export function useAllAskThreads({
     () => groupAskHistory(filterAskHistory(rows, searching ? query : "")),
     [rows, searching, query],
   );
-  // One that was read once still stands when reading it again fails.
-  const failed = list.isError && list.reads !== "in";
+  // Trying again a list that was never read clears its error until it answers,
+  // so it is kept: the card stays up meanwhile, and nothing under it moves.
+  const [lastError, setLastError] = useState(list.error);
+  if (list.error && list.error !== lastError) setLastError(list.error);
+  const error =
+    list.error ??
+    (list.isPending && list.reads === "missing" ? lastError : null);
+  const failed = Boolean(error);
   const shows: "threads" | "loading" | "empty" | null =
     rows.length > 0
       ? "threads"
-      : list.isPending
-        ? "loading"
-        : failed
-          ? null
+      : failed
+        ? null
+        : list.isPending
+          ? "loading"
           : "empty";
 
   const saveName = async (
@@ -69,7 +72,7 @@ export function useAllAskThreads({
     typed: string,
     done?: () => void,
   ) => {
-    const title = askThreadName(typed);
+    const title = oneSpaced(typed);
     if (!row.conversationId || !title) return;
     if (title !== row.title) {
       // Its promise, so that of two renamed at once each says it failed.
@@ -105,11 +108,11 @@ export function useAllAskThreads({
   return {
     /** What stands in the list's place; `null` when only `failed` does. */
     shows,
-    /** The list was never read, said over the threads this device holds. */
+    /** The list couldn't be read, said over the threads there are. */
     failed: failed
       ? {
           title: ASK_THREADS_COPY.loadFailed,
-          error: list.error,
+          error,
           onRetry: list.refetch,
           retrying: list.isFetching,
         }

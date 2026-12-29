@@ -1972,12 +1972,23 @@ describe("a tap outside a dialog", () => {
         onClose={onClose}
       />
     );
+    // Outside, and a screen reader's escape, which is what back does too.
+    const leaveBothWays = () =>
+      act(() => {
+        close().props.onPress();
+        tree!.root
+          .findAll(
+            (node) =>
+              typeof node.type === "string" && node.props.testID === "dialog",
+          )[0]!
+          .props.onAccessibilityEscape();
+      });
     await draw(asking(true));
-    act(() => close().props.onPress());
+    leaveBothWays();
     expect(onClose).not.toHaveBeenCalled();
     await draw(asking(false));
-    act(() => close().props.onPress());
-    expect(onClose).toHaveBeenCalledTimes(1);
+    leaveBothWays();
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it("closes a choice that holds no field, its safe answer (the series question)", async () => {

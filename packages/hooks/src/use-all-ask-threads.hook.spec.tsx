@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ASK_THREADS_COPY, ASK_THREADS_SEARCH_FROM } from "@repo/validation";
 import type { AskThreadRow } from "./ask-thread-store";
-import { askThreadName, useAllAskThreads } from "./use-all-ask-threads";
+import { useAllAskThreads } from "./use-all-ask-threads";
 
 /**
  * All threads, shared by web's pane and the phone's screen, whose own specs
@@ -98,9 +98,16 @@ describe("useAllAskThreads", () => {
     });
   });
 
-  it("leaves a list already read as it is when reading it again fails", () => {
-    list.answer = reads({ rows: [thread("a")], isError: true });
-    expect(draw().current).toMatchObject({ shows: "threads", failed: null });
+  it("keeps a list already read, and says so, when reading it again fails", () => {
+    list.answer = reads({
+      rows: [thread("a")],
+      isError: true,
+      error: new Error("down"),
+    });
+    expect(draw().current).toMatchObject({
+      shows: "threads",
+      failed: { title: ASK_THREADS_COPY.loadFailed },
+    });
   });
 
   it("searches only past the count that needs it", () => {
@@ -137,14 +144,10 @@ describe("useAllAskThreads", () => {
     );
   });
 
-  it("keeps a name on one line", () => {
-    expect(askThreadName("  Rush \n week  ")).toBe("Rush week");
-  });
-
   it("saves a new name, and is done at once with the one it has", async () => {
     const { rename } = draw().current;
     const done = vi.fn();
-    await act(async () => rename.save(thread("a"), "  Rush  week ", done));
+    await act(async () => rename.save(thread("a"), "  Rush \n week ", done));
     expect(api.rename).toHaveBeenCalledWith({ id: "a", title: "Rush week" });
     expect(done).toHaveBeenCalledTimes(1);
     api.rename.mockClear();

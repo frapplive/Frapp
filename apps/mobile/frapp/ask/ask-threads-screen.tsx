@@ -7,10 +7,7 @@ import {
   type AskThreadRow,
 } from "@repo/hooks";
 import { ASK_MADE_SYMBOLS } from "@repo/hooks/ask-symbols";
-import {
-  askThreadName,
-  useAllAskThreads,
-} from "@repo/hooks/use-all-ask-threads";
+import { useAllAskThreads } from "@repo/hooks/use-all-ask-threads";
 import {
   ASK_COPY,
   ASK_THREADS_COPY,
@@ -220,7 +217,7 @@ function RenameDialog({
             variant="main"
             label={ASK_THREADS_COPY.save}
             pending={rename.pending}
-            unmet={askThreadName(draft) ? null : ASK_THREADS_COPY.renameLabel}
+            unmet={draft.trim() ? null : ASK_THREADS_COPY.renameLabel}
             onPress={save}
           />
         </>

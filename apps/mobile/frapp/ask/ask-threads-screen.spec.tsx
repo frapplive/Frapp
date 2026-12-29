@@ -18,7 +18,9 @@ const state = vi.hoisted(() => ({
         handlers: { onSuccess: () => void; onError: (error: unknown) => void },
       ) => void
     >(),
+  down: { statusCode: 503 },
   removing: false,
+  renaming: false,
   toasts: [] as string[],
 }));
 
@@ -52,7 +54,7 @@ vi.mock("@repo/hooks/ask-threads", async (importOriginal) => ({
     rows: state.rows,
     isPending: state.listPending,
     isError: state.listFailed,
-    error: state.listFailed ? { statusCode: 503 } : null,
+    error: state.listFailed ? state.down : null,
     isFetching: false,
     refetch: state.refetchList,
     reads: state.listFailed ? "missing" : "in",
@@ -62,7 +64,7 @@ vi.mock("@repo/hooks/use-ask-history", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-ask-history")>()),
   useRenameAskConversation: () => ({
     mutateAsync: state.rename,
-    isPending: false,
+    isPending: state.renaming,
   }),
   useDeleteAskConversation: () => ({
     mutate: state.remove,
@@ -77,6 +79,7 @@ import {
   ASK_COPY,
   ASK_THREADS_COPY,
   ASK_THREADS_SEARCH_FROM,
+  CONTROL_WORDS,
   EMPTY_PLACES,
 } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -141,6 +144,7 @@ describe("All threads on the phone (#7369, #8548)", () => {
     state.listPending = false;
     state.listFailed = false;
     state.removing = false;
+    state.renaming = false;
     state.startThread.mockReturnValue("t-new");
     state.openThread.mockImplementation((opened) => opened.key);
     state.toasts = [];
@@ -385,6 +389,19 @@ describe("All threads on the phone (#7369, #8548)", () => {
     expect(state.rename).not.toHaveBeenCalled();
   });
 
+  it("can't be left, or saved twice, while a name is saving (#9348)", async () => {
+    const field = await openRename();
+    await act(async () => field().props.onChangeText("Rush budget"));
+    state.renaming = true;
+    await redraw();
+    await press(ASK_THREADS_COPY.cancel);
+    await press(CONTROL_WORDS.close);
+    await press(ASK_THREADS_COPY.save);
+    await act(async () => field().props.onSubmitEditing());
+    expect(field().props.value).toBe("Rush budget");
+    expect(state.rename).not.toHaveBeenCalled();
+  });
+
   it("asks before deleting", async () => {
     state.remove.mockImplementation((_id, handlers) => handlers.onSuccess());
     await draw();
@@ -418,6 +435,7 @@ describe("All threads on the phone (#7369, #8548)", () => {
     await press(ASK_THREADS_COPY.confirmDelete);
     await redraw();
     await press(ASK_THREADS_COPY.cancel);
+    await press(CONTROL_WORDS.close);
     expect(words()).toContain(ASK_THREADS_COPY.deleteTitle);
   });
 
