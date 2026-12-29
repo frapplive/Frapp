@@ -1553,6 +1553,8 @@ export const timing = {
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */
   searchSlow: 6000,
+  /** The longest wait before a piece of an open file is asked for again. */
+  filePieceRetry: 15_000,
   /** The web: how long Frapp may take to open before its frame says so. */
   startSlow: 10_000,
   /**

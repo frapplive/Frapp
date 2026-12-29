@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { fileFrom } from "@/frapp/resources/opening-record";
+import { fileFrom } from "@repo/hooks/file-opened";
 import { ResourceFileScreen } from "@/frapp/resources/resource-file-screen";
 import {
   PLACE_PATHS,

@@ -112,8 +112,8 @@ What someone changing Documents has to know and cannot get from the code or the 
 ## Preview
 
 - PDFs are drawn by pdf.js from bytes and photos as images. The phone's PDF page has no network access. Keep it that way, because it runs over files members uploaded.
-- The phone reads a PDF in pieces, because a member on cellular waited for the whole of a large scan before seeing its first page.
-- How each file open on the phone ends is recorded, never with the file's name or id.
+- A large PDF is read in pieces, because a member waited for the whole of a scan before seeing its first page. On web a page that turns out wider than the ones before it is drawn to their width, so nothing moves under the reader.
+- How each file open ends is recorded, never with the file's name or id.
 - Office files have no preview, because it would send them to an outside converter. That is a privacy decision for Paul (#3889).
 
 ## Google Drive folder

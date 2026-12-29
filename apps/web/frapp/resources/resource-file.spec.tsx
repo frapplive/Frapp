@@ -20,7 +20,9 @@ import {
   namedFolderRow,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { ShellWideProvider, useShellWideState } from "../shell/shell-wide";
+import { FileDidntArrive } from "../ui/pdf-pieces";
 import { ResourcesPage } from "./resources-page";
 
 /**
@@ -49,9 +51,8 @@ const state = vi.hoisted(() => ({
 }));
 
 const pdf = vi.hoisted(() => ({
-  loadPdf: vi.fn(),
+  openPdf: vi.fn(),
   loadPdfJs: vi.fn(async () => ({})),
-  readPageSizes: vi.fn(),
   drawPdfPage: vi.fn(),
   destroyPdf: vi.fn(async () => undefined),
   releaseCanvas: vi.fn(),
@@ -80,6 +81,12 @@ vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   useReadOnlyNotice: () => null,
 }));
 vi.mock("../ui/pdf", () => pdf);
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/observability/identified-posthog")
+  >()),
+  captureUiEvent: vi.fn(),
+}));
 
 // The page's Documents view, with no Backwork and nothing held.
 vi.mock("../shell/use-shell-access", () => ({
@@ -228,7 +235,15 @@ async function sendUntilHeard(to: EventTarget, make: () => Event) {
   });
 }
 
-const fetchSpy = vi.fn();
+/** `PAGES` pages, all there, each a letter page unless `own` says. */
+const openedPdf = (own: Record<number, object> = {}) => ({
+  doc: { numPages: PAGES },
+  sizes: Array.from(
+    { length: PAGES },
+    (_, at) => own[at + 1] ?? { width: 612, height: 792 },
+  ),
+  rest: null as null | (() => Promise<unknown>),
+});
 
 beforeEach(() => {
   state.data = data();
@@ -237,16 +252,8 @@ beforeEach(() => {
   state.documentQuery.data = { downloadUrl: "https://storage/inline" };
   state.documentQuery.isError = false;
   state.documentQuery.error = null;
-  fetchSpy.mockReset();
-  fetchSpy.mockResolvedValue({
-    ok: true,
-    arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
-  });
-  globalThis.fetch = fetchSpy as never;
-  pdf.loadPdf.mockResolvedValue({ numPages: PAGES });
-  pdf.readPageSizes.mockResolvedValue(
-    Array.from({ length: PAGES }, () => ({ width: 612, height: 792 })),
-  );
+  pdf.openPdf.mockReset();
+  pdf.openPdf.mockImplementation(async () => openedPdf());
   pdf.drawPdfPage.mockImplementation(() => ({
     done: Promise.resolve(),
     cancel: vi.fn(),
@@ -360,7 +367,7 @@ describe("opening a file by its address", () => {
       );
       expect(name()).toBeEnabled();
       // The list arriving never starts the file over.
-      expect(pdf.loadPdf).toHaveBeenCalledTimes(1);
+      expect(pdf.openPdf).toHaveBeenCalledTimes(1);
     });
 
     it("draws the file though the list failed, with Try again in reach", async () => {
@@ -450,7 +457,7 @@ describe("a PDF", () => {
     open("d-bylaws");
     draw();
     expect(pdf.loadPdfJs).toHaveBeenCalled();
-    expect(pdf.loadPdf).not.toHaveBeenCalled();
+    expect(pdf.openPdf).not.toHaveBeenCalled();
     cleanup();
     pdf.loadPdfJs.mockClear();
     open("d-photo");
@@ -464,8 +471,8 @@ describe("a PDF", () => {
     const controls = await screen.findByRole("toolbar", {
       name: "Page and zoom",
     });
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(fetchSpy).toHaveBeenCalledWith(
+    expect(pdf.openPdf).toHaveBeenCalledTimes(1);
+    expect(pdf.openPdf).toHaveBeenCalledWith(
       "https://storage/inline",
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
@@ -486,8 +493,7 @@ describe("a PDF", () => {
       within(controls).getByRole("button", { name: "Use the full width" }),
     );
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(pdf.loadPdf).toHaveBeenCalledTimes(1);
+    expect(pdf.openPdf).toHaveBeenCalledTimes(1);
     // Zooming redrew the pages from the document in memory, once the size
     // rested.
     await waitFor(() =>
@@ -580,14 +586,157 @@ describe("a PDF", () => {
   });
 
   it("says the file didn't load, and tries again", async () => {
-    fetchSpy.mockResolvedValueOnce({ ok: false, status: 500 });
+    pdf.openPdf.mockRejectedValueOnce(new FileDidntArrive());
     open("d-bylaws");
     draw();
     expect(await screen.findByText("The file didn't load")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(state.documentQuery.refetch).toHaveBeenCalled();
     expect(await screen.findByText(`Page 1 of ${PAGES}`)).toBeInTheDocument();
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(pdf.openPdf).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** How opening files went (`file-opened`, #9236). */
+const recorded = () =>
+  vi
+    .mocked(captureUiEvent)
+    .mock.calls.filter(([event]) => event === "file-opened")
+    .map(([, facts]) => facts);
+
+describe("a large PDF, open before all of it is here", () => {
+  /** Opens it, and what brings its rest. */
+  function openLarge() {
+    let bring!: (all: unknown) => void;
+    const large = openedPdf();
+    large.rest = () => new Promise((done) => (bring = done));
+    pdf.openPdf.mockResolvedValue(large);
+    open("d-bylaws");
+    const view = draw();
+    return {
+      large,
+      view,
+      bring: (all: unknown) => act(async () => bring(all)),
+    };
+  }
+  const pages = () => screen.getAllByRole("img", { name: /^Bylaws, page / });
+
+  it("draws its first page before it asks for any other", async () => {
+    let drawn!: () => void;
+    pdf.drawPdfPage.mockImplementationOnce(() => ({
+      done: new Promise<void>((done) => (drawn = done)),
+      cancel: vi.fn(),
+    }));
+    openLarge();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    expect(pdf.drawPdfPage.mock.calls.map((call) => call[1])).toEqual([1]);
+    expect(recorded()).toEqual([]);
+    await act(async () => drawn());
+    expect(pdf.drawPdfPage.mock.calls.length).toBeGreaterThan(1);
+    expect(recorded()).toEqual([
+      expect.objectContaining({ outcome: "shown", way: "viewer", type: "pdf" }),
+    ]);
+  });
+
+  it("gives a page its own size as it is drawn, and every page theirs at the end", async () => {
+    pdf.drawPdfPage.mockImplementation(
+      (_doc, page: number, _canvas, _scale, onSize) => {
+        if (page === 2) onSize({ width: 612, height: 396 });
+        return { done: Promise.resolve(), cancel: vi.fn() };
+      },
+    );
+    const { large, bring } = openLarge();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    const height = (page: number) =>
+      parseFloat(pages()[page - 1]!.style.height);
+    const letter = height(1);
+    await waitFor(() => expect(height(2)).toBeCloseTo(letter / 2));
+    expect(height(30)).toBe(letter);
+    await bring({
+      ...openedPdf({
+        2: { width: 612, height: 396 },
+        30: { width: 612, height: 396 },
+      }),
+      doc: large.doc,
+    });
+    expect(height(30)).toBeCloseTo(letter / 2);
+    expect(pdf.destroyPdf).not.toHaveBeenCalled();
+  });
+
+  it("draws a page that turns out wider to the width there was, so none shrinks", async () => {
+    const { large, bring } = openLarge();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    const width = pages()[0]!.style.width;
+    await bring({
+      ...openedPdf({ 30: { width: 1224, height: 792 } }),
+      doc: large.doc,
+    });
+    expect(pages()[0]!.style.width).toBe(width);
+    expect(pages()[29]!.style.width).toBe(width);
+    expect(parseFloat(pages()[29]!.style.height)).toBeCloseTo(
+      parseFloat(pages()[0]!.style.height) / 2,
+    );
+  });
+
+  it("leaves what is being read where it is when a page above takes its size", async () => {
+    const { large, bring } = openLarge();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    // Each page under the last, as tall as it says.
+    const tall = (page: Element) =>
+      parseFloat((page as HTMLElement).style.height);
+    pages().forEach((page, at, all) => {
+      Object.defineProperty(page, "offsetHeight", { get: () => tall(page) });
+      Object.defineProperty(page, "offsetTop", {
+        get: () => all.slice(0, at).reduce((sum, one) => sum + tall(one), 0),
+      });
+    });
+    const stage = pages()[0]!.closest<HTMLElement>("[tabindex='0']")!;
+    const letter = tall(pages()[0]!);
+    // A quarter of the way down page 11.
+    stage.scrollTo = vi.fn((to) => {
+      stage.scrollTop = (to as ScrollToOptions).top!;
+    });
+    stage.scrollTop = letter * 10.25;
+    fireEvent.scroll(stage);
+    await bring({
+      ...openedPdf({ 3: { width: 612, height: 396 } }),
+      doc: large.doc,
+    });
+    expect(stage.scrollTop).toBeCloseTo(letter * 9.75, 0);
+  });
+
+  it("goes over to the mended file when its list of pages was broken", async () => {
+    const { large, bring } = openLarge();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    const mended = openedPdf();
+    await bring(mended);
+    expect(pdf.destroyPdf).toHaveBeenCalledWith(large.doc);
+    await waitFor(() =>
+      expect(pdf.drawPdfPage.mock.lastCall![0]).toBe(mended.doc),
+    );
+  });
+
+  it("says so when a piece will never come", async () => {
+    openLarge();
+    await waitFor(() => expect(recorded()).toHaveLength(1));
+    const [, options] = pdf.openPdf.mock.lastCall!;
+    act(() => options.failed(new FileDidntArrive()));
+    expect(screen.getByText("The file didn't load")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(recorded().at(-1)).toMatchObject({
+      outcome: "lost",
+      code: "FileDidntArrive",
+    });
+  });
+
+  it("asks for a fresh link when its own stops working", async () => {
+    openLarge();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    state.documentQuery.refetch.mockResolvedValueOnce({
+      data: { downloadUrl: "https://storage/next" },
+    });
+    const [, options] = pdf.openPdf.mock.lastCall!;
+    expect(await options.freshUrl()).toBe("https://storage/next");
   });
 });
 
@@ -601,7 +750,7 @@ describe("other files", () => {
     );
     const controls = screen.getByRole("toolbar", { name: "Page and zoom" });
     expect(within(controls).queryByText(/^Page /)).toBeNull();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(pdf.openPdf).not.toHaveBeenCalled();
   });
 
   it("offers a Sheet in Google Drive, with Download beside it, and asks for no link", () => {
@@ -792,7 +941,7 @@ describe("moving between files", () => {
       </ShellWideProvider>,
     );
     await waitFor(() =>
-      expect(fetchSpy).toHaveBeenLastCalledWith(
+      expect(pdf.openPdf).toHaveBeenLastCalledWith(
         "https://storage/letters",
         expect.anything(),
       ),
@@ -805,7 +954,7 @@ describe("moving between files", () => {
       </ShellWideProvider>,
     );
     await waitFor(() =>
-      expect(fetchSpy).toHaveBeenLastCalledWith(
+      expect(pdf.openPdf).toHaveBeenLastCalledWith(
         "https://storage/bylaws",
         expect.anything(),
       ),

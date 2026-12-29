@@ -18,6 +18,7 @@ import {
   PHOTOS_COPY,
 } from "@repo/validation";
 import { MessageAttachments } from "./message-files";
+import { FileDidntArrive } from "../ui/pdf-pieces";
 import { fileAt } from "./photo-viewer";
 
 /**
@@ -33,11 +34,16 @@ const attachments = vi.hoisted(() => ({
   isError: false,
 }));
 const pdf = vi.hoisted(() => ({
-  loadPdf: vi.fn(async () => ({ numPages: 2 })),
-  readPageSizes: vi.fn(async () => [
-    { width: 612, height: 792 },
-    { width: 612, height: 792 },
-  ]),
+  openPdf: vi.fn<(url: string, options: object) => Promise<object>>(
+    async () => ({
+      doc: { numPages: 2 },
+      sizes: [
+        { width: 612, height: 792 },
+        { width: 612, height: 792 },
+      ],
+      rest: null,
+    }),
+  ),
   drawPdfPage: () => ({ done: Promise.resolve(), cancel: () => undefined }),
   destroyPdf: async () => undefined,
   releaseCanvas: () => undefined,
@@ -378,8 +384,7 @@ describe("MessageFiles' photo viewer", () => {
   });
 
   it("opens a PDF over the window to read, with Download and Close", async () => {
-    const fetched = vi.fn(async () => new Response(new ArrayBuffer(8)));
-    vi.stubGlobal("fetch", fetched);
+    pdf.openPdf.mockClear();
     // A wide window, so Fit would fill it if nothing held the page's own size.
     vi.stubGlobal(
       "ResizeObserver",
@@ -410,7 +415,7 @@ describe("MessageFiles' photo viewer", () => {
       expect(document.activeElement!.contains(first)).toBe(true);
       // A letter page at its own size, 612 points across.
       expect(first.style.width).toBe("816px");
-      expect(fetched).toHaveBeenCalledWith(
+      expect(pdf.openPdf).toHaveBeenCalledWith(
         "https://signed.test/f1?token=abc",
         expect.anything(),
       );
@@ -448,12 +453,8 @@ describe("MessageFiles' photo viewer", () => {
   });
 
   it("says a PDF didn't load, and tries again from a fresh link", async () => {
-    const fetched = vi.fn(async (url: string) =>
-      url.includes("fresh")
-        ? new Response(new ArrayBuffer(8))
-        : new Response("", { status: 400 }),
-    );
-    vi.stubGlobal("fetch", fetched);
+    pdf.openPdf.mockClear();
+    pdf.openPdf.mockRejectedValueOnce(new FileDidntArrive());
     try {
       const user = userEvent.setup();
       const dues = {
@@ -473,7 +474,7 @@ describe("MessageFiles' photo viewer", () => {
         within(dialog).getByRole("button", { name: "Try again" }),
       );
       await within(dialog).findByText("Page 1 of 2");
-      expect(fetched.mock.calls.map(([url]) => url)).toEqual([
+      expect(pdf.openPdf.mock.calls.map(([url]) => url)).toEqual([
         "https://signed.test/f1?token=abc",
         "https://signed.test/f1?token=fresh",
       ]);

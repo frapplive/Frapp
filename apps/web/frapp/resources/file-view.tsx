@@ -8,9 +8,15 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
   type Ref,
 } from "react";
 import { RESOURCES_WORDS } from "@repo/hooks";
+import {
+  recordOpening,
+  type FileFrom,
+  type OpeningRecord,
+} from "@repo/hooks/file-opened";
 import { space, timing } from "@repo/theme/tokens";
 import { useShellWide } from "../shell/shell-wide";
 import { cn } from "../ui/cn";
@@ -20,13 +26,14 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import {
   destroyPdf,
   drawPdfPage,
-  loadPdf,
-  readPageSizes,
+  openPdf,
   releaseCanvas,
+  type OpenPdf,
   type PdfDocument,
   type PdfDrawing,
   type PdfPageSize,
 } from "../ui/pdf";
+import { FileDidntArrive } from "../ui/pdf-pieces";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import {
   PDF_PX_PER_POINT,
@@ -305,28 +312,24 @@ export function FileSkeleton({
   );
 }
 
-type Loaded = {
-  doc: PdfDocument;
-  sizes: PdfPageSize[];
-};
-
 type PdfState =
   | { status: "loading" }
   /**
-   * `fetched` false: the bytes never arrived (a dropped connection, or a
-   * link past its hour), which a fresh link can fix. True: they arrived and
-   * pdf.js couldn't read them, which trying again won't.
+   * `arrived` false: the bytes never came (a dropped connection, or a link
+   * past its hour), which a fresh link can fix. True: they did, and pdf.js
+   * couldn't read them, which trying again won't.
    */
-  | { status: "error"; error: unknown; fetched: boolean }
-  | { status: "ready"; pdf: Loaded };
+  | { status: "error"; error: unknown; arrived: boolean }
+  | { status: "ready"; pdf: OpenPdf };
 
 /**
- * A PDF, every page in one column (R4File). The file is fetched once and
- * opened once with pdf.js, and kept in memory while the viewer is open:
- * scrolling, zooming, Fit and Full width all draw from that, never fetching
- * it again. Each page has its room from the start, sized from its own
- * page, and only the pages near the view are drawn, at the zoom times the
- * screen's density; a page that scrolls far away gives its canvas back.
+ * A PDF, every page in one column (R4File). It is opened once with pdf.js and
+ * kept in memory while the viewer is open: scrolling, zooming, Fit and Full
+ * width all draw from that, never fetching it again. A large one comes in
+ * pieces, so its first page shows before the rest is here (`openPdf`). Each
+ * page has its room from the start, and only the pages near the view are
+ * drawn, at the zoom times the screen's density; a page that scrolls far away
+ * gives its canvas back.
  *
  * The link is read once: a refetch that mints a new one doesn't reload a
  * file already open. When the load fails and a newer link has come since,
@@ -337,6 +340,8 @@ export function PdfFile({
   title,
   onStale,
   onRetry,
+  freshUrl,
+  from,
   fillsWindow,
 }: {
   url: string;
@@ -344,6 +349,10 @@ export function PdfFile({
   /** Left out where the link given never changes (`useHeldLink`). */
   onStale?: () => void;
   onRetry: () => void;
+  /** A newly signed link, for when `url` stops working part way through. */
+  freshUrl: () => Promise<string | null>;
+  /** Where it was opened, for the record of how that went (`file-opened`). */
+  from: FileFrom;
   /** It is in a `Viewer`, over the whole window: a message's PDF. */
   fillsWindow?: boolean;
 }) {
@@ -353,41 +362,94 @@ export function PdfFile({
   useEffect(() => {
     if (stale) onStale?.();
   }, [stale, onStale]);
+  const latest = useRef({ freshUrl, from });
+  useEffect(() => {
+    latest.current = { freshUrl, from };
+  }, [freshUrl, from]);
+  const opening = useRef<{ record: OpeningRecord; showing: boolean } | null>(
+    null,
+  );
 
   useEffect(() => {
-    let cancelled = false;
+    const record = recordOpening({
+      way: "viewer",
+      from: latest.current.from,
+      type: "pdf",
+    });
+    const mine = { record, showing: false };
+    opening.current = mine;
     let opened: PdfDocument | null = null;
-    let fetched = false;
     // Leaving the file while it downloads stops the download.
-    const abort = new AbortController();
+    const leaving = new AbortController();
+    const { signal } = leaving;
+    const fail = (error: unknown) => {
+      if (signal.aborted) return;
+      record.failed(error instanceof Error ? error.name : "unknown");
+      setState({
+        status: "error",
+        error,
+        arrived: !(error instanceof FileDidntArrive),
+      });
+    };
     (async () => {
-      try {
-        const response = await fetch(src, { signal: abort.signal });
-        if (!response.ok)
-          throw new Error(`The file didn't load (${response.status}).`);
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (cancelled) return;
-        fetched = true;
-        const doc = await loadPdf(bytes);
-        // Torn down here when the viewer moved on while pdf.js parsed: the
-        // cleanup below ran before there was anything to destroy.
-        if (cancelled) {
-          void destroyPdf(doc);
-          return;
-        }
-        opened = doc;
-        const sizes = await readPageSizes(doc);
-        if (!cancelled) setState({ status: "ready", pdf: { doc, sizes } });
-      } catch (error) {
-        if (!cancelled) setState({ status: "error", error, fetched });
+      const { rest, ...pdf } = await openPdf(src, {
+        signal,
+        showing: () => mine.showing,
+        freshUrl: () => latest.current.freshUrl(),
+        sized: record.sized,
+        stuck: () => record.failed("piece"),
+        failed: fail,
+      });
+      // Torn down here when the viewer moved on while pdf.js parsed: the
+      // cleanup below ran before there was anything to destroy.
+      if (signal.aborted) {
+        void destroyPdf(pdf.doc);
+        return;
       }
-    })();
+      opened = pdf.doc;
+      setState({ status: "ready", pdf });
+      if (!rest) return;
+      // What is laid out stays to be read when its rest can't be.
+      const all = await rest().catch(() => null);
+      if (!all) return;
+      if (signal.aborted) {
+        if (all.doc !== pdf.doc) void destroyPdf(all.doc);
+        return;
+      }
+      opened = all.doc;
+      setState((now) =>
+        now.status === "ready" ? { status: "ready", pdf: all } : now,
+      );
+      if (all.doc !== pdf.doc) void destroyPdf(pdf.doc);
+    })().catch(fail);
     return () => {
-      cancelled = true;
-      abort.abort();
+      record.left();
+      leaving.abort();
       if (opened) void destroyPdf(opened);
     };
   }, [src]);
+
+  const onShown = useCallback(() => {
+    if (!opening.current) return;
+    opening.current.showing = true;
+    opening.current.record.shown();
+  }, []);
+
+  const onPageSize = useCallback((page: number, size: PdfPageSize) => {
+    setState((now) => {
+      if (now.status !== "ready") return now;
+      const { doc, sizes } = now.pdf;
+      const had = sizes[page - 1];
+      if (had?.width === size.width && had.height === size.height) return now;
+      return {
+        status: "ready",
+        pdf: {
+          doc,
+          sizes: sizes.map((old, at) => (at === page - 1 ? size : old)),
+        },
+      };
+    });
+  }, []);
 
   if (state.status === "error") {
     return (
@@ -395,7 +457,7 @@ export function PdfFile({
         className="fr:mx-auto fr:w-full fr:px-pane-pad fr:pt-4"
         style={fillsWindow ? { maxWidth: LETTER_WIDTH } : undefined}
       >
-        {state.fetched ? (
+        {state.arrived ? (
           <ErrorCard title={RESOURCES_WORDS.cantShowFile} error={state.error} />
         ) : (
           <ErrorCard
@@ -410,24 +472,68 @@ export function PdfFile({
   if (state.status === "loading") {
     return <FileSkeleton fillsWindow={fillsWindow} />;
   }
-  return <PdfPages pdf={state.pdf} title={title} fillsWindow={fillsWindow} />;
+  return (
+    <PdfPages
+      pdf={state.pdf}
+      title={title}
+      fillsWindow={fillsWindow}
+      onShown={onShown}
+      onPageSize={onPageSize}
+    />
+  );
+}
+
+/** What is at the top of the view: a page, and how much of it is above. */
+type Place = { at: number; above: number };
+
+/**
+ * A page that takes its own size once it is known moves what is under it:
+ * this puts what is being read back where it was. Told the place on every
+ * scroll.
+ */
+function useKeptPlace(
+  view: RefObject<HTMLDivElement | null>,
+  pages: RefObject<(HTMLDivElement | null)[]>,
+  sizes: readonly PdfPageSize[],
+): (place: Place | null) => void {
+  const place = useRef<Place | null>(null);
+  useLayoutEffect(() => {
+    const at = place.current;
+    const page = at && pages.current[at.at];
+    if (!at || !page) return;
+    view.current?.scrollTo({
+      top: page.offsetTop + at.above * page.offsetHeight,
+    });
+  }, [sizes, pages, view]);
+  return useCallback((now) => {
+    place.current = now;
+  }, []);
 }
 
 function PdfPages({
   pdf,
   title,
   fillsWindow = false,
+  onShown,
+  onPageSize,
 }: {
-  pdf: Loaded;
+  pdf: OpenPdf;
   title: string;
   fillsWindow?: boolean;
+  /** The first page is drawn. */
+  onShown: () => void;
+  /** A page's own size, which it may have been given its room before. */
+  onPageSize: (page: number, size: PdfPageSize) => void;
 }) {
   const { sizes } = pdf;
-  const widest =
-    Math.max(...sizes.map((size) => size.width)) * PDF_PX_PER_POINT;
-  const view = useFileZoom(widest, fillsWindow);
+  // The widest page there was on opening. One that turns out wider, once more
+  // of the file is here, is drawn to this width, because fitting it at its own
+  // would shrink every page under the reader.
+  const [widest] = useState(() => Math.max(...sizes.map((size) => size.width)));
+  const view = useFileZoom(widest * PDF_PX_PER_POINT, fillsWindow);
   const scale = view.factor * PDF_PX_PER_POINT;
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const keepPlace = useKeptPlace(view.ref, pageRefs, sizes);
   const [page, setPage] = useState(1);
   // The pages within a screen of the view are drawn; the rest wait as
   // their placeholders. Without an IntersectionObserver (jsdom), every page
@@ -437,6 +543,13 @@ function PdfPages({
       ? new Set(sizes.map((_, at) => at + 1))
       : new Set([1, 2]),
   );
+  // The first page is drawn alone, so nothing else asks for its share of the
+  // connection before it is there to read.
+  const [begun, setBegun] = useState(false);
+  const begin = useCallback(() => {
+    setBegun(true);
+    onShown();
+  }, [onShown]);
 
   // The arrows and Page Down read on at once: a `Viewer` takes the focus on
   // opening, and hands it on here unless it has moved to a control since.
@@ -453,6 +566,12 @@ function PdfPages({
     if (!node) return;
     const tops = pageRefs.current.map((element) => element?.offsetTop ?? 0);
     setPage(pageInView(tops, node.scrollTop, node.clientHeight));
+    const at = tops.filter((top) => top <= node.scrollTop).length - 1;
+    const height = pageRefs.current[at]?.offsetHeight;
+    keepPlace(
+      height ? { at, above: (node.scrollTop - tops[at]!) / height } : null,
+    );
+    if (node.scrollTop > 0) setBegun(true);
   };
 
   useEffect(() => {
@@ -476,7 +595,7 @@ function PdfPages({
       if (element) observer.observe(element);
     }
     return () => observer.disconnect();
-  }, [sizes, view.ref]);
+  }, [sizes.length, view.ref]);
 
   return (
     <FileStage
@@ -493,6 +612,8 @@ function PdfPages({
         />
       }
     >
+      {/* The page isn't there yet (#7604). */}
+      {begun ? null : <HoldContent />}
       {sizes.map((size, at) => (
         <PdfPage
           key={at}
@@ -502,8 +623,10 @@ function PdfPages({
           doc={pdf.doc}
           number={at + 1}
           size={size}
-          scale={scale}
-          near={near.has(at + 1)}
+          scale={scale * Math.min(widest / size.width, 1)}
+          near={begun ? near.has(at + 1) : at === 0}
+          onDrawn={at === 0 ? begin : undefined}
+          onSize={onPageSize}
           label={RESOURCES_WORDS.pageAlt(title, at + 1, sizes.length)}
         />
       ))}
@@ -527,6 +650,8 @@ function PdfPage({
   size,
   scale,
   near,
+  onDrawn,
+  onSize,
   label,
 }: {
   ref: (element: HTMLDivElement | null) => void;
@@ -536,6 +661,9 @@ function PdfPage({
   /** CSS px a point. */
   scale: number;
   near: boolean;
+  /** It is drawn, or can't be. */
+  onDrawn?: () => void;
+  onSize: (page: number, size: PdfPageSize) => void;
   label: string;
 }) {
   const holder = useRef<HTMLDivElement | null>(null);
@@ -552,10 +680,14 @@ function PdfPage({
     const ratio = Math.max(window.devicePixelRatio || 1, 1);
     let drawing: PdfDrawing | null = null;
     let swapped = false;
+    let left = false;
     const draw = () => {
-      drawing = drawPdfPage(doc, number, canvas, scale * ratio);
+      drawing = drawPdfPage(doc, number, canvas, scale * ratio, (own) => {
+        if (!left) onSize(number, own);
+      });
       drawing.done.then(
         () => {
+          if (!left) onDrawn?.();
           if (!room.isConnected || canvas.width === 0) return;
           for (const old of room.querySelectorAll("canvas")) releaseCanvas(old);
           room.replaceChildren(canvas);
@@ -563,7 +695,9 @@ function PdfPage({
         },
         // A page that can't be drawn keeps its room (and any drawing it had,
         // stretched); the rest of the file still reads.
-        () => undefined,
+        () => {
+          if (!left) onDrawn?.();
+        },
       );
     };
     // A page already drawn is redrawn once the size has rested: its drawing
@@ -573,11 +707,12 @@ function PdfPage({
       ? window.setTimeout(draw, timing.pageRedrawRest)
       : (draw(), undefined);
     return () => {
+      left = true;
       window.clearTimeout(wait);
       drawing?.cancel();
       if (!swapped) releaseCanvas(canvas);
     };
-  }, [doc, number, scale, near]);
+  }, [doc, number, scale, near, onDrawn, onSize]);
 
   return (
     <div
@@ -605,12 +740,25 @@ export function ImageFile({
   title,
   onStale,
   onRetry,
+  from,
+  type,
 }: {
   url: string;
   title: string;
   onStale: () => void;
   onRetry: () => void;
+  /** Where it was opened, for the record of how that went (`file-opened`). */
+  from: FileFrom;
+  /** Its extension. */
+  type: string | undefined;
 }) {
+  const facts = useRef({ from, type });
+  const record = useRef<OpeningRecord | null>(null);
+  useEffect(() => {
+    const opening = recordOpening({ way: "viewer", ...facts.current });
+    record.current = opening;
+    return () => opening.left();
+  }, []);
   // The link is read once, as a PDF's is: a refetch on focus mints a new
   // one, and following it would reload the photo and lose its zoom. When it
   // fails and a newer link has come since, it tries that one.
@@ -652,13 +800,17 @@ export function ImageFile({
       <img
         src={src}
         alt={title}
-        onLoad={(event) =>
+        onLoad={(event) => {
+          record.current?.shown();
           setNatural({
             width: event.currentTarget.naturalWidth,
             height: event.currentTarget.naturalHeight,
-          })
-        }
-        onError={() => setFailed(true)}
+          });
+        }}
+        onError={() => {
+          record.current?.failed("image");
+          setFailed(true);
+        }}
         style={
           natural
             ? {

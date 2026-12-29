@@ -1,4 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
+import { timing } from "@repo/theme/tokens";
 import { File } from "expo-file-system";
 import {
   downloadRemoteFile,
@@ -35,8 +36,6 @@ const TRIES = 2;
  * to be stuck: some fifteen seconds. A short drop isn't one.
  */
 const STUCK_TRIES = 5;
-/** The longest wait between tries for a piece of a file already being read. */
-const LONGEST_WAIT_MS = 15_000;
 /** How long a fresh link is waited for before the one in hand is tried again. */
 const FRESH_LINK_WITHIN_MS = 4_000;
 /**
@@ -207,7 +206,7 @@ export function pdfPieces({
         connected += 1;
         if (connected === STUCK_TRIES) stuck?.();
       }
-      await wait(Math.min(1_000 * 2 ** (tries - 1), LONGEST_WAIT_MS));
+      await wait(Math.min(1_000 * 2 ** (tries - 1), timing.filePieceRetry));
       if (signal.aborted) return "closed";
       if (!refused || !freshUrl) continue;
       // Not waited for without end: with the connection gone it never comes.

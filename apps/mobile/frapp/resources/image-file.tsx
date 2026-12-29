@@ -7,7 +7,7 @@ import {
   type FileFrom,
   type OpeningRecord,
   recordOpening,
-} from "./opening-record";
+} from "@repo/hooks/file-opened";
 import { FileFailed } from "./pdf-file";
 
 /**

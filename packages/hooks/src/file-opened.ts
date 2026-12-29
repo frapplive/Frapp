@@ -13,7 +13,7 @@ const FILE_FROM = [
 ] as const;
 export type FileFrom = (typeof FILE_FROM)[number];
 
-/** What the viewer's address says of that (`resourceFilePath`). */
+/** What the phone viewer's address says of that (`resourceFilePath`). */
 export function fileFrom(param: string | null): FileFrom {
   return FILE_FROM.find((from) => from === param) ?? "link";
 }

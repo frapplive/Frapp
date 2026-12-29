@@ -206,8 +206,8 @@ export const UI_EVENTS = {
    */
   "upload-failed": ["kind", "status", "code"],
   /**
-   * How opening a chapter's file went on the phone (#9236). `way` is `viewer`
-   * (drawn in the app) or `share` (handed to the share sheet), and `from`
+   * How opening a chapter's file went (#9236). `way` is `viewer` (drawn in
+   * the app) or `share` (handed to the phone's share sheet), and `from`
    * where it was opened. `outcome` is `shown`, `failed`, `left` (the member
    * went on before it came) or `lost` (it was showing, and then its rest or
    * its viewer failed). `type` is the file's extension, `mb` its size, and
