@@ -69,10 +69,13 @@ function mayStaySignedOut(): boolean {
  * same browser signed out (they share the session cookie, and Supabase tells
  * every tab), so this one is left on a dashboard whose reads carry no token.
  * Go to `/sign-in`, unless this tab is already leaving with the notice, whose
- * URL must not be overwritten, or is on a page that is fine signed out.
+ * URL must not be overwritten, or is on a page that is fine signed out. A tab
+ * signing itself out hears the same event before Auth has the request that ends
+ * the session, so leaving here would cut that request off; whatever signed out
+ * goes on by itself once Auth has answered.
  */
 export function leaveWhenSignedOutElsewhere(): void {
-  if (leaving || mayStaySignedOut()) return;
+  if (leaving || signingOutHere() || mayStaySignedOut()) return;
   window.location.assign("/sign-in");
 }
 
@@ -140,7 +143,7 @@ export async function handleRejectedSession(): Promise<void> {
     // `frapp-client-provider.tsx`, which must not send this tab to a bare
     // `/sign-in` over the URL that carries the notice.
     leaving = true;
-    await signOutCurrentSession({ scope: "local" });
+    await signOutCurrentSession();
     const url = new URL("/sign-in", window.location.origin);
     url.searchParams.set(SESSION_ENDED_PARAM, SESSION_ENDED_VALUE);
     window.location.assign(url.toString());
@@ -196,6 +199,6 @@ export async function getLiveSessionUser(
     code,
   });
   if (!over) throw result.error;
-  await signOutCurrentSession({ scope: "local" });
+  await signOutCurrentSession();
   return null;
 }

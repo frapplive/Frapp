@@ -14,7 +14,7 @@ import {
 /**
  * Tenant scope for `ai_connections` (#8039). `findById` spans chapters on
  * purpose: the app's token names the row, and the row says the chapter.
- * `clientIdsOf` is one member's own, and answers only which apps.
+ * `findLive` is one member's own, in every chapter: the service picks the one.
  */
 
 const CLIENT_A = 'c0000000-0000-4000-8000-00000000000a';
@@ -54,13 +54,11 @@ describe('SupabaseAiConnectionRepository — tenant scope', () => {
     expect(await repo.findById(USER_A)).toBeNull();
   });
 
-  it("clientIdsOf reads one member's own", async () => {
-    expect((await repo.clientIdsOf(USER_SHARED)).sort()).toEqual([
-      CLIENT_A,
-      CLIENT_B,
+  it("findLive asks for one member's own", async () => {
+    await repo.findLive(USER_SHARED);
+    expect(harness.rpcCalls).toEqual([
+      { fn: 'live_ai_connections', args: { p_user_id: USER_SHARED } },
     ]);
-    expect(await repo.clientIdsOf(USER_A)).toEqual([]);
-    expect(harness.ops[0].filters.map((f) => f.column)).toEqual(['user_id']);
   });
 
   it('connect writes the chapter and member given', async () => {

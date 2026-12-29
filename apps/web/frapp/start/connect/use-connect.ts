@@ -152,7 +152,7 @@ export function useConnect(requestId: string | null, here: string) {
     try {
       await release.mutateAsync();
       // This browser only: their phone stays signed in.
-      await signOutCurrentSession({ scope: "local" });
+      await signOutCurrentSession();
       // A full load, so nothing of this account stays in memory.
       window.location.assign(signInPath(here));
     } catch (error) {

@@ -347,6 +347,7 @@ The app's sign-in:
 - A sign-in that asks for `openid` is refused, because Supabase answers it with a second token, which the hook never sees and which works as the member's own.
 - An app with no connection gets no token, and the hook refuses when it can't tell. Everywhere else in that hook a failure lets the sign-in through.
 - Which app it is comes only from where the browser is sent back to, matched exactly, because an app can call itself anything. An app Frapp doesn't know is never sent anyone. Supabase remembers a yes by app and not by address, so the address in its answer is checked again before anyone is sent there.
+- Signing out of Frapp leaves the app connected (Paul, 2026-12-29, #9419). Once its own sign-in has ended, Linked apps no longer shows it as connected, and connecting it again asks which chapter.
 - Leaving the chapter or deleting the account ends the connection with the membership, and the app stops at its next question. The next time the member connects, an approval left behind by an ended connection is taken back first, or Supabase would answer yes without asking them *(the taking back is tested, Supabase's part isn't)*.
 
 The connect page:

@@ -10,10 +10,9 @@ import {
 import { clearKeptChatBackgrounds } from "@/lib/chat/kept-chat-backgrounds";
 
 /**
- * When this tab last started signing itself out. A global sign-out revokes
- * the session on the server before it drops the local one, so a read that
- * 401s in between finds a stored session that Auth calls gone: the same
- * answer as a session revoked elsewhere. `handleRejectedSession` and
+ * When this tab last started signing itself out. Reads already on their way
+ * are refused once Auth has ended the session, which looks the same as one
+ * ended from another device. `handleRejectedSession` and
  * `getLiveSessionUser` read this so the member's own sign-out isn't counted,
  * or noticed, as one (#4440).
  */
@@ -27,9 +26,12 @@ export function signingOutHere(now: number = Date.now()): boolean {
   );
 }
 
-export async function signOutCurrentSession(
-  options: { scope?: "global" | "local" } = {},
-) {
+/**
+ * Signs out this browser and nothing else (Paul, 2026-12-29): the member's
+ * other devices and their connected AI apps stay signed in. Signed-in devices
+ * in Settings signs the others out.
+ */
+export async function signOutCurrentSession() {
   ownSignOutStartedAt = Date.now();
   // Before the sign-out, so the shell cache is gone even when the navigation
   // that follows outruns the identity-change effect, and closed, so an answer
@@ -41,9 +43,7 @@ export async function signOutCurrentSession(
   await getRecorder()?.signOut();
   try {
     const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signOut(
-      options.scope ? { scope: options.scope } : undefined,
-    );
+    await supabase.auth.signOut({ scope: "local" });
   } catch (error) {
     // A sign-out that threw leaves the member signed in on this page, with no
     // identity change to reopen the store or to start the recorder again: do

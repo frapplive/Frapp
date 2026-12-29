@@ -276,7 +276,7 @@ describe("connecting an AI app, on the web", () => {
     expect(state.release.mock.invocationCallOrder[0]).toBeLessThan(
       state.signOut.mock.invocationCallOrder[0]!,
     );
-    expect(state.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(state.signOut).toHaveBeenCalled();
     expect(state.answer).not.toHaveBeenCalled();
   });
 

@@ -21,7 +21,7 @@ function setUp() {
     findById: jest.fn(async () => connection),
     findByClient: jest.fn(async (): Promise<AiConnection | null> => null),
     findByMember: jest.fn(async (): Promise<AiConnection[]> => [connection]),
-    clientIdsOf: jest.fn(async () => ['client-1']),
+    findLive: jest.fn(async (): Promise<AiConnection[]> => [connection]),
     connect: jest.fn(async () => connection),
     releaseRequest: jest.fn(async () => true),
     putBack: jest.fn(async () => undefined),
@@ -351,13 +351,24 @@ describe('AiConnectionService', () => {
 
   it('lists each connected app once, since its first connection', async () => {
     const { service, connections } = setUp();
-    connections.findByMember.mockResolvedValue([
+    connections.findLive.mockResolvedValue([
       { ...connection, id: 'connection-2', created_at: '2026-12-30T00:00:00Z' },
       connection,
+      { ...connection, id: 'elsewhere', chapter_id: 'chapter-2' },
     ]);
     expect(await service.connected('chapter-1', 'user-1')).toEqual([
       { app: 'claude', connected_at: connection.created_at },
     ]);
+    expect(await service.connected('chapter-3', 'user-1')).toEqual([]);
+  });
+
+  it("doesn't call an app connected once its sign-in has ended", async () => {
+    const { service, connections, signIns } = setUp();
+    connections.findLive.mockResolvedValue([]);
+    expect(await service.connected('chapter-1', 'user-1')).toEqual([]);
+    // And its approval goes, so connecting again asks which chapter.
+    await service.open('r', asker);
+    expect(signIns.revoke.mock.calls).toEqual([['client-1', 'member-token']]);
   });
 
   describe('disconnect', () => {
