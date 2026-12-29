@@ -18,7 +18,7 @@ export function ResourcesBars({ folder = false }: { folder?: boolean }) {
   return (
     <>
       <SkeletonControl />
-      {folder ? <ResourcesFileBars /> : <ResourcesTopBars />}
+      {folder ? <ResourcesFileBars count={5} /> : <ResourcesTopBars />}
     </>
   );
 }
