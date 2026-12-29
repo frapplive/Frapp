@@ -207,10 +207,14 @@ export class AiConnectionService {
     if (!released) throw new GoneError(OVER);
   }
 
-  /** The apps this member has connected to one chapter, each once. */
+  /**
+   * The apps this member has connected to one chapter, each once. One whose
+   * sign-in has ended in Auth can't ask anything, so it isn't one of them.
+   */
   async connected(chapterId: string, userId: string): Promise<ConnectedApp[]> {
     const apps = new Map<AiApp, string>();
-    for (const row of await this.connections.findByMember(chapterId, userId)) {
+    const live = await this.connections.findLiveByMember(chapterId, userId);
+    for (const row of live) {
       const since = apps.get(row.app);
       if (!since || row.created_at < since) apps.set(row.app, row.created_at);
     }

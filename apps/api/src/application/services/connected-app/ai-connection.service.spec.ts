@@ -21,6 +21,7 @@ function setUp() {
     findById: jest.fn(async () => connection),
     findByClient: jest.fn(async (): Promise<AiConnection | null> => null),
     findByMember: jest.fn(async (): Promise<AiConnection[]> => [connection]),
+    findLiveByMember: jest.fn(async (): Promise<AiConnection[]> => []),
     clientIdsOf: jest.fn(async () => ['client-1']),
     connect: jest.fn(async () => connection),
     releaseRequest: jest.fn(async () => true),
@@ -351,7 +352,7 @@ describe('AiConnectionService', () => {
 
   it('lists each connected app once, since its first connection', async () => {
     const { service, connections } = setUp();
-    connections.findByMember.mockResolvedValue([
+    connections.findLiveByMember.mockResolvedValue([
       { ...connection, id: 'connection-2', created_at: '2026-12-30T00:00:00Z' },
       connection,
     ]);

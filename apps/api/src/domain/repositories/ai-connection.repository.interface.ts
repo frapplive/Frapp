@@ -10,6 +10,8 @@ export interface IAiConnectionRepository {
   findById(id: string): Promise<AiConnection | null>;
   /** This member's connections to one chapter. */
   findByMember(chapterId: string, userId: string): Promise<AiConnection[]>;
+  /** The same, without the ones whose app has no sign-in left in Auth. */
+  findLiveByMember(chapterId: string, userId: string): Promise<AiConnection[]>;
   /** The clients this member has a connection for, in every chapter. */
   clientIdsOf(userId: string): Promise<string[]>;
   /** This member's connection for that client, whichever chapter it is for. */

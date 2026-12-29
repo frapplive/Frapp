@@ -56,6 +56,18 @@ export class SupabaseAiConnectionRepository implements IAiConnectionRepository {
     return data ?? [];
   }
 
+  async findLiveByMember(
+    chapterId: string,
+    userId: string,
+  ): Promise<AiConnection[]> {
+    const { data, error } = await this.supabase.rpc('live_ai_connections', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async clientIdsOf(userId: string): Promise<string[]> {
     const { data, error } = await this.supabase
       .from('ai_connections')

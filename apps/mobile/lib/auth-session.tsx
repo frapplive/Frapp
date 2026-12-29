@@ -810,26 +810,17 @@ export function AuthSessionProvider({
     // While the session still works: what it recorded last goes with it.
     await getRecorder()?.signOut();
     if (supabase) {
-      let ended = false;
       try {
-        const { error } = await supabase.auth.signOut();
-        ended = !error;
+        // This phone and nothing else (Paul, 2026-12-29): the member's other
+        // devices and their connected AI apps stay signed in. It drops the
+        // stored session before it asks Auth to end it, so the next launch
+        // can't restore one that ended offline (#5935).
+        await supabase.auth.signOut({ scope: "local" });
       } catch {
         // Never propagate. Callers navigate away on return (Settings →
         // Account, `components/settings/personal/account-page.tsx`), so a
         // thrown network error would strand the member on an authenticated
-        // screen while the local session below is already gone.
-      }
-      // A global sign-out that can't reach Auth (offline, or a refresh it
-      // couldn't make) leaves the session in supabase-js storage, refresh
-      // token and all, and the next launch would restore it (#5935). End it
-      // on this device anyway; only the server revoke is lost.
-      if (!ended) {
-        try {
-          await supabase.auth.signOut({ scope: "local" });
-        } catch {
-          // As above: sign-out never appears to fail.
-        }
+        // screen while the local session is already gone.
       }
     }
 

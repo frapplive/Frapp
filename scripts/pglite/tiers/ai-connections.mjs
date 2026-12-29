@@ -10,6 +10,7 @@ import { db, miss } from "../harness.mjs";
 //   token at all, and so does an app's when the hook itself fails;
 // - a member's ordinary sign-in is what it was;
 // - `ai_connection` is no Postgres role, so PostgREST can never act as it;
+// - a connection counts as live while its app has a session (#9419);
 // - leaving the chapter ends the connection, and one member connects one
 //   client once.
 console.log("\n=== Functional: connected AI apps (20261229035138) ===");
@@ -106,6 +107,48 @@ try {
       .rows.length === 0,
     "ai_connection is not a Postgres role",
   ]);
+
+  const live = async (chapter = CH) =>
+    (
+      await db.query(`select id from live_ai_connections($1, $2)`, [
+        chapter,
+        USER,
+      ])
+    ).rows.map(({ id }) => id);
+  const session = (id, client, notAfter = "null") =>
+    db.exec(
+      `insert into auth.sessions (id, user_id, oauth_client_id, not_after)
+         values ('${id}', '${AUTH}', ${client}, ${notAfter})`,
+    );
+  // The member's own devices, and an app's sign-in that has run out.
+  await session("a8039000-0000-4000-8000-0000000000b1", "null");
+  await session(
+    "a8039000-0000-4000-8000-0000000000b2",
+    `'${CLIENT}'`,
+    "now() - interval '1 day'",
+  );
+  const before = await live();
+  await session("a8039000-0000-4000-8000-0000000000b3", `'${CLIENT}'`);
+  const during = await live();
+  const elsewhere = await live("a8039000-0000-4000-8000-0000000000c2");
+  const grants = (
+    await db.query(`
+      select has_function_privilege('authenticated', 'live_ai_connections(uuid, uuid)', 'execute') as member,
+             has_function_privilege('service_role', 'live_ai_connections(uuid, uuid)', 'execute') as api
+    `)
+  ).rows[0];
+  checks.push([
+    before.length === 0 &&
+      during.length === 1 &&
+      during[0] === ROW &&
+      elsewhere.length === 0,
+    "a connection is live while its app has a session",
+  ]);
+  checks.push([
+    grants.member === false && grants.api === true,
+    "only the service role asks which are live",
+  ]);
+  await db.exec(`delete from auth.sessions where user_id = '${AUTH}'`);
 
   let twice = false;
   try {
