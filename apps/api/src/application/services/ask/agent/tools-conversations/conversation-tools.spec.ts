@@ -2812,7 +2812,10 @@ describe('conversation and record tools', () => {
           }),
         }),
       );
-      const result = await tool.run({ meeting: `meeting:${MEETING}` }, context);
+      const result = await tool.run(
+        { meeting: `meeting:${MEETING}`, part: 1 },
+        context,
+      );
       expect(JSON.stringify(result)).not.toContain('Sam still owes');
     });
 
