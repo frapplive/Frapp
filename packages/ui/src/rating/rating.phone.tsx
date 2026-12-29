@@ -13,6 +13,7 @@ export function Rating({ average, from, on, label }: RatingProps) {
       accessible={label ? true : undefined}
       accessibilityLabel={label}
       {...ui("frame", { on })}
+      collapsable={false}
     >
       {average ? (
         <>

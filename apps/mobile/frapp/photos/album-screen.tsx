@@ -393,6 +393,7 @@ function AlbumPage({
             onMoved={cover.move}
           />
           <View
+            collapsable={false}
             pointerEvents={placing ? "none" : "auto"}
             accessibilityElementsHidden={placing !== null}
             importantForAccessibility={placing ? "no-hide-descendants" : "auto"}

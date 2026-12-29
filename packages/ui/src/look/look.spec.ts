@@ -553,3 +553,40 @@ describe("a control while it is used", () => {
     });
   });
 });
+
+describe("a box an option dims or clips, on the phone", () => {
+  const card = look({
+    name: "card",
+    variants: { now: ["sending", "bare"] },
+    parts: {
+      dims: {
+        base: { gap: 2 },
+        when: { now: { sending: { opacity: "inFlight" } } },
+      },
+      clips: {
+        base: { gap: 2 },
+        when: { now: { bare: { overflow: "hidden" } } },
+      },
+      pads: { base: { gap: 2 }, when: { now: { sending: { paddingTop: 2 } } } },
+      always: { base: { overflow: "hidden" } },
+      words: {
+        base: { text: "body" },
+        when: { now: { sending: { opacity: "inFlight" } } },
+      },
+    },
+  });
+  const ui = phoneLook(card);
+
+  it("keeps its own native view with the option on and off (#7504)", () => {
+    for (const part of ["dims", "clips"] as const) {
+      expect(ui(part)).toHaveProperty("collapsable", false);
+      expect(ui(part, { now: "sending" })).toHaveProperty("collapsable", false);
+    }
+  });
+
+  it("is the only part told to", () => {
+    for (const part of ["pads", "always", "words"] as const) {
+      expect(ui(part, { now: "sending" })).not.toHaveProperty("collapsable");
+    }
+  });
+});

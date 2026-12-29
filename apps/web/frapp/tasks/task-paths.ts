@@ -1,5 +1,9 @@
 import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
-import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+  tasksWebHref,
+} from "@repo/validation";
 import { PLACE_PATHS } from "../shell/pages";
 
 const P = WEB_ADDRESS_PARAMS.events;
@@ -12,7 +16,7 @@ export const CALENDAR_TASKS_PATH = `${PLACE_PATHS.calendar}?${P.view}=${CALENDAR
 
 /** `/events?view=tasks&whose=<scope>`: the Tasks page on that scope. */
 export function calendarTasksPath(whose: TaskViewScope): string {
-  return `${CALENDAR_TASKS_PATH}&${P.whose}=${whose}`;
+  return tasksWebHref(whose);
 }
 
 /**
