@@ -1,5 +1,10 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CLIENT_VISIT_HEADER, INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
+import {
+  CLIENT_VISIT_HEADER,
+  INBOX_FIRST_PAGE_SIZE,
+  TASK_LIST_PAGE_SIZE,
+} from "@repo/validation";
 import {
   type ApiCall,
   type ApiCallEnd,
@@ -85,6 +90,30 @@ describe("bootstrapSectionFor", () => {
     expect(bootstrapSectionFor("GET", "/v1/users/me", {})).toBe("user");
   });
 
+  it("pairs each section with the route the API says it stands for", () => {
+    // `BootstrapDto` names each section's route, and the API's own tests hold
+    // the section to that route's answer.
+    const types = readFileSync(new URL("./types.ts", import.meta.url), "utf8");
+    const dto = types.slice(types.indexOf("BootstrapDto: {"));
+    const named = [
+      ...dto
+        .slice(0, dto.indexOf("\n        };"))
+        .matchAll(
+          /As `GET (\/v1\/[^?`]+)(?:\?([^`]*))?`[^]*?\*\/\s+([a-z_]+)\?:/g,
+        ),
+    ];
+    expect(named.length).toBeGreaterThan(30);
+    expect(
+      named.map(([, route, query]) =>
+        bootstrapSectionFor(
+          "GET",
+          route!,
+          Object.fromEntries(new URLSearchParams(query)),
+        ),
+      ),
+    ).toEqual(named.map(([, , , section]) => section));
+  });
+
   it("leaves writes, other routes and parameterised reads alone", () => {
     expect(bootstrapSectionFor("POST", "/v1/channels", undefined)).toBeNull();
     expect(
@@ -114,7 +143,114 @@ describe("bootstrapSectionFor", () => {
   });
 });
 
+describe("the caller's own open tasks", () => {
+  const section = (query: Record<string, unknown>) =>
+    bootstrapSectionFor("GET", "/v1/tasks", query);
+
+  it("are answered at the first page the hooks ask for", () => {
+    expect(section({ scope: "mine_open", limit: TASK_LIST_PAGE_SIZE })).toBe(
+      "my_open_tasks",
+    );
+  });
+
+  it("leave every other task read to its route", () => {
+    expect(section({ limit: TASK_LIST_PAGE_SIZE })).toBeNull();
+    expect(section({ scope: "mine_open" })).toBeNull();
+    // The next page.
+    expect(
+      section({
+        scope: "mine_open",
+        limit: TASK_LIST_PAGE_SIZE,
+        before: "2026-12-30T00:00:00Z",
+        before_id: "t-1",
+      }),
+    ).toBeNull();
+  });
+});
+
 describe("first-screen batching", () => {
+  it("sends what sits around the page as a call of its own, which holds nothing back (#9459)", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchMock = stubFetch(async (include) => {
+      if (include.includes("threads")) await held;
+      return json(
+        Object.fromEntries(include.map((section) => [section, { section }])),
+      );
+    });
+    const api = client({ token: "token-around" });
+
+    const threads = api.GET("/v1/threads");
+    const needsYou = api.GET("/v1/activity/needs-you");
+    const channels = api.GET("/v1/channels");
+    const unread = api.GET("/v1/channels/unread");
+
+    expect((await channels).data).toEqual({ section: "channels" });
+    expect((await unread).data).toEqual({ section: "channel_unread" });
+    expect(urlsOf(fetchMock)).toEqual([
+      "/v1/bootstrap?include=threads,needs_you",
+      "/v1/bootstrap?include=channels,channel_unread",
+    ]);
+    release();
+    expect((await threads).data).toEqual({ section: "threads" });
+    expect((await needsYou).data).toEqual({ section: "needs_you" });
+  });
+
+  it("keeps every part around the page out of the shell's and the page's calls (#9459)", async () => {
+    const fetchMock = stubFetch((include) =>
+      json(Object.fromEntries(include.map((section) => [section, []]))),
+    );
+    const api = client({ token: "token-all-around" });
+    await Promise.all([
+      api.GET("/v1/users/me"),
+      api.GET("/v1/users/me/permissions"),
+      api.GET("/v1/channels"),
+      api.GET("/v1/channels/unread"),
+      api.GET("/v1/event-types"),
+      api.GET("/v1/events/channel-meetings"),
+      api.GET("/v1/council-events"),
+      api.GET("/v1/activity/now"),
+      api.GET("/v1/activity/needs-you"),
+      api.GET("/v1/tasks", {
+        params: { query: { scope: "mine_open", limit: TASK_LIST_PAGE_SIZE } },
+      }),
+      api.GET("/v1/threads"),
+      api.GET("/v1/shared-conversations"),
+      api.GET("/v1/scheduled-messages"),
+      api.GET("/v1/chat/timeout"),
+      api.GET("/v1/ai/consent"),
+    ]);
+    expect(
+      urlsOf(fetchMock)
+        .map((url) => url.split("include=")[1])
+        .sort(),
+    ).toEqual([
+      "channels,channel_unread,documents_any",
+      "event_types,channel_meetings,council_events,events_now,needs_you,my_open_tasks,threads,shared_conversations,scheduled_messages,chat_timeout,ai_consent",
+      "user,permissions,whats_new",
+    ]);
+  });
+
+  it("sends a lone read from around the page to its route, not with the page's", async () => {
+    const fetchMock = stubFetch((include) =>
+      json(Object.fromEntries(include.map((section) => [section, {}]))),
+    );
+    const api = client({ token: "token-around-one" });
+
+    await Promise.all([
+      api.GET("/v1/threads"),
+      api.GET("/v1/channels"),
+      api.GET("/v1/channels/unread"),
+    ]);
+
+    expect(urlsOf(fetchMock).sort()).toEqual([
+      "/v1/bootstrap?include=channels,channel_unread",
+      "/v1/threads",
+    ]);
+  });
+
   it("answers reads fired together from one bootstrap call per layer", async () => {
     const fetchMock = stubFetch((include) =>
       json(

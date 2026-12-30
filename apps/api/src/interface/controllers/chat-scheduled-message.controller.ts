@@ -19,8 +19,10 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ChatScheduledMessageService } from '../../application/services/chat-scheduled-message.service';
-import type { ChatScheduledMessage } from '#domain/entities/chat-scheduled-message.entity';
+import {
+  ChatScheduledMessageService,
+  toScheduledMessageView,
+} from '../../application/services/chat-scheduled-message.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -74,7 +76,7 @@ export class ChatScheduledMessageController {
     @Query() query: ListScheduledMessagesQueryDto,
   ): Promise<ScheduledMessageDto[]> {
     const rows = await this.scheduled.list(chapterId, userId, query.channel_id);
-    return rows.map(toView);
+    return rows.map(toScheduledMessageView);
   }
 
   @Post()
@@ -89,7 +91,7 @@ export class ChatScheduledMessageController {
     @CurrentMember() member: MemberContext,
     @Body() dto: CreateScheduledMessageDto,
   ): Promise<ScheduledMessageDto> {
-    return toView(
+    return toScheduledMessageView(
       await this.scheduled.schedule(chapterId, userId, member.id, dto),
     );
   }
@@ -106,7 +108,9 @@ export class ChatScheduledMessageController {
     @CurrentUser('id') userId: string,
     @Body() dto: UpdateScheduledMessageDto,
   ): Promise<ScheduledMessageDto> {
-    return toView(await this.scheduled.update(chapterId, userId, id, dto));
+    return toScheduledMessageView(
+      await this.scheduled.update(chapterId, userId, id, dto),
+    );
   }
 
   @Delete(':id')
@@ -130,26 +134,4 @@ export class ChatScheduledMessageController {
   ) {
     return this.scheduled.sendNow(chapterId, userId, id);
   }
-}
-
-/** What leaves the API: no author, chapter, attempts or lease. */
-function toView(row: ChatScheduledMessage): ScheduledMessageDto {
-  return {
-    id: row.id,
-    channel_id: row.channel_id,
-    content: row.content,
-    mention_picks: row.mention_picks,
-    // Names and types only: the storage paths stay server-side.
-    attachments: row.attachments.map(({ filename, content_type }) => ({
-      filename,
-      content_type,
-    })),
-    reply_to_id: row.reply_to_id,
-    thread_root_id: row.thread_root_id,
-    send_at: row.send_at,
-    status: row.status,
-    failure_reason: row.failure_reason,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
 }

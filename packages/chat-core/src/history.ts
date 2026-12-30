@@ -31,7 +31,7 @@ import {
 } from "./cache";
 import type { FrappApiClient } from "./chat-client";
 import { FIRST_CHUNK_MESSAGE_LIMIT } from "./first-chunk";
-import { noteNewestRead } from "./kept-channel";
+import { hasReadNewest, noteNewestRead } from "./kept-channel";
 import {
   chatMessagesKey,
   type ChannelCache,
@@ -299,9 +299,13 @@ export async function readNewestPage(
   channelId: string,
   fetchPage: FetchHistoryPage,
 ): Promise<HistoryEdge & { cache: ChannelCache }> {
-  // A thread with nothing cached is being opened (#7465); a refetch of one
-  // that holds rows is a catch-up, read on its own route.
-  const opening = !queryClient.getQueryData(chatMessagesKey(channelId));
+  // A thread with nothing cached is being opened (#7465), and so is one drawn
+  // from the copy the device kept: its screen asks for the channel's other
+  // reads too (#9459). A refetch of one read before is a catch-up, on its own
+  // route.
+  const opening =
+    !queryClient.getQueryData(chatMessagesKey(channelId)) ||
+    !hasReadNewest(queryClient, channelId);
   const { rows, actions } = await fetchPage(
     channelId,
     { limit: FIRST_PAGE_LIMIT },

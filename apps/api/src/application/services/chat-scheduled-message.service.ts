@@ -481,3 +481,25 @@ function refusalReason(error: unknown): ChatScheduledMessageFailure | null {
   }
   return null;
 }
+
+/** What leaves the API: no author, chapter, attempts or lease. */
+export function toScheduledMessageView(row: ChatScheduledMessage) {
+  return {
+    id: row.id,
+    channel_id: row.channel_id,
+    content: row.content,
+    mention_picks: row.mention_picks,
+    // Names and types only: the storage paths stay server-side.
+    attachments: row.attachments.map(({ filename, content_type }) => ({
+      filename,
+      content_type,
+    })),
+    reply_to_id: row.reply_to_id,
+    thread_root_id: row.thread_root_id,
+    send_at: row.send_at,
+    status: row.status,
+    failure_reason: row.failure_reason,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}

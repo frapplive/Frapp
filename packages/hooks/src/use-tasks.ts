@@ -15,6 +15,7 @@ import {
   taskNeedsSignOff,
   type TaskAudience,
   type TaskProofKind,
+  TASK_LIST_PAGE_SIZE,
 } from "@repo/validation";
 import { heldRow } from "./held-row";
 import {
@@ -467,9 +468,6 @@ export function useOwnOpenTasks(options: { enabled?: boolean } = {}) {
   });
 }
 
-/** Rows per `GET /v1/tasks` page: the route's largest `limit` (#4037). */
-export const TASK_PAGE_SIZE = 200;
-
 type TaskPageRow = { id: string; created_at: string };
 
 /**
@@ -505,14 +503,16 @@ export async function readAllTaskPages(
       throw new Error("The task list did not end; stopped paging.");
     }
     const { data, error } = await client.GET("/v1/tasks", {
-      params: { query: { ...extraQuery, limit: TASK_PAGE_SIZE, ...cursor } },
+      params: {
+        query: { ...extraQuery, limit: TASK_LIST_PAGE_SIZE, ...cursor },
+      },
       signal,
     });
     if (error) throw error;
     const page = (Array.isArray(data) ? data : []) as TaskPageRow[];
     // The server ignored `limit`: this is already the whole list.
-    if (page.length > TASK_PAGE_SIZE) return page;
-    const last = page[TASK_PAGE_SIZE - 1];
+    if (page.length > TASK_LIST_PAGE_SIZE) return page;
+    const last = page[TASK_LIST_PAGE_SIZE - 1];
     // The server ignored the cursor and sent the first page again.
     if (cursor && last?.id === cursor.before_id) break;
     rows.push(...page);

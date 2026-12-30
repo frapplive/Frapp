@@ -21,6 +21,10 @@ import { type INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
+import {
+  BOOTSTRAP_SECTION_NAMES,
+  type BootstrapSectionName,
+} from '../../src/application/services/bootstrap.service';
 import { configureApp } from '../../src/bootstrap';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import {
@@ -41,6 +45,28 @@ const CHECKS = new Set([
   'db /rest/v1/rpc/get_request_context',
   'db /rest/v1/rpc/member_session_alive',
 ]);
+
+/**
+ * What the apps ask for around the page, in a startup request of its own that
+ * the screen doesn't wait for (`AROUND_SECTIONS` in the SDK's
+ * `first-screen-batch.ts`, #9459).
+ */
+const AROUND: BootstrapSectionName[] = [
+  'event_types',
+  'channel_meetings',
+  'council_events',
+  'events_now',
+  'needs_you',
+  'my_open_tasks',
+  'threads',
+  'shared_conversations',
+  'scheduled_messages',
+  'chat_timeout',
+  'ai_consent',
+];
+const SHELL_AND_PAGE = BOOTSTRAP_SECTION_NAMES.filter(
+  (name) => !AROUND.includes(name),
+);
 
 describeIntegration('Calls per request on the busy routes', () => {
   let app: INestApplication;
@@ -200,7 +226,19 @@ describeIntegration('Calls per request on the busy routes', () => {
     ['document folders', 1, () => handlerCalls('get', 'documents/folders')],
     // The one call, the documents list (#7606), and the account sync a session's
     // first request starts, which nothing waits on.
-    ['startup data', 3, () => handlerCalls('get', 'bootstrap')],
+    [
+      'startup data',
+      3,
+      () =>
+        handlerCalls('get', `bootstrap?include=${SHELL_AND_PAGE.join(',')}`),
+    ],
+    // Each part makes its own route's calls, all at once. Before #9459 they
+    // were eleven requests, each with its own checks on top.
+    [
+      'startup data around the page',
+      25,
+      () => handlerCalls('get', `bootstrap?include=${AROUND.join(',')}`),
+    ],
     // The channel, then the read itself.
     [
       'mark a channel read',

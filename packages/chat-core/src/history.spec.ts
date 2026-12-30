@@ -35,6 +35,7 @@ import {
   type FetchHistoryPage,
   type HistoryPageQuery,
 } from "./history";
+import { watchChannel } from "./kept-channel";
 import {
   chatMessagesKey,
   optimisticMessage,
@@ -126,6 +127,25 @@ describe("readNewestPage", () => {
     queryClient.clear();
     const empty = await openChannel(fakeServer([]).fetchPage);
     expect(empty.start).toBeNull();
+  });
+
+  test("opens a channel on its first read here, from a kept copy too, and only then", async () => {
+    const { fetchPage } = fakeServer(rows(1, 7));
+    const openings: (boolean | undefined)[] = [];
+    const read: FetchHistoryPage = (id, query, options) => {
+      openings.push(options?.opening);
+      return fetchPage(id, query, options);
+    };
+    // The copy the device kept, before the server has answered, on screen.
+    queryClient.setQueryData(KEY, emptyCache());
+    watchChannel(queryClient, CHANNEL);
+    await openChannel(read);
+    // A catch-up on reconnect.
+    await openChannel(read);
+    // Dropped from memory, then opened again.
+    queryClient.removeQueries({ queryKey: KEY });
+    await openChannel(read);
+    expect(openings).toEqual([true, false, true]);
   });
 
   test("keeps a queued send and a Realtime arrival that landed during the read", async () => {

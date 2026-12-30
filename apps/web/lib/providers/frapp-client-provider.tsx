@@ -153,8 +153,8 @@ export function FrappProvider({
       // every screen: `lib/auth/rejected-session.ts`.
       onUnauthorized: () => void handleRejectedSession(),
       // An open or a return to the tab fires its reads at once; the ones
-      // `GET /v1/bootstrap` covers go out together, the shell's and the page's
-      // as two calls at once (#4709, #3728, #5049).
+      // `GET /v1/bootstrap` covers go out together, the shell's, the page's
+      // and the rest as calls of their own at once (#4709, #5049, #9459).
       batchFirstScreenReads: true,
       // Every call and how it ended goes in the records, and a failed one also
       // to PostHog (#8313): its route pattern, status and code, never its data.
