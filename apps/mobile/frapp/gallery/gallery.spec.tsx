@@ -80,6 +80,8 @@ describe("the gallery", () => {
         "Typed rows",
         "A day and a time",
         "What the system draws",
+        "Who a message is to",
+        "A group between chapters",
       ],
     ],
     ["Layers", ["Headers", "Menu", "Sheet, dialog and toast", "The bar"]],

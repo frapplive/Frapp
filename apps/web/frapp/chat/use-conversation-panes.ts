@@ -65,7 +65,7 @@ export function useConversationPanes({
   /** Who can read it (`useConversationReaders`). */
   readerIds: readonly string[] | null;
   direct: boolean;
-  /** The conversation offers threads (`channelAllowsThreads`). */
+  /** The conversation offers threads (`allowsThreads`). */
   threads: boolean;
 }) {
   const params = useSearchParams();

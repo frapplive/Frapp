@@ -14,6 +14,21 @@ export const toFieldStates: Record<string, State> = {
     picked: ["Jordan Ellis", "Devin Okafor"],
     value: "Mar",
   },
+  "Many people": {
+    picked: [
+      "Jordan Ellis",
+      "Devin Okafor",
+      "Marcus Hale",
+      "Alexander Castellanos",
+      "Theodore Whitfield",
+      "Sam Whitaker",
+      "Christopher Montgomery",
+      "Eli Navarro",
+      "Noah Brandt",
+      "Bartholomew Featherstone",
+    ],
+    value: "",
+  },
   "with someone written to alone": {
     picked: ["Jordan Ellis"],
     value: "",

@@ -322,6 +322,7 @@ import { errorToast, toast } from "@repo/ui/web/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
 import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
+import { GroupsBetweenChapters } from "./gallery-groups";
 import { Marks } from "./gallery-marks";
 import { Intelligence } from "./gallery-intelligence";
 import { Photos } from "./gallery-photos";
@@ -2001,9 +2002,14 @@ function SectionHeaders() {
   const [folded, setFolded] = useState(false);
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
-      {Object.entries(sectionHeaderStates).map(([state, { props }]) => (
+      {Object.entries(sectionHeaderStates).map(([state, { props, action }]) => (
         <Sample key={state} stack label={state}>
-          <SectionHeader {...props} />
+          <SectionHeader
+            {...props}
+            action={
+              action && <LinkButton label={action} track="gallery: action" />
+            }
+          />
         </Sample>
       ))}
       {Object.entries(unreadStates).map(([state, { props }]) => (
@@ -3174,6 +3180,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Photos", body: <Photos /> },
   { name: "In the message box", body: <MessageBoxParts /> },
   { name: "A request between chapters", body: <Requests /> },
+  { name: "A group between chapters", body: <GroupsBetweenChapters /> },
   { name: "Let people find me", body: <LetPeopleFindMe /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },

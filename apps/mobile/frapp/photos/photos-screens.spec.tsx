@@ -501,9 +501,12 @@ describe("Photos on the phone", () => {
         typeof node.props.onChangeText === "function",
     )[0]!;
     expect(field.props.value).toBe("Spring formal");
+    const save = () => find(PHOTOS_COPY.rename).at(-1)!;
+    // The title it has is no new one.
+    expect(save().props.accessibilityState).toMatchObject({ disabled: true });
     await act(async () => field.props.onChangeText("Spring formal 2026"));
-    const [save] = find(PHOTOS_COPY.rename).slice(-1);
-    await act(async () => save!.props.onPress());
+    expect(save().props.accessibilityState).toMatchObject({ disabled: false });
+    await act(async () => save().props.onPress());
     expect(h.update).toHaveBeenCalledWith({
       id: "a-formal",
       title: "Spring formal 2026",

@@ -40,6 +40,10 @@ export const chapterTagStates: Record<string, State> = {
     props: { chapter: { ...delta, color: null } },
     draws: ["frame", "stub", "letters"],
   },
+  "a chapter that was deleted, its name all that is left": {
+    props: { chapter: { ...delta, mark_text: null, color: null } },
+    draws: ["frame", "stub", "letters"],
+  },
   "a role longer than its line": {
     props: {
       chapter: { ...delta, mark_text: "ΔΝΡ Upstate" },

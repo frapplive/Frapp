@@ -141,7 +141,7 @@ describe("the card of someone at another chapter", () => {
     await userEvent.click(message()!);
     expect(page.onClose).toHaveBeenCalledOnce();
     expect(page.go).toHaveBeenCalledWith("/messages?new=1");
-    expect(readNewMessageDraft("me", "chapter").outside).toMatchObject({
+    expect(readNewMessageDraft("me", "chapter").to[0]).toMatchObject({
       user_id: "kai",
       chapter: { id: "delta" },
     });

@@ -100,7 +100,11 @@ export const asMentionCandidate = (person: SharedPerson): MentionCandidate => ({
 });
 
 /** The chapter someone wrote for, and what they do there while they do it. */
-export type SenderTag = { chapter: SharedChapter; role: string | null };
+export type SenderTag = {
+  /** Its name is all that is left of one that was deleted. */
+  chapter: Pick<SharedChapter, "name" | "mark_text"> & { color: string | null };
+  role: string | null;
+};
 
 const seatKey = (userId: string, chapterId: string | null) =>
   `${userId}:${chapterId}`;
@@ -173,6 +177,7 @@ export function ConversationPeopleProvider({
     const chapterById = new Map(
       data?.chapters.map((chapter) => [chapter.id, chapter]),
     );
+    const ownChapterId = viewerId && personById.get(viewerId)?.chapter_id;
     const seats = new Map(
       data?.people.map((person) => [
         seatKey(person.user_id, person.chapter_id),
@@ -198,7 +203,18 @@ export function ConversationPeopleProvider({
           from ??
           (_status !== "confirmed" && sender?.here ? sender.chapter_id : null);
         const chapter = chapterId && chapterById.get(chapterId);
-        if (!chapter) return null;
+        if (!chapter) {
+          // A message read before their chapter was deleted still has its id.
+          const gone = seats.get(seatKey(senderId, null))?.chapter_name;
+          return gone
+            ? {
+                chapter: { name: gone, mark_text: null, color: null },
+                role: null,
+              }
+            : null;
+        }
+        // A group says who is from elsewhere, not that the rest are from here.
+        if (type === "SHARED_GROUP" && chapter.id === ownChapterId) return null;
         const seat = seats.get(seatKey(senderId, chapterId));
         return { chapter, role: seat?.here ? seat.title : null };
       },

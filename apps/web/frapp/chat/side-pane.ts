@@ -47,7 +47,7 @@ export type AskedPane =
 
 /**
  * Which pane is open. In order: the thread the address names, where the
- * conversation has threads (`channelAllowsThreads`: not a one-to-one
+ * conversation has threads (`allowsThreads`: not a one-to-one
  * conversation or the audit log); the pane the member asked for from the
  * header, where the conversation offers it; else Members, where it has them
  * and the member left them shown.

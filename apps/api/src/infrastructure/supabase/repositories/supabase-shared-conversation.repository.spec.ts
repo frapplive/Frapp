@@ -184,6 +184,56 @@ describe('SupabaseSharedConversationRepository — who is asking, and about whom
       },
     ],
     [
+      'findGroups',
+      'shared_groups',
+      (r) => r.findGroups(CHAPTER_A, USER_A),
+      { p_chapter_id: CHAPTER_A, p_user_id: USER_A },
+    ],
+    [
+      'findGroupPeople',
+      'shared_group_own_people',
+      (r) => r.findGroupPeople(CHAPTER_A, USER_A),
+      { p_chapter_id: CHAPTER_A, p_viewer: USER_A },
+    ],
+    [
+      'startGroup',
+      'start_shared_group',
+      (r) =>
+        r.startGroup(
+          CHAPTER_A,
+          USER_A,
+          [them, { user_id: 'user-3', chapter_id: CHAPTER_A }],
+          { name: 'x', most: 19, perDay: 5, afterHours: 24 },
+        ),
+      {
+        p_user_id: USER_A,
+        p_chapter_id: CHAPTER_A,
+        p_people: [them.user_id, 'user-3'],
+        p_chapters: [them.chapter_id, CHAPTER_A],
+        p_name: 'x',
+        p_most: 19,
+        p_daily_limit: 5,
+        p_min_hours: 24,
+      },
+    ],
+    [
+      'nameGroup',
+      'name_shared_group',
+      (r) => r.nameGroup(CHANNEL, CHAPTER_A, USER_A, 'Formal'),
+      {
+        p_channel_id: CHANNEL,
+        p_chapter_id: CHAPTER_A,
+        p_user_id: USER_A,
+        p_name: 'Formal',
+      },
+    ],
+    [
+      'leaveGroup',
+      'leave_shared_group',
+      (r) => r.leaveGroup(CHANNEL, CHAPTER_A, USER_A),
+      { p_channel_id: CHANNEL, p_chapter_id: CHAPTER_A, p_user_id: USER_A },
+    ],
+    [
       'findRequestsSent',
       'shared_requests_sent',
       (r) => r.findRequestsSent(CHAPTER_A, USER_A),
@@ -353,7 +403,10 @@ describe('SupabaseSharedConversationRepository', () => {
     await expect(call(repo)).rejects.toThrow();
   });
 
-  it('findReaders reads past the row cap', async () => {
+  it.each([
+    ['findReaders', 'chat_channel_people'],
+    ['findShownPeople', 'chat_channel_shown_people'],
+  ] as const)('%s reads past the row cap', async (read, fn) => {
     const readers = Array.from({ length: 1500 }, (_, i) => ({
       user_id: `user-${i}`,
       chapter_id: CHAPTER_A,
@@ -371,12 +424,55 @@ describe('SupabaseSharedConversationRepository', () => {
         });
       },
     };
-    const repo = new SupabaseSharedConversationRepository({
-      rpc: () => page,
-    } as never);
+    const rpc = jest.fn(() => page);
+    const repo = new SupabaseSharedConversationRepository({ rpc } as never);
 
-    await expect(repo.findReaders(CHANNEL)).resolves.toHaveLength(1500);
+    await expect(repo[read](CHANNEL)).resolves.toHaveLength(1500);
+    expect(rpc).toHaveBeenCalledWith(fn, expect.anything(), expect.anything());
     expect(ranges).toHaveLength(2);
+  });
+
+  describe('conversations with nobody left', () => {
+    const answering = (answer: { data: unknown; error: unknown }) => {
+      const rpc = jest.fn().mockResolvedValue(answer);
+      return {
+        rpc,
+        repo: new SupabaseSharedConversationRepository({ rpc } as never),
+      };
+    };
+
+    it('finds up to the limit', async () => {
+      const { rpc, repo } = answering({ data: [CHANNEL], error: null });
+      await expect(repo.findEnded(100)).resolves.toEqual([CHANNEL]);
+      expect(rpc).toHaveBeenCalledWith('find_ended_shared_conversations', {
+        p_limit: 100,
+      });
+    });
+
+    it('deletes one, and says whether it is gone', async () => {
+      const { rpc, repo } = answering({ data: true, error: null });
+      await expect(repo.deleteEnded(CHANNEL)).resolves.toBe(true);
+      expect(rpc).toHaveBeenCalledWith('delete_ended_shared_conversation', {
+        p_channel_id: CHANNEL,
+      });
+      const kept = answering({ data: false, error: null });
+      await expect(kept.repo.deleteEnded(CHANNEL)).resolves.toBe(false);
+    });
+
+    it('forgets one by its id', async () => {
+      const { rpc, repo } = answering({ data: null, error: null });
+      await repo.forgetEnded(CHANNEL);
+      expect(rpc).toHaveBeenCalledWith('forget_ended_shared_conversation', {
+        p_channel_id: CHANNEL,
+      });
+    });
+
+    it('throws what the database refused', async () => {
+      const { repo } = answering({ data: null, error: { message: 'no' } });
+      await expect(repo.findEnded(1)).rejects.toThrow();
+      await expect(repo.deleteEnded(CHANNEL)).rejects.toThrow();
+      await expect(repo.forgetEnded(CHANNEL)).rejects.toThrow();
+    });
   });
 
   describe('findStop', () => {

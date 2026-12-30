@@ -16,8 +16,13 @@ describe("the team's reports page", () => {
   });
 
   it("says where a message was sent", () => {
-    const ifc = { council_name: "State IFC", direct: false };
-    const none = { council_name: null, job: null, direct: false };
+    const ifc = { council_name: "State IFC", direct: false, group: false };
+    const none = {
+      council_name: null,
+      job: null,
+      direct: false,
+      group: false,
+    };
     expect(WORDS.where("message", { ...ifc, job: "Secretary" })).toBe(
       "Secretaries, State IFC",
     );
@@ -27,6 +32,9 @@ describe("the team's reports page", () => {
     expect(WORDS.where("message", none)).toBeNull();
     expect(WORDS.where("conversation", { ...none, direct: true })).toBe(
       "A direct conversation",
+    );
+    expect(WORDS.where("message", { ...none, group: true })).toBe(
+      "A group conversation",
     );
     expect(WORDS.where("request", none)).toBe("A request");
     expect(WORDS.where("declines", none)).toBeNull();

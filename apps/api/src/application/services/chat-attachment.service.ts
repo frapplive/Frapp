@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  allowsThreads,
   isAllowedUploadExtension,
   isAllowedUploadMime,
   isWithinUploadSizeLimit,
@@ -46,10 +47,7 @@ import {
   chatPreviewPathFor,
 } from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
-import {
-  channelAllowsThreads,
-  channelShows,
-} from '#domain/utils/channel-access';
+import { channelShows } from '#domain/utils/channel-access';
 import { MAX_ATTACHMENTS_PER_MESSAGE } from '#domain/constants/chat';
 import { AnalyticsService } from './analytics.service';
 import { ChannelAccessService } from './channel-access.service';
@@ -351,7 +349,7 @@ export class ChatAttachmentService {
       forThread ? 'thread' : 'post',
       { between: true },
     );
-    if (forThread && !channelAllowsThreads(channel)) {
+    if (forThread && !allowsThreads(channel)) {
       throw new InvalidInputError('This channel does not take threads');
     }
     if (channel.seat && channel.seat.texts_left !== null) {
@@ -1279,6 +1277,34 @@ export class ChatAttachmentService {
           .map((row) => row.id),
       });
     }
+  }
+
+  /**
+   * Deletes everything stored for a conversation between chapters whose row is
+   * already gone, uploads that never posted included. Its folder is its own and
+   * nothing is forwarded out of one, so no other message names these files.
+   * **Throws**, unlike the purges above: the caller keeps the id and tries again.
+   */
+  async deleteEndedConversationFiles(channelId: string): Promise<void> {
+    const paths = await this.storedUnder(
+      chatFolder({ id: channelId, chapter_id: null }).replace(/\/$/, ''),
+    );
+    if (paths.length > 0) {
+      await this.storageProvider.deleteFiles(CHAT_BUCKET, paths);
+    }
+  }
+
+  /** Every file under a folder of the chat bucket, at any depth. */
+  private async storedUnder(folder: string): Promise<string[]> {
+    const [files, folders] = await Promise.all([
+      this.storageProvider.listFiles(CHAT_BUCKET, folder),
+      this.storageProvider.listFolders(CHAT_BUCKET, folder),
+    ]);
+    const paths = [...files];
+    for (const name of folders) {
+      paths.push(...(await this.storedUnder(`${folder}/${name}`)));
+    }
+    return paths;
   }
 
   private async discardUnsent(

@@ -9,6 +9,7 @@ import type {
   ChatMessage,
   SharedChannel,
 } from '#domain/entities/chat.entity';
+import { isUnnamedGroupDmName, unnamedGroupDmName } from '@repo/validation';
 import { messageBegan } from '#domain/utils/channel-access';
 import {
   InvalidInputError,
@@ -75,6 +76,9 @@ describe('a conversation between chapters', () => {
         chapter_id,
         since: since ?? null,
       })),
+    );
+    f.mockSharedRepo.findShownPeople.mockImplementation((id) =>
+      f.mockSharedRepo.findReaders(id),
     );
     f.mockUserRepo.findDisplayIdentitiesByIds.mockImplementation(
       (ids: string[]) =>
@@ -855,6 +859,126 @@ describe('a conversation between chapters', () => {
         f.mockNotificationService.markChatChannelNotificationsRead,
       ).toHaveBeenCalled();
     });
+  });
+
+  describe('of several people', () => {
+    const group = (seat: Partial<ChannelSeat> = {}, stopped = false) =>
+      seated(
+        seat,
+        { chapter_id: null, type: 'SHARED_GROUP', council_job: null },
+        stopped,
+      );
+    const name = (value: string | null) =>
+      f.chatConversations.nameGroupConversation('job', CHAPTER, ME, value);
+    const leave = () => f.chatConversations.leaveChannel('job', CHAPTER, ME);
+
+    beforeEach(() => {
+      group();
+      f.mockSharedRepo.nameGroup.mockResolvedValue(true);
+      f.mockSharedRepo.leaveGroup.mockResolvedValue(true);
+    });
+
+    // The stored mentions are what everyone sees, so a name that never became
+    // one would tell them.
+    it('mentions someone it shows who never reads it, like anyone else', async () => {
+      readers(['user-ben', OTHER]);
+      f.mockSharedRepo.findShownPeople.mockResolvedValue([
+        { user_id: 'user-ben', chapter_id: OTHER, since: null },
+        { user_id: 'user-ann', chapter_id: OTHER, since: null },
+      ]);
+      await send({ content: '@ben @ann hello' });
+      expect([...(written()?.mentions ?? [])].sort()).toEqual([
+        'user-ann',
+        'user-ben',
+      ]);
+    });
+
+    it('keeps its files in a folder of its own, and has no threads', async () => {
+      f.mockStorageProvider.getSignedUploadUrl.mockResolvedValue({
+        signedUrl: 'https://files.test/up',
+        token: 't',
+        path: 'p',
+      } as never);
+      await f.attachments.requestChatUploadUrls('job', CHAPTER, ME, [
+        { filename: 'a.pdf', contentType: 'application/pdf', sizeBytes: 10 },
+      ]);
+      expect(
+        f.mockStorageProvider.getSignedUploadUrl.mock.calls[0]?.[1],
+      ).toMatch(/^shared\/job\//);
+
+      store({ id: 'root' });
+      await expect(send({ thread_root_id: 'root' })).rejects.toThrow(
+        InvalidInputError,
+      );
+    });
+
+    it('is named by anyone in it, and answers its id and name alone', async () => {
+      await expect(name('Formal')).resolves.toEqual({
+        id: 'job',
+        name: 'Formal',
+      });
+      expect(f.mockSharedRepo.nameGroup).toHaveBeenCalledWith(
+        'job',
+        CHAPTER,
+        ME,
+        'Formal',
+      );
+      await expect(name(null)).resolves.toEqual({ id: 'job', name: null });
+      expect(
+        isUnnamedGroupDmName(
+          f.mockSharedRepo.nameGroup.mock.calls[1]?.[3] ?? '',
+        ),
+      ).toBe(true);
+      expect(f.mockChannelRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('is not named with a name that stands for none, with nobody there, or by someone Frapp stopped', async () => {
+      await expect(name(unnamedGroupDmName())).rejects.toThrow(
+        InvalidInputError,
+      );
+      group({ closed: true });
+      await expect(name('Formal')).rejects.toMatchObject({
+        body: { code: 'chat.shared_closed' },
+      });
+      expect(f.mockSharedRepo.nameGroup).not.toHaveBeenCalled();
+
+      group();
+      f.mockSharedRepo.nameGroup.mockResolvedValue(false);
+      await expect(name('Formal')).rejects.toThrow('Channel not found');
+      f.mockSharedRepo.findStop.mockResolvedValue({ until: null });
+      await expect(name('Formal')).rejects.toMatchObject({
+        body: { code: 'chat.shared_stopped' },
+      });
+    });
+
+    it('is left for good, with its notifications', async () => {
+      await leave();
+      expect(f.mockSharedRepo.leaveGroup).toHaveBeenCalledWith(
+        'job',
+        CHAPTER,
+        ME,
+      );
+      expect(f.mockReadReceiptRepo.hideDirectMessage).not.toHaveBeenCalled();
+      expect(f.mockChannelRepo.leaveGroupDm).not.toHaveBeenCalled();
+      expect(
+        f.mockNotificationService.markChatChannelNotificationsRead,
+      ).toHaveBeenCalled();
+
+      f.mockSharedRepo.leaveGroup.mockResolvedValue(false);
+      await expect(leave()).rejects.toThrow('Channel not found');
+    });
+  });
+
+  it.each([
+    ['a council’s channel', 'COUNCIL_JOB', COUNCIL],
+    ['a conversation of two people', 'SHARED_DM', null],
+  ] as const)('%s can’t be named', async (_, type, chapter_id) => {
+    seated({}, { type, chapter_id });
+    await expect(
+      f.chatConversations.nameGroupConversation('job', CHAPTER, ME, 'Mine'),
+    ).rejects.toThrow('Channel not found');
+    expect(f.mockSharedRepo.nameGroup).not.toHaveBeenCalled();
+    expect(f.mockChannelRepo.update).not.toHaveBeenCalled();
   });
 
   it('a council’s channel can’t be left', async () => {

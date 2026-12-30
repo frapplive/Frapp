@@ -35,6 +35,7 @@ import {
 } from '../decorators/throttle-profiles.decorator';
 import {
   FindableSettingDto,
+  GroupPeopleDto,
   OtherChapterDto,
   OtherChaptersDto,
   OutsidePeopleDto,
@@ -100,6 +101,23 @@ export class OtherChaptersController {
     @CurrentUser('id') userId: string,
   ): Promise<OutsidePeopleDto> {
     return this.chapters.search(chapterId, userId, query.q);
+  }
+
+  // Above `:chapterId` too.
+  @Get('group-people')
+  @VerifySessionLocally()
+  @ThrottleExpensiveRead()
+  @ApiOperation({
+    summary: 'Who in the caller’s own chapter can be in a group with others',
+    description:
+      'The people of the chapter or council the caller is using who they can put in a group with people of other chapters: officers, and members who let people find them. Ask only once somebody of another chapter is being added.',
+  })
+  @ApiOkResponse({ type: GroupPeopleDto })
+  groupPeople(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<GroupPeopleDto> {
+    return this.chapters.groupPeople(chapterId, userId);
   }
 
   @Put('me')

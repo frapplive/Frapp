@@ -104,10 +104,10 @@ GitHub runs a branch's own workflow files, so anyone who can push a branch can r
 An environment that admits only `main` is what stops that.
 
 - Nothing a pull request triggers may use a secret, or call a workflow that does.
-- A job that uses a secret names its environment as plain text. GitHub creates a missing environment with no rules, so a wrong name is an open door. `_deploy.yml` is the one exception, and its callers pass a plain name.
+- A job that uses a secret names its environment as plain text. GitHub creates a missing environment with no rules, so a wrong name is an open door.
 - A job that calls a workflow with secrets passes `secrets: inherit`. Without it every secret in the called job reads as empty.
 
-[`workflow-secrets-scope.test.mjs`](../../scripts/ci/__tests__/workflow-secrets-scope.test.mjs) checks those three.
+[`workflow-secrets-scope.test.mjs`](../../scripts/ci/__tests__/workflow-secrets-scope.test.mjs) checks those three, and that every job names an environment that exists, whether or not it uses a secret.
 It can't see GitHub's settings, and nothing watches them yet ([#2585](https://github.com/frapplive/Frapp/issues/2585)).
 Someone with admin access can check them on a laptop. The first must print `0`, and each of the three environments above, and `promote`, must show `true` for custom policies, with `main` as the only branch in Settings → Environments:
 
@@ -119,7 +119,7 @@ gh api repos/frapplive/Frapp/environments --jq '.environments[] | "\(.name) \(.d
 To add an environment that will hold a secret:
 
 1. Paul creates it in Settings → Environments, with `main` as its only deployment branch.
-2. Add its name to `CREDENTIAL_ENVIRONMENTS` in that test, and to the table above.
+2. Add its name to `CREDENTIAL_ENVIRONMENTS` in that test (`KNOWN_ENVIRONMENTS` if it will hold no secret), and to the table above.
 3. Only then add the secret.
 
 ## eslint-plugin-react-hooks 7 compiler rules

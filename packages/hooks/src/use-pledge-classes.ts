@@ -13,6 +13,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** One of the chapter's pledge classes, as `GET /v1/pledge-classes` serves it. */
 export type PledgeClass = components["schemas"]["PledgeClassDto"];
@@ -39,6 +40,7 @@ export function pledgeClassesQuery(
       return data;
     },
     staleTime: 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

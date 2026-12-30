@@ -6,21 +6,29 @@ import {
 } from "@repo/chat-core/first-message";
 import {
   BETWEEN_WORDS,
+  NEW_MESSAGE_WORDS,
   SHARED_ASK_FIRST_CODE,
   SHARED_CONVERSATIONS_KEY,
   SHARED_NOT_FOUND_REFUSAL,
 } from "@repo/validation";
+import { failureLine } from "./error-copy";
 import { outsideReportWords } from "./moderation-forms";
 import {
+  groupProblem,
   OTHER_CHAPTERS_KEY,
   outsideProblem,
+  useAskWhoCantGroup,
+  useGroupPeople,
+  useMessageAll,
   useOutsidePeople,
   useStartDirect,
+  useStartGroup,
   useWriteToOutside,
   type OtherChapter,
   type OtherChapters,
   type OutsidePerson,
   type OutsidePersonCard,
+  type OutsidePersonOf,
 } from "./other-chapters";
 import {
   useFinderState,
@@ -35,6 +43,7 @@ import {
   outsidePersonFixture,
   receivedRequestFixture,
   sentRequestFixture,
+  sharedGroupFixture,
   sharedListFixture,
   sharedPersonFixture,
 } from "./shared-conversation-fixtures";
@@ -88,7 +97,11 @@ const api = {
   people: { data: { people: [] as OutsidePerson[] } } as Answer,
   chapter: {} as Answer,
   person: { data: CARD } as Answer,
+  /** Cards of others than that, by who they are of. */
+  cards: {} as Record<string, Answer>,
   start: { data: directFixture("d-kai") } as Answer,
+  startGroup: {} as Answer,
+  groupPeople: { data: { user_ids: ["sam"] } } as Answer,
   report: { data: { already_reported: false } } as Answer,
 };
 const initial = { ...api };
@@ -99,13 +112,21 @@ const answered = ({ status = 200, error, ...rest }: Answer) => ({
 });
 const reads: string[] = [];
 const POST = vi.fn(async (path: string) =>
-  answered(path === "/v1/shared-conversations" ? api.start : api.report),
+  answered(
+    path === "/v1/shared-conversations"
+      ? api.start
+      : path === "/v1/shared-conversations/groups"
+        ? api.startGroup
+        : api.report,
+  ),
 );
 const client = {
   POST,
-  GET: async (path: string) => {
+  GET: async (path: string, init?: { params?: { path?: OutsidePersonOf } }) => {
     reads.push(path);
     switch (path) {
+      case "/v1/other-chapters/group-people":
+        return answered(api.groupPeople);
       case "/v1/shared-conversations":
         return answered({
           data: sharedListFixture([], {
@@ -130,7 +151,9 @@ const client = {
       case "/v1/other-chapters/{chapterId}":
         return answered(api.chapter);
       case "/v1/other-chapters/{chapterId}/people/{userId}":
-        return answered(api.person);
+        return answered(
+          api.cards[init?.params?.path?.userId ?? ""] ?? api.person,
+        );
       default:
         return answered({ data: [] });
     }
@@ -401,6 +424,48 @@ describe("a chapter's page", () => {
     expect(result.current.school).toBe("Westfield University");
   });
 
+  it("writes to its whole exec board, where one message can go to them all", async () => {
+    const execOf = (count: number, over: Partial<OutsidePerson> = {}) =>
+      Array.from({ length: count }, (_, at) =>
+        outsidePersonFixture({ user_id: `p${at}`, ...(at === 1 && over) }),
+      );
+    const all = async (exec: OutsidePerson[]) => {
+      api.chapter = {
+        data: {
+          chapter: KAI.chapter,
+          school: { name: "Westfield University" },
+          exec,
+          officers: [KAI, KAI],
+          members: [],
+        } satisfies OtherChapter,
+      };
+      const { result } = render(() => useOtherChapterPage("delta"));
+      await waitFor(() => expect(result.current.sections).toHaveLength(2));
+      await act(async () => undefined);
+      expect(result.current.sections[1]?.all).toBeNull();
+      return result.current.sections[0]?.all?.length ?? null;
+    };
+    expect(await all(execOf(1))).toBeNull();
+    expect(await all(execOf(2))).toBe(2);
+    expect(await all(execOf(19))).toBe(19);
+    expect(await all(execOf(20))).toBeNull();
+    expect(await all(execOf(2, { can_group: false }))).toBeNull();
+    expect(await all(execOf(2, { user_id: "me" }))).toBeNull();
+  });
+
+  it("puts them all in New message", () => {
+    const openNewMessage = vi.fn();
+    const lee = outsidePersonFixture({ user_id: "lee" });
+    const { result } = render(() => useMessageAll("me", openNewMessage));
+    act(() => result.current([KAI, lee]));
+    expect(readNewMessageDraft("me", "chapter-1")).toEqual({
+      to: [KAI, lee],
+      text: "",
+      fromAll: true,
+    });
+    expect(openNewMessage).toHaveBeenCalledOnce();
+  });
+
   it("tells a chapter nobody can be reached at from one that didn't load", async () => {
     api.chapter = { status: 404 };
     const gone = render(() => useOtherChapterPage("delta")).result;
@@ -516,6 +581,26 @@ describe("someone's card", () => {
         ["Block Kai Reyes", "Block", true],
       ]),
     );
+  });
+
+  it("offers to block someone in the group around it, who may never have written", async () => {
+    const openIn = "g-1";
+    api.over = { groups: [sharedGroupFixture(openIn)] };
+    const { result } = render(() => useOutsideCard(OF, { openIn }));
+    await waitFor(() =>
+      expect(offered(result.current)).toEqual(["message", "block"]),
+    );
+    expect(result.current.actions[0]?.of).toEqual({ channelId: openIn });
+    // Not from anywhere else, nor for the chapter they aren't in it for.
+    const [, reid] = sharedGroupFixture(openIn).people;
+    const notThere = [{ ...reid!, user_id: "kai" }];
+    for (const [groups, from] of [
+      [[sharedGroupFixture(openIn)], "g-2"],
+      [[sharedGroupFixture(openIn, { people: notThere })], openIn],
+    ] as const) {
+      api.over = { groups: [...groups] };
+      expect(await can({}, from)).toEqual(["message"]);
+    }
   });
 
   describe("of someone in a council's channel who can't be written to", () => {
@@ -649,7 +734,7 @@ describe("someone's card", () => {
     expect(openNewMessage).not.toHaveBeenCalled();
     act(() => result.current(CARD));
     expect(openNewMessage).toHaveBeenCalledOnce();
-    expect(readNewMessageDraft("me", "chapter-1").outside).toEqual(KAI);
+    expect(readNewMessageDraft("me", "chapter-1").to).toEqual([KAI]);
 
     // One already asked, on another device or past the end of the list.
     act(() => result.current({ ...CARD, reach: "sent" }));
@@ -693,7 +778,7 @@ describe("someone's card", () => {
     );
     act(() => result.current({ ...CARD, channel_id: "d-kai" }));
     expect(openNewMessage).toHaveBeenCalledOnce();
-    expect(readNewMessageDraft("me", "chapter-1").outside).toEqual(KAI);
+    expect(readNewMessageDraft("me", "chapter-1").to).toEqual([KAI]);
   });
 });
 
@@ -763,7 +848,7 @@ describe("starting a conversation", () => {
       useOutsideCard({ userId: "kai", chapterId: "delta" }),
     );
     await waitFor(() => expect(read.result.current.card).not.toBeNull());
-    api.person = { data: { ...CARD, reach: "request" } };
+    api.person = { data: { ...CARD, reach: "request", can_group: false } };
     const { result } = renderHook(useStartDirect, {
       wrapper: createHookWrapper({
         client,
@@ -780,7 +865,10 @@ describe("starting a conversation", () => {
     // This build does ask, so it says that and not to update.
     expect(outsideProblem(refused)).toBe(BETWEEN_WORDS.goesAsRequest);
     await waitFor(() =>
-      expect(read.result.current.card?.reach).toBe("request"),
+      expect(read.result.current.card).toMatchObject({
+        reach: "request",
+        can_group: false,
+      }),
     );
   });
 
@@ -797,6 +885,85 @@ describe("starting a conversation", () => {
     expect(outsideProblem({ statusCode: 500 })).toBe(
       "Couldn't start the conversation.",
     );
+  });
+});
+
+describe("starting a group", () => {
+  const list = (client: ReturnType<typeof createTestQueryClient>) =>
+    client.getQueryData<SharedConversations>(SHARED_CONVERSATIONS_KEY);
+  const BODY = {
+    people: [
+      { user_id: "sam", chapter_id: "chapter-1" },
+      { user_id: "kai", chapter_id: "delta" },
+    ],
+  };
+
+  it("puts it in the list before it is opened", async () => {
+    const conversation = sharedGroupFixture("g-new");
+    api.startGroup = { data: { conversation, created: true } };
+    const { result, queryClient } = render(useStartGroup);
+    queryClient.setQueryData(SHARED_CONVERSATIONS_KEY, sharedListFixture([]));
+    await act(async () => {
+      await result.current.mutateAsync(BODY);
+      expect(list(queryClient)?.groups).toEqual([conversation]);
+    });
+    expect(POST).toHaveBeenCalledWith("/v1/shared-conversations/groups", {
+      body: BODY,
+    });
+  });
+
+  it("reads the list again when no answer says whether it was made", async () => {
+    api.startGroup = { status: 500 };
+    const { result, queryClient } = render(useStartGroup);
+    queryClient.setQueryData(SHARED_CONVERSATIONS_KEY, sharedListFixture([]));
+    await act(() => result.current.mutateAsync(BODY).catch(() => undefined));
+    expect(
+      queryClient.getQueryState(SHARED_CONVERSATIONS_KEY)?.isInvalidated,
+    ).toBe(true);
+  });
+
+  it("says why it wasn't, and never who can't be in it", () => {
+    expect(groupProblem({ statusCode: 404 })).toBe(
+      "Someone you picked can't be added.",
+    );
+    const message = "You can start 5 groups a day with other chapters.";
+    const code = "chat.shared_group_daily_limit";
+    expect(groupProblem({ statusCode: 429, code, message })).toBe(message);
+    expect(groupProblem({ statusCode: 500 })).toBe(
+      failureLine({ statusCode: 500 }, NEW_MESSAGE_WORDS.startFailed),
+    );
+  });
+
+  it("asks again who of them can't be, and holds nothing against who can't be asked", async () => {
+    const ask = async () => {
+      const { result } = render(useAskWhoCantGroup);
+      const to = ["sam", "alum", KAI, LEE, MIA, NOA];
+      return act(async () => [...(await result.current(to))]);
+    };
+    const [LEE, MIA, NOA] = ["lee", "mia", "noa"].map((user_id) =>
+      outsidePersonFixture({ user_id }),
+    ) as [OutsidePerson, OutsidePerson, OutsidePerson];
+    api.cards = {
+      lee: { data: { ...CARD, can_group: false } },
+      mia: { status: 404 },
+      noa: { status: 429 },
+    };
+    expect(await ask()).toEqual(["alum", "lee:delta", "mia:delta"]);
+    api.groupPeople = { status: 500 };
+    expect(await ask()).toEqual(["lee:delta", "mia:delta"]);
+  });
+});
+
+describe("who of the chapter can be in a group", () => {
+  it("is read only when it is asked for", async () => {
+    const { result, rerender } = render(
+      ({ enabled }: { enabled: boolean }) => useGroupPeople({ enabled }),
+      { enabled: false },
+    );
+    await act(async () => undefined);
+    expect(reads).not.toContain("/v1/other-chapters/group-people");
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.data).toEqual(["sam"]));
   });
 });
 

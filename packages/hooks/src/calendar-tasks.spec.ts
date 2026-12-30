@@ -1,4 +1,4 @@
-import { keptCalendarTasks } from "./use-tasks";
+import { keptCalendarTasks } from "./kept-tasks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   openTasksByMeeting,
@@ -310,6 +310,53 @@ describe("keptCalendarTasks (#8691, #7607)", () => {
     expect(
       (selectCalendarTasks(kept, ME)[0] as CalendarAssignedTask).progress,
     ).toBe("2 of 4 done");
+  });
+
+  it("draws one given to many, all done and one still to confirm, as the live read will", () => {
+    const done = { status: "COMPLETED", stored_status: "COMPLETED" };
+    const rows = [
+      given("a", { ...done, point_reward: 5 }),
+      given("b", { ...done, confirmed_at: "2026-11-11T10:00:00Z" }),
+    ];
+    expect(selectCalendarTasks(keptCalendarTasks(rows, ME), ME)).toEqual(
+      selectCalendarTasks(rows, ME),
+    );
+  });
+
+  it("keeps what waits on whoever confirms tasks, and not why they asked", () => {
+    const theirs = (id: string, overrides: Record<string, unknown>) =>
+      task({ id, assignee_id: "someone", created_by: "other", ...overrides });
+    const extension = {
+      id: "x1",
+      status: "pending",
+      to_due_date: "2026-11-20",
+      reason: "private",
+    };
+    const rows = [
+      theirs("to-confirm", {
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        point_reward: 5,
+      }),
+      theirs("no-sign-off", {
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        point_reward: 0,
+        proof_kind: "none",
+      }),
+      theirs("asks", { extension }),
+      theirs("declined", { extension: { ...extension, status: "declined" } }),
+    ];
+    const kept = keptCalendarTasks(rows, ME) as {
+      id: string;
+      extension: unknown;
+    }[];
+    expect(kept.map((row) => row.id)).toEqual(["to-confirm", "asks"]);
+    expect(kept[1]?.extension).toEqual({
+      id: "x1",
+      status: "pending",
+      to_due_date: "2026-11-20",
+    });
   });
 
   it("keeps the member's own and given tasks only, and nothing all done", () => {

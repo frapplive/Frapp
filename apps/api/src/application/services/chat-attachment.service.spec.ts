@@ -770,6 +770,63 @@ describe('ChatAttachmentService', () => {
     });
   });
 
+  describe('deleteEndedConversationFiles (#9443)', () => {
+    const ROOT = 'shared/ch-ended';
+    /** What storage holds, by the folder it is in. */
+    const holding = (files: string[]) => {
+      mockStorageProvider.listFiles.mockImplementation(
+        async (_bucket, folder) =>
+          files.filter((f) => f.slice(0, f.lastIndexOf('/')) === folder),
+      );
+      mockStorageProvider.listFolders.mockImplementation(
+        async (_bucket, folder) => [
+          ...new Set(
+            files
+              .filter((f) => f.startsWith(`${folder}/`))
+              .map((f) => f.slice(folder.length + 1).split('/'))
+              .filter((parts) => parts.length > 1)
+              .map((parts) => parts[0]),
+          ),
+        ],
+      );
+    };
+
+    it('deletes every file in its folder, previews and unsent uploads included, and no other', async () => {
+      const own = [
+        `${ROOT}/up-1/photo.png`,
+        `${ROOT}/up-1/preview/preview.jpg`,
+        `${ROOT}/up-2/never-sent.pdf`,
+      ];
+      holding([...own, 'shared/ch-other/up-3/a.png', 'chapters/ch-1/chat/b']);
+
+      await attachments.deleteEndedConversationFiles('ch-ended');
+
+      expect(mockStorageProvider.deleteFiles).toHaveBeenCalledTimes(1);
+      const [bucket, paths] = mockStorageProvider.deleteFiles.mock.calls[0];
+      expect(bucket).toBe('chat');
+      expect([...paths].sort()).toEqual(own);
+    });
+
+    it('asks for no delete when it holds nothing', async () => {
+      holding([]);
+      await attachments.deleteEndedConversationFiles('ch-ended');
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
+    });
+
+    it('throws when storage fails, so it is tried again', async () => {
+      holding([`${ROOT}/up-1/photo.png`]);
+      mockStorageProvider.deleteFiles.mockRejectedValueOnce(new Error('down'));
+      await expect(
+        attachments.deleteEndedConversationFiles('ch-ended'),
+      ).rejects.toThrow('down');
+
+      mockStorageProvider.listFolders.mockRejectedValueOnce(new Error('list'));
+      await expect(
+        attachments.deleteEndedConversationFiles('ch-ended'),
+      ).rejects.toThrow('list');
+    });
+  });
+
   describe('report evidence (#2481)', () => {
     const row = {
       id: 'att-1',

@@ -9,6 +9,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /**
  * Birthdays on Events (#4959): every birthday a member shares with the
@@ -96,6 +97,7 @@ export function memberBirthdaysQuery(
       return data;
     },
     staleTime: 5 * 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

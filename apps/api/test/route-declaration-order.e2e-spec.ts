@@ -10,6 +10,7 @@ import { MemberService } from '../src/application/services/member.service';
 import { MemberPhoneReachService } from '../src/application/services/member-phone-reach.service';
 import { ServiceEntryService } from '../src/application/services/service-entry.service';
 import { ChapterDocumentService } from '../src/application/services/chapter-document.service';
+import { OtherChaptersService } from '../src/application/services/other-chapters.service';
 import { BackworkService } from '../src/application/services/backwork.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
@@ -106,6 +107,12 @@ describe('Route declaration order — a literal route must not be swallowed by :
     findById: jest.fn().mockResolvedValue({ id: 'wrong-handler' }),
   };
 
+  const otherChaptersServiceMock = {
+    search: jest.fn().mockResolvedValue({ people: [] }),
+    groupPeople: jest.fn().mockResolvedValue({ user_ids: [] }),
+    chapter: jest.fn().mockResolvedValue({ id: 'wrong-handler' }),
+  };
+
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -128,6 +135,8 @@ describe('Route declaration order — a literal route must not be swallowed by :
       .useValue(serviceEntryServiceMock)
       .overrideProvider(ChapterDocumentService)
       .useValue(chapterDocumentServiceMock)
+      .overrideProvider(OtherChaptersService)
+      .useValue(otherChaptersServiceMock)
       .overrideProvider(BackworkService)
       .useValue(backworkServiceMock)
       .overrideGuard(SupabaseAuthGuard)
@@ -431,4 +440,23 @@ describe('Route declaration order — a literal route must not be swallowed by :
     expect(backworkServiceMock.getProfessors).toHaveBeenCalledWith(CHAPTER_ID);
     expect(backworkServiceMock.findById).not.toHaveBeenCalled();
   });
+
+  // ── other-chapters.controller.ts (`/other-chapters`) ──
+
+  it.each([
+    ['people?q=al', 'search'],
+    ['group-people', 'groupPeople'],
+  ] as const)(
+    'GET /v1/other-chapters/%s reaches %s, not a chapter',
+    async (path, handler) => {
+      await request(app.getHttpServer())
+        .get(`${V1}/other-chapters/${path}`)
+        .set('authorization', 'Bearer token')
+        .set('x-chapter-id', CHAPTER_ID)
+        .expect(200);
+
+      expect(otherChaptersServiceMock[handler]).toHaveBeenCalled();
+      expect(otherChaptersServiceMock.chapter).not.toHaveBeenCalled();
+    },
+  );
 });

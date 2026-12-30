@@ -68,6 +68,15 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Officers can now send a message request to an officer with a different job at another chapter.",
       "Recruitment settings now say what each one does.",
       "Chat settings can let people at other chapters find you and send a message request.",
+      "Messages can include people from several chapters.",
+      "Your profile says why a nickname or a detail couldn't be saved.",
+      "Chat messages still send when your phone or browser is out of storage.",
+    ],
+    web: [
+      "Calendar, Resources, Directory and your other pages open faster.",
+    ],
+    phone: [
+      "Your profile's yes or no answers show when only some of the chapter sees them.",
     ],
   },
   {

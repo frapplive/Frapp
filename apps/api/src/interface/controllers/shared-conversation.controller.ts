@@ -45,7 +45,9 @@ import {
   SharedConversationPeopleDto,
   SharedDirectDto,
   StartedSharedDirectDto,
+  StartedSharedGroupDto,
   StartSharedDirectDto,
+  StartSharedGroupDto,
 } from '../dtos/shared-conversation.dto';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -53,10 +55,11 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 
 /**
  * A council's job channels and its announcements, for its own officers and its
- * chapters', conversations between two people at different chapters, and the
- * requests that become one (`spec/behavior/chat/between-chapters.md`). Kept off
- * `GET /v1/channels`: an installed app draws every row that answers as one of
- * its chapter's own channels.
+ * chapters', conversations between two people at different chapters, the
+ * requests that become one, and groups with people of several
+ * (`spec/behavior/chat/between-chapters.md`). Kept off `GET /v1/channels`: an
+ * installed app draws every row that answers as one of its chapter's own
+ * channels.
  */
 @ApiTags('Chat')
 @ApiBearerAuth()
@@ -76,7 +79,7 @@ export class SharedConversationController {
   @ApiOperation({
     summary: 'The caller’s conversations with other chapters',
     description:
-      'With one person each in `direct`, the requests to and from the caller in `requests`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.',
+      'With one person each in `direct`, with several in `groups`, the requests to and from the caller in `requests`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.',
   })
   @ApiOkResponse({ type: SharedConversationListDto })
   list(
@@ -112,6 +115,38 @@ export class SharedConversationController {
       user_id: dto.user_id,
       chapter_id: dto.chapter_id,
     });
+  }
+
+  @Post('groups')
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: 'Start a group with people of other chapters',
+    description:
+      'All of them or none. Everyone has to be someone the caller can put in one: `can_group` on a person at another chapter, and `GET /v1/other-chapters/group-people` for the caller’s own. Asked again for the same people it answers the same group until somebody of another chapter has written in it. The first message is then an ordinary `POST /v1/channels/{id}/messages`.',
+  })
+  @ApiCreatedResponse({ type: StartedSharedGroupDto })
+  @ApiForbiddenResponse({
+    description:
+      '`chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller. `chat.shared_wait` when they sent these people 3 messages in groups they left, and nobody of another chapter wrote back.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Somebody can’t be in it. The same answer whoever it is and whatever the reason.',
+  })
+  @ApiTooManyRequestsResponse({
+    description: '`chat.shared_group_daily_limit`.',
+  })
+  startGroup(
+    @Body() dto: StartSharedGroupDto,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<StartedSharedGroupDto> {
+    return this.conversations.startGroup(
+      chapterId,
+      userId,
+      dto.people.map(({ user_id, chapter_id }) => ({ user_id, chapter_id })),
+      dto.from_all === true,
+    );
   }
 
   @Post('requests')

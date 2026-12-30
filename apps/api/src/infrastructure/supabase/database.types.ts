@@ -224,8 +224,10 @@ import type {
   SharedConversationRow,
   SharedDmRow,
   SharedFinderState,
+  SharedGroupRow,
   SharedReportAbout,
   StartSharedDmRead,
+  StartSharedGroupRead,
   StripeWebhookEvent,
   StudyHourRequirement,
   StudyHoursEntry,
@@ -960,6 +962,15 @@ export interface Database {
         Args: { p_channel_id: string; p_user_id?: string };
         Returns: ChatChannelReader[];
       };
+      /**
+       * `20261230091859`. Who everyone in one is told is in it: `chat_channel_people`, and
+       * in a group between chapters someone who never reads it too. Never send
+       * anything to these people.
+       */
+      chat_channel_shown_people: {
+        Args: { p_channel_id: string };
+        Returns: ChatChannelReader[];
+      };
       /** `20261112170000` (#4314) — who the chapter's chat index holds or left out. */
       chat_corpus_authors: {
         Args: { p_chapter_id: string };
@@ -1023,8 +1034,8 @@ export interface Database {
        * `20261229211933` (#9340). One person's seats between chapters that speak for
        * `p_chapter_id`, among these channels or in all of them. No row is a
        * 404. `since` null is all of it, which only the council's side has.
-       * Since `20261229214206` (#9341) it answers for a `SHARED_DM` too, all of which
-       * is theirs to read.
+       * Since `20261229214206` (#9341) it answers for a `SHARED_DM` too, and since
+       * `20261230091859` for a `SHARED_GROUP`, all of which is theirs to read.
        */
       chat_shared_seats: {
         Args: {
@@ -1506,6 +1517,14 @@ export interface Database {
         Returns: boolean;
       };
       /**
+       * `20261230192623`. Deletes a conversation between chapters nobody has been
+       * in for a year. True once it is gone, and its files are left to delete.
+       */
+      delete_ended_shared_conversation: {
+        Args: { p_channel_id: string };
+        Returns: boolean;
+      };
+      /**
        * `20261229031225`. Deletes minutes with everything that goes with
        * them, held for `restore_minutes`; false when there were none.
        */
@@ -1625,11 +1644,20 @@ export interface Database {
         Returns: OutsideChapterRow[];
       };
       /**
+       * `20261230192623`. Notes which conversations between chapters have nobody
+       * left in them, and answers those to delete, or whose files still are.
+       */
+      find_ended_shared_conversations: {
+        Args: { p_limit: number };
+        Returns: string[];
+      };
+      /**
        * `20261229214206` (#9341). Who someone may write to at other chapters: by a
        * name or a job, in one chapter, or both. Nothing without a chapter or a
        * word of two letters. 500 rows at most, whatever `p_limit` says.
        * `20261230021227` added who they have to ask, and `reach`.
-       * `20261230062534` added members who can be found, who find people by name.
+       * `20261230062534` added members who can be found, who find people by name,
+       * and `20261230091859` added `can_group`.
        */
       find_people_between_chapters: {
         Args: {
@@ -1657,6 +1685,14 @@ export interface Database {
           p_left_out_author_ids?: string[] | null;
         };
         Returns: boolean;
+      };
+      /**
+       * `20261230192623`. The files of a deleted one are gone, so
+       * `find_ended_shared_conversations` stops answering it.
+       */
+      forget_ended_shared_conversation: {
+        Args: { p_channel_id: string };
+        Returns: undefined;
       };
       /**
        * `20261229211933` (#9340). Reports to Frapp, newest first, or the one named by
@@ -1890,6 +1926,15 @@ export interface Database {
         };
         Returns: ChatChannel[];
       };
+      /** `20261230091859`. Ends a place in a `SHARED_GROUP`. False is a 404. */
+      leave_shared_group: {
+        Args: {
+          p_channel_id: string;
+          p_chapter_id: string;
+          p_user_id: string;
+        };
+        Returns: boolean;
+      };
       /**
        * `20260929230000` (#2878). Links a member's Discord account in one
        * chapter and attaches that author's imported rows in the chapter's
@@ -2087,6 +2132,19 @@ export interface Database {
         }[];
       };
       /**
+       * `20261230091859`. Names a `SHARED_GROUP`. False is a 404, before somebody of another
+       * chapter has written too.
+       */
+      name_shared_group: {
+        Args: {
+          p_channel_id: string;
+          p_chapter_id: string;
+          p_user_id: string;
+          p_name: string;
+        };
+        Returns: boolean;
+      };
+      /**
        * `20261222210842` (#8756) — `returns jsonb`. What a council review
        * link is about, refused to someone in the council.
        */
@@ -2121,7 +2179,8 @@ export interface Database {
       };
       /**
        * `20261229214206` (#9341). One person's card, or no row, which is the same
-       * 404 as someone who isn't there. `20261230021227` added `reach`.
+       * 404 as someone who isn't there. `20261230021227` added `reach`, and
+       * `20261230091859` added `can_group`.
        */
       person_between_chapters: {
         Args: {
@@ -3212,6 +3271,22 @@ export interface Database {
         Args: { p_chapter_id: string; p_user_id: string };
         Returns: SharedFinderState;
       };
+      /**
+       * `20261230091859`. Who in someone's own chapter or council they can put in a group
+       * with other chapters. Nobody for someone who can't start one.
+       */
+      shared_group_own_people: {
+        Args: { p_viewer: string; p_chapter_id: string };
+        Returns: { user_id: string }[];
+      };
+      /**
+       * `20261230091859`. Someone's groups with other chapters, in one chapter's or
+       * council's Chat, the latest 500.
+       */
+      shared_groups: {
+        Args: { p_chapter_id: string; p_user_id: string };
+        Returns: SharedGroupRow[];
+      };
       /** `20261230021227`. The requests that wait for someone in one chapter, or the one named. */
       shared_requests_received: {
         Args: { p_chapter_id: string; p_user_id: string; p_id?: string };
@@ -3324,6 +3399,24 @@ export interface Database {
           p_min_hours: number;
         };
         Returns: StartSharedDmRead;
+      };
+      /**
+       * `20261230091859`. Makes a group of these people, `p_people[i]` speaking for
+       * `p_chapters[i]`, or says why not. Answers the one the caller already made
+       * of them until another chapter has written in it.
+       */
+      start_shared_group: {
+        Args: {
+          p_user_id: string;
+          p_chapter_id: string;
+          p_people: string[];
+          p_chapters: string[];
+          p_name: string;
+          p_most: number;
+          p_daily_limit: number;
+          p_min_hours: number;
+        };
+        Returns: StartSharedGroupRead;
       };
       /** `20261222211308` (#8758). Every study session that counts, newest first, as one value. */
       study_hours_entries: {

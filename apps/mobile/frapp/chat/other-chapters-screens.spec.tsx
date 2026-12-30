@@ -187,9 +187,8 @@ describe("the other chapters", () => {
     expect(lines).toContain("President, Delta Nu Rho");
     await press("Kai Reyes");
     expect(readNewMessageDraft("me", "chapter-1")).toEqual({
-      to: [],
+      to: [KAI],
       text: "Mixer on Friday?",
-      outside: KAI,
     });
     expect(dismissTo).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
   });
@@ -255,10 +254,51 @@ describe("another chapter", () => {
     // Its letters are on its own card, and not again on every face.
     expect(lines.filter((line) => line === "ΔΝΡ")).toHaveLength(1);
     await press("Reid Quintero");
-    expect(readNewMessageDraft("me", "chapter-1").outside?.user_id).toBe(
-      "reid",
-    );
+    expect(readNewMessageDraft("me", "chapter-1").to).toMatchObject([
+      { user_id: "reid" },
+    ]);
     expect(dismissTo).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
+  });
+
+  it("writes to the whole exec board, with what was being written to someone else behind it", async () => {
+    const page = answers["/v1/other-chapters/{chapterId}"] as { data: object };
+    const ANDRE = outsidePersonFixture({
+      user_id: "andre",
+      name: "Andre Hargrove",
+    });
+    page.data = { ...page.data, exec: [KAI, ANDRE] };
+    const words = { to: ["maya"], text: "Dues are in" };
+    keepNewMessageDraft("me", "chapter-1", words);
+    await draw(<OtherChapterScreen chapterId="delta" />);
+    const all = said().indexOf(BETWEEN_WORDS.messageAll);
+    expect(said()[all - 1]).toBe(BETWEEN_WORDS.execBoard);
+    expect(pressNames(tree!.root)).toContain(BETWEEN_WORDS.messageAll);
+    await press(BETWEEN_WORDS.messageAll);
+    expect(readNewMessageDraft("me", "chapter-1")).toEqual({
+      to: [KAI, ANDRE],
+      text: "",
+      fromAll: true,
+      aside: words,
+    });
+    expect(dismissTo).toHaveBeenCalledExactlyOnceWith(SHELL_PATHS.newMessage);
+  });
+
+  it.each([
+    ["one of them", [{}]],
+    ["one who can't be in a group", [{}, { can_group: false }]],
+    ["the member among them", [{}, { user_id: "me" }]],
+    ["more than a group holds", Array.from({ length: 20 }, () => ({}))],
+  ])("has no Message all with %s", async (_, exec) => {
+    const page = answers["/v1/other-chapters/{chapterId}"] as { data: object };
+    page.data = {
+      ...page.data,
+      exec: exec.map((over, at) =>
+        outsidePersonFixture({ user_id: `exec-${at}`, ...over }),
+      ),
+    };
+    await draw(<OtherChapterScreen chapterId="delta" />);
+    expect(said()).toContain(BETWEEN_WORDS.execBoard);
+    expect(said()).not.toContain(BETWEEN_WORDS.messageAll);
   });
 
   it("opens the request there is with someone, in New message's place", async () => {
@@ -287,7 +327,7 @@ describe("another chapter", () => {
     await press("Kai Reyes");
     expect(told).toHaveBeenCalledWith(BETWEEN_WORDS.alreadyAsked);
     expect(dismissTo).not.toHaveBeenCalled();
-    expect(readNewMessageDraft("me", "chapter-1").outside).toBeUndefined();
+    expect(readNewMessageDraft("me", "chapter-1").to).toEqual([]);
   });
 
   it("says nobody is there once it can't be reached, and what failed when it might be", async () => {

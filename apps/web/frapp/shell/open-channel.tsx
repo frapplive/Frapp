@@ -14,6 +14,7 @@ import {
   type ChatView,
 } from "@/lib/chat/chat-links";
 import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { replaceAddress } from "@/lib/address/address";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
 import { useRouter } from "@repo/ui/web/page-move";
 
@@ -154,6 +155,27 @@ export function chatAddress(
  */
 export function requestAddress(id: string): string {
   return `${CONVERSATION_PATHS.direct}?${WEB_ADDRESS_PARAMS.messages.request}=${encodeURIComponent(id)}`;
+}
+
+/**
+ * Back to Messages' list once a conversation has left it. The answer can come
+ * after something else was opened, which stays.
+ */
+export function useLeaveForMessages(): (channelId: string) => void {
+  const go = useGoToConversation();
+  return useCallback(
+    (channelId) => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get(CHANNEL_PARAM) !== channelId) return;
+      // A new message is written over it, and keeps its own address.
+      if (params.has(ONE_SHOT_ADDRESS_PARAMS.new)) {
+        replaceAddress({ [CHANNEL_PARAM]: null });
+      } else {
+        go(CONVERSATION_PATHS.direct, "replace");
+      }
+    },
+    [go],
+  );
 }
 
 /**

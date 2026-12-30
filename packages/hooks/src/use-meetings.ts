@@ -26,6 +26,7 @@ import { useCurrentChapter } from "./use-chapters";
 import { useChatOnly, useMeetingsOn } from "./chapter-gates";
 import { ACTION_ITEM_TASKS, taskKeys } from "./use-tasks";
 import { usePermissionList } from "./use-user";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** One row of the Minutes list (`GET /v1/meetings`), with what the list shows on it (#5290). */
 export type MeetingSummary = components["schemas"]["MeetingListItemDto"];
@@ -72,6 +73,9 @@ export function meetingsQuery(
       if (error) throw error;
       return data;
     },
+    // One event's minutes are no page's list, and "none" held from an hour
+    // ago would say posted minutes are gone.
+    ...(eventId ? {} : { gcTime: KEPT_WHILE_OPEN }),
   });
 }
 

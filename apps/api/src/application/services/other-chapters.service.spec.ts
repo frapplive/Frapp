@@ -37,6 +37,7 @@ const person = (over: Partial<OutsidePersonRow> = {}): OutsidePersonRow => ({
   chapter_kind: 'chapter',
   branding: { primary: '#112233', secret: 'raw branding' },
   reach: 'open',
+  can_group: true,
   ...PRIVATE,
   ...over,
 });
@@ -57,6 +58,7 @@ const card = (
   channel_id: null,
   blocked: false,
   reach: 'open',
+  can_group: true,
   ...PRIVATE,
   ...over,
 });
@@ -68,6 +70,7 @@ function setup() {
     findChapterInReach: jest.fn().mockResolvedValue(chapter()),
     findPeopleInReach: jest.fn().mockResolvedValue([person()]),
     findPersonCard: jest.fn().mockResolvedValue(card()),
+    findGroupPeople: jest.fn().mockResolvedValue(['user-3']),
     setFindable: jest.fn(),
   };
   const photos = {
@@ -89,6 +92,7 @@ function setup() {
 const TENANT_KEYS = ['color', 'id', 'kind', 'mark_text', 'name'];
 const PERSON_KEYS = [
   'avatar_url',
+  'can_group',
   'chapter',
   'name',
   'reach',
@@ -168,6 +172,21 @@ describe('OtherChaptersService', () => {
       targetChapterId: 'chapter-2',
       limit: 500,
     });
+  });
+
+  it("passes on who can be in a group, and who in the caller's own chapter can", async () => {
+    const { service, shared } = setup();
+    shared.findPeopleInReach.mockResolvedValue([
+      person({ user_id: 'can', reach: 'request', can_group: true }),
+      person({ user_id: 'cannot', reach: 'request', can_group: false }),
+    ]);
+    const { people } = await service.search(CHAPTER, ME, 'jo');
+    expect(people.map((p) => p.can_group)).toEqual([true, false]);
+
+    await expect(service.groupPeople(CHAPTER, ME)).resolves.toEqual({
+      user_ids: ['user-3'],
+    });
+    expect(shared.findGroupPeople).toHaveBeenCalledWith(CHAPTER, ME);
   });
 
   it('says who is written to straight in, who is asked, and who has been', async () => {

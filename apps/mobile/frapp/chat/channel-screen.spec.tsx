@@ -99,7 +99,9 @@ const state = vi.hoisted(() => ({
   /** A direct conversation's menu (#6981). */
   pinnedIds: new Set<string>(),
   pinToTop: vi.fn(),
-  leave: vi.fn(),
+  leave: vi.fn<
+    (id: string, on?: { onSuccess?: () => void }) => Promise<unknown>
+  >(() => Promise.resolve()),
   rename: vi.fn(),
   /** Delete channel's request, from the header More's typed-name dialog. */
   deleteChannel: vi.fn<(channelId: string) => Promise<unknown>>(),
@@ -555,7 +557,7 @@ vi.mock("@repo/hooks", async () => {
     useSidebarPreferences: () => ({ pinnedIds: state.pinnedIds }),
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: state.pinToTop }),
-    useLeaveChannel: () => ({ mutate: state.leave }),
+    useLeaveChannel: () => ({ mutateAsync: state.leave }),
     useDeleteChannel: () => ({
       mutateAsync: state.deleteChannel,
       isPending: false,
@@ -577,7 +579,7 @@ vi.mock("@repo/hooks", async () => {
     useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
-    useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
+    useBlockMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     // The plus's Poll row (4g2) reads the chapter's modules.
     useChapterModulesRead: () => ({
@@ -893,6 +895,7 @@ import {
   SYSTEM_SENDER_ID,
   taskMentionToken,
   EMPTY_PLACES,
+  NEW_SHARED_GROUP_REFUSED,
 } from "@repo/validation";
 import {
   DELETE_MESSAGE_CONFIRM_LABEL,
@@ -1020,6 +1023,7 @@ import { peopleAround } from "@/test/between-chapters";
 import {
   directFixture,
   sharedConversationFixture,
+  sharedGroupFixture,
   sharedPersonFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 
@@ -2243,6 +2247,34 @@ describe("a channel on the phone", () => {
     expect(state.chat.retry).toHaveBeenCalledWith(failed.client_message_id);
     await press(MESSAGE_WORDS.discard);
     expect(state.chat.discard).toHaveBeenCalledWith(failed.client_message_id);
+  });
+
+  it("says why one can never be sent, with its words to copy in place of Retry", async () => {
+    const refused = message(
+      "u2",
+      "Mixer on the 16th?",
+      "2026-12-04T18:06:00Z",
+      {
+        _status: "failed",
+        _final: true,
+        _error: NEW_SHARED_GROUP_REFUSED,
+      } as Partial<ChatMessage>,
+    );
+    state.chat = { ...state.chat, messages: [refused] };
+    state.copied = [];
+    await draw();
+    expect(screenText(tree!)).toContain(NEW_SHARED_GROUP_REFUSED);
+    expect(screenText(tree!)).not.toContain(MESSAGE_WORDS.retry);
+    const captured = vi.spyOn(posthog, "captureUiEvent");
+    await press(MESSAGE_MENU_WORDS.copyText);
+    expect(state.copied).toEqual(["Mixer on the 16th?"]);
+    expect(captured).toHaveBeenCalledWith("copied", {
+      target: "Copy unsent text",
+      ok: true,
+    });
+    captured.mockRestore();
+    await press(MESSAGE_WORDS.discard);
+    expect(state.chat.discard).toHaveBeenCalledWith(refused.client_message_id);
   });
 
   it("floats the Important line: a tap jumps and marks it seen, the x clears all (#7871)", async () => {
@@ -4741,10 +4773,7 @@ describe("a channel on the phone", () => {
 
     it("asks before hiding, then goes back to Messages", async () => {
       state.channels = [oneToOne];
-      state.leave.mockImplementation(
-        (_id: string, options: { onSuccess: () => void }) =>
-          options.onSuccess(),
-      );
+      state.leave.mockImplementation(async (_id, on) => on?.onSuccess?.());
       await draw();
       await openMore("Jordan Ellis");
       await press(HIDE_CONVERSATION_LABEL);
@@ -4802,10 +4831,7 @@ describe("a channel on the phone", () => {
 
     it("says in its own words when a one-to-one couldn't be hidden or a group left", async () => {
       const down = new Error("down");
-      state.leave.mockImplementation(
-        (_id: string, options: { onError: (error: unknown) => void }) =>
-          options.onError(down),
-      );
+      state.leave.mockRejectedValue(down);
       state.channels = [oneToOne];
       await draw();
       await openMore("Jordan Ellis");
@@ -4823,6 +4849,21 @@ describe("a channel on the phone", () => {
       expect(state.toasts).toEqual([
         errorCopy(down, CONVERSATION_MENU_WORDS.leaveFailed),
       ]);
+    });
+
+    it("says a group couldn't be left after its screen has gone", async () => {
+      let refuse!: (error: unknown) => void;
+      state.leave.mockReturnValue(
+        new Promise((_resolve, reject) => (refuse = reject)),
+      );
+      state.channels = [group];
+      await draw();
+      await openMore("Jordan Ellis, Ava Stone");
+      await press(CONVERSATION_MENU_WORDS.leave);
+      await press(CONVERSATION_MENU_WORDS.leave);
+      act(() => tree?.unmount());
+      await act(async () => refuse({ statusCode: 500 }));
+      expect(state.toasts).toEqual([CONVERSATION_MENU_WORDS.leaveFailed]);
     });
 
     it("names the conversation's messages by its title, not its stored name", async () => {
@@ -6297,6 +6338,176 @@ describe("a channel on the phone", () => {
       });
       expect(menu()).toContain(HIDE_CONVERSATION_LABEL);
       expect(menu()).not.toContain(BETWEEN_WORDS.report);
+    });
+  });
+
+  // The viewer, one more of their chapter, and an officer of another.
+  describe("a group between chapters", () => {
+    const drawGroup = async (
+      over: Parameters<typeof sharedGroupFixture>[1] = {},
+    ) => {
+      const row = sharedGroupFixture("ch1", { name: "Mixer plan", ...over });
+      state.channels = [
+        {
+          ...row,
+          name: row.name ?? "",
+          member_ids: row.people.map((person) => person.user_id),
+        },
+      ];
+      const Around = await peopleAround(async () => ({
+        data: {
+          chapters: row.chapters,
+          people: [
+            sharedPersonFixture("u2", { name: "Sam Rivera" }),
+            sharedPersonFixture("reid", { name: "Reid Miller", title: null }),
+            sharedPersonFixture("kai", {
+              name: "Kai Reyes",
+              chapter_id: "delta",
+            }),
+          ],
+        },
+      }));
+      await act(async () => {
+        tree = create(
+          <Around>
+            <FrappUi>
+              <ChannelScreen channelId="ch1" />
+            </FrappUi>
+          </Around>,
+        );
+      });
+      await act(() => new Promise((answered) => setTimeout(answered)));
+    };
+    const LINE = "3 people, 2 chapters";
+    const fields = () =>
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput");
+    const menu = async (name: string) => {
+      await press(moreLabel(name), { nativeEvent: { pageX: 0, pageY: 0 } });
+      return pressables()
+        .filter((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
+    };
+
+    beforeEach(() => {
+      liveRoster.on = true;
+      vi.mocked(expoRouter.useRouter().push).mockClear();
+      vi.mocked(expoRouter.useRouter().dismissTo).mockClear();
+      state.leave.mockReset();
+      state.chat = {
+        ...state.chat,
+        messages: [
+          message("reid", "our house or a venue", "2026-12-04T18:06:00Z", {
+            from_chapter_id: "chapter-1",
+          } as Partial<ChatMessage>),
+          message("kai", "we can do the 16th", "2026-12-04T18:07:00Z", {
+            from_chapter_id: "delta",
+          } as Partial<ChatMessage>),
+        ],
+      };
+    });
+    afterEach(() => {
+      liveRoster.on = false;
+      state.hold = null;
+    });
+
+    it("says how many are in it under its name, which opens them", async () => {
+      await drawGroup();
+      expect(screenText(tree!).split("\n")).toEqual(
+        expect.arrayContaining(["Mixer plan", LINE]),
+      );
+      await press(LINE);
+      expect(expoRouter.useRouter().push).toHaveBeenCalledExactlyOnceWith(
+        membersPath("ch1"),
+      );
+    });
+
+    it("goes by its people until it is named", async () => {
+      await drawGroup({ name: null });
+      expect(screenText(tree!)).toContain("Kai Reyes, Reid Miller");
+      expect(fields()[0]!.props.accessibilityLabel).toBe(
+        COMPOSER_WORDS.personPlaceholder("Kai Reyes, Reid Miller"),
+      );
+    });
+
+    it("tags only whoever is at another chapter", async () => {
+      await drawGroup();
+      const lines = screenText(tree!).split("\n");
+      expect(lines.filter((line) => line === "ΔΝΡ")).toHaveLength(1);
+      expect(lines[lines.indexOf("Kai Reyes") + 1]).toBe("ΔΝΡ");
+      expect(lines).toContain("Reid Miller");
+    });
+
+    it("never says who is typing or starts a thread", async () => {
+      state.chat = { ...state.chat, typingUsers: ["kai"] };
+      await drawGroup();
+      expect(tree!.root.findAllByType(TypingRow)).toEqual([]);
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes("we can do the 16th"),
+      )!;
+      await act(async () => row.props.onLongPress());
+      const offered = pressables().map((node) => node.props.accessibilityLabel);
+      expect(offered).toContain(MESSAGE_MENU_WORDS.reply);
+      expect(offered).not.toContain(MESSAGE_MENU_WORDS.replyInThread);
+      expect(offered).not.toContain(MESSAGE_MENU_WORDS.delete);
+    });
+
+    it("is named, listed and left from its menu, and leaving asks first", async () => {
+      state.leave.mockImplementation(async (_id, on) => on?.onSuccess?.());
+      await drawGroup();
+      expect(await menu("Mixer plan")).toEqual([
+        SIDE_PANE_WORDS.search,
+        CONVERSATION_MENU_WORDS.name,
+        CONVERSATION_MENU_WORDS.people,
+        "Notifications",
+        COPY_CHANNEL_LINK_LABEL,
+        CONVERSATION_MENU_WORDS.leave,
+      ]);
+      await press(CONVERSATION_MENU_WORDS.leave);
+      expect(state.leave).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain(CONVERSATION_MENU_WORDS.leaveTitle);
+      await press(CONVERSATION_MENU_WORDS.leave);
+      expect(state.leave).toHaveBeenCalledWith("ch1", expect.anything());
+      expect(expoRouter.useRouter().dismissTo).toHaveBeenCalledWith(
+        "/messages",
+      );
+    });
+
+    it("takes only text, and no name, until another chapter writes", async () => {
+      await drawGroup({ texts_left: 3 });
+      expect(fields()).toHaveLength(1);
+      expect(
+        pressables().filter(
+          (node) => node.props.accessibilityLabel === COMPOSER_WORDS.add,
+        ),
+      ).toEqual([]);
+      expect(await menu("Mixer plan")).not.toContain(
+        CONVERSATION_MENU_WORDS.name,
+      );
+    });
+
+    it("keeps what was said once everyone else has left, with nothing to write in", async () => {
+      await drawGroup({
+        name: null,
+        closed: "gone",
+        can_post: false,
+        people: [],
+        chapters: sharedGroupFixture("ch1").chapters.slice(0, 1),
+      });
+      const lines = screenText(tree!).split("\n");
+      expect(lines).toEqual(
+        expect.arrayContaining([
+          "Group message",
+          "1 person",
+          "we can do the 16th",
+          BETWEEN_WORDS.closed,
+        ]),
+      );
+      expect(fields()).toEqual([]);
+      const rows = await menu("Group message");
+      expect(rows).not.toContain(CONVERSATION_MENU_WORDS.name);
+      expect(rows.at(-1)).toBe(CONVERSATION_MENU_WORDS.leave);
     });
   });
 });

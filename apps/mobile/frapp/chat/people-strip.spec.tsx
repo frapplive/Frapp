@@ -68,8 +68,12 @@ vi.mock("./messages-list", () => ({
   useConversationMenus: () => ({ entriesFor: () => [], node: null }),
 }));
 
-import { directFixture } from "@repo/hooks/shared-conversation-fixtures";
+import {
+  directFixture,
+  sharedGroupFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import { screenText } from "@/test/screen-text";
+import { Face } from "@repo/ui/phone/face";
 import { FrappUi } from "../ui/provider";
 import { PeopleStrip } from "./people-strip";
 
@@ -129,6 +133,18 @@ describe("the people atop Chat (#9142)", () => {
     expect(people()[0]!.props.accessibilityLabel).toBe(
       "Kai Reyes, Delta Nu Rho",
     );
+  });
+
+  it("draws two of a group between chapters, by the names they go by there", () => {
+    state.ordered = [{ ...sharedGroupFixture("g1"), name: "Mixer plan" }];
+    draw();
+    const faces = tree!.root.findAllByType(Face);
+    expect(faces.map(({ props }) => props.name)).toEqual([
+      "Kai Reyes",
+      "Reid Miller",
+    ]);
+    expect(screenText(tree!)).toContain("Mixer plan");
+    expect(people()[0]!.props.accessibilityLabel).toBe("Mixer plan");
   });
 
   it("lets only the first with something new say it", () => {

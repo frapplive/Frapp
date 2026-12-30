@@ -10,25 +10,35 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   BETWEEN_WORDS,
   NEW_MESSAGE_WORDS,
+  NEW_SHARED_GROUP_REFUSED,
   SHARED_ALREADY_ASKED_CODE,
   SHARED_ASK_FIRST_CODE,
   SHARED_CONVERSATIONS_KEY,
+  SHARED_GROUP_DAILY_LIMIT_CODE,
+  SHARED_GROUP_DAILY_LIMIT_REFUSAL,
+  SHARED_WAIT_CODE,
 } from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { newGroupFailedBody } from "./dm-search";
 import { failureLine } from "./error-copy";
-import type { OutsidePersonCard, useOutsidePeople } from "./other-chapters";
+import type {
+  OutsidePerson,
+  OutsidePersonCard,
+  useOutsidePeople,
+} from "./other-chapters";
 import {
   directFixture,
   outsidePersonFixture,
   receivedRequestFixture,
   sentRequestFixture,
+  sharedGroupFixture,
   sharedListFixture,
 } from "./shared-conversation-fixtures";
 import type {
   ReceivedRequest,
   SentRequest,
   SharedDirect,
+  SharedGroup,
 } from "./shared-conversations-cache";
 import { useNewMessage, useNewMessageDraftKept } from "./use-new-message";
 
@@ -44,6 +54,9 @@ const NAMES: Record<string, string> = {
   sam: "Sam Whitlock",
   devin: "Devin Okafor",
   ravi: "Ravi Shah",
+  ...Object.fromEntries(
+    Array.from({ length: 12 }, (_, at) => [`m${at}`, `Alex m${at}`]),
+  ),
 };
 const page = vi.hoisted(() => ({
   viewerId: "me" as string | null,
@@ -55,6 +68,12 @@ const page = vi.hoisted(() => ({
   dmOptions: vi.fn(),
   startDirect: vi.fn(),
   sendRequest: vi.fn(),
+  startShared: vi.fn(),
+  whoCant: vi.fn(),
+  /** Who of the chapter can be in a group with others. */
+  ids: undefined as string[] | "failed" | undefined,
+  askedIds: vi.fn(),
+  rereadIds: vi.fn(),
   /** What the live card says of them, once it is read. */
   card: undefined as Partial<OutsidePersonCard> | undefined,
   finder: "none" as "coming" | "none" | "open",
@@ -132,6 +151,20 @@ vi.mock("./other-chapters", async (importActual) => ({
   useOutsidePerson: (of: object | null) => ({
     data: of ? page.card : undefined,
   }),
+  useStartGroup: () => ({ mutateAsync: page.startShared }),
+  useAskWhoCantGroup: () => page.whoCant,
+  useGroupPeople: ({ enabled }: { enabled: boolean }) => {
+    page.askedIds(enabled);
+    const isError = enabled && page.ids === "failed";
+    return {
+      data: enabled && !isError ? page.ids : undefined,
+      isError,
+      isFetching: false,
+      fetchStatus: "idle",
+      error: isError ? { statusCode: 500 } : null,
+      refetch: page.rereadIds,
+    };
+  },
   useOutsidePeople: (
     typed: string,
     { enabled, namesOnly }: { enabled: boolean; namesOnly: boolean },
@@ -161,6 +194,8 @@ vi.mock("./other-chapters-view", async (importActual) => ({
 }));
 
 const KAI = outsidePersonFixture();
+/** Someone nobody else can be put beside. */
+const ALONE = outsidePersonFixture({ can_group: false });
 const kaiRow = (id: string, over: Partial<SharedDirect> = {}) => ({
   ...directFixture(id, over),
   name: "Kai Reyes",
@@ -186,16 +221,18 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 /** What the member has with others at other chapters. */
 const share = ({
   direct = [],
+  groups = [],
   received = [],
   sent = [],
 }: {
   direct?: SharedDirect[];
+  groups?: SharedGroup[];
   received?: ReceivedRequest[];
   sent?: SentRequest[];
 }) =>
   queries.setQueryData(
     SHARED_CONVERSATIONS_KEY,
-    sharedListFixture([], { direct, requests: { received, sent } }),
+    sharedListFixture([], { direct, groups, requests: { received, sent } }),
   );
 
 /** The same while New message is open, as a live signal brings it. */
@@ -225,6 +262,9 @@ function start({
     { initialProps: { draftOwner: owner }, wrapper },
   );
 }
+/** Who is in To, by the key each is held under. */
+const toOf = (view: { current: { chips: { key: string }[] } }) =>
+  view.current.chips.map(({ key }) => key);
 const kept = (owner: string | null = "me") =>
   readNewMessageDraft(owner, "chapter");
 
@@ -244,6 +284,14 @@ beforeEach(() => {
     request: sentRequestFixture("q-new"),
     conversation: null,
   });
+  page.startShared.mockReset().mockResolvedValue({
+    conversation: sharedGroupFixture("g-new"),
+    created: true,
+  });
+  page.whoCant.mockReset().mockResolvedValue(new Set());
+  page.ids = ["sam", "devin"];
+  page.askedIds.mockReset();
+  page.rereadIds.mockReset();
   page.card = undefined;
   queries.clear();
   openConversation.mockReset();
@@ -252,8 +300,17 @@ beforeEach(() => {
   failed.mockReset();
   for (const owner of ["me", "sam", null])
     keepNewMessageDraft(owner, "chapter", { to: [], text: "" });
-  for (const id of ["dm-new", "group-new", "dm-sam", "d-new", "d-kai"])
+  for (const id of [
+    "dm-new",
+    "group-new",
+    "dm-sam",
+    "d-new",
+    "d-kai",
+    "g-new",
+  ]) {
     takeFirstMessage(id);
+    takeFirstMessage(id, null, { held: true });
+  }
 });
 
 describe("who a new message is to", () => {
@@ -263,7 +320,7 @@ describe("who a new message is to", () => {
     expect(result.current.searching).toBe(true);
     act(() => result.current.pick("devin"));
     act(() => result.current.pick("devin"));
-    expect(result.current.picked).toEqual(["devin"]);
+    expect(toOf(result)).toEqual(["devin"]);
     expect(result.current.query).toBe("");
     expect(result.current.searching).toBe(false);
   });
@@ -272,10 +329,10 @@ describe("who a new message is to", () => {
     const { result } = start();
     for (const id of ["sam", "devin", "ravi"])
       act(() => result.current.pick(id));
-    act(() => result.current.remove("sam"));
-    expect(result.current.picked).toEqual(["devin", "ravi"]);
+    act(() => result.current.chips[0]!.remove());
+    expect(toOf(result)).toEqual(["devin", "ravi"]);
     act(() => result.current.removeLast());
-    expect(result.current.picked).toEqual(["devin"]);
+    expect(toOf(result)).toEqual(["devin"]);
   });
 
   it("is named by the one person, or by all of them", () => {
@@ -476,7 +533,7 @@ describe("what a close keeps", () => {
     act(() => first.result.current.setText("Hi"));
     first.unmount();
     const { result } = start();
-    expect(result.current.picked).toEqual(["sam"]);
+    expect(toOf(result)).toEqual(["sam"]);
     expect(result.current.text).toBe("Hi");
   });
 
@@ -485,40 +542,50 @@ describe("what a close keeps", () => {
     page.blockStatus = "pending";
     page.blocked = new Set(["sam"]);
     const { result, rerender } = start();
-    expect(result.current.picked).toEqual(["sam", "devin"]);
+    expect(toOf(result)).toEqual(["sam", "devin"]);
     page.blockStatus = "ready";
     rerender({ draftOwner: "me" });
-    expect(result.current.picked).toEqual(["devin"]);
+    expect(toOf(result)).toEqual(["devin"]);
+  });
+
+  it("never gives their words to whoever was set aside", () => {
+    const aside = { to: ["devin"], text: "Dues" };
+    keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "Hi", aside });
+    page.blocked = new Set(["sam"]);
+    const { result } = start();
+    expect(toOf(result)).toEqual([]);
+    expect(result.current.text).toBe("Hi");
+    expect(kept().aside).toEqual(aside);
   });
 
   it("keeps its people while the members are still loading", () => {
     keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "" });
     page.members = undefined;
     const { result, rerender } = start();
-    expect(result.current.picked).toEqual(["sam"]);
+    expect(toOf(result)).toEqual(["sam"]);
     page.members = ["me", "sam"];
     rerender({ draftOwner: "me" });
-    expect(result.current.picked).toEqual(["sam"]);
+    expect(toOf(result)).toEqual(["sam"]);
   });
 
   it("comes back once who is signed in is known, unless something was written", () => {
     keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "Hi" });
     const waiting = start({ owner: null });
-    expect(waiting.result.current.picked).toEqual([]);
+    expect(toOf(waiting.result)).toEqual([]);
     waiting.rerender({ draftOwner: "me" });
-    expect(waiting.result.current.picked).toEqual(["sam"]);
+    expect(toOf(waiting.result)).toEqual(["sam"]);
     expect(waiting.result.current.text).toBe("Hi");
 
     const written = start({ owner: null });
     act(() => written.result.current.setText("Hello"));
     written.rerender({ draftOwner: "me" });
     expect(written.result.current.text).toBe("Hello");
-    expect(written.result.current.picked).toEqual([]);
+    expect(toOf(written.result)).toEqual([]);
 
     const picked = start({ owner: null });
     act(() => picked.result.current.pick("devin"));
     picked.rerender({ draftOwner: "me" });
-    expect(picked.result.current.picked).toEqual(["devin"]);
+    expect(toOf(picked.result)).toEqual(["devin"]);
   });
 
   it("is never kept under nobody", () => {
@@ -547,7 +614,7 @@ describe("someone at another chapter", () => {
     page.finder = "open";
   });
 
-  it("is offered beside the chapter's people, while To is empty", () => {
+  it("is offered under the chapter's people, and where they could be with who is picked", () => {
     page.elsewhere = { people: [KAI] };
     const { result } = start();
     expect(result.current.chaptersRow?.title).toBe("Other chapters");
@@ -557,8 +624,11 @@ describe("someone at another chapter", () => {
       { key: "kai:delta", person: KAI, line: "President, Delta Nu Rho" },
     ]);
     act(() => result.current.pick("sam"));
-    expect(page.askedElsewhere).toHaveBeenLastCalledWith(false, false);
     act(() => result.current.setQuery("kai"));
+    expect(result.current.outsidePeople).toHaveLength(1);
+    act(() => result.current.pick("ravi"));
+    act(() => result.current.setQuery("kai"));
+    expect(page.askedElsewhere).toHaveBeenLastCalledWith(false, false);
     expect(result.current.outsidePeople).toEqual([]);
   });
 
@@ -578,7 +648,7 @@ describe("someone at another chapter", () => {
 
   it("is listed once when there is a conversation with them", () => {
     page.elsewhere = {
-      people: [KAI, { ...KAI, chapter: { ...KAI.chapter, id: "sigma" } }],
+      people: [ALONE, { ...KAI, chapter: { ...KAI.chapter, id: "sigma" } }],
     };
     share({ direct: [kaiRow("d-kai")] });
     const { result } = start({ conversations: [kaiRow("d-kai")] });
@@ -587,14 +657,19 @@ describe("someone at another chapter", () => {
     expect(result.current.outsidePeople.map(({ key }) => key)).toEqual([
       "kai:sigma",
     ]);
+    // One who can be with others stays, or they could never be put with them.
+    page.elsewhere = { people: [KAI] };
+    act(() => result.current.setQuery("kai r"));
+    expect(result.current.outsidePeople.map(({ key }) => key)).toEqual([
+      "kai:delta",
+    ]);
   });
 
-  it("is written to alone, and keeps the words", () => {
+  it("is written to alone where nobody could be with them, and keeps the words", () => {
     const { result } = start();
     act(() => result.current.setText("Rides at six?"));
     // From the screen that stands over this one, on the phone.
-    act(() => writeDraftToOutside("me", "chapter", KAI));
-    expect(result.current.picked).toEqual([]);
+    act(() => writeDraftToOutside("me", "chapter", [ALONE]));
     expect(result.current.chips).toEqual([
       expect.objectContaining({
         key: "kai:delta",
@@ -625,20 +700,20 @@ describe("someone at another chapter", () => {
     const { result } = start();
     act(() => result.current.pick("sam"));
     act(() => result.current.setText("Dues are late"));
-    act(() => writeDraftToOutside("me", "chapter", KAI));
+    act(() => writeDraftToOutside("me", "chapter", [KAI]));
     expect(result.current).toMatchObject({ text: "", toNames: "Kai Reyes" });
     act(() => result.current.chips[0]!.remove());
     expect(result.current).toMatchObject({
       text: "Dues are late",
-      picked: ["sam"],
       alone: false,
     });
+    expect(toOf(result)).toEqual(["sam"]);
     expect(kept()).toEqual({ to: ["sam"], text: "Dues are late" });
   });
 
   it("leaves what was meant for someone else as the draft once their words have gone", async () => {
     keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "Dues" });
-    writeDraftToOutside("me", "chapter", KAI);
+    writeDraftToOutside("me", "chapter", [KAI]);
     const { result } = start();
     act(() => result.current.setText("Hi"));
     await act(async () => result.current.send("Hi"));
@@ -648,7 +723,7 @@ describe("someone at another chapter", () => {
 
   it("keeps what was meant for someone else when they leave To as it is being sent", async () => {
     keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "Dues" });
-    writeDraftToOutside("me", "chapter", KAI);
+    writeDraftToOutside("me", "chapter", [KAI]);
     const { result } = start();
     await act(async () => {
       result.current.send("Hi");
@@ -663,11 +738,11 @@ describe("someone at another chapter", () => {
     page.blockStatus = "unavailable";
     const { result } = start();
     expect(result.current.note).not.toBeNull();
-    act(() => writeDraftToOutside("me", "chapter", KAI));
+    act(() => writeDraftToOutside("me", "chapter", [ALONE]));
     expect(result.current).toMatchObject({
       loading: false,
       note: null,
-      full: false,
+      full: null,
       noMatch: null,
     });
   });
@@ -679,12 +754,12 @@ describe("someone at another chapter", () => {
   });
 
   it("comes back with the draft, and is never pruned with the roster", () => {
-    writeDraftToOutside("me", "chapter", KAI);
+    writeDraftToOutside("me", "chapter", [KAI]);
     page.members = ["me"];
     const { result, rerender } = start();
     rerender({ draftOwner: "me" });
     expect(result.current.toNames).toBe("Kai Reyes");
-    expect(kept().outside).toBe(KAI);
+    expect(kept().to).toEqual([KAI]);
   });
 
   it("is started for the chapter they were found in, and the draft goes with the words", async () => {
@@ -696,7 +771,7 @@ describe("someone at another chapter", () => {
       chapter_id: "delta",
     });
     expect(openConversation).toHaveBeenCalledWith("d-new");
-    expect(kept().outside).toEqual(KAI);
+    expect(kept().to).toEqual([KAI]);
     const first = takeFirstMessage("d-new", "me");
     expect(first?.text).toBe("Hi");
     act(() => first?.sent());
@@ -786,6 +861,401 @@ describe("someone at another chapter", () => {
   });
 });
 
+describe("several people, of other chapters too", () => {
+  const LEE = outsidePersonFixture({ user_id: "lee", name: "Lee Park" });
+  const groupRow = (id: string, over: Partial<SharedGroup> = {}) => {
+    const group = sharedGroupFixture(id, {
+      my_chapter_id: "chapter",
+      people: [
+        { user_id: "sam", name: "Sam Whitlock", chapter_id: "chapter" },
+        { user_id: "kai", name: "Kai Reyes", chapter_id: "delta" },
+      ].map((person) => ({ ...person, avatar_url: null })),
+      ...over,
+    });
+    return { ...group, name: "", member_ids: ["sam", "kai"], display_order: 0 };
+  };
+  /** Sam of the member's chapter, then Kai of another. */
+  const toBoth = (words = "Rides at six?") => {
+    keepNewMessageDraft("me", "chapter", { to: ["sam", KAI], text: words });
+    return start({ conversations: [] });
+  };
+  const send = (view: ReturnType<typeof start>) =>
+    act(async () => view.result.current.send(view.result.current.text));
+
+  beforeEach(() => {
+    page.finder = "open";
+    page.elsewhere = { people: [LEE, ALONE] };
+  });
+
+  it("puts them beside each other, in the order picked", () => {
+    const { result } = start();
+    act(() => result.current.pick("sam"));
+    act(() => result.current.setText("Rides?"));
+    act(() => result.current.setQuery("lee"));
+    act(() => result.current.pickOutside(LEE));
+    expect(toOf(result)).toEqual(["sam", "lee:delta"]);
+    expect(result.current).toMatchObject({
+      query: "",
+      text: "Rides?",
+      alone: false,
+      toNames: "Sam Whitlock, Lee Park",
+    });
+    act(() => result.current.removeLast());
+    expect(toOf(result)).toEqual(["sam"]);
+    expect(result.current.text).toBe("Rides?");
+  });
+
+  it("goes on to the words with who came from their card, and to the next name with who was typed", () => {
+    const { result } = start();
+    act(() => writeDraftToOutside("me", "chapter", [KAI]));
+    expect(result.current.wordsNext).toBe(true);
+    act(() => result.current.removeLast());
+    act(() => result.current.pickOutside(KAI));
+    expect(result.current.wordsNext).toBe(false);
+    act(() => result.current.removeLast());
+    act(() => writeDraftToOutside("me", "chapter", [KAI, LEE]));
+    expect(result.current.wordsNext).toBe(true);
+    act(() => result.current.pick("sam"));
+    expect(result.current.wordsNext).toBe(false);
+  });
+
+  it("offers beside someone of another chapter only who could be with them", () => {
+    const { result } = start();
+    act(() => result.current.pickOutside(KAI));
+    expect(result.current.people.map(({ user_id }) => user_id)).toEqual([
+      "devin",
+      "sam",
+    ]);
+    act(() => result.current.setQuery("lee"));
+    expect(result.current.outsidePeople.map(({ key }) => key)).toEqual([
+      "lee:delta",
+    ]);
+  });
+
+  it("asks who of the chapter could be only once somebody of another is there, or about to be", () => {
+    const { result } = start();
+    const asked = () => page.askedIds.mock.lastCall?.[0];
+    act(() => result.current.setQuery("kai"));
+    expect(asked()).toBe(false);
+    act(() => result.current.pick("sam"));
+    act(() => result.current.setQuery("k"));
+    expect(asked()).toBe(false);
+    act(() => result.current.setQuery("ka"));
+    expect(asked()).toBe(true);
+    act(() => result.current.setQuery(""));
+    expect(asked()).toBe(false);
+    act(() => result.current.removeLast());
+    act(() => writeDraftToOutside("me", "chapter", [ALONE]));
+    expect(asked()).toBe(false);
+    act(() => result.current.removeLast());
+    act(() => writeDraftToOutside("me", "chapter", [KAI]));
+    expect(asked()).toBe(true);
+  });
+
+  it("is never asked by a member whose names find nobody elsewhere", () => {
+    page.finder = "none";
+    const { result } = start();
+    act(() => result.current.pick("sam"));
+    act(() => result.current.setQuery("kai"));
+    expect(page.askedIds).not.toHaveBeenCalledWith(true);
+  });
+
+  it("holds their place until it is known, and the others' under it", () => {
+    page.ids = undefined;
+    const { result, rerender } = start();
+    act(() => result.current.pickOutside(KAI));
+    act(() => result.current.setQuery("le"));
+    expect(result.current).toMatchObject({
+      loading: true,
+      people: [],
+      outsidePeople: [],
+      noMatch: null,
+    });
+    page.ids = ["sam"];
+    rerender({ draftOwner: "me" });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.outsidePeople).toHaveLength(1);
+  });
+
+  it("says that theirs couldn't be read, and still offers the others", () => {
+    page.ids = "failed";
+    const { result } = start();
+    act(() => result.current.pickOutside(KAI));
+    act(() => result.current.setQuery("lee"));
+    expect(result.current.note?.line).toBe(
+      "Couldn't load your chapter's members.",
+    );
+    result.current.note?.retry?.();
+    expect(page.rereadIds).toHaveBeenCalledOnce();
+    expect(result.current.outsidePeople).toHaveLength(1);
+    // With the chapter's own alone in To, it is the others who are missing.
+    act(() => result.current.removeLast());
+    act(() => result.current.pick("sam"));
+    act(() => result.current.setQuery("lee"));
+    expect(result.current).toMatchObject({ note: null, outsidePeople: [] });
+    result.current.outsideFailed?.retry();
+    expect(page.rereadIds).toHaveBeenCalledTimes(2);
+  });
+
+  it("says how many a group holds, and never that nobody has a name it hides", () => {
+    page.members = ["me", ...Array.from({ length: 12 }, (_, at) => `m${at}`)];
+    page.ids = page.members;
+    page.elsewhere = {};
+    const nine = page.members.slice(1, 10);
+    keepNewMessageDraft("me", "chapter", { to: nine, text: "" });
+    const { result } = start();
+    // More fit with other chapters in it, so it is their own group it says.
+    const line = "A group in your chapter holds up to 10 people, you included.";
+    expect(result.current).toMatchObject({
+      people: [],
+      full: line,
+      needs: null,
+    });
+    act(() => result.current.setQuery("m11"));
+    expect(result.current).toMatchObject({
+      full: line,
+      noMatch: null,
+      heard: line,
+      needs: null,
+    });
+    // Somebody it finds stands there instead.
+    page.elsewhere = { people: [KAI] };
+    act(() => result.current.setQuery("kai"));
+    expect(result.current.outsidePeople).toHaveLength(1);
+    expect(result.current.full).toBeNull();
+    // Ten with somebody of another chapter, who then leaves To.
+    act(() => result.current.pickOutside(KAI));
+    act(() => result.current.pick("m11"));
+    expect(result.current).toMatchObject({ full: null, needs: null });
+    act(() => result.current.chips[9]!.remove());
+    expect(result.current.needs).toBe(line);
+  });
+
+  it("says ten of any group to somebody who finds nobody elsewhere", () => {
+    page.finder = "none";
+    page.members = ["me", ...Array.from({ length: 12 }, (_, at) => `m${at}`)];
+    const nine = page.members.slice(1, 10);
+    keepNewMessageDraft("me", "chapter", { to: nine, text: "" });
+    const { result } = start();
+    expect(result.current.full).toBe(
+      "A group holds up to 10 people, you included.",
+    );
+  });
+
+  it("says only who can be added was looked for, once To limits who that is", () => {
+    page.elsewhere = {};
+    const { result } = start({ conversations: [] });
+    const says = (line: string) =>
+      expect(result.current).toMatchObject({ noMatch: line, heard: line });
+    // Ravi can't be with people of other chapters.
+    act(() => result.current.pickOutside(KAI));
+    act(() => result.current.setQuery("ravi"));
+    says("No one who can be added matches “ravi”.");
+    act(() => result.current.removeLast());
+    act(() => result.current.setQuery("zzz"));
+    says("No one matches “zzz”.");
+    act(() => result.current.setQuery(""));
+    act(() => result.current.pick("ravi"));
+    act(() => result.current.setQuery("kai"));
+    says("No one who can be added matches “kai”.");
+    act(() => result.current.removeLast());
+    // Sam can be, but not beside somebody who is only written to alone.
+    act(() => result.current.pick("sam"));
+    page.elsewhere = {
+      people: [outsidePersonFixture({ user_id: "kim", can_group: false })],
+    };
+    act(() => result.current.setQuery("kim"));
+    says("No one who can be added matches “kim”.");
+  });
+
+  it.each([
+    ["failed", { failed: true }],
+    ["weren't asked for so short a name", { asked: false }],
+  ])("answers for the chapter alone where the others %s", (_, elsewhere) => {
+    page.elsewhere = elsewhere;
+    const { result } = start({ conversations: [] });
+    act(() => result.current.pickOutside(KAI));
+    act(() => result.current.setQuery("le"));
+    expect(result.current.noMatch).toBe(
+      "No one in your chapter who can be added matches “le”.",
+    );
+  });
+
+  it("starts one group with them, and says that Message all put them there", async () => {
+    const view = toBoth();
+    await send(view);
+    expect(page.startShared).toHaveBeenCalledExactlyOnceWith({
+      people: [
+        { user_id: "sam", chapter_id: "chapter" },
+        { user_id: "kai", chapter_id: "delta" },
+      ],
+    });
+    expect(openConversation).toHaveBeenCalledExactlyOnceWith("g-new");
+    expect(kept().text).toBe("Rides at six?");
+    const first = takeFirstMessage("g-new", "me");
+    expect(first?.text).toBe("Rides at six?");
+    act(() => first?.sent());
+    expect(kept()).toEqual({ to: [], text: "" });
+    // Drawn as it was sent, until the conversation is in its place.
+    expect(view.result.current.text).toBe("Rides at six?");
+
+    writeDraftToOutside("me", "chapter", [KAI, LEE], { all: true });
+    await send(start({ conversations: [] }));
+    expect(page.startShared).toHaveBeenLastCalledWith(
+      expect.objectContaining({ from_all: true }),
+    );
+  });
+
+  it("goes into the group there is with exactly them", async () => {
+    keepNewMessageDraft("me", "chapter", { to: ["sam", KAI], text: "Hi" });
+    share({ groups: [groupRow("g-1")] });
+    const view = start({ conversations: [groupRow("g-1")] });
+    expect(view.result.current.conversations.map(({ id }) => id)).toEqual([
+      "g-1",
+    ]);
+    await send(view);
+    expect(page.startShared).not.toHaveBeenCalled();
+    expect(openConversation).toHaveBeenCalledWith("g-1");
+    expect(takeFirstMessage("g-1", "me")?.text).toBe("Hi");
+  });
+
+  it.each([
+    [
+      "just answered with",
+      () => {
+        page.startShared.mockResolvedValue({
+          conversation: sharedGroupFixture("g-new", { texts_left: 0 }),
+          created: false,
+        });
+        return [];
+      },
+    ],
+    [
+      "listed",
+      () => {
+        const row = groupRow("g-new", { texts_left: 0 });
+        share({ groups: [row] });
+        return [row];
+      },
+    ],
+  ])(
+    "leaves the words in the box of a group %s that takes none until a reply",
+    async (_, given) => {
+      keepNewMessageDraft("me", "chapter", { to: ["sam", KAI], text: "Hi" });
+      await send(start({ conversations: given() }));
+      expect(openConversation).toHaveBeenCalledWith("g-new");
+      expect(takeFirstMessage("g-new", "me")).toBeNull();
+      const waits = takeFirstMessage("g-new", "me", { held: true });
+      expect(waits?.text).toBe("Hi");
+      expect(kept().text).toBe("Hi");
+      act(() => waits?.sent());
+      expect(kept().text).toBe("");
+    },
+  );
+
+  it("takes out who can't be in it when it is refused, and keeps the words", async () => {
+    page.startShared.mockRejectedValue({ statusCode: 404 });
+    page.whoCant.mockResolvedValue(new Set(["kai:delta"]));
+    const view = toBoth();
+    await send(view);
+    expect(failed).toHaveBeenCalledExactlyOnceWith(NEW_SHARED_GROUP_REFUSED);
+    expect(toOf(view.result)).toEqual(["sam"]);
+    expect(view.result.current).toMatchObject({
+      text: "Rides at six?",
+      starting: false,
+    });
+    expect(openConversation).not.toHaveBeenCalled();
+  });
+
+  it("keeps everyone, their words and what waits, when nobody in it can be", async () => {
+    page.startShared.mockRejectedValue({ statusCode: 404 });
+    page.whoCant.mockResolvedValue(new Set(["lee:delta", "kai:delta"]));
+    const draft = {
+      to: [LEE, KAI],
+      text: "Mixer on the 16th?",
+      aside: { to: ["sam"], text: "Hey" },
+    };
+    keepNewMessageDraft("me", "chapter", draft);
+    const view = start({ conversations: [] });
+    await send(view);
+    expect(failed).toHaveBeenCalledExactlyOnceWith(NEW_SHARED_GROUP_REFUSED);
+    expect(kept()).toEqual(draft);
+    expect(view.result.current.starting).toBe(false);
+  });
+
+  it("says whether To takes another name after a pick", () => {
+    page.elsewhere = { people: [LEE, KAI, ALONE] };
+    const { result } = start();
+    const pick = (person: OutsidePerson) => {
+      let typesOn: boolean | undefined;
+      act(() => void (typesOn = result.current.pickOutside(person)));
+      return typesOn;
+    };
+    expect(pick(LEE)).toBe(true);
+    expect(pick(KAI)).toBe(true);
+    act(() => keepNewMessageDraft("me", "chapter", { to: [], text: "" }));
+    expect(pick(ALONE)).toBe(false);
+    act(() => keepNewMessageDraft("me", "chapter", { to: [], text: "" }));
+    expect(pick({ ...LEE, reach: "sent" })).toBe(true);
+    expect(tell).toHaveBeenCalledOnce();
+  });
+
+  it("keeps everyone when nobody can be told apart, and asks once a press", async () => {
+    page.startShared.mockRejectedValue({ statusCode: 404 });
+    const view = toBoth();
+    await send(view);
+    expect(toOf(view.result)).toEqual(["sam", "kai:delta"]);
+    expect(page.startShared).toHaveBeenCalledOnce();
+    expect(page.whoCant).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      { statusCode: 429, code: SHARED_GROUP_DAILY_LIMIT_CODE },
+      SHARED_GROUP_DAILY_LIMIT_REFUSAL,
+    ],
+    [{ statusCode: 403, code: "chat.shared_stopped" }, "Stopped for a week."],
+    [{ statusCode: 403, code: "chat.shared_unchecked" }, "Not checked yet."],
+    [{ statusCode: 403, code: "chat.shared_too_new" }, "A day after you join."],
+    // They left the one they made, which nobody has answered.
+    [{ statusCode: 403, code: SHARED_WAIT_CODE }, "Wait for a reply."],
+  ])(
+    "says the API's own sentence, and keeps all of it",
+    async (error, line) => {
+      page.startShared.mockRejectedValue({ ...error, message: line });
+      const view = toBoth();
+      await send(view);
+      expect(failed).toHaveBeenCalledExactlyOnceWith(line);
+      expect(page.whoCant).not.toHaveBeenCalled();
+      expect(kept()).toEqual({ to: ["sam", KAI], text: "Rides at six?" });
+    },
+  );
+
+  it("goes into the one a lost answer made, on the next press", async () => {
+    page.startShared.mockRejectedValue({ statusCode: 500 });
+    keepNewMessageDraft("me", "chapter", { to: ["sam", KAI], text: "Hi" });
+    const conversations: ReturnType<typeof groupRow>[] = [];
+    const view = start({ conversations });
+    await send(view);
+    expect(view.result.current.text).toBe("Hi");
+    expect(toOf(view.result)).toEqual(["sam", "kai:delta"]);
+    view.unmount();
+    await send(start({ conversations: [groupRow("g-1")] }));
+    expect(page.startShared).toHaveBeenCalledOnce();
+    expect(openConversation).toHaveBeenCalledWith("g-1");
+  });
+
+  it("sends nothing from a start that answers after New message closed", async () => {
+    const view = toBoth();
+    act(() => view.result.current.send("Rides at six?"));
+    view.unmount();
+    await act(async () => undefined);
+    expect(openConversation).not.toHaveBeenCalled();
+    expect(takeFirstMessage("g-new", "me")).toBeNull();
+    expect(kept().to).toEqual(["sam", KAI]);
+  });
+});
+
 describe("someone who can only be asked", () => {
   const LEE = outsidePersonFixture({
     user_id: "lee",
@@ -794,7 +1264,7 @@ describe("someone who can only be asked", () => {
     reach: "request",
   });
   const to = (person = LEE, words = "Can we borrow your grill?") => {
-    act(() => writeDraftToOutside("me", "chapter", person));
+    act(() => writeDraftToOutside("me", "chapter", [person]));
     const view = start();
     act(() => view.result.current.setText(words));
     return view;
@@ -892,7 +1362,7 @@ describe("someone who can only be asked", () => {
     act(() => view.result.current.setText("a".repeat(501)));
     expect(view.result.current.needs).toBe(BETWEEN_WORDS.requestTooLong);
     act(() => view.result.current.removeLast());
-    act(() => writeDraftToOutside("me", "chapter", KAI));
+    act(() => writeDraftToOutside("me", "chapter", [KAI]));
     act(() => view.result.current.setText("a".repeat(501)));
     expect(view.result.current).toMatchObject({
       asRequest: false,
@@ -1069,7 +1539,7 @@ describe("someone who can only be asked", () => {
     act(() => result.current.pickOutside({ ...LEE, reach: "sent" }));
     expect(tell).toHaveBeenCalledWith(BETWEEN_WORDS.alreadyAsked);
     expect(result.current.toSomeone).toBe(false);
-    expect(kept().outside).toBeUndefined();
+    expect(kept().to).toEqual([]);
   });
 
   it("is written to, not asked, once they asked first", async () => {
@@ -1123,7 +1593,7 @@ describe("someone who can only be asked", () => {
       member_ids: ["lee"],
       display_order: 0,
     };
-    act(() => writeDraftToOutside("me", "chapter", LEE));
+    act(() => writeDraftToOutside("me", "chapter", [LEE]));
     const view = start({ conversations: [row] });
     act(() => view.result.current.setText("Can we borrow your grill?"));
     await send(view);

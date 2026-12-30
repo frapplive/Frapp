@@ -160,18 +160,20 @@ export function useSuggestionActions({
       onSend: (
         reason: SuggestionReportReason,
         details: string,
-        close: () => void,
+        settle: (went: boolean) => void,
       ) => {
-        if (!reporting) return;
+        if (!reporting) return settle(false);
         report.mutate(
           { target: reporting, reason, details },
           {
             onSuccess: () => {
               tell(WORDS.reportSent);
-              close();
+              settle(true);
             },
-            onError: (error) =>
-              tell(failureLine(error, REPORT_FAILED_TITLE), "failed"),
+            onError: (error) => {
+              tell(failureLine(error, REPORT_FAILED_TITLE), "failed");
+              settle(false);
+            },
           },
         );
       },

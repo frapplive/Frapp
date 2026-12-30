@@ -14,7 +14,7 @@ Neither is required, so neither blocks a merge. `DOCS_CHECKS` in [`required-chec
 Every Infisical environment slug named in the scanned files must be a real one. An environment's display name and its slug are different strings, so never work out a slug from a name.
 
 - `INFISICAL_ENV_SLUGS` in the script is the slug list, copied from **Infisical → Project Settings → Environments**. [`ENV_REFERENCE.md`](../internal/environment/ENV_REFERENCE.md) § Infisical Environments is checked against it. After a real rename, change both. Don't widen the list to silence a failure.
-- It scans only `SCAN_ROOTS`, and only the syntaxes the script names. An unquoted `env-slug: prod` or anything under `.claude/`, `scripts/` or `apps/` isn't seen.
+- It scans only `SCAN_ROOTS`, and only the syntaxes the script names. Anything under `.claude/`, `scripts/` or `apps/` isn't seen.
 - It can't see a rename in the dashboard. That shows up as a failed deploy.
 
 ## What none of these check

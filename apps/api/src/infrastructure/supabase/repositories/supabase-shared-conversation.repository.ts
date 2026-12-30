@@ -16,7 +16,9 @@ import type {
   SharedConversationRow,
   SharedDmRow,
   SharedFinderState,
+  SharedGroupRow,
   StartSharedDmRead,
+  StartSharedGroupRead,
 } from '#domain/entities/shared-conversation.entity';
 import type {
   ISharedConversationRepository,
@@ -82,16 +84,27 @@ export class SupabaseSharedConversationRepository implements ISharedConversation
     return data;
   }
 
+  findReaders(channelId: string): Promise<ChatChannelReader[]> {
+    return this.everyoneIn('chat_channel_people', channelId);
+  }
+
+  findShownPeople(channelId: string): Promise<ChatChannelReader[]> {
+    return this.everyoneIn('chat_channel_shown_people', channelId);
+  }
+
   /**
    * Paged: PostgREST cuts an answer at 1000 rows with no error, and a public
    * channel's readers are its whole chapter.
    */
-  async findReaders(channelId: string): Promise<ChatChannelReader[]> {
+  private async everyoneIn(
+    who: 'chat_channel_people' | 'chat_channel_shown_people',
+    channelId: string,
+  ): Promise<ChatChannelReader[]> {
     const { rows } = await fetchCountedPages(
       (from, to, withCount) =>
         this.supabase
           .rpc(
-            'chat_channel_people',
+            who,
             { p_channel_id: channelId },
             withCount ? { count: 'exact' } : undefined,
           )
@@ -109,6 +122,77 @@ export class SupabaseSharedConversationRepository implements ISharedConversation
     });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
+  }
+
+  async findGroups(
+    chapterId: string,
+    userId: string,
+  ): Promise<SharedGroupRow[]> {
+    const { data, error } = await this.supabase.rpc('shared_groups', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async findGroupPeople(chapterId: string, userId: string): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc('shared_group_own_people', {
+      p_viewer: userId,
+      p_chapter_id: chapterId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).map(({ user_id }) => user_id);
+  }
+
+  async startGroup(
+    chapterId: string,
+    userId: string,
+    people: readonly OutsidePersonRef[],
+    group: Parameters<ISharedConversationRepository['startGroup']>[3],
+  ): Promise<StartSharedGroupRead> {
+    const { data, error } = await this.supabase.rpc('start_shared_group', {
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+      p_people: people.map(({ user_id }) => user_id),
+      p_chapters: people.map(({ chapter_id }) => chapter_id),
+      p_name: group.name,
+      p_most: group.most,
+      p_daily_limit: group.perDay,
+      p_min_hours: group.afterHours,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async nameGroup(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    name: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('name_shared_group', {
+      p_channel_id: channelId,
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+      p_name: name,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async leaveGroup(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('leave_shared_group', {
+      p_channel_id: channelId,
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 
   async finderState(
@@ -394,6 +478,32 @@ export class SupabaseSharedConversationRepository implements ISharedConversation
       .from('chat_shared_stops')
       .delete()
       .eq('user_id', userId);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async findEnded(limit: number): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc(
+      'find_ended_shared_conversations',
+      { p_limit: limit },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async deleteEnded(channelId: string): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc(
+      'delete_ended_shared_conversation',
+      { p_channel_id: channelId },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data === true;
+  }
+
+  async forgetEnded(channelId: string): Promise<void> {
+    const { error } = await this.supabase.rpc(
+      'forget_ended_shared_conversation',
+      { p_channel_id: channelId },
+    );
     if (error) throw new SupabaseQueryError(error);
   }
 }

@@ -1,96 +1,43 @@
 import {
-  messageReportProblem,
-  outsideReportWords,
+  REPORT_REASON_CHOICES,
+  useMessageReport,
+  useOutsideReport,
+  useReportForm,
+  type ReportFormProps,
 } from "@repo/hooks/moderation-forms";
 import type { MetIn } from "@repo/hooks/shared-conversations-cache";
-import { useState } from "react";
-import { useHeld } from "@repo/hooks/ask-first";
 import { StyleSheet, Text, View } from "react-native";
 import {
-  REPORT_ALREADY_BODY,
-  REPORT_ALREADY_TITLE,
   REPORT_DETAILS_LABEL,
   REPORT_FORM_PROMPT,
-  REPORT_REASON_NEEDED,
-  REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
-  REPORT_SENT_TITLE,
-  reportSentBody,
 } from "@repo/chat-core/report-copy";
 import { useReportMessage, useReportOutside } from "@repo/hooks";
-import { REPORT_DETAILS_MAX_LENGTH, toastLine } from "@repo/validation";
+import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Field, TextArea } from "@repo/ui/phone/field";
 import { PickerList } from "@repo/ui/phone/picker";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { errorToast, toast } from "@repo/ui/phone/toast";
 
-type ReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
-
-const REASONS = REPORT_REASON_OPTIONS.map(({ reason, label }) => ({
-  value: reason,
-  label,
-}));
+const TOASTS = { toast, errorToast };
 
 /**
- * Report a message on the phone (#6978), web's `ReportDialog` as a sheet
- * with its words and reasons: why, and a few words more if the member
- * wants. The chapter's officers read it, or Frapp for a message between
- * chapters, and the member reported is never told.
+ * Report a message on the phone (`useMessageReport`, #6978), web's
+ * `ReportDialog` as a sheet.
  */
-export function ReportSheet({
-  messageId,
-  onClose,
-}: {
+export function ReportSheet(props: {
   /** The message being reported, or `null` while the sheet is shut. */
   messageId: string | null;
   onClose: () => void;
 }) {
   const report = useReportMessage();
-  return (
-    <ReportForm
-      open={messageId !== null}
-      track="Report message"
-      pending={report.isPending}
-      onClose={onClose}
-      onSend={(reason, details, close) => {
-        if (!messageId) return;
-        report.mutate(
-          { messageId, reason, details },
-          {
-            onSuccess: (result) => {
-              toast({
-                line: result.alreadyReported
-                  ? toastLine(REPORT_ALREADY_TITLE, REPORT_ALREADY_BODY)
-                  : toastLine(
-                      REPORT_SENT_TITLE,
-                      reportSentBody(result.report.to),
-                    ),
-                track: "report-sheet: report sent",
-              });
-              close();
-            },
-            onError: (error) =>
-              errorToast({
-                line: messageReportProblem(error),
-                track: "report-sheet: toast line",
-              }),
-          },
-        );
-      }}
-    />
-  );
+  const form = useMessageReport({ ...props, report, toasts: TOASTS });
+  return <ReportForm track="Report message" {...form} />;
 }
 
-/**
- * Reports someone at another chapter to Frapp's team: a conversation with them
- * whole, or the request they sent.
- */
-export function ReportOutsideSheet({
-  of,
-  onClose,
-  onSent,
-}: {
+/** Report someone at another chapter to Frapp (`useOutsideReport`). */
+export function ReportOutsideSheet(props: {
   /** What is being reported, or `null` while the sheet is shut. */
   of: MetIn | null;
   onClose: () => void;
@@ -98,40 +45,15 @@ export function ReportOutsideSheet({
   onSent?: () => void;
 }) {
   const report = useReportOutside();
-  const words = outsideReportWords(useHeld(of));
-  return (
-    <ReportForm
-      open={of !== null}
-      track={words.title}
-      line={words.line}
-      pending={report.isPending}
-      onClose={onClose}
-      onSend={(reason, details, close) => {
-        if (!of) return;
-        report.mutate(
-          { of, reason, details },
-          {
-            onSuccess: ({ alreadyReported }) => {
-              toast({
-                line: words.sent(alreadyReported),
-                track: "report-sheet: outside report sent",
-              });
-              close();
-              onSent?.();
-            },
-            onError: (error) =>
-              errorToast({
-                line: words.problem(error),
-                track: "report-sheet: outside report failed",
-              }),
-          },
-        );
-      }}
-    />
-  );
+  const form = useOutsideReport({ ...props, report, toasts: TOASTS });
+  return <ReportForm track={form.title} {...form} />;
 }
 
-/** The form itself, whatever is being reported and whoever reads it. */
+/**
+ * The form itself, whatever is being reported and whoever reads it. It can't
+ * be left while the report is out, as web's can't: closed then, it would say
+ * nothing of a report that didn't go.
+ */
 export function ReportForm({
   open,
   track,
@@ -139,38 +61,21 @@ export function ReportForm({
   pending,
   onSend,
   onClose,
-}: {
-  open: boolean;
-  /** What it is recorded under when it opens and closes. */
-  track: string;
-  /** Under its title, where who reads what isn't plain. */
-  line?: string;
-  pending: boolean;
-  /** `close` once it has gone: a failure keeps what was written. */
-  onSend: (reason: ReportReason, details: string, close: () => void) => void;
-  onClose: () => void;
-}) {
-  const [reason, setReason] = useState<ReportReason | null>(null);
-  const [details, setDetails] = useState("");
-  const close = () => {
-    setReason(null);
-    setDetails("");
-    onClose();
-  };
+}: ReportFormProps) {
+  const form = useReportForm({ onSend, onClose });
   return (
     <Sheet
       track={track}
       open={open}
-      onClose={close}
+      onClose={form.close}
       title={REPORT_FORM_PROMPT}
-      changed={reason !== null || details !== ""}
+      changed={form.changed}
+      busy={pending}
       commit={{
         label: REPORT_SEND_LABEL,
-        unmet: reason ? null : REPORT_REASON_NEEDED,
+        unmet: form.unmet,
         pending,
-        onPress: () => {
-          if (reason) onSend(reason, details, close);
-        },
+        onPress: form.send,
       }}
     >
       <View style={styles.body}>
@@ -178,15 +83,15 @@ export function ReportForm({
         <PickerList
           inline
           label={REPORT_FORM_PROMPT}
-          value={reason}
-          options={REASONS}
-          onPick={setReason}
+          value={form.reason}
+          options={REPORT_REASON_CHOICES}
+          onPick={form.setReason}
         />
         <Field label={REPORT_DETAILS_LABEL}>
           <TextArea
-            value={details}
+            value={form.details}
             maxLength={REPORT_DETAILS_MAX_LENGTH}
-            onChangeText={setDetails}
+            onChangeText={form.setDetails}
           />
         </Field>
       </View>

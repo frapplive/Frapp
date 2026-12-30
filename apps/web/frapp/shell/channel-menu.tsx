@@ -17,6 +17,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import {
   CHANNEL_ALBUM_WORDS,
   CONVERSATION_MENU_WORDS,
+  isGroupConversation,
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
@@ -33,7 +34,11 @@ import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
-import { chatAddress, useOpenChannelDesk } from "./open-channel";
+import {
+  chatAddress,
+  useLeaveForMessages,
+  useOpenChannelDesk,
+} from "./open-channel";
 import { albumAddress } from "./pages";
 import { copyText } from "@repo/ui/web/copy";
 import { useRouter } from "@repo/ui/web/page-move";
@@ -131,13 +136,10 @@ export function useChannelRowMenus({
   /**
    * The menu also serves direct conversations: Name a group, Hide a
    * one-to-one or Leave a group, and Report one with someone at another
-   * chapter, each asking first. `titleOf` names the
-   * conversation in the question; `onLeft` runs once it has left the list.
+   * chapter, each asking first. `titleOf` names the conversation in the
+   * question. Leaving the one that is open shows Messages' list again.
    */
-  conversations?: {
-    titleOf: (channel: MenuChannel) => string;
-    onLeft?: (channelId: string) => void;
-  };
+  conversations?: { titleOf: (channel: MenuChannel) => string };
   /** Rows this surface already shows as controls of its own. */
   omit?: readonly ChannelRowActionKey[];
 }) {
@@ -156,7 +158,8 @@ export function useChannelRowMenus({
     tellAs("channel-menu: line"),
   );
   const editing = useCategoryEditing(categoryActions.remove);
-  const leave = useLeaveChannel().mutate;
+  const leave = useLeaveChannel().mutateAsync;
+  const showMessages = useLeaveForMessages();
   const categoryOf = (id: string) =>
     categories.find((category) => category.id === id) ?? null;
 
@@ -242,17 +245,18 @@ export function useChannelRowMenus({
     return rows.map((row) => (row === "separator" ? row : toEntry(row)));
   };
 
+  // The promise, not `mutate`'s own callbacks: those are dropped once this menu
+  // has gone, and a header's goes with the conversation it leaves.
   const leaveNow = (channel: MenuChannel) =>
-    leave(channel.id, {
-      onSuccess: () => conversations?.onLeft?.(channel.id),
-      onError: (error) =>
+    leave(channel.id).then(
+      () => showMessages(channel.id),
+      (error: unknown) =>
         errorToast({
-          line:
-            channel.type === "GROUP_DM"
-              ? failureLine(error, CONVERSATION_MENU_WORDS.leaveFailed)
-              : failureLine(error, HIDE_CONVERSATION_FAILED_TITLE),
+          line: isGroupConversation(channel)
+            ? failureLine(error, CONVERSATION_MENU_WORDS.leaveFailed)
+            : failureLine(error, HIDE_CONVERSATION_FAILED_TITLE),
         }),
-    });
+    );
 
   const dialogs = (
     <>
@@ -285,10 +289,10 @@ export function useChannelRowMenus({
         <>
           <LeaveConversationDialog
             open={leaving !== null}
-            group={leaving?.type === "GROUP_DM"}
+            group={leaving !== null && isGroupConversation(leaving)}
             name={leaving ? conversations.titleOf(leaving) : ""}
             onClose={() => setLeaving(null)}
-            onConfirm={() => leaving && leaveNow(leaving)}
+            onConfirm={() => void (leaving && leaveNow(leaving))}
           />
           <NameConversationDialog
             open={naming !== null}

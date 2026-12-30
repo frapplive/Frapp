@@ -309,7 +309,10 @@ export async function createChatServiceFixture() {
     findForPerson: jest.fn().mockResolvedValue([]),
     findPeople: jest.fn().mockResolvedValue(null),
     findReaders: jest.fn().mockResolvedValue([]),
+    findShownPeople: jest.fn().mockResolvedValue([]),
     findDirects: jest.fn().mockResolvedValue([]),
+    findGroups: jest.fn().mockResolvedValue([]),
+    findGroupPeople: jest.fn().mockResolvedValue([]),
     finderState: jest.fn().mockResolvedValue('none'),
     findFindableSetting: jest.fn().mockResolvedValue(null),
     setFindable: jest.fn().mockResolvedValue(null),
@@ -318,6 +321,9 @@ export async function createChatServiceFixture() {
     findPeopleInReach: jest.fn().mockResolvedValue([]),
     findPersonCard: jest.fn().mockResolvedValue(null),
     startDirect: jest.fn().mockResolvedValue({ refused: 'not_found' }),
+    startGroup: jest.fn().mockResolvedValue({ refused: 'not_found' }),
+    nameGroup: jest.fn().mockResolvedValue(false),
+    leaveGroup: jest.fn().mockResolvedValue(false),
     findRequestsSent: jest.fn().mockResolvedValue([]),
     findRequestsReceived: jest.fn().mockResolvedValue([]),
     sendRequest: jest.fn().mockResolvedValue({ refused: 'not_found' }),
@@ -330,6 +336,9 @@ export async function createChatServiceFixture() {
     findStop: jest.fn().mockResolvedValue(null),
     stop: jest.fn().mockResolvedValue(undefined),
     liftStop: jest.fn().mockResolvedValue(undefined),
+    findEnded: jest.fn().mockResolvedValue([]),
+    deleteEnded: jest.fn().mockResolvedValue(true),
+    forgetEnded: jest.fn().mockResolvedValue(undefined),
   };
 
   // Message threads (#3785): auto-follow and the read cursor on a thread send.

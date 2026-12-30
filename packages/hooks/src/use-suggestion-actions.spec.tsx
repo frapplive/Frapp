@@ -139,10 +139,10 @@ describe("the board's menus (#8869)", () => {
       open: true,
       title: WORDS.reportComment,
     });
-    const close = vi.fn();
-    act(() => result.current.report.onSend("spam", "", close));
+    const settle = vi.fn();
+    act(() => result.current.report.onSend("spam", "", settle));
     await waitFor(() => expect(tell).toHaveBeenCalledWith(WORDS.reportSent));
-    expect(close).toHaveBeenCalledOnce();
+    expect(settle.mock.calls).toEqual([[true]]);
     expect(server.writes()[0]?.body).toEqual({
       reason: "spam",
       comment_id: "c1",
@@ -153,11 +153,11 @@ describe("the board's menus (#8869)", () => {
     const { server, result, press } = menus();
     press(result.current.cardRows(card), "report");
     server.refuse("POST /v1/suggestions/{id}/reports");
-    const close = vi.fn();
-    act(() => result.current.report.onSend("spam", "", close));
+    const settle = vi.fn();
+    act(() => result.current.report.onSend("spam", "", settle));
     await waitFor(() => expect(tell).toHaveBeenCalledOnce());
     expect(tell.mock.calls[0]?.[1]).toBe("failed");
-    expect(close).not.toHaveBeenCalled();
+    expect(settle.mock.calls).toEqual([[false]]);
   });
 
   it("gives every row its own name for PostHog", () => {

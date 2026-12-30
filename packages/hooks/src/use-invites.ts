@@ -16,6 +16,7 @@ import { inviteLongDate } from "./invite-card";
 import { rereadMyChapters } from "./use-chapters";
 import { rushPipelineKeys } from "./use-rush-pipeline";
 import type { components } from "@repo/api-sdk";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /**
  * One row of `GET /v1/invites` (#3607): who it went to (`email`, null for a
@@ -185,6 +186,7 @@ export function invitedListQuery(
       };
     },
     staleTime: 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

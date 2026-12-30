@@ -1,7 +1,8 @@
 import {
   auditLogAllowsChange,
   isAskAnswerPostedBy,
-  isOneToOne,
+  MESSAGE_MENU_WORDS,
+  MESSAGE_WORDS,
 } from "@repo/validation";
 import { isBlockableSender } from "./blocks";
 import { cardNote } from "./card-note";
@@ -504,21 +505,56 @@ export function copyableText(
   return copy.content.trim() ? copy.content : null;
 }
 
+/** Apart from the menu's Copy, whose words did send. */
+const COPY_UNSENT = "Copy unsent text";
+
+/** What can be done about a message that couldn't be sent, as its line draws it. */
+type NotSentAction = {
+  label: string;
+  /** The name its presses are recorded under. */
+  track: string;
+  danger?: boolean;
+  onPress: () => void;
+};
+
 /**
- * Whether a channel offers message threads (#3785): channels and group DMs,
- * read-only ones included; not between two people and never the audit log.
- * The API's `channelAllowsThreads` is the rule; this mirrors it for the UI.
+ * The line under a message that couldn't be sent, and what it offers, in
+ * order. One that never can be says why, and offers its words to copy instead
+ * of Retry.
  */
-export function channelAllowsThreads(channel: {
-  type?: string | null;
-  is_audit_log?: boolean | null;
-}): boolean {
-  return !isOneToOne(channel) && channel.is_audit_log !== true;
+export function notSentOf(
+  message: ChatMessage,
+  does: {
+    retry: () => void;
+    /** `target` is the name the copy is recorded under. */
+    copy: (words: string, target: string) => void;
+    discard: () => void;
+  },
+): { says: string; actions: NotSentAction[] } {
+  const never = message._final === true;
+  const words = never ? copyableText(message) : null;
+  const { retry, discard, notSent } = MESSAGE_WORDS;
+  return {
+    says: (never && message._error) || notSent,
+    actions: [
+      ...(never ? [] : [{ label: retry, track: retry, onPress: does.retry }]),
+      ...(words === null
+        ? []
+        : [
+            {
+              label: MESSAGE_MENU_WORDS.copyText,
+              track: COPY_UNSENT,
+              onPress: () => does.copy(words, COPY_UNSENT),
+            },
+          ]),
+      { label: discard, track: discard, danger: true, onPress: does.discard },
+    ],
+  };
 }
 
 /**
  * Whether a message offers **Start thread** (#3785), in a channel that offers
- * threads at all (`channelAllowsThreads`): not a reply inside a thread (a
+ * threads at all (`allowsThreads`): not a reply inside a thread (a
  * thread can't hold one), not a parent that already has replies (its chip
  * opens that thread), and not a deleted or imported message. One rule for
  * web's action bar and mobile's long-press sheet.

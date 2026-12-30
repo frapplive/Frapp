@@ -19,6 +19,7 @@ import {
   type components,
 } from "@repo/api-sdk";
 import type { EventAttendanceStatus } from "@repo/validation";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** The key {@link useEvents} reads, for writers and the kept-answer caches. */
 export function eventsQueryKey(chapterId: string | null | undefined) {
@@ -84,6 +85,7 @@ export function eventsQuery(client: FrappClient, chapterId: string | null) {
       return data;
     },
     staleTime: 30_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

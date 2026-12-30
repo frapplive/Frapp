@@ -223,7 +223,7 @@ describe("Infisical call sites", () => {
     // indistinguishable from a file with no slugs in it.
     for (const { name, text } of workflows) {
       // Comment lines are dropped before the window is taken: a commented-out
-      // `# env-slug: "staging"` sitting near a call site would otherwise satisfy
+      // `# env-slug: "prod"` sitting near a call site would otherwise satisfy
       // this, which is the same prose-satisfies-assertion hole the warn check
       // had. Positional line numbers are kept for the failure message.
       const lines = linesOf(text).map((l) => (/^\s*#/.test(l) ? "" : l));
@@ -235,7 +235,7 @@ describe("Infisical call sites", () => {
         const value = m[1].trim();
         assert.match(
           value,
-          /^"(staging|prod)"$/,
+          /^"prod"$/,
           `${name}:${i + 1} must pass a QUOTED LITERAL slug (got ${value}). ` +
             `An expression here is invisible to check-env-slugs.mjs.`,
         );
@@ -259,7 +259,7 @@ describe("Infisical call sites", () => {
       // that prose satisfy this assertion -- deleting the real input left the
       // suite green. Caught by mutation-checking this file, not by review.
       // Quote-tolerant. YAML makes `warn` and `"warn"` the same value, and every
-      // other input at these call sites IS quoted (`env-slug: "staging"`,
+      // other input at these call sites IS quoted (`env-slug: "prod"`,
       // `method: "universal"`), so the quoted spelling is the likely one. The
       // bare-word-only form failed OPEN: a second site could pass
       // `on-missing-credentials: "warn"` — a production deploy proceeding past

@@ -8,7 +8,13 @@ const folds = { onFoldedChange: () => {} };
 /** Every heading there can be, and the parts both drawings must show. */
 export const sectionHeaderStates: Record<
   string,
-  { props: SectionHeaderProps; draws: Part[]; symbols?: string[] }
+  {
+    props: SectionHeaderProps;
+    draws: Part[];
+    symbols?: string[];
+    /** The words of its action, which each app draws as its own link. */
+    action?: string;
+  }
 > = {
   "a part of a page": {
     props: { title: "Tasks", size: "title" },
@@ -34,6 +40,11 @@ export const sectionHeaderStates: Record<
       countTone: "unread",
     },
     draws: ["frame", "name", "title"],
+  },
+  "With an action": {
+    props: { title: "Members", size: "label", count: 12 },
+    draws: ["frame", "name", "title", "count"],
+    action: "Message all",
   },
   "open, and folds": {
     props: { title: "House", size: "label", ...folds },

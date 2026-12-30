@@ -8,8 +8,8 @@ import { firstNameOf } from "./name-parts";
 
 /**
  * Conversations that people from more than one chapter are in: a council's job
- * channels, its announcements, and two people writing to each other, the first
- * message of which can be a request
+ * channels, its announcements, two people writing to each other, the first
+ * message of which can be a request, and a group
  * (`spec/behavior/chat/between-chapters.md`). The test every surface asks
  * before it offers what only a chapter's own channel has, and the words both
  * apps show.
@@ -20,6 +20,7 @@ export const BETWEEN_CHAPTERS_TYPES = [
   "COUNCIL_JOB",
   "COUNCIL_ANNOUNCEMENTS",
   "SHARED_DM",
+  "SHARED_GROUP",
 ] as const;
 export type BetweenChaptersType = (typeof BETWEEN_CHAPTERS_TYPES)[number];
 
@@ -33,14 +34,49 @@ export function isOneToOne(channel: { type?: string | null }): boolean {
   return channel.type === "DM" || channel.type === "SHARED_DM";
 }
 
+/** Whether it is a group's own conversation, in one chapter or between several. */
+export function isGroupConversation(channel: {
+  type?: string | null;
+}): boolean {
+  return channel.type === "GROUP_DM" || channel.type === "SHARED_GROUP";
+}
+
+/**
+ * Whether a conversation takes message threads. A chapter's and a council's
+ * channels and a chapter's groups do, read-only ones included. The audit log
+ * doesn't, nor do people's own conversations with each other: two people's, or a
+ * group between chapters.
+ */
+export function allowsThreads(channel: {
+  type?: string | null;
+  is_audit_log?: boolean | null;
+}): boolean {
+  return (
+    !isOneToOne(channel) &&
+    channel.type !== "SHARED_GROUP" &&
+    channel.is_audit_log !== true
+  );
+}
+
 /**
  * How many messages someone at another chapter can be sent before they first
- * write back. `shared_first_texts()` in the database is the same number.
+ * write back. In a group it is how many each person can send before somebody of
+ * a chapter other than theirs writes. `shared_first_texts()` in the database is
+ * the same number.
  */
 export const SHARED_FIRST_TEXTS = 3;
 
 /** How many conversations one person can start in a day, from every chapter together. */
 export const SHARED_STARTS_PER_DAY = 20;
+
+/**
+ * How many people a group between chapters holds, the one who starts it
+ * included. More than a chapter's own, so a whole exec board fits.
+ */
+export const MAX_SHARED_GROUP_PEOPLE = 20;
+
+/** How many of those one person can start in a day, from every chapter together. */
+export const SHARED_GROUPS_PER_DAY = 5;
 
 /** How long someone has to be in a chapter before they start or ask from it. */
 export const SHARED_START_AFTER_HOURS = 24;
@@ -64,7 +100,7 @@ export const SHARED_REQUESTS_TO_A_CHAPTER_PER_WEEK = 3;
  * registers for pushes (`push_tokens.opens`). Someone whose phones all lack one
  * can't be sent it, and `chat_reach_people()` reads the same word.
  */
-export const PHONE_OPENS = ["requests"] as const;
+export const PHONE_OPENS = ["requests", "groups"] as const;
 
 /**
  * Where a client caches the caller's conversations between chapters. The
@@ -118,6 +154,8 @@ export const SHARED_UNCHECKED_CODE = "chat.shared_unchecked";
 export const SHARED_TOO_NEW_CODE = "chat.shared_too_new";
 /** They started {@link SHARED_STARTS_PER_DAY} today. */
 export const SHARED_DAILY_LIMIT_CODE = "chat.shared_daily_limit";
+/** They started {@link SHARED_GROUPS_PER_DAY} groups today. */
+export const SHARED_GROUP_DAILY_LIMIT_CODE = "chat.shared_group_daily_limit";
 /** The person can only be asked, by a request. */
 export const SHARED_ASK_FIRST_CODE = "chat.shared_ask_first";
 /** They already sent this person a request, whatever became of it. */
@@ -147,6 +185,7 @@ export const SHARED_UNCHECKED_REFUSAL =
 export const SHARED_TOO_NEW_REFUSAL =
   "You can start conversations with other chapters a day after you join.";
 export const SHARED_DAILY_LIMIT_REFUSAL = `You can start ${SHARED_STARTS_PER_DAY} conversations a day with other chapters.`;
+export const SHARED_GROUP_DAILY_LIMIT_REFUSAL = `You can start ${SHARED_GROUPS_PER_DAY} groups a day with other chapters.`;
 /**
  * Only an app from before requests is told this: a current one sends the
  * request, and never says that someone else changed jobs.
@@ -159,6 +198,8 @@ export const SHARED_REQUEST_CHAPTER_LIMIT_REFUSAL = `You can send ${SHARED_REQUE
 
 /** The one answer about anybody who can't be reached, whatever the reason. */
 export const SHARED_NOT_FOUND_REFUSAL = "They can't be found.";
+/** The same for a group, which never says who. */
+export const NEW_SHARED_GROUP_REFUSED = "Someone you picked can't be added.";
 
 /** A report on a conversation where that person hasn't said anything. */
 export const SHARED_NOTHING_SAID_REFUSAL =
@@ -202,6 +243,22 @@ export const BETWEEN_WORDS = {
   /** The same for a council, which has no chapter of its own beside them. */
   chapters: "Chapters",
   chapterCount: (n: number) => `${n} ${n === 1 ? "chapter" : "chapters"}`,
+  /**
+   * "4 people, 2 chapters", under a group's name, you included. The people
+   * alone where one of them speaks for a council, which is no chapter, and
+   * where they all speak for one.
+   */
+  groupLine: (people: number, chapters: readonly { kind: string }[]) =>
+    [
+      `${people} ${people === 1 ? "person" : "people"}`,
+      chapters.length > 1 &&
+        chapters.every(({ kind }) => kind === "chapter") &&
+        `${chapters.length} chapters`,
+    ]
+      .filter(Boolean)
+      .join(", "),
+  /** Beside a chapter's exec board: a new message with all of them in To. */
+  messageAll: "Message all",
   unchecked: SHARED_UNCHECKED_REFUSAL,
   search: "Search people and chapters",
   people: "People",

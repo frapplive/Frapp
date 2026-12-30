@@ -251,6 +251,53 @@ describe("a sender's tag", () => {
     ).toMatchObject({ chapter: { name: "Delta" }, role: "President" });
   });
 
+  it("is on those of other chapters alone in a group", async () => {
+    const group = { id: "g-1", type: "SHARED_GROUP" };
+    const reid = sharedPersonFixture("reid", { chapter_id: "sigma" });
+    const people = [...PEOPLE, reid];
+    for (const sender_id of [ME, "reid"]) {
+      expect(
+        await tagOf({ sender_id, from_chapter_id: "sigma" }, people, group),
+      ).toBeNull();
+    }
+    expect(
+      await tagOf(
+        { sender_id: OUTSIDER, from_chapter_id: "delta" },
+        people,
+        group,
+      ),
+    ).toMatchObject({ chapter: { name: "Delta" }, role: "President" });
+  });
+
+  it.each(["SHARED_DM", "SHARED_GROUP"])(
+    "is the old name of a chapter that was deleted, in a %s",
+    async (type) => {
+      const gone = sharedPersonFixture(OUTSIDER, {
+        chapter_id: null,
+        chapter_name: "Delta Nu Rho",
+        here: false,
+        title: null,
+      });
+      // The second was read before it was deleted.
+      for (const from_chapter_id of [undefined, "deleted"]) {
+        expect(
+          await tagOf(
+            { sender_id: OUTSIDER, from_chapter_id },
+            [PEOPLE[0]!, gone],
+            { id: "s-1", type },
+          ),
+        ).toEqual({
+          chapter: { name: "Delta Nu Rho", mark_text: null, color: null },
+          role: null,
+        });
+      }
+      const nameless = { ...gone, chapter_name: null };
+      expect(
+        await tagOf({ sender_id: OUTSIDER }, [nameless], { id: "s-1", type }),
+      ).toBeNull();
+    },
+  );
+
   it("is never guessed for a message the server has", async () => {
     expect(await tagOf({ sender_id: OUTSIDER })).toBeNull();
     expect(await tagOf({ sender_id: null })).toBeNull();
@@ -342,6 +389,27 @@ describe("usePageOf", () => {
       }),
     );
     await waitFor(() => expect(result.current(ME)).toEqual(own));
+  });
+
+  it("goes by the chapter each is in a group for", async () => {
+    const { result } = inConversation(
+      usePageOf,
+      { id: "g-1", type: "SHARED_GROUP" },
+      [
+        ...PEOPLE,
+        // On the viewer's own roster, and here for the other chapter.
+        sharedPersonFixture("tess", { chapter_id: "delta" }),
+        sharedPersonFixture("reid", { chapter_id: "sigma" }),
+        sharedPersonFixture("left", { chapter_id: "sigma", here: false }),
+      ],
+    );
+    await waitFor(() => expect(result.current(OUTSIDER)).toEqual(card));
+    await waitFor(() => expect(result.current(ME)).toEqual(own));
+    expect(result.current("tess")).toEqual({ ...card, userId: "tess" });
+    expect(result.current("reid")).toEqual({ kind: "member", userId: "reid" });
+    for (const id of ["former", "left", "stranger"]) {
+      expect(result.current(id)).toBeNull();
+    }
   });
 });
 

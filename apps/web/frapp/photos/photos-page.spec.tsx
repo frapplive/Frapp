@@ -384,6 +384,9 @@ describe("Photos in the new Frapp (#7694)", () => {
     const dialog = await screen.findByRole("dialog");
     const field = within(dialog).getByLabelText("Album title");
     expect(field).toHaveValue("Spring formal");
+    expect(
+      within(dialog).getByRole("button", { name: "Rename" }),
+    ).toHaveAttribute("aria-disabled", "true");
     await userEvent.type(field, "{Enter}");
     expect(state.update).not.toHaveBeenCalled();
 

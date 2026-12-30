@@ -38,11 +38,8 @@ import { NewButton, PaneHeader } from "../ui/pane-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { errorToast } from "@repo/ui/web/toast";
 import { AddPhotosPane } from "./add-photos";
-import {
-  AlbumTitleDialog,
-  ConfirmDialog,
-  type AlbumTitleAsk,
-} from "./album-dialogs";
+import type { AlbumTitleAsk } from "@repo/hooks/use-album-title-form";
+import { AlbumTitleDialog, ConfirmDialog } from "./album-dialogs";
 import { AlbumPane } from "./album-pane";
 import { ALBUM_GRID_CLASS, AlbumTile } from "./album-tile";
 import { useRouter } from "@repo/ui/web/page-move";

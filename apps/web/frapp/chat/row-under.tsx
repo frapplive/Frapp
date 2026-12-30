@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
+import { notSentOf } from "@repo/chat-core/message-actions";
 import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { threadReplies } from "@repo/hooks/thread-replies";
 import { useLocalDay } from "@repo/hooks/use-now";
-import { MESSAGE_WORDS } from "@repo/validation";
+import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import { copyText } from "@repo/ui/web/copy";
 import { MessageMarks } from "@repo/ui/web/message-words";
 import { MessageLine } from "@repo/ui/web/message-line";
 import { ReadLine } from "@repo/ui/web/read-mark";
@@ -124,7 +126,7 @@ export function UnderWords({
   );
 }
 
-/** A message that couldn't be sent: why, Retry and Discard. */
+/** A message that couldn't be sent: why, and what can be done about it. */
 function NotSentLine({
   message,
   kit,
@@ -134,24 +136,13 @@ function NotSentLine({
   kit: RowKit;
   own: boolean;
 }) {
-  const discard = {
-    label: MESSAGE_WORDS.discard,
-    danger: true,
-    onPress: () => kit.discard(message),
-  };
-  const retry = {
-    label: MESSAGE_WORDS.retry,
-    onPress: () => kit.retry(message),
-  };
-  return (
-    <MessageLine
-      ink="bad"
-      says={(message._final && message._error) || MESSAGE_WORDS.notSent}
-      // Refused because its module is off: only Discard (#5448).
-      actions={message._final ? [discard] : [retry, discard]}
-      own={own}
-    />
-  );
+  const line = notSentOf(message, {
+    retry: () => kit.retry(message),
+    copy: (words, target) =>
+      void copyText(words, MESSAGE_MENU_WORDS.copied, target),
+    discard: () => kit.discard(message),
+  });
+  return <MessageLine ink="bad" {...line} own={own} />;
 }
 
 /**

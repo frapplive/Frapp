@@ -8,6 +8,8 @@ import {
   type ChatActionContext,
 } from "./chat-client";
 import { OUTBOX_ANALYTICS_EVENTS } from "./outbox-analytics";
+import { createOutbox } from "./outbox";
+import { deviceDisk } from "./test/device-disk";
 import { stubOutbox } from "./test/outbox-stub";
 
 /**
@@ -403,6 +405,20 @@ describe("a flush", () => {
 
     expect(posted).toEqual(["live-2", "live-2"]);
     expect(rows).toEqual([]);
+  });
+
+  it("sends what waits on a device that has since filled up, once", async () => {
+    const { disk, device } = deviceDisk(held("a", 1), held("b", 2));
+    device.full = true;
+    const { posted, POST, answer } = heldNetwork();
+    const ctx = contextOver(createOutbox(disk), POST);
+    const flush = flushOutbox(ctx);
+    await answer("a");
+    await answer("b");
+    await flush;
+    await flushOutbox(ctx);
+
+    expect(posted).toEqual(["a", "b"]);
   });
 
   it("stops when the connection goes, and leaves the rest as they were", async () => {

@@ -428,6 +428,39 @@ export const record: RecordFact = (name, facts) => {
   }
 };
 
+/**
+ * What counts as the reads around it do, by `METHOD route`: what the apps send
+ * without anybody pressing for it, and questions sent as a POST. A read mark is
+ * one whoever sent it, because "Mark as read" goes out on the same route. A
+ * route that is somebody's write in any other way stays off this list.
+ */
+export const SENT_BY_ITSELF: ReadonlySet<string> = new Set([
+  // Read marks.
+  "POST /v1/channels/{id}/read",
+  "POST /v1/channels/{id}/threads/{rootId}/read",
+  "POST /v1/channels/{id}/important/seen",
+  "PATCH /v1/notifications/{id}/read",
+  "POST /v1/notifications/read",
+  "POST /v1/shared-conversations/requests/{id}/open",
+  "PUT /v1/users/me/whats-new",
+  // What the app tells the API about itself or about what was done.
+  "POST /v1/push-tokens",
+  "PUT /v1/meetings/{id}/live-recording",
+  "DELETE /v1/meetings/{id}/live-recording",
+  "POST /v1/analytics/events",
+  "POST /v1/invites/funnel",
+  "POST /v1/ai/ask/{ask_id}/signals",
+  "POST /v1/ai/chat-hints",
+  // Questions too long, or too secret, for an address.
+  "POST /v1/channels/messages/deleted",
+  "POST /v1/channels/{id}/messages/avatars",
+  "POST /v1/frapp-links/resolve",
+  "POST /v1/google-drive-links/filing",
+  "POST /v1/invites/details",
+  "POST /v1/council-reviews/open",
+  "POST /v1/interest-forms/withdrawal/preview",
+]);
+
 /** A call got no answer, and none has been answered since: `request-failed` said so. */
 let dropped = false;
 
@@ -437,9 +470,11 @@ let dropped = false;
  * failed. The route is the contract's pattern, which holds no ids.
  *
  * The recorder has a row for each. PostHog's event is what the failures of a
- * day are counted by, so of the reads that got no answer it hears only what
- * somebody could have seen: none that ran while the app was away, and one for
- * a connection that dropped, not one for each thing the screen was reading.
+ * day are counted by, so of the reads that got no answer, and of what counts as
+ * they do ({@link SENT_BY_ITSELF}), it hears only what somebody could have
+ * seen: none that ran while the app was away, and one for a connection that
+ * dropped, not one for each thing the screen was asking for. Any other write
+ * always counts.
  */
 export function recordCall(
   call: StartedCall & {
@@ -476,7 +511,9 @@ export function recordCall(
         }),
       );
     };
-    if (status !== null || !call.read) return tell();
+    const unasked =
+      call.read || SENT_BY_ITSELF.has(`${call.method} ${call.route}`);
+    if (status !== null || !unasked) return tell();
     // A browser fails a closing page's reads just before the page hears that
     // it is going, so whether anybody could see it is known a moment later.
     setTimeout(() => {

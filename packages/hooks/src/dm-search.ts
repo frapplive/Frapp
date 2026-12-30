@@ -37,14 +37,10 @@
  */
 import { failureLine } from "./error-copy";
 import { responseStatusOf, statusOf } from "@repo/api-sdk";
-import {
-  isBetweenChapters,
-  isOneToOne,
-  MAX_GROUP_DM_MEMBERS,
-  SYSTEM_SENDER_ID,
-} from "@repo/validation";
+import { draftKeyOf, type DraftPerson } from "@repo/chat-core/first-message";
+import { isOneToOne, SYSTEM_SENDER_ID } from "@repo/validation";
 import { foldForSearch, NAME_SEPARATORS } from "./channel-members";
-import { resolveDisplayName, type DisplayNameMap } from "./display-names";
+import type { DisplayNameMap } from "./display-names";
 
 export interface DmSearchConversation {
   id: string;
@@ -156,9 +152,24 @@ function membersInOrder(ranked: RankedMember[]): DmSearchMember[] {
     .map((row) => row.member);
 }
 
-/** `everywhere`: people at other chapters were searched too. */
-export function dmSearchNoMatches(query: string, everywhere = false): string {
-  return `No one ${everywhere ? "" : "in your chapter "}matches “${query.trim()}”.`;
+/** Who a name was looked for among, as the line says it when nobody has it. */
+const SEARCHED = {
+  chapter: "No one in your chapter",
+  everywhere: "No one",
+  /**
+   * Who is picked leaves some out, whose names are hidden: it can't be said
+   * that nobody has it.
+   */
+  addable: "No one who can be added",
+  /** The same, where other chapters weren't searched to the end. */
+  chapterAddable: "No one in your chapter who can be added",
+} as const;
+
+export function dmSearchNoMatches(
+  query: string,
+  among: keyof typeof SEARCHED = "chapter",
+): string {
+  return `${SEARCHED[among]} matches “${query.trim()}”.`;
 }
 
 /** Under the conversations while members are held. */
@@ -175,12 +186,6 @@ const DM_SEARCH_BLOCK_LIST_FAILED =
  * (`POST /v1/channels/group-dm`).
  */
 export const NEW_MESSAGE_TITLE = "New message";
-
-/**
- * The most people the viewer can pick: a group DM holds up to
- * `MAX_GROUP_DM_MEMBERS`, the viewer included.
- */
-export const NEW_MESSAGE_MAX_PEOPLE = MAX_GROUP_DM_MEMBERS - 1;
 
 /** New message's line when the roster couldn't be read, with Try again. */
 export const NEW_MESSAGE_MEMBERS_FAILED =
@@ -295,14 +300,14 @@ export function newMessagePeopleNote(input: {
 export interface NewMessageSearchInput<C extends DmSearchConversation> {
   query: string;
   /** Who is in "To" so far, in the order they were picked. */
-  pickedIds: readonly string[];
+  to: readonly DraftPerson[];
   /** The member's conversations, hidden ones left out, in the order to keep. */
   conversations: readonly C[];
   titleOf: (conversation: C) => string;
-  /** Who may be messaged: {@link messageableMembers}. */
+  /** Everyone else in one, by the key "To" holds them under (`othersIn`). */
+  othersOf: (conversation: C) => { key: string; name: string | null }[];
+  /** Who of the chapter can still be picked (`whoIsOffered`). */
   people: readonly DmSearchMember[];
-  names: DisplayNameMap;
-  viewerId: string | null;
 }
 
 export interface NewMessageSearchResult<C> {
@@ -316,8 +321,6 @@ export interface NewMessageSearchResult<C> {
   conversations: C[];
   /** The people still to pick from. */
   people: DmSearchMember[];
-  /** "To" holds as many people as a group can ({@link NEW_MESSAGE_MAX_PEOPLE}). */
-  full: boolean;
 }
 
 /**
@@ -330,40 +333,41 @@ export interface NewMessageSearchResult<C> {
  *   conversation that holds everyone picked and someone else the name
  *   matches (with nobody picked, its title too), best match first and, at an
  *   equal rank, a one-to-one before a group.
- * - **People** are everyone who may be messaged and isn't picked yet, a
- *   member the viewer already has a conversation with included, since they
- *   can join a group: by name with nothing typed, best match first with a
- *   name typed. Nobody once "To" is full.
+ * - **People** are those of the chapter who can still be picked, a member the
+ *   viewer already has a conversation with included, since they can join a
+ *   group: by name with nothing typed, best match first with a name typed.
  */
 export function searchNewMessage<C extends DmSearchConversation>({
   query,
-  pickedIds,
+  to,
   conversations,
   titleOf,
+  othersOf,
   people,
-  names,
-  viewerId,
 }: NewMessageSearchInput<C>): NewMessageSearchResult<C> {
   const needle = normalizeDmSearchText(query);
-  const picked = new Set(pickedIds);
-  // Someone at another chapter is found by the name of their conversation,
-  // never as a member here: they can be in both, and write for one at a time.
-  const othersOf = (conversation: C) =>
-    viewerId === null || isBetweenChapters(conversation)
-      ? []
-      : (conversation.member_ids ?? []).filter((id) => id !== viewerId);
+  const picked = new Set(to.map(draftKeyOf));
+  // A group between chapters whose others are all of this one now is still not
+  // the chapter's own.
+  const group = to.every((person) => typeof person === "string")
+    ? "GROUP_DM"
+    : "SHARED_GROUP";
 
   const exact =
-    picked.size === 0 || viewerId === null
+    picked.size === 0
       ? null
       : (conversations.find((conversation) => {
-          if ((conversation.type === "DM") !== (picked.size === 1)) {
+          if (
+            picked.size === 1
+              ? !isOneToOne(conversation)
+              : conversation.type !== group
+          ) {
             return false;
           }
           const others = othersOf(conversation);
           return (
             others.length === picked.size &&
-            others.every((id) => picked.has(id))
+            others.every(({ key }) => picked.has(key))
           );
         }) ?? null);
 
@@ -374,15 +378,12 @@ export function searchNewMessage<C extends DmSearchConversation>({
     const ranked: RankedConversation<C>[] = [];
     conversations.forEach((conversation, index) => {
       const others = othersOf(conversation);
-      if (picked.size > 0 && !pickedIds.every((id) => others.includes(id))) {
-        return;
-      }
+      const rest = others.filter(({ key }) => !picked.has(key));
+      // Someone picked isn't in it.
+      if (others.length - rest.length !== picked.size) return;
       const haystacks = [
         ...(picked.size === 0 ? [titleOf(conversation)] : []),
-        ...others
-          .filter((id) => !picked.has(id))
-          .map((id) => resolveDisplayName(names, id))
-          .filter((name): name is string => name !== null),
+        ...rest.flatMap(({ name }) => name ?? []),
       ];
       const r = bestRank(haystacks, needle);
       if (r !== null) ranked.push({ conversation, rank: r, index });
@@ -390,21 +391,16 @@ export function searchNewMessage<C extends DmSearchConversation>({
     found = conversationsInOrder(ranked);
   }
 
-  const full = picked.size >= NEW_MESSAGE_MAX_PEOPLE;
   const offered: RankedMember[] = [];
-  if (!full) {
-    for (const member of people) {
-      if (picked.has(member.user_id)) continue;
-      const r = needle ? rank(member.display_name ?? "", needle) : 0;
-      if (r !== null) offered.push({ member, rank: r });
-    }
+  for (const member of people) {
+    const r = needle ? rank(member.display_name ?? "", needle) : 0;
+    if (r !== null) offered.push({ member, rank: r });
   }
 
   return {
     exact,
     conversations: found,
     people: membersInOrder(offered),
-    full,
   };
 }
 

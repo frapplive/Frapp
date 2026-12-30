@@ -2,7 +2,12 @@
 
 import type { SymbolName } from "@repo/theme/symbols";
 import { failureLine } from "./error-copy";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import {
@@ -21,7 +26,12 @@ import {
 import { ARCHETYPES } from "@repo/org-archetypes";
 import { refreshCouncilOfficers } from "./use-council-officers";
 import { needsYouKeys } from "./needs-you";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /**
  * Affiliations (#5974, `school-layer.md` § 2.4): the council's Chapters list
@@ -63,11 +73,12 @@ export async function recordCouncilLink<T>(
 
 // The council's side ------------------------------------------------------------
 
-/** The council's chapters, newest first (any council member). */
-export function useCouncilChapters(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const councilId = useActiveChapterId();
-  return useQuery({
+/** The read useCouncilChapters makes, for a screen that loads it ahead. */
+export function councilChaptersQuery(
+  client: FrappClient,
+  councilId: string | null,
+) {
+  return queryOptions({
     queryKey: councilChaptersKey(councilId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/council/chapters", {
@@ -76,8 +87,18 @@ export function useCouncilChapters(options?: { enabled?: boolean }) {
       if (error) throw error;
       return (data ?? []) as CouncilChapterRow[];
     },
-    enabled: (options?.enabled ?? true) && !!councilId,
     staleTime: 30_000,
+    gcTime: KEPT_WHILE_OPEN,
+  });
+}
+
+/** The council's chapters, newest first (any council member). */
+export function useCouncilChapters(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    ...councilChaptersQuery(client, councilId),
+    enabled: (options?.enabled ?? true) && !!councilId,
   });
 }
 

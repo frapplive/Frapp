@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  isGroupConversation,
   isOneToOne,
   isUnnamedGroupDmName,
   unnamedGroupDmName,
@@ -17,9 +18,14 @@ import {
   MEMBER_REPOSITORY,
   type IMemberRepository,
 } from '#domain/repositories/member.repository.interface';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import type {
   ChatChannel,
   ChatChannelView,
+  SharedChannel,
 } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { ChannelCacheService } from './channel-cache.service';
@@ -27,6 +33,14 @@ import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { type CreateDmInput } from './chat-inputs';
 import { ChatReadStateService } from './chat-read-state.service';
 import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
+import { sharedChatRefusal } from '#domain/errors/shared-chat-refusal';
+
+/** What naming a group between chapters answers. */
+export interface NamedSharedGroup {
+  id: string;
+  /** Null once it goes by its people again. */
+  name: string | null;
+}
 
 /**
  * The member ids a DM or group DM is made of, lowercased. A UUID is the same
@@ -53,6 +67,8 @@ export class ChatConversationService {
     private readonly channelAccess: ChannelAccessService,
     private readonly channelCache: ChannelCacheService,
     private readonly chatReadState: ChatReadStateService,
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
   ) {}
 
   /**
@@ -169,20 +185,26 @@ export class ChatConversationService {
    * since no screen would ever show it.
    *
    * Answers what {@link ChatChannelListService.getChannel} answers, so a client can put it straight
-   * where it keeps the channel.
+   * where it keeps the channel. A group between chapters answers its id and its
+   * name alone ({@link nameSharedGroup}): that view is of a chapter's channel.
    */
   async nameGroupConversation(
     channelId: string,
     chapterId: string,
     userId: string,
     name: string | null,
-  ): Promise<ChatChannelView> {
+  ): Promise<ChatChannelView | NamedSharedGroup> {
     const channel = await this.channelAccess.assertChannelAccess(
       channelId,
       chapterId,
       userId,
+      'read',
+      { between: true },
     );
-    if (channel.type !== 'GROUP_DM') {
+    if (channel.seat && channel.type !== 'SHARED_GROUP') {
+      throw new NotFoundError('Channel not found');
+    }
+    if (!isGroupConversation(channel)) {
       throw new InvalidInputError('Only a group conversation can be named');
     }
     if (channel.archived_at) {
@@ -193,6 +215,7 @@ export class ChatConversationService {
     if (name !== null && isUnnamedGroupDmName(name)) {
       throw new InvalidInputError("That name can't be used. Try another.");
     }
+    if (channel.seat) return this.nameSharedGroup(channel, userId, name);
     const updated = await this.channelRepo.update(channelId, chapterId, {
       name: name ?? unnamedGroupDmName(),
     });
@@ -205,6 +228,33 @@ export class ChatConversationService {
       [updated],
     );
     return view;
+  }
+
+  /**
+   * The same for a group between chapters. Nobody names one before somebody of
+   * another chapter has written in it, because the name is on every push: a
+   * client offers it once `texts_left` is null, and the 404 is for one that asked
+   * anyway.
+   */
+  private async nameSharedGroup(
+    { id, seat }: SharedChannel,
+    userId: string,
+    name: string | null,
+  ): Promise<NamedSharedGroup> {
+    if (seat.closed) throw sharedChatRefusal('closed');
+    const named = await this.shared.nameGroup(
+      id,
+      seat.chapter_id,
+      userId,
+      name ?? unnamedGroupDmName(),
+    );
+    if (!named) {
+      throw (await this.shared.findStop(userId))
+        ? sharedChatRefusal('stopped')
+        : new NotFoundError('Channel not found');
+    }
+    this.channelCache.invalidate(id);
+    return { id, name };
   }
 
   /**
@@ -237,6 +287,8 @@ export class ChatConversationService {
    *
    * - **Group DM:** the member leaves. They are removed from `member_ids`,
    *   and once one member remains the channel is archived.
+   * - **A group between chapters:** they leave too, for good. Their place goes and
+   *   their words stay, and the last one left keeps it with nobody to write to.
    * - **1:1 DM, or a conversation between two people at two chapters:** the
    *   member hides it from their own list (#2303). It cannot take the Group-DM
    *   path: a 1:1 DM whose member list drops to one is not a conversation that
@@ -271,6 +323,18 @@ export class ChatConversationService {
       'read',
       { between: true },
     );
+    if (channel.type === 'SHARED_GROUP') {
+      const left = await this.shared.leaveGroup(channelId, chapterId, userId);
+      if (!left) throw new NotFoundError('Channel not found');
+      await this.chatReadState.clearChannelNotifications(
+        channelId,
+        chapterId,
+        userId,
+        new Date().toISOString(),
+      );
+      this.channelCache.invalidate(channelId);
+      return;
+    }
     if (channel.seat && channel.type !== 'SHARED_DM') {
       // A place in a council's channel comes with a job and isn't left.
       throw new NotFoundError('Channel not found');

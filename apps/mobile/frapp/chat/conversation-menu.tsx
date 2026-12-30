@@ -15,7 +15,11 @@ import {
   type RowMenuChannel,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
-import { CONTROL_WORDS, CONVERSATION_MENU_WORDS } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  CONVERSATION_MENU_WORDS,
+  isGroupConversation,
+} from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Field, TextField } from "@repo/ui/phone/field";
@@ -50,26 +54,27 @@ export function useConversationActions({
   report: (channel: RowMenuChannel) => void;
   node: ReactNode;
 } {
-  const leaveChannel = useLeaveChannel().mutate;
+  const leaveChannel = useLeaveChannel().mutateAsync;
   const [naming, setNaming] = useState<RowMenuChannel | null>(null);
   const [leaving, setLeaving] = useState<{
     channel: RowMenuChannel;
     title: string;
   } | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
-  const group = leaving?.channel.type === "GROUP_DM";
+  const group = leaving !== null && isGroupConversation(leaving.channel);
 
   const leaveNow = (channel: RowMenuChannel) => {
-    const leftGroup = channel.type === "GROUP_DM";
-    leaveChannel(channel.id, {
-      onSuccess: () => onLeft?.(),
-      onError: (error) =>
+    const leftGroup = isGroupConversation(channel);
+    // `onSuccess` is dropped with the screen: there is nothing to go back from
+    // then. A failure is said from anywhere, so it goes by the promise.
+    leaveChannel(channel.id, { onSuccess: () => onLeft?.() }).catch(
+      (error: unknown) =>
         errorToast({
           line: leftGroup
             ? failureLine(error, CONVERSATION_MENU_WORDS.leaveFailed)
             : failureLine(error, HIDE_CONVERSATION_FAILED_TITLE),
         }),
-    });
+    );
   };
 
   const node = (
@@ -151,8 +156,9 @@ export function useConversationActions({
  * - a one-to-one: the same without Name and People, and Hide in place of
  *   Leave.
  * - one between chapters: People, Notifications, Mark as read and Copy link.
- *   It is no chapter's to change. With one other person there are no People,
- *   and Hide and Report come after.
+ *   It is no chapter's to change. A group has its name first, once somebody of
+ *   another chapter has written in it, and Leave last. With one other person
+ *   there are no People, and Hide and Report come after.
  *
  * Notifications opens the levels and Mute for a while (`NotificationSheet`),
  * as the row's long press does. Leaving or hiding goes back to Messages;

@@ -185,7 +185,7 @@ export interface ChatChannel {
  */
 export type ChatChannelRow = Omit<ChatChannel, 'type' | 'chapter_id'> & {
   type: ChannelType | BetweenChaptersType;
-  /** Null on a `SHARED_DM`, which no chapter owns. */
+  /** Null on a `SHARED_DM` or a `SHARED_GROUP`, which no chapter owns. */
   chapter_id: string | null;
   /** The job a `COUNCIL_JOB` channel is for (`councilJobOf`); null on any other. */
   council_job?: string | null;
@@ -193,9 +193,9 @@ export type ChatChannelRow = Omit<ChatChannel, 'type' | 'chapter_id'> & {
 
 /**
  * A conversation between chapters (`spec/behavior/chat/between-chapters.md`): a
- * council's channel for its chapters' officers, or two people's own.
- * `chapter_id` is the council, or null on a `SHARED_DM`, which nobody owns. It
- * is never the chapter a reader speaks for ({@link ChannelSeat}).
+ * council's channel for its chapters' officers, two people's own, or a group.
+ * `chapter_id` is the council, or null on the last two, which nobody owns. It is
+ * never the chapter a reader speaks for ({@link ChannelSeat}).
  */
 export type SharedChannelRow = Omit<ChatChannel, 'type' | 'chapter_id'> & {
   type: BetweenChaptersType;
@@ -211,7 +211,7 @@ export interface ChannelSeat {
    * They read nothing from before this (`channelShows`). Null reads all of it.
    */
   since: string | null;
-  /** They speak for the council that owns the channel. Never in a `SHARED_DM`. */
+  /** They speak for the council that owns the channel. Only a council's has one. */
   council: boolean;
   /** Nobody is there to read it any more, so nobody can write. */
   closed: boolean;

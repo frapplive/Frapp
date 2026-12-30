@@ -72,15 +72,19 @@ export const TEAM_REPORT_WORDS = {
       council_name,
       job,
       direct,
+      group,
     }: {
       council_name: string | null;
       job: CouncilJob | null;
       /** Two people's own conversation, which no council has. */
       direct: boolean;
+      /** A group between chapters, which no council has either. */
+      group: boolean;
     },
   ) => {
     if (kind === "request") return "A request";
     if (direct) return "A direct conversation";
+    if (group) return "A group conversation";
     return (
       council_name &&
       `${job ? councilJobPlural(job) : "Announcements"}, ${council_name}`

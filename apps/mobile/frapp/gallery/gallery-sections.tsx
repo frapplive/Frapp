@@ -352,6 +352,7 @@ import {
   Stack,
   tintOf,
 } from "./gallery-kit";
+import { Groups } from "./gallery-groups";
 import { Marks } from "./gallery-marks";
 import { Intelligence } from "./gallery-intelligence";
 import { Photos } from "./gallery-photos";
@@ -1210,9 +1211,23 @@ export function Lists({ say }: { say: Say }) {
         </Stack>
       </Section>
       <Section title="Section header">
-        {Object.entries(sectionHeaderStates).map(([state, { props }]) => (
-          <SectionHeader key={state} {...props} />
-        ))}
+        {Object.entries(sectionHeaderStates).map(
+          ([state, { props, action }]) => (
+            <SectionHeader
+              key={state}
+              {...props}
+              action={
+                action && (
+                  <LinkButton
+                    label={action}
+                    track="gallery: action"
+                    onPress={() => say(action)}
+                  />
+                )
+              }
+            />
+          ),
+        )}
         <Line>
           {Object.entries(linkButtonStates).map(([state, { props }]) => (
             <LinkButton key={state} {...props} onPress={() => say(state)} />
@@ -2303,6 +2318,8 @@ export function Forms({ say }: { say: Say }) {
       <Section title="A request between chapters">
         <Requests />
       </Section>
+
+      <Groups say={say} />
 
       <Section title="Let people find me">
         <Stack>

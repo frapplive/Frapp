@@ -6,9 +6,14 @@ import {
   sharedListFixture,
   sharedPersonFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
-import { SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
+import {
+  CONVERSATION_MENU_WORDS,
+  SIDE_PANE_WORDS,
+  closeLabel,
+} from "@repo/validation";
 import { MembersPane, SharedMembersPane } from "./members-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
+import { groupRow } from "@/tests/outside-row";
 
 /**
  * The members beside a channel (#6450's second slice, R6Chat). The grouping
@@ -300,5 +305,51 @@ describe("the members of a channel between chapters", () => {
     shared.isError = true;
     pane();
     expect(screen.getByText(SIDE_PANE_WORDS.membersFailed)).toBeInTheDocument();
+  });
+});
+
+describe("the people of a group between chapters", () => {
+  const group = groupRow("g");
+  const pane = () =>
+    render(<SharedMembersPane channel={group} onClose={vi.fn()} />);
+  beforeEach(() => {
+    shared.isError = false;
+    shared.data = {
+      chapters: group.chapters,
+      people: [
+        sharedPersonFixture("me", { name: "Quinn Example", title: null }),
+        sharedPersonFixture("reid", { name: "Reid Miller" }),
+        sharedPersonFixture("kai", {
+          name: "Kai Reyes",
+          chapter_id: "delta",
+          title: "Social chair",
+        }),
+      ],
+    };
+  });
+
+  it("stands under each chapter, the member's own first, with what each does", () => {
+    pane();
+    expect(
+      screen.getByRole("heading", { name: CONVERSATION_MENU_WORDS.people }),
+    ).toBeInTheDocument();
+    const [mine, theirs] = screen.getAllByRole("region").slice(-2);
+    expect(mine).toHaveAccessibleName("Alpha Test");
+    expect(within(mine!).getAllByRole("listitem")).toHaveLength(2);
+    expect(theirs).toHaveAccessibleName("Delta Nu Rho");
+    expect(within(theirs!).getByText("Kai Reyes")).toBeInTheDocument();
+    expect(within(theirs!).getByText("Social chair")).toBeInTheDocument();
+  });
+
+  it("holds a row for each of them, under as many headings, while they load", () => {
+    shared.data = undefined;
+    pane();
+    const [mine, theirs, more] = screen.getByRole("status", {
+      name: SIDE_PANE_WORDS.membersLoading,
+    }).children;
+    // The heading, then the rows.
+    expect(mine!.children).toHaveLength(3);
+    expect(theirs!.children).toHaveLength(2);
+    expect(more).toBeUndefined();
   });
 });
