@@ -1233,13 +1233,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         // (#4141). chat-core already cleared the sent draft before the POST.
         if (!latestDraftRef.current.trim()) await drafts.clear(channelId);
       } catch (error) {
-        // `sendMessage` rethrows when `outbox.enqueue` fails, after taking its
-        // optimistic bubble back out (#1718), so a full or unavailable
-        // AsyncStorage lands here with nothing queued and nothing on screen.
-        // There is no toast on this platform, so restoring the text and naming
-        // the failure is the only way the member learns their message did not
-        // go anywhere — but only onto the channel this send was actually for;
-        // see the generation/channel guard above.
+        // `sendMessage` rethrows a message it could neither send nor save, such
+        // as one written offline on a full phone, after taking its optimistic
+        // bubble back out (#1718), so nothing is queued and nothing is on
+        // screen. Restoring the text and naming the failure is the only way the
+        // member learns their message did not go anywhere — but only onto the
+        // channel this send was actually for; see the generation/channel guard
+        // above.
         forgetLocalPhotos(clientMessageId);
         options?.onRefused?.();
         if (currentChannelIdRef.current === forChannelId) {

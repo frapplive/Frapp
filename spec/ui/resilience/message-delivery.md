@@ -7,6 +7,8 @@ The old text is in Git history at `d12b766`.
 ## Sending Messages
 
 - A message is kept in the outbox before the network is touched, and stays there until the server has it or the member discards it.
+- A phone with no storage left can't keep a message in the outbox. The message is still sent, and held in memory until the server has it or the app closes. With no connection it is refused, and its words and photos go back to the composer, because it would be lost if the app closed first. Web refuses it either way.
+- A message the member was told didn't go is never left in the outbox, or it could still go out after they send it again.
 - A failed message stays on screen with Retry and Discard. If its module is turned off, it offers only Discard, because Retry fails the same way until an officer turns the module back on.
 - A retry sends the same `client_message_id`, so a message whose answer was lost isn't posted twice.
 - On a reconnect the outbox is sent oldest first in each channel, and no channel waits for another. However many places ask for it to be sent, a message isn't posted again while its send is going. A send that hasn't ended after 30 seconds counts as lost, and the messages behind it go before it is tried again.

@@ -20,6 +20,17 @@
  * {@link getOutboxStore} memoizes: two live stores over one key would each have
  * their own chain and the guarantee would quietly evaporate.
  *
+ * ## A full phone
+ *
+ * A message the phone can't save is held here in memory, with the rest of the
+ * queue as it should then be, and the next change that saves writes it all
+ * down. It can't be left to AsyncStorage: after a refused write iOS goes on
+ * answering with the new value until the app closes (its copy in memory changes
+ * before the file does, `RNCAsyncStorage.mm`), and Android with the old one. A
+ * send that failed on a refused write used to leave its message in iOS's copy.
+ * Every channel opened then tried it again, and once there was room it would
+ * have gone out, after the member was told that it hadn't.
+ *
  * ## Every key carries the member who wrote it (#2228)
  *
  * Until #2228 the queue lived at one process-wide `chat:outbox:v1` and drafts
@@ -66,6 +77,7 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
+  EnqueuedRow,
   NewOutboxRow,
   OutboxRow,
   OutboxStore,
@@ -173,8 +185,11 @@ export function createAsyncStorageOutboxStore(
   const key = outboxKey(scope);
   /** Serializes read-modify-write cycles; see the module comment. */
   let tail: Promise<unknown> = Promise.resolve();
+  /** The queue as it is while the phone won't save it; see "A full phone". */
+  let unsaved: OutboxRow[] | null = null;
 
   async function readAll(): Promise<OutboxRow[]> {
+    if (unsaved) return unsaved;
     try {
       const raw = await storage.getItem(key);
       if (!raw) return [];
@@ -188,62 +203,63 @@ export function createAsyncStorageOutboxStore(
     }
   }
 
-  /** Runs `mutate` against the stored rows and persists the result. */
-  function withRows<T>(
-    mutate: (rows: OutboxRow[]) => { rows: OutboxRow[]; result: T },
-  ): Promise<T> {
+  /** Changes the queue and saves it. Resolves with why it couldn't be saved. */
+  function change(
+    mutate: (rows: OutboxRow[]) => OutboxRow[],
+  ): Promise<{ saveError?: unknown }> {
     const next = tail.then(async () => {
-      const { rows, result } = mutate(await readAll());
-      await storage.setItem(key, JSON.stringify(rows));
-      return result;
+      const rows = mutate(await readAll());
+      try {
+        await storage.setItem(key, JSON.stringify(rows));
+        unsaved = null;
+        return {};
+      } catch (saveError) {
+        unsaved = rows;
+        return { saveError };
+      }
     });
-    // Keep the chain alive even when this link rejects, so one failed write
+    // Keep the chain alive even when this link rejects, so one failed change
     // does not permanently block every later mutation.
     tail = next.catch(() => undefined);
     return next;
   }
 
   /** Applies `patch` to one row, leaving the queue untouched if it is gone. */
-  function patchRow(
+  async function patchRow(
     clientId: string,
     patch: (row: OutboxRow) => OutboxRow,
   ): Promise<void> {
-    return withRows((rows) => ({
-      rows: rows.map((row) => (row.clientId === clientId ? patch(row) : row)),
-      result: undefined,
-    }));
+    await change((rows) =>
+      rows.map((row) => (row.clientId === clientId ? patch(row) : row)),
+    );
   }
 
   return {
-    enqueue(row: NewOutboxRow) {
-      return withRows((rows) => {
-        const full: OutboxRow = {
-          ...row,
-          // Applied after the spread, not before it. `NewOutboxRow` makes these
-          // three optional, and an explicitly-undefined value in the caller's
-          // object would otherwise overwrite the default — leaving `attempts`
-          // undefined, which `bumpAttempt` turns into NaN.
-          attempts: row.attempts ?? 0,
-          status: row.status ?? "queued",
-          queuedAt: row.queuedAt ?? now(),
-        };
+    async enqueue(row: NewOutboxRow): Promise<EnqueuedRow> {
+      const full: OutboxRow = {
+        ...row,
+        // Applied after the spread, not before it. `NewOutboxRow` makes these
+        // three optional, and an explicitly-undefined value in the caller's
+        // object would otherwise overwrite the default — leaving `attempts`
+        // undefined, which `bumpAttempt` turns into NaN.
+        attempts: row.attempts ?? 0,
+        status: row.status ?? "queued",
+        queuedAt: row.queuedAt ?? now(),
+      };
+      const saved = await change((rows) => {
         // `client_message_id` is the server's idempotency key, so a repeat
         // enqueue of the same id replaces rather than duplicates.
         const existing = rows.findIndex((r) => r.clientId === full.clientId);
-        if (existing >= 0) {
-          const rewritten = [...rows];
-          rewritten[existing] = full;
-          return { rows: rewritten, result: full };
-        }
-        return { rows: [...rows, full], result: full };
+        if (existing < 0) return [...rows, full];
+        const rewritten = [...rows];
+        rewritten[existing] = full;
+        return rewritten;
       });
+      return { ...full, ...saved };
     },
 
-    dequeue(clientId) {
-      return withRows((rows) => ({
-        rows: rows.filter((row) => row.clientId !== clientId),
-        result: undefined,
-      }));
+    async dequeue(clientId) {
+      await change((rows) => rows.filter((row) => row.clientId !== clientId));
     },
 
     requeue(clientId) {

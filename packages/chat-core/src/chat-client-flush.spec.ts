@@ -405,6 +405,22 @@ describe("a flush", () => {
     expect(rows).toEqual([]);
   });
 
+  it("sends what waits even when the device can't save its next try", async () => {
+    const rows = [held("a", 1), held("b", 2)];
+    const outbox = outboxOver(rows);
+    outbox.enqueue = async () => {
+      throw new Error("QuotaExceededError");
+    };
+    const { posted, POST, answer } = heldNetwork();
+    const flush = flushOutbox(contextOver(outbox, POST));
+    await answer("a");
+    await answer("b");
+
+    await expect(flush).resolves.toBeUndefined();
+    expect(posted).toEqual(["a", "b"]);
+    expect(rows).toEqual([]);
+  });
+
   it("stops when the connection goes, and leaves the rest as they were", async () => {
     const rows = [held("a", 1), held("b", 2)];
     const { posted, POST, answer } = heldNetwork();

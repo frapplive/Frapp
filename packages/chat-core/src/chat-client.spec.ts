@@ -2101,6 +2101,87 @@ describe("sendMessage — outbox faults (#1718)", () => {
     ).toHaveLength(0);
   });
 
+  /** An outbox on a device with no room: it holds the row but can't save it. */
+  const fullDevice = () =>
+    stubOutbox({
+      enqueue: vi.fn(async (row) => ({
+        attempts: 0,
+        status: "queued" as const,
+        queuedAt: 1,
+        ...row,
+        saveError: new Error("No space left on device"),
+      })),
+    });
+
+  it("sends a message the device couldn't save, and records that", async () => {
+    const apiClient = {
+      POST: vi.fn().mockResolvedValue({
+        data: {
+          message: {
+            id: "msg-1",
+            channel_id: "chan-1",
+            sender_id: "user-1",
+            content: "hi",
+            kind: "text",
+            client_message_id: "c-full",
+            created_at: new Date().toISOString(),
+          },
+        },
+        error: null,
+        response: { status: 201 },
+      }),
+    };
+    const track = vi.fn();
+    const ctx = buildCtx({
+      apiClient: apiClient as unknown as ChatActionContext["apiClient"],
+      outbox: fullDevice(),
+      track,
+    });
+
+    await expect(
+      sendMessage(ctx, {
+        channelId: "chan-1",
+        content: "hi",
+        clientMessageId: "c-full",
+      }),
+    ).resolves.toEqual({ sent: expect.objectContaining({ id: "msg-1" }) });
+    expect(onlySendRow(ctx)._status).toBe("confirmed");
+    expect(track).toHaveBeenCalledWith(OUTBOX_ANALYTICS_EVENTS.unsaved, {
+      channel_id: "chan-1",
+      attempts: 0,
+      offline: false,
+    });
+  });
+
+  it("refuses a new message it can neither send nor save, and lets go of it", async () => {
+    const apiClient = { POST: vi.fn() };
+    const outbox = fullDevice();
+    const onQueued = vi.fn();
+    const ctx = buildCtx({
+      apiClient: apiClient as unknown as ChatActionContext["apiClient"],
+      outbox,
+      net: { isOffline: () => true, subscribe: () => () => {} },
+    });
+
+    await expect(
+      sendMessage(ctx, {
+        channelId: "chan-1",
+        content: "hi",
+        clientMessageId: "c-full",
+        onQueued,
+      }),
+    ).rejects.toThrow("No space left on device");
+
+    // Left in the outbox, it would go out later, after the member was told
+    // that it hadn't and had it back to send again.
+    expect(outbox.dequeue).toHaveBeenCalledWith("c-full");
+    expect(onQueued).not.toHaveBeenCalled();
+    expect(apiClient.POST).not.toHaveBeenCalled();
+    expect(
+      selectMessages(ctx.queryClient.getQueryData(chatMessagesKey("chan-1"))),
+    ).toHaveLength(0);
+  });
+
   it("says the message is queued once the outbox holds it, before the POST answers (#7064)", async () => {
     let answer: (value: unknown) => void = () => undefined;
     const apiClient = {

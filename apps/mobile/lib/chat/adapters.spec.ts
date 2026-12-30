@@ -416,6 +416,60 @@ describe("createAsyncStorageOutboxStore", () => {
     ).resolves.toMatchObject({ clientId: "a" });
   });
 
+  /**
+   * A full phone. On iOS a refused write still changes what later reads
+   * answer until the app closes (AsyncStorage updates its copy in memory
+   * before the file, `RNCAsyncStorage.mm`), and on Android it doesn't.
+   */
+  describe.each(["iOS", "Android"])("on a full %s phone", (os) => {
+    function fullPhone() {
+      const storage = fakeStorage();
+      const phone = { full: true };
+      storage.setItem = vi.fn(async (key: string, value: string) => {
+        if (os === "iOS" || !phone.full) storage.map.set(key, value);
+        if (phone.full) throw new Error("No space left on device");
+      });
+      const store = createAsyncStorageOutboxStore(SCOPE, storage, now);
+      return { phone, storage, store };
+    }
+    const hi = { clientId: "a", channelId: "c1", body: "hi" };
+
+    it("holds a message it couldn't save, and says so", async () => {
+      const { store } = fullPhone();
+      const row = await store.enqueue(hi);
+
+      expect(row).toMatchObject({ clientId: "a", status: "queued" });
+      expect(row.saveError).toEqual(new Error("No space left on device"));
+      expect(await store.listQueued()).toMatchObject([hi]);
+
+      await store.markFailed("a", "boom");
+      expect(await store.listForChannel("c1")).toMatchObject([
+        { clientId: "a", status: "failed", lastError: "boom" },
+      ]);
+    });
+
+    it("lets go of a message that went", async () => {
+      const { store } = fullPhone();
+      await store.enqueue(hi);
+      await expect(store.dequeue("a")).resolves.toBeUndefined();
+
+      expect(await store.listForChannel("c1")).toEqual([]);
+    });
+
+    it("saves what it holds with the next change once there is room", async () => {
+      const { phone, storage, store } = fullPhone();
+      await store.enqueue(hi);
+      phone.full = false;
+      const next = await store.enqueue({ ...hi, clientId: "b" });
+      expect(next.saveError).toBeUndefined();
+
+      const reopened = createAsyncStorageOutboxStore(SCOPE, storage, now);
+      const saved = await reopened.listQueued();
+      expect(saved.map((row) => row.clientId)).toEqual(["a", "b"]);
+      expect(saved[0]).not.toHaveProperty("saveError");
+    });
+  });
+
   it("clears a draft without failing the send that triggered it", async () => {
     const storage = fakeStorage();
     storage.removeItem = vi.fn().mockRejectedValue(new Error("disk full"));

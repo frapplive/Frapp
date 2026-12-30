@@ -82,6 +82,7 @@ import {
 import {
   attachmentRequestBody,
   browserNetworkState,
+  type EnqueuedRow,
   type KeyValueStore,
   type NetworkState,
   type OutboxAttachment,
@@ -678,8 +679,9 @@ async function waitForSend(send: Promise<unknown>): Promise<boolean> {
  * Optimistic send + idempotent invoke. Identity is sourced from `ctx.userId`
  * (the authenticated session) — never the client payload.
  *
- * Throws only when the message was **never sent** (`enqueue` failed after the
- * optimistic upsert). POST failures are handled here and resolve. A
+ * Throws only when the message was **never sent** and the outbox doesn't have
+ * it: `enqueue` failed after the optimistic upsert, or the device can neither
+ * send the message nor save it. POST failures are handled here and resolve. A
  * post-commit `dequeue` fault resolves with {@link POSTED_OUTBOX_WARNING}
  * and does not `markFailed` the visible row.
  */
@@ -774,23 +776,45 @@ async function queueAndPost(
   } as const;
 
   const attempts = args.priorAttempts ?? 0;
-  let enqueued: OutboxRow;
+  const row = {
+    clientId,
+    channelId: args.channelId,
+    body: args.content,
+    attempts,
+    queuedAt: args.queuedAt ?? Date.now(),
+    status: "queued",
+    ...intent,
+  } as const;
+  // A retry or a flush: the outbox has the message already.
+  const waiting = args.queuedAt !== undefined;
+  let enqueued: EnqueuedRow;
   try {
-    enqueued = await ctx.outbox.enqueue({
-      clientId,
-      channelId: args.channelId,
-      body: args.content,
-      attempts,
-      queuedAt: args.queuedAt ?? Date.now(),
-      ...intent,
-    });
+    enqueued = await ctx.outbox.enqueue(row);
+    if (enqueued.saveError !== undefined) {
+      const offline = isOffline(ctx);
+      emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.unsaved, {
+        channel_id: args.channelId,
+        attempts,
+        offline,
+      });
+      // It would wait for a connection in memory alone, and be lost without a
+      // word if the app closed first. The member gets it back instead.
+      if (offline && !waiting) {
+        await ctx.outbox.dequeue(clientId);
+        throw enqueued.saveError;
+      }
+    }
   } catch (err) {
-    // No outbox row exists, so Retry/Discard would be no-ops. Remove the
-    // optimistic card rather than leaving a failed phantom (#1718).
-    patchCache(ctx.queryClient, args.channelId, (cache) =>
-      removeMessage(cache, clientId),
-    );
-    throw err;
+    if (!waiting) {
+      // No outbox row exists, so Retry/Discard would be no-ops. Remove the
+      // optimistic card rather than leaving a failed phantom (#1718).
+      patchCache(ctx.queryClient, args.channelId, (cache) =>
+        removeMessage(cache, clientId),
+      );
+      throw err;
+    }
+    // The outbox still has it as it was, so this try goes ahead.
+    enqueued = row;
   }
   args.onQueued?.();
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.queued, {

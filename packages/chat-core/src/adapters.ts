@@ -121,12 +121,28 @@ export interface OutboxRow {
 export type NewOutboxRow = Omit<OutboxRow, "attempts" | "status" | "queuedAt"> &
   Partial<Pick<OutboxRow, "attempts" | "status" | "queuedAt">>;
 
+/** A row as `enqueue` took it. */
+export interface EnqueuedRow extends OutboxRow {
+  /**
+   * Why the device couldn't save the row, such as a full phone. The store
+   * then holds it in memory, where it waits, fails and retries like any other
+   * until the app closes. Never saved with the row.
+   */
+  saveError?: unknown;
+}
+
 /**
  * Durable queue for messages composed while offline or mid-failure, plus the
  * one draft operation that sits on the send hot path.
  */
 export interface OutboxStore {
-  enqueue(row: NewOutboxRow): Promise<OutboxRow>;
+  /**
+   * Takes a message, or rejects and holds nothing. A store that holds one it
+   * couldn't save says so in `saveError`, and never by rejecting: `sendMessage`
+   * hands a rejected message back to the member, so one still held would be
+   * sent by a later flush as well.
+   */
+  enqueue(row: NewOutboxRow): Promise<EnqueuedRow>;
   dequeue(clientId: string): Promise<void>;
   requeue(clientId: string): Promise<void>;
   /** `final`: refused because its module is off, so only Discard (#5448). */

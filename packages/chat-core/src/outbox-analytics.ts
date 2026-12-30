@@ -18,6 +18,8 @@
 export const OUTBOX_ANALYTICS_EVENTS = {
   /** A message was written to the outbox — the first send attempt, or a retry. */
   queued: "outbox-queued",
+  /** The device couldn't save the message, so it is held in memory only. */
+  unsaved: "outbox-unsaved",
   /** The server accepted the message and it left the outbox. */
   confirmed: "outbox-confirmed",
   /** A 4xx response — terminal, the row moves to `failed` and stays for a manual retry/discard. */
