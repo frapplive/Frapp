@@ -166,7 +166,7 @@ export interface OutboxStore {
   /**
    * Clears the composer draft for a channel. A drafts-table op rather than an
    * outbox one, but it sits on the send hot path — `sendMessage` clears the
-   * draft the moment the message is enqueued, which also covers slash-command
+   * draft once the outbox has the message, which also covers slash-command
    * dispatch — so it rides on this port instead of forcing a second one.
    */
   clearDraft(channelId: string): Promise<void>;
@@ -183,6 +183,11 @@ export interface OutboxDisk extends Pick<
 > {
   /** Adds the row, or replaces the one with its `clientId`. */
   put(row: OutboxRow): Promise<void>;
+  /**
+   * Asked of a row whose `put` was refused too. iOS keeps a refused write in
+   * memory and saves it with whatever it saves next (`RNCAsyncStorage.mm`), so
+   * only writing the queue again without the row takes it out.
+   */
   remove(clientId: string): Promise<void>;
 }
 

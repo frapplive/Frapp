@@ -91,6 +91,7 @@ import type {
 import {
   createOutbox,
   openOutbox,
+  outboxOfNobody,
   type OutboxOptions,
 } from "@repo/chat-core/outbox";
 import { record } from "@repo/observability/identified-posthog";
@@ -308,27 +309,12 @@ export async function clearDraft(
  * `ChatSendService.sendMessage` checks the chapter header against the channel, so
  * there is nothing here to lose by refusing loudly.
  */
-const INERT_OUTBOX: OutboxStore = {
-  async enqueue(): Promise<OutboxRow> {
-    throw new Error(
+const INERT_OUTBOX = outboxOfNobody(
+  () =>
+    new Error(
       "chat outbox has no scope to queue under (no signed-in member or no active chapter)",
-    );
-  },
-  async dequeue(): Promise<void> {},
-  async requeue(): Promise<void> {},
-  async markFailed(): Promise<void> {},
-  async bumpAttempt(): Promise<void> {},
-  async listQueued(): Promise<OutboxRow[]> {
-    return [];
-  },
-  async listForChannel(): Promise<OutboxRow[]> {
-    return [];
-  },
-  async clearDraft(): Promise<void> {},
-  async get(): Promise<OutboxRow | undefined> {
-    return undefined;
-  },
-};
+    ),
+);
 
 /**
  * The web `OutboxStore`, bound to one scope.

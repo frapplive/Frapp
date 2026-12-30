@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OutboxRow } from "./adapters";
-import { closeOutboxesForTests, createOutbox, openOutbox } from "./outbox";
+import {
+  closeOutboxesForTests,
+  createOutbox,
+  openOutbox,
+  outboxOfNobody,
+} from "./outbox";
 import { deviceDisk } from "./test/device-disk";
 
 const hi = { clientId: "a", channelId: "c1", body: "hi" };
@@ -55,6 +60,26 @@ describe("an outbox on a full device", () => {
     await outbox.dequeue("a");
     expect(await outbox.listForChannel("c1")).toEqual([]);
     expect(await outbox.get("a")).toBeUndefined();
+  });
+
+  // iOS may still save what it refused (`OutboxDisk.remove`).
+  it("asks the device to remove a message it wouldn't save", async () => {
+    const { outbox, disk, onUnsaved } = onFullDevice();
+    const remove = vi.spyOn(disk, "remove");
+    await outbox.enqueue(hi);
+    await outbox.dequeue("a");
+
+    expect(remove).toHaveBeenCalledWith("a");
+    expect(onUnsaved.mock.calls).toEqual([["new"]]);
+  });
+
+  it("still lists what it holds when the device can't be read", async () => {
+    const { outbox, device } = onFullDevice(saved({ clientId: "b" }));
+    await outbox.enqueue(hi);
+    device.unreadable = true;
+
+    expect(ids(await outbox.listQueued())).toEqual(["a"]);
+    expect(ids(await outbox.listForChannel("c1"))).toEqual(["a"]);
   });
 
   it("doesn't call a message unsaved while the device has an older copy", async () => {
@@ -157,7 +182,7 @@ describe("an outbox", () => {
     const outbox = createOutbox(disk);
     await outbox.enqueue(hi);
     device.unreadable = true;
-    const failed = outbox.listQueued();
+    const failed = outbox.get("a");
     const bumps = [1, 2, 3].map(() => outbox.bumpAttempt("a", "boom"));
     await expect(failed).rejects.toThrow("Can't be read");
     await Promise.all(bumps);
@@ -165,6 +190,18 @@ describe("an outbox", () => {
     await Promise.all([1, 2, 3].map(() => outbox.bumpAttempt("a", "boom")));
 
     expect(await outbox.get("a")).toMatchObject({ attempts: 3 });
+  });
+});
+
+describe("outboxOfNobody", () => {
+  it("refuses a message, and has nothing to do or to say", async () => {
+    const outbox = outboxOfNobody(() => new Error("Signed out"));
+
+    await expect(outbox.enqueue(hi)).rejects.toThrow("Signed out");
+    await outbox.dequeue("a");
+    expect(await outbox.get("a")).toBeUndefined();
+    expect(await outbox.listQueued()).toEqual([]);
+    expect(await outbox.listForChannel("c1")).toEqual([]);
   });
 });
 

@@ -29,10 +29,7 @@
  *    fires alongside (never instead of) `toast`, wired per call: into
  *    `reactionError` (#999) and `actionError`, which the screen draws, and into
  *    the message `edit` and `remove` reject with.
- * 3. **No outbox `get`.** That is a web-only extra on the Dexie store; the
- *    port itself only offers `listForChannel`, so retry/discard look the row up
- *    through it.
- * 4. **No slash dispatch.** Slash commands are not a mobile surface, so
+ * 3. **No slash dispatch.** Slash commands are not a mobile surface, so
  *    `unconfirmed`/`recorded` rows have no replay path; the thread presents
  *    them read-only (#1910) until one exists. Do not invent a slash dispatch
  *    from here. The + sheet's forms (#3865) do post through
@@ -40,14 +37,14 @@
  *    `trackEventCard`, the calls web's commands make; none of them replays.
  *    Web's `dispatchSlash`, `retryUnconfirmed` and the persisted-notice merge
  *    in its channel query all hang off slash dispatch.
- * 5. **The draft and the staged attachments live here.** Web's draft has its
+ * 4. **The draft and the staged attachments live here.** Web's draft has its
  *    own hook (`useChannelDraft`, #2176) and its composer owns the attachments
  *    it passes to `send`. Here `send` claims whatever is staged. Both are kept
  *    per member and channel: the draft on disk, the photos in memory
  *    (`staged-photos.ts`, #8182).
- * 6. **The realtime attach waits on `bootChatAdapters()`** and on the viewer;
+ * 5. **The realtime attach waits on `bootChatAdapters()`** and on the viewer;
  *    the comment on that effect has the ordering it protects.
- * 7. **Surface-only members.** Mobile has `reload`, `canSend` and `viewerId`
+ * 6. **Surface-only members.** Mobile has `reload`, `canSend` and `viewerId`
  *    for s05; web keeps the channel's tail on disk for its first paint. Both
  *    have `loadNewer` for jump-to-message; web's also settles heavy-command
  *    notices (`mergePersistedNotices`), which mobile has none of.
@@ -1266,6 +1263,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             setDraftState(restored);
             latestDraftPicksRef.current = sentPicks;
             setDraftPicksState(sentPicks);
+            // The debounced write of it was cancelled for the send.
+            scheduleDraftSave(forChannelId);
             // Put the photos back too, or the member loses a photo that is
             // still sitting in the bucket with no way to reach it again.
             putBackPhotos(staged);
@@ -1285,6 +1284,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       putBackPhotos,
       photos,
       cancelDraftTimer,
+      scheduleDraftSave,
       channelId,
       ctx,
       drafts,

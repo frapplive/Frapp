@@ -681,6 +681,24 @@ describe("send() failure", () => {
     expect(result.current.sendError).toBe("Couldn't queue that message");
   });
 
+  it("saves the restored text as a draft again, for when the member leaves", async () => {
+    mocks.sendMessage.mockImplementation(async () => {
+      throw new Error("storage full");
+    });
+    const { result, unmount } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    await act(async () => {
+      await result.current.send("unsent text");
+    });
+    unmount();
+
+    expect(mocks.draftSave).toHaveBeenCalledWith(
+      CHANNEL,
+      "unsent text",
+      expect.anything(),
+    );
+  });
+
   it("restores the text the member typed, not the body with its task tokens (#6485)", async () => {
     mocks.sendMessage.mockImplementation(async () => {
       throw new Error("storage full");

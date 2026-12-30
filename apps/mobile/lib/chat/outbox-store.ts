@@ -79,9 +79,11 @@ import type {
 import {
   createOutbox,
   openOutbox,
+  outboxOfNobody,
   type OutboxOptions,
 } from "@repo/chat-core/outbox";
 import { record } from "@repo/observability/identified-posthog";
+import { MemberFacingError } from "@repo/validation";
 
 import type { ChatScope } from "./chat-scope";
 
@@ -136,8 +138,8 @@ export function wordsOnlyDraftKey(scope: ChatScope, channelId: string): string {
 /**
  * Thrown by `enqueue` when there is no member to key the row to.
  *
- * The message is member-facing on purpose: `use-chat-channel.ts` renders
- * `error.message` straight into the composer hint, because mobile has no toast.
+ * The message is member-facing on purpose: `use-chat-channel.ts` shows it in
+ * the composer hint, because mobile has no toast.
  * The diagnostic belongs here in the comment rather than in the string — this
  * can only happen when nobody is, or has been, signed in during this process,
  * which for a chat surface means the session went away underneath it.
@@ -147,34 +149,15 @@ export function wordsOnlyDraftKey(scope: ChatScope, channelId: string): string {
  * silent loss the outbox exists to prevent — so this surfaces as a failed send
  * the member can see and retry once signed in again.
  */
-export class UnscopedOutboxError extends Error {
+export class UnscopedOutboxError extends MemberFacingError {
   constructor() {
     super("You're signed out. Sign in again to send this message.");
     this.name = "UnscopedOutboxError";
   }
 }
 
-/**
- * The store handed out when there is no member.
- *
- * One object stating the unscoped semantics once, so every method in the real
- * factory below may assume a scope is present. Web reached the same shape from
- * the same pressure (`offline-queue.ts`'s `INERT_OUTBOX`): scattering a
- * `if (!scope)` branch through six methods is how the seventh gets forgotten,
- * and a missed guard there builds a key like `chat:v2:outbox:undefined` — one
- * shared bucket every unscoped device reads and writes, which is #2228 exactly.
- */
-const INERT_OUTBOX: OutboxStore = {
-  enqueue: () => Promise.reject(new UnscopedOutboxError()),
-  dequeue: () => Promise.resolve(),
-  requeue: () => Promise.resolve(),
-  markFailed: () => Promise.resolve(),
-  bumpAttempt: () => Promise.resolve(),
-  get: () => Promise.resolve(undefined),
-  listQueued: () => Promise.resolve([]),
-  listForChannel: () => Promise.resolve([]),
-  clearDraft: () => Promise.resolve(),
-};
+/** The store handed out when there is no member. */
+const INERT_OUTBOX = outboxOfNobody(() => new UnscopedOutboxError());
 
 function asyncStorageDisk(scope: ChatScope, storage: Storage): OutboxDisk {
   const key = outboxKey(scope);
@@ -201,9 +184,8 @@ function asyncStorageDisk(scope: ChatScope, storage: Storage): OutboxDisk {
     saved = rows;
   }
 
-  /** None, when AsyncStorage can't be read. */
   const list = async (wanted: (row: OutboxRow) => boolean) =>
-    (await read().catch(() => [])).filter(wanted);
+    (await read()).filter(wanted);
 
   return {
     async put(row) {

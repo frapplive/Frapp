@@ -1,6 +1,12 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { browserNetworkState } from "@repo/chat-core/adapters";
 import { closeOutboxesForTests } from "@repo/chat-core/outbox";
+import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  bindPostHogAdapterForTests,
+  createMemoryPostHogAdapter,
+} from "@repo/observability/identified-posthog";
 import { createAsyncStorageKeyValueStore } from "./key-value-store";
 import { createMonitorNetworkState } from "./network-state";
 import {
@@ -416,21 +422,41 @@ describe("createAsyncStorageOutboxStore", () => {
     ).resolves.toMatchObject({ clientId: "a" });
   });
 
-  /**
-   * A full phone. On iOS a refused write still changes what later reads
-   * answer until the app closes (AsyncStorage updates its copy in memory
-   * before the file, `RNCAsyncStorage.mm`), and on Android it doesn't.
-   */
   describe.each(["iOS", "Android"])("on a full %s phone", (os) => {
+    /**
+     * What AsyncStorage does with short values (`RNCAsyncStorage.mm`). iOS
+     * keeps every key in memory and saves them all in one file: a refused
+     * write is still what reads answer, and the next write that is saved, of
+     * any key, saves it too. Android refuses a write and forgets it.
+     */
     function fullPhone() {
       const storage = fakeStorage();
       const phone = { full: true };
-      storage.setItem = vi.fn(async (key: string, value: string) => {
-        if (os === "iOS" || !phone.full) storage.map.set(key, value);
+      let file = new Map<string, string>();
+      const change = (
+        apply: (keys: Map<string, string>) => unknown,
+      ): undefined => {
+        if (os === "iOS" || !phone.full) apply(storage.map);
         if (phone.full) throw new Error("No space left on device");
-      });
+        file = new Map(storage.map);
+      };
+      storage.setItem = vi.fn(async (key: string, value: string) =>
+        change((keys) => keys.set(key, value)),
+      );
+      storage.removeItem = vi.fn(async (key: string) =>
+        change((keys) => keys.delete(key)),
+      );
       const store = createAsyncStorageOutboxStore(SCOPE, storage, clocked);
-      return { phone, storage, store };
+      /** What the app finds once it has closed and opened again. */
+      const reopened = async () => {
+        const again = fakeStorage(Object.fromEntries(file));
+        const rows = await createAsyncStorageOutboxStore(
+          SCOPE,
+          again,
+        ).listForChannel("c1");
+        return rows.map(({ clientId }) => clientId);
+      };
+      return { phone, storage, store, reopened };
     }
     const hi = { clientId: "a", channelId: "c1", body: "hi" };
 
@@ -445,17 +471,19 @@ describe("createAsyncStorageOutboxStore", () => {
       expect(later.saveError).toEqual(new Error("No space left on device"));
     });
 
-    it("keeps nothing of a refused message once it is let go", async () => {
-      const { phone, storage, store } = fullPhone();
+    it("never saves a refused message that was let go", async () => {
+      const { phone, storage, store, reopened } = fullPhone();
       await store.enqueue(hi);
+      await store.markFailed("a", "boom");
       await store.dequeue("a");
-      expect(await store.listQueued()).toEqual([]);
+      expect(await store.listForChannel("c1")).toEqual([]);
 
       phone.full = false;
+      await storage.setItem("another key", "saved once there is room");
+      expect(await reopened()).toEqual([]);
+
       await store.enqueue({ ...hi, clientId: "b" });
-      const reopened = createAsyncStorageOutboxStore(SCOPE, storage, clocked);
-      const saved = await reopened.listQueued();
-      expect(saved.map((row) => row.clientId)).toEqual(["b"]);
+      expect(await reopened()).toEqual(["b"]);
     });
   });
 
@@ -608,13 +636,11 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
   });
 
   it("gives the member a sentence they can act on, not an internal one", async () => {
-    // `use-chat-channel.ts` renders `error.message` straight into the composer
-    // hint — mobile has no toast — so this string is product copy.
-    const error = new UnscopedOutboxError();
-    expect(error.message).toBe(
+    // `use-chat-channel.ts` shows this in the composer hint — mobile has no
+    // toast.
+    expect(errorCopy(new UnscopedOutboxError(), "Not this")).toBe(
       "You're signed out. Sign in again to send this message.",
     );
-    expect(error.message).not.toMatch(/scope|keyed|outbox/i);
   });
 
   it("round-trips one member's own queue unchanged", async () => {
@@ -674,6 +700,27 @@ describe("getOutboxStore", () => {
     expect(getOutboxStore({ userId: "user-a" })).not.toBe(
       getOutboxStore({ userId: "user-b" }),
     );
+  });
+
+  it("records a message the phone wouldn't save", async () => {
+    const posthog = createMemoryPostHogAdapter();
+    bindPostHogAdapterForTests(posthog.adapter);
+    const save = vi
+      .spyOn(AsyncStorage, "setItem")
+      .mockRejectedValue(new Error("No space left on device"));
+    await getOutboxStore({ userId: "user-a" }).enqueue({
+      clientId: "a",
+      channelId: "c1",
+      body: "hi",
+    });
+    save.mockRestore();
+    bindPostHogAdapterForTests(null);
+
+    expect(posthog.calls).toContainEqual({
+      type: "capture",
+      event: "message-unsaved",
+      properties: { change: "new" },
+    });
   });
 
   it("returns the inert store when nobody is signed in", async () => {

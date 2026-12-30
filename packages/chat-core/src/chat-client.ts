@@ -104,6 +104,7 @@ import { CLOSE_CARD_FAILED_TITLE } from "./card-closing";
 import { memberFacingRefusal, POLLS_OFF_COPY } from "./polls";
 import { OUTBOX_ANALYTICS_EVENTS } from "./outbox-analytics";
 import {
+  MemberFacingError,
   OFFLINE_COPY,
   refusalCopy,
   SERVER_BUSY_COPY,
@@ -752,17 +753,6 @@ async function queueAndPost(
     upsertOptimistic(cache, optimistic),
   );
 
-  // Draft clear is a Dexie drafts-table op that happens to sit on this
-  // path, for a compose send only (`keepDraft`). Failing it must not fail a
-  // send that can still enqueue.
-  if (!args.keepDraft) {
-    try {
-      await ctx.outbox.clearDraft(args.channelId);
-    } catch {
-      // Best-effort.
-    }
-  }
-
   const attachments = args.attachments ?? null;
 
   const intent = {
@@ -804,7 +794,16 @@ async function queueAndPost(
   if (unsaved && offline && args.queuedAt === undefined) {
     await ctx.outbox.dequeue(clientId);
     takeBack();
-    throw new Error(OFFLINE_COPY, { cause: saveError });
+    throw new MemberFacingError(OFFLINE_COPY, { cause: saveError });
+  }
+  // For a compose send only (`keepDraft`), and only now: a message refused
+  // above is a draft again. Failing to clear it must not fail the send.
+  if (!args.keepDraft) {
+    try {
+      await ctx.outbox.clearDraft(args.channelId);
+    } catch {
+      // Best-effort.
+    }
   }
   args.onQueued?.();
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.queued, {

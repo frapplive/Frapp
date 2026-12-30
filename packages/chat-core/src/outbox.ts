@@ -97,13 +97,18 @@ export function createOutbox(
     });
   }
 
-  /** Oldest first, so a flush sends messages in the order they were written. */
+  /**
+   * Oldest first, so a flush sends messages in the order they were written.
+   * What is held still counts on a device whose storage can't be read.
+   */
   function list(
     read: () => Promise<OutboxRow[]>,
     wanted: (row: OutboxRow) => boolean,
   ): Promise<OutboxRow[]> {
     return inTurn(async () => {
-      const saved = (await read()).filter((row) => !held.has(row.clientId));
+      const saved = (await read().catch(() => [])).filter(
+        (row) => !held.has(row.clientId),
+      );
       const unsaved = [...held.values()].flatMap(({ row }) =>
         row && wanted(row) ? [row] : [],
       );
@@ -127,14 +132,14 @@ export function createOutbox(
     dequeue: (clientId) =>
       inTurn(async () => {
         const before = held.get(clientId);
-        if (before && !before.copy) {
-          held.delete(clientId);
-          return;
-        }
         try {
           await disk.remove(clientId);
           held.delete(clientId);
         } catch (error) {
+          if (before && !before.copy) {
+            held.delete(clientId);
+            return;
+          }
           held.set(clientId, { row: null, copy: true });
           if (before?.row !== null) onUnsaved?.("removal");
           throw error;
@@ -184,6 +189,25 @@ export function createOutbox(
       ),
 
     clearDraft: (channelId) => disk.clearDraft(channelId),
+  };
+}
+
+/**
+ * The outbox for when nobody is signed in: it has nothing, and refuses a new
+ * message with `refusal` rather than answer as if it had kept it.
+ */
+export function outboxOfNobody(refusal: () => Error): OutboxStore {
+  const nothing = () => Promise.resolve();
+  return {
+    enqueue: () => Promise.reject(refusal()),
+    dequeue: nothing,
+    requeue: nothing,
+    markFailed: nothing,
+    bumpAttempt: nothing,
+    get: () => Promise.resolve(undefined),
+    listQueued: () => Promise.resolve([]),
+    listForChannel: () => Promise.resolve([]),
+    clearDraft: nothing,
   };
 }
 

@@ -208,6 +208,13 @@ export const UI_EVENTS = {
    */
   "upload-failed": ["kind", "status", "code"],
   /**
+   * A chat message the device had no room to save (#9462). `change` is what it
+   * refused: `new` (it has no copy of the message), `update` (it has an older
+   * one) or `removal` (it still has one of a message that is gone). Told once
+   * a message for each, not at every try.
+   */
+  "message-unsaved": ["change"],
+  /**
    * How opening a chapter's file went (#9236). `way` is `viewer` (drawn in
    * the app) or `share` (handed to the phone's share sheet), and `from`
    * where it was opened. `outcome` is `shown`, `failed`, `left` (the member

@@ -20,9 +20,14 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Dexie from "dexie";
 import { QueryClient } from "@tanstack/react-query";
-import { flushOutbox } from "@repo/chat-core/chat-client";
+import { flushOutbox, sendMessage } from "@repo/chat-core/chat-client";
 import type { OutboxStore } from "@repo/chat-core/adapters";
 import { closeOutboxesForTests } from "@repo/chat-core/outbox";
+import { failureLine } from "@repo/hooks/error-copy";
+import {
+  bindPostHogAdapterForTests,
+  createMemoryPostHogAdapter,
+} from "@repo/observability/identified-posthog";
 import {
   CHAT_OUTBOUND_DB_NAME,
   clearDraft,
@@ -365,11 +370,13 @@ describe("dexieOutboxStore", () => {
   describe("in a browser that can't save (#9463)", () => {
     const hi = { clientId: "c1", channelId: "chan-1", body: "hi" };
 
-    it("holds the message, sends it, and saves nothing of it", async () => {
-      const put = vi.spyOn(IDBObjectStore.prototype, "put");
-      put.mockImplementation(() => {
+    const refusePuts = () =>
+      vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
         throw new DOMException("No room", "QuotaExceededError");
       });
+
+    it("holds the message, sends it, and saves nothing of it", async () => {
+      const put = refusePuts();
       const alice = createDexieOutboxStore(ALICE);
       const row = await alice.enqueue(hi);
       expect(row.saveError).toMatchObject({ name: "QuotaExceededError" });
@@ -380,6 +387,36 @@ describe("dexieOutboxStore", () => {
       expect(posts).toMatchObject([{ clientId: "c1" }]);
       expect(await alice.listForChannel("chan-1")).toEqual([]);
       expect(await createDexieOutboxStore(ALICE).get("c1")).toBeUndefined();
+    });
+
+    it("tells the member, with no connection, that there is none", async () => {
+      const put = refusePuts();
+      const { ctx } = flushContext(ALICE, createDexieOutboxStore(ALICE));
+      ctx.net.isOffline = () => true;
+      const error: unknown = await sendMessage(ctx, {
+        channelId: "chan-1",
+        content: "hi",
+      }).catch((refusal: unknown) => refusal);
+      put.mockRestore();
+
+      expect(failureLine(error, "Couldn't send it")).toBe(
+        "Couldn't send it. No connection.",
+      );
+    });
+
+    it("records it", async () => {
+      const posthog = createMemoryPostHogAdapter();
+      bindPostHogAdapterForTests(posthog.adapter);
+      const put = refusePuts();
+      await getOutboxStore(ALICE).enqueue(hi);
+      put.mockRestore();
+      bindPostHogAdapterForTests(null);
+
+      expect(posthog.calls).toContainEqual({
+        type: "capture",
+        event: "message-unsaved",
+        properties: { change: "new" },
+      });
     });
 
     it("says so when it has no IndexedDB at all", async () => {

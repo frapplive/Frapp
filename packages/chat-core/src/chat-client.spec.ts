@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { CHAT_MUTED_REFUSAL, CHAT_TIMED_OUT_REFUSAL } from "@repo/validation";
+import {
+  CHAT_MUTED_REFUSAL,
+  CHAT_TIMED_OUT_REFUSAL,
+  MemberFacingError,
+  OFFLINE_COPY,
+} from "@repo/validation";
 import { QueryClient } from "@tanstack/react-query";
 import {
   actOnCard,
@@ -2133,6 +2138,7 @@ describe("sendMessage — outbox faults (#1718)", () => {
     function fullDevice(answer: unknown, offline = false) {
       const { disk, device } = deviceDisk();
       device.full = true;
+      const clearDraft = vi.spyOn(disk, "clearDraft");
       const outbox = createOutbox(disk);
       const POST = vi.fn().mockResolvedValue(answer);
       const track = vi.fn();
@@ -2144,26 +2150,30 @@ describe("sendMessage — outbox faults (#1718)", () => {
         toast,
         net: { isOffline: () => offline, subscribe: () => () => {} },
       });
-      return { ctx, outbox, POST, track, toast };
+      return { ctx, outbox, clearDraft, POST, track, toast };
     }
 
     it("sends a message the device couldn't save", async () => {
-      const { ctx, outbox } = fullDevice(SENT);
+      const { ctx, outbox, clearDraft } = fullDevice(SENT);
 
       await expect(sendMessage(ctx, HI)).resolves.toEqual({
         sent: expect.objectContaining({ id: "msg-1" }),
       });
       expect(onlySendRow(ctx)._status).toBe("confirmed");
       expect(await outbox.listForChannel("chan-1")).toEqual([]);
+      expect(clearDraft).toHaveBeenCalledWith("chan-1");
     });
 
     it("refuses a new message with no connection, and lets go of it", async () => {
-      const { ctx, outbox, POST } = fullDevice(SENT, true);
+      const { ctx, outbox, clearDraft, POST } = fullDevice(SENT, true);
       const onQueued = vi.fn();
       const refused = sendMessage(ctx, { ...HI, onQueued });
 
-      // What a GIF's or a poll's failure shows the member.
-      await expect(refused).rejects.toThrow("No connection.");
+      await expect(refused).rejects.toThrow(
+        new MemberFacingError(OFFLINE_COPY),
+      );
+      // The message is a draft again, so its saved copy stays.
+      expect(clearDraft).not.toHaveBeenCalled();
       // Left in the outbox, it would go out later, after the member was told
       // that it hadn't and had it back to send again.
       expect(await outbox.listForChannel("chan-1")).toEqual([]);
