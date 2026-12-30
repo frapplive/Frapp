@@ -105,7 +105,7 @@ vi.mock("@/lib/providers/analytics-provider", () => ({
 }));
 
 vi.mock("@/lib/chat/offline-queue", () => ({
-  createDexieOutboxStore: (): OutboxStore & { get: () => Promise<null> } => ({
+  getOutboxStore: (): OutboxStore => ({
     enqueue: vi.fn(),
     dequeue: vi.fn(async () => {}),
     requeue: vi.fn(async () => {}),
@@ -114,7 +114,7 @@ vi.mock("@/lib/chat/offline-queue", () => ({
     listQueued: vi.fn(async () => []),
     listForChannel: vi.fn(async () => []),
     clearDraft: vi.fn(async () => {}),
-    get: async () => null,
+    get: async () => undefined,
   }),
 }));
 

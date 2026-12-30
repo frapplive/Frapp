@@ -32,6 +32,19 @@ import {
   type SelfAssignableRefusal,
 } from "./self-assignable-roles";
 
+/**
+ * An error whose message was written for members, thrown by client code so
+ * `errorCopy` (`@repo/hooks`) shows it as is. A plain `Error`'s message is not
+ * shown, because most of them were written for whoever reads the console
+ * (`The API did not return an import id.`).
+ */
+export class MemberFacingError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "MemberFacingError";
+  }
+}
+
 /** The default "what next" when nothing more specific is known. */
 export const TRY_AGAIN = "Try again in a moment.";
 

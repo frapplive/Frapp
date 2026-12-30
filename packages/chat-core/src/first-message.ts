@@ -106,12 +106,11 @@ export function takeFirstMessage(
  * and a send that resolves without queueing anything (no viewer yet) must
  * not let it go either.
  *
- * Refused (the outbox couldn't hold them: storage full or unavailable),
- * they stay New message's kept draft, which lives in memory and so outlasts
- * the storage that failed. They are also put in this conversation's
- * composer when it is empty, to send from where the member is, and the
- * line says where they are. The line is shown as it is: the refusal is the
- * device's storage, which no server or connection reason describes.
+ * Refused (a device that can't save them has no connection either), they
+ * stay New message's kept draft, which lives in memory and so outlasts the
+ * storage that failed. They are also put in this conversation's composer
+ * when it is empty, to send from where the member is, and the line says
+ * where they are.
  */
 export async function sendFirstMessage(
   first: FirstMessage,

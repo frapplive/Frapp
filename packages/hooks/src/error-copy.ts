@@ -8,6 +8,7 @@ import {
 } from "@repo/api-sdk";
 import {
   FRATERNAL_ORDER_WORDS,
+  MemberFacingError,
   OFFLINE_COPY,
   refusalCopy,
   SERVER_BUSY_COPY,
@@ -138,19 +139,6 @@ function serverCopyOf(error: unknown): string | null {
   return refusalCopy({ status, code, message });
 }
 
-/**
- * An error whose message was written for members, thrown by client code so
- * {@link errorCopy} shows it as is. A plain `Error`'s message is not shown,
- * because most of them were written for whoever reads the console
- * (`The API did not return an import id.`).
- */
-export class MemberFacingError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "MemberFacingError";
-  }
-}
-
 export interface ErrorCopyOptions {
   /**
    * The screen's routes write their refusals for the person reading them
@@ -190,7 +178,7 @@ function isNetworkFailure(error: unknown): boolean {
   );
 }
 
-export { TRY_AGAIN };
+export { MemberFacingError, TRY_AGAIN };
 
 /**
  * Whether a failed write earns a **Try again** button beside its message: the

@@ -136,7 +136,7 @@ import type { SlashCommand } from "@repo/chat-core/integrations";
 import type { PollPayload } from "@repo/chat-core/polls";
 import type { FindTimePayload } from "@repo/chat-core/find-times";
 import * as Sentry from "@sentry/nextjs";
-import { createDexieOutboxStore } from "./offline-queue";
+import { getOutboxStore } from "./offline-queue";
 import { useChatOutboundScope } from "./chat-scope";
 import { usePersistedChannelTail } from "./use-first-chunk-cache";
 
@@ -467,7 +467,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     active chapter.
   */
   const scope = useChatOutboundScope();
-  const outbox = useMemo(() => createDexieOutboxStore(scope), [scope]);
+  const outbox = useMemo(() => getOutboxStore(scope), [scope]);
 
   const ctx = useMemo(
     () => ({

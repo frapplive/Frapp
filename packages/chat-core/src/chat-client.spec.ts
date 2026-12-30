@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   CHAT_MUTED_REFUSAL,
   CHAT_TIMED_OUT_REFUSAL,
+  MemberFacingError,
   MESSAGE_WORDS,
   NEW_SHARED_GROUP_REFUSED,
+  OFFLINE_COPY,
   SHARED_CLOSED_CODE,
   SHARED_CONVERSATIONS_KEY,
 } from "@repo/validation";
@@ -56,6 +58,8 @@ import {
   type ChannelCache,
 } from "./types";
 import { emptyCache, mergeServerRows, selectMessages } from "./cache";
+import { createOutbox } from "./outbox";
+import { deviceDisk } from "./test/device-disk";
 import { memoryStore } from "./test/memory-store";
 import { stubOutbox } from "./test/outbox-stub";
 import {
@@ -2139,6 +2143,136 @@ describe("sendMessage — outbox faults (#1718)", () => {
     expect(
       selectMessages(ctx.queryClient.getQueryData(chatMessagesKey("chan-1"))),
     ).toHaveLength(0);
+  });
+
+  describe("on a full device", () => {
+    const SENT = {
+      data: {
+        message: {
+          id: "msg-1",
+          channel_id: "chan-1",
+          sender_id: "user-1",
+          content: "hi",
+          kind: "text",
+          client_message_id: "c-full",
+          created_at: new Date().toISOString(),
+        },
+      },
+      error: null,
+      response: { status: 201 },
+    };
+    const NO_ANSWER = {
+      data: null,
+      error: { message: "Gateway timeout" },
+      response: { status: 504 },
+    };
+    const HI = {
+      channelId: "chan-1",
+      content: "hi",
+      clientMessageId: "c-full",
+    };
+
+    function fullDevice(answer: unknown, offline = false) {
+      const { disk, device } = deviceDisk();
+      device.full = true;
+      const clearDraft = vi.spyOn(disk, "clearDraft");
+      const outbox = createOutbox(disk);
+      const POST = vi.fn().mockResolvedValue(answer);
+      const track = vi.fn();
+      const toast = vi.fn();
+      const ctx = buildCtx({
+        apiClient: { POST } as unknown as ChatActionContext["apiClient"],
+        outbox,
+        track,
+        toast,
+        net: { isOffline: () => offline, subscribe: () => () => {} },
+      });
+      return { ctx, outbox, clearDraft, POST, track, toast };
+    }
+
+    it("sends a message the device couldn't save", async () => {
+      const { ctx, outbox, clearDraft } = fullDevice(SENT);
+
+      await expect(sendMessage(ctx, HI)).resolves.toEqual({
+        sent: expect.objectContaining({ id: "msg-1" }),
+      });
+      expect(onlySendRow(ctx)._status).toBe("confirmed");
+      expect(await outbox.listForChannel("chan-1")).toEqual([]);
+      expect(clearDraft).toHaveBeenCalledWith("chan-1");
+    });
+
+    it("refuses a new message with no connection, and lets go of it", async () => {
+      const { ctx, outbox, clearDraft, POST } = fullDevice(SENT, true);
+      const onQueued = vi.fn();
+      const refused = sendMessage(ctx, { ...HI, onQueued });
+
+      await expect(refused).rejects.toThrow(
+        new MemberFacingError(OFFLINE_COPY),
+      );
+      // The message is a draft again, so its saved copy stays.
+      expect(clearDraft).not.toHaveBeenCalled();
+      // Left in the outbox, it would go out later, after the member was told
+      // that it hadn't and had it back to send again.
+      expect(await outbox.listForChannel("chan-1")).toEqual([]);
+      expect(onQueued).not.toHaveBeenCalled();
+      expect(POST).not.toHaveBeenCalled();
+      expect(
+        selectMessages(ctx.queryClient.getQueryData(chatMessagesKey("chan-1"))),
+      ).toHaveLength(0);
+    });
+
+    it("shows a try that failed as failed, not as waiting", async () => {
+      const { ctx, outbox, track, toast } = fullDevice(NO_ANSWER);
+      await sendMessage(ctx, HI);
+
+      expect(onlySendRow(ctx)._status).toBe("failed");
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Message not sent" }),
+      );
+      expect(await outbox.get("c-full")).toMatchObject({ status: "failed" });
+      expect(track).toHaveBeenCalledWith(
+        OUTBOX_ANALYTICS_EVENTS.failedTransient,
+        expect.objectContaining({ channel_id: "chan-1" }),
+      );
+    });
+
+    it("shows a retry with no connection as failed again", async () => {
+      const { ctx, outbox, POST } = fullDevice(NO_ANSWER);
+      await sendMessage(ctx, HI);
+      ctx.net = { isOffline: () => true, subscribe: () => () => {} };
+      POST.mockRejectedValue(new TypeError("Network request failed"));
+      await retryOutboxRow(ctx, (await outbox.get("c-full"))!);
+
+      expect(onlySendRow(ctx)._status).toBe("failed");
+      expect(await outbox.get("c-full")).toMatchObject({
+        status: "failed",
+        attempts: 2,
+      });
+    });
+  });
+
+  it("drops a discarded message the device can't remove", async () => {
+    const { disk, device } = deviceDisk();
+    const outbox = createOutbox(disk);
+    const track = vi.fn();
+    const ctx = buildCtx({ outbox, track });
+    const row = await outbox.enqueue({
+      clientId: "c-1",
+      channelId: "chan-1",
+      body: "hi",
+    });
+    await hydrateOutboxIntoCache(ctx, "chan-1");
+    device.full = true;
+    await discardOutboxRow(ctx, row);
+
+    expect(
+      selectMessages(ctx.queryClient.getQueryData(chatMessagesKey("chan-1"))),
+    ).toHaveLength(0);
+    expect(await outbox.listForChannel("chan-1")).toEqual([]);
+    expect(track).toHaveBeenCalledWith(
+      OUTBOX_ANALYTICS_EVENTS.discarded,
+      expect.objectContaining({ channel_id: "chan-1" }),
+    );
   });
 
   it("says the message is queued once the outbox holds it, before the POST answers (#7064)", async () => {

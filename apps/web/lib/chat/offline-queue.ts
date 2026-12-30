@@ -84,10 +84,17 @@
 import Dexie, { type Table } from "dexie";
 // Row shapes are canonical on the `@repo/chat-core/adapters` port (OutboxStore).
 import type {
-  NewOutboxRow,
+  OutboxDisk,
   OutboxRow,
   OutboxStore,
 } from "@repo/chat-core/adapters";
+import {
+  createOutbox,
+  openOutbox,
+  outboxOfNobody,
+  type OutboxOptions,
+} from "@repo/chat-core/outbox";
+import { record } from "@repo/observability/identified-posthog";
 // The tenant scope has one home, shared with the first-chunk read cache.
 import type { ChatDraftScope, ChatScope } from "./chat-scope";
 import {
@@ -174,8 +181,7 @@ class ChatDB extends Dexie {
       none at all: every access it has is a `get`/`put`/`delete` on the primary
       key. An index nothing queries is not free — it is rewritten on every
       keystroke's `put` and every send's `enqueue` — so `queuedAt` is absent
-      too: both list reads materialise a scope's rows and then `sortBy`, which
-      is Dexie's in-memory sort and consults no index.
+      too: `createOutbox` sorts both list reads in memory.
     */
     this.version(3).stores({
       drafts: "[userId+channelId]",
@@ -190,9 +196,9 @@ let cached: ChatDB | null = null;
 /**
  * Lazy singleton — `new Dexie()` opens an IndexedDB connection, which we can't
  * do during SSR. Server-side callers get `null`, and so does a browser whose
- * constructor throws (IndexedDB disabled, private mode); every caller below
- * treats that as "no persistence", which is the degradation `use-channel-draft.ts`
- * has always assumed.
+ * constructor throws (IndexedDB disabled, private mode). Drafts treat that as
+ * "no persistence", which is the degradation `use-channel-draft.ts` has always
+ * assumed, and the outbox as a device that can't save.
  *
  * **Module-private, and that is load-bearing.** The scoped keys are the tenant
  * boundary, but they only bind callers who go through the scoped helpers above
@@ -284,33 +290,15 @@ export async function clearDraft(
 }
 
 /**
- * One scope's outbox: the `@repo/chat-core` port, plus the single-row read the
- * Retry and Discard controls need.
- *
- * `get` rides here rather than staying a free function taking a scope, so there
- * is exactly one place a scope is bound to a queue. A caller holding both a
- * store and a loose scope could bind them to different members; holding only
- * the store, it cannot.
- */
-export type ChatOutbox = OutboxStore & {
-  get(clientId: string): Promise<OutboxRow | undefined>;
-};
-
-/**
  * The store used when there is no scope to key rows under: keeps nothing, reads
  * nothing, and **fails an enqueue rather than pretending to have kept it**.
  *
- * That last part is the whole difference between this and the no-IndexedDB
- * path, which returns the row and degrades silently. A browser with storage
- * switched off is a permanent, known condition where an online send still
- * works and the member has been living without persistence all along. A missing
- * scope is not: `sendMessage` takes the returned row as proof the message is
- * durably queued, so answering while writing nothing means an offline compose
- * is lost on reload with no error, no Retry and no Discard — the exact failure
- * `packages/chat-core/src/adapters.ts` says this port exists to make
- * impossible. `sendMessage` already handles a throwing `enqueue`: it removes
- * the optimistic card rather than leaving a phantom (#1718), so the member is
- * told, and nothing is silently swallowed.
+ * A browser that can't save is different: `createOutbox` holds the message in
+ * memory for the member who wrote it, and says so. With no scope there is
+ * nobody to hold it for, and answering as if it were queued would lose it with
+ * no error, no Retry and no Discard. `sendMessage` handles a throwing
+ * `enqueue`: it removes the optimistic card rather than leaving a phantom
+ * (#1718), so the member is told, and nothing is silently swallowed.
  *
  * Reaching this at all is narrow, and narrower than it was. `userId` comes from
  * {@link useChatOutboundScope}, which is sticky and survives the token expiry
@@ -321,27 +309,12 @@ export type ChatOutbox = OutboxStore & {
  * `ChatSendService.sendMessage` checks the chapter header against the channel, so
  * there is nothing here to lose by refusing loudly.
  */
-const INERT_OUTBOX: ChatOutbox = {
-  async enqueue(): Promise<OutboxRow> {
-    throw new Error(
+const INERT_OUTBOX = outboxOfNobody(
+  () =>
+    new Error(
       "chat outbox has no scope to queue under (no signed-in member or no active chapter)",
-    );
-  },
-  async dequeue(): Promise<void> {},
-  async requeue(): Promise<void> {},
-  async markFailed(): Promise<void> {},
-  async bumpAttempt(): Promise<void> {},
-  async listQueued(): Promise<OutboxRow[]> {
-    return [];
-  },
-  async listForChannel(): Promise<OutboxRow[]> {
-    return [];
-  },
-  async clearDraft(): Promise<void> {},
-  async get(): Promise<OutboxRow | undefined> {
-    return undefined;
-  },
-};
+    ),
+);
 
 /**
  * The web `OutboxStore`, bound to one scope.
@@ -355,130 +328,73 @@ const INERT_OUTBOX: ChatOutbox = {
  * A `null` scope returns {@link INERT_OUTBOX} rather than a store that
  * re-checks for one on every call; deciding once is what lets the real store
  * below treat `scope` as present rather than asserting it is at every key it
- * builds.
- *
- * **What an unscoped window costs, stated rather than argued away.** While the
- * scope is missing — first paint before the session resolves, or a member with
- * no active chapter — nothing is written to disk. That is deliberate: there is
- * no correct key for the row, and inventing one is the cross-account bug this
- * whole module exists to close. It is also *exactly* the degradation a browser
- * with IndexedDB disabled has always had, and it degrades the same way: an
- * online send still POSTs and still succeeds, because the queue is only load-
- * bearing for offline and retry. The residue is narrow and real — a message
- * composed **offline** inside that window is not durable, and its `markFailed`
- * is a no-op too, so it does not come back on reload.
- *
- * An earlier draft of this comment asserted the window was unreachable, on the
- * grounds that a send needs `ctx.userId` and a channel id. Neither support
- * holds: `useViewerUserId` reads `["user","me"]`, which `use-auth-user-id.ts`
- * records as *not* account-scoped, and `chat-page.tsx` takes a channel id
- * straight off `?channel=` without consulting the chapter. Nothing enforces the
- * invariant, so it is not claimed.
+ * builds. A send in that window, such as first paint before the session
+ * resolves, is refused.
  */
-export function createDexieOutboxStore(scope: ChatScope | null): ChatOutbox {
-  if (!scope) return INERT_OUTBOX;
+export function createDexieOutboxStore(
+  scope: ChatScope | null,
+  options?: OutboxOptions,
+): OutboxStore {
+  return scope ? createOutbox(dexieDisk(scope), options) : INERT_OUTBOX;
+}
 
+/**
+ * One outbox per member and chapter for the life of the tab. The provider's
+ * flush and the open channel must share it: what the browser wouldn't save is
+ * in its memory alone (`openOutbox`).
+ */
+export function getOutboxStore(scope: ChatScope | null): OutboxStore {
+  if (!scope) return INERT_OUTBOX;
+  return openOutbox(JSON.stringify([scope.userId, scope.chapterId]), () =>
+    createDexieOutboxStore(scope, {
+      onUnsaved: (change) => record("message-unsaved", { change }),
+    }),
+  );
+}
+
+/** Without IndexedDB it has nothing, and refuses every write. */
+function dexieDisk(scope: ChatScope): OutboxDisk {
   const key = (clientId: string): [string, string, string] => [
     scope.userId,
     scope.chapterId,
     clientId,
   ];
-
-  /** Read-modify-write on one of this scope's rows; a no-op if it is not ours. */
-  async function patch(
-    clientId: string,
-    change: (row: StoredOutboxRow) => StoredOutboxRow,
-  ): Promise<void> {
+  const writable = (): ChatDB => {
     const db = getChatDB();
-    if (!db) return;
-    const existing = await db.outbox.get(key(clientId));
-    if (!existing) return;
-    await db.outbox.put(change(existing));
-  }
+    if (!db) throw new Error("This browser has no IndexedDB");
+    return db;
+  };
 
   return {
-    async enqueue(row: NewOutboxRow): Promise<OutboxRow> {
-      const full: OutboxRow = {
-        attempts: 0,
-        status: "queued",
-        queuedAt: Date.now(),
-        ...row,
-      };
-      const db = getChatDB();
-      if (!db) return full;
-      await db.outbox.put({ ...full, ...scope });
-      return full;
+    async put(row) {
+      await writable().outbox.put({ ...row, ...scope });
     },
 
-    async dequeue(clientId: string): Promise<void> {
-      const db = getChatDB();
-      if (!db) return;
-      await db.outbox.delete(key(clientId));
+    async remove(clientId) {
+      await writable().outbox.delete(key(clientId));
     },
 
-    async requeue(clientId: string): Promise<void> {
-      await patch(clientId, (row) => ({
-        ...row,
-        status: "queued",
-        lastError: undefined,
-        final: undefined,
-      }));
+    async get(clientId) {
+      const row = await getChatDB()?.outbox.get(key(clientId));
+      return row && toPortRow(row);
     },
 
-    async markFailed(
-      clientId: string,
-      error: string,
-      options?: { final?: boolean },
-    ): Promise<void> {
-      await patch(clientId, (row) => ({
-        ...row,
-        status: "failed",
-        attempts: row.attempts + 1,
-        lastError: error,
-        final: options?.final === true ? true : undefined,
-      }));
-    },
-
-    async bumpAttempt(clientId: string, error: string): Promise<void> {
-      await patch(clientId, (row) => ({
-        ...row,
-        attempts: row.attempts + 1,
-        lastError: error,
-      }));
-    },
-
-    /** This scope's queued rows, FIFO — drives the in-order flush loop. */
-    async listQueued(): Promise<OutboxRow[]> {
-      const db = getChatDB();
-      if (!db) return [];
-      const rows = await db.outbox
-        .where("[userId+chapterId+status]")
+    async listQueued() {
+      const rows = await getChatDB()
+        ?.outbox.where("[userId+chapterId+status]")
         .equals([scope.userId, scope.chapterId, "queued"])
-        .sortBy("queuedAt");
-      return rows.map(toPortRow);
+        .toArray();
+      return (rows ?? []).map(toPortRow);
     },
 
-    /** This scope's rows for a channel (queued + failed), to hydrate the cache on boot. */
-    async listForChannel(channelId: string): Promise<OutboxRow[]> {
-      const db = getChatDB();
-      if (!db) return [];
-      const rows = await db.outbox
-        .where("[userId+chapterId+channelId]")
+    async listForChannel(channelId) {
+      const rows = await getChatDB()
+        ?.outbox.where("[userId+chapterId+channelId]")
         .equals([scope.userId, scope.chapterId, channelId])
-        .sortBy("queuedAt");
-      return rows.map(toPortRow);
+        .toArray();
+      return (rows ?? []).map(toPortRow);
     },
 
-    async clearDraft(channelId: string): Promise<void> {
-      await clearDraft(scope, channelId);
-    },
-
-    /** One of this scope's rows, for the Retry / Discard controls. */
-    async get(clientId: string): Promise<OutboxRow | undefined> {
-      const db = getChatDB();
-      if (!db) return undefined;
-      const row = await db.outbox.get(key(clientId));
-      return row ? toPortRow(row) : undefined;
-    },
+    clearDraft: (channelId) => clearDraft(scope, channelId),
   };
 }

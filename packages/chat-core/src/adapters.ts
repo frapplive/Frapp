@@ -121,12 +121,30 @@ export interface OutboxRow {
 export type NewOutboxRow = Omit<OutboxRow, "attempts" | "status" | "queuedAt"> &
   Partial<Pick<OutboxRow, "attempts" | "status" | "queuedAt">>;
 
+/** A row as `enqueue` took it. */
+export interface EnqueuedRow extends OutboxRow {
+  /**
+   * Why the device has no copy of the message, such as a full phone. The
+   * outbox then holds it in memory, and it is lost when the app closes.
+   */
+  saveError?: unknown;
+}
+
 /**
  * Durable queue for messages composed while offline or mid-failure, plus the
- * one draft operation that sits on the send hot path.
+ * one draft operation that sits on the send hot path. `createOutbox`
+ * (`outbox.ts`) makes one over each app's storage.
  */
 export interface OutboxStore {
-  enqueue(row: NewOutboxRow): Promise<OutboxRow>;
+  /**
+   * Rejects, and holds nothing, only when there is nobody to keep the message
+   * for. What the device can't save is held all the same (`saveError`).
+   */
+  enqueue(row: NewOutboxRow): Promise<EnqueuedRow>;
+  /**
+   * Rejects when the device can't remove its copy. The message is gone until
+   * the app closes; after that the copy is back.
+   */
   dequeue(clientId: string): Promise<void>;
   requeue(clientId: string): Promise<void>;
   /** `final`: refused because its module is off, so only Discard (#5448). */
@@ -136,6 +154,8 @@ export interface OutboxStore {
     options?: { final?: boolean },
   ): Promise<void>;
   bumpAttempt(clientId: string, error: string): Promise<void>;
+  /** One message, for its Retry and Discard. */
+  get(clientId: string): Promise<OutboxRow | undefined>;
   /** All queued rows ordered FIFO — drives the in-order flush loop. */
   listQueued(): Promise<OutboxRow[]>;
   /**
@@ -146,10 +166,29 @@ export interface OutboxStore {
   /**
    * Clears the composer draft for a channel. A drafts-table op rather than an
    * outbox one, but it sits on the send hot path — `sendMessage` clears the
-   * draft the moment the message is enqueued, which also covers slash-command
+   * draft once the outbox has the message, which also covers slash-command
    * dispatch — so it rides on this port instead of forcing a second one.
    */
   clearDraft(channelId: string): Promise<void>;
+}
+
+/**
+ * Where a device keeps its outbox, for `createOutbox`. A write rejects when it
+ * isn't saved, and a read answers with what is saved, never with a write that
+ * was refused.
+ */
+export interface OutboxDisk extends Pick<
+  OutboxStore,
+  "get" | "listQueued" | "listForChannel" | "clearDraft"
+> {
+  /** Adds the row, or replaces the one with its `clientId`. */
+  put(row: OutboxRow): Promise<void>;
+  /**
+   * Asked of a row whose `put` was refused too. iOS keeps a refused write in
+   * memory and saves it with whatever it saves next (`RNCAsyncStorage.mm`), so
+   * only writing the queue again without the row takes it out.
+   */
+  remove(clientId: string): Promise<void>;
 }
 
 /**
