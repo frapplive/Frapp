@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import type { PhotoAlbumSummary } from "@repo/hooks";
+import { hasCover, type StillAlbum } from "@repo/hooks/kept-lists";
 import { AlbumTile as Tile } from "@repo/ui/web/album-tile";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { AlbumImage } from "./album-image";
@@ -28,7 +28,7 @@ export function AlbumTile({
   entries,
   ...press
 }: {
-  album: PhotoAlbumSummary;
+  album: StillAlbum;
   lead?: boolean;
   busy: boolean;
   entries: readonly MenuEntry[];
@@ -48,7 +48,12 @@ export function AlbumTile({
         limitedTo={album.limited_to?.name}
         lead={lead}
         cover={
-          cover ? <AlbumImage photo={cover} focus={album.cover_focus} /> : null
+          cover ? (
+            <AlbumImage photo={cover} focus={album.cover_focus} />
+          ) : hasCover(album) ? (
+            // On its way: the tile's own fill, under the same words.
+            <></>
+          ) : null
         }
       />
     </TileMenu>

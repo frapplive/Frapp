@@ -1,37 +1,41 @@
 "use client";
 
 import { useMemo } from "react";
-import type { components } from "@repo/api-sdk";
-import {
-  CONTROL_WORDS,
-  DOCUMENT_FOLDER_PATH_SEPARATOR,
-  MINUTES_ROOT_SERIES_KEY,
-  can,
-} from "@repo/validation";
+import { CONTROL_WORDS, can } from "@repo/validation";
 import { useChatOnly } from "./chapter-gates";
 import { fileMenu, type ResourceViewer } from "./resource-menu";
 import {
   buildResourceIndex,
   byName,
-  changedTime,
-  documentChangedAt,
   prepareResourceSearch,
   RESOURCE_AUDIENCE_LIMITED,
   resourceAudienceLabel,
-  resourceWhere,
   searchResources,
-  type ResourceIndex,
-  type ResourcePlace,
+  type ResourceDocumentRow,
+  type ResourceFolderRow,
 } from "./resources-browse";
 import type { LibraryDocument } from "./document-library";
-import { isSettledRefusal } from "./held-row";
+import { isSettledRefusal, type HeldRowFailure } from "./held-row";
+import { stillDocuments } from "./kept-lists";
+import {
+  FIRST_FILES_SHOWN,
+  GROUPS_SHOWN,
+  resourcesTop,
+  type ResourcesIndex,
+  type ResourcesPlace,
+  type ResourcesTop,
+  type ResourcesTopRow,
+} from "./resources-top";
+import { useStillList } from "./still-list";
+import { useKeptShell } from "./kept-shell";
+import { useShellLook } from "./shell-look";
 import {
   useDocument,
   useDocumentAccessOptions,
+  useDocumentStars,
   useDocuments,
   useDocumentsSummary,
   useHeldDocument,
-  type DocumentStarIds,
 } from "./use-documents";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
@@ -50,23 +54,16 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * (`useResourceSearchLibrary`): a real chapter's is 4,172 files.
  */
 
-export type ResourceFolderRow = components["schemas"]["DocumentFolderDto"] &
-  Partial<
-    Pick<
-      components["schemas"]["CountedDocumentFolderDto"],
-      "files" | "changed_at"
-    >
-  >;
-export type ResourceDocumentRow = components["schemas"]["ChapterDocumentDto"];
-
-export type ResourcesIndex = ResourceIndex<
-  ResourceFolderRow,
-  ResourceDocumentRow
->;
-export type ResourcesPlace = ResourcePlace<
-  ResourceFolderRow,
-  ResourceDocumentRow
->;
+export type { ResourceDocumentRow, ResourceFolderRow };
+export {
+  FIRST_FILES_SHOWN,
+  GROUPS_SHOWN,
+  resourcesTop,
+  type ResourcesIndex,
+  type ResourcesPlace,
+  type ResourcesTop,
+  type ResourcesTopRow,
+};
 
 /** Every word Resources says, on web and on the phone. */
 export const RESOURCES_WORDS = {
@@ -185,163 +182,8 @@ export const RESOURCES_WORDS = {
   backTo: (place: string) => place,
 } as const;
 
-/** How many of a folder's files Resources shows before you open it. */
-const GROUP_FILES_SHOWN = 3;
-
-/** How many rows show over the folders, and how many folders, before Show all. */
-export const FIRST_FILES_SHOWN = 8;
-export const GROUPS_SHOWN = 12;
-
 /** How many search results show before Show all. */
 export const SEARCH_SHOWN = 7;
-
-/** A file or a folder on its own row, away from the folder it is in. */
-export type ResourcesTopRow =
-  | { type: "folder"; place: ResourcesPlace; pinned: boolean }
-  | {
-      type: "file";
-      doc: ResourceDocumentRow;
-      where: string | null;
-      pinned: boolean;
-    };
-
-/** A folder at the first level, with the last files that changed in it. */
-type ResourcesGroup = {
-  place: ResourcesPlace;
-  pinned: boolean;
-  /** `where` is the folder inside this one a file is in, if any. */
-  files: { doc: ResourceDocumentRow; where: string | null }[];
-  /** It holds more than these: how many in all, for the row that opens it. */
-  all: number | null;
-};
-
-/**
- * The files on Resources' own page. First what is pinned (folders, then
- * files, each oldest pin first) and the files in no folder; then what you
- * starred; then each folder with the last files that changed anywhere in
- * it, a pinned folder before the rest.
- */
-export type ResourcesTop = {
-  /** Every file, less the Minutes folder's while that isn't among these. */
-  count: number;
-  first: ResourcesTopRow[];
-  starred: ResourcesTopRow[];
-  groups: ResourcesGroup[];
-};
-
-function pinTime(iso: string | null | undefined): number {
-  const time = iso ? Date.parse(iso) : Number.NaN;
-  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
-}
-
-const newestFirst = (a: ResourceDocumentRow, b: ResourceDocumentRow) =>
-  (changedTime(documentChangedAt(b)) ?? 0) -
-  (changedTime(documentChangedAt(a)) ?? 0);
-
-function filesUnder(place: ResourcesPlace): ResourceDocumentRow[] {
-  return [...place.files, ...place.folders.flatMap(filesUnder)];
-}
-
-/** Where a file is inside `place`: "2025 / Flyers", or null right in it. */
-function whereIn(
-  index: ResourcesIndex,
-  place: ResourcesPlace,
-  doc: ResourceDocumentRow,
-): string | null {
-  const where = resourceWhere(index, doc);
-  const above = place.where + DOCUMENT_FOLDER_PATH_SEPARATOR;
-  return where?.startsWith(above) ? where.slice(above.length) : null;
-}
-
-/**
- * `meetingsApart` while the page's last meeting is there to open the Minutes
- * folder with. Without one the folder is a folder like any other, so what is
- * in it can still be reached.
- */
-export function resourcesTop(
-  index: ResourcesIndex,
-  stars: DocumentStarIds | null | undefined,
-  { meetingsApart }: { meetingsApart: boolean },
-): ResourcesTop {
-  const apart = (place: ResourcesPlace) =>
-    meetingsApart &&
-    place.folder?.minutes_series_key === MINUTES_ROOT_SERIES_KEY;
-  const minutes = index.folders.find(apart);
-  const file = (doc: ResourceDocumentRow): ResourcesTopRow => ({
-    type: "file",
-    doc,
-    where: resourceWhere(index, doc),
-    pinned: !!doc.pinned_at,
-  });
-  const places = [...index.byKey.values()].filter((place) => place.folder);
-  const byPin = (a?: string | null, b?: string | null) =>
-    pinTime(a) - pinTime(b);
-
-  const starredFolders = new Set(stars?.folder_ids ?? []);
-  const starredFiles = new Set(stars?.document_ids ?? []);
-  return {
-    count: index.count - (minutes?.facts.files ?? 0),
-    first: [
-      // A pinned folder at the first level is the first of the folders
-      // instead, with its files under it.
-      ...places
-        .filter(
-          (place) => (place.parent || apart(place)) && place.folder?.pinned_at,
-        )
-        .sort((a, b) => byPin(a.folder?.pinned_at, b.folder?.pinned_at))
-        .map((place): ResourcesTopRow => ({
-          type: "folder",
-          place,
-          pinned: true,
-        })),
-      ...index.documents
-        .filter((doc) => doc.pinned_at)
-        .sort((a, b) => byPin(a.pinned_at, b.pinned_at))
-        .map(file),
-      ...index.files
-        .filter((doc) => !doc.pinned_at)
-        .sort(newestFirst)
-        .map(file),
-    ],
-    starred: [
-      ...places
-        .filter(
-          (place) => !place.folder?.pinned_at && starredFolders.has(place.key),
-        )
-        .map((place): ResourcesTopRow => ({
-          type: "folder",
-          place,
-          pinned: false,
-        })),
-      ...index.documents
-        .filter((doc) => !doc.pinned_at && starredFiles.has(doc.id))
-        .map(file),
-    ],
-    groups: index.folders
-      .filter((place) => !apart(place))
-      .map((place): ResourcesGroup => {
-        const known = filesUnder(place);
-        const rest = known.filter((doc) => !doc.pinned_at).sort(newestFirst);
-        // Every pinned file is known, whatever else isn't.
-        const unpinned = place.facts.files - (known.length - rest.length);
-        return {
-          place,
-          pinned: !!place.folder?.pinned_at,
-          files: rest
-            .slice(0, GROUP_FILES_SHOWN)
-            .map((doc) => ({ doc, where: whereIn(index, place, doc) })),
-          all: unpinned > GROUP_FILES_SHOWN ? place.facts.files : null,
-        };
-      })
-      .sort(
-        (a, b) =>
-          Number(b.pinned) - Number(a.pinned) ||
-          (a.pinned
-            ? byPin(a.place.folder?.pinned_at, b.place.folder?.pinned_at)
-            : 0),
-      ),
-  };
-}
 
 /**
  * The place an address names (`?folder=`): a place's key (a folder's id, or
@@ -367,6 +209,32 @@ export function placeFromParam(
   return index.byKey.get(value) ?? index.byFolderName.get(value) ?? null;
 }
 
+/**
+ * What Resources' own page lists of the files. While the library is out
+ * (`still`), the member's kept stars stand for the live ones, and
+ * `starredComing` counts the starred things whose names weren't kept: bars
+ * hold their rows, so nothing under them moves.
+ */
+export function useResourcesTop(
+  index: ResourcesIndex,
+  { still, meetingsApart }: { still: boolean; meetingsApart: boolean },
+): ResourcesTop & { starredComing: number } {
+  const read = useDocumentStars();
+  const kept = useStillList(read, useKeptShell()?.stars).still;
+  const stars = read.data ?? kept;
+  return useMemo(() => {
+    const named = new Set(index.documents.map((doc) => doc.id));
+    return {
+      ...resourcesTop(index, stars, { meetingsApart }),
+      starredComing: still
+        ? (stars?.folder_ids ?? []).filter((id) => !index.byKey.has(id))
+            .length +
+          (stars?.document_ids ?? []).filter((id) => !named.has(id)).length
+        : 0,
+    };
+  }, [index, stars, still, meetingsApart]);
+}
+
 /** Nothing in the library, and no folder: Resources' day one (R4Empty). */
 export function isResourcesDayOne(index: ResourcesIndex): boolean {
   return index.documents.length === 0 && index.byKey.size === 0;
@@ -383,9 +251,24 @@ export function mayUploadHere(
 export type ResourcesData = {
   /** The library as places, once both lists are in. */
   index: ResourcesIndex | null;
+  /**
+   * The names this device kept, while the library is out: what Resources' own
+   * page draws until then, and nothing else does.
+   */
+  still: ResourcesIndex | null;
+  /** The read failed with those names still up: said as an error toast. */
+  unread: HeldRowFailure | null;
+  /** Those names may be all there is for a while (`useStillList`). */
+  stuck: boolean;
   /** The member's folder rows, for the menus' Move rule (`fileMenu`). */
   folderRows: readonly ResourceFolderRow[] | null;
   viewer: ResourceViewer;
+  /**
+   * The viewer the page's own buttons are drawn for: by what this device
+   * kept while the names are too, so Upload never lands beside a drawn page.
+   * What each opens asks the server.
+   */
+  buttonsFor: ResourceViewer;
   /** Who sees a folder, in a word or two ("Actives", "Everyone in the chapter"). */
   audience: (whoCanSee: readonly string[] | null | undefined) => string;
   loading: boolean;
@@ -430,10 +313,33 @@ export function useResourcesData(options?: {
         : null,
     [summary.data],
   );
+  const {
+    still: keptRows,
+    unread,
+    stuck,
+  } = useStillList(summary, useKeptShell()?.documents);
+  const still = useMemo(() => {
+    if (!enabled || !keptRows) return null;
+    const { folders, documents } = stillDocuments(keptRows);
+    const kept = buildResourceIndex(folders, documents);
+    // Nothing was there last time: whether anything is now is for the read.
+    return isResourcesDayOne(kept) ? null : kept;
+  }, [enabled, keptRows]);
+  const drawsStill = still !== null;
   const viewer = useMemo<ResourceViewer>(
-    () => ({ userId, manages, uploads, readOnly }),
-    [userId, manages, uploads, readOnly],
+    () => ({ userId, manages, uploads, readOnly, still: drawsStill }),
+    [userId, manages, uploads, readOnly, drawsStill],
   );
+  const look = useShellLook().access;
+  const buttonsFor = useMemo<ResourceViewer>(() => {
+    if (!drawsStill) return viewer;
+    const held = look.permissions as string[] | undefined;
+    return {
+      ...viewer,
+      manages: can("chapter_docs:manage", held),
+      uploads: can("chapter_docs:upload", held),
+    };
+  }, [drawsStill, viewer, look.permissions]);
   const audience = useMemo(
     () => (whoCanSee: readonly string[] | null | undefined) =>
       resourceAudienceLabel(whoCanSee, accessOptions),
@@ -443,8 +349,12 @@ export function useResourcesData(options?: {
   const failed = !index && summary.isError && enabled;
   return {
     index,
+    still,
+    unread: still ? unread : null,
+    stuck: still !== null && stuck,
     folderRows: folders ?? null,
     viewer,
+    buttonsFor,
     audience,
     loading: enabled && !index && !failed,
     failed,

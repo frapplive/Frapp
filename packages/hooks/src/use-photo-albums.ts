@@ -74,13 +74,17 @@ const channelAlbumKey = (chapterId: string, channelId: string, access = "") =>
  */
 const LINKS_READ_AGAIN_MS = 45 * 60_000;
 
+/** What the albums are kept under. */
+export const photoAlbumsKey = (chapterId: string) =>
+  photoAlbumKeys.list(chapterId);
+
 /** The read usePhotoAlbums makes, for a screen that loads it ahead (#7607). */
 export function photoAlbumsQuery(
   client: FrappClient,
   chapterId: string | null,
 ) {
   return queryOptions({
-    queryKey: photoAlbumKeys.list(chapterId ?? ""),
+    queryKey: photoAlbumsKey(chapterId ?? ""),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/albums", { signal });
       if (error) throw error;

@@ -20,19 +20,27 @@ const state = vi.hoisted(() => ({
   ring: undefined as string | undefined,
   chatOnly: false,
   chapterRead: true,
+  /** The chapter is still out, and this phone kept its name and look. */
+  chapterKept: false,
   chapterFailed: false,
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+const chapter = vi.hoisted(() => ({
+  name: "Northfield",
+  university: "Westfield University",
+  accent_color: "#5C2A9D",
+  logo_url: null,
+  branding: null,
+}));
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({
+    chapter: state.chapterRead || state.chapterKept ? chapter : undefined,
+  }),
+}));
 vi.mock("@repo/hooks", async () => {
-  const chapter = {
-    name: "Northfield",
-    university: "Westfield University",
-    logo_url: null,
-    branding: null,
-  };
   const search = await vi.importActual<
     typeof import("@repo/hooks/settings-search")
   >("@repo/hooks/settings-search");
@@ -54,7 +62,6 @@ vi.mock("@repo/hooks", async () => {
       data: state.chapterRead ? chapter : undefined,
       isError: state.chapterFailed,
     }),
-    useChapterColor: () => "#5C2A9D",
     useWarmSettingsPages: (by: { permissions?: readonly string[] }) => {
       state.warmedBy.push(by.permissions);
       return state.warm;
@@ -178,6 +185,7 @@ describe("Chapter settings on the phone", () => {
     state.council = false;
     state.chatOnly = false;
     state.chapterRead = true;
+    state.chapterKept = false;
     state.chapterFailed = false;
     state.aiKnown = true;
     state.failed = undefined;
@@ -385,6 +393,18 @@ describe("Chapter settings on the phone", () => {
           node.props.accessibilityLabel === "Chapter profile",
       ).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("draws the chapter's card as this phone kept it while the chapter is out", async () => {
+    state.permissions = ["*"];
+    state.chapterRead = false;
+    state.chapterKept = true;
+    await draw(<ChapterSettingsScreen />);
+    expect(screenText(tree!)).toContain("Westfield University");
+    await press("Chapter profile");
+    expect(router.push).toHaveBeenCalledWith(
+      "/settings-page?page=chapter-profile",
+    );
   });
 
   it("keeps Chapter profile a row to open when the chapter didn't load", async () => {

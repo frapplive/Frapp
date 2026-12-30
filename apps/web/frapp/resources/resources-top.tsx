@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useLayoutEffect, useRef } from "react";
 import {
   FIRST_FILES_SHOWN,
   GROUPS_SHOWN,
@@ -8,11 +8,11 @@ import {
   RESOURCES_WORDS as WORDS,
   isResourcesDayOne,
   recentClasses,
-  resourcesTop,
   useBackworkClasses,
-  useDocumentStars,
   useLastMeeting,
+  useLastMeetingPlace,
   useNowDate,
+  useResourcesTop,
   type BackworkLibrary,
   type ResourcesData,
   type ResourcesIndex,
@@ -23,7 +23,8 @@ import { EMPTY_PLACES } from "@repo/validation";
 import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
-import { SkeletonClassCards } from "@repo/ui/web/skeleton";
+import { SkeletonClassCards, SkeletonTicket } from "@repo/ui/web/skeleton";
+import { useKeepLastMeeting } from "@/lib/shell-cache/use-kept-copy";
 import { BackworkFailed } from "./backwork/backwork-failed";
 import { ClassLink } from "./backwork/class-link";
 import { BACKWORK_VIEW_PATH } from "./backwork/backwork-paths";
@@ -36,7 +37,7 @@ import {
   ResourceFileRow,
   ResourceFolderRow,
 } from "./resource-rows";
-import { ResourcesTopBars } from "./resources-bars";
+import { ResourcesTopBars, fileBars } from "./resources-bars";
 import { ResourcesEmpty } from "./resources-empty";
 import { Section, SectionLink } from "./section";
 import { MeetingStack } from "@repo/ui/web/day-ticket";
@@ -64,22 +65,30 @@ export function ResourcesTopView({
   backwork: BackworkLibrary | null;
 }) {
   const now = useNowDate();
-  const last = useLastMeeting(index, now);
-  // How tall its ticket is depends on what was said at it, so nothing stands
-  // under it until it is here.
-  if (last.waiting) return <ResourcesTopBars />;
-  const meeting = last.row;
+  const last = useLastMeetingPlace(
+    useLastMeeting(index, now, { still: !data.index }),
+    useKeepLastMeeting(),
+    data.stuck,
+  );
+  const { row: meeting, place, tell } = last;
+  const ticket = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Nothing while the page is covered, as New covers it in a narrow window.
+    const height = meeting ? ticket.current?.offsetHeight : 0;
+    if (height) tell(height);
+  });
+  if (last.holds) return <ResourcesTopBars />;
   const files = isResourcesDayOne(index) ? (
     <ResourcesEmpty viewer={data.viewer} />
   ) : (
-    <Files index={index} data={data} menu={menu} meetingsApart={!!meeting} />
+    <Files index={index} data={data} menu={menu} meetingsApart={last.shown} />
   );
-  if (!meeting && !backwork) return files;
+  if (!last.shown && !backwork) return files;
   return (
     <div className="fr:@container fr:shrink-0">
       <div className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-7 fr:@two-up:grid-cols-2">
         <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-7">
-          {meeting ? (
+          {last.shown ? (
             <Section
               title={MINUTES_LIST_WORDS.lastMeeting}
               action={
@@ -90,9 +99,15 @@ export function ResourcesTopView({
                 ) : undefined
               }
             >
-              <MeetingStack>
-                <MeetingTicket row={meeting} index={index} menu={menu} />
-              </MeetingStack>
+              {meeting ? (
+                <div ref={ticket}>
+                  <MeetingStack>
+                    <MeetingTicket row={meeting} index={index} menu={menu} />
+                  </MeetingStack>
+                </div>
+              ) : (
+                <SkeletonTicket meeting height={place ?? undefined} />
+              )}
             </Section>
           ) : null}
           {backwork ? <TopBackwork backwork={backwork} /> : null}
@@ -142,11 +157,7 @@ function Files({
   /** The last meeting is on the page, with the way to all of them. */
   meetingsApart: boolean;
 }) {
-  const stars = useDocumentStars().data;
-  const top = useMemo(
-    () => resourcesTop(index, stars, { meetingsApart }),
-    [index, stars, meetingsApart],
-  );
+  const top = useResourcesTop(index, { still: !data.index, meetingsApart });
   const [allFirst, setAllFirst] = useKeptView("resources:first", false);
   const [allGroups, setAllGroups] = useKeptView("resources:folders", false);
   const first = allFirst ? top.first : top.first.slice(0, FIRST_FILES_SHOWN);
@@ -171,7 +182,8 @@ function Files({
         onOpen={() => menu.openFile(row.doc)}
       />
     );
-  if (first.length + top.starred.length + groups.length === 0) return null;
+  const starred = top.starred.length + top.starredComing;
+  if (first.length + starred + groups.length === 0) return null;
   // With nothing pinned or loose the first folder is right under the word.
   return (
     <div className="fr:flex fr:min-w-0 fr:shrink-0 fr:flex-col fr:gap-3">
@@ -191,9 +203,12 @@ function Files({
           ) : null}
         </Section>
       ) : null}
-      {top.starred.length > 0 ? (
-        <Section title={WORDS.starred} count={top.starred.length}>
-          <Group>{top.starred.map(rowOf)}</Group>
+      {starred > 0 ? (
+        <Section title={WORDS.starred} count={starred}>
+          <Group>
+            {top.starred.map(rowOf)}
+            {fileBars(top.starredComing)}
+          </Group>
         </Section>
       ) : null}
       {groups.map(({ place, pinned, files, all }) => (

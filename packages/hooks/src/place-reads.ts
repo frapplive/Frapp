@@ -17,7 +17,11 @@ import { memberBirthdaysQuery } from "./calendar-birthdays";
 import { useMeetingsOn } from "./chapter-gates";
 import { councilChaptersQuery } from "./use-council-chapters";
 import { councilEventsQuery } from "./use-council-events";
-import { documentsQuery, documentsSummaryQuery } from "./use-documents";
+import {
+  documentStarsQuery,
+  documentsQuery,
+  documentsSummaryQuery,
+} from "./use-documents";
 import { eventTypesQuery } from "./use-event-types";
 import { councilOfficersQuery } from "./use-council-officers";
 import { councilQuery } from "./use-councils";
@@ -111,7 +115,10 @@ export const PLACE_READS: Readonly<
   ],
   resources: ({ client, chapterId, access }) =>
     resourcesViews(access).includes("documents")
-      ? [one(documentsSummaryQuery(client, chapterId))]
+      ? [
+          one(documentsSummaryQuery(client, chapterId)),
+          one(documentStarsQuery(client, chapterId)),
+        ]
       : [],
   directory: ({ client, chapterId, permissions, access }) => [
     one(membersQuery(client, chapterId)),

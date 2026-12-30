@@ -81,10 +81,15 @@ export function SkeletonRow({
 }
 
 /** An event's ticket that is loading, the bigger next one, or the small one atop Chat. */
-export function SkeletonTicket(kind: SkeletonTicketProps) {
+export function SkeletonTicket({ height, ...kind }: SkeletonTicketProps) {
   const marginHorizontal = useOwnInset(sizes.screenInset);
   const ticket = ui("ticket", { ticket: ticketKind(kind) });
-  return <View {...ticket} style={[ticket.style, { marginHorizontal }]} />;
+  return (
+    <View
+      {...ticket}
+      style={[ticket.style, { marginHorizontal }, height ? { height } : null]}
+    />
+  );
 }
 
 /** Tasks' cards that are loading, one under another. */

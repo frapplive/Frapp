@@ -7,6 +7,8 @@ import {
   type PhotoAlbumSummary,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
+import { hasCover, type StillAlbum } from "@repo/hooks/kept-lists";
+import { useStillAlbums } from "@repo/hooks/still-list";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import {
   deleteAlbumConfirm,
@@ -22,6 +24,7 @@ import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";
+import { actionFailure, useFailureToast } from "@repo/ui/phone/failure-toast";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton } from "@repo/ui/phone/skeleton";
 import { errorToast } from "@repo/ui/phone/toast";
@@ -58,6 +61,14 @@ export function PhotosScreen() {
   const warm = useWarmRecord();
   const { chapter } = useShellAccess();
   const albums = usePhotoAlbums();
+  // Until the albums are in, the names this phone kept: a cover and what may
+  // be changed come with the read.
+  const { still, unread } = useStillAlbums(albums);
+  const shown: StillAlbum[] | undefined = albums.data ?? still ?? undefined;
+  useFailureToast(
+    unread ? actionFailure(unread.error, PHOTOS_COPY.loadFailed) : null,
+    { track: "photos: read failed", retry: unread?.retry },
+  );
   const remove = useDeletePhotoAlbum();
   const { writeBlockedReason } = useConnection();
   const [asking, setAsking] = useState<AlbumTitleAsk | null>(null);
@@ -114,7 +125,7 @@ export function PhotosScreen() {
   };
 
   let body;
-  if (albums.isError && albums.data === undefined) {
+  if (albums.isError && shown === undefined) {
     body = (
       <ErrorCard
         title={PHOTOS_COPY.loadFailed}
@@ -123,14 +134,14 @@ export function PhotosScreen() {
         onRetry={() => void albums.refetch()}
       />
     );
-  } else if (albums.data === undefined) {
+  } else if (shown === undefined) {
     body = <AlbumsSkeleton />;
-  } else if (albums.data.length === 0) {
+  } else if (shown.length === 0) {
     body = (
       <EmptyPlace place="photos" onAdd={() => setAsking({ kind: "create" })} />
     );
   } else {
-    const tile = (album: PhotoAlbumSummary, lead = false) => (
+    const tile = (album: StillAlbum, lead = false) => (
       <AlbumTile
         key={album.id}
         title={album.title}
@@ -144,6 +155,9 @@ export function PhotosScreen() {
               cacheId={album.cover_photo_id ?? `cover:${album.id}`}
               focus={album.cover_focus}
             />
+          ) : hasCover(album) ? (
+            // On its way: the tile's own fill, under the same words.
+            <></>
           ) : null
         }
         entries={entriesFor(album)}
@@ -152,8 +166,8 @@ export function PhotosScreen() {
       />
     );
     // An album nobody has filled is no bigger than the rest.
-    const lead = albums.data[0]?.cover ? albums.data[0] : null;
-    const rest = lead ? albums.data.slice(1) : albums.data;
+    const lead = shown[0] && hasCover(shown[0]) ? shown[0] : null;
+    const rest = lead ? shown.slice(1) : shown;
     body = (
       <View style={styles.grid}>
         {lead ? tile(lead, true) : null}

@@ -94,6 +94,9 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
 }));
 
 // The page's Documents view, with no Backwork and nothing held.
+vi.mock("@repo/hooks/shell-look", async () => ({
+  useShellLook: (await import("../shell/use-shell-access")).useShellAccess,
+}));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({
     access: { permissions: [], enabledModules: {} },

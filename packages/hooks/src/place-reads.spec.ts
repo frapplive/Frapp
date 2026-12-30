@@ -153,10 +153,13 @@ describe("PLACE_READS", () => {
     const resources = warm("resources");
     resources.start();
     await vi.waitFor(() =>
-      expect(resources.paths()).toEqual(["/v1/documents/summary"]),
+      expect(resources.paths()).toEqual([
+        "/v1/documents/stars",
+        "/v1/documents/summary",
+      ]),
     );
     resources.start();
-    expect(resources.paths()).toHaveLength(1);
+    expect(resources.paths()).toHaveLength(2);
   });
 
   it("asks for no documents where Resources is only Backwork", () => {

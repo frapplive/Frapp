@@ -46,8 +46,15 @@ const state = vi.hoisted(() => ({
   /** Every file, where the page holds only some; how its reads stand. */
   files: undefined as ResourceDocumentRow[] | undefined,
   fileReads: undefined as "waiting" | "failed" | undefined,
+  keepLastMeeting: vi.fn(),
 }));
 
+vi.mock("@repo/hooks/shell-look", async () => ({
+  useShellLook: (await import("@/frapp/shell/use-shell-access")).useShellAccess,
+}));
+vi.mock("@/lib/launch/kept-shell-provider", () => ({
+  useKeepLastMeeting: () => state.keepLastMeeting,
+}));
 vi.mock("@/frapp/shell/use-shell-access", () => ({
   useShellAccess: () => ({
     access: { permissions: state.permissions, enabledModules: {} },
@@ -181,6 +188,12 @@ import {
   resetResourceRowIds,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import {
+  KeptShellContextProvider,
+  type KeptShell,
+} from "@repo/hooks/kept-shell";
+import { keptDocuments, stillDocuments } from "@repo/hooks/kept-lists";
+import { buildResourceIndex } from "@repo/hooks/resources-browse";
 import { BACKWORK_WORDS } from "@repo/hooks/backwork-view";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
 import type { BarSearch } from "@repo/ui/phone/bar-middle";
@@ -245,11 +258,16 @@ describe("the phone's Resources", () => {
     tree = undefined;
   });
 
-  const drawPage = async (props: Parameters<typeof ResourcesScreen>[0]) => {
+  const drawPage = async (
+    props: Parameters<typeof ResourcesScreen>[0],
+    kept: object = { lastMeeting: 96 },
+  ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ResourcesScreen {...props} />
+          <KeptShellContextProvider value={kept as KeptShell}>
+            <ResourcesScreen {...props} />
+          </KeptShellContextProvider>
         </FrappUi>,
       );
     });
@@ -296,6 +314,88 @@ describe("the phone's Resources", () => {
     expect(keptList(tree!)).toBe("backwork");
     await drawBackwork("MATH 1010");
     expect(keptList(tree!)).toBe("backwork:MATH 1010");
+  });
+
+  /** The page's data while the library is out, from the names kept of it. */
+  const keptLibrary = (over: Partial<ResourcesData> = {}) => {
+    const { folders, documents } = stillDocuments(keptDocuments(library())!);
+    return resources(library(), true, {
+      index: null,
+      folderRows: null,
+      loading: true,
+      still: buildResourceIndex(folders, documents),
+      viewer: { userId: "u", manages: true, uploads: true, still: true },
+      ...over,
+    });
+  };
+
+  it("draws the kept names with no last meeting's height kept, once the read fails", async () => {
+    const page = { folder: null, type: null };
+    state.data = keptLibrary();
+    await drawPage(page, {});
+    expect(named("Chapter bylaws")).toBeUndefined();
+    act(() => tree?.unmount());
+    state.data = keptLibrary({ stuck: true });
+    await drawPage(page, {});
+    expect(named("Chapter bylaws")).toBeDefined();
+  });
+
+  it("opens a kept folder under its own name", async () => {
+    const rows = library();
+    const house = rows.folders.find((one) => one.name === "House")!;
+    state.data = keptLibrary();
+    await drawPage(
+      { folder: house.id, type: null },
+      { lastMeeting: 96, documents: keptDocuments(rows) },
+    );
+    expect(screenText(tree!)).toContain("House");
+    expect(screenText(tree!)).not.toContain("Resources");
+  });
+
+  it("has Upload from the first draw, by what the member held last time", async () => {
+    const viewer = { userId: "u", manages: false, uploads: false, still: true };
+    state.data = keptLibrary({
+      viewer,
+      buttonsFor: { ...viewer, uploads: true },
+    });
+    await draw();
+    expect(tree!.root.findByType(Screen).props.bar.main?.label).toBe(
+      RESOURCES_WORDS.upload,
+    );
+  });
+
+  it("searches only once the library is here, or says it isn't coming", async () => {
+    state.data = keptLibrary();
+    await draw();
+    await type("bylaws");
+    expect(named("Chapter bylaws")).toBeUndefined();
+    expect(search().value).toBe("bylaws");
+    act(() => tree?.unmount());
+    state.data = keptLibrary({
+      failed: true,
+      error: { statusCode: 503 },
+      unread: {
+        error: { statusCode: 503 },
+        retrying: false,
+        retry: vi.fn(),
+      },
+    });
+    await draw();
+    await type("bylaws");
+    expect(screenText(tree!)).toContain(RESOURCES_WORDS.cantLoad);
+    await type("");
+  });
+
+  it("draws its first page from the names this phone kept, and an open folder's bars", async () => {
+    state.data = keptLibrary();
+    await draw();
+    expect(
+      named("Chapter bylaws, PDF, House, November 1, Pinned"),
+    ).toBeDefined();
+    expect(named("Committees")).toBeDefined();
+    act(() => tree?.unmount());
+    await draw("House");
+    expect(named("Chapter bylaws")).toBeUndefined();
   });
 
   it("opens on the last meeting, the classes and the files, pinned first then each folder", async () => {

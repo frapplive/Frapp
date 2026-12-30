@@ -2,8 +2,11 @@
 
 import { useSearchParams } from "next/navigation";
 import { backworkViewer, resourcesViews } from "@repo/hooks";
+import { useGateOpen } from "@repo/hooks/kept-gate";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { FrappLoading } from "../shell/system-pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { BackworkCleanupPane } from "./backwork/backwork-cleanup";
 import { BackworkPage } from "./backwork/backwork-page";
@@ -30,11 +33,17 @@ export function ResourcesPage() {
   const params = useSearchParams();
   const { access } = useShellAccess();
   const { hold, chatOnly } = usePaidWriteHold();
-  const views = resourcesViews(access);
+  // Which parts the page has, from the kept copy until the live answers are
+  // in, so none lands over the files later.
+  const views = resourcesViews(useShellLook().access);
+  const checked = useGateOpen();
   const inResources = views.includes("documents");
   const viewer = views.includes("backwork")
     ? backworkViewer(access.permissions)
     : null;
+  // Its own page draws from the kept names while the access check is out
+  // (`drawsBeforeCheck`); Backwork, and anything an address opens, waits.
+  if (!checked && (params.size > 0 || !inResources)) return <FrappLoading />;
   const at = WEB_ADDRESS_PARAMS.documents;
   if (viewer && (!inResources || params.get(at.view) === BACKWORK_VIEW)) {
     return params.get(at.panel) === BACKWORK_CLEANUP_PANEL && viewer.admin ? (

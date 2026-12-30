@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { QueryClient, Query } from "@tanstack/react-query";
 import {
   KEPT_HOME_PART,
+  KEPT_LAST_MEETING_PART,
   KEPT_OPEN_PART,
   type KeptOwnPart,
   type KeptShellPartName,
@@ -47,8 +48,9 @@ import {
  * member's own permissions, roles and channel-list arrangement; their open
  * tasks, the ones they gave and the ones waiting on them to confirm, as the
  * Calendar draws them (`keptCalendarTasks`); the channel categories' names
- * and order; whether the gate opened the app; and how tall the sections
- * over the channel list were.
+ * and order; the names on the first pages of Resources and Photos
+ * (`kept-lists.ts`); whether the gate opened the app; and how tall the
+ * sections over the channel list and Resources' last meeting were.
  *
  * **Keying is the boundary.** Rows are filed under the Supabase auth uid and
  * the chapter they were fetched for (`firstPaintKey`), so there is no key
@@ -71,8 +73,8 @@ import {
  */
 
 /**
- * Every row kept: the shared parts, whether the gate opened the app, and how
- * tall the sections over the channels were.
+ * Every row kept: the shared parts, whether the gate opened the app, and the
+ * heights that hold a place.
  */
 type KeptRowName = KeptShellPartName | KeptOwnPart;
 
@@ -80,6 +82,7 @@ const ROW_NAMES: readonly KeptRowName[] = [
   ...KEPT_SHELL_PARTS.map((part) => part.name),
   KEPT_OPEN_PART,
   KEPT_HOME_PART,
+  KEPT_LAST_MEETING_PART,
 ];
 
 /** What was kept, by part. */

@@ -1,79 +1,27 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { CachedRosterProvider } from "@repo/hooks";
 import {
   KeptShellContextProvider,
   keptShellFrom,
   type KeptShell,
 } from "@repo/hooks/kept-shell";
-import { KEPT_SHELL_PARTS } from "@repo/hooks/kept-shell-parts";
-import { currentUserIdOf } from "@repo/hooks/use-user";
-import { createKeptRowRewriteGate, sameQueryKey } from "@repo/hooks/kept-rows";
+import { captureException } from "@sentry/nextjs";
+import { onFetchedAnswer, type FetchedAnswer } from "./fetched-answers";
 import {
   onShellCacheDrop,
   pruneOtherMembers,
   reopenShellCache,
 } from "./shell-cache-clear";
-import {
-  IDENTITY_PART,
-  readShellRows,
-  shellIdentityFrom,
-  writeShellRow,
-  type ShellScope,
-} from "./shell-cache";
+import { IDENTITY_PART, readShellRows, shellIdentityFrom } from "./shell-cache";
 
 /** The rows read for one scope, and the scope they belong to. */
 interface ShellSnapshot {
   scope: string;
   kept: KeptShell;
   roster: unknown;
-}
-
-/**
- * Keeps each fetched answer for the next visit. Only a fetch's own answer is
- * kept (`manual` writes and optimistic updates are not), only for a key built
- * for the current chapter, and only while that query is still in the cache:
- * an identity change clears the cache first, so a fetch that lands after it
- * belongs to nobody here and is dropped. Sign-out closes the store
- * (`closeShellCache`), so an answer landing during the sign-out round trip
- * isn't written back either.
- */
-export function keepShellAnswers(
-  queryClient: QueryClient,
-  scope: ShellScope,
-): () => void {
-  const cache = queryClient.getQueryCache();
-  // An unchanged refetch isn't written again, except to move its age on.
-  const rewrite = createKeptRowRewriteGate();
-  const keep = (part: string, answer: unknown, data: unknown) => {
-    const now = Date.now();
-    if (rewrite(part, answer, now)) writeShellRow(scope, part, data, now);
-  };
-  return cache.subscribe((event) => {
-    if (event.type !== "updated") return;
-    const action = event.action;
-    if (action.type !== "success" || action.manual) return;
-    const query = event.query;
-    if (cache.get(query.queryHash) !== query) return;
-    const key = query.queryKey;
-    if (sameQueryKey(key, ["user", "me"])) {
-      const identity = shellIdentityFrom(query.state.data);
-      if (identity) keep(IDENTITY_PART, query.state.data, identity);
-      return;
-    }
-    const part = KEPT_SHELL_PARTS.find((p) =>
-      sameQueryKey(key, p.key(scope.chapterId)),
-    );
-    if (!part) return;
-    const kept = part.keep(
-      query.state.data,
-      scope.chapterId,
-      currentUserIdOf(queryClient.getQueryData(["user", "me"])),
-    );
-    if (kept !== undefined) keep(part.name, query.state.data, kept);
-  });
 }
 
 /**
@@ -117,7 +65,26 @@ export function ShellCacheSync({
       kept,
       roster: rows.get("roster")?.data,
     });
-    return keepShellAnswers(queryClient, scope);
+    // What is kept of each answer names every kept page's read, so its code
+    // comes once someone is signed in, and answers wait for it here.
+    const early: FetchedAnswer[] = [];
+    let stop = onFetchedAnswer(queryClient, (answer) => early.push(answer));
+    let left = false;
+    import("./keep-shell-answers").then(
+      ({ keepShellAnswers }) => {
+        if (left) return;
+        stop();
+        stop = keepShellAnswers(queryClient, scope, early);
+      },
+      (error: unknown) => {
+        stop();
+        captureException(error);
+      },
+    );
+    return () => {
+      left = true;
+      stop();
+    };
   }, [authUserId, chapterId, queryClient]);
 
   // Disowned the moment the scope moves, before the next read runs.

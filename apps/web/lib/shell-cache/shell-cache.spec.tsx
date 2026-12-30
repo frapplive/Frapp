@@ -21,7 +21,8 @@ import {
   shellIdentityFrom,
   writeShellRow,
 } from "./shell-cache";
-import { keepShellAnswers, ShellCacheSync } from "./shell-cache-sync";
+import { keepShellAnswers } from "./keep-shell-answers";
+import { ShellCacheSync } from "./shell-cache-sync";
 
 const A = { authUserId: "auth-a", chapterId: "chapter-1" };
 const ROSTER = [{ user_id: "u-1", display_name: "Winston", avatar_url: null }];
@@ -272,6 +273,25 @@ describe("keeping and offering (#5049)", () => {
     stop();
     expect(setItem).not.toHaveBeenCalled();
     setItem.mockRestore();
+  });
+
+  it("keeps an answer that landed before the code that keeps it", async () => {
+    const client = new QueryClient();
+    const { unmount } = render(
+      <QueryClientProvider client={client}>
+        <ShellCacheSync authUserId="auth-a" chapterId="chapter-1">
+          {null}
+        </ShellCacheSync>
+      </QueryClientProvider>,
+    );
+    await client.fetchQuery({
+      queryKey: ["members", "chapter-1", "roster"],
+      queryFn: () => ROSTER,
+    });
+    await waitFor(() =>
+      expect(readShellRows(A).get("roster")?.data).toEqual(ROSTER),
+    );
+    unmount();
   });
 
   it("drops an answer from a query no longer in the cache", async () => {
