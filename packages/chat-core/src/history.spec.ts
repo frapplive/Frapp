@@ -35,6 +35,7 @@ import {
   type FetchHistoryPage,
   type HistoryPageQuery,
 } from "./history";
+import { watchChannel } from "./kept-channel";
 import {
   chatMessagesKey,
   optimisticMessage,
@@ -135,8 +136,9 @@ describe("readNewestPage", () => {
       openings.push(options?.opening);
       return fetchPage(id, query, options);
     };
-    // The copy the device kept, before the server has answered.
+    // The copy the device kept, before the server has answered, on screen.
     queryClient.setQueryData(KEY, emptyCache());
+    watchChannel(queryClient, CHANNEL);
     await openChannel(read);
     // A catch-up on reconnect.
     await openChannel(read);

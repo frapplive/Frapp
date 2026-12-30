@@ -384,7 +384,7 @@ export class BootstrapDto {
     type: AiConsentStateDto,
     nullable: true,
     description:
-      'As `GET /v1/ai/consent`; `null` while AI is off, which its route says.',
+      'As `GET /v1/ai/consent`. Absent while AI is off.',
   })
   ai_consent?: AiConsentStateDto | null;
 }

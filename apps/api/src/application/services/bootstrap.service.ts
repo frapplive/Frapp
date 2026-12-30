@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { INBOX_FIRST_PAGE_SIZE, TASK_LIST_PAGE_SIZE } from '@repo/validation';
+import {
+  INBOX_FIRST_PAGE_SIZE,
+  TASK_LIST_PAGE_SIZE,
+  type TenantKind,
+} from '@repo/validation';
 import { NotAllowedError } from '#domain/errors/domain-error';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type { FirstScreenPart } from '../../infrastructure/supabase/first-screen-early-read';
@@ -217,14 +221,8 @@ function sectionReaders(s: {
     /** `GET /v1/chat/timeout` */
     chat_timeout: ({ userId, chapterId }: Caller) =>
       readMyChatModeration(s.timeouts, s.mutes, chapterId, userId),
-    /**
-     * `GET /v1/ai/consent`. Null while AI is off here, so the read goes to its
-     * route, which says so.
-     */
-    ai_consent: ({ userId }: Caller) =>
-      isAiEnabled()
-        ? s.aiConsent.getConsentState(userId)
-        : Promise.resolve(null),
+    /** `GET /v1/ai/consent` */
+    ai_consent: ({ userId }: Caller) => s.aiConsent.getConsentState(userId),
   };
 }
 
@@ -373,6 +371,28 @@ export const LOCAL_SAFE_BOOTSTRAP_SECTIONS = [
   'shared_conversations',
 ] as const satisfies readonly BootstrapSectionName[];
 
+/** Sections whose own route answers a chapter and refuses a council. */
+const CHAPTER_ONLY_SECTIONS: ReadonlySet<BootstrapSectionName> = new Set([
+  'event_types',
+  'channel_meetings',
+  'council_events',
+  'events_now',
+  'my_open_tasks',
+]);
+
+/**
+ * Whether a section's own route would answer this caller at all. One that
+ * would refuse is left out, not `null`: `null` says a read failed, which the
+ * walk before a deploy stops on (`scripts/ci/deploy-walk.mjs`).
+ */
+function routeAnswers(
+  name: BootstrapSectionName,
+  tenantKind: TenantKind,
+): boolean {
+  if (name === 'ai_consent') return isAiEnabled();
+  return tenantKind === 'chapter' || !CHAPTER_ONLY_SECTIONS.has(name);
+}
+
 export type LocalSafeBootstrapSectionName =
   (typeof LOCAL_SAFE_BOOTSTRAP_SECTIONS)[number];
 
@@ -387,12 +407,14 @@ export interface BootstrapLoadOptions {
   locallyVerified?: boolean;
   /** The chapter's module switches (`@CurrentEnabledModules()`). */
   enabledModules?: Record<string, boolean> | null;
+  /** Whether the tenant is a chapter (the default) or a council. */
+  tenantKind?: TenantKind;
 }
 
 /**
  * The answer: each section asked for, as its own route answers it, or `null`
- * when its read failed (the client then reads it through its own route). A
- * section not asked for is absent.
+ * when its read failed. One not asked for is absent, and so is one whose route
+ * would refuse this caller. The client reads either through its own route.
  */
 export type BootstrapSections = {
   [K in BootstrapSectionName]?: Awaited<ReturnType<SectionReaders[K]>> | null;
@@ -408,8 +430,9 @@ export type BootstrapSections = {
  * and GoTrue calls behind PostgREST's 10-connection pool and stalled every
  * other client for seconds. Here the guard chain runs once and the sections
  * share its per-request reads. Across requests the guards share only the
- * caller's request context, held 5 s (#3752, #7465); this only makes an open one request, or two when web splits it
- * into the shell's sections and the page's (#5049, `first-screen-batch.ts`).
+ * caller's request context, held 5 s (#3752, #7465); this only makes an open one
+ * request, or up to three when the client splits it into the shell's sections,
+ * the page's and those around the page (#5049, #9459, `first-screen-batch.ts`).
  *
  * The sections are read at once: one that fails is `null` and reported, and
  * the rest still answer, because failing the whole open over the inbox would
@@ -525,10 +548,9 @@ export class BootstrapService {
       }
     }
 
-    const names =
-      include === undefined
-        ? [...BOOTSTRAP_SECTION_NAMES]
-        : [...new Set(include)];
+    const names = [
+      ...new Set<BootstrapSectionName>(include ?? BOOTSTRAP_SECTION_NAMES),
+    ].filter((name) => routeAnswers(name, options?.tenantKind ?? 'chapter'));
     const caller: Caller = {
       userId,
       chapterId,

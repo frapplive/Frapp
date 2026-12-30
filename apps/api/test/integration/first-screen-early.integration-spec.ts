@@ -26,6 +26,7 @@ import {
   type BootstrapSectionName,
   BootstrapService,
 } from '../../src/application/services/bootstrap.service';
+import { INBOX_FIRST_PAGE_SIZE, TASK_LIST_PAGE_SIZE } from '@repo/validation';
 import { configureApp } from '../../src/bootstrap';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { readFirstScreenEarly } from '../../src/infrastructure/supabase/first-screen-early-read';
@@ -61,6 +62,47 @@ const READS_FOR_ITSELF: ReadonlySet<BootstrapSectionName> = new Set([
   'chat_timeout',
   'ai_consent',
 ]);
+
+/** The route each section stands in for, as the clients ask for it. */
+const OWN_ROUTE: Record<BootstrapSectionName, string> = {
+  user: '/users/me',
+  permissions: '/users/me/permissions',
+  legal_acceptance: '/users/me/legal-acceptance',
+  whats_new: '/users/me/whats-new',
+  new_frapp_preview: '/users/me/new-frapp',
+  release_ring: '/users/me/release-ring',
+  chapters: '/chapters',
+  current_chapter: '/chapters/current',
+  settings: '/settings',
+  channels: '/channels',
+  channel_unread: '/channels/unread',
+  channel_categories: '/channels/categories/list',
+  channel_notification_preferences: '/channels/notification-preferences',
+  mention_roles: '/channels/mention-roles',
+  chat_sidebar: '/chat-sidebar',
+  chat_blocks: '/chat/blocks',
+  chat_background_default: '/chat-backgrounds/default',
+  gif_availability: '/gifs/availability',
+  bookmarks: '/bookmarks',
+  roles: '/roles',
+  events: '/events',
+  geofences: '/geofences',
+  documents: '/documents',
+  documents_any: '/documents/any',
+  member_roster: '/members/roster',
+  notifications: `/notifications?limit=${INBOX_FIRST_PAGE_SIZE}`,
+  event_types: '/event-types',
+  channel_meetings: '/events/channel-meetings',
+  council_events: '/council-events',
+  events_now: '/activity/now',
+  needs_you: '/activity/needs-you',
+  my_open_tasks: `/tasks?scope=mine_open&limit=${TASK_LIST_PAGE_SIZE}`,
+  threads: '/threads',
+  shared_conversations: '/shared-conversations',
+  scheduled_messages: '/scheduled-messages',
+  chat_timeout: '/chat/timeout',
+  ai_consent: '/ai/consent',
+};
 
 /** What the guards ask; `request-trip-limits` says why these are left out. */
 const CHECKS = new Set([
@@ -321,6 +363,78 @@ describeIntegration('Startup data from its early read', () => {
     );
   };
 
+  /** Rows for the sections around the page, so they don't compare two empties. */
+  const seedAround = async () => {
+    const { data: membership } = await supabase
+      .from('members')
+      .select('id')
+      .eq('user_id', viewer.id)
+      .eq('chapter_id', chapterId)
+      .single();
+    const soon = (minutes: number) =>
+      new Date(Date.now() + minutes * 60_000).toISOString();
+    await seed('event_types', [
+      { chapter_id: chapterId, name: 'Study hall', position: 90 },
+    ]);
+    await seed('events', [
+      {
+        chapter_id: chapterId,
+        name: 'On now',
+        start_time: soon(-30),
+        end_time: soon(30),
+        shows_in_channel_id: general,
+      },
+    ]);
+    await seed('tasks', [
+      {
+        chapter_id: chapterId,
+        title: 'Bring chairs',
+        assignee_id: viewer.id,
+        created_by: officer.id,
+        due_date: soon(60 * 24).slice(0, 10),
+      },
+    ]);
+    const root = randomUUID();
+    await seed('chat_messages', [
+      {
+        id: root,
+        channel_id: general,
+        sender_id: viewer.id,
+        content: 'who is driving',
+        type: 'TEXT',
+      },
+    ]);
+    await seed('chat_messages', [
+      {
+        channel_id: general,
+        sender_id: officer.id,
+        content: 'me',
+        type: 'TEXT',
+        thread_root_id: root,
+      },
+    ]);
+    // The service follows a thread for its members; the rows alone don't.
+    await seed('chat_thread_follows', [
+      {
+        thread_root_id: root,
+        user_id: viewer.id,
+        channel_id: general,
+        state: 'following',
+        last_read_at: at(0),
+      },
+    ]);
+    await seed('chat_scheduled_messages', [
+      {
+        chapter_id: chapterId,
+        channel_id: general,
+        user_id: viewer.id,
+        member_id: (membership as { id: string }).id,
+        content: 'later',
+        send_at: soon(60 * 24),
+      },
+    ]);
+  };
+
   beforeAll(async () => {
     supabase = createServiceRoleClient();
     [viewer, officer, blocked, outsider, newcomer] = await Promise.all(
@@ -331,6 +445,7 @@ describeIntegration('Startup data from its early read', () => {
     await seedPeople();
     await seedChat();
     await seedTheRest();
+    await seedAround();
 
     process.env.LOG_REQUEST_TRIPS = '1';
     const module = await Test.createTestingModule({
@@ -417,6 +532,19 @@ describeIntegration('Startup data from its early read', () => {
       },
     );
 
+    it.each(BOOTSTRAP_SECTION_NAMES)(
+      'answers %s exactly as its own route does',
+      async (name) => {
+        const { body } = await ask(person(), [name]);
+        const route = await request(app.getHttpServer())
+          .get(`/v1${OWN_ROUTE[name]}`)
+          .set('Authorization', `Bearer ${person().token}`)
+          .set('x-chapter-id', chapterId);
+        expect(route.status).toBe(200);
+        expect(withoutTokens(body[name])).toEqual(withoutTokens(route.body));
+      },
+    );
+
     it('answers every section at once', async () => {
       const { status, body, calls } = await ask(person());
       expect(status).toBe(200);
@@ -425,6 +553,21 @@ describeIntegration('Startup data from its early read', () => {
       );
       expect(calls.filter((call) => call === EARLY_READ)).toHaveLength(1);
     });
+  });
+
+  it('has rows to compare in the sections around the page', async () => {
+    const filled = [
+      'event_types',
+      'my_open_tasks',
+      'threads',
+      'scheduled_messages',
+    ] as const;
+    const { body } = await ask(viewer, filled);
+    expect(
+      filled.filter((name) => (body[name] as unknown[]).length === 0),
+    ).toEqual([]);
+    const { body: now } = await ask(officer, ['events_now']);
+    expect(JSON.stringify(now.events_now)).toContain('On now');
   });
 
   it('says which album each channel keeps, not one limited to it', async () => {

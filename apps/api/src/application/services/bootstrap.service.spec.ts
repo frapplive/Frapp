@@ -323,13 +323,33 @@ describe('BootstrapService', () => {
     });
   });
 
+  it('leaves out what a council would be refused on its own route', async () => {
+    const m = build();
+
+    const sections = await m.service.load(USER, CHAPTER, undefined, {
+      tenantKind: 'council',
+    });
+
+    expect(
+      BOOTSTRAP_SECTION_NAMES.filter((name) => !(name in sections)),
+    ).toEqual([
+      'event_types',
+      'channel_meetings',
+      'council_events',
+      'events_now',
+      'my_open_tasks',
+    ]);
+    expect(m.councilEvents.list).not.toHaveBeenCalled();
+  });
+
+  // `null` would say the read failed, and stop a deploy with AI off.
   it('leaves the consent read to its route while AI is off here', async () => {
     jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
     const m = build();
 
     await expect(
       m.service.load(USER, CHAPTER, ['ai_consent']),
-    ).resolves.toEqual({ ai_consent: null });
+    ).resolves.toEqual({});
     expect(m.aiConsent.getConsentState).not.toHaveBeenCalled();
   });
 

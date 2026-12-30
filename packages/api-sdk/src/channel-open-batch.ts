@@ -23,10 +23,11 @@ export const CHANNEL_OPEN_PAGE_LIMIT = 50;
 
 /**
  * The header a history read sets when it is the first read of a channel's
- * thread, the one read that opens it (chat-core's `readNewestPage` on an
- * empty cache). Only such a read starts an open: the realtime manager's
- * catch-up reads of the same newest page, and a refetch on reconnect or
- * focus, go to their route as before. The middleware takes the header off
+ * thread since the app started, the one read that opens it (chat-core's
+ * `readNewestPage`), with nothing cached or over the copy the device kept
+ * (#9459). Only such a read starts an open: the realtime manager's catch-up
+ * reads of the same newest page, and a later refetch on reconnect or focus,
+ * go to their route as before. The middleware takes the header off
  * every request, so it never reaches the API (or a CORS preflight).
  */
 export const CHANNEL_OPEN_HEADER = "x-frapp-channel-open";
