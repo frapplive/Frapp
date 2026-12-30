@@ -340,6 +340,41 @@ describe("channel open batching (#7465)", () => {
     ]);
   });
 
+  it.each([
+    ["it was sent with the open", true],
+    ["it was asked for while the open was out", false],
+  ])(
+    "keeps a part for the screen that asks again when a first read of it is called off: %s (#9459)",
+    async (_, together) => {
+      let answer: (response: Response) => void = () => undefined;
+      const fetchMock = stubFetch(
+        () => new Promise<Response>((resolve) => (answer = resolve)),
+      );
+      const api = client();
+      const background = (signal?: AbortSignal) =>
+        api.GET("/v1/chat-backgrounds/channels/{id}", {
+          params: { path: { id: "c-1" } },
+          signal,
+        });
+      const left = new AbortController();
+      const messages = page(api);
+      const batched = together ? background(left.signal) : null;
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      const waiting = batched ?? background(left.signal);
+      // Past the client's own middleware, so the read is waiting on the open.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      left.abort();
+      await waiting.catch(() => undefined);
+      answer(json(OPEN));
+      await messages;
+
+      expect((await background()).data).toEqual(OPEN.background);
+      expect(
+        urlsOf(fetchMock).filter((url) => url.endsWith("/open")),
+      ).toHaveLength(1);
+    },
+  );
+
   it("opens again when the newest page is read again", async () => {
     const fetchMock = stubFetch();
     const api = client();
