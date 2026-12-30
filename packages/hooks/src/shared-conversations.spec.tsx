@@ -185,6 +185,24 @@ describe("the reads for every conversation", () => {
     );
   });
 
+  it("is coming, without a gap, until both lists have answered or one has failed", async () => {
+    for (const shared of [sharedListFixture([PRESIDENTS]), "down"] as const) {
+      const { wrapper } = setup(shared);
+      const seen: boolean[] = [];
+      const { result } = renderHook(
+        () => {
+          const all = useAllChannels();
+          seen.push(all.coming);
+          return all;
+        },
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.isFetching).toBe(false));
+      expect(seen.lastIndexOf(true)).toBeLessThan(seen.indexOf(false));
+      expect(result.current.coming).toBe(false);
+    }
+  });
+
   it("waits for whoever draws the chapter's channels to ask for them", async () => {
     const { wrapper, server } = setup(sharedListFixture([PRESIDENTS]));
     const drawn = renderHook(() => useAllUnread(), { wrapper });
@@ -460,6 +478,7 @@ describe("who reads every conversation at once", () => {
     "packages/hooks/src/channel-notification-level.ts",
     "packages/hooks/src/channel-row-menu.ts",
     "packages/hooks/src/conversation-read-cursor.ts",
+    "packages/hooks/src/other-chapters-view.ts",
     "packages/hooks/src/shared-conversations.ts",
     "packages/hooks/src/tab-counts.ts",
     "packages/hooks/src/use-away-card.ts",

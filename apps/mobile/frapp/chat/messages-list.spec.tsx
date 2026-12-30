@@ -12,6 +12,7 @@ type Conversation = {
 const state = vi.hoisted(() => ({
   channels: undefined as Conversation[] | undefined,
   channelsError: false,
+  coming: false,
   latest: [] as {
     channel_id: string;
     created_at: string;
@@ -99,6 +100,7 @@ vi.mock("@repo/hooks", async () => {
     useAllChannels: () => ({
       data: state.channels,
       isError: state.channelsError,
+      coming: state.coming,
       isFetching: false,
       // A server answer worth trying again (`canTryAgain`).
       error: Object.assign(new Error("down"), { status: 503 }),
@@ -235,6 +237,7 @@ describe("the phone's Messages", () => {
       { id: "general", name: "general", type: "TEXT", member_ids: [] },
     ];
     state.channelsError = false;
+    state.coming = false;
     state.latest = [
       {
         channel_id: "old",
@@ -456,6 +459,21 @@ describe("the phone's Messages", () => {
         (node) => node.props.accessibilityLabel === MESSAGES_PAGE_WORDS.loading,
       ).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("draws nobody until all that decides the order is in", async () => {
+    state.coming = true;
+    await draw();
+    expect(screenText(tree!)).not.toContain("Jordan Ellis");
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === MESSAGES_PAGE_WORDS.loading,
+      ).length,
+    ).toBeGreaterThan(0);
+    act(() => tree!.unmount());
+    state.coming = false;
+    await draw();
+    expect(screenText(tree!)).toContain("Jordan Ellis");
   });
 
   it("shows only a hidden conversation's name: no last line, check or dot", async () => {

@@ -28,6 +28,7 @@ import {
   useSidebarThreads,
 } from "@repo/hooks";
 import { useConversationFace } from "@repo/hooks/conversation-face";
+import { onFirstTry, useFirstHold } from "@repo/hooks/first-try";
 import { useChatTabCounts } from "@repo/hooks/tab-counts";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
@@ -151,6 +152,12 @@ export function useListedConversations() {
   const viewerId = useViewerUserId();
   const names = useMemberDisplayNames();
   const latest = useAllLatest();
+  const chapterId = useActiveChapterId();
+  // Newest first, so nothing is drawn before all that decides the order is in.
+  const coming = useFirstHold(
+    query.coming || onFirstTry(latest),
+    chapterId ?? "",
+  );
   const { pinnedIds } = useSidebarPreferences();
 
   const { shown, hidden } = useMemo(() => {
@@ -194,7 +201,7 @@ export function useListedConversations() {
         })
       : NO_MESSAGES_PREVIEW;
   };
-  return { query, ordered, hidden, latestById, titleOf, previewOf };
+  return { query, coming, ordered, hidden, latestById, titleOf, previewOf };
 }
 
 /**
@@ -235,7 +242,7 @@ export function MessagesList({
   /** Starts a new message: the empty list's one action. */
   onNew?: () => void;
 }) {
-  const { query, ordered, hidden, latestById, titleOf, previewOf } =
+  const { query, coming, ordered, hidden, latestById, titleOf, previewOf } =
     useListedConversations();
   const viewerId = useViewerUserId();
   const faceOf = useConversationFace();
@@ -254,7 +261,11 @@ export function MessagesList({
   const onlyUnread = !searching && view === "unread";
   // What is unread isn't known yet, or couldn't be read.
   const missing =
-    query.data === undefined ? query : onlyUnread && !counts ? unread : null;
+    coming || query.data === undefined
+      ? query
+      : onlyUnread && !counts
+        ? unread
+        : null;
   const matching = searching
     ? ordered.filter((channel) =>
         optionMatchesSearch({ label: titleOf(channel) }, search),

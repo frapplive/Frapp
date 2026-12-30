@@ -31,7 +31,7 @@ import {
   type OutsidePersonOf,
   type OutsideTenant,
 } from "./other-chapters";
-import { useSharedConversations } from "./shared-conversations";
+import { useAllChannels, useSharedConversations } from "./shared-conversations";
 import { useIsCouncil } from "./tenant-kind";
 import { useBlockedUserIds } from "./use-chat-safety";
 
@@ -44,10 +44,12 @@ import { useBlockedUserIds } from "./use-chat-safety";
 /**
  * Whether the member can write to other chapters: `unchecked` when they could
  * but for Frapp's check of their chapter. It rides on a list both apps read
- * already, so nothing it decides comes in late.
+ * already, and is `coming` while that is out for the first time.
  */
-export function useFinderState(): "none" | "unchecked" | "open" {
-  return useSharedConversations().data?.finder ?? "none";
+export function useFinderState(): "coming" | "none" | "unchecked" | "open" {
+  const { coming } = useAllChannels();
+  const finder = useSharedConversations().data?.finder;
+  return finder ?? (coming ? "coming" : "none");
 }
 
 /** The page's name, and its row's: a council's chapters are no one else's. */
@@ -72,7 +74,7 @@ export function useOtherChaptersRow(): OtherChaptersRow | null {
   const finder = useFinderState();
   const isCouncil = useIsCouncil();
   const { data, isPending } = useOtherChapters({ enabled: finder === "open" });
-  if (finder === "none") return null;
+  if (finder === "none" || finder === "coming") return null;
   const chapters = data?.chapters ?? NONE;
   return {
     title: otherChaptersTitle(isCouncil),
@@ -150,10 +152,9 @@ export function useOtherChaptersList(query: string): {
   /** People couldn't be looked for; the chapters found still stand. */
   peopleFailed: Failed | null;
 } {
-  const finder = useFinderState();
   const isCouncil = useIsCouncil();
   const list = useOtherChapters();
-  const state = list.data?.state ?? finder;
+  const state = list.data?.state;
   const all = list.data?.chapters ?? NONE;
   const searchable = state === "open" && all.length > 0;
   const found = useOutsidePeople(query, { enabled: searchable });

@@ -33,6 +33,7 @@ import {
   type DmSearchMember,
 } from "./dm-search";
 import { failureLine } from "./error-copy";
+import { useFirstHold } from "./first-try";
 import {
   outsidePersonKey,
   outsideProblem,
@@ -312,12 +313,17 @@ export function useNewMessage<C extends NewMessageConversation>({
   const remove = (userId: string) =>
     setPicked((now) => now.filter((id) => id !== userId));
   const searching = query.trim().length > 0;
-  const offered = outside ? [] : result.people;
+  // Whether a row stands over the people is known first, or it would push them
+  // down as it came.
+  const rowComing = useFirstHold(finder === "coming", chapterId ?? "");
+  const offered = outside || rowComing ? NO_PEOPLE : result.people;
   // To someone written to alone, how the list of people is doing is nothing
   // to them.
   const peopleNote = outside
     ? { ready: true, loading: false, note: null }
-    : newMessagePeopleNote({ viewerId, roster, blockList });
+    : rowComing
+      ? { ready: false, loading: true, note: null }
+      : newMessagePeopleNote({ viewerId, roster, blockList });
   const count = found.length + offered.length + outsidePeople.length;
   /** Everywhere has answered the name typed now. */
   const answered = searching && peopleNote.ready && !elsewhere.coming;
@@ -413,6 +419,7 @@ export function useNewMessage<C extends NewMessageConversation>({
 }
 
 const NO_ONE: readonly string[] = [];
+const NO_PEOPLE: readonly DmSearchMember[] = [];
 const NOTHING = { to: NO_ONE, text: "" };
 
 /** Whether a new message was left unsent, so the pencil says one is kept. */

@@ -9,6 +9,7 @@ import {
 } from "@repo/validation";
 import type { SidebarSectionInput } from "./channel-sidebar";
 import { useChapterScope } from "./chapter-scope";
+import { onFirstTry } from "./first-try";
 import { markChannelBack } from "./gone-record";
 import {
   conversationsIn,
@@ -268,16 +269,19 @@ const levelsIn = (rows: SharedRows) => rows.levels;
  * Every conversation the member can open, the chapter's first: where one is
  * looked up by its id. An id in neither list is only missing once both have
  * answered, so this counts as fetching, paused or failed while either is.
+ * `coming` while either is out for the first time: a list in order of what is
+ * newest waits for both, or the second would push the first down.
  */
 export function useAllChannels(options?: {
   enabled?: boolean;
-}): OwnRead<unknown> {
+}): OwnRead<unknown> & { coming: boolean } {
   const own = useChannels(options);
   const shared = useSharedBeside(own, options);
   const all = useWithShared<unknown, unknown>(own, shared, channelsIn);
   const sharedMissing = shared.isError && shared.data === undefined;
   return {
     ...all,
+    coming: onFirstTry(own) || onFirstTry(shared),
     error: own.error ?? (sharedMissing ? shared.error : null),
     isError: own.isError || sharedMissing,
     isFetching: own.isFetching || shared.isFetching,

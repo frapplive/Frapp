@@ -40,7 +40,7 @@ const page = vi.hoisted(() => ({
   startGroup: vi.fn(),
   dmOptions: vi.fn(),
   startDirect: vi.fn(),
-  finder: "none" as "none" | "open",
+  finder: "none" as "coming" | "none" | "open",
   council: false,
   elsewhere: {} as Partial<Elsewhere>,
   askedElsewhere: vi.fn(),
@@ -479,6 +479,20 @@ describe("someone at another chapter", () => {
     expect(page.askedElsewhere).toHaveBeenLastCalledWith(false);
     act(() => result.current.setQuery("kai"));
     expect(result.current.outsidePeople).toEqual([]);
+  });
+
+  it("holds the people until it is known whether the row stands over them, once", () => {
+    page.finder = "coming";
+    const { result, rerender } = start();
+    expect(result.current).toMatchObject({ loading: true, people: [] });
+    page.finder = "open";
+    rerender({ draftOwner: "me" });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.chaptersRow).not.toBeNull();
+    expect(result.current.people).not.toEqual([]);
+    page.finder = "coming";
+    rerender({ draftOwner: "me" });
+    expect(result.current.people).not.toEqual([]);
   });
 
   it("is listed once when there is a conversation with them", () => {

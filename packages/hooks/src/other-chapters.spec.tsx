@@ -17,6 +17,7 @@ import {
   type OutsidePersonCard,
 } from "./other-chapters";
 import {
+  useFinderState,
   useOtherChapterPage,
   useOtherChaptersList,
   useOtherChaptersRow,
@@ -146,6 +147,13 @@ beforeEach(() => {
 });
 
 describe("the row in New message", () => {
+  it("isn't known to be left out until the list it rides on has answered", async () => {
+    api.finder = "none";
+    const { result } = render(useFinderState);
+    expect(result.current).toBe("coming");
+    await waitFor(() => expect(result.current).toBe("none"));
+  });
+
   it("is over the school's name, and for a council how many chapters", async () => {
     const { result } = render(useOtherChaptersRow);
     expect(result.current).toBeNull();

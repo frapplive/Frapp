@@ -51,6 +51,8 @@ const page = vi.hoisted(() => ({
   closeAddress: vi.fn(),
   form: "wide" as "wide" | "narrow",
   channels: [] as unknown[],
+  /** A list the order is made of is out for the first time. */
+  coming: false,
   /** The list's last read failed; the rows it held stay. */
   listFailed: false,
   last: null as string | null,
@@ -140,6 +142,7 @@ vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
   >()),
   useAllChannels: () => ({
     data: page.channels,
+    coming: page.coming,
     isPending: false,
     isFetching: false,
     fetchStatus: "idle",
@@ -278,6 +281,7 @@ beforeEach(() => {
   page.closeAddress = vi.fn();
   page.form = "wide";
   page.channels = [DM_SAM];
+  page.coming = false;
   page.listFailed = false;
   page.refetch = vi.fn(async () => undefined);
   page.last = null;
@@ -334,6 +338,37 @@ describe("a list that didn't load again (#8993)", () => {
       );
     },
   );
+});
+
+describe("the first drawing of the list", () => {
+  it("waits for all that decides its order, and isn't taken back after", () => {
+    page.coming = true;
+    const { rerender } = render(<MessagesPage />);
+    const loading = () =>
+      screen.queryByRole("status", { name: MESSAGES_PAGE_WORDS.loading });
+    const sam = () => screen.queryByRole("button", { name: /Sam Whitlock/ });
+    expect(loading()).toBeInTheDocument();
+    expect(sam()).toBeNull();
+    page.coming = false;
+    rerender(<MessagesPage />);
+    expect(loading()).toBeNull();
+    expect(sam()).toBeInTheDocument();
+    page.coming = true;
+    rerender(<MessagesPage />);
+    expect(sam()).toBeInTheDocument();
+  });
+
+  it("never says there are none while some may be on their way", () => {
+    page.channels = [];
+    page.coming = true;
+    page.form = "narrow";
+    const { rerender } = render(<MessagesPage />);
+    const start = () => screen.queryAllByRole("button", { name: /message/i });
+    const before = start().length;
+    page.coming = false;
+    rerender(<MessagesPage />);
+    expect(start().length).toBeGreaterThan(before);
+  });
 });
 
 describe("the pencil in Messages' header (R6DMs)", () => {

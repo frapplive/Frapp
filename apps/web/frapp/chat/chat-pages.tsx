@@ -28,6 +28,7 @@ import {
   type ChapterCategoryRow,
   useSidebarThreads,
 } from "@repo/hooks";
+import { onFirstTry, useFirstHold } from "@repo/hooks/first-try";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
@@ -169,6 +170,11 @@ export function MessagesPage() {
   );
   const [hiddenFolded, setHiddenFolded] = useKeptView("messages:hidden", true);
   const chapterId = useActiveChapterId();
+  // Newest first, so nothing is drawn before all that decides the order is in.
+  const coming = useFirstHold(
+    query.coming || onFirstTry(latest),
+    chapterId ?? "",
+  );
 
   // A new message, in the conversation's place while it is written.
   const writing = params.get(NEW_PARAM) !== null;
@@ -330,7 +336,10 @@ export function MessagesPage() {
     );
   };
   const none =
-    query.data !== undefined && direct.length === 0 && hidden.length === 0;
+    !coming &&
+    query.data !== undefined &&
+    direct.length === 0 &&
+    hidden.length === 0;
   const nothingYet = <EmptyPlace place="messages" onAdd={startNew} />;
   const backToList = { to: MESSAGES_PAGE_WORDS.title, onBack: stopNew };
 
@@ -384,7 +393,7 @@ export function MessagesPage() {
               error={query.error}
               onRetry={() => void query.refetch()}
             />
-          ) : query.isPending ? (
+          ) : query.isPending || coming ? (
             <MessagesListSkeleton />
           ) : shown.length === 0 && search.trim() ? (
             <NothingFound
@@ -441,7 +450,7 @@ export function MessagesPage() {
               <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
             ) : none ? (
               nothingYet
-            ) : query.data ? (
+            ) : query.data && !coming ? (
               <EmptyLine line={MESSAGES_PAGE_WORDS.pick} />
             ) : null}
           </PaneBody>
