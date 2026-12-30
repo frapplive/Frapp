@@ -19,7 +19,7 @@ import {
 } from "@repo/chat-core/adapters";
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 import { flushOutbox } from "@repo/chat-core/chat-client";
-import { createDexieOutboxStore } from "./offline-queue";
+import { getOutboxStore } from "./offline-queue";
 import { useChatOutboundScope } from "./chat-scope";
 import { useFirstChunkCache } from "./use-first-chunk-cache";
 import { CachedViewerIdProvider } from "./viewer-id";
@@ -42,7 +42,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     this flush POSTs under; `offline-queue.ts` has the full argument.
   */
   const scope = useChatOutboundScope();
-  const outbox = useMemo(() => createDexieOutboxStore(scope), [scope]);
+  const outbox = useMemo(() => getOutboxStore(scope), [scope]);
   const { toast } = useToast();
   const track = useContext(AnalyticsContext);
   const supabase = useMemo(() => getRealtimeClient(), []);

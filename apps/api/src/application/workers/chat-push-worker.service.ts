@@ -70,6 +70,7 @@ import {
   isAnnouncementChannel,
   isBetweenChapters,
   isDirectChannel,
+  isGroupConversation,
   isOneToOne,
   hasTaskMention,
   SYSTEM_SENDER_ID,
@@ -228,7 +229,7 @@ function chatNotificationKind(
   isAnnouncement: boolean,
 ): ChatNotificationKind {
   if (isOneToOne(channel)) return 'dm';
-  if (channel.type === 'GROUP_DM') return 'group';
+  if (isGroupConversation(channel)) return 'group';
   return isAnnouncement ? 'announcement' : 'channel';
 }
 
@@ -241,7 +242,7 @@ function readableChannelName(
   channel: Pick<CachedChannelRow, 'type' | 'name'>,
 ): { channelName?: string } {
   if (isOneToOne(channel)) return {};
-  if (channel.type === 'GROUP_DM' && isUnnamedGroupDmName(channel.name)) {
+  if (isGroupConversation(channel) && isUnnamedGroupDmName(channel.name)) {
     return {};
   }
   return channel.name ? { channelName: channel.name } : {};

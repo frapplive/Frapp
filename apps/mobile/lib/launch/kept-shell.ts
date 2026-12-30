@@ -45,8 +45,9 @@ import {
  * (`keptEventList`): no notes, agenda, description, attachments or check-in
  * zone; the chapter's name, look and modules, nothing about billing; the
  * member's own permissions, roles and channel-list arrangement; their open
- * tasks and the ones they gave, as the Calendar draws them (`keptCalendarTasks`); the channel
- * categories' names and order; whether the gate opened the app; and how tall the sections
+ * tasks, the ones they gave and the ones waiting on them to confirm, as the
+ * Calendar draws them (`keptCalendarTasks`); the channel categories' names
+ * and order; whether the gate opened the app; and how tall the sections
  * over the channel list were.
  *
  * **Keying is the boundary.** Rows are filed under the Supabase auth uid and

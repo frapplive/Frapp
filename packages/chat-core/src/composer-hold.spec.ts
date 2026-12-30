@@ -87,30 +87,33 @@ describe("composerHold", () => {
     ).toBe("mute");
   });
 
-  describe("the texts that go before a reply from another chapter", () => {
-    const hold = (
-      row: { closed?: "gone" | null; texts_left?: number | null },
-      stopped: { until: null } | null = null,
-    ) =>
-      composerHold({
-        timeout,
-        mutes: [],
-        stopped,
-        channel: { id: "d-1", type: "SHARED_DM", ...row },
-        now: NOW,
-      })?.kind ?? null;
+  describe.each(["SHARED_DM", "SHARED_GROUP"])(
+    "the texts that go before a reply from another chapter: %s",
+    (type) => {
+      const hold = (
+        row: { closed?: "gone" | null; texts_left?: number | null },
+        stopped: { until: null } | null = null,
+      ) =>
+        composerHold({
+          timeout,
+          mutes: [],
+          stopped,
+          channel: { id: "d-1", type, ...row },
+          now: NOW,
+        })?.kind ?? null;
 
-    it("hold once they are all sent, until a reply", () => {
-      expect(hold({ texts_left: 1 })).toBeNull();
-      expect(hold({ texts_left: 0 })).toBe("texts");
-      expect(hold({ texts_left: null })).toBeNull();
-    });
+      it("hold once they are all sent, until a reply", () => {
+        expect(hold({ texts_left: 1 })).toBeNull();
+        expect(hold({ texts_left: 0 })).toBe("texts");
+        expect(hold({ texts_left: null })).toBeNull();
+      });
 
-    it("say nothing where nobody is left to reply, or under a stop", () => {
-      expect(hold({ texts_left: 0, closed: "gone" })).toBeNull();
-      expect(hold({ texts_left: 0 }, { until: null })).toBe("stop");
-    });
-  });
+      it("say nothing where nobody is left to reply, or under a stop", () => {
+        expect(hold({ texts_left: 0, closed: "gone" })).toBeNull();
+        expect(hold({ texts_left: 0 }, { until: null })).toBe("stop");
+      });
+    },
+  );
 
   describe("a stop on writing to other chapters", () => {
     const presidents = { id: "sh-1", name: "Presidents", type: "COUNCIL_JOB" };

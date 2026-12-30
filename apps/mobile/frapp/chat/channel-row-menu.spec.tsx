@@ -120,7 +120,10 @@ import {
   newChannelHereLabel,
   type ChapterCategoryRow,
 } from "@repo/hooks";
-import { directFixture } from "@repo/hooks/shared-conversation-fixtures";
+import {
+  directFixture,
+  sharedGroupFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import {
   BETWEEN_WORDS,
   CHANNEL_ALBUM_WORDS,
@@ -249,6 +252,29 @@ describe("a channel's and a category's menu on the phone (#7899)", () => {
       "—",
       `${HIDE_CONVERSATION_LABEL} · hide`,
     ]);
+  });
+
+  it("names a group between chapters only once another chapter has written, and leaves it last", async () => {
+    await draw({ name: vi.fn(), leave: vi.fn(), pinnedMessages: vi.fn() });
+    const entriesOf = (over: Parameters<typeof sharedGroupFixture>[1] = {}) =>
+      read(
+        menus.entriesFor({
+          ...sharedGroupFixture("g1", over),
+          name: "Mixer plan",
+        }),
+      );
+    const others = [
+      `${CHANNEL_NOTIFICATIONS_LABEL} · notifications`,
+      `${COPY_CHANNEL_LINK_LABEL} · link`,
+      "—",
+      `${CONVERSATION_MENU_WORDS.leave} · leave`,
+    ];
+    expect(entriesOf()).toEqual([
+      `${CONVERSATION_MENU_WORDS.name} · edit`,
+      ...others,
+    ]);
+    expect(entriesOf({ texts_left: 3 })).toEqual(others);
+    expect(entriesOf({ closed: "gone", people: [] })).toEqual(others);
   });
 
   it("reports a conversation with someone at another chapter, last", async () => {

@@ -46,10 +46,10 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonWords } from "@repo/ui/phone/skeleton";
 import { errorToast } from "@repo/ui/phone/toast";
 import { AddPhotosSheet } from "./add-photos-sheet";
+import type { AlbumTitleAsk } from "@repo/hooks/use-album-title-form";
 import {
   AlbumTitleDialog,
   ConfirmDialog,
-  type AlbumTitleAsk,
   type ConfirmAsk,
 } from "./album-dialogs";
 import { AlbumGrid, type AlbumGridHandle } from "./album-grid";

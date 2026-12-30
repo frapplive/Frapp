@@ -1,11 +1,7 @@
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import type { OutsidePerson, OutsideTenant } from "@repo/hooks/other-chapters";
-import {
-  useOtherChapterPage,
-  type OutsidePersonRow,
-} from "@repo/hooks/other-chapters-view";
+import { useOtherChapterPage } from "@repo/hooks/other-chapters-view";
 import { BETWEEN_WORDS as WORDS } from "@repo/validation";
-import { space } from "@repo/theme/phone";
 import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
@@ -20,15 +16,22 @@ import {
 } from "@repo/ui/phone/skeleton";
 import { TASK_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
 import { Screen } from "../ui/screen";
-import { OutsidePeople, usePickOutside } from "./other-chapters";
+import { Sections } from "../ui/sections";
+import {
+  OutsidePeople,
+  useMessageAllOutside,
+  usePickOutside,
+} from "./other-chapters";
 
 /**
  * One other chapter and who can be written to there, pushed over the list of
- * them. A press on someone starts the message to them.
+ * them. A press on someone starts the message to them, and Message all one to
+ * the whole exec board.
  */
 export function OtherChapterScreen({ chapterId }: { chapterId: string }) {
   const page = useOtherChapterPage(chapterId);
   const pick = usePickOutside();
+  const messageAll = useMessageAllOutside();
   const { failed, chapter } = page;
 
   let body;
@@ -39,7 +42,7 @@ export function OtherChapterScreen({ chapterId }: { chapterId: string }) {
   } else if (!chapter) {
     body = (
       <Skeleton label={WORDS.chapterLoading}>
-        <View style={styles.sections}>
+        <Sections>
           <SkeletonTicket />
           <View>
             <SkeletonHeading />
@@ -50,7 +53,7 @@ export function OtherChapterScreen({ chapterId }: { chapterId: string }) {
               <SkeletonRow width="short" />
             </Group>
           </View>
-        </View>
+        </Sections>
       </Skeleton>
     );
   } else {
@@ -60,6 +63,7 @@ export function OtherChapterScreen({ chapterId }: { chapterId: string }) {
         school={page.school}
         sections={page.sections}
         onPick={pick}
+        onAll={messageAll}
       />
     );
   }
@@ -71,15 +75,17 @@ function ChapterPeople({
   school,
   sections,
   onPick,
+  onAll,
 }: {
   chapter: OutsideTenant;
   school: string | null;
-  sections: readonly { title: string; people: OutsidePersonRow[] }[];
+  sections: ReturnType<typeof useOtherChapterPage>["sections"];
   onPick: (person: OutsidePerson) => void;
+  onAll: (people: readonly OutsidePerson[]) => void;
 }) {
   useTopName(chapter.name, TASK_NAME_AWAY);
   return (
-    <View style={styles.sections}>
+    <Sections>
       <AtInset>
         <Plate
           color={chapter.color}
@@ -90,20 +96,17 @@ function ChapterPeople({
           }
         />
       </AtInset>
-      {sections.map(({ title, people }) => (
+      {sections.map(({ title, people, all }) => (
         <View key={title}>
           <OutsidePeople
             title={title}
             people={people}
             atTheirs
             onPick={onPick}
+            onAll={all ? () => onAll(all) : undefined}
           />
         </View>
       ))}
-    </View>
+    </Sections>
   );
 }
-
-const styles = StyleSheet.create({
-  sections: { gap: space[5] },
-});

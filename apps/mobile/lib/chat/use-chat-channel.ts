@@ -29,10 +29,7 @@
  *    fires alongside (never instead of) `toast`, wired per call: into
  *    `reactionError` (#999) and `actionError`, which the screen draws, and into
  *    the message `edit` and `remove` reject with.
- * 3. **No outbox `get`.** That is a web-only extra on the Dexie store; the
- *    port itself only offers `listForChannel`, so retry/discard look the row up
- *    through it.
- * 4. **No slash dispatch.** Slash commands are not a mobile surface, so
+ * 3. **No slash dispatch.** Slash commands are not a mobile surface, so
  *    `unconfirmed`/`recorded` rows have no replay path; the thread presents
  *    them read-only (#1910) until one exists. Do not invent a slash dispatch
  *    from here. The + sheet's forms (#3865) do post through
@@ -40,14 +37,14 @@
  *    `trackEventCard`, the calls web's commands make; none of them replays.
  *    Web's `dispatchSlash`, `retryUnconfirmed` and the persisted-notice merge
  *    in its channel query all hang off slash dispatch.
- * 5. **The draft and the staged attachments live here.** Web's draft has its
+ * 4. **The draft and the staged attachments live here.** Web's draft has its
  *    own hook (`useChannelDraft`, #2176) and its composer owns the attachments
  *    it passes to `send`. Here `send` claims whatever is staged. Both are kept
  *    per member and channel: the draft on disk, the photos in memory
  *    (`staged-photos.ts`, #8182).
- * 6. **The realtime attach waits on `bootChatAdapters()`** and on the viewer;
+ * 5. **The realtime attach waits on `bootChatAdapters()`** and on the viewer;
  *    the comment on that effect has the ordering it protects.
- * 7. **Surface-only members.** Mobile has `reload`, `canSend` and `viewerId`
+ * 6. **Surface-only members.** Mobile has `reload`, `canSend` and `viewerId`
  *    for s05; web keeps the channel's tail on disk for its first paint. Both
  *    have `loadNewer` for jump-to-message; web's also settles heavy-command
  *    notices (`mergePersistedNotices`), which mobile has none of.
@@ -1233,13 +1230,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         // (#4141). chat-core already cleared the sent draft before the POST.
         if (!latestDraftRef.current.trim()) await drafts.clear(channelId);
       } catch (error) {
-        // `sendMessage` rethrows when `outbox.enqueue` fails, after taking its
-        // optimistic bubble back out (#1718), so a full or unavailable
-        // AsyncStorage lands here with nothing queued and nothing on screen.
-        // There is no toast on this platform, so restoring the text and naming
-        // the failure is the only way the member learns their message did not
-        // go anywhere — but only onto the channel this send was actually for;
-        // see the generation/channel guard above.
+        // `sendMessage` throws for a message it could neither send nor save,
+        // such as one written offline on a full phone, after taking its
+        // optimistic bubble back out (#1718), so nothing is queued and nothing
+        // is on screen. There is no toast on this platform, so restoring the
+        // text and naming the failure is the only way the member learns their
+        // message did not go anywhere — but only onto the channel this send was
+        // actually for; see the generation/channel guard above.
         forgetLocalPhotos(clientMessageId);
         options?.onRefused?.();
         if (currentChannelIdRef.current === forChannelId) {
@@ -1266,6 +1263,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             setDraftState(restored);
             latestDraftPicksRef.current = sentPicks;
             setDraftPicksState(sentPicks);
+            // The debounced write of it was cancelled for the send.
+            scheduleDraftSave(forChannelId);
             // Put the photos back too, or the member loses a photo that is
             // still sitting in the bucket with no way to reach it again.
             putBackPhotos(staged);
@@ -1285,6 +1284,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       putBackPhotos,
       photos,
       cancelDraftTimer,
+      scheduleDraftSave,
       channelId,
       ctx,
       drafts,
@@ -1564,32 +1564,22 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     announceTyping(queryClient, channelId, viewerId);
   }, [queryClient, channelId, viewerId]);
 
-  /** The port has no get-by-id, so the row is found through its channel list. */
-  const findOutboxRow = useCallback(
-    async (clientMessageId: string) => {
-      if (!channelId) return undefined;
-      const rows = await outbox.listForChannel(channelId);
-      return rows.find((row) => row.clientId === clientMessageId);
-    },
-    [channelId, outbox],
-  );
-
   const retry = useCallback(
     async (clientMessageId: string) => {
       if (!ctx) return;
-      const row = await findOutboxRow(clientMessageId);
+      const row = await outbox.get(clientMessageId);
       if (row) await retryOutboxRow(ctx, row);
     },
-    [ctx, findOutboxRow],
+    [ctx, outbox],
   );
 
   const discard = useCallback(
     async (clientMessageId: string) => {
       if (!ctx) return;
-      const row = await findOutboxRow(clientMessageId);
+      const row = await outbox.get(clientMessageId);
       if (row) await discardOutboxRow(ctx, row);
     },
-    [ctx, findOutboxRow],
+    [ctx, outbox],
   );
 
   // Best-effort flush whenever this channel's connection comes live. The runtime

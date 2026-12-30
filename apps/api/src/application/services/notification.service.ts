@@ -387,9 +387,6 @@ function cleanText(payload: NotifyPayload): NotifyPayload {
   };
 }
 
-/** The name a phone registers when it has a screen for requests. */
-const REQUESTS_SCREEN = 'requests' satisfies (typeof PHONE_OPENS)[number];
-
 /**
  * The devices to push this to. One about a conversation between chapters goes
  * only to an app that can open it, or its tap would land on nothing. The row
@@ -401,9 +398,10 @@ function tokensThatOpen(
 ): PushToken[] {
   const notice = { data: payload.data ?? {} };
   if (!isBetweenNotice(notice)) return tokens;
-  if (noticeRequestId(notice)) {
-    return tokens.filter((token) => token.opens.includes(REQUESTS_SCREEN));
-  }
+  const opening = (screen: (typeof PHONE_OPENS)[number]) =>
+    tokens.filter((token) => token.opens.includes(screen));
+  if (noticeRequestId(notice)) return opening('requests');
+  if (payload.data?.group === true) return opening('groups');
   return payload.data?.direct === true
     ? tokens.filter((token) => token.opens_shared_direct === true)
     : tokens.filter((token) => token.opens_shared_chats === true);

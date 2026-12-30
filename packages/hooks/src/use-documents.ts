@@ -19,6 +19,7 @@ import {
   selectChannelAccessOptions,
   type ChannelAccessOption,
 } from "./channel-access";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 type DocumentRowDto = components["schemas"]["ChapterDocumentDto"];
 
@@ -42,6 +43,7 @@ export function documentsSummaryQuery(
       return data;
     },
     staleTime: 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

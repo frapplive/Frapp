@@ -1,10 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { JOIN_REQUEST_WORDS as WORDS, showAllLabel } from "@repo/validation";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 import { canTryAgain, failureLine } from "./error-copy";
 import { useFailedRead } from "./first-try";
 import { useKeptShowAll } from "./kept-view";
@@ -30,6 +40,24 @@ const joinRequestsKey = (chapterId: string | null) => [
   "join-requests",
 ];
 
+/** The read useOpenJoinRequests makes, for a screen that loads it ahead. */
+export function joinRequestsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: joinRequestsKey(chapterId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/council/join-requests", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    gcTime: KEPT_WHILE_OPEN,
+  });
+}
+
 /**
  * Who asked to join the council that is open, one read behind the Directory's
  * members and who asked over them. A chapter has none, so nothing is read
@@ -40,14 +68,7 @@ export function useOpenJoinRequests(options?: { enabled?: boolean }) {
   const chapterId = useActiveChapterId();
   const council = useIsCouncil();
   return useQuery({
-    queryKey: joinRequestsKey(chapterId),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/council/join-requests", {
-        signal,
-      });
-      if (error) throw error;
-      return data;
-    },
+    ...joinRequestsQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && council && !!chapterId,
   });
 }

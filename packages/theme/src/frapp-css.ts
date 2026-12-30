@@ -100,6 +100,7 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "countSmall",
   "fieldArea",
   "fieldAreaTall",
+  "fieldChips",
   "fieldMessage",
 ]);
 

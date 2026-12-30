@@ -15,6 +15,7 @@ import {
 import { withSavedRow } from "./saved-row";
 import { rosterQueryKey } from "./use-members";
 import { myPermissionsQueryKey } from "./use-user";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 export type CreateRoleTierBody = components["schemas"]["CreateRoleTierDto"];
 export type UpdateRoleTierBody = components["schemas"]["UpdateRoleTierDto"];
@@ -38,6 +39,7 @@ export function roleTiersQuery(client: FrappClient, chapterId: string | null) {
       return [...(data ?? [])].sort((a, b) => a.position - b.position);
     },
     staleTime: 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

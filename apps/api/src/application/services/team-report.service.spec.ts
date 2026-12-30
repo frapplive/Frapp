@@ -200,7 +200,12 @@ describe('TeamReportService', () => {
       }),
     );
     const view = await service.removeMessage(REVIEWER, 'report-1');
-    expect(view.where).toEqual({ council_name: null, job: null, direct: true });
+    expect(view.where).toEqual({
+      council_name: null,
+      job: null,
+      direct: true,
+      group: false,
+    });
     // Null and never left out, which would stand for a chapter's own queue.
     expect(handling.removeReportedMessage).toHaveBeenLastCalledWith(
       'report-1',
@@ -208,6 +213,22 @@ describe('TeamReportService', () => {
       REVIEWER,
       null,
     );
+  });
+
+  it('says a message was in a group, which is no conversation of two', async () => {
+    const { service } = setup(
+      report({
+        council_id: null,
+        council_name: null,
+        channel_type: 'SHARED_GROUP',
+        job: null,
+      }),
+    );
+    const { reports } = await service.list(REVIEWER, {
+      view: 'open',
+      before: null,
+    });
+    expect(reports[0].where).toMatchObject({ direct: false, group: true });
   });
 
   it('shows what was said in a reported conversation, which has no message to remove', async () => {
@@ -241,7 +262,12 @@ describe('TeamReportService', () => {
         { words: 'hey', created_at: AT },
         { words: 'answer me', created_at: AT },
       ],
-      where: { council_name: null, job: null, direct: true },
+      where: {
+        council_name: null,
+        job: null,
+        direct: true,
+        group: false,
+      },
     });
     expect(JSON.stringify(reports[0])).not.toMatch(/user-|channel-|message-1/);
 

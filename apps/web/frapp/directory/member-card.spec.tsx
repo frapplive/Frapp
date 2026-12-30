@@ -26,7 +26,9 @@ const state = vi.hoisted(() => ({
   lift: vi.fn(),
   mute: vi.fn(),
   unmute: vi.fn(),
-  block: vi.fn(),
+  block: vi.fn<
+    (id: string, on?: { onSuccess?: () => void }) => Promise<unknown>
+  >(() => Promise.resolve()),
   unblock: vi.fn(),
   toast: vi.fn(),
   permissions: [] as string[],
@@ -101,7 +103,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
   useMuteMember: () => ({ mutateAsync: state.mute, isPending: false }),
   useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
-  useBlockMember: () => ({ mutate: state.block, isPending: false }),
+  useBlockMember: () => ({ mutateAsync: state.block, isPending: false }),
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
@@ -967,9 +969,7 @@ describe("MemberCard", () => {
     });
 
     it("asks before blocking, and says it's done", async () => {
-      state.block.mockImplementation(
-        (_id: string, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
-      );
+      state.block.mockImplementation(async (_id, on) => on?.onSuccess?.());
       open();
       await menu();
       await userEvent.click(

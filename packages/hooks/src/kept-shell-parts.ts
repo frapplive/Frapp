@@ -7,7 +7,8 @@ import { categoriesQueryKey } from "./use-chat";
 import { chatSidebarKeys } from "./use-chat-sidebar";
 import { eventsQueryKey, keptEventList } from "./use-events";
 import { rosterQueryKey } from "./use-members";
-import { keptCalendarTasks, taskKeys } from "./use-tasks";
+import { keptCalendarTasks } from "./kept-tasks";
+import { taskKeys } from "./use-tasks";
 import { myPermissionsQueryKey } from "./use-user";
 
 /**

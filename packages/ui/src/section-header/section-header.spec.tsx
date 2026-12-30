@@ -11,6 +11,8 @@ import {
 } from "../../testing/parts";
 import { EdgeTaken } from "../edge/edge.phone";
 import { REACH_CLASS } from "../focus/focus.web";
+import { LinkButton as PhoneLink } from "../link-button/link-button.phone";
+import { LinkButton as WebLink } from "../link-button/link-button.web";
 import { Symbol as PhoneSymbol } from "../symbol/symbol.phone";
 import { Symbol as WebSymbol } from "../symbol/symbol.web";
 import { sectionHeaderLook } from "./section-header.look";
@@ -20,15 +22,22 @@ import { SectionHeader as WebHeader } from "./section-header.web";
 
 describe.each(Object.entries(sectionHeaderStates))(
   "%s",
-  (_, { props, draws, symbols = [] }) => {
+  (_, { props, draws, symbols = [], action }) => {
     it("draws its parts and its words, in one look on both", () => {
-      const web = draw(WebHeader, props);
-      const phone = draw(PhoneHeader, props);
+      const web = draw(WebHeader, {
+        ...props,
+        action: action && <WebLink label={action} />,
+      });
+      const phone = draw(PhoneHeader, {
+        ...props,
+        action: action && <PhoneLink label={action} onPress={vi.fn()} />,
+      });
       expect(partsOnWeb(sectionHeaderLook, web)).toEqual(draws);
       expect(partsOnPhone(sectionHeaderLook, phone)).toEqual(draws);
       const { onWeb, onPhone } = drawnAlike(sectionHeaderLook, web, phone);
       expect(onWeb).toEqual(onPhone);
       expect(words(web).map(String)).toEqual(words(phone).map(String));
+      if (action) expect(words(web)).toContain(action);
       const names = (at: { props: { name?: string } }[]) =>
         at.map(({ props: { name } }) => name);
       expect(names(web.findAllByType(WebSymbol))).toEqual(symbols);

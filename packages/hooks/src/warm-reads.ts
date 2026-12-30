@@ -11,18 +11,32 @@ import type {
  * records (`place-reads.ts`) share.
  */
 
+/**
+ * How long a page's list is held once nothing draws it: for as long as the
+ * app is open (Paul, 2026-12-30), so coming back to a page never starts from
+ * nothing. The list on screen is still read again when it is old. Signing out
+ * or changing chapter empties the whole cache on both apps. Every list in
+ * `PLACE_READS` carries it, and `place-reads.spec.ts` fails for one that
+ * doesn't.
+ */
+export const KEPT_WHILE_OPEN = Infinity;
+
 /** One read to start: under the key the page reads, and how to start it. */
 export type WarmRead = {
   queryKey: QueryKey;
   start: (queryClient: QueryClient) => Promise<void>;
+  /** Left alone while this says no, for a read another's answer decides. */
+  when?: (queryClient: QueryClient) => boolean;
 };
 
 /** A single query to start. */
 export function one<TData, TError, TSelected, TKey extends QueryKey>(
   options: FetchQueryOptions<TData, TError, TSelected, TKey>,
+  when?: WarmRead["when"],
 ): WarmRead {
   return {
     queryKey: options.queryKey,
+    when,
     start: (queryClient) => queryClient.prefetchQuery(options),
   };
 }
@@ -74,6 +88,26 @@ export function mayWarm(
 }
 
 /**
+ * Starts one read, and says what it failed with, if it did. A page opens on a
+ * read that never answered as if nobody had asked: left in the cache, the
+ * failure would tell it that waiting is no use (`onFirstTry`), and it would
+ * draw without that part and be pushed down as it came.
+ */
+export async function startRead(
+  queryClient: QueryClient,
+  { queryKey, start, when }: WarmRead,
+): Promise<unknown> {
+  if (when && !when(queryClient)) return null;
+  await start(queryClient);
+  const state = queryClient.getQueryState(queryKey);
+  if (state?.status !== "error") return null;
+  if (state.data === undefined) {
+    queryClient.removeQueries({ queryKey, exact: true, type: "inactive" });
+  }
+  return state.error;
+}
+
+/**
  * Starts reads, each kept fresh for its own `staleTime`, so one already in
  * the cache, or on its way, is not asked again. Errors are dropped: the
  * screen asks again when it opens and shows its own state.
@@ -84,5 +118,5 @@ export function startReads(
   connection?: ConnectionHint | null,
 ): void {
   if (!mayWarm(connection)) return;
-  for (const read of reads) void read.start(queryClient);
+  for (const read of reads) void startRead(queryClient, read);
 }

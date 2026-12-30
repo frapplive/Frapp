@@ -488,7 +488,7 @@ export class ChatController {
    */
   @Post(':id/leave')
   @ApiOperation({
-    summary: 'Leave a Group DM, or hide a 1-on-1 DM from your own list',
+    summary: 'Leave a group, or hide a 1-on-1 DM from your own list',
   })
   async leaveGroupDm(
     @Param('id', ParseUUIDPipe) channelId: string,
@@ -507,9 +507,9 @@ export class ChatController {
    */
   @Put(':id/name')
   @ApiOperation({
-    summary: 'Name a group DM, or clear its name',
+    summary: 'Name a group conversation, or clear its name',
     description:
-      'Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter.',
+      'Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter. A group with people of other chapters answers only its `id` and `name`, and 404 until somebody of another chapter has written in it.',
   })
   async nameGroupConversation(
     @Param('id', ParseUUIDPipe) channelId: string,

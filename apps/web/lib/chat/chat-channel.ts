@@ -10,8 +10,8 @@ import type { BetweenChaptersType } from "@repo/validation";
  * imports it from there changes.
  *
  * A conversation between chapters is one too, from a list of its own:
- * `isCouncilRow` and `isOutsideRow` in `@repo/hooks/shared-conversations` tell
- * it apart and give what only it has.
+ * `isCouncilRow`, `isOutsideRow` and `isGroupRow` in
+ * `@repo/hooks/shared-conversations` tell it apart and give what only it has.
  */
 export interface ChatChannel {
   id: string;

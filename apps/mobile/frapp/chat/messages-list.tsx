@@ -38,7 +38,7 @@ import {
   useRequestsRow,
 } from "@repo/hooks/message-requests";
 import { useChatTabCounts } from "@repo/hooks/tab-counts";
-import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
+import { conversationMatches } from "@repo/hooks/shared-conversations";
 import {
   CONVERSATION_MENU_WORDS,
   isDirectChannel,
@@ -226,7 +226,7 @@ export function useListedConversations() {
  * each with its face, its name (`conversationTitle`), its last line
  * (`channelPreviewLine`) and, on your own last message, whether it was read
  * (`ReadMark`). Something new in one is a dot. The bar's search narrows the
- * list by name, and Unread to what has something new.
+ * list by name (`conversationMatches`), and Unread to what has something new.
  *
  * Conversations the member hid wait folded at the end, under Hidden
  * conversations; opening one reopens it, which brings it back to the list
@@ -297,7 +297,7 @@ export function MessagesList({
         : null;
   const matching = searching
     ? ordered.filter((channel) =>
-        optionMatchesSearch({ label: titleOf(channel) }, search),
+        conversationMatches(channel, titleOf(channel), search),
       )
     : onlyUnread
       ? ordered.filter((channel) => isUnread(channel.id))

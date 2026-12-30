@@ -270,15 +270,17 @@ function idsIn(rows: unknown): string[] {
 
 /** The ids in the cached conversations between chapters (`SHARED_CONVERSATIONS_KEY`). */
 function sharedIdsIn(data: unknown): string[] {
-  const { councils, direct } = (data ?? {}) as {
+  const { councils, direct, groups } = (data ?? {}) as {
     councils?: unknown;
     direct?: unknown;
+    groups?: unknown;
   };
   const theirs = Array.isArray(councils)
     ? (councils as ({ channels?: unknown } | null)[])
     : [];
   return [
     ...idsIn(direct),
+    ...idsIn(groups),
     ...theirs.flatMap((council) => idsIn(council?.channels)),
   ];
 }

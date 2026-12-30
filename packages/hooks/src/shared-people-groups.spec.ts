@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { sharedPersonFixture } from "./shared-conversation-fixtures";
-import { sharedPeopleGroups } from "./shared-people-groups";
+import {
+  sharedConversationFixture,
+  sharedGroupFixture,
+  sharedPersonFixture,
+} from "./shared-conversation-fixtures";
+import type {
+  CouncilChannel,
+  OutsideGroupChannel,
+} from "./shared-conversations";
+import {
+  groupPeopleByChapter,
+  rowsHeld,
+  sharedPeopleGroups,
+} from "./shared-people-groups";
 
 const tenant = (id: string, name: string) => ({
   id,
@@ -75,5 +87,69 @@ describe("sharedPeopleGroups", () => {
       ],
     };
     expect(drawn(twice, "President")).toEqual(drawn(data, "President"));
+  });
+});
+
+describe("groupPeopleByChapter", () => {
+  const listed = (query?: string) =>
+    groupPeopleByChapter(data, "chapter-2", query).map(({ label, rows }) => [
+      label,
+      ...rows.map(({ name, line }) => `${name}: ${line}`),
+    ]);
+
+  it("lists the member's own chapter first, then the others by name", () => {
+    expect(listed()).toEqual([
+      ["Beta Test", "Zed: President"],
+      ["Alpha Test", "amy: President"],
+      ["State IFC", "Cal: VP Judicial"],
+    ]);
+    expect(listed("am")).toEqual([["Alpha Test", "amy: President"]]);
+  });
+
+  it("says nothing under someone with no job", () => {
+    const people = [sharedPersonFixture("u-kim", { title: null })];
+    expect(
+      groupPeopleByChapter({ ...data, people }, "chapter-1")[0]?.rows,
+    ).toMatchObject([{ user_id: "u-kim", line: null }]);
+  });
+});
+
+describe("rowsHeld", () => {
+  it("holds a council's officers over the chapters', and no heading with nobody", () => {
+    const held = (over: object) =>
+      rowsHeld(sharedConversationFixture("c", over) as CouncilChannel);
+    expect(held({})).toEqual([2, 17]);
+    expect(held({ council_officers: 0 })).toEqual([17]);
+  });
+
+  it("holds a group's rows under the headings its list will have", () => {
+    // The API's order, and names that differ by their case and accents alone.
+    const chapters = ["zeta", "éta", "mine", "Eta", "Beta"].map((id) => ({
+      ...tenant(id, id === "mine" ? "Mu" : id),
+      kind: "chapter" as const,
+    }));
+    const people = ["zeta", "Eta", "éta", "éta", "éta", "Beta", "Beta"].map(
+      (chapter_id, at) =>
+        sharedPersonFixture(`u-${at}`, { name: `Person ${at}`, chapter_id }),
+    );
+    const row = sharedGroupFixture("g", {
+      chapters,
+      people: people.map(({ user_id, name, avatar_url, chapter_id }) => ({
+        user_id,
+        name,
+        avatar_url,
+        chapter_id: chapter_id!,
+      })),
+      my_chapter_id: "mine",
+    }) as OutsideGroupChannel;
+    const listed = groupPeopleByChapter(
+      {
+        chapters,
+        people: [...people, sharedPersonFixture("me", { chapter_id: "mine" })],
+      },
+      "mine",
+    );
+    expect(rowsHeld(row)).toEqual(listed.map(({ rows }) => rows.length));
+    expect(rowsHeld(row)).toEqual([1, 2, 3, 1, 1]);
   });
 });

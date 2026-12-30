@@ -151,6 +151,10 @@
 //   #9371), is the owner's material change too, picked on his decision card
 //   the same day ("Yes, and everyone agrees again"). It joined the change
 //   above before either was live, so one 2026-12.2 asks for both.
+//   Saying that everyone in a conversation with other chapters sees a member's
+//   name, photo, chapter and role (2026-12-30, #9344), was ruled non-material
+//   by the owner on his decision card ("Add it, without asking again"), so it
+//   moved only the Privacy pin.
 //   Correcting what those apps get about recruitment (2026-12-30, #9456): nothing
 //   on the Recruitment page, though minutes, tasks and events can mention it.
 //   It is the owner's material change, picked on his decision card ("Yes, use
@@ -207,7 +211,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "647d64dab1324841",
+    fingerprint: "ba6bbd1542e2278f",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

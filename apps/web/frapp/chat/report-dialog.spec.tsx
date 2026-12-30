@@ -17,6 +17,7 @@ const page = vi.hoisted(() => ({
   toast: vi.fn(),
   /** Who the API says reads the report. */
   to: "officers",
+  pending: false,
   sendConversation: vi.fn(),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -24,7 +25,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useReportMessage: () => ({
     mutate: (_input: unknown, on: { onSuccess: (sent: unknown) => void }) =>
       on.onSuccess({ report: { to: page.to }, alreadyReported: false }),
-    isPending: false,
+    isPending: page.pending,
   }),
 }));
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
@@ -43,6 +44,7 @@ afterEach(() => {
   cleanup();
   page.toast.mockClear();
   page.sendConversation.mockReset();
+  page.pending = false;
 });
 
 const sendForFirstReason = async () => {
@@ -60,6 +62,15 @@ const sendForFirstReason = async () => {
 };
 
 describe("ReportDialog", () => {
+  it("can't be left while the report is out", async () => {
+    page.pending = true;
+    const onClose = vi.fn();
+    render(<ReportDialog messageId="m1" onClose={onClose} />);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("closes on Escape when untouched and asks before discarding typed details", async () => {
     const onClose = vi.fn();
     render(<ReportDialog messageId="m1" onClose={onClose} />);

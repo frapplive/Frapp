@@ -57,6 +57,7 @@ export interface TeamReportView {
     job: CouncilJob | null;
     /** A conversation between two people. */
     direct: boolean;
+    group: boolean;
   };
   person: TeamReportPersonView | null;
   /** Null for `declines`, which nobody reported. */
@@ -240,6 +241,7 @@ function reportView(report: FrappReport): TeamReportView {
       council_name: report.council_name,
       job: councilJobOf(report.job),
       direct: report.channel_type === 'SHARED_DM',
+      group: report.channel_type === 'SHARED_GROUP',
     },
     person:
       report.can_stop && report.person_name

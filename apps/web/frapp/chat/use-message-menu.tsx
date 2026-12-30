@@ -36,7 +36,7 @@ import { copyText as copyWords } from "@repo/ui/web/copy";
 
 /** The rows only a conversation's own list offers; a thread has none. */
 export type ListRows = {
-  /** It offers threads (`channelAllowsThreads`). */
+  /** It offers threads (`allowsThreads`). */
   threads: boolean;
   startReply: (message: ChatMessage) => void;
   openThread: (message: ChatMessage) => void;

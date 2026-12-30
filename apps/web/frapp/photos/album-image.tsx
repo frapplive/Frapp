@@ -27,8 +27,10 @@ export function heldAt(focus: CoverFocus | null | undefined): CSSProperties {
 
 /**
  * A photo filling what it is in: its smaller copy first and the original when
- * that fails, over its ThumbHash blur until it paints. `full` is the original,
- * over the smaller copy until it paints, for a cover across the pane. `focus`
+ * that fails, over its ThumbHash blur until it paints, or the blur alone when
+ * neither loads. `full` is the original,
+ * over the smaller copy until it paints and when it fails, for a cover across
+ * the pane. `focus`
  * is the point of it to hold in view, the middle when nobody has said.
  *
  * A plain `<img>`, not next/image: the URL is a signed Storage link whose
@@ -50,10 +52,14 @@ export function AlbumImage({
 }) {
   const small = photo.preview_url ?? null;
   const { src, placeholder, loaded, onLoad, onError } = usePhotoSource({
-    previewUrl: full ? null : small,
-    url: photo.url,
+    links: full ? [photo.url, small] : [small, photo.url],
     thumbhash: photo.thumbhash ?? null,
   });
+  const className = "fr:absolute fr:inset-0 fr:size-full fr:object-cover";
+  if (!src) {
+    const style = { ...blurStyle(placeholder), ...heldAt(focus) };
+    return <span className={className} style={style} />;
+  }
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL that expires within the hour; Next's optimiser would cache it past that and drop its signature.
     <img
@@ -67,7 +73,7 @@ export function AlbumImage({
         onNaturalSize?.(naturalWidth, naturalHeight);
       }}
       onError={onError}
-      className="fr:absolute fr:inset-0 fr:size-full fr:object-cover"
+      className={className}
       style={{
         ...(full && small && !loaded
           ? smallCopyStyle(small)

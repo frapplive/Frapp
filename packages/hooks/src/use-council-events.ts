@@ -41,6 +41,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /**
  * The council's side of its events (#8909): the calendar, one event and one
@@ -85,6 +86,7 @@ export function councilEventsQuery(
       return (data ?? []) as CouncilEventRow[];
     },
     staleTime: 30_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

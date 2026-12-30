@@ -17,6 +17,9 @@ export type SharedCouncil = SharedConversations["councils"][number];
 export type SharedConversation = SharedCouncil["channels"][number];
 /** Two people at two chapters writing to each other. */
 export type SharedDirect = SharedConversations["direct"][number];
+/** A group with people of several chapters. */
+export type SharedGroup = SharedConversations["groups"][number];
+type AnyShared = SharedDirect | SharedGroup | SharedConversation;
 /** A first message that waits for whoever it was sent to. */
 export type SentRequest = components["schemas"]["SentRequestDto"];
 /** One that waits for the caller. */
@@ -47,11 +50,17 @@ const NO_REQUESTS: Requests = { received: [], sent: [] };
 export const requestsIn = (list: SharedConversations | undefined): Requests =>
   (list?.requests as Requests | undefined) ?? NO_REQUESTS;
 
+/** The groups in the list. An API from before them answers none. */
+export const groupsIn = (
+  list: SharedConversations | undefined,
+): readonly SharedGroup[] =>
+  (list?.groups as SharedGroup[] | undefined) ?? NO_GROUPS;
+const NO_GROUPS: readonly SharedGroup[] = [];
+
 /** Every conversation in the list. An API from before `direct` answers none of those. */
-export const conversationsIn = (
-  list: SharedConversations,
-): (SharedDirect | SharedConversation)[] => [
+export const conversationsIn = (list: SharedConversations): AnyShared[] => [
   ...(list.direct ?? []),
+  ...groupsIn(list),
   ...list.councils.flatMap(({ channels }) => channels),
 ];
 
@@ -81,9 +90,9 @@ export function invalidateSharedConversations(
 export function patchSharedConversation(
   queryClient: QueryClient,
   channelId: string,
-  patch: <Row extends SharedConversation | SharedDirect>(row: Row) => Row,
+  patch: <Row extends AnyShared>(row: Row) => Row,
 ): void {
-  const patched = <Row extends SharedConversation | SharedDirect>(row: Row) =>
+  const patched = <Row extends AnyShared>(row: Row) =>
     row.id === channelId ? patch(row) : row;
   queryClient.setQueryData<SharedConversations>(
     SHARED_CONVERSATIONS_KEY,
@@ -91,6 +100,7 @@ export function patchSharedConversation(
       list && {
         ...list,
         direct: (list.direct ?? []).map(patched),
+        groups: groupsIn(list).map(patched),
         councils: list.councils.map((council) =>
           council.channels.some((channel) => channel.id === channelId)
             ? { ...council, channels: council.channels.map(patched) }
@@ -128,6 +138,41 @@ export function putDirectConversation(
       };
     },
   );
+}
+
+function patchGroups(
+  queryClient: QueryClient,
+  patch: (groups: readonly SharedGroup[]) => SharedGroup[],
+): void {
+  queryClient.setQueryData<SharedConversations>(
+    SHARED_CONVERSATIONS_KEY,
+    (list) => list && { ...list, groups: patch(groupsIn(list)) },
+  );
+}
+
+/** Puts a group the member just started, or had started already, in the list. */
+export function putGroupConversation(
+  queryClient: QueryClient,
+  row: SharedGroup,
+): void {
+  patchGroups(queryClient, (groups) =>
+    groups.some(({ id }) => id === row.id)
+      ? groups.map((held) => (held.id === row.id ? row : held))
+      : [row, ...groups],
+  );
+}
+
+/** Takes one the member left out of it. Any other id changes nothing: `false`. */
+export function dropGroupConversation(
+  queryClient: QueryClient,
+  channelId: string,
+): boolean {
+  const list = cachedSharedConversations(queryClient);
+  if (!groupsIn(list).some(({ id }) => id === channelId)) return false;
+  patchGroups(queryClient, (groups) =>
+    groups.filter(({ id }) => id !== channelId),
+  );
+  return true;
 }
 
 function patchRequests(
@@ -205,7 +250,8 @@ export type ReachNow =
 
 /**
  * What writing to `person` means, from what the member has with them already in
- * the whole list, what they hid included.
+ * the whole list, what they hid included. A group they are both in is no way to
+ * write to someone, so none is read here.
  * A conversation counts once somebody wrote in it, or while they are in reach:
  * one opened empty takes no words after either of them changes jobs, and the
  * API puts it away when they are asked.

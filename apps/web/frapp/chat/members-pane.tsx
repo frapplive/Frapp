@@ -6,10 +6,14 @@ import {
   useChannelMemberGroups,
   useMemberDisplayNames,
 } from "@repo/hooks";
-import type { CouncilChannel } from "@repo/hooks/shared-conversations";
+import {
+  isGroupRow,
+  type CouncilChannel,
+  type OutsideGroupChannel,
+} from "@repo/hooks/shared-conversations";
 import { usePageOf } from "@repo/hooks/use-page-of";
 import { useSharedMemberGroups } from "@repo/hooks/shared-people-groups";
-import { SIDE_PANE_WORDS } from "@repo/validation";
+import { CONVERSATION_MENU_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { EmojiText } from "@repo/ui/web/emoji";
@@ -105,9 +109,9 @@ export function MembersPane({
 
 /**
  * Who is in a conversation between chapters: the council's officers with their
- * titles, then the chapters' with their chapters, whose letters are on each
- * face. A row opens their card, unless they are someone the viewer can't
- * write to.
+ * titles, then the chapters' with their chapters; in a group, everyone by
+ * their chapter. Its letters are on each face, and a row opens their card where
+ * there is one.
  */
 export function SharedMembersPane({
   channel,
@@ -116,10 +120,10 @@ export function SharedMembersPane({
   onOpenMember,
   openId = null,
 }: {
-  channel: CouncilChannel;
+  channel: CouncilChannel | OutsideGroupChannel;
 } & Omit<Parameters<typeof MembersPane>[0], "channelId" | "title">) {
   const [query, setQuery] = useState("");
-  const { people, count, groups, searchable } = useSharedMemberGroups(
+  const { people, count, groups, held, searchable } = useSharedMemberGroups(
     channel,
     query,
   );
@@ -127,8 +131,13 @@ export function SharedMembersPane({
   const pageOf = usePageOf();
   return (
     <MembersFrame
-      title={SIDE_PANE_WORDS.members}
+      title={
+        isGroupRow(channel)
+          ? CONVERSATION_MENU_WORDS.people
+          : SIDE_PANE_WORDS.members
+      }
       read={people}
+      held={held}
       count={count}
       searchable={searchable}
       query={query}
@@ -167,6 +176,7 @@ export function SharedMembersPane({
 function MembersFrame({
   title,
   read,
+  held,
   count,
   searchable,
   query,
@@ -182,6 +192,8 @@ function MembersFrame({
     error: unknown;
     refetch: () => unknown;
   };
+  /** How many rows to hold under each heading, where that is known. */
+  held?: readonly number[];
   count: number;
   searchable: boolean;
   query: string;
@@ -216,7 +228,11 @@ function MembersFrame({
           />
         </div>
       ) : !read.data ? (
-        <MembersSkeleton searchable={searchable} className={edgeClass} />
+        <MembersSkeleton
+          searchable={searchable}
+          held={held}
+          className={edgeClass}
+        />
       ) : (
         // A block that scrolls around a column that doesn't: a flex column
         // that scrolled would squeeze its search field and groups to fit.

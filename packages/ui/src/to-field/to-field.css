@@ -10,14 +10,8 @@
     border-width: 1px;
     border-color: var(--fr-color-clear);
     background-color: var(--fr-color-fill-control);
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--fr-spacing-1_5);
     min-height: var(--fr-spacing-control-large);
-    padding-block: var(--fr-spacing-1_5);
-    padding-left: var(--fr-spacing-control-inset);
-    padding-right: var(--fr-spacing-control-inset);
+    max-height: var(--fr-spacing-field-chips);
     border-radius: var(--fr-radius-field-grows);
   }
   .ui-to-field-frame:where(.ui-to-field-frame--on-house) {
@@ -32,6 +26,22 @@
   }
   .ui-to-field-frame:where(.ui-to-field-frame--wrong-house) {
     border-color: var(--fr-color-bad);
+  }
+  .ui-to-field-lines {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-to-field-lines {
+    flex-grow: 1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
   }
   .ui-to-field-label {
     margin: 0;

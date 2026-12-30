@@ -10,7 +10,7 @@ import {
   KEPT_SHELL_PARTS,
 } from "./kept-shell-parts";
 import { KEPT_EVENT_LIST_FIELDS } from "./use-events";
-import { KEPT_TASK_FIELDS } from "./use-tasks";
+import { KEPT_EXTENSION_FIELDS, KEPT_TASK_FIELDS } from "./kept-tasks";
 
 type Schema = {
   type?: string;
@@ -103,7 +103,7 @@ describe("the shape of what a device keeps", () => {
       roles: fieldsOf("ChapterMembershipSummaryDto", ["role_ids"]),
       arrangement: fieldsOf("ChatSidebarDto", KEPT_ARRANGEMENT_FIELDS),
       // The contract doesn't describe these reads' answers.
-      tasks: [...KEPT_TASK_FIELDS].sort(),
+      tasks: [...KEPT_TASK_FIELDS, ...KEPT_EXTENSION_FIELDS].sort(),
       categories: [...KEPT_CATEGORY_FIELDS].sort(),
       // Whether the server has AI: yes or no, not a field of the answer.
       ai: "boolean",

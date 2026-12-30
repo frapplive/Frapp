@@ -13,7 +13,7 @@ These are not in Infisical: GitHub environment secrets ([roster](../../ci-cd/age
 
 1. Each value is stored once per Infisical environment, under the same name in all of them. No `_STAGING` or `_PRODUCTION` suffix.
 2. Framework names such as `NEXT_PUBLIC_SUPABASE_URL` are references (`${SUPABASE_URL}`). Change the original and they follow.
-3. The environment slugs are `dev` and `prod`. A leftover `staging` holds the deleted staging's values, and nothing reads it, but its backup token still works ([roll it](./ENV_REFERENCE.md#offsite-backup-secrets)). Infisical's screens say "Development" and "Production", but every tool takes the slug.
+3. The environment slugs are `dev` and `prod`. Infisical's screens say "Development" and "Production", but every tool takes the slug.
 4. Local runs read Infisical `dev`: `npm run dev:stack`. No `.env.local` is needed ([`LOCAL_DEV.md`](./LOCAL_DEV.md)).
 
 ## A wrong or rejected value

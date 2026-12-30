@@ -6,11 +6,18 @@ import type {
   SharedConversation,
   SharedConversations,
   SharedDirect,
+  SharedGroup,
 } from "./shared-conversations-cache";
 
 /** Conversations between chapters for specs, as the API answers them. */
 
 const COUNCIL = "c0c0c0c0-0000-4000-8000-000000000001";
+const DELTA = {
+  id: "delta",
+  name: "Delta Nu Rho",
+  mark_text: "ΔΝΡ",
+  color: "#7A4A2B",
+};
 
 /** A council's Presidents: 17 of them and 2 of its officers, all read. */
 export function sharedConversationFixture(
@@ -56,17 +63,66 @@ export function directFixture(
       avatar_url: "https://cdn.test/kai.png",
       title: "President",
     },
-    chapter: {
-      id: "delta",
-      name: "Delta Nu Rho",
-      mark_text: "ΔΝΡ",
-      color: "#7A4A2B",
-    },
+    chapter: DELTA,
     closed: null,
     can_post: true,
     texts_left: null,
     can_report: true,
     hidden: false,
+    unread: {
+      channel_id: id,
+      unread_count: 0,
+      mention_count: 0,
+      last_read_at: null,
+      first_unread_at: null,
+    },
+    latest: null,
+    notification: { channel_id: id, level: "all" },
+    ...over,
+  };
+}
+
+/**
+ * A group with Kai Reyes of Delta Nu Rho and Reid Miller of the member's own
+ * chapter, where somebody of theirs has written.
+ */
+export function sharedGroupFixture(
+  id: string,
+  over: Partial<SharedGroup> = {},
+): SharedGroup {
+  return {
+    id,
+    type: "SHARED_GROUP",
+    name: null,
+    created_at: "2026-12-29T12:00:00.000Z",
+    people: [
+      {
+        user_id: "kai",
+        name: "Kai Reyes",
+        avatar_url: "https://cdn.test/kai.png",
+        chapter_id: "delta",
+      },
+      {
+        user_id: "reid",
+        name: "Reid Miller",
+        avatar_url: null,
+        chapter_id: "chapter-1",
+      },
+    ],
+    chapters: [
+      {
+        id: "chapter-1",
+        name: "Alpha Test",
+        mark_text: null,
+        color: "#1F4E79",
+        kind: "chapter",
+      },
+      { ...DELTA, kind: "chapter" },
+    ],
+    my_chapter_id: "chapter-1",
+    closed: null,
+    can_post: true,
+    texts_left: null,
     unread: {
       channel_id: id,
       unread_count: 0,
@@ -89,14 +145,9 @@ export function outsidePersonFixture(
     name: "Kai Reyes",
     avatar_url: "https://cdn.test/kai.png",
     title: "President",
-    chapter: {
-      id: "delta",
-      name: "Delta Nu Rho",
-      mark_text: "ΔΝΡ",
-      color: "#7A4A2B",
-      kind: "chapter",
-    },
+    chapter: { ...DELTA, kind: "chapter" },
     reach: "open",
+    can_group: true,
     ...over,
   };
 }
@@ -137,6 +188,7 @@ export function sharedListFixture(
     finds_people: over.finder === "open",
     findable: null,
     direct: [],
+    groups: [],
     requests: { received: [], sent: [] },
     councils: [
       {
@@ -214,7 +266,10 @@ export function noOtherChapters() {
       retrying: false,
     }),
     useOutsidePerson: () => ({ data: undefined }),
+    useGroupPeople: () => ({ data: undefined, isError: false }),
+    useAskWhoCantGroup: () => () => Promise.resolve(new Set<string>()),
     useStartDirect: () => ({ mutateAsync: () => Promise.reject(new Error()) }),
+    useStartGroup: () => ({ mutateAsync: () => Promise.reject(new Error()) }),
   };
 }
 

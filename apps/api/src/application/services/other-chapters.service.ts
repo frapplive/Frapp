@@ -45,6 +45,8 @@ export interface OutsidePersonView {
   title: string | null;
   chapter: OutsideTenantView;
   reach: SharedReach;
+  /** The caller can put them in a group. */
+  can_group: boolean;
 }
 
 export interface OutsidePersonCardView extends Omit<
@@ -158,6 +160,19 @@ export class OtherChaptersService {
     };
   }
 
+  /**
+   * Who in the caller's own chapter or council they can put in a group with
+   * other chapters. Ids alone, with no reason for whoever isn't here.
+   */
+  async groupPeople(
+    chapterId: string,
+    userId: string,
+  ): Promise<{ user_ids: string[] }> {
+    return {
+      user_ids: await this.shared.findGroupPeople(chapterId, userId),
+    };
+  }
+
   /** Turns the caller's own switch on or off, and answers what it now is. */
   async setFindable(
     chapterId: string,
@@ -203,5 +218,6 @@ function personView<Reach extends OutsidePersonCardView['reach']>(
       kind: row.chapter_kind,
     },
     reach: row.reach,
+    can_group: row.can_group,
   };
 }

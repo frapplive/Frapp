@@ -40,7 +40,7 @@ import {
   sentRequestFixture,
   sharedListFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
-import { outsideRow } from "@/tests/outside-row";
+import { groupRow, outsideRow } from "@/tests/outside-row";
 
 /**
  * Messages' own page (R6DMs, R15Messages; #6450): the pencil and the new
@@ -70,7 +70,7 @@ const page = vi.hoisted(() => ({
   reopen: vi.fn(),
   unread: [] as { channel_id: string; unread_count: number }[],
   permissions: [] as string[],
-  leave: vi.fn(),
+  leave: vi.fn<(id: string) => Promise<unknown>>(() => Promise.resolve()),
   threads: [] as unknown[],
   markRead: vi.fn(),
   askPane: vi.fn(),
@@ -89,7 +89,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // A row's right-click menu (`useChannelRowMenus`) reads and writes these
   // inside `@repo/hooks` (#7899).
   useMarkChannelRead: () => ({ mutate: page.markRead }),
-  useLeaveChannel: () => ({ mutate: page.leave }),
+  useLeaveChannel: () => ({ mutateAsync: page.leave }),
 }));
 vi.mock(
   "../../../../packages/hooks/src/use-chat-sidebar",
@@ -133,7 +133,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   };
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
-    useLeaveChannel: () => ({ mutate: page.leave }),
+    useLeaveChannel: () => ({ mutateAsync: page.leave }),
     useSidebarPreferences: () => ({ pinnedIds: page.pinned }),
     useActiveChapterId: () => "chapter",
     // The threads under each group (#5300), read as of now.
@@ -330,7 +330,7 @@ beforeEach(() => {
   page.reopen = vi.fn(async () => ({ id: "dm-ravi" }));
   page.unread = [];
   page.permissions = [];
-  page.leave = vi.fn();
+  page.leave.mockReset();
   page.markRead = vi.fn();
   page.askPane = vi.fn();
   page.threads = [];
@@ -557,6 +557,48 @@ describe("a conversation with someone at another chapter", () => {
     expect(
       screen.getByRole("dialog", { name: BETWEEN_WORDS.reportConversation }),
     ).toHaveTextContent(BETWEEN_WORDS.reportLine);
+  });
+});
+
+describe("a group between chapters", () => {
+  const row = () => screen.queryByRole("button", { name: /Mixer plan/ });
+
+  beforeEach(() => {
+    page.channels = [DM_SAM, groupRow("sg", { name: "Mixer plan" })];
+    page.latest = [
+      {
+        channel_id: "sg",
+        message_id: "m-sg",
+        sender_id: "reid",
+        author_name: "Reid Miller",
+        content: "we can do the 16th",
+        kind: "text",
+        is_deleted: false,
+        created_at: "2026-12-05T12:00:00Z",
+      },
+    ];
+  });
+
+  it("says who wrote its last line, and opens", async () => {
+    render(<MessagesPage />);
+    expect(row()).toHaveTextContent("we can do the 16th");
+    expect(row()).toHaveTextContent(/reid(?: Miller)?: we can/i);
+    await userEvent.click(row()!);
+    expect(page.push).toHaveBeenCalledWith("/messages?channel=sg");
+  });
+
+  it("is found by its name, or by someone in it whom its name leaves out", async () => {
+    render(<MessagesPage />);
+    const search = screen.getByPlaceholderText(MESSAGES_PAGE_WORDS.search);
+    await userEvent.type(search, "kai rey");
+    expect(row()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sam Whitlock/ })).toBeNull();
+    await userEvent.clear(search);
+    await userEvent.type(search, "mixer");
+    expect(row()).toBeInTheDocument();
+    await userEvent.clear(search);
+    await userEvent.type(search, "sam");
+    expect(row()).toBeNull();
   });
 });
 
@@ -992,15 +1034,13 @@ describe("a conversation's right click on Messages (#7899)", () => {
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Hide" }),
     );
-    expect(page.leave).toHaveBeenCalledWith("dm-sam", expect.anything());
+    expect(page.leave).toHaveBeenCalledExactlyOnceWith("dm-sam");
   });
 
   it("stays on the open conversation when another is hidden from its row, and shows the list when the open one is", async () => {
     page.params = new URLSearchParams("channel=dm-sam");
+    window.history.replaceState(null, "", "/messages?channel=dm-sam");
     page.channels = [DM_SAM, { ...DM_RAVI, hidden: false }];
-    page.leave = vi.fn((_id: string, options: { onSuccess: () => void }) =>
-      options.onSuccess(),
-    );
     render(<MessagesPage />);
     expect(middle()).toBe("conversation dm-sam");
     const hide = async (row: RegExp) => {
@@ -1018,12 +1058,12 @@ describe("a conversation's right click on Messages (#7899)", () => {
     };
 
     await hide(/Ravi Shah/);
-    expect(page.leave).toHaveBeenCalledWith("dm-ravi", expect.anything());
+    expect(page.leave).toHaveBeenLastCalledWith("dm-ravi");
     expect(page.replace).not.toHaveBeenCalled();
     expect(page.push).not.toHaveBeenCalled();
 
     await hide(/Sam Whitlock/);
-    expect(page.leave).toHaveBeenCalledWith("dm-sam", expect.anything());
+    expect(page.leave).toHaveBeenLastCalledWith("dm-sam");
     expect(page.replace).toHaveBeenCalledWith("/messages");
   });
 

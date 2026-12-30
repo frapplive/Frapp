@@ -120,7 +120,7 @@ describe("sidePaneFor", () => {
   });
 
   it("opens no thread where the conversation has none, whatever the address says", () => {
-    // A one-to-one conversation, or the audit log (`channelAllowsThreads`).
+    // A one-to-one conversation, or the audit log (`allowsThreads`).
     expect(
       sidePaneFor({
         threads: false,

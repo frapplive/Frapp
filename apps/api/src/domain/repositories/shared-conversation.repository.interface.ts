@@ -19,7 +19,9 @@ import type {
   SharedConversationRow,
   SharedDmRow,
   SharedFinderState,
+  SharedGroupRow,
   StartSharedDmRead,
+  StartSharedGroupRead,
 } from '../entities/shared-conversation.entity';
 
 export const SHARED_CONVERSATION_REPOSITORY = 'SHARED_CONVERSATION_REPOSITORY';
@@ -74,6 +76,48 @@ export interface ISharedConversationRepository {
    * No route serves it as it is.
    */
   findReaders(channelId: string): Promise<ChatChannelReader[]>;
+  /**
+   * Everyone the people in one between chapters are told is in it, which in a
+   * group can be someone who never reads it. For naming people and never for
+   * sending: that is {@link findReaders}.
+   */
+  findShownPeople(channelId: string): Promise<ChatChannelReader[]>;
+  /**
+   * Their groups with people of other chapters, newest first. One nobody has
+   * written in is only in the list of whoever started it.
+   */
+  findGroups(chapterId: string, userId: string): Promise<SharedGroupRow[]>;
+  /** Who in the caller's own chapter they can put in one. */
+  findGroupPeople(chapterId: string, userId: string): Promise<string[]>;
+  /**
+   * A new group of these people and the caller, or the one the caller already
+   * made of them until another chapter has written in it. All of them or none.
+   */
+  startGroup(
+    chapterId: string,
+    userId: string,
+    people: readonly OutsidePersonRef[],
+    group: {
+      name: string;
+      /** The most others it can have. */
+      most: number;
+      perDay: number;
+      afterHours: number;
+    },
+  ): Promise<StartSharedGroupRead>;
+  /** False is one 404: not theirs, or nobody of another chapter has written. */
+  nameGroup(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    name: string,
+  ): Promise<boolean>;
+  /** Ends their place in a group. False when they had none. */
+  leaveGroup(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<boolean>;
   /**
    * Their conversations with one person at another chapter, newest first. One
    * the other person opened and never wrote in is left out, and so is one whose
@@ -217,4 +261,13 @@ export interface ISharedConversationRepository {
   stop(stop: Omit<ChatSharedStop, 'created_at'>): Promise<void>;
   /** Nothing happens when there is no stop to lift. */
   liftStop(userId: string): Promise<void>;
+  /**
+   * Notes which conversations have nobody left in them, and answers up to `limit`
+   * that had nobody for a year, or are deleted and still have files stored.
+   */
+  findEnded(limit: number): Promise<string[]>;
+  /** False when somebody got back in, or a report came, since {@link findEnded}. */
+  deleteEnded(channelId: string): Promise<boolean>;
+  /** The files of a deleted one are gone too. */
+  forgetEnded(channelId: string): Promise<void>;
 }
