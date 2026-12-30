@@ -29,6 +29,7 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { eventsQueryKey, useEvent } from "./use-events";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** One of the chapter's event types, as `GET /v1/event-types` serves it. */
 export type EventType = components["schemas"]["EventTypeDto"];
@@ -57,6 +58,7 @@ export function eventTypesQuery(client: FrappClient, chapterId: string | null) {
       return data;
     },
     staleTime: 5 * 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

@@ -67,7 +67,7 @@ export function CalendarScreen({
   });
   const data = useCalendarData(now, [wall.page, day]);
   const schedule = useCalendarSchedule(data, now, day);
-  const waiting = useWaitingOnYou(data.taskRows);
+  const waiting = useWaitingOnYou(data);
   const onTasks = () => open(SHELL_PATHS.tasks);
   const newEvent =
     canAll(EVENT_CREATE_PERMISSIONS, permissions) && !hold.chatOnly

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import {
+  infiniteQueryOptions,
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
@@ -49,8 +50,13 @@ import {
   type ActionFailure,
   type Tell,
 } from "./use-failure-line";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { currentUserIdOf, useCurrentUser, useViewerUserId } from "./use-user";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** The suggestions board's reads and writes (#8869), web and phone. */
 const matchKeys = (chapterId: string) =>
@@ -62,6 +68,7 @@ type SuggestionPage = components["schemas"]["SuggestionPageDto"];
 type Pages = InfiniteData<SuggestionPage>;
 
 const TYPING_MS = 300;
+const OPENING_BOARD = { view: null, query: "" };
 const UPVOTE_KEY = ["suggestions", "upvote"];
 
 /** Every copy of one suggestion this app holds, each through `change`. */
@@ -126,6 +133,38 @@ function useBoardCache() {
 // Reads ------------------------------------------------------------------------
 
 /**
+ * The read useSuggestionBoard makes, for a screen that loads it ahead: with
+ * nothing picked, the board as it opens, which is held while the app is open.
+ */
+export function suggestionBoardQuery(
+  client: FrappClient,
+  chapterId: string,
+  picked: { view: SuggestionView | null; query: string } = OPENING_BOARD,
+) {
+  const { view, query } = picked;
+  return infiniteQueryOptions({
+    queryKey: boardKeys.list(chapterId, { view, query }),
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data, error } = await client.GET("/v1/suggestions", {
+        params: {
+          query: {
+            ...(view ? { view } : {}),
+            ...(query ? { q: query } : {}),
+            ...(pageParam ? { offset: pageParam } : {}),
+          },
+        },
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    getNextPageParam: (last) => last.next_offset,
+    ...(view || query ? {} : { gcTime: KEPT_WHILE_OPEN }),
+  });
+}
+
+/**
  * The board's list. `chosen` is the view someone picked, or null for the one
  * the board opens on, which the server says (`view`): Unanswered for Frapp's
  * team, Top for everyone else. A search looks through all of them.
@@ -143,23 +182,7 @@ export function useSuggestionBoard(
   // Picking the view it opened on is the same list, not another read.
   const asked = query || chosen === opening ? null : chosen;
   const read = useInfiniteQuery({
-    queryKey: boardKeys.list(chapterId, { view: asked, query }),
-    initialPageParam: 0,
-    queryFn: async ({ pageParam, signal }) => {
-      const { data, error } = await client.GET("/v1/suggestions", {
-        params: {
-          query: {
-            ...(asked ? { view: asked } : {}),
-            ...(query ? { q: query } : {}),
-            ...(pageParam ? { offset: pageParam } : {}),
-          },
-        },
-        signal,
-      });
-      if (error) throw error;
-      return data;
-    },
-    getNextPageParam: (last) => last.next_offset,
+    ...suggestionBoardQuery(client, chapterId, { view: asked, query }),
     placeholderData: keepPreviousData,
     enabled: !!chapterId,
   });

@@ -6,6 +6,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useWarmPlace, useWarmRecord } from "./place-reads";
+import { AHEAD_QUIET_MS, useReadPagesAhead } from "./read-ahead";
 import { createHookWrapper } from "./test-utils";
 
 const state = vi.hoisted(() => ({
@@ -62,5 +63,30 @@ describe("starting reads ahead", () => {
     warm().record({ kind: "event", id: "e1" });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(paths()).toEqual([]);
+  });
+});
+
+describe("useReadPagesAhead", () => {
+  it("reads the member's own pages, and none they don't have", async () => {
+    vi.useFakeTimers();
+    try {
+      renderHook(() => useReadPagesAhead("/messages"), {
+        wrapper: createHookWrapper({ client: { GET }, chapterId: "c1" }),
+      });
+      await vi.advanceTimersByTimeAsync(AHEAD_QUIET_MS * 20);
+      expect(paths()).toEqual(
+        expect.arrayContaining([
+          "/v1/events",
+          "/v1/documents/summary",
+          "/v1/members",
+          "/v1/albums",
+          "/v1/suggestions",
+        ]),
+      );
+      // No `rush:view`, and a chapter has no council pages.
+      for (const path of paths()) expect(path).not.toMatch(/rush|council/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

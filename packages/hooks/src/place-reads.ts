@@ -2,13 +2,18 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import {
   can,
+  hasCouncilCalendar,
+  hasCouncilChapters,
   hasShellPlace,
+  isModuleEnabled,
   type ShellAccess,
   type ShellPlace,
 } from "@repo/validation";
+import { activityStandingQuery } from "./activity-standing";
 import { resourcesViews } from "./backwork-view";
 import { memberBirthdaysQuery } from "./calendar-birthdays";
 import { useMeetingsOn } from "./chapter-gates";
+import { councilChaptersQuery } from "./use-council-chapters";
 import { councilEventsQuery } from "./use-council-events";
 import { documentsQuery, documentsSummaryQuery } from "./use-documents";
 import { eventTypesQuery } from "./use-event-types";
@@ -23,9 +28,11 @@ import { meetingsQuery } from "./use-meetings";
 import { membersQuery } from "./use-members";
 import { photoAlbumQuery, photoAlbumsQuery } from "./use-photo-albums";
 import { pledgeClassesQuery } from "./use-pledge-classes";
+import { myPointsQuery } from "./use-points";
 import { roleTiersQuery } from "./use-role-tiers";
 import { rolesQuery } from "./use-roles";
 import { rushPipelineQuery } from "./use-rush-pipeline";
+import { suggestionBoardQuery } from "./use-suggestions";
 import { taskQuery, tasksQuery } from "./use-tasks";
 import { shellLook } from "./shell-look";
 import { useCurrentChapter } from "./use-chapters";
@@ -50,33 +57,42 @@ export type PlaceReadContext = {
 };
 
 /**
- * The reads each of the shell's places waits on to draw itself, so its row
- * can start them when the pointer rests on it or a finger lands on it
- * (#7607), as Settings' rows do (`SETTINGS_PAGE_READS`). Each names the
- * factory the page's own hook reads through, and is gated as the page gates
- * it, so nothing is asked that the page wouldn't ask. Whether the place is the
- * viewer's at all is `useWarmPlace`'s to check: a link in a message can point
- * at any place, not only one with a row in the sidebar.
+ * The shell's pages that open on reads of their own: its places, and the ones
+ * a council, your menu or a button leads to.
+ */
+export type PageWithReads =
+  | ShellPlace
+  | "profile"
+  | "suggestions"
+  | "councilCalendar"
+  | "councilChapters";
+
+/**
+ * The reads each page waits on to draw itself, so they can be in before the
+ * member gets there: once the first screen has settled (`useReadPagesAhead`),
+ * or when the pointer rests on its row or a finger lands on it (#7607), as
+ * Settings' rows do (`SETTINGS_PAGE_READS`). Each names the factory the
+ * page's own hook reads through, and is gated as the page gates it, so
+ * nothing is asked that the page wouldn't ask. Whether the page is the
+ * viewer's at all is `hasPage`'s to say: a link in a message can point at any
+ * page, not only one with a row in the sidebar.
  *
  * Reads the shell already holds (you, the chapter, your grants, the roster's
  * names, the channel list) are left out. Messages and Chapter settings have
  * none of their own to start.
  */
 export const PLACE_READS: Readonly<
-  Record<ShellPlace, (ctx: PlaceReadContext) => WarmRead[]>
+  Record<PageWithReads, (ctx: PlaceReadContext) => WarmRead[]>
 > = {
   messages: () => [],
   chapterSettings: () => [],
-  calendar: ({ client, chapterId, access, meetingsOn }) =>
-    access.kind === "council"
-      ? [one(councilEventsQuery(client, chapterId))]
-      : [
-          one(eventsQuery(client, chapterId)),
-          one(tasksQuery(client, chapterId)),
-          one(eventTypesQuery(client, chapterId)),
-          one(memberBirthdaysQuery(client, chapterId)),
-          ...(meetingsOn ? [one(meetingsQuery(client, chapterId))] : []),
-        ],
+  calendar: ({ client, chapterId, meetingsOn }) => [
+    one(eventsQuery(client, chapterId)),
+    one(tasksQuery(client, chapterId)),
+    one(eventTypesQuery(client, chapterId)),
+    one(memberBirthdaysQuery(client, chapterId)),
+    ...(meetingsOn ? [one(meetingsQuery(client, chapterId))] : []),
+  ],
   resources: ({ client, chapterId, access }) =>
     resourcesViews(access).includes("documents")
       ? [one(documentsSummaryQuery(client, chapterId))]
@@ -96,7 +112,39 @@ export const PLACE_READS: Readonly<
     one(rushPipelineQuery(client, chapterId)),
   ],
   photos: ({ client, chapterId }) => [one(photoAlbumsQuery(client, chapterId))],
+  profile: ({ client, chapterId, access }) => [
+    ...(isModuleEnabled(access.enabledModules, "points")
+      ? [one(myPointsQuery(client, chapterId, "semester"))]
+      : []),
+    ...(isModuleEnabled(access.enabledModules, "hours")
+      ? [one(activityStandingQuery(client, chapterId))]
+      : []),
+  ],
+  suggestions: ({ client, chapterId }) => [
+    firstPage(suggestionBoardQuery(client, chapterId)),
+  ],
+  councilCalendar: ({ client, chapterId }) => [
+    one(councilEventsQuery(client, chapterId)),
+  ],
+  councilChapters: ({ client, chapterId }) => [
+    one(councilChaptersQuery(client, chapterId)),
+  ],
 };
+
+/** Whether this member has a page. */
+function hasPage(page: PageWithReads, access: ShellAccess): boolean {
+  switch (page) {
+    case "profile":
+    case "suggestions":
+      return true;
+    case "councilCalendar":
+      return hasCouncilCalendar(access);
+    case "councilChapters":
+      return hasCouncilChapters(access);
+    default:
+      return hasShellPlace(page, access);
+  }
+}
 
 /** A thing with a page of its own that a list's row opens. */
 export type WarmRecord = {
@@ -168,24 +216,37 @@ function useWarmAccess(): ShellAccess | null {
 }
 
 /**
- * Starts a place's reads ahead of a visit (`PLACE_READS`). Does nothing for a
- * place that isn't theirs, until the chapter and their grants are known, or, in a browser, on a connection that asks to save
- * data. While the access check is out the reads wait with every other one.
+ * A page's reads for this member (`PLACE_READS`): none for a page that isn't
+ * theirs, and `null` until the chapter and their grants are known.
  */
-export function useWarmPlace(): (place: ShellPlace) => void {
-  const queryClient = useQueryClient();
+export function usePageReads(): (page: PageWithReads) => WarmRead[] | null {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const access = useWarmAccess();
   const meetingsOn = useMeetingsOn();
   return useCallback(
-    (place) => {
-      if (!chapterId || !access || !hasShellPlace(place, access)) return;
+    (page) => {
+      if (!chapterId || !access) return null;
+      if (!hasPage(page, access)) return [];
       const permissions = access.permissions ?? [];
       const ctx = { client, chapterId, permissions, access, meetingsOn };
-      startReads(queryClient, PLACE_READS[place](ctx), deviceConnection());
+      return PLACE_READS[page](ctx);
     },
-    [queryClient, client, chapterId, access, meetingsOn],
+    [client, chapterId, access, meetingsOn],
+  );
+}
+
+/**
+ * Starts a page's reads as its row is pointed at or pressed. In a browser on
+ * a connection that asks to save data it does nothing. While the access check
+ * is out the reads wait with every other one.
+ */
+export function useWarmPlace(): (page: PageWithReads) => void {
+  const queryClient = useQueryClient();
+  const readsOf = usePageReads();
+  return useCallback(
+    (page) => startReads(queryClient, readsOf(page) ?? [], deviceConnection()),
+    [queryClient, readsOf],
   );
 }
 

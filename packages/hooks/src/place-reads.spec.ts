@@ -4,12 +4,13 @@ import {
   PLACE_READS,
   folderRead,
   recordRead,
+  type PageWithReads,
   type PlaceReadContext,
 } from "./place-reads";
 import { documentRow, folderRow } from "./resources-fixtures";
 import { documentsQuery, documentsSummaryQuery } from "./use-documents";
 import type { FrappClient } from "./use-frapp-client";
-import { startReads } from "./warm-reads";
+import { KEPT_WHILE_OPEN, startReads } from "./warm-reads";
 
 function warm(
   place: keyof typeof PLACE_READS,
@@ -27,7 +28,12 @@ function warm(
   };
   const start = () => startReads(queryClient, PLACE_READS[place](ctx));
   start();
-  return { start, paths: () => GET.mock.calls.map(([path]) => path).sort() };
+  const cache = queryClient.getQueryCache();
+  return {
+    start,
+    cache,
+    paths: () => GET.mock.calls.map(([path]) => path).sort(),
+  };
 }
 
 describe("PLACE_READS", () => {
@@ -50,9 +56,35 @@ describe("PLACE_READS", () => {
       enabledModules: null,
       kind: "council" as const,
     };
-    expect(warm("calendar", { access }).paths()).toEqual([
+    expect(warm("councilCalendar", { access }).paths()).toEqual([
       "/v1/council/events",
     ]);
+  });
+
+  it("starts what your profile shows, by the parts turned on", () => {
+    const access = {
+      permissions: [],
+      enabledModules: { points: true, hours: false },
+    };
+    expect(warm("profile", { access }).paths()).toEqual(["/v1/points/me"]);
+  });
+
+  // A list with the app's own ten minutes is gone when its page is next
+  // opened, which is what made each visit start from nothing.
+  it("holds every list for as long as the app is open", () => {
+    const access = {
+      permissions: ["members:invite"],
+      enabledModules: null,
+    };
+    for (const page of Object.keys(PLACE_READS) as PageWithReads[]) {
+      const { cache } = warm(page, { access, permissions: ["members:invite"] });
+      for (const query of cache.getAll()) {
+        expect([query.queryKey, query.gcTime]).toEqual([
+          query.queryKey,
+          KEPT_WHILE_OPEN,
+        ]);
+      }
+    }
   });
 
   it("starts no pledge classes for a council's Directory (#9215)", () => {

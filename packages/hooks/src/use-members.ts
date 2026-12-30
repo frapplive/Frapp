@@ -48,6 +48,7 @@ import {
 import { type MemberAvatarTint } from "./member-avatar-color";
 import { useMemberAvatarPaint } from "./member-avatar-paint";
 import { memberTitle } from "./dm-search";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /**
  * One member row as `GET /v1/members` and `GET /v1/members/search` serve it.
@@ -86,6 +87,7 @@ export function membersQuery(client: FrappClient, chapterId: string | null) {
       return data;
     },
     staleTime: 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

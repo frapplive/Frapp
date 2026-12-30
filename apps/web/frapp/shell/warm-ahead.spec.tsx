@@ -2,6 +2,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { timing } from "@repo/theme/tokens";
+import { PLACE_READS } from "@repo/hooks/place-reads";
+import { SHELL_PAGES } from "./pages";
 import { WarmAhead, warmTargetOf } from "./warm-ahead";
 import { warmsAddress } from "./warms-address";
 
@@ -10,6 +12,7 @@ const place = vi.hoisted(() => vi.fn());
 const record = vi.hoisted(() => vi.fn());
 const channel = vi.hoisted(() => vi.fn());
 const page = vi.hoisted(() => vi.fn());
+const ahead = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({ usePathname: () => at.pathname }));
 vi.mock("@tanstack/react-query", async (original) => ({
@@ -18,10 +21,12 @@ vi.mock("@tanstack/react-query", async (original) => ({
 }));
 vi.mock("@repo/hooks", () => ({ useFrappClient: () => "client" }));
 vi.mock("@repo/hooks/use-user", () => ({ useViewerUserId: () => "me" }));
-vi.mock("@repo/hooks/place-reads", () => ({
+vi.mock("@repo/hooks/place-reads", async (original) => ({
+  ...(await original<typeof import("@repo/hooks/place-reads")>()),
   useWarmPlace: () => place,
   useWarmRecord: () => record,
 }));
+vi.mock("@repo/hooks/read-ahead", () => ({ useReadPagesAhead: ahead }));
 vi.mock("../chat/prefetch-conversation", () => ({
   isCandidateChannelId: (id: string | null) => !!id,
   prefetchConversationMessages: channel,
@@ -90,6 +95,17 @@ describe("WarmAhead", () => {
     rows();
     fireEvent.pointerDown(screen.getByText("general"));
     expect(channel).toHaveBeenCalledWith("queries", "client", "c1", "me");
+  });
+
+  it("looks over every page's list wherever the member goes", () => {
+    rows();
+    expect(ahead).toHaveBeenLastCalledWith("/messages");
+  });
+
+  // A list whose page doesn't name it would only ever load at the press.
+  it("knows the page of every list it reads", () => {
+    const named = SHELL_PAGES.map((shown) => shown.reads);
+    expect(named).toEqual(expect.arrayContaining(Object.keys(PLACE_READS)));
   });
 
   it("leaves another site's link alone", () => {

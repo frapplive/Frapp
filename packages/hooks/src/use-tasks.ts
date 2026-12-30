@@ -27,6 +27,7 @@ import { useViewerUserId } from "./use-user";
 import { useChapterScope } from "./chapter-scope";
 import { invalidatePointReads } from "./use-points";
 import { activityKeys } from "./use-activity";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** What the read of where a set of minutes' tasks stand is kept under, last. */
 export const ACTION_ITEM_TASKS = "action-item-tasks";
@@ -492,6 +493,7 @@ export function tasksQuery(client: FrappClient, chapterId: string | null) {
     queryKey: taskKeys.lists(chapterId),
     queryFn: ({ signal }) => readAllTaskPages(client, signal),
     staleTime: 30_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

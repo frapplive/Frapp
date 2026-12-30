@@ -56,6 +56,9 @@ The old text is in Git history at `d12b766`.
 - If the page's own read fails, the row stays up with an error toast and Try again. A thing that is gone or not theirs still says so.
 - A list as long as the API makes it can't say something is missing, so the page waits for its own read.
 - What a row opens starts loading before the press: on web when the pointer or the focus rests on it, on the phone when a finger lands on it. Passing over a list starts nothing.
+- On web and desktop every page's own list is loaded before anyone presses it (Paul, 2026-12-30): once the first screen has settled, one at a time, and only while nothing else is loading. A list read in the last half hour is left alone. A new page says which list it opens on, or why it has none, in `SHELL_PAGES`.
+- A page's list is held for as long as the app is open, so coming back to a page never starts from nothing. The page still reads it again when it is old. Signing out or changing chapter empties it. Search results and what a form starts from are not held this way.
+- A council's Recruitment is never loaded ahead, because each read is recorded as someone looking at those people.
 - Only reads the page itself would make are started, and only for a place the member has. In a browser that asks to save data, none are.
 
 ## Per-Domain Cache Configuration

@@ -21,6 +21,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** An album on the Photos page (`GET /v1/albums`). */
 export type PhotoAlbumSummary = components["schemas"]["PhotoAlbumSummaryDto"];
@@ -81,6 +82,7 @@ export function photoAlbumsQuery(
     },
     // Signed URLs live an hour; re-read well before that.
     staleTime: 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

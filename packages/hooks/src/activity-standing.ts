@@ -1,11 +1,16 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { localWeekStart } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { tieSpoken, tieWords } from "./standings";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 export type ActivityStanding = components["schemas"]["ActivityStandingDto"];
 
@@ -28,7 +33,18 @@ export function useActivityStanding(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: activityStandingKeys.chapter(chapterId!),
+    ...activityStandingQuery(client, chapterId),
+    enabled: !!chapterId && (options.enabled ?? true),
+  });
+}
+
+/** The read useActivityStanding makes, for a screen that loads it ahead. */
+export function activityStandingQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: activityStandingKeys.chapter(chapterId ?? ""),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/activity/standing", {
         signal,
@@ -37,7 +53,7 @@ export function useActivityStanding(options: { enabled?: boolean } = {}) {
       return data;
     },
     staleTime: 0,
-    enabled: !!chapterId && (options.enabled ?? true),
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

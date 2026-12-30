@@ -11,6 +11,16 @@ import type {
  * records (`place-reads.ts`) share.
  */
 
+/**
+ * How long a page's list is held once nothing draws it: for as long as the
+ * app is open (Paul, 2026-12-30), so coming back to a page never starts from
+ * nothing. The list on screen is still read again when it is old. Signing out
+ * or changing chapter empties the whole cache on both apps. Every list in
+ * `PLACE_READS` carries it, and `place-reads.spec.ts` fails for one that
+ * doesn't.
+ */
+export const KEPT_WHILE_OPEN = Infinity;
+
 /** One read to start: under the key the page reads, and how to start it. */
 export type WarmRead = {
   queryKey: QueryKey;
