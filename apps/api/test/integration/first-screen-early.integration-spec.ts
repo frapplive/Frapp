@@ -12,6 +12,8 @@
 // The app validates these at import. Nothing here reaches Stripe.
 process.env.STRIPE_SECRET_KEY ||= 'sk_test_dummy';
 process.env.STRIPE_WEBHOOK_SECRET ||= 'whsec_test_dummy';
+// AI consent is only answered by a server that has AI. Nothing here calls it.
+process.env.ANTHROPIC_API_KEY ||= 'test_dummy';
 
 import { randomUUID } from 'node:crypto';
 import { type INestApplication, Logger } from '@nestjs/common';
@@ -39,6 +41,26 @@ import {
 import { listenForTests } from '../helpers/listen-app';
 
 const EARLY_READ = 'db /rest/v1/rpc/read_first_screen';
+
+/**
+ * Sections the early read has no rows for: each does its own route's reads.
+ * The documents list has a function of its own (#7606), and the rest sit
+ * around the page (#9459).
+ */
+const READS_FOR_ITSELF: ReadonlySet<BootstrapSectionName> = new Set([
+  'documents',
+  'event_types',
+  'channel_meetings',
+  'council_events',
+  'events_now',
+  'needs_you',
+  'my_open_tasks',
+  'threads',
+  'shared_conversations',
+  'scheduled_messages',
+  'chat_timeout',
+  'ai_consent',
+]);
 
 /** What the guards ask; `request-trip-limits` says why these are left out. */
 const CHECKS = new Set([
@@ -384,8 +406,9 @@ describeIntegration('Startup data from its early read', () => {
         const expected = await separately(person(), [name]);
         expect(expected[name]).not.toBeNull();
         expect(withoutTokens(body)).toEqual(withoutTokens(expected));
-        // The documents list has a function of its own (#7606).
-        if (name !== 'documents') {
+        if (READS_FOR_ITSELF.has(name)) {
+          expect(calls).not.toContain(EARLY_READ);
+        } else {
           expect(calls).toEqual([
             ...(BOOTSTRAP_SECTION_PARTS[name].length > 0 ? [EARLY_READ] : []),
             ...(left[name] ?? []),
