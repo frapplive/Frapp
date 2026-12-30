@@ -1,27 +1,27 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import {
   useCreatePhotoAlbum,
   useUpdatePhotoAlbum,
   type PhotoAlbum,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { useFieldFailure } from "@repo/hooks/use-failure-line";
+import {
+  albumTitleKey,
+  albumTitleWords,
+  useAlbumTitleForm,
+  type AlbumTitleAsk,
+} from "@repo/hooks/use-album-title-form";
 import {
   ALBUM_TITLE_MAX_LENGTH,
   CONTROL_WORDS,
   PHOTOS_COPY,
-  PHOTOS_WRITE_FAILED,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-
-/** What the title dialog asks: a new album's title, or an album's new one. */
-export type AlbumTitleAsk =
-  { kind: "create" } | { kind: "rename"; album: { id: string; title: string } };
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * New album and Rename (P3HPhotos, P3HAlbum): one field in a short dialog,
@@ -44,12 +44,13 @@ export function AlbumTitleDialog({
     <Dialog
       open={ask !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={ask?.kind === "rename" ? PHOTOS_COPY.rename : PHOTOS_COPY.newAlbum}
+      title={albumTitleWords(ask).title}
+      track={albumTitleWords(ask).title}
     >
       {/* Keyed, so each opening starts from the album's own title. */}
       {ask ? (
         <AlbumTitleForm
-          key={ask.kind === "rename" ? ask.album.id : "create"}
+          key={albumTitleKey(ask)}
           ask={ask}
           onClose={onClose}
           onCreated={onCreated}
@@ -68,79 +69,50 @@ function AlbumTitleForm({
   onClose: () => void;
   onCreated: (album: PhotoAlbum) => void;
 }) {
-  const create = useCreatePhotoAlbum();
-  const update = useUpdatePhotoAlbum();
-  const [title, setTitle] = useState(
-    ask.kind === "rename" ? ask.album.title : "",
-  );
-  const problem = useFieldFailure();
-  const trimmed = title.trim();
-  const pending = create.isPending || update.isPending;
-  const unchanged = ask.kind === "rename" && trimmed === ask.album.title.trim();
-
-  async function save() {
-    if (!trimmed || unchanged || pending) return;
-    problem.clear();
-    try {
-      if (ask.kind === "create") {
-        onCreated(await create.mutateAsync(trimmed));
-      } else {
-        await update.mutateAsync({ id: ask.album.id, title: trimmed });
-        onClose();
-      }
-    } catch (error) {
-      const what =
-        PHOTOS_WRITE_FAILED[ask.kind === "create" ? "create" : "rename"];
-      problem.say(
-        error,
-        errorCopy(error, what, { serverWritesForMembers: true }),
-        what,
-      );
-    }
-  }
-
-  useFailureToast(problem.failure, {
+  const form = useAlbumTitleForm({
+    ask,
+    onClose,
+    onCreated,
+    create: useCreatePhotoAlbum(),
+    update: useUpdatePhotoAlbum(),
+    errorToast,
+  });
+  const words = albumTitleWords(ask);
+  useFailureToast(form.failure, {
     track: "album-dialogs: title not saved",
-    retry: () => void save(),
+    retry: form.save,
   });
 
   return (
     <form
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        void save();
+        form.save();
       }}
       className="fr:flex fr:flex-col fr:gap-4.5"
     >
-      <Field label={PHOTOS_COPY.albumTitle} error={problem.error}>
+      <Field label={PHOTOS_COPY.albumTitle} error={form.error}>
         <TextField
           size="base"
           autoFocus
           autoComplete="off"
-          value={title}
+          value={form.title}
           maxLength={ALBUM_TITLE_MAX_LENGTH}
-          placeholder={
-            ask.kind === "create" ? PHOTOS_COPY.titlePlaceholder : undefined
-          }
+          placeholder={words.placeholder}
           onFocus={(event) => event.target.select()}
-          onChange={(event) => {
-            problem.clear();
-            setTitle(event.target.value);
-          }}
+          onChange={(event) => form.setTitle(event.target.value)}
         />
       </Field>
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
         <Button label={CONTROL_WORDS.cancel} size="small" onClick={onClose} />
         <Button
-          label={
-            ask.kind === "create" ? PHOTOS_COPY.createAlbum : PHOTOS_COPY.rename
-          }
+          label={words.commit}
+          track={words.commit}
           size="small"
           variant="main"
           type="submit"
-          pending={pending}
-          unmet={trimmed ? null : PHOTOS_COPY.albumTitle}
-          disabled={unchanged}
+          pending={form.pending}
+          unmet={form.unmet}
         />
       </div>
     </form>
@@ -157,12 +129,10 @@ export type ConfirmWords = { title: string; body: string; action: string };
  */
 export function ConfirmDialog({
   words,
-  pending = false,
   onCancel,
   onConfirm,
 }: {
   words: ConfirmWords | null;
-  pending?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -185,7 +155,6 @@ export function ConfirmDialog({
             track="album-dialogs: words action"
             size="small"
             variant="danger"
-            pending={pending}
             onClick={onConfirm}
           />
         </>

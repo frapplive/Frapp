@@ -992,6 +992,24 @@ describe("your More details (#7898 row 3)", () => {
     ]);
   });
 
+  it("says why the API refused a typed one under its field, and keeps it open", async () => {
+    const user = userEvent.setup();
+    state.fields = FIELDS;
+    state.saveFields.mockRejectedValueOnce({
+      statusCode: 400,
+      message: "Keep it under 20 characters",
+    });
+    open();
+    await user.click(screen.getByRole("button", { name: "Allergies: Add" }));
+    const dialog = screen.getByRole("dialog", { name: "Allergies" });
+    await user.type(within(dialog).getByLabelText("Allergies"), "Peanuts");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(
+      within(dialog).getByText("Keep it under 20 characters"),
+    ).toBeTruthy();
+    expect(within(dialog).getByLabelText("Allergies")).toHaveValue("Peanuts");
+  });
+
   it("sets your nickname from its row, while the chapter shows them (#8231)", async () => {
     const user = userEvent.setup();
     state.nickname = { shown: true, value: null };

@@ -25,10 +25,10 @@ import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton } from "@repo/ui/phone/skeleton";
 import { errorToast } from "@repo/ui/phone/toast";
+import type { AlbumTitleAsk } from "@repo/hooks/use-album-title-form";
 import {
   AlbumTitleDialog,
   ConfirmDialog,
-  type AlbumTitleAsk,
   type ConfirmAsk,
 } from "./album-dialogs";
 import { AlbumTile, AlbumTileBar } from "@repo/ui/phone/album-tile";

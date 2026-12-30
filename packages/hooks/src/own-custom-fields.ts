@@ -52,15 +52,6 @@ export function ownCustomFieldFormChanges(
   );
 }
 
-/** A form's starting draft: each field's shown value, by field id. */
-export function ownCustomFieldDraft(
-  fields: readonly OwnCustomField[],
-): Record<string, string> {
-  return Object.fromEntries(
-    fields.map((field) => [field.field_id, ownCustomFieldShownValue(field)]),
-  );
-}
-
 /**
  * The value a typed field reads once the member leaves it: a phone formatted
  * as every screen shows it ((518) 555-0142), the rest as typed.

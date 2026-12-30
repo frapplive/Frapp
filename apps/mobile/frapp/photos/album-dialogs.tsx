@@ -4,22 +4,22 @@ import {
   useUpdatePhotoAlbum,
   type PhotoAlbum,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { useFieldFailure } from "@repo/hooks/use-failure-line";
+import {
+  albumTitleKey,
+  albumTitleWords,
+  useAlbumTitleForm,
+  type AlbumTitleAsk,
+} from "@repo/hooks/use-album-title-form";
 import {
   ALBUM_TITLE_MAX_LENGTH,
   CONTROL_WORDS,
   PHOTOS_COPY,
-  PHOTOS_WRITE_FAILED,
 } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
-
-/** What the title dialog asks: a new album's title, or an album's new one. */
-export type AlbumTitleAsk =
-  { kind: "create" } | { kind: "rename"; album: { id: string; title: string } };
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * New album and Rename (P3HPhonePhotos, P3HPhoneAlbum): one field in a
@@ -42,7 +42,7 @@ export function AlbumTitleDialog({
   if (!ask) return null;
   return (
     <AlbumTitleForm
-      key={ask.kind === "rename" ? ask.album.id : "create"}
+      key={albumTitleKey(ask)}
       ask={ask}
       onClose={onClose}
       onCreated={onCreated}
@@ -59,53 +59,25 @@ function AlbumTitleForm({
   onClose: () => void;
   onCreated: (album: PhotoAlbum) => void;
 }) {
-  const create = useCreatePhotoAlbum();
-  const update = useUpdatePhotoAlbum();
-  const [title, setTitle] = useState(
-    ask.kind === "rename" ? ask.album.title : "",
-  );
-  const problem = useFieldFailure();
-  // A ref, so a second press in the same frame doesn't send twice.
-  const sending = useRef(false);
-  const [pending, setPending] = useState(false);
-  const trimmed = title.trim();
-  const unchanged = ask.kind === "rename" && trimmed === ask.album.title.trim();
-
-  async function save() {
-    if (!trimmed || unchanged || sending.current) return;
-    sending.current = true;
-    setPending(true);
-    problem.clear();
-    try {
-      if (ask.kind === "create") {
-        onCreated(await create.mutateAsync(trimmed));
-      } else {
-        await update.mutateAsync({ id: ask.album.id, title: trimmed });
-        onClose();
-      }
-    } catch (error) {
-      const what = PHOTOS_WRITE_FAILED[ask.kind];
-      problem.say(
-        error,
-        errorCopy(error, what, { serverWritesForMembers: true }),
-        what,
-      );
-    } finally {
-      sending.current = false;
-      setPending(false);
-    }
-  }
-  useFailureToast(problem.failure, {
+  const form = useAlbumTitleForm({
+    ask,
+    onClose,
+    onCreated,
+    create: useCreatePhotoAlbum(),
+    update: useUpdatePhotoAlbum(),
+    errorToast,
+  });
+  const words = albumTitleWords(ask);
+  useFailureToast(form.failure, {
     track: "album-dialogs: title not saved",
-    retry: () => void save(),
+    retry: form.save,
   });
 
-  const words =
-    ask.kind === "create" ? PHOTOS_COPY.createAlbum : PHOTOS_COPY.rename;
   return (
     <Dialog
       open
-      title={ask.kind === "create" ? PHOTOS_COPY.newAlbum : PHOTOS_COPY.rename}
+      title={words.title}
+      track={words.title}
       onClose={onClose}
       actions={
         <>
@@ -116,28 +88,24 @@ function AlbumTitleForm({
           />
           <Button
             variant="main"
-            label={words}
-            pending={pending}
-            unmet={trimmed ? null : PHOTOS_COPY.albumTitle}
-            onPress={() => void save()}
+            label={words.commit}
+            track={words.commit}
+            pending={form.pending}
+            unmet={form.unmet}
+            onPress={form.save}
           />
         </>
       }
     >
-      <Field label={PHOTOS_COPY.albumTitle} error={problem.error}>
+      <Field label={PHOTOS_COPY.albumTitle} error={form.error}>
         <TextField
           autoFocus
           selectTextOnFocus
-          value={title}
+          value={form.title}
           maxLength={ALBUM_TITLE_MAX_LENGTH}
-          placeholder={
-            ask.kind === "create" ? PHOTOS_COPY.titlePlaceholder : undefined
-          }
-          onChangeText={(next) => {
-            problem.clear();
-            setTitle(next);
-          }}
-          onSubmitEditing={() => void save()}
+          placeholder={words.placeholder}
+          onChangeText={form.setTitle}
+          onSubmitEditing={form.save}
           returnKeyType="done"
         />
       </Field>

@@ -2,24 +2,18 @@
 
 import { useState, type ReactElement, type ReactNode } from "react";
 import {
-  ownCustomFieldDraft,
-  ownCustomFieldFormChanges,
   ownCustomFieldOffersNotSet,
-  ownCustomFieldTidied,
-  useOwnCustomFields,
-  useUpdateOwnCustomFields,
   type OwnCustomField,
 } from "@repo/hooks/own-custom-fields";
-import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
-import { onFirstTry } from "@repo/hooks/first-try";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
-import { usePermissionList } from "@repo/hooks/use-user";
-import { useOwnNicknameRow } from "@repo/hooks/use-nickname";
+import {
+  useNicknameForm,
+  useOwnDetailForm,
+  useOwnDetails,
+} from "@repo/hooks/use-own-details";
+import type { useOwnNicknameRow } from "@repo/hooks/use-nickname";
 import { formatCustomFieldValue } from "@repo/formatting";
 import {
-  can,
-  CUSTOM_FIELD_AUDIENCE_LINE,
-  NICKNAME_COPY,
   NICKNAME_MAX_LENGTH,
   customFieldTextMaxLength,
   OWN_CUSTOM_FIELDS_COPY as COPY,
@@ -28,19 +22,14 @@ import {
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
-import {
-  actionFailure,
-  type ActionFailure,
-  useFailureToast,
-} from "@repo/ui/web/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "@repo/ui/web/picker";
 import { Switch } from "@repo/ui/web/switch";
 import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
 import { FactRow, type FactRowProps } from "@repo/ui/web/fact";
 
-/** The name its error toast goes by: a new save takes the last one down. */
-const SAVE_FAILED = "own-details: save failed";
+const TOASTS = { toast, errorToast, clearFailure };
 
 /** A pick can't hold an empty value, so "Not set" is this one. */
 const NOT_SET = "__not_set__";
@@ -54,8 +43,7 @@ const NOT_SET = "__not_set__";
  * row, and a typed one opens a short dialog with Save. One with no value
  * reads Add, since this card is its only editor. A field fewer than the
  * whole chapter sees carries a struck-through eye whose word says who does.
- * Only what changed is sent (`ownCustomFieldFormChanges`), checked on save,
- * not per key.
+ * What a change sends is `useOwnDetails`', the phone's too.
  *
  * `rows` are the card's rows and `editors` the typed field's dialog, drawn
  * by the page. Nothing draws for a chapter with no fields, or before you
@@ -67,87 +55,51 @@ export function useOwnDetailRows(): {
   /** The rows are still being read. */
   coming: boolean;
 } {
-  const enabled = can("members:view", usePermissionList());
-  const query = useOwnCustomFields({ enabled });
-  const update = useUpdateOwnCustomFields();
-  const fields = enabled ? (query.data ?? []) : [];
-  const [editing, setEditing] = useState<string | null>(null);
-  const saveOne = (field: OwnCustomField, value: string) => {
-    const { values, problems } = ownCustomFieldFormChanges([field], {
-      [field.field_id]: value,
-    });
-    const problem = problems[field.field_id];
-    if (problem) {
-      errorToast({
-        line: `${COPY.saveFailed}. ${problem}`,
-        track: SAVE_FAILED,
-      });
-      return;
-    }
-    if (values.length === 0) return;
-    clearFailure(SAVE_FAILED);
-    update.mutateAsync(values).then(
-      () => toast({ line: COPY.saved }),
-      (error: unknown) =>
-        errorToast({
-          line: failureLine(error, COPY.saveFailed),
-          track: SAVE_FAILED,
-          retry: canTryAgain(error) ? () => saveOne(field, value) : undefined,
-        }),
-    );
-  };
-  const typed = fields.find((field) => field.field_id === editing) ?? null;
-  const rows = fields.map((field) => {
-    const mark =
-      field.visibility === "chapter"
-        ? undefined
-        : ({
-            symbol: "hidden",
-            word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
-          } as const);
-    if (field.type === "select" || field.type === "boolean") {
-      return (
-        <InlineFact
-          key={field.field_id}
-          field={field}
-          mark={mark}
-          disabled={update.isPending}
-          onSave={(value) => saveOne(field, value)}
-        />
-      );
-    }
-    return (
+  const details = useOwnDetails(TOASTS);
+  const { editing, nickname, coming } = details;
+  const [naming, setNaming] = useState(false);
+  const rows = details.fields.map(({ field, mark }) =>
+    field.type === "select" || field.type === "boolean" ? (
+      <InlineFact
+        key={field.field_id}
+        field={field}
+        mark={mark}
+        disabled={details.saving}
+        onSave={(value) => details.saveNow(field, value)}
+      />
+    ) : (
       <FactRow
         key={field.field_id}
         label={field.label}
         value={formatCustomFieldValue(field.type, field.value)}
         mark={mark}
         track="Profile fact"
-        onPress={() => setEditing(field.field_id)}
+        onPress={() => details.edit(field)}
       />
-    );
-  });
+    ),
+  );
   const editors =
-    fields.length > 0 ? (
+    rows.length > 0 ? (
       <Dialog
         track="own-details: typed label"
-        open={typed !== null}
-        onOpenChange={(open) => (open ? undefined : setEditing(null))}
-        title={typed?.label ?? WORDS.moreDetails}
+        open={editing !== null}
+        onOpenChange={(open) => (open ? undefined : details.stopEditing())}
+        title={editing?.label ?? WORDS.moreDetails}
       >
-        {typed ? (
-          <TypedForm field={typed} onClose={() => setEditing(null)} />
+        {editing ? (
+          <TypedForm
+            key={editing.field_id}
+            field={editing}
+            onClose={details.stopEditing}
+          />
         ) : null}
       </Dialog>
     ) : null;
-  // Your nickname in this chapter (#8231) leads, while the chapter shows them.
-  const nickname = useOwnNicknameRow();
-  const [naming, setNaming] = useState(false);
-  const coming = onFirstTry(query) || nickname.coming;
-  if (!nickname.shown) return { rows, editors, coming };
+  if (!nickname) return { rows, editors, coming };
   return {
     coming,
     rows: [
+      // Your nickname in this chapter (#8231) leads.
       <FactRow
         key="nickname"
         label={nickname.label}
@@ -183,44 +135,52 @@ function NicknameForm({
   row: ReturnType<typeof useOwnNicknameRow>;
   onClose: () => void;
 }) {
-  const [value, setValue] = useState(row.value ?? "");
-  const [problem, setProblem] = useState<string | null>(null);
+  const form = useNicknameForm({ row, onClose, toast, errorToast });
+  return (
+    <DetailForm pending={form.pending} onSave={form.save} onCancel={onClose}>
+      <Field label={row.label} error={form.error}>
+        <TextField
+          value={form.value}
+          disabled={form.pending}
+          autoFocus
+          maxLength={NICKNAME_MAX_LENGTH + 8}
+          onChange={(event) => form.setValue(event.target.value)}
+        />
+      </Field>
+    </DetailForm>
+  );
+}
+
+/** A short dialog's one box, then Cancel and Save. */
+function DetailForm({
+  pending,
+  onSave,
+  onCancel,
+  children,
+}: {
+  pending: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+  children: ReactNode;
+}) {
   return (
     <form
       noValidate
       className="fr:flex fr:flex-col fr:gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void row.save(value).then(({ problem: refused, saved }) => {
-          if (refused) {
-            setProblem(refused);
-            return;
-          }
-          if (saved) toast({ line: NICKNAME_COPY.saved });
-          onClose();
-        });
+        onSave();
       }}
     >
-      <Field label={row.label} error={problem}>
-        <TextField
-          value={value}
-          disabled={row.pending}
-          autoFocus
-          maxLength={NICKNAME_MAX_LENGTH + 8}
-          onChange={(event) => {
-            setProblem(null);
-            setValue(event.target.value);
-          }}
-        />
-      </Field>
+      {children}
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button label={WORDS.cancel} size="small" onClick={onClose} />
+        <Button label={WORDS.cancel} size="small" onClick={onCancel} />
         <Button
           label={WORDS.save}
           size="small"
           variant="main"
           type="submit"
-          pending={row.pending}
+          pending={pending}
         />
       </div>
     </form>
@@ -278,50 +238,17 @@ function TypedForm({
   field: OwnCustomField;
   onClose: () => void;
 }) {
-  const update = useUpdateOwnCustomFields();
-  // Starts from what is saved each time it opens.
-  const [value, setValue] = useState(
-    () => ownCustomFieldDraft([field])[field.field_id] ?? "",
-  );
-  const [problem, setProblem] = useState<string | null>(null);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
-  const submit = () => {
-    setFailure(null);
-    const { values, problems } = ownCustomFieldFormChanges([field], {
-      [field.field_id]: value,
-    });
-    const refused = problems[field.field_id];
-    if (refused) {
-      setProblem(refused);
-      return;
-    }
-    if (values.length === 0) {
-      onClose();
-      return;
-    }
-    update.mutateAsync(values).then(
-      () => {
-        toast({ line: COPY.saved });
-        onClose();
-      },
-      (error: unknown) =>
-        setFailure(actionFailure(error, failureLine(error, COPY.saveFailed))),
-    );
-  };
-  useFailureToast(failure, { track: "own-details: not saved", retry: submit });
+  const form = useOwnDetailForm({ field, onClose, toast, errorToast });
+  useFailureToast(form.failure, {
+    track: "own-details: not saved",
+    retry: form.save,
+  });
   return (
-    <form
-      noValidate
-      className="fr:flex fr:flex-col fr:gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      <Field label={field.label} error={problem}>
+    <DetailForm pending={form.pending} onSave={form.save} onCancel={onClose}>
+      <Field label={field.label} error={form.error}>
         <TextField
-          value={value}
-          disabled={update.isPending}
+          value={form.value}
+          disabled={form.pending}
           autoFocus
           type={field.type === "phone" ? "tel" : "text"}
           inputMode={
@@ -338,27 +265,10 @@ function TypedForm({
               ? PHONE_MAX_LENGTH
               : customFieldTextMaxLength(ownCustomFieldRule(field))
           }
-          onChange={(event) => {
-            setProblem(null);
-            setValue(event.target.value);
-          }}
-          onBlur={
-            field.type === "phone"
-              ? () => value && setValue(ownCustomFieldTidied(field, value))
-              : undefined
-          }
+          onChange={(event) => form.setValue(event.target.value)}
+          onBlur={form.tidy}
         />
       </Field>
-      <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button label={WORDS.cancel} size="small" onClick={onClose} />
-        <Button
-          label={WORDS.save}
-          size="small"
-          variant="main"
-          type="submit"
-          pending={update.isPending}
-        />
-      </div>
-    </form>
+    </DetailForm>
   );
 }

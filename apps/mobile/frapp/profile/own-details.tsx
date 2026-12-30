@@ -1,24 +1,18 @@
 import { type ReactElement, type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatCustomFieldValue } from "@repo/formatting";
-import { usePermissionList } from "@repo/hooks";
-import { canTryAgain, errorCopy, failureLine } from "@repo/hooks/error-copy";
-import { onFirstTry } from "@repo/hooks/first-try";
 import {
-  ownCustomFieldFormChanges,
   ownCustomFieldOffersNotSet,
-  ownCustomFieldShownValue,
-  ownCustomFieldTidied,
-  useOwnCustomFields,
-  useUpdateOwnCustomFields,
   type OwnCustomField,
 } from "@repo/hooks/own-custom-fields";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
-import { useOwnNicknameRow } from "@repo/hooks/use-nickname";
 import {
-  can,
-  CUSTOM_FIELD_AUDIENCE_LINE,
-  NICKNAME_COPY,
+  useNicknameForm,
+  useOwnDetailForm,
+  useOwnDetails,
+} from "@repo/hooks/use-own-details";
+import type { useOwnNicknameRow } from "@repo/hooks/use-nickname";
+import {
   NICKNAME_MAX_LENGTH,
   customFieldTextMaxLength,
   OWN_CUSTOM_FIELDS_COPY,
@@ -34,11 +28,10 @@ import { Sheet } from "@repo/ui/phone/sheet";
 import { Switch } from "@repo/ui/phone/switch";
 import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
-import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { FactRow } from "@repo/ui/phone/fact";
+import { AboutMark } from "@repo/ui/phone/word-mark";
 
-/** The name its error toast goes by: a new save takes the last one down. */
-const SAVE_FAILED = "own-details: save failed";
+const TOASTS = { toast, errorToast, clearFailure };
 
 /**
  * Your chapter's own fields (#7898 row 3: T-shirt size, allergies, an
@@ -48,8 +41,9 @@ const SAVE_FAILED = "own-details: save failed";
  * this card is the only place they're filled in. A pick opens its choices
  * and saves on the pick; yes or no is a switch in its row, saved on the
  * flip; anything typed opens a short dialog with its keyboard, checked on
- * Save. Saved through `PATCH /v1/members/me/custom-fields`. No rows for a
- * chapter with no fields, or for a viewer the read refuses (`members:view`).
+ * Save. A field fewer than the whole chapter sees carries a struck-through
+ * eye whose word says who does. What a change sends is `useOwnDetails`',
+ * web's too.
  *
  * `rows` go inside the card; `editors` (the pick sheet and the typing
  * dialog) render anywhere on the screen.
@@ -60,101 +54,62 @@ export function useOwnDetailRows(): {
   /** The rows are still being read. */
   coming: boolean;
 } {
-  const canView = can("members:view", usePermissionList());
-  const read = useOwnCustomFields({ enabled: canView });
-  const update = useUpdateOwnCustomFields();
-  const [editing, setEditing] = useState<OwnCustomField | null>(null);
-  // Your nickname in this chapter (#8231) leads, while the chapter shows them.
-  const nickname = useOwnNicknameRow();
+  const details = useOwnDetails(TOASTS);
+  const { editing, nickname, coming } = details;
   const [naming, setNaming] = useState(false);
-  // The chapter's own fields, under the nickname.
-  const customRows = (): { rows: ReactElement[]; editors: ReactNode } => {
-    const fields = read.data;
-    if (!canView || !fields || fields.length === 0) {
-      return { rows: [], editors: null };
-    }
-
-    const save = (fieldId: string, value: string | null) => {
-      clearFailure(SAVE_FAILED);
-      update.mutateAsync([{ field_id: fieldId, value }]).then(
-        () => toast({ line: OWN_CUSTOM_FIELDS_COPY.saved }),
-        (error: unknown) =>
-          errorToast({
-            line: failureLine(error, OWN_CUSTOM_FIELDS_COPY.saveFailed),
-            track: SAVE_FAILED,
-            retry: canTryAgain(error) ? () => save(fieldId, value) : undefined,
-          }),
-      );
-    };
-
-    return {
-      rows: fields.map((field) =>
-        field.type === "boolean" ? (
-          <View key={field.field_id} style={styles.switchRow}>
-            <Text style={styles.label} numberOfLines={2}>
-              {field.label}
-            </Text>
-            <Switch
-              track="own-details: field label"
-              label={field.label}
-              checked={field.value === "true"}
-              disabled={update.isPending}
-              onCheckedChange={(on) =>
-                save(field.field_id, on ? "true" : "false")
-              }
-            />
-          </View>
-        ) : (
-          <FactRow
-            key={field.field_id}
-            label={field.label}
-            value={formatCustomFieldValue(field.type, field.value) ?? null}
-            // Who else sees it, when that isn't the whole chapter, as web
-            // marks it (`CUSTOM_FIELD_AUDIENCE_LINE`).
-            mark={
-              field.visibility === "chapter"
-                ? undefined
-                : {
-                    symbol: "hidden",
-                    word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
-                  }
-            }
-            track="Chapter field"
-            onPress={() => setEditing(field)}
-          />
-        ),
-      ),
-      editors: (
-        <>
-          <PickSheet
-            field={editing?.type === "select" ? editing : null}
-            onClose={() => setEditing(null)}
-            onPick={(value) => {
-              const field = editing;
-              setEditing(null);
-              if (field && value !== (field.value ?? "")) {
-                save(field.field_id, value === "" ? null : value);
-              }
-            }}
-          />
+  const rows = details.fields.map(({ field, mark }) =>
+    field.type === "boolean" ? (
+      <View key={field.field_id} style={styles.switchRow}>
+        <Text style={styles.label} numberOfLines={2}>
+          {field.label}
+        </Text>
+        {mark ? <AboutMark word={mark.word} mark={mark.symbol} /> : null}
+        <Switch
+          track="own-details: field label"
+          label={field.label}
+          checked={field.value === "true"}
+          disabled={details.saving}
+          onCheckedChange={(on) =>
+            details.saveNow(field, on ? "true" : "false")
+          }
+        />
+      </View>
+    ) : (
+      <FactRow
+        key={field.field_id}
+        label={field.label}
+        value={formatCustomFieldValue(field.type, field.value) ?? null}
+        mark={mark}
+        track="Chapter field"
+        onPress={() => details.edit(field)}
+      />
+    ),
+  );
+  const editors =
+    rows.length > 0 ? (
+      <>
+        <PickSheet
+          field={editing?.type === "select" ? editing : null}
+          onClose={details.stopEditing}
+          onPick={(value) => {
+            details.stopEditing();
+            if (editing) details.saveNow(editing, value);
+          }}
+        />
+        {editing && editing.type !== "select" ? (
           <TypeDialog
-            field={
-              editing && editing.type !== "select" && editing.type !== "boolean"
-                ? editing
-                : null
-            }
-            onClose={() => setEditing(null)}
+            key={editing.field_id}
+            field={editing}
+            onClose={details.stopEditing}
           />
-        </>
-      ),
-    };
-  };
-  const custom = customRows();
-  const coming = onFirstTry(read) || nickname.coming;
-  if (!nickname.shown) return { ...custom, coming };
+        ) : null}
+      </>
+    ) : null;
+  if (!nickname) return { rows, editors, coming };
   return {
     coming,
     rows: [
+      // Your nickname in this chapter (#8231) leads.
       <FactRow
         key="nickname"
         label={nickname.label}
@@ -162,16 +117,14 @@ export function useOwnDetailRows(): {
         track="Nickname"
         onPress={() => setNaming(true)}
       />,
-      ...custom.rows,
+      ...rows,
     ],
     editors: (
       <>
-        {custom.editors}
-        <NicknameDialog
-          row={nickname}
-          open={naming}
-          onClose={() => setNaming(false)}
-        />
+        {editors}
+        {naming ? (
+          <NicknameDialog row={nickname} onClose={() => setNaming(false)} />
+        ) : null}
       </>
     ),
   };
@@ -180,38 +133,16 @@ export function useOwnDetailRows(): {
 /** Your nickname's dialog: its box, then Cancel and Save. Blank clears it. */
 function NicknameDialog({
   row,
-  open,
   onClose,
 }: {
   row: ReturnType<typeof useOwnNicknameRow>;
-  open: boolean;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  const [wasOpen, setWasOpen] = useState(false);
-  // Opened again: start from what is saved.
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setDraft(row.value ?? "");
-      setProblem(null);
-    }
-  }
-  const commit = () => {
-    void row.save(draft).then(({ problem: refused, saved }) => {
-      if (refused) {
-        setProblem(refused);
-        return;
-      }
-      if (saved) toast({ line: NICKNAME_COPY.saved });
-      onClose();
-    });
-  };
+  const form = useNicknameForm({ row, onClose, toast, errorToast });
   return (
     <Dialog
       track="own-details: row label"
-      open={open}
+      open
       onClose={onClose}
       title={row.label}
       actions={
@@ -220,22 +151,19 @@ function NicknameDialog({
           <Button
             variant="main"
             label={WORDS.save}
-            pending={row.pending}
-            onPress={commit}
+            pending={form.pending}
+            onPress={form.save}
           />
         </>
       }
     >
-      <Field label={row.label} error={problem}>
+      <Field label={row.label} error={form.error}>
         <TextField
           autoFocus
-          value={draft}
+          value={form.value}
           maxLength={NICKNAME_MAX_LENGTH + 8}
-          onChangeText={(next) => {
-            setProblem(null);
-            setDraft(next);
-          }}
-          onSubmitEditing={commit}
+          onChangeText={form.setValue}
+          onSubmitEditing={form.save}
         />
       </Field>
     </Dialog>
@@ -300,91 +228,48 @@ function TypeDialog({
   field,
   onClose,
 }: {
-  field: OwnCustomField | null;
+  field: OwnCustomField;
   onClose: () => void;
 }) {
-  const update = useUpdateOwnCustomFields();
-  const [draft, setDraft] = useState("");
-  const refused = useFieldFailure();
-  const [shownFor, setShownFor] = useState<string | null>(null);
-  // Opened on another field (or again): start from what is saved.
-  const id = field?.field_id ?? null;
-  if (id !== shownFor) {
-    setShownFor(id);
-    setDraft(field ? ownCustomFieldShownValue(field) : "");
-    refused.clear();
-  }
-  const commit = () => {
-    if (!field) return;
-    const { values, problems } = ownCustomFieldFormChanges([field], {
-      [field.field_id]: draft,
-    });
-    refused.clear();
-    const problem = problems[field.field_id];
-    if (problem) {
-      refused.refuse(problem);
-      return;
-    }
-    if (values.length === 0) {
-      onClose();
-      return;
-    }
-    update.mutate(values, {
-      onSuccess: () => {
-        toast({ line: OWN_CUSTOM_FIELDS_COPY.saved });
-        onClose();
-      },
-      onError: (error) =>
-        refused.say(
-          error,
-          errorCopy(error, OWN_CUSTOM_FIELDS_COPY.saveFailed),
-          OWN_CUSTOM_FIELDS_COPY.saveFailed,
-        ),
-    });
-  };
-  useFailureToast(refused.failure, {
+  const form = useOwnDetailForm({ field, onClose, toast, errorToast });
+  useFailureToast(form.failure, {
     track: "own-details: not saved",
-    retry: commit,
+    retry: form.save,
   });
   return (
     <Dialog
       track="own-details: field label"
-      open={field !== null}
+      open
       onClose={onClose}
-      title={field?.label ?? WORDS.moreDetails}
+      title={field.label}
       actions={
         <>
           <Button variant="quiet" label={WORDS.cancel} onPress={onClose} />
           <Button
             variant="main"
             label={WORDS.save}
-            pending={update.isPending}
-            onPress={commit}
+            pending={form.pending}
+            onPress={form.save}
           />
         </>
       }
     >
-      {field ? (
-        <Field label={field.label} error={refused.error}>
-          <TextField
-            autoFocus
-            value={draft}
-            placeholder={OWN_CUSTOM_FIELDS_COPY.notSet}
-            keyboardType={keyboardOf(field.type)}
-            maxLength={
-              field.type === "phone"
-                ? PHONE_MAX_LENGTH
-                : customFieldTextMaxLength(ownCustomFieldRule(field))
-            }
-            onChangeText={(next) => {
-              refused.clear();
-              setDraft(next);
-            }}
-            onBlur={() => setDraft(ownCustomFieldTidied(field, draft))}
-            onSubmitEditing={commit}
-          />
-        </Field>
-      ) : null}
+      <Field label={field.label} error={form.error}>
+        <TextField
+          autoFocus
+          value={form.value}
+          placeholder={OWN_CUSTOM_FIELDS_COPY.notSet}
+          keyboardType={keyboardOf(field.type)}
+          maxLength={
+            field.type === "phone"
+              ? PHONE_MAX_LENGTH
+              : customFieldTextMaxLength(ownCustomFieldRule(field))
+          }
+          onChangeText={form.setValue}
+          onBlur={form.tidy}
+          onSubmitEditing={form.save}
+        />
+      </Field>
     </Dialog>
   );
 }

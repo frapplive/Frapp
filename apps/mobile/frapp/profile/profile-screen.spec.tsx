@@ -109,7 +109,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useSetPickedRole: () => ({ mutate: state.pick, isPending: false }),
-  usePermissionList: () => ["members:view"],
   useUserSettings: () => ({
     data: state.settingsData,
     failureCount: 0,
@@ -127,9 +126,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRemoveAvatar: () => ({ mutate: vi.fn() }),
 }));
 
-// Edit profile's save, mocked where the shared `useOwnProfileForm` reads it.
+// Edit profile's save and what you may read, mocked where the shared
+// `useOwnProfileForm` and `useOwnDetails` read them.
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  usePermissionList: () => ["members:view"],
   useUpdateUser: () => ({ mutateAsync: state.save, isPending: state.saving }),
 }));
 
@@ -148,7 +149,6 @@ vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useOwnCustomFields: () => ({ data: state.fields }),
   useUpdateOwnCustomFields: () => ({
-    mutate: state.saveFields,
     mutateAsync: async (values: unknown) => state.saveFields(values),
     isPending: false,
   }),
@@ -498,10 +498,9 @@ describe("your Profile tab", () => {
     await press("Allergies, Add");
     await type("Allergies", "Peanuts");
     await press("Save");
-    expect(state.saveFields).toHaveBeenLastCalledWith(
-      [{ field_id: "f-allergy", value: "Peanuts" }],
-      expect.anything(),
-    );
+    expect(state.saveFields).toHaveBeenLastCalledWith([
+      { field_id: "f-allergy", value: "Peanuts" },
+    ]);
     // Yes or no is a switch in its row.
     const drive = tree!.root.find(
       (node) =>
@@ -513,6 +512,51 @@ describe("your Profile tab", () => {
     expect(state.saveFields).toHaveBeenLastCalledWith([
       { field_id: "f-drive", value: "true" },
     ]);
+  });
+
+  const only = (over: Record<string, unknown>) => {
+    state.fields = [
+      {
+        field_id: "f-one",
+        key: "one",
+        label: "Can drive",
+        type: "boolean",
+        visibility: "exec",
+        required: false,
+        choices: null,
+        max_length: null,
+        value: "false",
+        ...over,
+      },
+    ];
+  };
+
+  it("says who sees a yes-or-no too, when that isn't the whole chapter", async () => {
+    only({});
+    await draw(<ProfileScreen />);
+    expect(labels()).toContain("Officers see this");
+    act(() => tree!.unmount());
+    only({ visibility: "chapter" });
+    await draw(<ProfileScreen />);
+    expect(labels()).not.toContain("Officers see this");
+  });
+
+  it("says why the API refused a typed one under its field, and keeps it open", async () => {
+    only({ label: "Allergies", type: "text", value: null });
+    state.saveFields.mockRejectedValueOnce({
+      statusCode: 400,
+      message: "Keep it under 20 characters",
+    });
+    await draw(<ProfileScreen />);
+    await press("Allergies, Add");
+    await type("Allergies", "Peanuts");
+    await press("Save");
+    expect(text()).toContain("Keep it under 20 characters");
+    expect(
+      tree!.root
+        .findAll(({ props }) => typeof props.onChangeText === "function")
+        .at(-1)!.props.value,
+    ).toBe("Peanuts");
   });
 
   it("takes a photo with the camera, or chooses one from the library (R15Profile)", async () => {

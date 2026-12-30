@@ -5,7 +5,7 @@ import {
   nicknameProblem,
   tidyNickname,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { onFirstTry } from "./first-try";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
@@ -92,7 +92,11 @@ export function useOwnNicknameRow(options?: { enabled?: boolean }) {
         return { problem: null, saved: true };
       } catch (error) {
         return {
-          problem: `${NICKNAME_COPY.saveFailed}. ${errorCopy(error)}`,
+          // The API's refusals are written for the member: the name is
+          // someone else's, or the chapter turned nicknames off.
+          problem: failureLine(error, NICKNAME_COPY.saveFailed, {
+            serverWritesForMembers: true,
+          }),
           saved: false,
         };
       }

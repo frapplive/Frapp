@@ -9,13 +9,30 @@ import {
   blockedLine,
   blockFailedTitle,
 } from "@repo/chat-core/block-copy";
+import {
+  REPORT_ALREADY_BODY,
+  REPORT_ALREADY_TITLE,
+  REPORT_FAILED_TITLE,
+  REPORT_REASON_NEEDED,
+  REPORT_REASON_OPTIONS,
+  REPORT_SENT_TITLE,
+  reportSentBody,
+} from "@repo/chat-core/report-copy";
 import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
-import { BETWEEN_WORDS, CHAT_TIMEOUT_DURATIONS } from "@repo/validation";
 import {
+  BETWEEN_WORDS,
+  CHAT_TIMEOUT_DURATIONS,
+  toastLine,
+} from "@repo/validation";
+import {
+  REPORT_REASON_CHOICES,
   TIMEOUT_DURATION_CHOICES,
   useBlockForm,
+  useMessageReport,
   useMuteForm,
+  useOutsideReport,
+  useReportForm,
   useTimeOutForm,
   type ModerationTarget,
   type MuteTarget,
@@ -540,5 +557,165 @@ describe("useBlockForm", () => {
       blockFailedTitle("Sam"),
       BLOCK_FAILURE_BODY,
     );
+  });
+});
+
+describe("useReportForm", () => {
+  const { reason } = REPORT_REASON_OPTIONS[0]!;
+
+  it("waits for a reason, sends it with what was typed, and empties once it closes", () => {
+    const onSend = vi.fn();
+    const onClose = vi.fn();
+    const { result } = renderHook(() => useReportForm({ onSend, onClose }));
+    expect(result.current.changed).toBe(false);
+    expect(result.current.unmet).toBe(REPORT_REASON_NEEDED);
+    act(() => result.current.send());
+    expect(onSend).not.toHaveBeenCalled();
+
+    act(() => result.current.setDetails("Spam link"));
+    expect(result.current.changed).toBe(true);
+    act(() => result.current.setReason(reason));
+    expect(result.current.unmet).toBeNull();
+    act(() => result.current.send());
+    expect(onSend).toHaveBeenCalledWith(
+      reason,
+      "Spam link",
+      expect.any(Function),
+    );
+    // It hasn't gone yet, so what was written stays.
+    expect(result.current.details).toBe("Spam link");
+
+    act(() => onSend.mock.lastCall![2](true));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(result.current).toMatchObject({
+      reason: null,
+      details: "",
+      changed: false,
+    });
+  });
+
+  it("sends one report for a double press, and can try again once that one failed", () => {
+    const onSend = vi.fn();
+    const onClose = vi.fn();
+    const { result } = renderHook(() => useReportForm({ onSend, onClose }));
+    act(() => result.current.setReason(reason));
+    act(() => {
+      result.current.send();
+      result.current.send();
+    });
+    expect(onSend).toHaveBeenCalledOnce();
+
+    act(() => onSend.mock.lastCall![2](false));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(result.current.reason).toBe(reason);
+    act(() => result.current.send());
+    expect(onSend).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers every reason by its label", () => {
+    expect(REPORT_REASON_CHOICES).toEqual(
+      REPORT_REASON_OPTIONS.map((each) => ({
+        value: each.reason,
+        label: each.label,
+      })),
+    );
+  });
+});
+
+describe("the reports it sends", () => {
+  const { reason } = REPORT_REASON_OPTIONS[0]!;
+  const setUp = () => ({
+    mutate: vi.fn(),
+    toasts: { toast: vi.fn(), errorToast: vi.fn() },
+    settle: vi.fn(),
+  });
+
+  it("sends a message's, says who reads it, and that a second is not a new one", () => {
+    const { mutate, toasts, settle } = setUp();
+    const { result } = renderHook(() =>
+      useMessageReport({
+        messageId: "m1",
+        onClose: vi.fn(),
+        report: { mutate, isPending: true },
+        toasts,
+      }),
+    );
+    expect(result.current).toMatchObject({ open: true, pending: true });
+    result.current.onSend(reason, "Spam", settle);
+    const [sent, on] = mutate.mock.lastCall!;
+    expect(sent).toEqual({ messageId: "m1", reason, details: "Spam" });
+
+    on.onError(new TypeError("Failed to fetch"));
+    expect(toasts.errorToast.mock.lastCall![0].line).toContain(
+      REPORT_FAILED_TITLE,
+    );
+    expect(settle.mock.calls).toEqual([[false]]);
+
+    on.onSuccess({ alreadyReported: false, report: { to: "officers" } });
+    expect(toasts.toast.mock.lastCall![0]).toEqual({
+      line: toastLine(REPORT_SENT_TITLE, reportSentBody("officers")),
+      track: "report: sent",
+    });
+    on.onSuccess({ alreadyReported: true, report: { to: "officers" } });
+    expect(toasts.toast.mock.lastCall![0]).toEqual({
+      line: toastLine(REPORT_ALREADY_TITLE, REPORT_ALREADY_BODY),
+      track: "report: already reported",
+    });
+    expect(settle.mock.calls).toEqual([[false], [true], [true]]);
+  });
+
+  it("sends nothing while the form is shut", () => {
+    const { mutate, toasts, settle } = setUp();
+    const { result } = renderHook(() =>
+      useMessageReport({
+        messageId: null,
+        onClose: vi.fn(),
+        report: { mutate, isPending: false },
+        toasts,
+      }),
+    );
+    expect(result.current.open).toBe(false);
+    result.current.onSend(reason, "", settle);
+    expect(mutate).not.toHaveBeenCalled();
+    expect(settle).toHaveBeenCalledWith(false);
+  });
+
+  it("sends a request from another chapter, keeping its words as it closes", () => {
+    const { mutate, toasts, settle } = setUp();
+    const onSent = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ of }: { of: { requestId: string } | null }) =>
+        useOutsideReport({
+          of,
+          onClose: vi.fn(),
+          onSent,
+          report: { mutate, isPending: false },
+          toasts,
+        }),
+      {
+        initialProps: {
+          of: { requestId: "q1" } as { requestId: string } | null,
+        },
+      },
+    );
+    expect(result.current).toMatchObject({
+      title: BETWEEN_WORDS.reportRequest,
+      line: BETWEEN_WORDS.reportRequestLine,
+    });
+    result.current.onSend(reason, "", settle);
+    const [sent, on] = mutate.mock.lastCall!;
+    expect(sent).toEqual({ of: { requestId: "q1" }, reason, details: "" });
+    on.onError(new TypeError("Failed to fetch"));
+    expect(settle.mock.calls).toEqual([[false]]);
+    expect(onSent).not.toHaveBeenCalled();
+    on.onSuccess({ alreadyReported: false });
+    expect(settle.mock.calls).toEqual([[false], [true]]);
+    expect(onSent).toHaveBeenCalledOnce();
+
+    rerender({ of: null });
+    expect(result.current).toMatchObject({
+      open: false,
+      title: BETWEEN_WORDS.reportRequest,
+    });
   });
 });
