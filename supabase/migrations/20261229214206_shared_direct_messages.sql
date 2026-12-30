@@ -474,7 +474,8 @@ $$;
 
 -- One chapter's people, or the ones a name or a job matches. With neither a
 -- chapter nor a word of two letters it answers nothing, and it never pages, so
--- it can't be used to list a school.
+-- it can't be used to list a school. A chapter's people come in the order of
+-- its roles, the President first; a search comes by name.
 create function public.find_people_between_chapters(
   p_viewer uuid, p_viewer_chapter uuid, p_query text default null,
   p_chapter uuid default null, p_limit integer default 20
@@ -496,14 +497,15 @@ begin
     join users u on u.id = r.user_id
     join chapters c on c.id = r.chapter_id
    cross join lateral (
-     select string_agg(o.name, ', ' order by o.display_order, o.name) as title
+     select string_agg(o.name, ', ' order by o.display_order, o.name) as title,
+            min(o.display_order) as place
        from roles o where o.id = any (r.role_ids)
    ) t
    where r.reach = 'open'
      and (p_query is null
           or ' ' || search_name_text(concat_ws(' ', u.display_name, t.title, array_to_string(r.jobs, ' ')))
                like all (v_words))
-   order by u.display_name, u.id, c.id
+   order by case when p_chapter is not null then t.place end, u.display_name, u.id, c.id
    limit least(greatest(p_limit, 0), 100);
 end;
 $$;

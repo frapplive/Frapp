@@ -143,14 +143,15 @@ try {
   }
 
   const roles = {};
-  const role = async (key, chapter, name, permissions, system = null) => {
+  const role = async (key, chapter, name, permissions, system = null, place = 1) => {
     roles[key] = (
       await one(
         `insert into roles (chapter_id, name, system_key, permissions, display_order)
-         values ($1, $2, $3, $4, 1)
-         on conflict (chapter_id, name) do update set permissions = excluded.permissions
+         values ($1, $2, $3, $4, $5)
+         on conflict (chapter_id, name)
+         do update set permissions = excluded.permissions, display_order = excluded.display_order
          returning id`,
-        [CHAPTER[chapter], name, system, permissions],
+        [CHAPTER[chapter], name, system, permissions, place],
       )
     ).id;
   };
@@ -161,7 +162,7 @@ try {
   }
   await role("socA", "A", "Social chair", VIEW);
   await role("socB", "B", "Social chair", VIEW);
-  await role("execB", "B", "Exec board", VIEW);
+  await role("execB", "B", "Exec board", VIEW, null, 2);
   await role("newA", "A", "New", VIEW, "NEW_MEMBER");
   await role("alumB", "B", "Grad", VIEW, "ALUMNI");
   await role("manage", "C", "VP", ["members:view", "council:chapters_manage"]);
@@ -584,7 +585,7 @@ try {
     [[], [], [], [], [], []],
   );
   check(
-    "a chapter's page has only who they can write to",
+    "a chapter's page has only who they can write to, in the order of its roles",
     [
       await found("presA", null, "B"),
       await found("socA", null, "B"),
@@ -597,14 +598,14 @@ try {
       await found("presA", "president", "D"),
     ],
     [
-      ["execB@B", "presB@B"],
+      ["presB@B", "execB@B"],
       ["socB@B"],
       [],
       [],
       [],
       [],
       [],
-      ["execB@B"],
+      ["presB@B"],
       ["presD@D"],
     ],
   );

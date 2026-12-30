@@ -476,6 +476,18 @@ describe("someone at another chapter", () => {
     expect(result.current.outsidePeople).toEqual([]);
   });
 
+  it("is listed once when there is a conversation with them", () => {
+    page.elsewhere = {
+      people: [KAI, { ...KAI, chapter: { ...KAI.chapter, id: "sigma" } }],
+    };
+    const { result } = start({ conversations: [kaiRow("d-kai")] });
+    act(() => result.current.setQuery("kai"));
+    expect(result.current.conversations.map(({ id }) => id)).toEqual(["d-kai"]);
+    expect(result.current.outsidePeople.map(({ key }) => key)).toEqual([
+      "kai:sigma",
+    ]);
+  });
+
   it("is written to alone, and keeps the words", () => {
     const { result } = start();
     act(() => result.current.setText("Rides at six?"));
@@ -487,11 +499,9 @@ describe("someone at another chapter", () => {
       expect.objectContaining({
         key: "kai:delta",
         name: "Kai Reyes",
-        face: expect.objectContaining({
-          chapter: expect.objectContaining({ name: "Delta Nu Rho" }),
-        }),
       }),
     ]);
+    expect(result.current.chips[0]?.face.chapter).toBeUndefined();
     expect(result.current).toMatchObject({
       text: "Rides at six?",
       toNames: "Kai Reyes",

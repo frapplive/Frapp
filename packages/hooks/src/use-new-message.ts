@@ -228,10 +228,18 @@ export function useNewMessage<C extends NewMessageConversation>({
       !outside &&
       picked.length === 0,
   });
-  const outsidePeople = useMemo(
-    () => outsideRows(elsewhere.people),
-    [elsewhere.people],
-  );
+  // Written to alone, so someone whose conversation is already listed over
+  // them would be the same press twice.
+  const outsidePeople = useMemo(() => {
+    const listed = new Set(
+      found.flatMap((channel) =>
+        isOutsideRow(channel)
+          ? `${channel.person.user_id}:${channel.chapter.id}`
+          : [],
+      ),
+    );
+    return outsideRows(elsewhere.people).filter(({ key }) => !listed.has(key));
+  }, [elsewhere.people, found]);
   const nameOf = (userId: string) => memberLabel(byId[userId], userId);
 
   // The words stay in the box, dimmed, until the conversation has them:
@@ -294,7 +302,8 @@ export function useNewMessage<C extends NewMessageConversation>({
         {
           key: outsidePersonKey(outside),
           name: outside.name,
-          face: outsideFace(outside),
+          // Too small for the letters: they would cover the face.
+          face: { ...outsideFace(outside), chapter: undefined },
           remove: removeOutside,
         },
       ]
