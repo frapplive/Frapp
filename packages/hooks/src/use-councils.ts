@@ -1,7 +1,12 @@
 "use client";
 
 import { failureLine } from "./error-copy";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
   COUNCIL_PROFILES,
@@ -11,7 +16,8 @@ import {
   isCouncilType,
 } from "@repo/validation";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
-import { useFrappClient } from "./use-frapp-client";
+import { useFrappClient, type FrappClient } from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** `POST /v1/councils`' body (#5933). */
 export type CreateCouncilInput = components["schemas"]["CreateCouncilDto"];
@@ -102,6 +108,23 @@ export function useAskToJoinCouncil(schoolId: string | null) {
   });
 }
 
+/** The read useCouncil makes, for a screen that loads it ahead. */
+export function councilQuery(
+  client: FrappClient,
+  councilId: string | null | undefined,
+) {
+  return queryOptions({
+    queryKey: ["council", councilId],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/council", { signal });
+      if (error) throw error;
+      return data as CouncilProfile;
+    },
+    staleTime: 60_000,
+    gcTime: KEPT_WHILE_OPEN,
+  });
+}
+
 /** The active council's type, model, verification and school. */
 export function useCouncil(
   councilId: string | null | undefined,
@@ -109,14 +132,8 @@ export function useCouncil(
 ) {
   const client = useFrappClient();
   return useQuery({
-    queryKey: ["council", councilId],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/council", { signal });
-      if (error) throw error;
-      return data as CouncilProfile;
-    },
+    ...councilQuery(client, councilId),
     enabled: (options?.enabled ?? true) && !!councilId,
-    staleTime: 60_000,
   });
 }
 

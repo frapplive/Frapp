@@ -16,6 +16,7 @@ import { withHereMention } from "@repo/validation";
 import { withSavedRow } from "./saved-row";
 import { rosterQueryKey } from "./use-members";
 import { myPermissionsQueryKey } from "./use-user";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /**
  * Role write bodies, read from the contract rather than restated: `color` is a
@@ -40,6 +41,7 @@ export function rolesQuery(client: FrappClient, chapterId: string | null) {
       return data;
     },
     staleTime: 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

@@ -21,6 +21,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** An album on the Photos page (`GET /v1/albums`). */
 export type PhotoAlbumSummary = components["schemas"]["PhotoAlbumSummaryDto"];
@@ -67,6 +68,12 @@ const channelAlbumsKey = (chapterId: string) =>
 const channelAlbumKey = (chapterId: string, channelId: string, access = "") =>
   [...channelAlbumsKey(chapterId), channelId, access] as const;
 
+/**
+ * How often an album page left open is read again: its photos' links last an
+ * hour, and one scrolled to after that would never load.
+ */
+const LINKS_READ_AGAIN_MS = 45 * 60_000;
+
 /** The read usePhotoAlbums makes, for a screen that loads it ahead (#7607). */
 export function photoAlbumsQuery(
   client: FrappClient,
@@ -81,6 +88,7 @@ export function photoAlbumsQuery(
     },
     // Signed URLs live an hour; re-read well before that.
     staleTime: 60_000,
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 
@@ -160,6 +168,7 @@ export function usePhotoAlbums(options?: { enabled?: boolean }) {
   const chapterId = useActiveChapterId();
   return useQuery({
     ...photoAlbumsQuery(client, chapterId),
+    refetchInterval: LINKS_READ_AGAIN_MS,
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
@@ -207,6 +216,7 @@ export function usePhotoAlbum(
   const listed = useListedAlbum(albumId);
   return useInfiniteQuery({
     ...photoAlbumQuery(client, chapterId, albumId ?? ""),
+    refetchInterval: LINKS_READ_AGAIN_MS,
     placeholderData: listed && {
       pages: [albumFromList(listed)],
       pageParams: [null],

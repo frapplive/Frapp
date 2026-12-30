@@ -3,6 +3,7 @@
 import { useCallback, useRef } from "react";
 import {
   type QueryClient,
+  queryOptions,
   useQuery,
   useMutation,
   useQueryClient,
@@ -13,7 +14,12 @@ import {
   statusOf,
   throwUnlessOk,
 } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 type PointWindow = "all" | "semester" | "month";
 
@@ -35,14 +41,14 @@ export function invalidatePointReads(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: ["points"] });
 }
 
-export function useMyPoints(
+/** The read useMyPoints makes, for a screen that loads it ahead. */
+export function myPointsQuery(
+  client: FrappClient,
+  chapterId: string | null,
   window?: PointWindow,
   semesterArchiveId?: string,
-  options?: { enabled?: boolean },
 ) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+  return queryOptions({
     queryKey: ["points", chapterId, "me", window, semesterArchiveId],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/points/me", {
@@ -55,6 +61,19 @@ export function useMyPoints(
       return data;
     },
     staleTime: 30_000,
+    gcTime: KEPT_WHILE_OPEN,
+  });
+}
+
+export function useMyPoints(
+  window?: PointWindow,
+  semesterArchiveId?: string,
+  options?: { enabled?: boolean },
+) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...myPointsQuery(client, chapterId, window, semesterArchiveId),
     // Matches every other read in this file: without an active chapter the
     // request cannot resolve a scope, and an ungated fetch would surface as a
     // page-level error rather than the "no chapter selected" empty state.
@@ -78,13 +97,10 @@ export function useMemberPoints(
   return useQuery({
     queryKey: ["points", chapterId, "member", userId, window],
     queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET(
-        "/v1/points/members/{userId}",
-        {
-          signal,
-          params: { path: { userId }, query: { window } },
-        },
-      );
+      const { data, error } = await client.GET("/v1/points/members/{userId}", {
+        signal,
+        params: { path: { userId }, query: { window } },
+      });
       if (error) throw error;
       return data as unknown;
     },

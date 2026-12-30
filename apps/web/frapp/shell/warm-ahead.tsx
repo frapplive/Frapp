@@ -7,17 +7,19 @@ import { useFrappClient } from "@repo/hooks";
 import {
   useWarmPlace,
   useWarmRecord,
+  type PageWithReads,
   type WarmRecord,
 } from "@repo/hooks/place-reads";
+import { useReadPagesAhead } from "@repo/hooks/read-ahead";
 import { useViewerUserId } from "@repo/hooks/use-user";
 import { timing } from "@repo/theme/tokens";
-import { WEB_ADDRESS_PARAMS, type ShellPlace } from "@repo/validation";
+import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import {
   isCandidateChannelId,
   prefetchConversationMessages,
 } from "../chat/prefetch-conversation";
 import { useKeepPagesReady } from "./page-views";
-import { CHAT_PATH, PLACE_PATHS } from "./pages";
+import { CHAT_PATH, PLACE_PATHS, SHELL_PAGES } from "./pages";
 import { usePrefetchPages } from "@repo/ui/web/page-move";
 
 /** What an address opens, as far as starting its reads goes. */
@@ -25,18 +27,17 @@ export type WarmTarget = {
   path: string;
   /** What the press goes to, the query included. */
   address: string;
-  /** The place it belongs to, `null` for one with no reads of its own. */
-  place: ShellPlace | null;
+  /** Whose reads the page opens on, `null` for one with none of its own. */
+  place: PageWithReads | null;
   record: WarmRecord | null;
   channelId: string | null;
 };
 
-const PLACE_OF = new Map(
-  Object.entries(PLACE_PATHS).map(([place, path]) => [
-    path as string,
-    place as ShellPlace,
-  ]),
-);
+/** The reads of the page at a path, `null` where it has none of its own. */
+function readsAt(path: string): PageWithReads | null {
+  const reads = SHELL_PAGES.find((page) => page.path === path)?.reads;
+  return typeof reads === "string" ? reads : null;
+}
 
 /** Reads an address of one of the shell's places, or `null` for any other. */
 export function warmTargetOf(address: string): WarmTarget | null {
@@ -44,8 +45,9 @@ export function warmTargetOf(address: string): WarmTarget | null {
   if (!URL.canParse(address, window.location.origin)) return null;
   const url = new URL(address, window.location.origin);
   if (url.origin !== window.location.origin) return null;
-  const place = PLACE_OF.get(url.pathname) ?? null;
-  if (!place && url.pathname !== CHAT_PATH) return null;
+  const place = readsAt(url.pathname);
+  const chats = [CHAT_PATH, PLACE_PATHS.messages].includes(url.pathname);
+  if (!place && !chats) return null;
   const id = (param: string) => url.searchParams.get(param);
   const { events, photos, chat, documents } = WEB_ADDRESS_PARAMS;
   let record: WarmTarget["record"] = null;
@@ -61,10 +63,7 @@ export function warmTargetOf(address: string): WarmTarget | null {
     const folder = id(documents.folder);
     if (folder) record = { kind: "folder", id: folder };
   }
-  const channelId =
-    place === "messages" || url.pathname === CHAT_PATH
-      ? id(chat.channel)
-      : null;
+  const channelId = chats ? id(chat.channel) : null;
   return {
     path: url.pathname,
     address: url.pathname + url.search,
@@ -83,6 +82,9 @@ export function warmTargetOf(address: string): WarmTarget | null {
  * starts the reads, so a sweep across a list starts nothing; a press starts
  * them at once, ahead of the click.
  *
+ * Every page's list is also read before anyone points at it, once the first
+ * screen has settled (`useReadPagesAhead`), so this mostly finds it there.
+ *
  * On the place already open only the row's own record is read: the place's
  * lists keep themselves current. Settings' rows warm in their own window
  * (`useWarmSettingsPages`), which has no address per row to read.
@@ -96,6 +98,7 @@ export function WarmAhead() {
   const warmRecord = useWarmRecord();
   const prefetch = usePrefetchPages();
   useKeepPagesReady();
+  useReadPagesAhead(pathname);
 
   const warm = useRef<(address: string) => void>(() => {});
   useEffect(() => {

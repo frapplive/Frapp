@@ -15,6 +15,7 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { rushKeys } from "./rush-keys";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /**
  * The recruitment pipeline's reads and writes (#5924), for web's Rush page,
@@ -63,6 +64,7 @@ export function rushPipelineQuery(
       if (error) throw error;
       return data;
     },
+    gcTime: KEPT_WHILE_OPEN,
   });
 }
 

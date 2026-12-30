@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -30,7 +31,12 @@ import { needsYouKeys } from "./needs-you";
 import { failureLine } from "./error-copy";
 import { onFirstTry } from "./first-try";
 import type { Tell } from "./use-failure-line";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 import { useMyPermissions } from "./use-user";
 
 /**
@@ -72,11 +78,12 @@ export function refreshCouncilOfficers(
   }
 }
 
-/** Every job at once, so changing the job shown reads nothing. */
-export function useCouncilOfficers({ enabled = true } = {}) {
-  const client = useFrappClient();
-  const councilId = useActiveChapterId();
-  return useQuery({
+/** The read useCouncilOfficers makes, for a screen that loads it ahead. */
+export function councilOfficersQuery(
+  client: FrappClient,
+  councilId: string | null,
+) {
+  return queryOptions({
     queryKey: councilOfficerKeys.list(councilId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/council/officers", {
@@ -85,8 +92,18 @@ export function useCouncilOfficers({ enabled = true } = {}) {
       if (error) throw error;
       return (data ?? []) as CouncilChapterOfficers[];
     },
-    enabled: enabled && !!councilId,
     staleTime: 30_000,
+    gcTime: KEPT_WHILE_OPEN,
+  });
+}
+
+/** Every job at once, so changing the job shown reads nothing. */
+export function useCouncilOfficers({ enabled = true } = {}) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    ...councilOfficersQuery(client, councilId),
+    enabled: enabled && !!councilId,
   });
 }
 
