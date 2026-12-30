@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { actionFiles, workflowFiles } from "./helpers/workflow-yaml.mjs";
+import { JOB_KEY_RE, actionFiles, workflowFiles } from "./helpers/workflow-yaml.mjs";
 
 // #2518: every secret this repo holds must be reachable only by code merged to
 // `main`.
@@ -119,7 +119,7 @@ function jobsOf(lines) {
   const jobs = [];
   for (const line of lines.slice(at + 1)) {
     if (/^\S/.test(line)) break;
-    const key = line.replace(TRAILING_COMMENT, "").match(/^ {2}([A-Za-z0-9_-]+):\s*$/);
+    const key = line.replace(TRAILING_COMMENT, "").match(JOB_KEY_RE);
     if (key) jobs.push({ id: key[1], body: [] });
     else if (jobs.length > 0) jobs.at(-1).body.push(line);
   }
@@ -128,15 +128,15 @@ function jobsOf(lines) {
 
 /** The environment a job names: `{ name, literal }`, or null. */
 function environmentOf(body) {
-  const at = body.findIndex((l) => /^ {4}environment:/.test(l));
+  const at = body.findIndex((l) => /^ {4}["']?environment["']?:/.test(l));
   if (at === -1) return null;
-  const inline = body[at].replace(/^ {4}environment:\s*/, "").replace(TRAILING_COMMENT, "").trim();
+  const inline = body[at].replace(/^ {4}["']?environment["']?:\s*/, "").replace(TRAILING_COMMENT, "").trim();
   const raw =
     inline ||
     body
       .slice(at + 1)
-      .find((l) => /^ {6}name:/.test(l))
-      ?.replace(/^ {6}name:\s*/, "")
+      .find((l) => /^ {6}["']?name["']?:/.test(l))
+      ?.replace(/^ {6}["']?name["']?:\s*/, "")
       .replace(TRAILING_COMMENT, "")
       .trim();
   if (!raw) return { name: null, literal: false };
@@ -145,13 +145,14 @@ function environmentOf(body) {
 }
 
 /**
- * Every name an environment can resolve to: itself when literal, else each
- * quoted result of `cond && 'a' || 'b'`. An expression that shows none, such as
- * `inputs.environment`, gives [], which rule G refuses.
+ * Every name an environment can resolve to: itself when literal, or both results
+ * of a value that is exactly `${{ cond && 'a' || 'b' }}`. Any other expression
+ * gives [], which rule G refuses: part of one can't show what the rest resolves to.
  */
 function environmentNamesOf({ name, literal }) {
   if (literal) return [name];
-  return [...(name ?? "").matchAll(/(?:&&|\|\|)\s*'([^']+)'(?=\s*(?:\|\||\}\}))/g)].map((m) => m[1]);
+  const m = (name ?? "").match(/^\$\{\{\s*[^&|()]+&&\s*'([^']+)'\s*\|\|\s*'([^']+)'\s*\}\}$/);
+  return m ? [m[1], m[2]] : [];
 }
 
 function secretsOf(body) {
@@ -562,7 +563,18 @@ describe("workflow secrets scope (#2518)", () => {
     const names = (value) => environmentNamesOf(environmentOf([`    environment: ${value}`]));
     assert.deepEqual(names("staging"), ["staging"]);
     assert.deepEqual(names("${{ x.y == 'true' && 'production' || 'promote' }}"), ["production", "promote"]);
-    assert.deepEqual(names("${{ inputs.environment }}"), []);
+    for (const unreadable of [
+      "${{ inputs.environment }}",
+      "${{ inputs.environment || 'promote' }}",
+      "${{ x && inputs.environment || 'promote' }}",
+      "${{ x && 'production' || inputs.environment }}",
+      "${{ (x && 'staging') || 'promote' }}",
+      "stag${{ x && 'production' || 'promote' }}",
+    ]) {
+      assert.deepEqual(names(unreadable), [], unreadable);
+    }
+    const quoted = jobsOf(["jobs:", "  a:", "    environment: automation", '  "z":', '    "environment": staging']);
+    assert.deepEqual(quoted.map((j) => environmentOf(j.body).name), ["automation", "staging"]);
     assert.ok(!KNOWN_ENVIRONMENTS.includes("staging"), "deleted 2026-12-24");
   });
 

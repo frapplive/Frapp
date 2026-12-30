@@ -70,6 +70,9 @@ const SCAN_ROOTS = [
  */
 export const packageJsonEnvRe = () => /infisical(?:\.mjs)? run --env=([A-Za-z0-9_-]+)/g;
 
+/** A workflow's or action's `env-slug:`, quoted or not. An expression isn't a slug, and isn't matched. */
+export const envSlugRe = () => /env-slug:[ \t]*["']?([A-Za-z0-9_-]+)/g;
+
 export function lineOf(text, index) {
   return text.slice(0, index).split("\n").length;
 }
@@ -188,7 +191,9 @@ function main() {
     ...walk(".github/actions", actionYaml),
   ]) {
     const text = read(wf);
-    if (text) scan(wf, text, /env-slug:\s*["\']([A-Za-z0-9_-]+)["\']/g, "env-slug:");
+    if (!text) continue;
+    scan(wf, text, envSlugRe(), "env-slug:");
+    scan(wf, text, packageJsonEnvRe(), "infisical run --env=");
   }
 
   // ── 4. Docs and spec — any `--env=<slug>` a reader would copy/paste ─────────────

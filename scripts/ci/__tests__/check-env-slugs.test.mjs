@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {
   INFISICAL_ENV_SLUGS,
   canonicalSection,
+  envSlugRe,
   infisicalConfigSlugs,
   lineOf,
   packageJsonEnvRe,
@@ -81,12 +82,14 @@ test("reports the line number the reader has to open", () => {
   assert.deepEqual(unknownSlugsIn(text, ENV_RE()), [{ line: 3, found: "nope" }]);
 });
 
-test("matches the workflow env-slug form in both quote styles", () => {
-  const re = /env-slug:\s*["']([A-Za-z0-9_-]+)["']/g;
-  assert.deepEqual(unknownSlugsIn(`env-slug: "production"`, re), [
-    { line: 1, found: "production" },
-  ]);
-  assert.deepEqual(unknownSlugsIn(`env-slug: 'prod'`, re), []);
+test("matches the workflow env-slug form, quoted or not", () => {
+  for (const slug of [`"staging"`, `'staging'`, "staging"]) {
+    assert.deepEqual(unknownSlugsIn(`env-slug: ${slug}`, envSlugRe()), [{ line: 1, found: "staging" }], slug);
+  }
+  assert.deepEqual(unknownSlugsIn(`env-slug: 'prod'`, envSlugRe()), []);
+  assert.deepEqual(unknownSlugsIn("env-slug: ${{ inputs.env-slug }}", envSlugRe()), []);
+  // An action's own input definition has nothing on the line.
+  assert.deepEqual(unknownSlugsIn("  env-slug:\n    description: x", envSlugRe()), []);
 });
 
 test("an empty or slug-free document is not a violation", () => {

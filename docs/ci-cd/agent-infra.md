@@ -104,7 +104,7 @@ GitHub runs a branch's own workflow files, so anyone who can push a branch can r
 An environment that admits only `main` is what stops that.
 
 - Nothing a pull request triggers may use a secret, or call a workflow that does.
-- A job that uses a secret names its environment as plain text. GitHub creates a missing environment with no rules, so a wrong name is an open door. `_deploy.yml` is the one exception, and its callers pass a plain name.
+- A job that uses a secret names its environment as plain text. GitHub creates a missing environment with no rules, so a wrong name is an open door.
 - A job that calls a workflow with secrets passes `secrets: inherit`. Without it every secret in the called job reads as empty.
 
 [`workflow-secrets-scope.test.mjs`](../../scripts/ci/__tests__/workflow-secrets-scope.test.mjs) checks those three, and that every job names an environment that exists, whether or not it uses a secret.
