@@ -356,10 +356,11 @@ describe("the phone's Chapter › Recruitment", () => {
     await draw(<RecruitmentScreen />);
     const said = screenText(tree!);
     expect(said).toContain(RECRUITMENT_WORDS.joining.label);
+    expect(said).toContain(RECRUITMENT_WORDS.joining.hint);
     expect(said).not.toMatch(/class/i);
     expect(
       tree!.root.findAllByType(AboutMark).map((mark) => mark.props.word),
-    ).toContain(RECRUITMENT_WORDS.joining.footnote);
+    ).toContain(RECRUITMENT_WORDS.voting.footnote);
   });
 
   describe("Voting on bids (#7674)", () => {

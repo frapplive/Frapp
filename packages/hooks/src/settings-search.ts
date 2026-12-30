@@ -1165,7 +1165,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "follow-up-days",
-    label: "Needs follow-up after",
+    label: RUSH_SETTINGS_COPY.staleDays.label,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1177,7 +1177,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "joining-role",
-    label: "New member role",
+    label: RUSH_SETTINGS_COPY.joining.label,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1189,7 +1189,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "signup-contacts",
-    label: "Recruitment contacts",
+    label: RUSH_SETTINGS_COPY.signUps.contacts,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1201,12 +1201,18 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "card-channel",
-    label: "Card channel",
+    label: RUSH_SETTINGS_COPY.signUps.card,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
     newSettingsOnly: true,
-    keywords: ["channel", "sign-up card", "post", "announce sign ups"],
+    keywords: [
+      "channel",
+      "card channel",
+      "sign-up card",
+      "post",
+      "announce sign ups",
+    ],
     requires: RUSH_MANAGE,
     module: "rush",
     web: { page: "rush" },
