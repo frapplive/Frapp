@@ -1,5 +1,4 @@
-import { failureLine } from "@repo/hooks/error-copy";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   BLOCKED_MEMBERS_ERROR_TITLE,
@@ -20,8 +19,8 @@ import {
   useMemberDisplayNames,
   useReadReceiptsSetting,
   useUserSettings,
-  type useUserSettingSwitch,
 } from "@repo/hooks";
+import { useFindable } from "@repo/hooks/findable";
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { AskFirst } from "../chat/moderation-sheets";
 import {
@@ -41,25 +40,30 @@ import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { Switch } from "@repo/ui/phone/switch";
-import { errorToast } from "@repo/ui/phone/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+import { FindableSection } from "./findable-section";
+import { SwitchRow } from "./switch-row";
 import { Face } from "@repo/ui/phone/face";
+import { tellAs } from "@repo/ui/phone/toast";
+
+/** Says a switch that couldn't be saved. */
+const tellSave = tellAs("chat-screen: save failed");
 
 /**
  * Settings › Chat on the phone (3F2, #7444; R12Phones): the same rows in
  * the same order and words as web's page
  * (`apps/web/frapp/settings/chat-page.tsx`). Density is kept on this phone;
  * GIFs and read receipts on the account; Blocked members opens its own
- * screen with Unblock.
+ * screen with Unblock; and whether people at other chapters can find you, in
+ * this chapter.
  */
 
 export function ChatScreen() {
   const open = useShellNav();
   const density = useChatDensity();
   const blocked = useBlockedPeople();
-  const gifs = useAutoplayGifsSetting();
-  const receipts = useReadReceiptsSetting();
+  const gifs = useAutoplayGifsSetting(tellSave);
+  const receipts = useReadReceiptsSetting(tellSave);
   const settings = useUserSettings();
 
   return (
@@ -120,51 +124,16 @@ export function ChatScreen() {
             onRetry={() => void settings.refetch()}
           />
         ) : null}
+        <OtherChapters />
       </View>
     </Screen>
   );
 }
 
-/**
- * One account switch (`useUserSettingSwitch`): drawn once settings have
- * answered, so it never shows on and then flips off; held while a save is
- * in flight, and a failed save is said once.
- */
-function SwitchRow({
-  settingId,
-  copy,
-  setting,
-}: {
-  /** The Settings entry the row draws (`settingTestId`). */
-  settingId: string;
-  copy: { label: string; description: string; saveFailed: string };
-  setting: ReturnType<typeof useUserSettingSwitch>;
-}) {
-  const failed = setting.failed;
-  useEffect(() => {
-    if (failed)
-      errorToast({
-        line: failureLine(failed, copy.saveFailed),
-        track: "chat-screen: save failed",
-      });
-  }, [failed, copy.saveFailed]);
-  if (!setting.ready) return null;
-  return (
-    <Row
-      setting={settingId}
-      title={copy.label}
-      meta={copy.description}
-      trailing={
-        <Switch
-          track="chat-screen: copy label"
-          label={copy.label}
-          checked={setting.enabled}
-          disabled={setting.pending}
-          onCheckedChange={setting.setEnabled}
-        />
-      }
-    />
-  );
+/** Reads the switch apart from the page, which needn't draw again with the list it rides on. */
+function OtherChapters() {
+  const findable = useFindable(tellSave);
+  return findable && <FindableSection {...findable} />;
 }
 
 /**

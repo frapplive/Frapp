@@ -21,7 +21,7 @@ import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { AtInset } from "@repo/ui/phone/edge";
-import { SkeletonRow, SkeletonWords } from "@repo/ui/phone/skeleton";
+import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { errorToast } from "@repo/ui/phone/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
@@ -105,15 +105,17 @@ function RulesState({
     );
   }
   return (
-    <View style={styles.stack}>
-      <Group>
-        <SkeletonRow lead="none" size="base" meta={false} />
-        <SkeletonRow lead="none" size="base" />
-      </Group>
-      <AtInset>
-        <SkeletonWords size="meta" />
-      </AtInset>
-    </View>
+    <Skeleton label={FEATURE_PAGE_WORDS.sections.rules}>
+      <View style={styles.stack}>
+        <Group>
+          <SkeletonRow lead="none" size="base" meta={false} />
+          <SkeletonRow lead="none" size="base" />
+        </Group>
+        <AtInset>
+          <SkeletonWords size="meta" />
+        </AtInset>
+      </View>
+    </Skeleton>
   );
 }
 

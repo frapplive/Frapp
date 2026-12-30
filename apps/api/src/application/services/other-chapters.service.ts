@@ -6,6 +6,7 @@ import type {
   SharedFinderState,
   SharedReach,
 } from '#domain/entities/shared-conversation.entity';
+import { NotFoundError } from '#domain/errors/domain-error';
 import { sharedChatRefusal } from '#domain/errors/shared-chat-refusal';
 import {
   SHARED_CONVERSATION_REPOSITORY,
@@ -13,13 +14,14 @@ import {
   type OutsidePersonRef,
 } from '#domain/repositories/shared-conversation.repository.interface';
 import { tenantView, type CouncilEventTenant } from './council-event-views';
+import { findableView, type FindableView } from './findable-view';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
 
 /** Enough to pick from; another letter narrows it. No total goes with it. */
 const SEARCH_LIMIT = 20;
 
-/** More than a chapter has officers, so its page never leaves one out. */
-const CHAPTER_PEOPLE_LIMIT = 100;
+/** More than a chapter has people, so its page never leaves one out. */
+const CHAPTER_PEOPLE_LIMIT = 500;
 
 /** The jobs drawn as a chapter's exec board, as `council_jobs()` keeps them. */
 const EXEC_JOBS: ReadonlySet<string> = new Set([
@@ -67,6 +69,8 @@ export interface OtherChapterView {
   school: { name: string };
   exec: OutsidePersonView[];
   officers: OutsidePersonView[];
+  /** People who do no job and let others find them. */
+  members: OutsidePersonView[];
 }
 
 /**
@@ -103,7 +107,10 @@ export class OtherChaptersService {
     return { people: (await this.signed(rows)).map(personView) };
   }
 
-  /** A chapter's officers, or a council's. Someone is in one list only. */
+  /**
+   * A chapter's officers and the members who can be found, or a council's
+   * officers. Someone is in one list only.
+   */
   async chapter(
     chapterId: string,
     userId: string,
@@ -118,14 +125,19 @@ export class OtherChaptersService {
     ]);
     if (!chapter || rows.length === 0) throw sharedChatRefusal('not_found');
     const people = await this.signed(rows);
-    const inExec = ({ jobs }: OutsidePersonRow) =>
-      jobs?.some((job) => EXEC_JOBS.has(job)) ?? false;
+    const list = ({ jobs }: OutsidePersonRow) => {
+      if (jobs?.some((job) => EXEC_JOBS.has(job))) return 'exec';
+      return jobs || chapter.kind === 'council' ? 'officers' : 'members';
+    };
+    const inList = (name: ReturnType<typeof list>) =>
+      people.filter((row) => list(row) === name).map(personView);
     const { school, ...tenant } = chapterView(chapter);
     return {
       chapter: tenant,
       school,
-      exec: people.filter(inExec).map(personView),
-      officers: people.filter((row) => !inExec(row)).map(personView),
+      exec: inList('exec'),
+      officers: inList('officers'),
+      members: inList('members'),
     };
   }
 
@@ -144,6 +156,17 @@ export class OtherChaptersService {
       channel_id: signed.channel_id,
       blocked: signed.blocked,
     };
+  }
+
+  /** Turns the caller's own switch on or off, and answers what it now is. */
+  async setFindable(
+    chapterId: string,
+    userId: string,
+    on: boolean,
+  ): Promise<FindableView | null> {
+    const setting = await this.shared.setFindable(chapterId, userId, on);
+    if (!setting) throw new NotFoundError('Setting not found');
+    return findableView(setting);
   }
 
   private signed(rows: OutsidePersonRow[]): Promise<OutsidePersonRow[]> {

@@ -438,7 +438,7 @@ describe("the phone's Chapter › Recruitment", () => {
       ["open", MANAGE],
       ["locked", ["members:view", "rush:view"]],
     ])(
-      "gives each title two lines, %s, and the whole row's width at large text",
+      "cuts no title, %s, and gives it the whole row's width at large text",
       async (_how, permissions) => {
         state.permissions = permissions;
         const titleLines = (title: string) =>
@@ -454,7 +454,7 @@ describe("the phone's Chapter › Recruitment", () => {
           VOTING.namesSeenBy,
           RECRUITMENT_WORDS.joining.label,
         ]) {
-          expect(titleLines(title), title).toBe(2);
+          expect(titleLines(title), title).toBeUndefined();
         }
         expect(row(VOTING.namesSeenBy).props.trailing).toBeTruthy();
         act(() => tree!.unmount());

@@ -239,6 +239,8 @@ export const FEATURE_EVENTS = {
   'shared-person-unblocked': { feature: 'chat', properties: [] },
   // How many were found. What was typed is never sent.
   'outside-people-searched': { feature: 'chat', properties: ['results'] },
+  // Letting people at other chapters find them, or stopping. No school is sent.
+  'chat-findable-changed': { feature: 'chat', properties: ['on'] },
   // `again` while their earlier report there is still open.
   'conversation-reported': { feature: 'chat', properties: ['reason', 'again'] },
   // What someone did with a request they were sent, under their own chapter:

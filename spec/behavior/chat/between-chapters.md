@@ -22,18 +22,21 @@ It has three parts: one person writing to another, groups, and a channel for eac
 | An officer | An officer with a different job | A request |
 | A council officer | An officer of a chapter or council outside theirs | A request |
 | An officer, or a member who can be found | A member who can be found | A request |
-| A member with no job | An officer | Can't find them |
+| A member with no job | An officer | Can't find them, unless that officer let people find them or asked them first |
 | Anyone | A new member, an alum or a prospect, and back | Not possible |
 | Anyone | Someone at another school | Not possible |
 
 - **Both chapters must be checked.** Anyone can start a chapter, name it anything and be its President a minute later. Without a check that person could list every officer at the school and write to them.
   - A chapter is checked at a school when an approved council there has it as a member now, or when Frapp has checked it by hand. The check is for that one school, because a chapter can add itself to others.
   - Changing the chapter's name, letters or short name undoes a check by hand, because the tag would then show another chapter's identity.
-  - A chapter that isn't checked is told so. It can't find anyone and nobody finds it.
+  - The officers of a chapter that isn't checked are told so. It can't find anyone and nobody finds it.
 - **Officer** means doing one of the council's jobs, by the matching in [`council-officers.md`](../council-officers.md#which-role-does-a-job). That matching has to be open to a chapter with no council too.
   - A chapter fills in that matching itself, so a role that more than 10 people hold, or that is matched to more than 3 jobs, doesn't make anyone an officer here. Otherwise one careless match would make a whole chapter findable.
 - **Council officer** means holding `council:chapters_manage` in an approved council.
-- **A member can be found** only after turning it on, and it is off by default. An officer is found by their job whatever their own switch says, and only by other officers. The switch is kept for each chapter you are in and isn't the school directory's `directory_visibility`, which exists only for someone who has verified a school email.
+- **A member can be found** only after turning it on, and it is off by default. An officer is found by their job whatever their own switch says, and only by other officers. With their switch on, members who can be found find them too. The switch is kept for each chapter you are in and isn't the school directory's `directory_visibility`, which exists only for someone who has verified a school email.
+  - A council's officers find officers and never a member with no job, because the switch says it is for people at other chapters.
+  - Settings has the switch only for someone it would let people find, and for as long as it is on, so it can always be turned off. When nobody can find them, as in a chapter that isn't checked, it says so.
+  - Leaving the chapter turns it off. Nothing else does: it stays on for someone who becomes an alum, and they are found again if they become a member again. It also counts at a second school once their chapter is checked there. The switch names each school.
 - New members and alumni are left out by a positive test: you hold `MEMBER` or do a job, and hold neither `NEW_MEMBER` nor `ALUMNI`. A custom "Pledge" role with no base role would pass a test for only the last two.
 - One rule decides all of this for the finder, a first message, a request and a group.
 - Reach is asked only to start. Once two people have a conversation, a lost job or a switch turned off ends nothing.
@@ -41,11 +44,11 @@ It has three parts: one person writing to another, groups, and a channel for eac
 
 ## What crosses
 
-- Name, photo, class year, chapter, role and bio. Never email, phone or birthday, and never the nickname from their own chapter.
+- Name, photo, class year, chapter, role and bio. The role is only one that makes them an officer here, so a member with no job is on a tag by their chapter alone. Never email, phone or birthday, and never the nickname from their own chapter.
 - Never whether someone is online, or has the conversation open, so no typing dots either. Read receipts work as they do in a chapter.
 - Nobody from another chapter joins the member list, the Directory or a picker of your own chapter's people.
 - A chapter's letters on its color, never its logo.
-- Officers see which chapters at their school are on Frapp. A member with no job doesn't; they search by name for people who can be found.
+- Officers see which chapters at their school are on Frapp. A member with no job doesn't; they search by name for people who can be found, and find whoever asked them. To them two letters are a whole name, because every pair of letters would list a school in minutes.
 
 ## Requests
 
@@ -53,7 +56,7 @@ It has three parts: one person writing to another, groups, and a channel for eac
 - It is one message of text, up to 500 characters, with no files. Its links don't open until it is accepted.
 - The sender sees "Request sent" and nothing more until it is accepted. Waiting, declined and blocked get exactly the same answer, and no code a sender can reach tells them apart.
 - One request for each pair of people, whichever chapter either writes from. A second can't be sent, so a decline is never repeated and never shows. A sender who later gets the same job still sees "Request sent", because opening the conversation would undo the decline and waiting would reveal it.
-- The person who got the request can always write first, which accepts it, even after declining it. It counts from any chapter they write from, and in a conversation the two already have. If each writes to the other, the second message accepts the first.
+- The person who got the request can write first while they can still find the sender, which accepts it, even after declining it. It counts from any chapter they write from, and in a conversation the two already have. If each writes to the other, the second message accepts the first.
 - An accepted request becomes the conversation's first message, in the chapters it was sent between and at the time it was sent, so an old one doesn't jump to the top.
 - Someone sees a request while they are still in the chapter it was sent to, and its sender is still in a checked chapter and can be reached. Otherwise a chapter could take another's name while its request waits, or accepting could start a conversation that the sender's app can't show. It comes back when that is true again, and the sender is never told.
 - A block made somewhere else hides a waiting request and isn't an answer to it, so unblocking brings it back. Declining and blocking is an answer, and lifting that block brings back nothing. The sender sees no difference.

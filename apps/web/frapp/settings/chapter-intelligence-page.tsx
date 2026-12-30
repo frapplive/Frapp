@@ -16,6 +16,7 @@ import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
+import { Footnote } from "./footnote";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
@@ -107,9 +108,3 @@ export function ChapterIntelligencePage() {
 }
 
 const tell = tellAs("chapter-intelligence-page: line");
-
-function Footnote({ children }: { children: string }) {
-  return (
-    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>
-  );
-}

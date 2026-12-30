@@ -57,6 +57,8 @@ import { ComposerRefusal } from "../chat/composer-box";
 import { DeclineDialog, RequestAnswers } from "../chat/request-screen";
 import { RequestsRow } from "../chat/requests-screen";
 import { systemAvatar } from "../chat/system-avatar";
+import { FindableSection } from "../settings/findable-section";
+import { findableStates } from "@repo/hooks/findable-states";
 import { NoticeStrip } from "@repo/ui/phone/notice-strip";
 import { ConversationRow } from "@repo/ui/phone/conversation-row";
 import { conversationRowStates } from "@repo/ui/states/conversation-row";
@@ -2300,6 +2302,17 @@ export function Forms({ say }: { say: Say }) {
 
       <Section title="A request between chapters">
         <Requests />
+      </Section>
+
+      <Section title="Let people find me">
+        <Stack>
+          {Object.entries(findableStates).map(([state, findable]) => (
+            <View key={state}>
+              <FindableSection {...findable} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+        </Stack>
       </Section>
 
       <Section title="Bullet box">

@@ -46,12 +46,8 @@ import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
-import {
-  BackLink,
-  Footnote,
-  OpenName,
-  useRefuseOffline,
-} from "./members-parts";
+import { Footnote } from "./footnote";
+import { BackLink, OpenName, useRefuseOffline } from "./members-parts";
 import { SavedField, SavedNumberRow } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */

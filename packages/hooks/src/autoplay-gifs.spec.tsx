@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAutoplayGifs, useAutoplayGifsSetting } from "./autoplay-gifs";
 import { useReadReceiptsSetting } from "./read-receipts";
 import { userSettingsKey } from "./use-notifications";
@@ -18,6 +18,10 @@ const SETTINGS = {
   read_receipts: true,
   autoplay_gifs: true,
 };
+
+/** The app's toast. */
+const tell = vi.fn();
+beforeEach(() => tell.mockClear());
 
 function wrap(client: Record<string, unknown>) {
   const queryClient = createTestQueryClient();
@@ -68,7 +72,10 @@ describe("useAutoplayGifsSetting", () => {
     });
     const { wrapper } = wrap({ GET: get, PATCH: patch });
     const { result } = renderHook(
-      () => ({ setting: useAutoplayGifsSetting(), plays: useAutoplayGifs() }),
+      () => ({
+        setting: useAutoplayGifsSetting(tell),
+        plays: useAutoplayGifs(),
+      }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.setting.ready).toBe(true));
@@ -88,11 +95,18 @@ describe("useAutoplayGifsSetting", () => {
       .fn()
       .mockResolvedValue({ data: undefined, error: new Error("down") });
     const { wrapper } = wrap({ GET: get, PATCH: patch });
-    const { result } = renderHook(() => useAutoplayGifsSetting(), { wrapper });
+    const { result } = renderHook(() => useAutoplayGifsSetting(tell), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.ready).toBe(true));
 
     act(() => result.current.setEnabled(false));
-    await waitFor(() => expect(result.current.failed).toBeInstanceOf(Error));
+    await waitFor(() =>
+      expect(tell).toHaveBeenCalledExactlyOnceWith(
+        "Couldn't change Play GIFs automatically.",
+        "failed",
+      ),
+    );
     expect(result.current.enabled).toBe(true);
   });
 
@@ -117,8 +131,8 @@ describe("useAutoplayGifsSetting", () => {
     const { wrapper, queryClient } = wrap({ GET: get, PATCH: patch });
     const { result } = renderHook(
       () => ({
-        gifs: useAutoplayGifsSetting(),
-        receipts: useReadReceiptsSetting(),
+        gifs: useAutoplayGifsSetting(tell),
+        receipts: useReadReceiptsSetting(tell),
       }),
       { wrapper },
     );
@@ -130,9 +144,7 @@ describe("useAutoplayGifsSetting", () => {
     await waitFor(() => expect(result.current.receipts.enabled).toBe(false));
 
     await act(async () => failGifs());
-    await waitFor(() =>
-      expect(result.current.gifs.failed).toBeInstanceOf(Error),
-    );
+    await waitFor(() => expect(tell).toHaveBeenCalledOnce());
     const cached = queryClient.getQueryData(userSettingsKey) as typeof SETTINGS;
     expect(cached.autoplay_gifs).toBe(true);
     expect(cached.read_receipts).toBe(false);

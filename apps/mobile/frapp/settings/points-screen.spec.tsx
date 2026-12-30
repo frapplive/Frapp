@@ -115,6 +115,7 @@ vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
   }),
 }));
 
+import { setContentGate } from "@repo/ui/phone/hold-content";
 import { GoalScreen } from "@/frapp/settings/goal-view";
 import { PointsScreen } from "@/frapp/settings/points-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -309,6 +310,23 @@ describe("the phone's Chapter › Points and hours", () => {
     expect(field("Adjustments per officer each hour").props.editable).toBe(
       false,
     );
+  });
+
+  it("isn't counted as drawn until the rules are read", async () => {
+    const drawn = vi.fn();
+    state.config = null;
+    await draw(<PointsScreen tab="points" />);
+    setContentGate(() => drawn);
+    expect(drawn).not.toHaveBeenCalled();
+    state.config = CONFIG;
+    await act(async () =>
+      tree!.update(
+        <FrappUi>
+          <PointsScreen tab="points" />
+        </FrappUi>,
+      ),
+    );
+    expect(drawn).toHaveBeenCalledOnce();
   });
 
   it("says a failed read", async () => {

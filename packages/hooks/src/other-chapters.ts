@@ -21,7 +21,7 @@ import {
   SHARED_NOT_FOUND_REFUSAL,
 } from "@repo/validation";
 import { failureLine, sentRefusalOf } from "./error-copy";
-import { optionMatchesSearch } from "./fuzzy-match";
+import { normalizeWords, optionMatchesSearch } from "./fuzzy-match";
 import { markChannelBack } from "./gone-record";
 import { searchAtPace } from "./search-pace";
 import { useSharedConversations } from "./shared-conversations";
@@ -66,7 +66,7 @@ const otherChaptersKeys = {
     ] as const,
 };
 
-/** Someone, for one chapter: they can be an officer in two. */
+/** Someone, for one chapter: they can be in two. */
 export type OutsidePersonOf = { userId: string; chapterId: string };
 
 /** What tells one row of people from another. */
@@ -78,7 +78,7 @@ export const outsidePersonKey = ({
   chapter: { id: string | null };
 }) => `${user_id}:${chapter.id}`;
 
-/** Officers rarely change, and a refusal says so when they have. */
+/** Who can be found rarely changes, and a refusal says so when it has. */
 const CHAPTERS_STALE_MS = 5 * 60_000;
 
 /** The other chapters that have someone to write to. */
@@ -97,7 +97,7 @@ export function useOtherChapters({ enabled = true } = {}) {
   });
 }
 
-/** One of them, with its officers. */
+/** One of them, with who can be written to there. */
 export function useOtherChapter(chapterId: string | null) {
   const client = useFrappClient();
   const from = useActiveChapterId();
@@ -123,11 +123,21 @@ const SHORTEST_NAME = 2;
 const NOBODY: readonly OutsidePerson[] = [];
 
 /**
- * Officers at other chapters by name or by what they do. While the next letter
- * is asked for, whoever of the last answer still matches stays, so the rows
- * don't blink and nobody is offered for a name that isn't theirs.
+ * People at other chapters by name, and for an officer by what they do. While
+ * the next letter is asked for, whoever of the last answer still matches stays,
+ * so the rows don't blink and nobody is offered for a name that isn't theirs.
  */
-export function useOutsidePeople(typed: string, { enabled = true } = {}) {
+export function useOutsidePeople(
+  typed: string,
+  {
+    enabled = true,
+    namesOnly = false,
+  }: {
+    enabled?: boolean;
+    /** The API finds nobody by what they do for this member. */
+    namesOnly?: boolean;
+  } = {},
+) {
   const client = useFrappClient();
   const from = useActiveChapterId();
   const now = typed.trim();
@@ -158,17 +168,24 @@ export function useOutsidePeople(typed: string, { enabled = true } = {}) {
       older
         ? answer.filter(({ name, title }) =>
             optionMatchesSearch(
-              { label: name, detail: title ?? undefined },
+              { label: name, detail: (!namesOnly && title) || undefined },
               now,
             ),
           )
         : answer,
-    [older, answer, now],
+    [older, answer, now, namesOnly],
   );
   return {
     people,
-    /** Whether anyone was asked for at all. */
-    asked: wanted,
+    /**
+     * Everyone whose name starts with what is typed was asked for, so finding
+     * nobody means that nobody matches. By name alone, two letters are a whole
+     * name.
+     */
+    asked:
+      wanted &&
+      (!namesOnly ||
+        normalizeWords(now).some((word) => word.length > SHORTEST_NAME)),
     /** The answer to what is typed now isn't in yet. */
     coming:
       wanted &&

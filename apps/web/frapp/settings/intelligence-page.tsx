@@ -36,6 +36,7 @@ import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
+import { Footnote } from "./footnote";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
@@ -149,7 +150,7 @@ export function IntelligencePage({
               />
               {on ? <DeleteThreadsRow /> : null}
             </Group>
-            <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+            <Footnote>
               {FRAPP_AI_COPY.settingsFootnote}{" "}
               <a
                 href={PRIVACY_URL}
@@ -163,7 +164,7 @@ export function IntelligencePage({
                 {FRAPP_AI_COPY.privacyLink}
               </a>
               .
-            </p>
+            </Footnote>
           </section>
         }
         side={changesChapter ? <ChapterSwitchesRow /> : null}

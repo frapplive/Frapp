@@ -1012,6 +1012,14 @@ describe('Cross-tenant isolation (e2e)', () => {
     /** Whose places it has: the user, and the chapter they talk from. */
     type Place = [user: string, chapter: string];
     let asked: [name: string, args: Record<string, unknown>][];
+    /** Bob is a member who can be found, so far as the database says. */
+    const SETTING = {
+      offered: true,
+      findable: true,
+      schools: ['NS'],
+      officer: false,
+    };
+    let finder: string;
 
     /** Bob in these chapters, with everything a role can hold in each. */
     async function bootWith(bobIn: string[], places: Place[]) {
@@ -1059,6 +1067,7 @@ describe('Cross-tenant isolation (e2e)', () => {
         },
       ];
       asked = [];
+      finder = 'open';
       // What the database asks before it answers about a request.
       const isAsked = ({
         p_user_id,
@@ -1097,7 +1106,11 @@ describe('Cross-tenant isolation (e2e)', () => {
                 ]
               : [],
         ),
-        shared_finder_state: record('shared_finder_state', () => 'open'),
+        shared_finder_state: record('shared_finder_state', () => finder),
+        chat_findable_setting: record('chat_findable_setting', () => [SETTING]),
+        set_chat_findable: record('set_chat_findable', ({ p_findable }) =>
+          p_findable ? [] : [SETTING],
+        ),
         shared_dms: record('shared_dms', () => []),
         shared_conversations: record('shared_conversations', () => []),
         start_shared_dm: record('start_shared_dm', () => ({
@@ -1150,7 +1163,7 @@ describe('Cross-tenant isolation (e2e)', () => {
 
     /** Every way into what was said in it, or into who said it. */
     const WAYS_IN: [
-      method: 'get' | 'post' | 'patch' | 'delete',
+      method: 'get' | 'post' | 'put' | 'patch' | 'delete',
       path: string,
       body?: object,
     ][] = [
@@ -1301,6 +1314,8 @@ describe('Cross-tenant isolation (e2e)', () => {
         ['get', '/other-chapters/people?q=al'],
         ['get', `/other-chapters/${CHAPTER_A}`],
         ['get', `/other-chapters/${CHAPTER_A}/people/${USER_A}`],
+        ['put', '/other-chapters/me', { on: true }],
+        ['put', '/other-chapters/me', { on: false }],
         [
           'post',
           '/shared-conversations',
@@ -1335,9 +1350,58 @@ describe('Cross-tenant isolation (e2e)', () => {
       }
 
       const before = asked.length;
-      const stranger = await ask(others[4], CHAPTER_C);
-      expectDeniedBody(stranger.body, 'chapter.context.invalid');
+      for (const other of [others[4], others[5]]) {
+        const stranger = await ask(other, CHAPTER_C);
+        expect(stranger.status).toBe(403);
+        expectDeniedBody(stranger.body, 'chapter.context.invalid');
+      }
       expect(asked.length).toBe(before);
+    });
+
+    it("turns on nobody's switch but the signed-in person's, and says only that it isn't there", async () => {
+      await bootWith([CHAPTER_B], []);
+      const refused = await ask(
+        ['put', '/other-chapters/me', { on: true }],
+        CHAPTER_B,
+      );
+      expect(refused.status).toBe(404);
+      expect(refused.body.message).toBe('Setting not found');
+
+      for (const theirs of [{ user_id: USER_A }, { chapter_id: CHAPTER_A }]) {
+        await ask(
+          ['put', '/other-chapters/me', { on: false, ...theirs }],
+          CHAPTER_B,
+        );
+      }
+      const sent = JSON.stringify(asked);
+      expect(sent).toContain('set_chat_findable');
+      expect(sent).not.toContain(USER_A);
+      expect(sent).not.toContain(CHAPTER_A);
+      for (const on of ['true', 1, null, undefined]) {
+        const res = await ask(['put', '/other-chapters/me', { on }], CHAPTER_B);
+        expect(res.status).toBe(400);
+      }
+    });
+
+    it('tells a member who can be found that they find people, and of no chapter', async () => {
+      await bootWith([CHAPTER_B], []);
+      finder = 'none';
+      const list = await ask(['get', '/shared-conversations'], CHAPTER_B);
+      expect(list.body).toMatchObject({
+        finder: 'none',
+        finds_people: true,
+        findable: { on: true, schools: ['NS'], officer: false },
+      });
+      const chapters = await ask(['get', '/other-chapters'], CHAPTER_B);
+      expect(chapters.body).toEqual({ state: 'none', chapters: [] });
+      expect(asked.map(([name]) => name)).not.toContain(
+        'find_chapters_between',
+      );
+      const page = await ask(
+        ['get', `/other-chapters/${CHAPTER_A}`],
+        CHAPTER_B,
+      );
+      expect(page.status).toBe(404);
     });
 
     it('sends on the words of a request as typed, and a block only when asked for', async () => {

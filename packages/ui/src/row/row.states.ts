@@ -74,6 +74,15 @@ export const rowStates: Record<
     },
     draws: ["row", "title", "meta"],
   },
+  "a setting, whole": {
+    props: {
+      title: "Let people at Westfield State and Northgate Tech find me",
+      size: "base",
+      meta: "They see your name, photo, class, role and bio.",
+      wrap: "whole",
+    },
+    draws: ["row", "title", "meta"],
+  },
   "set to something": {
     props: { title: "Time zone", size: "base", value: "Eastern" },
     draws: ["row", "title", "value"],

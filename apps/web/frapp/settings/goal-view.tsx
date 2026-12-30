@@ -14,6 +14,7 @@ import { Group } from "@repo/ui/web/group";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
+import { Footnote } from "./footnote";
 import { SavedNumberRow } from "./saved-field";
 
 /**
@@ -54,7 +55,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
   const max = goalTypedMax(metric);
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
-      <Line>{WORDS.goalLine}</Line>
+      <Footnote>{WORDS.goalLine}</Footnote>
       <Group>
         <SavedNumberRow
           title={WORDS.everyone}
@@ -105,7 +106,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
           />
         ))}
       </Group>
-      {goal.rows.length > 0 ? <Line>{WORDS.roleEmpty}</Line> : null}
+      {goal.rows.length > 0 ? <Footnote>{WORDS.roleEmpty}</Footnote> : null}
       {goal.canAdd ? (
         <div>
           <Picker<string>
@@ -122,12 +123,5 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
         </div>
       ) : null}
     </div>
-  );
-}
-
-/** A muted line under a field or a group: what it does, who can change it. */
-export function Line({ children }: { children: string }) {
-  return (
-    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>
   );
 }

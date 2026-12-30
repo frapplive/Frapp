@@ -72,6 +72,7 @@ import type {
   ChatChannelReader,
   ChatChannelRow,
   ChatChannelSeatRow,
+  ChatFindableSetting,
   ChatFormResponse,
   ChatForwardedMessage,
   ChatLinkMemberState,
@@ -403,6 +404,9 @@ export interface Database {
       chat_channel_categories: TableDefinition<ChatChannelCategory>;
       chat_channel_seats: TableDefinition<ChatChannelSeatRow>;
       chat_channels: TableDefinition<ChatChannelRow>;
+      // `chat_findable_members` is left out on purpose. Its row counts only for
+      // someone who may still be found, so it is read and written only through
+      // `chat_findable_setting` and `set_chat_findable`.
       chat_form_responses: TableDefinition<ChatFormResponse>;
       chat_link_member_states: TableDefinition<ChatLinkMemberState>;
       chat_link_previews: TableDefinition<ChatLinkPreviewRow>;
@@ -970,6 +974,14 @@ export interface Database {
       chat_corpus_window_channels: {
         Args: { p_chapter_id: string; p_window_ids: string[] };
         Returns: { window_id: string; channel_id: string }[];
+      };
+      /**
+       * `20261230062534`. Whether people at other chapters can find someone, for
+       * their own app: one row, whoever they are.
+       */
+      chat_findable_setting: {
+        Args: { p_user_id: string; p_chapter_id: string };
+        Returns: ChatFindableSetting[];
       };
       /**
        * `20261130215144` (#4806). Stores a link preview read's card on the
@@ -1615,8 +1627,9 @@ export interface Database {
       /**
        * `20261229214206` (#9341). Who someone may write to at other chapters: by a
        * name or a job, in one chapter, or both. Nothing without a chapter or a
-       * word of two letters. 100 rows at most, whatever `p_limit` says.
+       * word of two letters. 500 rows at most, whatever `p_limit` says.
        * `20261230021227` added who they have to ask, and `reach`.
+       * `20261230062534` added members who can be found, who find people by name.
        */
       find_people_between_chapters: {
         Args: {
@@ -2981,6 +2994,14 @@ export interface Database {
           p_chapter_id: string;
         };
         Returns: ChatChannel[];
+      };
+      /**
+       * `20261230062534`. Turns that on or off, and answers what it now is. No row
+       * for someone who can't turn it on.
+       */
+      set_chat_findable: {
+        Args: { p_user_id: string; p_chapter_id: string; p_findable: boolean };
+        Returns: ChatFindableSetting[];
       };
       /**
        * `20260929213000` (#2877). Folds or unfolds one sidebar section for one

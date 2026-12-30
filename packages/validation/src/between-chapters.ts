@@ -3,12 +3,13 @@ import {
   COUNCIL_JOBS,
   type CouncilJob,
 } from "./council-officers";
+import { joinNames } from "./ai-copy";
 import { firstNameOf } from "./name-parts";
 
 /**
  * Conversations that people from more than one chapter are in: a council's job
- * channels, its announcements, and two officers writing to each other, the
- * first message of which can be a request
+ * channels, its announcements, and two people writing to each other, the first
+ * message of which can be a request
  * (`spec/behavior/chat/between-chapters.md`). The test every surface asks
  * before it offers what only a chapter's own channel has, and the words both
  * apps show.
@@ -195,7 +196,7 @@ export const BETWEEN_WORDS = {
   reportSent: "Frapp will look at it. They won't be told.",
   notHere: "They aren't in this conversation.",
 
-  // Two officers writing to each other.
+  // Two people writing to each other.
   /** New message's row, the page behind it and the section people are found in. */
   otherChapters: "Other chapters",
   /** The same for a council, which has no chapter of its own beside them. */
@@ -206,6 +207,8 @@ export const BETWEEN_WORDS = {
   people: "People",
   noChapters: "No other chapters yet",
   noPeople: "Nobody to message here",
+  /** Under a chapter's officers: whoever does no job there and can be found. */
+  members: "Members",
   chaptersLoading: "Loading chapters",
   chaptersFailed: "Couldn't load the chapters",
   /** The title over a chapter's page. */
@@ -227,7 +230,23 @@ export const BETWEEN_WORDS = {
   reportConversation: "Report conversation",
   reportLine: "Frapp gets their last 10 messages here.",
 
-  // The first message to an officer who can only be asked.
+  // The switch that lets people at other chapters find someone.
+  /** Schools go by their short names. None is left while nobody can find them. */
+  letFind: (schools: readonly string[]) =>
+    `Let people at ${joinNames(schools) || "other chapters"} find me`,
+  /** Only an officer is shown with their role. */
+  theySee: (schools: readonly string[], officer: boolean) =>
+    schools.length === 0
+      ? "Nobody can find you right now."
+      : officer
+        ? "They see your name, photo, class, role and bio."
+        : "They see your name, photo, class and bio.",
+  alreadyFound: "Officers can already find you.",
+  findableLoadFailed: "Couldn't load who can find you",
+  findableFailed: "Couldn't change who can find you",
+  findableRefused: "You can't be found right now.",
+
+  // The first message to someone who can only be asked.
   /** The row over Messages, and the list behind it. */
   requests: "Requests",
   /** What a screen reader hears on that row: "Requests, 2". */

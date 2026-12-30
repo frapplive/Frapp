@@ -17,6 +17,9 @@
 //   5. Requests: two asks, two answers, and an ask or an answer as an account or
 //      a chapter is deleted. Whichever is first, the other waits, and nothing is
 //      left half done, for a deleted account above all.
+//   6. A start as the other account or chapter is deleted: refused, no seat left.
+//   7. Two messages at once to someone who asked: one accepts it.
+//   8. Letting people find you as your membership ends: nothing is left on.
 //
 // Run it against a database with every migration applied:
 //   npm run check:shared-dm-race                    local Supabase (default URL)
@@ -479,6 +482,43 @@ try {
           false,
           { ...TALKING, words: 2 },
         ]),
+    );
+  }
+  {
+    const turnOn = async (c, who) =>
+      (
+        await c.query(`select findable from set_chat_findable($1, $2, true)`, [
+          who.user,
+          who.chapter,
+        ])
+      ).rows.map((r) => r.findable);
+    const leave = async (c, who) =>
+      (
+        await c.query(
+          `delete from members where user_id = $1 and chapter_id = $2`,
+          [who.user, who.chapter],
+        )
+      ).rowCount;
+    const left = async (who) =>
+      (
+        await admin.query(
+          `select 1 from chat_findable_members where user_id = $1`,
+          [who.user],
+        )
+      ).rowCount;
+    const x = await president();
+    await overlap(
+      "8. let people find them as they leave: no such setting, and nothing is on",
+      (h) => leave(h, x),
+      [(o) => turnOn(o, x)],
+      async (one, [two]) => differs([one, two, await left(x)], [1, [], 0]),
+    );
+    const y = await president();
+    await overlap(
+      "8. left as they let people find them: it goes with them",
+      (h) => turnOn(h, y),
+      [(o) => leave(o, y)],
+      async (one, [two]) => differs([one, two, await left(y)], [[true], 1, 0]),
     );
   }
 } catch (e) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   isSettingsPath,
   useGroups,
@@ -58,6 +58,7 @@ import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { AddLine } from "@repo/ui/web/add-line";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "@repo/ui/web/toast";
+import { Footnote } from "./footnote";
 import {
   ConfirmDelete,
   RoleRow,
@@ -401,13 +402,6 @@ function PresidencyStatus() {
       <SectionHeader title={PRESIDENCY_CLAIM_WORDS.title} />
       <Footnote>{line}</Footnote>
     </section>
-  );
-}
-
-/** One muted line under a group: what its rows share. */
-function Footnote({ children }: { children: ReactNode }) {
-  return (
-    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>
   );
 }
 

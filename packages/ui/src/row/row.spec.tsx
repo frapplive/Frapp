@@ -1,6 +1,6 @@
 import { color, radius, size, text } from "@repo/theme/phone";
 import type { ReactNode } from "react";
-import { Pressable } from "react-native";
+import { Pressable, Text } from "react-native";
 import { act } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -87,6 +87,23 @@ it("says a standing in heavier words beside its symbol, on the phone", () => {
   expect(styleOnPhone(rowLook, plain, "meta").fontFamily).toBe(
     text("meta").fontFamily,
   );
+});
+
+it("cuts a setting's title and line nowhere, and a wrapped row's after two", () => {
+  const cuts = (wrap: true | "whole") => {
+    const props = { title: "Let people find me", meta: "Their line", wrap };
+    return {
+      phone: draw(PhoneRow, props)
+        .findAllByType(Text)
+        .map((line) => line.props.numberOfLines as number | undefined),
+      web: draw(WebRow, props).findAll(
+        ({ type, props: { className } }) =>
+          typeof type === "string" && String(className).includes("line-clamp"),
+      ).length,
+    };
+  };
+  expect(cuts("whole")).toEqual({ phone: [undefined, undefined], web: 0 });
+  expect(cuts(true)).toEqual({ phone: [2, 2], web: 2 });
 });
 
 it("rounds a row of its own where no group's box holds it, on the phone", () => {
