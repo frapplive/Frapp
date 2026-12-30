@@ -18,11 +18,10 @@ import {
   findEvent,
 } from '../../ask/agent/tools-chapter/event-lines';
 import { oneLine } from '../../ask/ask-lines';
-import { memberAttendance } from '../../event-role-targeting';
 import { EventService } from '../../event.service';
 import { capped, item, type AppAnswer } from '../app-answer';
 import type { AppTool, AppToolContext } from '../app-tool';
-import { eventDay, eventHeading, eventLine } from './when';
+import { askedTo, eventDay, eventHeading, eventLine } from './when';
 
 /** How many events a name that fits several lists. */
 const CHOICES = 6;
@@ -58,11 +57,7 @@ export class EventAppTool implements AppTool<z.infer<typeof input>> {
     if (!found.event) return this.choices(found.others, context);
     const event = found.event;
     const { shown, more } = capped(event.agenda ?? []);
-    const asked = memberAttendance(
-      event,
-      context.member.role_ids,
-      context.userId,
-    );
+    const asked = askedTo(event, context);
     return {
       title: oneLine(event.name),
       detail: [eventHeading(event, context), oneLine(event.location)]

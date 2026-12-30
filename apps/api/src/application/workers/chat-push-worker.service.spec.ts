@@ -47,6 +47,7 @@ import {
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import { ChannelAccessService } from '../services/channel-access.service';
 import { RbacService } from '../services/rbac.service';
 import {
@@ -75,6 +76,27 @@ jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(),
   captureMessage: jest.fn(),
 }));
+
+/**
+ * `ChatBlockService` over a stub of its per-chapter filter, which is the one a
+ * chapter's own channel asks. Conversations between chapters run on the real
+ * service in `chat-push-worker.between.spec.ts`.
+ */
+function chapterBlocks(
+  filterOutBlockers: (
+    chapterId: string,
+    senderId: string | null,
+    recipientIds: string[],
+  ) => Promise<string[]> | string[],
+) {
+  return {
+    filterOutBlockersIn: (
+      channel: CachedChannelRow,
+      senderId: string | null,
+      recipientIds: string[],
+    ) => filterOutBlockers(channel.chapter_id ?? '', senderId, recipientIds),
+  };
+}
 
 describe('ChatPushWorkerService', () => {
   let service: ChatPushWorkerService;
@@ -213,6 +235,7 @@ describe('ChatPushWorkerService', () => {
       },
       { provide: CHAT_MESSAGE_REPOSITORY, useValue: {} },
       { provide: CHAT_MUTE_REPOSITORY, useValue: {} },
+      { provide: SHARED_CONVERSATION_REPOSITORY, useValue: {} },
       ChannelAccessService,
     ];
   }
@@ -291,7 +314,7 @@ describe('ChatPushWorkerService', () => {
         },
         {
           provide: ChatBlockService,
-          useValue: { filterOutBlockers },
+          useValue: chapterBlocks(filterOutBlockers),
         },
       ],
     }).compile();
@@ -1126,12 +1149,9 @@ describe('ChatPushWorkerService', () => {
     const sendBatch = jest
       .fn()
       .mockResolvedValue({ invalidTokens: [], accepted: [] });
-    const realBlockService = {
-      filterOutBlockers: jest.fn(
-        async (_chapterId: string, senderId: string | null, ids: string[]) =>
-          senderId === 'author' ? ids.filter((id) => id !== 'blocker') : ids,
-      ),
-    };
+    const realBlockService = chapterBlocks((_chapterId, senderId, ids) =>
+      senderId === 'author' ? ids.filter((id) => id !== 'blocker') : ids,
+    );
 
     const mod = await Test.createTestingModule({
       providers: [
@@ -1165,12 +1185,14 @@ describe('ChatPushWorkerService', () => {
                 user_id: 'blocker',
                 token: 'ExponentPushToken[blocker]',
                 draws_chat_pushes: false,
+                opens_shared_chats: false,
               },
               {
                 id: 't-2',
                 user_id: 'bystander',
                 token: 'ExponentPushToken[bystander]',
                 draws_chat_pushes: false,
+                opens_shared_chats: false,
               },
             ]),
             deleteByToken: jest.fn().mockResolvedValue(undefined),
@@ -2999,7 +3021,7 @@ describe('ChatPushWorkerService', () => {
             // returns before the audience is filtered at all; the provider is
             // here to satisfy the injector, not to be consulted.
             provide: ChatBlockService,
-            useValue: { filterOutBlockers: jest.fn() },
+            useValue: chapterBlocks(jest.fn()),
           },
         ],
       }).compile();
@@ -3363,9 +3385,8 @@ describe('ChatPushWorkerService', () => {
             {
               provide: ChatBlockService,
               useValue: {
-                filterOutBlockers: jest.fn(
-                  (_c: string, senderId: string | null, ids: string[]) =>
-                    traced(`blocks.filterOutBlockers(${senderId})`, () => ids),
+                ...chapterBlocks((_c, senderId, ids) =>
+                  traced(`blocks.filterOutBlockers(${senderId})`, () => ids),
                 ),
                 listBlockedUserIds: jest.fn().mockResolvedValue([]),
               },

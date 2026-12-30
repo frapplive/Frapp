@@ -52,7 +52,7 @@ export function addressWith(href: string, changes: AddressChanges): string {
  * The current address, serialized the way `addressWith` writes one (`+` for a
  * space, `?flag=`), so the two compare equal.
  */
-function currentAddress(): string {
+export function currentAddress(): string {
   return addressWith(relative(new URL(window.location.href)), {});
 }
 
@@ -234,9 +234,9 @@ export function backToPage(href: string): boolean {
 
 /**
  * Goes to `href` without asking the server, when it is the page already
- * open with another query (one conversation to the next on `/chat`), and
- * says whether it did. Another page needs the router, so it answers
- * `false` and leaves the address alone.
+ * open with another query (one conversation to the next on `/chat`) or one
+ * `ownPage` names, and says whether it did. Any other address needs Next's
+ * router, so it answers `false` and leaves the address alone.
  *
  * `router.push` asks the server for the page again even when only the query
  * changed: the new app's pages are served from `/x` by a cookie rewrite,
@@ -249,24 +249,24 @@ export function backToPage(href: string): boolean {
  * over the one under it, since nothing closes back to the last
  * conversation. A replace keeps the entry's mark.
  *
- * `sameWindow` widens "the page already open" to every address one mounted
- * window draws from the address, so a move from one to another may change
- * the pathname too (Settings' pages, #7605). Next keeps the page it has
- * mounted and its server props, so such a window reads where it is from
- * `usePathname` and `useSearchParams`, which follow the move. Back, Forward
- * and a reload stay right: the first two restore the tree Next stored with
- * the entry, and a reload asks the server for the address shown.
+ * `ownPage` says which addresses the shell draws itself, so a move from one
+ * to another may change the pathname too (#7605, #9423; the shell's table is
+ * `frapp/shell/page-views.tsx`). Next keeps the page it has mounted and its
+ * server props, so what the shell draws reads where it is from `usePathname`
+ * and `useSearchParams`, which follow the move. Back, Forward and a reload
+ * stay right: the first two restore the tree Next stored with the entry, and
+ * a reload asks the server for the address shown.
  */
 export function goWithinPage(
   href: string,
   mode: "push" | "replace" = "push",
-  sameWindow?: (pathname: string) => boolean,
+  ownPage?: (pathname: string) => boolean,
 ): boolean {
   const target = new URL(href, window.location.href);
   if (target.origin !== window.location.origin) return false;
   if (
     target.pathname !== window.location.pathname &&
-    !(sameWindow?.(target.pathname) && sameWindow(window.location.pathname))
+    !(ownPage?.(target.pathname) && ownPage(window.location.pathname))
   ) {
     return false;
   }
@@ -275,4 +275,43 @@ export function goWithinPage(
   if (mode === "push") window.history.pushState({}, "", to);
   else window.history.replaceState(ownState(), "", to);
   return true;
+}
+
+/** Where Next keeps its page on a history entry. */
+const NEXT_PAGE = "__PRIVATE_NEXTJS_INTERNALS_TREE";
+
+/** The page Next holds, as it wrote it on the entry shown. */
+export function heldPage(): unknown {
+  return (window.history.state as Record<string, unknown> | null)?.[NEXT_PAGE];
+}
+
+/**
+ * Keeps Back and Forward from asking the server, between the addresses the
+ * shell draws itself (`ownPage`, #9423). Next restores the page it stored
+ * with an entry. One from before the app last loaded names a page this load
+ * doesn't hold, so Next asks the server for it, and after a deploy the
+ * answer loads the whole app. The shell draws by the address alone, so such
+ * an entry is given the page Next holds now (`held`), and Next hears of
+ * that one. Returns how to stop.
+ */
+export function keepOwnPagesOnBack(
+  ownPage: (pathname: string) => boolean,
+  held: () => unknown,
+): () => void {
+  let handingOn = false;
+  const onPop = (event: PopStateEvent) => {
+    if (handingOn || !ownPage(window.location.pathname)) return;
+    const state = event.state as Record<string, unknown> | null;
+    const page = held();
+    if (!state?.__NA || page === undefined) return;
+    event.stopImmediatePropagation();
+    const now = { ...state, [NEXT_PAGE]: page };
+    // It carries Next's mark, so this write passes its router by.
+    window.history.replaceState(now, "");
+    handingOn = true;
+    window.dispatchEvent(new PopStateEvent("popstate", { state: now }));
+    handingOn = false;
+  };
+  window.addEventListener("popstate", onPop, true);
+  return () => window.removeEventListener("popstate", onPop, true);
 }

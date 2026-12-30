@@ -11,6 +11,12 @@ const state = vi.hoisted(() => ({
   unreadOnly: false,
 }));
 
+const memberDisplayNames = vi.hoisted(() => () => ({
+  nameFor: () => null,
+  avatarFor: () => null,
+  avatarTintFor: () => null,
+}));
+
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -34,17 +40,22 @@ vi.mock("@repo/hooks", async () => {
     ...names,
     useChapterAccent: () => null,
     useViewerUserId: () => "me",
-    useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
+    useAllUnread: () => ({ data: state.unread, isError: false }),
     useSidebarPreferences: () => ({
       filters: { unreadOnly: state.unreadOnly, hideMuted: false },
     }),
-    useMemberDisplayNames: () => ({
-      nameFor: () => null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-    }),
+    useMemberDisplayNames: memberDisplayNames,
   };
 });
+// What `useConversationFace` reads, mocked where each one lives.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useViewerUserId: () => "me",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMemberDisplayNames: memberDisplayNames,
+}));
 // Which conversations there are, their order and a hold's rows are Messages'
 // own (`messages-list.spec.tsx`).
 vi.mock("./messages-list", () => ({
@@ -57,6 +68,7 @@ vi.mock("./messages-list", () => ({
   useConversationMenus: () => ({ entriesFor: () => [], node: null }),
 }));
 
+import { directFixture } from "@repo/hooks/shared-conversation-fixtures";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../ui/provider";
 import { PeopleStrip } from "./people-strip";
@@ -106,6 +118,17 @@ describe("the people atop Chat (#9142)", () => {
     expect(screenText(tree!)).not.toContain("Ellis");
     act(() => people()[1]!.props.onPress());
     expect(onOpen).toHaveBeenCalledWith("b");
+  });
+
+  it("draws someone at another chapter by first name, with their letters", () => {
+    state.ordered = [{ ...directFixture("sdm"), name: "Kai Reyes" }];
+    draw();
+    expect(screenText(tree!).split("\n")).toEqual(
+      expect.arrayContaining(["Kai", "ΔΝΡ"]),
+    );
+    expect(people()[0]!.props.accessibilityLabel).toBe(
+      "Kai Reyes, Delta Nu Rho",
+    );
   });
 
   it("lets only the first with something new say it", () => {

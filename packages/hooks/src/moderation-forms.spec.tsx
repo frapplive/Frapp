@@ -11,7 +11,7 @@ import {
 } from "@repo/chat-core/block-copy";
 import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
-import { CHAT_TIMEOUT_DURATIONS } from "@repo/validation";
+import { BETWEEN_WORDS, CHAT_TIMEOUT_DURATIONS } from "@repo/validation";
 import {
   TIMEOUT_DURATION_CHOICES,
   useBlockForm,
@@ -457,6 +457,29 @@ describe("useBlockForm", () => {
     expect(toasts.sayFailed).toHaveBeenCalledWith(
       blockFailedTitle("Sam"),
       BLOCK_NOT_A_MEMBER_BODY,
+    );
+  });
+
+  it("says they aren't in the conversation, not the chapter, between chapters", () => {
+    const toasts = makeToasts();
+    const { result } = renderHook(() =>
+      useBlockForm({
+        target: SAM,
+        onClose: vi.fn(),
+        between: true,
+        block: {
+          isPending: false,
+          mutate: (_id, opts) =>
+            opts?.onError?.({ status: 404, message: "Member not found" }),
+        },
+        toasts,
+      }),
+    );
+
+    act(() => result.current.confirm());
+    expect(toasts.sayFailed).toHaveBeenCalledWith(
+      blockFailedTitle("Sam"),
+      BETWEEN_WORDS.notHere,
     );
   });
 

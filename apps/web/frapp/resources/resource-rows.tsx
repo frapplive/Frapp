@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import {
   RESOURCES_WORDS,
@@ -27,6 +26,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { placePath } from "./resource-paths";
+import { Link } from "@repo/ui/web/page-move";
 
 /** What kind of file it is, by its letters, or a symbol where it has none. */
 export function KindTile({

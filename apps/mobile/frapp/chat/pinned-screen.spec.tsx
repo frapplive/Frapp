@@ -86,7 +86,7 @@ vi.mock("@/frapp/chat/system-avatar", () => ({ systemAvatar: () => 7 }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: undefined }),
-  useChannels: () => ({
+  useAllChannels: () => ({
     data: [state.channel],
     isError: false,
     isFetching: false,

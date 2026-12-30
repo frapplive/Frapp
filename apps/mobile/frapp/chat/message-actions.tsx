@@ -63,6 +63,7 @@ import { captureUiEvent } from "@repo/observability/identified-posthog";
 import {
   can,
   CONTROL_WORDS,
+  isBetweenChapters,
   MESSAGE_MENU_WORDS,
   messageLinkUrl,
   type ChatMessageFlag,
@@ -104,9 +105,9 @@ export type MessageActionsInput = {
    * message edits as a channel post, a reply as a reply (#7667).
    */
   canPost: boolean | ((message: ChatMessage) => boolean);
-  /** `channelAllowsReplies` for the channel. */
+  /** The member may stage a quote reply here, which is a post. */
   canReply: boolean;
-  /** The member holds `channels:manage`. */
+  /** `channels:manage`, or `can_remove` between chapters. */
   canManage: boolean;
   isAuditLog: boolean;
   /** The member can react here: the menu's reactions row is drawn. */
@@ -146,8 +147,9 @@ export type MessageActionsInput = {
   startEdit?: ((message: ChatMessage) => void) | null;
   /**
    * Today's other rows (#7590), each drawn only where it is given. The
-   * conversation, for Mute's "in #channel" and whether Time out and Mute
-   * reach it (a DM is never timed out or muted).
+   * conversation, for Mute's "in #channel", whether Time out and Mute reach
+   * it (a DM is never timed out or muted), and what its menu leaves out
+   * between chapters.
    */
   channel?: { name: string; type?: string | null };
   /** The member's permissions: Time out and Mute read `members:*`. */
@@ -266,6 +268,7 @@ export function useMessageActions(input: MessageActionsInput): {
     meeting = null,
     closeCard = null,
   } = input;
+  const between = !!channel && isBetweenChapters(channel);
   const { add: addToAgenda } = useMessageToAgenda({
     channelId,
     meeting,
@@ -360,6 +363,7 @@ export function useMessageActions(input: MessageActionsInput): {
       threads: !!openThread,
       // The phone's place for it: after Reply in thread (R6Phones).
       forwardIn: "main",
+      between,
     });
     const { actions, copyText } = base;
     if (!actions.canOpen) return NO_MENU;
@@ -520,6 +524,7 @@ export function useMessageActions(input: MessageActionsInput): {
     canPost,
     canManage,
     isAuditLog,
+    between,
     blockState,
     setPinned,
     markUnread,
@@ -588,6 +593,7 @@ export function useMessageActions(input: MessageActionsInput): {
         target={blocking}
         onClose={() => setBlocking(null)}
         onNotAMember={onNotAMember}
+        sharedChannelId={between ? channelId : null}
       />
       <WhenSheet
         open={reminding !== null}

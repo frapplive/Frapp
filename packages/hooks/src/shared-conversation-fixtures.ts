@@ -1,0 +1,184 @@
+import type { OutsidePerson } from "@repo/chat-core/first-message";
+import type { SharedPerson } from "./conversation-people";
+import type {
+  SharedConversation,
+  SharedConversations,
+  SharedDirect,
+} from "./shared-conversations-cache";
+
+/** Conversations between chapters for specs, as the API answers them. */
+
+const COUNCIL = "c0c0c0c0-0000-4000-8000-000000000001";
+
+/** A council's Presidents: 17 of them and 2 of its officers, all read. */
+export function sharedConversationFixture(
+  id: string,
+  over: Partial<SharedConversation> = {},
+): SharedConversation {
+  return {
+    id,
+    type: "COUNCIL_JOB",
+    job: "President",
+    name: "Presidents",
+    can_post: true,
+    can_remove: false,
+    officers: 17,
+    council_officers: 2,
+    chapters: 17,
+    unread: {
+      channel_id: id,
+      unread_count: 0,
+      mention_count: 0,
+      last_read_at: null,
+      first_unread_at: null,
+    },
+    latest: null,
+    notification: { channel_id: id, level: "all" },
+    ...over,
+  };
+}
+
+/** Kai Reyes, President of Delta Nu Rho, who has written back. */
+export function directFixture(
+  id: string,
+  over: Partial<SharedDirect> = {},
+): SharedDirect {
+  return {
+    id,
+    type: "SHARED_DM",
+    created_at: "2026-12-28T12:00:00.000Z",
+    person: {
+      user_id: "kai",
+      name: "Kai Reyes",
+      avatar_url: "https://cdn.test/kai.png",
+      title: "President",
+    },
+    chapter: {
+      id: "delta",
+      name: "Delta Nu Rho",
+      mark_text: "ΔΝΡ",
+      color: "#7A4A2B",
+    },
+    closed: null,
+    can_post: true,
+    texts_left: null,
+    can_report: true,
+    hidden: false,
+    unread: {
+      channel_id: id,
+      unread_count: 0,
+      mention_count: 0,
+      last_read_at: null,
+      first_unread_at: null,
+    },
+    latest: null,
+    notification: { channel_id: id, level: "all" },
+    ...over,
+  };
+}
+
+/** The same person as the finder answers them. */
+export function outsidePersonFixture(
+  over: Partial<OutsidePerson> = {},
+): OutsidePerson {
+  return {
+    user_id: "kai",
+    name: "Kai Reyes",
+    avatar_url: "https://cdn.test/kai.png",
+    title: "President",
+    chapter: {
+      id: "delta",
+      name: "Delta Nu Rho",
+      mark_text: "ΔΝΡ",
+      color: "#7A4A2B",
+      kind: "chapter",
+    },
+    ...over,
+  };
+}
+
+/** One council's conversations. */
+export function sharedListFixture(
+  channels: SharedConversation[],
+  over: Partial<SharedConversations> = {},
+): SharedConversations {
+  return {
+    stopped: null,
+    finder: "none",
+    direct: [],
+    councils: [
+      {
+        id: COUNCIL,
+        name: "State IFC",
+        mark_text: null,
+        color: "#1F4E79",
+        channels,
+      },
+    ],
+    ...over,
+  };
+}
+
+/** Someone in one now, for the chapter `chapter_id`. */
+export function sharedPersonFixture(
+  user_id: string,
+  over: Partial<SharedPerson> = {},
+): SharedPerson {
+  return {
+    user_id,
+    name: `Name of ${user_id}`,
+    avatar_url: null,
+    chapter_id: "chapter-1",
+    here: true,
+    council: false,
+    title: "President",
+    chapter_name: "Name of chapter-1",
+    class_year: null,
+    bio: null,
+    ...over,
+  };
+}
+
+type ChatReads = Record<
+  | "useChannels"
+  | "useChannelUnreadCounts"
+  | "useChannelLatestMessages"
+  | "useChannelNotificationPreferences",
+  unknown
+>;
+
+/**
+ * `./shared-conversations` for a member with nothing between chapters, over
+ * the reads of `./use-chat` a spec put in place of the real ones.
+ */
+export function nothingShared(chat: ChatReads) {
+  return {
+    useSharedConversations: () => ({ data: undefined }),
+    useSharedLatest: () => ({ data: undefined }),
+    useAllChannels: chat.useChannels,
+    useAllUnread: chat.useChannelUnreadCounts,
+    useAllLatest: chat.useChannelLatestMessages,
+    useAllLevels: chat.useChannelNotificationPreferences,
+  };
+}
+
+/**
+ * `./other-chapters` and `./other-chapters-view` for a member who can message
+ * nobody at another chapter: what New message reads of each.
+ */
+export function noOtherChapters() {
+  return {
+    useFinderState: () => "none" as const,
+    useOtherChaptersRow: () => null,
+    useOutsidePeople: () => ({
+      people: [],
+      asked: false,
+      coming: false,
+      failed: false,
+      error: null,
+      retry: () => undefined,
+      retrying: false,
+    }),
+    useStartDirect: () => ({ mutateAsync: () => Promise.reject(new Error()) }),
+  };
+}

@@ -50,6 +50,24 @@ it("tells your own by its side, and says whose it is on web alone", () => {
   ]);
 });
 
+it("puts whose chapter they speak for between the name and the time", () => {
+  const { tag, ...tess } = bylineStates["someone from another chapter"]!;
+  const read = "Tess Vaughn|ΔΝΡ|President|4:12 PM";
+  const at = { ...tess, tag, ...SENT };
+  expect(words(draw(PhoneByline, at)).join("|")).toBe(read);
+  const web = words(draw(WebByline, at));
+  expect(web.filter((said) => !String(said).includes(",")).join("|")).toBe(
+    read,
+  );
+  for (const lead of [draw(WebLead, at), draw(PhoneLead, at)])
+    expect(said(lead).replaceAll("\u00a0", " ")).toMatch(
+      /Tess Vaughn.*ΔΝΡ *President/,
+    );
+  // Your side says whose yours is, so it has no name for a tag to follow.
+  for (const own of [WebByline, PhoneByline])
+    expect(words(draw(own, { ...at, own: true })).join()).not.toContain("ΔΝΡ");
+});
+
 it("opens the sender from their name, over the words or leading them", () => {
   const open = vi.fn();
   const who = { name: "Maya Kim", onOpen: open };

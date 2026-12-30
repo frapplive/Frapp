@@ -28,11 +28,11 @@ The old text is in Git history at `d12b766`.
 
 ## Shell cache
 
-- Web and the phone keep a few answers so a return visit can draw before the network answers (Paul, 2026-11-26: "some of this should be cached and queried in layers"). The answers are one list for both apps, `KEPT_SHELL_PARTS` in `@repo/hooks`: the roster, the chapter's name and look, its events, the member's open tasks and the ones they gave that someone still has to do, the channel categories, and the member's own permissions, roles and channel-list arrangement. Beside them each device keeps how tall the sections over the channel list were, so the list holds their place while they load (`home-places.ts`).
+- Web and the phone keep a few answers so a return visit can draw before the network answers (Paul, 2026-11-26: "some of this should be cached and queried in layers"). The answers are one list for both apps, `KEPT_SHELL_PARTS` in `@repo/hooks`: the roster, the chapter's name and look, its events, the member's open tasks and the ones they gave that someone still has to do, the channel categories, whether the server has AI, and the member's own permissions, roles and channel-list arrangement. Beside them each device keeps how tall the sections over the channel list were, so the list holds their place while they load (`home-places.ts`).
 - They are drawn before the access check finishes, for a member the check let in on the last visit to this device (Paul, 2026-12-22, [#8691](https://github.com/frapplive/Frapp/issues/8691)). The member sees only what they already saw there. Someone just removed can see their old copy for a moment.
 - Until the check finishes:
   - nothing new reaches the screen, and no write leaves. The API client holds every request but the check's own and the release ring's (`accessHoldFor`), and drops them if the check refuses or the open chapter changes. A read sent in the instant before the copy was read off the device does leave, and its answer is held. So do the reads of what a tapped notification opens, a chat (`GET /v1/channels/{id}/open`) or a thread and its replies (`GET /v1/channels/{id}/threads/{rootId}` and its `/messages`), which leave at the tap so the message is ready when the check passes (Paul, 2026-12-24, #8982 and #9003). Their answers wait for the check even with no copy on screen, and any other thread on screen waits as the rest does;
-  - only the shell, the open channel, the phone's channel list and the Calendar are drawn. Any other page keeps its loading shape;
+  - only the shell, the open channel, the phone's channel list, the Calendar and the list of pages in web's Settings are drawn. Any other page keeps its loading shape, each page in Settings included;
   - nothing starts by itself: no open channel takes live messages, no What's new, and on web no other Realtime or presence. The phone's own connection and presence start with the app, above the gate.
 - When the check says the member has lost the chapter, everything kept is deleted, chat's copy included. On the phone, whatever was kept of another chapter or member also goes each time a chapter opens, because a renewed sign-in no longer names the chapter that was lost.
 - A check that failed (a server error, a timeout) deletes nothing and takes nothing off the screen. A toast says so with Try again, and the check runs again by itself.
@@ -44,7 +44,7 @@ The old text is in Git history at `d12b766`.
   - an event's notes, agenda, description, attachments and check-in zone, because no list draws them;
   - who may see or post in a category, because that decides something;
   - money, and anyone else's contact details.
-- A row from another build is dropped unread, so an old shape is never drawn after a deploy. The heights over the channel list are kept across builds: they are only numbers, and without them the list would move on the first open after every deploy.
+- A row outlives a new version of the app, so a load straight after a deploy draws as fast as any other. A row written in another shape is dropped unread: `KEPT_ROW_SHAPE` (`packages/hooks/src/kept-rows.ts`) is raised when what is kept changes, and `kept-shape.spec.ts` fails until it is. The spec sees fields the contract describes and the lists we pick; for tasks and categories it sees only which fields are kept. A page that throws drops the rows: on web at once, so Try again starts without them, and on the phone for the next launch.
 - A device that kept no heights, on a first visit, draws the sections over the channels (Setup, Now or Up next, Needs you and Frapp Intelligence on web; Up next and the people from Messages on the phone) and the channels together, behind the channel list's own bars. The sections wait for the channels, and the channels at most a second for the sections (`FIRST_VISIT_WAIT_MS`), so only a very slow section can still land after them.
 - Sign-out closes web's store before it starts, so an answer that lands during the sign-out isn't written back.
 - Accepted: a session revoked from another device still draws its member's rows on this one until a live read is refused.
@@ -61,7 +61,7 @@ The old text is in Git history at `d12b766`.
 ## Per-Domain Cache Configuration
 
 - Chat messages never go stale on their own, because Realtime keeps them fresh. Any path that can miss a live update must read again itself.
-- The messages kept on the device for a channel's next open keep their reactions and votes, so nothing grows when the live ones land. The server's newest page replaces them whole.
+- The messages kept on the device for a channel's next open keep their reactions and votes, so nothing grows when the live ones land. The server's newest page replaces them whole. Messages [between chapters](../../behavior/chat/between-chapters.md) are never kept, because they are other chapters' words.
 - Realtime's catch-up brings new messages, not the votes, reactions, reply counts or pins changed on kept ones. Both apps keep a channel's messages for hours after the member leaves it, so it opens on them. One left for ten minutes or more is read again behind its rows as it opens.
 - A read that returns a signed link goes stale well before the link expires. A press that opens or downloads a file asks for a new link (`staleTime: 0`, or a mutation).
 

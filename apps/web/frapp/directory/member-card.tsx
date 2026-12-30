@@ -7,7 +7,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { useRouter } from "next/navigation";
 import {
   DIRECTORY_WORDS as WORDS,
   useMemberByUserId,
@@ -75,6 +74,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 import { copyText } from "@repo/ui/web/copy";
 import { FactRow } from "@repo/ui/web/fact";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** The way back from a step inside the card, for whoever holds its Escape. */
 export type MemberCardStepBack = RefObject<(() => void) | null>;
@@ -171,7 +171,7 @@ export function MemberCard({
 
   if (!member) {
     return (
-      <div className={CARD_CLASS}>
+      <div className={MEMBER_CARD_CLASS}>
         {page.missing ? (
           <>
             <CardTop onClose={onClose} />
@@ -196,7 +196,7 @@ export function MemberCard({
   }
 
   return (
-    <div className={CARD_CLASS}>
+    <div className={MEMBER_CARD_CLASS}>
       <MemberBody
         member={member}
         page={page}
@@ -275,7 +275,8 @@ export function MemberCard({
   );
 }
 
-const CARD_CLASS = "fr:flex fr:flex-col fr:gap-3 fr:p-3";
+/** How a card is laid out in its popup. */
+export const MEMBER_CARD_CLASS = "fr:flex fr:flex-col fr:gap-3 fr:p-3";
 
 const MENU_ICONS: Record<MemberMenuIcon, SymbolName> = {
   edit: "edit",

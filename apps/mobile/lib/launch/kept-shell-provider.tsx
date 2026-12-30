@@ -24,7 +24,6 @@ import {
   readKeptShell,
   writeKeptShellRow,
 } from "./kept-shell";
-import { keptShellBuild } from "./kept-shell-build";
 
 type RosterRow = components["schemas"]["MemberRosterEntryDto"];
 
@@ -52,13 +51,6 @@ function useKeptShellScope(): [string, string] | [null, null] {
   return [userId, chapterId];
 }
 
-/** Read once per launch: a running process never changes its build. */
-let build: string | null = null;
-function currentBuild(): string {
-  build ??= keptShellBuild();
-  return build;
-}
-
 /**
  * Reads the shell rows for the signed-in member's chapter once, and offers
  * them to the surfaces that draw from them while their live read is out
@@ -80,20 +72,18 @@ export function KeptShellProvider({ children }: { children: ReactNode }) {
     if (!authUserId || !chapterId) return;
     let cancelled = false;
     const generation = firstPaintGeneration();
-    void readKeptShell({ authUserId, chapterId, build: currentBuild() }).then(
-      (rows) => {
-        if (!cancelled) {
-          setSnapshot({
-            scope: `${authUserId}|${chapterId}`,
-            generation,
-            kept: keptShellFrom((part) => rows[part], null),
-            roster: Array.isArray(rows.roster)
-              ? (rows.roster as RosterRow[])
-              : null,
-          });
-        }
-      },
-    );
+    void readKeptShell({ authUserId, chapterId }).then((rows) => {
+      if (!cancelled) {
+        setSnapshot({
+          scope: `${authUserId}|${chapterId}`,
+          generation,
+          kept: keptShellFrom((part) => rows[part], null),
+          roster: Array.isArray(rows.roster)
+            ? (rows.roster as RosterRow[])
+            : null,
+        });
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -128,7 +118,6 @@ export function useKeptShellRuntime(): void {
     return keepShellAnswers(queryClient, {
       authUserId,
       chapterId,
-      build: currentBuild(),
     });
   }, [queryClient, authUserId, chapterId]);
 }
@@ -154,7 +143,7 @@ export function useKeptCopy(): {
       if (!authUserId || !chapterId) return;
       writeKeptShellRow(
         firstPaintGeneration(),
-        { authUserId, chapterId, build: currentBuild() },
+        { authUserId, chapterId },
         KEPT_OPEN_PART,
         open,
         Date.now(),
@@ -177,7 +166,7 @@ export function useKeepHomeHeights(): (heights: HomeHeights) => void {
       if (!authUserId || !chapterId) return;
       writeKeptShellRow(
         firstPaintGeneration(),
-        { authUserId, chapterId, build: currentBuild() },
+        { authUserId, chapterId },
         KEPT_HOME_PART,
         heights,
         Date.now(),

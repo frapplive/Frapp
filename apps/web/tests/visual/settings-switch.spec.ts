@@ -47,8 +47,7 @@ const PAGES = [
  * document, or an RSC payload that isn't a `<Link>`'s fetch ahead (those
  * carry `next-router-prefetch` and run in the background). A *full* fetch
  * ahead (`usePrefetchPages`) carries no such header in Next 16.5, so one
- * made inside a watch would count here; the window makes its one (chat, for
- * closing) as it mounts, before any watch starts.
+ * made inside a watch would count here; the shell makes none for its own pages.
  */
 function asksForPage(request: Request): boolean {
   if (request.resourceType() === "document") return true;

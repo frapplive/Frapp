@@ -120,6 +120,22 @@ export class RegisterPushTokenDto {
   @IsOptional()
   @IsStrictBoolean()
   draws_chat_pushes?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether this build can open a conversation between chapters. Only a token that says so is pushed about one. Omitted means no, and is stored as false.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  opens_shared_chats?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether this build can open a conversation with one person at another chapter. Only a token that says so is pushed about one, and someone whose phones all say no can not be found by other chapters. Omitted means no, and is stored as false.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  opens_shared_direct?: boolean;
 }
 
 export class ListNotificationPreferencesQueryDto {

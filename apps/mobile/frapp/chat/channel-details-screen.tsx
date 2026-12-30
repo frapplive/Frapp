@@ -1,4 +1,4 @@
-import { SIDE_PANE_WORDS, can } from "@repo/validation";
+import { SIDE_PANE_WORDS, can, isBetweenChapters } from "@repo/validation";
 import {
   canSetChannelBackground,
   canSetChannelDisplayLock,
@@ -15,6 +15,7 @@ import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { ChannelDetails } from "./channel-details";
+import { MembersScreen } from "./members-screen";
 import { ChannelMissing, useScreenChannel } from "./screen-channel";
 
 /**
@@ -23,10 +24,23 @@ import { ChannelMissing, useScreenChannel } from "./screen-channel";
  * row's long press and Settings › Chat › Channels, as web opens its Details
  * pane from the same places. Titled with the channel; its members are a row
  * that opens them (`membersPath`), where web's pane shows a strip of faces
- * and See all.
+ * and See all. One between chapters has nothing here a chapter could change,
+ * so its members are all of it.
  */
 export function ChannelDetailsScreen({ channelId }: { channelId: string }) {
-  const { channel, channels } = useScreenChannel(channelId);
+  const found = useScreenChannel(channelId);
+  return found.channel && isBetweenChapters(found.channel) ? (
+    <MembersScreen channelId={channelId} />
+  ) : (
+    <Details channelId={channelId} {...found} />
+  );
+}
+
+function Details({
+  channelId,
+  channel,
+  channels,
+}: { channelId: string } & ReturnType<typeof useScreenChannel>) {
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   const viewerId = useViewerUserId();

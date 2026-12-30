@@ -17,14 +17,10 @@ import {
   lastChannelLandingId,
   NEW_MESSAGE_TITLE,
   orderConversations,
-  otherMemberId,
   previewNames,
   sidebarUnreadCounts,
   unreadAnnouncement,
   useActiveChapterId,
-  useChannelLatestMessages,
-  useChannels,
-  useChannelUnreadCounts,
   useFrappClientIfAny,
   useMemberDisplayNames,
   useReopenConversation,
@@ -32,20 +28,35 @@ import {
   type ChapterCategoryRow,
   useSidebarThreads,
 } from "@repo/hooks";
+import { onFirstTry, useFirstHold } from "@repo/hooks/first-try";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { useKeptView } from "@repo/hooks/kept-view";
+import { useConversationFace } from "@repo/hooks/conversation-face";
+import {
+  useAllChannels,
+  useAllLatest,
+  useAllUnread,
+} from "@repo/hooks/shared-conversations";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   CONVERSATION_MENU_WORDS,
+  isBetweenChapters,
   isDirectChannel,
+  isOneToOne,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
   ONE_SHOT_ADDRESS_PARAMS,
+  OTHER_CHAPTERS_ALL,
+  WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
-import { closeAddress, pushAddress } from "@/lib/address/address";
+import {
+  closeAddress,
+  pushAddress,
+  replaceAddress,
+} from "@/lib/address/address";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import {
   CHAT_MESSAGE_PARAM,
@@ -81,6 +92,7 @@ import { Conversation } from "./conversation";
 import { useNewMessageDraftKept } from "@repo/hooks/use-new-message";
 import { MessagesListSkeleton } from "./messages-frame";
 import { NewMessagePane } from "./new-message-pane";
+import { OtherChaptersPane } from "./other-chapters";
 import {
   isCandidateChannelId,
   prefetchConversationMessages,
@@ -95,7 +107,7 @@ import { withMessage, withThread } from "./side-pane";
  * conversation named here moves on to Messages, as today's does.
  */
 export function ChatPage() {
-  const { channels, query } = useChapterChannels();
+  const { channels, query } = useOpenableChannels();
   const listed = useMemo(
     () => channels.filter((channel) => !isDirectChannel(channel)),
     [channels],
@@ -127,7 +139,7 @@ export function ChatPage() {
 const NO_CATEGORIES: readonly ChapterCategoryRow[] = [];
 
 export function MessagesPage() {
-  const { channels, query } = useChapterChannels();
+  const { channels, query } = useOpenableChannels();
   const params = useSearchParams();
   // A hidden conversation opened by a link or a notification keeps its
   // usual place while it is the one open, so the list marks it, as today's
@@ -143,8 +155,9 @@ export function MessagesPage() {
   );
   const viewerId = useChatViewerId();
   const names = useMemberDisplayNames();
-  const latest = useChannelLatestMessages();
-  const unread = useChannelUnreadCounts();
+  const faceOf = useConversationFace();
+  const latest = useAllLatest();
+  const unread = useAllUnread();
   const { pinnedIds } = useSidebarPreferences();
   const [search, setSearch] = useKeptView("messages:search", "");
   const hidden = useMemo(
@@ -157,11 +170,20 @@ export function MessagesPage() {
   );
   const [hiddenFolded, setHiddenFolded] = useKeptView("messages:hidden", true);
   const chapterId = useActiveChapterId();
+  // Newest first, so nothing is drawn before all that decides the order is in.
+  const coming = useFirstHold(
+    query.coming || onFirstTry(latest),
+    chapterId ?? "",
+  );
 
   // A new message, in the conversation's place while it is written.
   const writing = params.get(NEW_PARAM) !== null;
   const startNew = () => pushAddress({ [NEW_PARAM]: "1" });
-  const stopNew = () => closeAddress([NEW_PARAM]);
+  const stopNew = () => closeAddress([NEW_PARAM, OTHERS_PARAM]);
+  // Over it, the other chapters to write to, or one of them.
+  const others = params.get(OTHERS_PARAM);
+  const openOthers = (at: string) => pushAddress({ [OTHERS_PARAM]: at });
+  const closeOthers = () => closeAddress([OTHERS_PARAM]);
   const draftKept = useNewMessageDraftKept(viewerId, chapterId);
 
   const latestById = useMemo(
@@ -237,7 +259,7 @@ export function MessagesPage() {
     const row = latestById.get(channel.id);
     return row
       ? channelPreviewLine(row, {
-          isOneToOne: channel.type === "DM",
+          isOneToOne: isOneToOne(channel),
           viewerId,
           ...previewNames(names.nameFor),
         })
@@ -245,15 +267,25 @@ export function MessagesPage() {
   };
   // The conversation a new message found or made takes its place: the
   // address it is written over, so Back doesn't come back to the pencil.
-  const newMessage = (back?: { to: string; onBack: () => void }) => (
-    <NewMessagePane
-      conversations={ordered}
-      previewOf={previewOf}
-      onOpen={(channelId) => go(chatAddress(channelId, "direct"), "replace")}
-      onClose={stopNew}
-      back={back}
-    />
-  );
+  const newMessage = (back?: { to: string; onBack: () => void }) =>
+    others !== null ? (
+      <OtherChaptersPane
+        at={others}
+        onChapter={openOthers}
+        onList={() => replaceAddress({ [OTHERS_PARAM]: OTHER_CHAPTERS_ALL })}
+        onPicked={closeOthers}
+        onBack={closeOthers}
+      />
+    ) : (
+      <NewMessagePane
+        conversations={ordered}
+        previewOf={previewOf}
+        onOpen={(channelId) => go(chatAddress(channelId, "direct"), "replace")}
+        onOtherChapters={() => openOthers(OTHER_CHAPTERS_ALL)}
+        onClose={stopNew}
+        back={back}
+      />
+    );
   // Opening a hidden conversation is what brings it back to the list.
   const reopen = useReopenConversation(viewerId, {
     onOpen: (channelId) => go(chatAddress(channelId, "direct")),
@@ -266,8 +298,6 @@ export function MessagesPage() {
   const row = (channel: ChatChannel, onOpen: () => void, folded = false) => {
     // A hidden conversation's last line isn't read: only its name.
     const kept = folded || channel.hidden === true;
-    const other =
-      channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
     const title = titleOf(channel);
     const fresh = kept ? undefined : counts?.get(channel.id);
     const unread = fresh?.unreadCount ? unreadAnnouncement(fresh, true) : null;
@@ -287,10 +317,7 @@ export function MessagesPage() {
       <li key={channel.id}>
         <ConversationRow
           title={title}
-          face={{
-            src: other ? names.avatarFor(other) : null,
-            tint: other ? names.avatarTintFor(other) : null,
-          }}
+          face={faceOf(channel)}
           line={kept ? null : previewOf(channel)}
           status={status}
           unread={unread}
@@ -309,7 +336,10 @@ export function MessagesPage() {
     );
   };
   const none =
-    query.data !== undefined && direct.length === 0 && hidden.length === 0;
+    !coming &&
+    query.data !== undefined &&
+    direct.length === 0 &&
+    hidden.length === 0;
   const nothingYet = <EmptyPlace place="messages" onAdd={startNew} />;
   const backToList = { to: MESSAGES_PAGE_WORDS.title, onBack: stopNew };
 
@@ -363,7 +393,7 @@ export function MessagesPage() {
               error={query.error}
               onRetry={() => void query.refetch()}
             />
-          ) : query.isPending ? (
+          ) : query.isPending || coming ? (
             <MessagesListSkeleton />
           ) : shown.length === 0 && search.trim() ? (
             <NothingFound
@@ -420,7 +450,7 @@ export function MessagesPage() {
               <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
             ) : none ? (
               nothingYet
-            ) : query.data ? (
+            ) : query.data && !coming ? (
               <EmptyLine line={MESSAGES_PAGE_WORDS.pick} />
             ) : null}
           </PaneBody>
@@ -432,12 +462,14 @@ export function MessagesPage() {
 
 /** `?new=1`: a new message is being written (`ONE_SHOT_ADDRESS_PARAMS`). */
 const NEW_PARAM = ONE_SHOT_ADDRESS_PARAMS.new;
+/** `&others=all`, or a chapter's id, while the other chapters stand over it. */
+const OTHERS_PARAM = WEB_ADDRESS_PARAMS.messages.others;
 
 const LIST_CLASS = "fr:m-0 fr:flex fr:list-none fr:flex-col fr:p-0";
 
-/** The chapter's conversations, as the sidebar reads them. */
-function useChapterChannels() {
-  const query = useChannels();
+/** Every conversation the member can open, between chapters included. */
+function useOpenableChannels() {
+  const query = useAllChannels();
   const channels = useMemo(
     () => (Array.isArray(query.data) ? (query.data as ChatChannel[]) : []),
     [query.data],
@@ -466,11 +498,14 @@ export type ConversationState =
   | { kind: "move"; channelId: string; view: ChatView }
   | { kind: "open"; channel: ChatChannel };
 
-/** A conversation is named by its id, or by its name as today's links may. */
+/**
+ * A conversation is named by its id, or by its name as today's links may: a
+ * chapter's own channel, never one between chapters that is called the same.
+ */
 function channelNamed(all: readonly ChatChannel[], named: string) {
   return (
     all.find((entry) => entry.id === named) ??
-    all.find((entry) => entry.name === named)
+    all.find((entry) => entry.name === named && !isBetweenChapters(entry))
   );
 }
 
@@ -493,6 +528,11 @@ export function conversationState(input: {
   all: readonly ChatChannel[];
   /** The member's last conversation of this kind, `undefined` while unknown. */
   last: string | null | undefined;
+  /**
+   * The list is still being read, so a last conversation it lacks may only be
+   * late: those between chapters come after the chapter's own.
+   */
+  reading: boolean;
   /**
    * The list was read again for this name and lacks it still. A link can name
    * a conversation newer than the list held (a direct conversation someone
@@ -518,6 +558,13 @@ export function conversationState(input: {
   }
   if (!input.land) return { kind: "none" };
   if (input.last === undefined) return { kind: "waiting" };
+  if (
+    input.reading &&
+    input.last !== null &&
+    !input.all.some((channel) => channel.id === input.last)
+  ) {
+    return { kind: "waiting" };
+  }
   const landing =
     input.view === "direct"
       ? lastChannelLandingId(input.candidates, input.last)
@@ -558,7 +605,7 @@ function useNamedConversation(
   view: ChatView,
   candidates: readonly ChatChannel[],
   all: readonly ChatChannel[],
-  query: ReturnType<typeof useChannels>,
+  query: ReturnType<typeof useAllChannels>,
   land = true,
 ): ConversationState & {
   /** The conversation being waited for, when one is known (#8037). */
@@ -591,6 +638,7 @@ function useNamedConversation(
     candidates,
     all,
     last,
+    reading: query.isFetching,
     gone,
     failed: query.isError,
   });
@@ -642,7 +690,7 @@ function useNamedConversation(
 }
 
 /** The pane when the conversations didn't load, with a way to ask again. */
-function ListFailed({ query }: { query: ReturnType<typeof useChannels> }) {
+function ListFailed({ query }: { query: ReturnType<typeof useAllChannels> }) {
   return (
     <Pane>
       <PaneBody className="fr:justify-center">

@@ -1,4 +1,23 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
+
+/** How many screens hold something nobody saved. */
+let holding = 0;
+countsAsUnsaved(() => holding > 0);
+
+/**
+ * Says this screen holds something the member put in and hasn't saved: picked
+ * files, a changed switch. {@link useLeaveGuard} says it for its own form.
+ */
+export function useCountsAsUnsaved(held: boolean): void {
+  useEffect(() => {
+    if (!held) return;
+    holding += 1;
+    return () => {
+      holding -= 1;
+    };
+  }, [held]);
+}
 
 /**
  * The unsaved-changes guard's state, shared by web and phone: runs `leave`
@@ -17,6 +36,7 @@ export function useLeaveGuard({ changed }: { changed: boolean }): {
 } {
   const [leaving, setLeaving] = useState(false);
   const pending = useRef<(() => void) | null>(null);
+  useCountsAsUnsaved(changed);
 
   const attempt = useCallback(
     (leave: () => void) => {

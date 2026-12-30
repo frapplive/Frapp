@@ -14,11 +14,12 @@ import {
   type SidebarUnreadCounts,
 } from "./channel-sidebar";
 import {
-  useCategories,
-  useChannelNotificationPreferences,
-  useChannelUnreadCounts,
-  useChannels,
-} from "./use-chat";
+  isCouncilRow,
+  useAllChannels,
+  useAllLevels,
+  useAllUnread,
+} from "./shared-conversations";
+import { useCategories } from "./use-chat";
 
 /**
  * Jump to a channel's lists and per-row facts (#6053), for web's Find and the
@@ -43,7 +44,7 @@ export interface ChannelJump<C extends JumpChannel = JumpChannel> {
   looksUnread: (channelId: string) => boolean;
   /** Whether the member muted the channel, by the levels the rows read. */
   isMuted: (channelId: string) => boolean;
-  /** A channel's category name, its row's hint. */
+  /** Its row's hint: its category's name, or its council's between chapters. */
   categoryOf: (channel: JumpChannel) => string | undefined;
 }
 
@@ -70,9 +71,9 @@ export function useChannelJump(
   recentIds: readonly string[],
   styling?: UnreadStylingLevels,
 ): ChannelJump {
-  const channelsQuery = useChannels();
-  const unreadQuery = useChannelUnreadCounts();
-  const levelsQuery = useChannelNotificationPreferences();
+  const channelsQuery = useAllChannels();
+  const unreadQuery = useAllUnread();
+  const levelsQuery = useAllLevels();
   const categoriesQuery = useCategories();
 
   const channels = useMemo(
@@ -127,7 +128,11 @@ export function useChannelJump(
       unreadIds,
     });
     const categoryOf = (channel: JumpChannel) =>
-      channel.category_id ? categoryNames.get(channel.category_id) : undefined;
+      isCouncilRow(channel)
+        ? channel.council.name
+        : channel.category_id
+          ? categoryNames.get(channel.category_id)
+          : undefined;
     return {
       channels,
       findChannels: channels.map((channel) => ({

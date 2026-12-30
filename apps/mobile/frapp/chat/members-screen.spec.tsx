@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   members: [] as Member[] | undefined,
   isError: false,
   refetch: vi.fn(),
+  channels: [] as unknown[],
 }));
 
 vi.mock("react-native", async () => {
@@ -39,19 +40,24 @@ vi.mock("@repo/hooks", async () => {
   const groups = await vi.importActual<
     typeof import("@repo/hooks/use-channel-member-groups")
   >("@repo/hooks/use-channel-member-groups");
+  const { betweenChaptersHooks } = await import("@/test/between-chapters");
+  const people = await import("@repo/hooks/use-members");
   return {
     ...names,
     ...members,
     ...groups,
+    useMemberDisplayNames: people.useMemberDisplayNames,
+    ...(await betweenChaptersHooks({
+      useChannels: () => ({
+        data: state.channels,
+        isError: false,
+        isFetching: false,
+        refetch: vi.fn(),
+      }),
+    })),
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
     useViewerUserId: () => "me",
-    useChannels: () => ({
-      data: [{ id: "c1", name: "general", type: "TEXT" }],
-      isError: false,
-      isFetching: false,
-      refetch: vi.fn(),
-    }),
   };
 });
 // The shared grouping hook reads these two from their own modules.
@@ -65,6 +71,8 @@ vi.mock("@repo/hooks/use-chat", () => ({
   }),
 }));
 vi.mock("@repo/hooks/use-members", () => ({
+  // Only Ana is in the member's own chapter.
+  useChapterRoster: () => ({ data: [{ user_id: "ana" }] }),
   useMemberDisplayNames: () => ({
     byId: Object.fromEntries(
       (state.members ?? []).map((m) => [m.user_id, `Name ${m.user_id}`]),
@@ -78,6 +86,7 @@ vi.mock("@repo/hooks/use-members", () => ({
 import { useRouter } from "expo-router";
 import { CHANNEL_VIEW_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { MembersScreen } from "@/frapp/chat/members-screen";
+import { otherPersonPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import {
   PRESENCE_NOT_READY,
@@ -85,6 +94,11 @@ import {
 } from "@/lib/presence/presence-store";
 import { screenText } from "@/test/screen-text";
 import { flatStyle } from "@/test/flat-style";
+import { peopleAround } from "@/test/between-chapters";
+import {
+  sharedConversationFixture,
+  sharedPersonFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 
 function member(id: string, officer: boolean): Member {
   return officer
@@ -112,6 +126,7 @@ describe("a channel's members on the phone", () => {
     vi.clearAllMocks();
     state.members = [];
     state.isError = false;
+    state.channels = [{ id: "c1", name: "general", type: "TEXT" }];
     setChapterPresence(PRESENCE_NOT_READY);
   });
   afterEach(() => {
@@ -147,6 +162,108 @@ describe("a channel's members on the phone", () => {
     expect(labelled("Back to # general").length).toBeGreaterThan(0);
     // No channel details here: they are their own screen.
     expect(lines).not.toContain(SIDE_PANE_WORDS.notifications);
+  });
+
+  describe("between chapters", () => {
+    const between = async (
+      channel: Parameters<typeof sharedConversationFixture>[1] = {},
+      get = async (): Promise<{ data?: unknown; error?: unknown }> => ({
+        data: {
+          chapters: [
+            { id: "a", name: "Alpha Test", mark_text: "ΑΤ", color: "#1F4E79" },
+            { id: "b", name: "Beta Test", mark_text: "ΒΤ", color: "#6C2D7E" },
+            { id: "ifc", name: "State IFC", mark_text: null, color: "#1F4E79" },
+          ],
+          people: [
+            sharedPersonFixture("ana", { name: "Ana Reyes", chapter_id: "a" }),
+            sharedPersonFixture("kai", { name: "Kai Brooks", chapter_id: "b" }),
+            sharedPersonFixture("cal", {
+              name: "Cal Dunn",
+              chapter_id: "ifc",
+              council: true,
+              title: "VP Judicial",
+            }),
+            sharedPersonFixture("lee", { name: "Lee Park", here: false }),
+          ],
+        },
+      }),
+    ) => {
+      state.channels = [
+        {
+          ...sharedConversationFixture("c1", channel),
+          council: { id: "ifc", name: "State IFC" },
+        },
+      ];
+      const Around = await peopleAround(get);
+      await act(async () => {
+        tree = create(
+          <Around>
+            <FrappUi>
+              <MembersScreen channelId="c1" />
+            </FrappUi>
+          </Around>,
+        );
+      });
+      await act(() => new Promise((answered) => setTimeout(answered)));
+    };
+
+    it("lists the council, then the chapters' officers, by chapter mark and name", async () => {
+      await between();
+      const lines = screenText(tree!).split("\n");
+      expect(lines.slice(lines.indexOf("Council"), -1)).toEqual([
+        "Council",
+        "1",
+        "CD",
+        "SI",
+        "Cal Dunn",
+        "VP Judicial",
+        "Presidents",
+        "2",
+        "AR",
+        "ΑΤ",
+        "Ana Reyes",
+        "Alpha Test",
+        "KB",
+        "ΒΤ",
+        "Kai Brooks",
+        "Beta Test",
+      ]);
+    });
+
+    it("opens a member's page, or the card of someone at another chapter", async () => {
+      await between();
+      const pressed = (name: string) =>
+        tree!.root.findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            String(node.props.accessibilityLabel).startsWith(name),
+        );
+      expect(pressed("Ana Reyes")).toHaveLength(1);
+      const { push } = vi.mocked(useRouter)();
+      await act(async () => pressed("Ana Reyes")[0]!.props.onPress());
+      expect(push).toHaveBeenCalledWith("/member?member=ana");
+      act(() => tree!.unmount());
+      await between();
+      await act(async () => pressed("Kai Brooks")[0]!.props.onPress());
+      expect(push).toHaveBeenLastCalledWith(otherPersonPath("kai", "b", "c1"));
+    });
+
+    it("opens nobody at another chapter from a council's announcements", async () => {
+      await between({ type: "COUNCIL_ANNOUNCEMENTS", job: null });
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            String(node.props.accessibilityLabel).startsWith("Kai Brooks"),
+        ),
+      ).toEqual([]);
+    });
+
+    it("says it couldn't load them, with a way to try again", async () => {
+      const get = vi.fn(async () => ({ error: { message: "down" } }));
+      await between({}, get);
+      expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.membersFailed);
+    });
   });
 
   it("draws an officer's title in their role's colour (Paul, 2026-12-17)", async () => {

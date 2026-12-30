@@ -92,6 +92,7 @@ function open(on: ChatMessage, over: Partial<Input> = {}) {
     canReply: true,
     canManage: true,
     isAuditLog: false,
+    between: false,
     takesAnswers: true,
     list: null,
     extrasFor: () => ({ canMention: true, on: { mention: vi.fn() } }),
@@ -118,6 +119,11 @@ beforeEach(() => {
 });
 
 describe("a message's menu in a thread", () => {
+  it("says it is between chapters, which drops a chapter's own rows", () => {
+    expect(open(FIRST).menu.between).toBe(false);
+    expect(open(FIRST, { between: true }).menu.between).toBe(true);
+  });
+
   it("offers no Reply, Thread, Mention, Mark unread or agenda", () => {
     for (const on of [FIRST, REPLY]) {
       const { menu } = open(on);

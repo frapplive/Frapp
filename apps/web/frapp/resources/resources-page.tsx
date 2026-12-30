@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { backworkViewer, resourcesViews } from "@repo/hooks";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -13,6 +13,7 @@ import {
   BACKWORK_VIEW_PATH,
 } from "./backwork/backwork-paths";
 import { LibraryPage } from "./library-page";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * Resources (`/documents`), the phone's `resources/resources-screen.tsx`:

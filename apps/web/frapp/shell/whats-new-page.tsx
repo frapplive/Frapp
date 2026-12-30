@@ -1,7 +1,6 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useRecordWhatsNewSeen } from "@repo/hooks";
 import {
   FRESH_RELEASE_NOTE_CAPTION,
@@ -23,6 +22,8 @@ import { ReleaseLine } from "@repo/ui/web/release-line";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { CHAT_PATH } from "./pages";
 import { useReturnTo } from "./place-address";
+import { usePageSeen } from "../new-version/use-page-seen";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * What's new as a page (3H, #7693; board P3HWhatsNew, Paul's yes of
@@ -110,10 +111,12 @@ export function WhatsNewPage() {
  */
 function useMarkSeen() {
   const { mutate: recordOnAccount } = useRecordWhatsNewSeen();
+  const pageSeen = usePageSeen();
   useEffect(() => {
+    if (!pageSeen) return;
     const version = markWhatsNewSeen();
     if (version) recordOnAccount(version);
     // Once per visit; `mutate` is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [pageSeen]);
 }

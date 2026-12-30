@@ -12,8 +12,9 @@ import {
 // for good. Offered there, the control would do exactly what its confirmation
 // promises it won't.
 describe("canHideConversation", () => {
-  it("offers Hide on a 1:1 DM only", () => {
+  it("offers Hide between two people only", () => {
     expect(canHideConversation({ type: "DM" })).toBe(true);
+    expect(canHideConversation({ type: "SHARED_DM" })).toBe(true);
     for (const type of ["GROUP_DM", "PUBLIC", "PRIVATE", "ROLE_GATED"]) {
       expect(canHideConversation({ type })).toBe(false);
     }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   useDesktopDownloads,
   useUserSettings,
@@ -37,6 +36,7 @@ import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { NoticeStrip } from "@repo/ui/web/notice-strip";
 import { errorToast, toast } from "@repo/ui/web/toast";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * The shell's notices (3H, #7693; boards P3HShellNotices and

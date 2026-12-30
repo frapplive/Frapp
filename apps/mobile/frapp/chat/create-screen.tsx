@@ -27,7 +27,7 @@ import {
   type PollDraft,
 } from "@repo/chat-core/poll-draft";
 import { buildPollMessage } from "@repo/chat-core/polls";
-import { withChatRecordRefresh } from "@repo/hooks";
+import { ConversationPeopleProvider, withChatRecordRefresh } from "@repo/hooks";
 import {
   useCreateDraft,
   useWaitingCard,
@@ -39,6 +39,7 @@ import { pollFormComposerCard } from "@repo/hooks/composer-form-cards";
 import {
   COMPOSER_CARD_WORDS,
   CREATE_CARD_WORDS,
+  isBetweenChapters,
   POLL_OPTION_MAX_LENGTH,
   POLL_QUESTION_MAX_LENGTH,
 } from "@repo/validation";
@@ -68,6 +69,7 @@ import { toast } from "@repo/ui/phone/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { usePlusCreateContext } from "./plus-create-context";
 import { FindTimeScreen } from "./find-time-form";
+import { useScreenChannel } from "./screen-channel";
 
 /**
  * The plus's forms on the phone (#7037, step 4g2; the phone's half of web's
@@ -104,12 +106,20 @@ export function CreateScreen({
   channelId: string;
 }) {
   const router = useRouter();
-  const opened = router.canGoBack();
+  const { channel } = useScreenChannel(channelId);
+  // Between chapters only a poll is made.
+  const opened =
+    router.canGoBack() &&
+    (kind === "poll" || !channel || !isBetweenChapters(channel));
   useEffect(() => {
     if (!opened) router.replace(channelPath(channelId));
   }, [opened, router, channelId]);
   if (!opened) return null;
-  return <StagedForm kind={kind} channelId={channelId} />;
+  return (
+    <ConversationPeopleProvider channel={channel ?? { id: channelId }}>
+      <StagedForm kind={kind} channelId={channelId} />
+    </ConversationPeopleProvider>
+  );
 }
 
 /**

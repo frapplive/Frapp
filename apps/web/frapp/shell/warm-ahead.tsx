@@ -16,14 +16,14 @@ import {
   isCandidateChannelId,
   prefetchConversationMessages,
 } from "../chat/prefetch-conversation";
+import { useKeepPagesReady } from "./page-views";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
-import { usePrefetchPages } from "./use-prefetch-pages";
+import { usePrefetchPages } from "@repo/ui/web/page-move";
 
 /** What an address opens, as far as starting its reads goes. */
 export type WarmTarget = {
   path: string;
-  /** What is fetched whole, so the move asks the web server nothing. Next
-   * keeps a page by its whole address, the query included. */
+  /** What the press goes to, the query included. */
   address: string;
   /** The place it belongs to, `null` for one with no reads of its own. */
   place: ShellPlace | null;
@@ -95,6 +95,7 @@ export function WarmAhead() {
   const warmPlace = useWarmPlace();
   const warmRecord = useWarmRecord();
   const prefetch = usePrefetchPages();
+  useKeepPagesReady();
 
   const warm = useRef<(address: string) => void>(() => {});
   useEffect(() => {

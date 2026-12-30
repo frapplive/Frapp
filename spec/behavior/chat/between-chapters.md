@@ -42,7 +42,7 @@ It has three parts: one person writing to another, groups, and a channel for eac
 ## What crosses
 
 - Name, photo, class year, chapter, role and bio. Never email, phone or birthday, and never the nickname from their own chapter.
-- Never whether someone is online, or has the conversation open. Read receipts work as they do in a chapter.
+- Never whether someone is online, or has the conversation open, so no typing dots either. Read receipts work as they do in a chapter.
 - Nobody from another chapter joins the member list, the Directory or a picker of your own chapter's people.
 - A chapter's letters on its color, never its logo.
 - Officers see which chapters at their school are on Frapp. A member with no job doesn't; they search by name for people who can be found.
@@ -85,16 +85,17 @@ Counted by person, not by chapter, in the same step as the write.
 - One channel for each job, holding every officer who does it in a chapter the council has now, plus the council's officers. Who is in it is worked out on every read and never stored, so an election changes it with nothing to update.
 - Someone in two of those chapters is in it once: for the council if they are one of its officers, otherwise for the chapter they joined first.
 - A new officer sees what was said before. A chapter that joins or comes back sees nothing from before that day, because the others may have been talking about it.
-- It shows once two chapters have someone for the job, because a council would otherwise start with a list of empty channels.
+- It shows once two chapters have someone for the job, because a council would otherwise start with a list of empty channels. It also shows while something you can read was said in it, because a chapter leaving would otherwise hide the others' messages.
 - Nobody can rename, move or delete one, officers of the council included. It would take every chapter's messages with it.
 - A message can be removed by its sender, by a council officer with `channels:manage`, and by Frapp.
 - A chapter's timeouts don't reach here. It isn't that chapter's channel.
-- The council also has one announcements channel for its chapters' officers, where only the council posts. It is a new channel. The council's own channels stay private, because opening one would hand chapters its history.
+- The council also has one announcements channel for its chapters' officers, where only the council posts and they can react. It shows once one chapter has an officer. It is a new channel. The council's own channels stay private, because opening one would hand chapters its history.
 
 ## Blocking and reporting
 
 - A block made here is on the person and covers every conversation between chapters. It is silent and works by not delivering, [as in a chapter](README.md#block).
-- A block made inside any chapter or council counts here too. It would otherwise be undone by writing from somewhere else.
+- Blocking someone of the chapter or council you speak for is that chapter's own block, so it hides them there as well. Otherwise you'd be told you won't see their messages and keep seeing them.
+- A block made inside any chapter or council counts here too. It would otherwise be undone by writing from somewhere else. So unblocking someone here ends every block on them, wherever it was made.
 - A block made here doesn't hide posts on the [suggestions board](../suggestions.md#who-sees-a-name), because that would show whose post is whose.
 - Every report goes to Frapp and never to an officer of either chapter, because each would be judging their own. The team gets an email with a link and none of the words.
 - The team sees what was reported and nothing else of the conversation. A report on a conversation carries that person's last 10 messages in it, and the form says so. Nobody handles a report about themselves or one they made.
@@ -122,3 +123,4 @@ Counted by person, not by chapter, in the same step as the write.
 ## Reaching people whose app has it
 
 - Until this is promoted, only people on [beta](../release-rings.md) can be reached or are in a job channel. A message would otherwise land on an app with nowhere to show it while the sender is told it was sent.
+- Someone whose phones all have an app too old to open a direct conversation can't be found or written to until one of them is updated. Someone who only uses the web can.

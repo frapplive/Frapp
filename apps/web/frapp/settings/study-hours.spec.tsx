@@ -1,6 +1,14 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { hoursTabAddress, studyHoursAddress } from "@repo/hooks/points-tools";
 import type {
   StudyCandidate,
@@ -80,9 +88,11 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         isModuleEnabled: () => true,
         newSettings: true,
       };
+      const pages = actual.settingsPagesFor(context);
+      const list = { pages, context, still: pages };
       return {
-        pages: actual.settingsPagesFor(context),
-        context,
+        ...list,
+        list,
         ready: true,
         failed: undefined,
         retry: vi.fn(),
@@ -170,6 +180,7 @@ vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => {
   };
 });
 
+import { BUILT_PAGE_VIEWS } from "./settings-page-views";
 import { SettingsWindow } from "./settings-window";
 import { StudyHoursView } from "./study-hours";
 
@@ -318,6 +329,8 @@ const rowsOf = (list: string) =>
     .map((row) => within(row).getAllByRole("button")[0]!)
     .map((row) => row.getAttribute("aria-label"));
 
+// The window draws a page whose code is here at once.
+beforeAll(() => BUILT_PAGE_VIEWS["points-and-hours"]!.warm().then(() => {}));
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, shouldAdvanceTime: true });
   window.history.replaceState(null, "", studyHoursAddress());

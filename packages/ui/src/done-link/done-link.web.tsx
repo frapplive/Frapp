@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { FOCUS_CLASS } from "../focus/focus.web";
 import { webLook } from "../look/web";
 import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { DoneLinkLook } from "./done-link.look";
 import type { DoneLinkProps } from "./done-link.model";
+import { Link } from "../page-move/page-move.web";
 
 const uiClass = webLook<DoneLinkLook>("done-link");
 /** Its press has room round the words, which stand at the card's inset. */

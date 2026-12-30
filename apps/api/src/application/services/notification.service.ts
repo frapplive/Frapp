@@ -38,6 +38,13 @@ import {
   withoutObjectReplacement,
   type SentNotificationCategory,
 } from '@repo/validation';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+  type SharedSeat,
+} from '#domain/repositories/shared-conversation.repository.interface';
+import { channelShows } from '#domain/utils/channel-access';
+import { isBetweenNotice, noticeChannelId } from './between-chapters-notice';
 import { ChatBlockService } from './chat-block.service';
 import {
   InvalidInputError,
@@ -307,15 +314,39 @@ function isWithheldChatRow(
   row: Pick<Notification, 'data'>,
   blocked: readonly string[],
 ): boolean {
-  if (blocked.length === 0) return false;
-  const target = row.data?.target;
-  const screen =
-    target !== null && typeof target === 'object'
-      ? (target as Record<string, unknown>).screen
-      : undefined;
-  if (screen !== 'chat') return false;
+  if (blocked.length === 0 || screenOf(row) !== 'chat') return false;
   const senderId = row.data?.senderId;
   return typeof senderId !== 'string' || blocked.includes(senderId);
+}
+
+/** The screen a row opens, or undefined for one that names none. */
+function screenOf(row: Pick<Notification, 'data'>): unknown {
+  return (row.data?.target as { screen?: unknown } | null | undefined)?.screen;
+}
+
+/** What decides which rows about conversations between chapters a caller sees. */
+interface BetweenPlaces {
+  seats: readonly SharedSeat[];
+  blocked: readonly string[];
+}
+
+/**
+ * Whether the caller may see this row: any that isn't about a conversation
+ * between chapters, and one that is while they have a place there that reaches
+ * back to it, unless they blocked whoever it is from.
+ */
+function showsBetweenNotice(
+  row: Pick<Notification, 'data' | 'created_at'>,
+  { seats, blocked }: BetweenPlaces,
+): boolean {
+  if (!isBetweenNotice(row)) return true;
+  const channelId = noticeChannelId(row);
+  const seat = seats.find(({ channel }) => channel.id === channelId);
+  return (
+    !!seat &&
+    channelShows(seat.channel, row.created_at) &&
+    !isWithheldChatRow(row, blocked)
+  );
 }
 
 /**
@@ -332,6 +363,21 @@ function cleanText(payload: NotifyPayload): NotifyPayload {
     title: withoutObjectReplacement(payload.title).trim(),
     body: withoutObjectReplacement(payload.body).trim(),
   };
+}
+
+/**
+ * The devices to push this to. One about a conversation between chapters goes
+ * only to an app that can open it, or its tap would land on nothing. The row
+ * in the list is written either way.
+ */
+function tokensThatOpen(
+  payload: NotifyPayload,
+  tokens: PushToken[],
+): PushToken[] {
+  if (!isBetweenNotice({ data: payload.data ?? {} })) return tokens;
+  return payload.data?.direct === true
+    ? tokens.filter((token) => token.opens_shared_direct === true)
+    : tokens.filter((token) => token.opens_shared_chats === true);
 }
 
 /** In-app insert shape shared by `notifyUser` and the batched chapter path. */
@@ -414,6 +460,9 @@ export class NotificationService {
     private readonly pushProvider: INotificationProvider,
     /** The caller's block list, which the in-app list masks chat rows by (#2715). */
     private readonly chatBlocks: ChatBlockService,
+    /** Whether the caller still has a place in a conversation between chapters. */
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
   ) {}
 
   /**
@@ -476,7 +525,10 @@ export class NotificationService {
     // reminder sweeps, which release their dispatch claim and retry when a
     // delivery reports failure.
     try {
-      const pushTokens = await this.pushTokenRepo.findByUser(userId);
+      const pushTokens = tokensThatOpen(
+        payload,
+        await this.pushTokenRepo.findByUser(userId),
+      );
       await this.sendPushAndPrune(
         pushTokens,
         notification.id,
@@ -837,7 +889,7 @@ export class NotificationService {
     }
 
     const tokensByUser = new Map<string, PushToken[]>();
-    for (const token of tokens) {
+    for (const token of tokensThatOpen(payload, tokens)) {
       const list = tokensByUser.get(token.user_id);
       if (list) list.push(token);
       else tokensByUser.set(token.user_id, [token]);
@@ -1295,17 +1347,66 @@ export class NotificationService {
    * The block list read throws on failure, and the throw is not caught: a list
    * that can't be read is not an empty list, and serving the unfiltered history
    * would hand back the very text the block hides.
+   *
+   * A row about a conversation between chapters is served only while the
+   * caller still has the place it came to them for, because an officer whose
+   * term ended may no longer read what the other chapters wrote. The rows read
+   * are filtered, not only the query: the first screen's rows arrive from a
+   * read that knows nothing of this (`readFirstScreenEarly`).
    */
   async listNotifications(
     userId: string,
     chapterId: string,
     options?: { limit?: number },
   ): Promise<Notification[]> {
+    const limit = clampListLimit(options?.limit);
     const blocked = await this.chatBlocks.listBlockedUserIds(chapterId, userId);
-    return this.notificationRepo.findByUser(userId, chapterId, {
-      limit: clampListLimit(options?.limit),
+    const page = {
+      limit,
       ...(blocked.length > 0 ? { withholdChatFrom: blocked } : {}),
+    };
+    const rows = await this.notificationRepo.findByUser(
+      userId,
+      chapterId,
+      page,
+    );
+    if (!rows.some(isBetweenNotice)) return rows;
+
+    const places = await this.betweenPlaces(userId, chapterId);
+    const shown = rows.filter((row) => showsBetweenNotice(row, places));
+    const chatRows = rows.filter((row) => screenOf(row) === 'chat').length;
+    if (shown.length === rows.length || chatRows < limit) return shown;
+    // The rows left out filled the page, and older ones may be waiting behind
+    // them, so it is read again without them.
+    const again = await this.notificationRepo.findByUser(userId, chapterId, {
+      ...page,
+      between: {
+        places: places.seats.map(({ channel }) => ({
+          channelId: channel.id,
+          since: channel.seat.since,
+        })),
+        withholdFrom: places.blocked,
+      },
     });
+    return again.filter((row) => showsBetweenNotice(row, places));
+  }
+
+  /**
+   * Every place the caller has between chapters for this one, and whose words
+   * they don't see there: a block made in any chapter counts. Both reads
+   * throw, as the block list above does.
+   */
+  private async betweenPlaces(
+    userId: string,
+    chapterId: string,
+  ): Promise<BetweenPlaces> {
+    const seats = await this.shared.findSeats(userId, chapterId);
+    return {
+      seats,
+      blocked: seats[0]
+        ? await this.chatBlocks.blockedIn(seats[0].channel, chapterId, userId)
+        : [],
+    };
   }
 
   async markNotificationRead(
@@ -1321,10 +1422,15 @@ export class NotificationService {
     // was read before the block), and marking it read must not hand its text
     // back. Read before the write, so an unreadable list changes nothing.
     const blocked = await this.chatBlocks.listBlockedUserIds(chapterId, userId);
+    const shown =
+      !isWithheldChatRow(existing, blocked) &&
+      (!isBetweenNotice(existing) ||
+        showsBetweenNotice(
+          existing,
+          await this.betweenPlaces(userId, chapterId),
+        ));
     const updated = await this.notificationRepo.markRead(id, userId, chapterId);
-    return isWithheldChatRow(updated, blocked)
-      ? { ...updated, title: '', body: '' }
-      : updated;
+    return shown ? updated : { ...updated, title: '', body: '' };
   }
 
   /**
@@ -1438,6 +1544,8 @@ export class NotificationService {
     deviceName?: string,
     notificationsEnabled?: boolean,
     drawsChatPushes = false,
+    opensSharedChats = false,
+    opensSharedDirect = false,
   ): Promise<PushToken> {
     const existing = await this.pushTokenRepo.findByToken(token);
     if (existing) {
@@ -1464,6 +1572,10 @@ export class NotificationService {
           // every chat push, and a `true` left from another build would send
           // pushes this one can't show in the background.
           drawsChatPushes,
+          // Whether it can open a conversation between chapters, by the same
+          // rule: a `true` left from another build would push it one it can't.
+          opensSharedChats,
+          opensSharedDirect,
         );
         return updated ?? existing;
       }
@@ -1486,6 +1598,8 @@ export class NotificationService {
       device_name: deviceName ?? null,
       notifications_enabled: notificationsEnabled ?? null,
       draws_chat_pushes: drawsChatPushes,
+      opens_shared_chats: opensSharedChats,
+      opens_shared_direct: opensSharedDirect,
     });
     try {
       await this.dropOldestPushTokens(userId);

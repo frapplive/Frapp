@@ -4,7 +4,7 @@ import {
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation/web-addresses";
-import { ONE_SHOT_PARAMS } from "./places";
+import { ONE_SHOT_PARAMS, OTHER_PERSON_PARAM } from "./places";
 
 /**
  * The parameter names a route is known to open with. A link can carry any
@@ -15,6 +15,7 @@ const KNOWN_PARAMS: ReadonlySet<string> = new Set<string>([
   "id",
   "kind",
   "list",
+  OTHER_PERSON_PARAM,
   ...Object.values(ONE_SHOT_ADDRESS_PARAMS),
   ...Object.values(WEB_ADDRESS_PARAMS).flatMap((page) => Object.values(page)),
 ]);

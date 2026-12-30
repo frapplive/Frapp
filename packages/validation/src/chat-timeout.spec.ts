@@ -27,11 +27,13 @@ describe("chat timeouts (#6006)", () => {
     expect(isChatTimeoutActive("not a date", NOW)).toBe(false);
   });
 
-  it("reaches every channel but a DM or group DM", () => {
+  it("reaches every channel of the chapter's own, never a DM or group DM", () => {
     expect(chatTimeoutApplies({ type: "PUBLIC" })).toBe(true);
     expect(chatTimeoutApplies({ type: "PRIVATE" })).toBe(true);
     expect(chatTimeoutApplies({ type: "ROLE_GATED" })).toBe(true);
     expect(chatTimeoutApplies({ type: "DM" })).toBe(false);
     expect(chatTimeoutApplies({ type: "GROUP_DM" })).toBe(false);
+    expect(chatTimeoutApplies({ type: "COUNCIL_JOB" })).toBe(false);
+    expect(chatTimeoutApplies({ type: "COUNCIL_ANNOUNCEMENTS" })).toBe(false);
   });
 });

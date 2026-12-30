@@ -1,10 +1,14 @@
 "use client";
 
-import { messageReportProblem } from "@repo/hooks/moderation-forms";
+import {
+  conversationReportProblem,
+  messageReportProblem,
+} from "@repo/hooks/moderation-forms";
 import { useState } from "react";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
+  REPORT_CONVERSATION_ALREADY_BODY,
   REPORT_DETAILS_LABEL,
   REPORT_FORM_PROMPT,
   REPORT_FORM_TITLE,
@@ -12,11 +16,11 @@ import {
   REPORT_REASON_NEEDED,
   REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
-  REPORT_SENT_BODY,
   REPORT_SENT_TITLE,
+  reportSentBody,
 } from "@repo/chat-core/report-copy";
-import { useReportMessage } from "@repo/hooks";
-import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
+import { useReportConversation, useReportMessage } from "@repo/hooks";
+import { BETWEEN_WORDS, REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
@@ -33,8 +37,8 @@ const REASONS = REPORT_REASON_OPTIONS.map(({ reason, label }) => ({
 
 /**
  * Report a message (#2257), with today's words and reasons: why, and a few
- * words more if the member wants. It goes to the chapter's officers, and the
- * member reported is never told.
+ * words more if the member wants. The chapter's officers read it, or Frapp for
+ * a message between chapters, and the member reported is never told.
  */
 export function ReportDialog({
   messageId,
@@ -58,11 +62,10 @@ export function ReportDialog({
           { messageId, reason, details },
           {
             onSuccess: (result) => {
-              toast({
-                line: result.alreadyReported
-                  ? toastLine(REPORT_ALREADY_TITLE, REPORT_ALREADY_BODY)
-                  : toastLine(REPORT_SENT_TITLE, REPORT_SENT_BODY),
-              });
+              tellSent(
+                result.alreadyReported ? REPORT_ALREADY_BODY : null,
+                reportSentBody(result.report.to),
+              );
               close();
             },
             onError: (error) =>
@@ -77,10 +80,66 @@ export function ReportDialog({
   );
 }
 
+/** What it says once a report is in, or that the first one still is. */
+function tellSent(already: string | null, sent: string) {
+  toast({
+    line: already
+      ? toastLine(REPORT_ALREADY_TITLE, already)
+      : toastLine(REPORT_SENT_TITLE, sent),
+    track: already ? "report-dialog: already reported" : "report-dialog: sent",
+  });
+}
+
+/**
+ * Report a conversation with someone at another chapter, whole. Frapp reads
+ * it, and the form says what goes with it before it is sent.
+ */
+export function ReportConversationDialog({
+  channelId,
+  onClose,
+}: {
+  /** The conversation being reported, or `null` while the dialog is shut. */
+  channelId: string | null;
+  onClose: () => void;
+}) {
+  const report = useReportConversation();
+  return (
+    <ReportForm
+      open={channelId !== null}
+      title={BETWEEN_WORDS.reportConversation}
+      line={BETWEEN_WORDS.reportLine}
+      track="Report conversation"
+      pending={report.isPending}
+      onClose={onClose}
+      onSend={(reason, details, close) => {
+        if (!channelId) return;
+        report.mutate(
+          { channelId, reason, details },
+          {
+            onSuccess: ({ alreadyReported }) => {
+              tellSent(
+                alreadyReported ? REPORT_CONVERSATION_ALREADY_BODY : null,
+                reportSentBody("frapp"),
+              );
+              close();
+            },
+            onError: (error) =>
+              errorToast({
+                line: conversationReportProblem(error),
+                track: "report-dialog: conversation toast line",
+              }),
+          },
+        );
+      }}
+    />
+  );
+}
+
 /** The form itself, whatever is being reported and whoever reads it. */
 export function ReportForm({
   open,
   title,
+  line,
   track,
   pending,
   onSend,
@@ -88,6 +147,8 @@ export function ReportForm({
 }: {
   open: boolean;
   title: string;
+  /** What goes with it, where the form should say. */
+  line?: string;
   /** What it is recorded under when it opens and closes. */
   track: string;
   pending: boolean;
@@ -110,6 +171,7 @@ export function ReportForm({
       changed={reason !== null || details !== ""}
       busy={pending}
       title={title}
+      line={line}
       actions={
         <>
           <DialogCancel />

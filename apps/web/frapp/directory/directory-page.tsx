@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   DIRECTORY_ORDER_SORT,
   DIRECTORY_WORDS as WORDS,
@@ -78,6 +78,7 @@ import { OfficerTiles } from "./officer-tiles";
 import { OrderView } from "./order-view";
 import { useDirectoryRowMenu } from "./row-menu";
 import { CopyButton } from "@repo/ui/web/copy-button";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const P = WEB_ADDRESS_PARAMS.members;
 

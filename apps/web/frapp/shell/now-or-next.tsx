@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useNowOrNext, useNowOrNextState } from "@repo/hooks";
 import {
   councilNextSmallTicket,
@@ -21,6 +20,7 @@ import { Ticket } from "@repo/ui/web/ticket";
 import { CardPress } from "@repo/ui/web/card-press";
 import { HomePlace } from "./home-place";
 import { warmsAddress } from "./warms-address";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** A ticket for each event that is on, or for what is ahead (#8304). */
 export function NowOrNext() {

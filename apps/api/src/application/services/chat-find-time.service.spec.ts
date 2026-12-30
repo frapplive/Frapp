@@ -34,7 +34,7 @@ describe('ChatFindTimeService.schedule (#6335)', () => {
     updateIfLiveAndUnscheduled: jest.Mock;
   };
   let eventRepo: { findById: jest.Mock };
-  let channelAccess: { assertChannelAccess: jest.Mock };
+  let channelAccess: { assertMessageAccess: jest.Mock };
   let service: ChatFindTimeService;
 
   beforeEach(() => {
@@ -47,7 +47,9 @@ describe('ChatFindTimeService.schedule (#6335)', () => {
         ),
     };
     eventRepo = { findById: jest.fn().mockResolvedValue(event) };
-    channelAccess = { assertChannelAccess: jest.fn().mockResolvedValue({}) };
+    channelAccess = {
+      assertMessageAccess: jest.fn((id: string) => messageRepo.findById(id)),
+    };
     service = new ChatFindTimeService(
       messageRepo as never,
       eventRepo as never,
@@ -71,8 +73,8 @@ describe('ChatFindTimeService.schedule (#6335)', () => {
 
   it('links the event, records the time and closes the card', async () => {
     const result = await schedule();
-    expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
-      'chan-1',
+    expect(channelAccess.assertMessageAccess).toHaveBeenCalledWith(
+      'msg-1',
       'chapter-1',
       'organizer',
       'close',

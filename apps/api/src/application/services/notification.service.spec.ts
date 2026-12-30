@@ -22,6 +22,10 @@ import type {
   INotificationPreferenceRepository,
   IUserSettingsRepository,
 } from '#domain/repositories/notification.repository.interface';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
@@ -62,6 +66,9 @@ describe('NotificationService', () => {
   let mockMemberRepo: jest.Mocked<IMemberRepository>;
   let mockPushProvider: jest.Mocked<INotificationProvider>;
   let listBlockedUserIds: jest.Mock;
+  /** Everyone the caller blocked in any chapter, which counts between them. */
+  let blockedIn: jest.Mock;
+  let findSeats: jest.Mock;
 
   beforeEach(async () => {
     captureException.mockClear();
@@ -138,6 +145,8 @@ describe('NotificationService', () => {
     };
     // Default: the caller has blocked nobody.
     listBlockedUserIds = jest.fn().mockResolvedValue([]);
+    blockedIn = jest.fn().mockResolvedValue([]);
+    findSeats = jest.fn().mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -155,7 +164,11 @@ describe('NotificationService', () => {
         { provide: USER_SETTINGS_REPOSITORY, useValue: mockSettingsRepo },
         { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
         { provide: NOTIFICATION_PROVIDER, useValue: mockPushProvider },
-        { provide: ChatBlockService, useValue: { listBlockedUserIds } },
+        {
+          provide: ChatBlockService,
+          useValue: { listBlockedUserIds, blockedIn },
+        },
+        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: { findSeats } },
       ],
     }).compile();
 
@@ -182,6 +195,8 @@ describe('NotificationService', () => {
     last_registered_at: '2026-02-27T00:00:00.000Z',
     notifications_enabled: null,
     draws_chat_pushes: false,
+    opens_shared_chats: false,
+    opens_shared_direct: false,
   };
   /** What `basePushToken` goes to the provider as. */
   const basePushTarget = {
@@ -1894,6 +1909,7 @@ describe('NotificationService', () => {
         mockMemberRepo,
         expoProvider,
         { listBlockedUserIds } as unknown as ChatBlockService,
+        { findSeats } as unknown as ISharedConversationRepository,
       );
 
       // --- Baseline: sequential notifyUser per recipient ---
@@ -2015,6 +2031,8 @@ describe('NotificationService', () => {
         device_name: 'iPhone',
         notifications_enabled: null,
         draws_chat_pushes: false,
+        opens_shared_chats: false,
+        opens_shared_direct: false,
       });
       expect(result).toEqual(basePushToken);
     });
@@ -2050,6 +2068,45 @@ describe('NotificationService', () => {
 
       expect(mockPushTokenRepo.markRegistered.mock.calls[0][4]).toBe(true);
       expect(mockPushTokenRepo.markRegistered.mock.calls[1][4]).toBeUndefined();
+    });
+
+    it('stores whether the build can open a conversation between chapters, and silence as no', async () => {
+      const register = (opens?: boolean, opensDirect?: boolean) =>
+        service.registerPushToken(
+          'u-1',
+          'ExponentPushToken[xxx]',
+          undefined,
+          undefined,
+          undefined,
+          opens,
+          opensDirect,
+        );
+      mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
+      mockPushTokenRepo.create.mockResolvedValue(basePushToken);
+      mockPushTokenRepo.markRegistered.mockResolvedValue(basePushToken);
+
+      mockPushTokenRepo.findByToken.mockResolvedValueOnce(null);
+      await register(true, true);
+      expect(mockPushTokenRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          opens_shared_chats: true,
+          opens_shared_direct: true,
+        }),
+      );
+
+      mockPushTokenRepo.findByToken.mockResolvedValue(basePushToken);
+      await register(true, true);
+      await register(true);
+      await register();
+      expect(
+        mockPushTokenRepo.markRegistered.mock.calls.map((call) =>
+          call.slice(6),
+        ),
+      ).toEqual([
+        [true, true],
+        [true, false],
+        [false, false],
+      ]);
     });
 
     it('stores whether the build draws chat pushes, and a register that says nothing as no (#6035)', async () => {
@@ -2204,6 +2261,8 @@ describe('NotificationService', () => {
         undefined,
         undefined,
         false,
+        false,
+        false,
       );
       const now = mockPushTokenRepo.markRegistered.mock.calls[0][2];
       expect(Number.isNaN(Date.parse(now))).toBe(false);
@@ -2229,6 +2288,8 @@ describe('NotificationService', () => {
         'ios 26.1 · iPhone',
         undefined,
         false,
+        false,
+        false,
       );
       expect(mockPushTokenRepo.create).not.toHaveBeenCalled();
       expect(result).toEqual(labelled);
@@ -2252,6 +2313,8 @@ describe('NotificationService', () => {
         expect.any(String),
         'ios 26.2 · iPhone',
         undefined,
+        false,
+        false,
         false,
       );
       expect(result).toEqual(after);
@@ -2287,6 +2350,8 @@ describe('NotificationService', () => {
         expect.any(String),
         undefined,
         undefined,
+        false,
+        false,
         false,
       );
       expect(result).toEqual(basePushToken);
@@ -3292,6 +3357,197 @@ describe('NotificationService', () => {
         ).rejects.toBeInstanceOf(InvalidInputError);
       });
     });
+  });
+
+  describe('conversations between chapters', () => {
+    const SINCE = '2026-12-10T00:00:00.000+00:00';
+    const notice = (
+      id: string,
+      channelId: string,
+      over: Partial<Notification> = {},
+    ): Notification => ({
+      ...baseNotification,
+      id,
+      title: 'Theo Grant, Kappa Tau, in #presidents, Greek Council',
+      body: 'dues are late again',
+      created_at: '2026-12-12T00:00:00.000+00:00',
+      ...over,
+      data: {
+        target: { screen: 'chat', channelId },
+        senderId: 'theo',
+        between: true,
+        ...over.data,
+      },
+    });
+    const seatIn = (id: string, since: string | null = SINCE) => ({
+      channel: {
+        id,
+        type: 'COUNCIL_JOB',
+        chapter_id: 'council',
+        seat: { chapter_id: 'ch-1', since, council: false },
+      },
+      stopped: false,
+    });
+    const listed = async (limit = 20) =>
+      (await service.listNotifications('u-1', 'ch-1', { limit })).map(
+        ({ id }) => id,
+      );
+
+    it('shows a row only while its reader has a place there that reaches back to it', async () => {
+      findSeats.mockResolvedValue([seatIn('presidents')]);
+      mockNotificationRepo.findByUser.mockResolvedValue([
+        notice('kept', 'presidents'),
+        notice('job lost', 'treasurers'),
+        notice('from before they came back', 'presidents', {
+          created_at: '2026-12-09T23:59:59.000+00:00',
+        }),
+        baseNotification,
+      ]);
+
+      expect(await listed()).toEqual(['kept', baseNotification.id]);
+      expect(findSeats).toHaveBeenCalledWith('u-1', 'ch-1');
+    });
+
+    it('shows none of them to someone with no place left, and all of the rest', async () => {
+      mockNotificationRepo.findByUser.mockResolvedValue([
+        notice('old words', 'presidents'),
+        baseNotification,
+      ]);
+
+      expect(await listed()).toEqual([baseNotification.id]);
+    });
+
+    it('leaves out the rows of someone the reader blocked in any chapter', async () => {
+      findSeats.mockResolvedValue([seatIn('presidents')]);
+      blockedIn.mockResolvedValue(['theo']);
+      mockNotificationRepo.findByUser.mockResolvedValue([
+        notice('from theo', 'presidents'),
+        notice('from ana', 'presidents', { data: { senderId: 'ana' } }),
+      ]);
+
+      expect(await listed()).toEqual(['from ana']);
+    });
+
+    it('fills the page from behind the rows it left out, by the same rule', async () => {
+      findSeats.mockResolvedValue([seatIn('presidents')]);
+      blockedIn.mockResolvedValue(['theo']);
+      const mine = [1, 2].map((n) =>
+        notice(`mine ${n}`, 'dm', { data: { between: undefined } }),
+      );
+      mockNotificationRepo.findByUser
+        .mockResolvedValueOnce([
+          notice('gone 1', 'treasurers'),
+          notice('gone 2', 'treasurers'),
+        ])
+        .mockResolvedValueOnce([notice('gone 3', 'treasurers'), ...mine]);
+
+      expect(await listed(2)).toEqual(['mine 1', 'mine 2']);
+      expect(mockNotificationRepo.findByUser).toHaveBeenLastCalledWith(
+        'u-1',
+        'ch-1',
+        {
+          limit: 2,
+          between: {
+            places: [{ channelId: 'presidents', since: SINCE }],
+            withholdFrom: ['theo'],
+          },
+        },
+      );
+    });
+
+    it('fails rather than show a row it could not check', async () => {
+      findSeats.mockRejectedValue(new Error('seats unreadable'));
+      mockNotificationRepo.findByUser.mockResolvedValue([
+        notice('unchecked', 'presidents'),
+      ]);
+
+      await expect(listed()).rejects.toThrow('seats unreadable');
+    });
+
+    it('asks nothing more of a list that holds none', async () => {
+      mockNotificationRepo.findByUser.mockResolvedValue([baseNotification]);
+
+      await listed();
+
+      expect(findSeats).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'with its words, while they have the place',
+        [seatIn('presidents')],
+        'x',
+      ],
+      ['without its words, once they lost it', [], ''],
+    ])('marks one read %s', async (_label, seats, words) => {
+      const row = notice('n-1', 'presidents', { title: words, body: words });
+      findSeats.mockResolvedValue(seats);
+      mockNotificationRepo.findById.mockResolvedValue({
+        ...row,
+        title: 'x',
+        body: 'x',
+        user_id: 'u-1',
+      });
+      mockNotificationRepo.markRead.mockResolvedValue({
+        ...row,
+        title: 'x',
+        body: 'x',
+      });
+
+      expect(
+        await service.markNotificationRead('n-1', 'u-1', 'ch-1'),
+      ).toMatchObject({ title: words, body: words });
+      expect(mockNotificationRepo.markRead).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['one person', false, ['councils', 'both']],
+      ['several', false, ['councils', 'both']],
+      ['one person', true, ['both']],
+      ['several', true, ['both']],
+    ])(
+      'pushes %s (between two people: %s) only on a phone that can open it, and still writes the row',
+      async (audience, direct, opens) => {
+        const tokens: PushToken[] = [
+          { ...basePushToken, token: 'neither' },
+          { ...basePushToken, token: 'councils', opens_shared_chats: true },
+          {
+            ...basePushToken,
+            token: 'both',
+            opens_shared_chats: true,
+            opens_shared_direct: true,
+          },
+        ];
+        const row = notice('n-1', 'presidents');
+        const payload = {
+          title: row.title,
+          body: row.body,
+          data: { ...row.data, ...(direct ? { direct } : {}) },
+        };
+        mockPushTokenRepo.findByUser.mockResolvedValue(tokens);
+        mockPushTokenRepo.findByUserIds.mockResolvedValue(tokens);
+        mockSettingsRepo.findByUserIds.mockResolvedValue([]);
+        mockNotificationRepo.create.mockResolvedValue(row);
+        mockNotificationRepo.createMany.mockResolvedValue([row]);
+
+        if (audience === 'one person') {
+          await service.notifyUser(row.user_id, 'ch-1', payload);
+        } else {
+          const { insertedUserIds } = await service.notifyMembers(
+            'ch-1',
+            [row.user_id],
+            payload,
+          );
+          expect(insertedUserIds).toEqual([row.user_id]);
+        }
+
+        const pushed =
+          audience === 'one person'
+            ? mockPushProvider.sendToUser.mock.calls[0]?.[0]
+            : mockPushProvider.sendBatch.mock.calls[0]?.[0][0]?.targets;
+        expect(pushed?.map(({ token }) => token)).toEqual(opens);
+      },
+    );
   });
 
   describe('listNotifications', () => {

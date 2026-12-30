@@ -8,7 +8,9 @@ import {
   isChunkLoadError,
 } from "@/lib/chunk-load-error";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { dropShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { GateFrame } from "../gate/gate-frame";
+import { reloadFor } from "../new-version/reload-note";
 import { Pane, PaneBody } from "../ui/pane";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { useStarted } from "./use-started";
@@ -26,16 +28,19 @@ import { useStarted } from "./use-started";
  * provider with it (the layout's own boundary sits above it).
  *
  * `inShell`: the page's boundary, drawn as a pane beside the sidebar. Above
- * the layout there is no shell, so it draws its own window.
+ * the layout there is no shell, so it draws its own window. `inPage`: inside a
+ * page's own frame, the card alone.
  */
 export function FrappError({
   error,
   retry,
   inShell,
+  inPage = false,
 }: {
   error: Error & { digest?: string };
   retry: () => void;
   inShell: boolean;
+  inPage?: boolean;
 }) {
   // It may stand in place of the root that says so.
   useStarted();
@@ -47,6 +52,9 @@ export function FrappError({
 
   useEffect(() => {
     Sentry.captureException(error, { tags: { chunk_load_error: chunk } });
+    // What this browser kept may be what broke the page, and it outlives a
+    // new version, so Try again starts without it.
+    if (!chunk) dropShellCache();
   }, [error, chunk]);
 
   const card = (
@@ -62,10 +70,11 @@ export function FrappError({
             : FRAPP_ERROR_WORDS.brokeLine
       }
       retryLabel={reload ? FRAPP_ERROR_WORDS.reload : ERROR_CARD_WORDS.retry}
-      onRetry={() => (reload ? window.location.reload() : retry())}
+      onRetry={() => (reload ? reloadFor("error") : retry())}
     />
   );
 
+  if (inPage) return card;
   if (!inShell) {
     return <GateFrame label={FRAPP_ERROR_WORDS.label}>{card}</GateFrame>;
   }

@@ -100,6 +100,7 @@ const KEPT: KeptShell = {
   roleIds: null,
   categories: null,
   arrangement: null,
+  ai: null,
 };
 
 const member = (id: string, done = true) => ({

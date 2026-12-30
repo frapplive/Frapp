@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import {
   settingsPageById,
   settingsPagePath,
@@ -24,6 +23,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { CHAT_PATH, newIntentPath, PAGE_PATHS, PLACE_PATHS } from "./pages";
 import { useHideSetupEntry } from "./setup-row";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** The real page each line's work is done on. */
 const OPENS: Readonly<Record<SetupLineKey, string>> = {

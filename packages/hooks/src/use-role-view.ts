@@ -28,7 +28,7 @@ import {
   type RoleColorPick,
   type SelfAssignableRefusal,
 } from "@repo/validation";
-import { useOverrideOverlay } from "./permission-overlay";
+import { useOverrideOverlay, usePicks } from "./permission-overlay";
 import { useRoleMenuSteps } from "./role-menu-steps";
 import {
   isWildcardRole,
@@ -93,27 +93,17 @@ function useRoleFlips(
   role: TieredRole,
   save: (body: RoleUpdateBody) => Promise<unknown>,
 ) {
-  const [flips, setFlips] = useState<
-    Partial<Record<RoleSwitchField, { on: boolean }>>
-  >({});
+  const { picks, show } = usePicks<boolean, RoleSwitchField>();
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   const flip = (field: RoleSwitchField, on: boolean) => {
-    const pressed = { on };
-    setFlips((was) => ({ ...was, [field]: pressed }));
-    const done = () =>
-      setFlips((was) => {
-        if (was[field] !== pressed) return was;
-        const rest = { ...was };
-        delete rest[field];
-        return rest;
-      });
+    const settled = show(field, on);
     saving.current = saving.current
       .then(() => save({ [field]: on }))
-      .then(done, done);
+      .then(settled, settled);
   };
   const shown: TieredRole = { ...role };
-  for (const [field, pressed] of Object.entries(flips)) {
-    shown[field as RoleSwitchField] = pressed.on;
+  for (const [field, pick] of Object.entries(picks)) {
+    shown[field as RoleSwitchField] = pick.value;
   }
   return { shown, flip };
 }
@@ -457,7 +447,8 @@ const CHOICE_LABEL: Record<Exclude<OverrideChoice, "tier">, string> = {
  */
 export function useRoleOverrides(
   role: TieredRole,
-  tier: TierRow,
+  /** `null` for a role outside the tiers, whose page draws its own switches. */
+  tier: TierRow | null,
   {
     reachHolds,
     isHidden,
@@ -480,9 +471,10 @@ export function useRoleOverrides(
       }),
     (error) => failed(ROLES_PAGE_WORDS.saveFailed(role.name), error),
   );
+  const tierPermissions = tier?.permissions ?? [];
   const groups = permissionGroups(
     [
-      ...tier.permissions,
+      ...tierPermissions,
       ...role.permissions,
       ...Object.keys(role.permission_overrides),
     ],
@@ -491,7 +483,7 @@ export function useRoleOverrides(
   /** One permission's row: what it ends up with and the answers offered. */
   const rowOf = (permission: string) => {
     const row = overrideRow({
-      tierPermissions: tier.permissions,
+      tierPermissions,
       storedOverride: role.permission_overrides[permission],
       override: overlay.overrideOf(permission),
       permission,
@@ -527,7 +519,7 @@ export function useRoleOverrides(
 /**
  * A role with no tier to follow (outside the tiers, or the President's,
  * which holds everything): one switch per permission, saved as its whole
- * list. Answers `PermissionSwitches`' props.
+ * list. Answers `PermissionSwitchesProps`.
  */
 export function useRoleOwnSwitches(
   data: Pick<RolesPageData, "reach">,
@@ -544,8 +536,7 @@ export function useRoleOwnSwitches(
     failed: RolesFailed;
   },
 ): PermissionSwitchesProps {
-  const holders = useMemo(() => [role], [role]);
-  const overlay = useRolePermissionToggle(holders, (holder, error) =>
+  const overlay = useRolePermissionToggle((holder, error) =>
     failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
   );
   const held = overlay.permissionsOf(role);

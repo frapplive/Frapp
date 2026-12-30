@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   meetingTake,
   minutesOpeningWebHref,
@@ -12,6 +11,7 @@ import {
 import { eventWebHref, minutesEditorWebHref } from "@repo/validation";
 import type { useResourceMenu } from "./resource-menu";
 import { PressedMeeting } from "@repo/ui/web/day-ticket";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * A meeting in Resources as its ticket. Posted minutes open on their

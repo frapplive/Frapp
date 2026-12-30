@@ -147,6 +147,7 @@ const KEPT: KeptShell = {
   roleIds: null,
   categories: null,
   arrangement: null,
+  ai: null,
 };
 
 const member = { chapter_id: "c1", has_completed_onboarding: true };

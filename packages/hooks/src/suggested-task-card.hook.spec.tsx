@@ -4,6 +4,8 @@
  * before it sends, Add to next meeting's agenda only with Events on, and
  * every accept carrying the card's guess for the change log.
  */
+import { carryOver } from "@repo/chat-core/carry-over";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WaitingTaskSuggestion } from "./use-ai-suggestions";
@@ -114,6 +116,20 @@ beforeEach(() => {
 });
 
 describe("useSuggestedTaskCard", () => {
+  it("keeps the picks through a new version loading by itself, and holds none back", async () => {
+    state.items = [suggestion("s1", { assignee_id: JAKE })];
+    const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+    act(() => result.current!.pickWho({ kind: "people", userIds: [SAM] }));
+    const picked = result.current!.whoLabel;
+    expect(picked).toBe("Sam Whitlock");
+    expect(hasUnsavedWork()).toBe(false);
+    carryOver();
+    vi.resetModules();
+    const next = await import("./suggested-task-card");
+    const again = renderHook(() => next.useSuggestedTaskCard(MEETING));
+    expect(again.result.current!.whoLabel).toBe(picked);
+  });
+
   it("is null with nothing waiting, or before the minutes are known", () => {
     expect(
       renderHook(() => useSuggestedTaskCard(MEETING)).result.current,

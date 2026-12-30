@@ -61,13 +61,9 @@ export type PermissionToggleError = (
  * page's Who can all write through this, so they write the same way; the
  * overlay keeps two quick flips from overwriting each other.
  */
-export function useRolePermissionToggle(
-  roles: readonly PermissionHolder[],
-  onError: PermissionToggleError,
-) {
+export function useRolePermissionToggle(onError: PermissionToggleError) {
   const updateRole = useUpdateRole();
   return usePermissionOverlay(
-    roles,
     (role, next) =>
       updateRole.mutateAsync({ id: role.id, body: { permissions: next } }),
     onError,
@@ -78,13 +74,9 @@ export function useRolePermissionToggle(
  * One tier's permissions (`PATCH /v1/role-tiers/:id`): the API rewrites every
  * role in the tier, each with its own overrides kept.
  */
-export function useTierPermissionToggle(
-  tiers: readonly PermissionHolder[],
-  onError: PermissionToggleError,
-) {
+export function useTierPermissionToggle(onError: PermissionToggleError) {
   const updateTier = useUpdateRoleTier();
   return usePermissionOverlay(
-    tiers,
     (tier, next) =>
       updateTier.mutateAsync({ id: tier.id, body: { permissions: next } }),
     onError,
@@ -151,8 +143,8 @@ export function useWhoCan(onError: PermissionToggleError) {
       data.roles.filter((role) => !isWildcardRole(role)).sort(byDisplayOrder),
     [data.roles],
   );
-  const tierToggle = useTierPermissionToggle(data.tiers, onError);
-  const roleToggle = useRolePermissionToggle(editableRoles, onError);
+  const tierToggle = useTierPermissionToggle(onError);
+  const roleToggle = useRolePermissionToggle(onError);
   const tierHas = (tier: TierRow, permission: string) =>
     tierToggle.permissionsOf(tier).includes(permission);
   const roleHas = (role: TieredRole, permission: string) =>

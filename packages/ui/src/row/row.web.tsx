@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { webLook } from "../look/web";
 import { ContextMenu, type MenuEntries } from "../menu/menu.web";
@@ -6,6 +5,7 @@ import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { RowLook } from "./row.look";
 import { rowPicks, type RowSaid } from "./row.model";
+import { Link } from "../page-move/page-move.web";
 
 export type { RowEmphasis, RowSaid, RowSize } from "./row.model";
 
@@ -13,7 +13,8 @@ const uiClass = webLook<RowLook>("row");
 
 /** As its words can take: one line, or two with `wrap`. */
 const LINE_CLASS = "fr:truncate";
-const LINES_CLASS = "fr:line-clamp-2";
+const WHOLE_CLASS = "fr:break-words";
+const LINES_CLASS = `fr:line-clamp-2 ${WHOLE_CLASS}`;
 
 /**
  * The title as the row's control, stretched over the row by its `after`, so
@@ -50,8 +51,9 @@ export const RowValue = ({ children }: { children: ReactNode }) => (
   </span>
 );
 
-/** Where a row's own line of words sits: two with `wrap`, cut to one if not. */
-const linesClass = (wrap: boolean) => (wrap ? LINES_CLASS : LINE_CLASS);
+/** Where a row's own line of words sits, as its `wrap` says. */
+const linesClass = (wrap: RowSaid["wrap"]) =>
+  wrap === "whole" ? WHOLE_CLASS : wrap ? LINES_CLASS : LINE_CLASS;
 
 const FRAME_CLASS =
   "fr:relative fr:gap-x-3.5 fr:pr-control-inset fr:transition-colors";
@@ -310,11 +312,7 @@ export function Row({
   const recorded = pressAttributes(track ?? setting);
   const pressable = Boolean(onOpen ?? href);
   // Cut to two lines by a box of its own: a button never clamps its own words.
-  const words = wrap ? (
-    <span className="fr:line-clamp-2 fr:break-words">{title}</span>
-  ) : (
-    title
-  );
+  const words = wrap ? <span className={LINES_CLASS}>{title}</span> : title;
   return (
     <RowFrame
       {...around}

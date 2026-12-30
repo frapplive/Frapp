@@ -34,7 +34,7 @@ import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { MinutesColumns } from "./minutes-columns";
+import { TwoColumns } from "../ui/two-columns";
 import { ComingUp, MinutesSection } from "./minutes-read";
 import { WrittenTell } from "./minutes-tell";
 import { memberFace } from "@repo/hooks/member-face";
@@ -80,7 +80,7 @@ export function MinutesWriting({
   };
   return (
     <>
-      <MinutesColumns
+      <TwoColumns
         first={
           <>
             <MinutesSection title={C.inShort}>

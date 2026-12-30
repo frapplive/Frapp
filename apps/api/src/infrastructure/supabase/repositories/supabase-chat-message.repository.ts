@@ -7,12 +7,22 @@ import type {
   TablesInsert,
   TablesUpdate,
 } from '../database.types';
-import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
+import type {
+  ChannelPageOptions,
+  IChatMessageRepository,
+} from '#domain/repositories/chat.repository.interface';
 import {
+  ChatFirstTextError,
   ChatMessageCursorNotFoundError,
   ChatMessageDuplicateError,
 } from '#domain/repositories/chat.repository.interface';
-import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
+import { messageBegan } from '#domain/utils/channel-access';
+import {
+  PG_SHARED_CLOSED,
+  PG_SHARED_TEXT_ONLY,
+  PG_SHARED_WAIT,
+  PG_UNIQUE_VIOLATION,
+} from '#domain/constants/postgres-error-codes';
 import {
   ActivityCardReads,
   ChannelLatestMessage,
@@ -24,6 +34,14 @@ import { readOnceShared } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 
 const DEFAULT_MESSAGE_LIMIT = 50;
+
+const FIRST_TEXT_REFUSALS: Readonly<
+  Partial<Record<string, ChatFirstTextError['reason']>>
+> = {
+  [PG_SHARED_CLOSED]: 'closed',
+  [PG_SHARED_TEXT_ONLY]: 'text_only',
+  [PG_SHARED_WAIT]: 'wait',
+};
 
 /** The `idx_chat_messages_dedupe` key, present on every field. */
 type DedupeKeyedInsert = TablesInsert<'chat_messages'> & {
@@ -84,7 +102,7 @@ function isDedupeHit(
  * message page for a field that is discarded on arrival.
  */
 export const CHAT_MESSAGE_COLUMNS =
-  'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, content, type, kind, payload, client_message_id, reply_to_id, metadata, mentions, thread_root_id, thread_reply_count, thread_last_reply_at, thread_recent_sender_ids, thread_last_reply, forwarded_from, link_preview, is_pinned, pinned_at, pinned_by, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at' as const;
+  'id, channel_id, sender_id, from_chapter_id, author_name, author_avatar_path, author_external_id, content, type, kind, payload, client_message_id, reply_to_id, metadata, mentions, thread_root_id, thread_reply_count, thread_last_reply_at, thread_recent_sender_ids, thread_last_reply, forwarded_from, link_preview, is_pinned, pinned_at, pinned_by, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at' as const;
 
 /** `ImportantMessageRow`'s. `read_channel_open` answers the same (#8804). */
 const IMPORTANT_MESSAGE_COLUMNS =
@@ -125,6 +143,29 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
       .eq('is_deleted', true);
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
+  }
+
+  async findBegan(ids: readonly string[]): Promise<Map<string, string>> {
+    const read = async (wanted: readonly string[]) => {
+      if (wanted.length === 0) return [];
+      const { data, error } = await this.supabase
+        .from('chat_messages')
+        .select('id, created_at, thread_root_id')
+        .in('id', [...wanted]);
+      if (error) throw new SupabaseQueryError(error);
+      return data ?? [];
+    };
+    const messages = await read(ids);
+    const roots = await read([
+      ...new Set(messages.flatMap((message) => message.thread_root_id ?? [])),
+    ]);
+    const rootOf = new Map(roots.map((root) => [root.id, root]));
+    return new Map(
+      messages.map((message) => [
+        message.id,
+        messageBegan(message, rootOf.get(message.thread_root_id ?? '')),
+      ]),
+    );
   }
 
   async findLiveEventCards(
@@ -190,9 +231,9 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
    */
   findByChannel(
     channelId: string,
-    options?: { limit?: number; before?: string; since?: string },
+    options?: ChannelPageOptions,
   ): Promise<ChatMessage[]> {
-    if (options?.before || options?.since) {
+    if (options?.before || options?.since || options?.notBefore) {
       return this.findByChannelQuery(channelId, options);
     }
     const limit = options?.limit ?? DEFAULT_MESSAGE_LIMIT;
@@ -203,7 +244,7 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
 
   private async findByChannelQuery(
     channelId: string,
-    options?: { limit?: number; before?: string; since?: string },
+    options?: ChannelPageOptions,
   ): Promise<ChatMessage[]> {
     let query = this.supabase
       .from('chat_messages')
@@ -217,6 +258,9 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
 
     if (options?.before) {
       query = query.lt('created_at', options.before);
+    }
+    if (options?.notBefore) {
+      query = query.gte('created_at', options.notBefore);
     }
 
     // `since` is a message UUID: messages created AFTER that message, for the
@@ -237,7 +281,11 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
         .eq('channel_id', channelId)
         .maybeSingle();
       if (pivotError) throw new SupabaseQueryError(pivotError);
-      if (!pivot) {
+      if (
+        !pivot ||
+        (options.notBefore &&
+          Date.parse(pivot.created_at) < Date.parse(options.notBefore))
+      ) {
         throw new ChatMessageCursorNotFoundError(channelId, options.since);
       }
       // Strictly after the pivot's instant. A row tied with it would be
@@ -413,6 +461,8 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
           data.client_message_id,
         );
       }
+      const refused = FIRST_TEXT_REFUSALS[error.code];
+      if (refused) throw new ChatFirstTextError(refused);
       throw new SupabaseQueryError(error);
     }
     return created;

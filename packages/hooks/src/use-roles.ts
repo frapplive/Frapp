@@ -13,6 +13,7 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { withHereMention } from "@repo/validation";
+import { withSavedRow } from "./saved-row";
 import { rosterQueryKey } from "./use-members";
 import { myPermissionsQueryKey } from "./use-user";
 
@@ -89,7 +90,12 @@ export function useUpdateRole() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => invalidateAfterRoleEdit(queryClient, chapterId),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(rolesQueryKey(chapterId), (roles: unknown) =>
+        withSavedRow(roles, saved),
+      );
+      return invalidateAfterRoleEdit(queryClient, chapterId);
+    },
   });
 }
 
@@ -279,7 +285,10 @@ export function useClaimPresidency() {
  * invalidate `["roles", chapterId]`, refresh it. A member's role changing
  * elsewhere is caught by the minute's staleness, as the roster is.
  */
-export function useMentionRoles(channelId?: string | null) {
+export function useMentionRoles(
+  channelId?: string | null,
+  options?: { enabled?: boolean },
+) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
@@ -298,6 +307,6 @@ export function useMentionRoles(channelId?: string | null) {
       return withHereMention(data);
     },
     staleTime: 60_000,
-    enabled: !!chapterId,
+    enabled: !!chapterId && (options?.enabled ?? true),
   });
 }

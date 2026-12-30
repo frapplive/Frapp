@@ -8,7 +8,12 @@ import {
   Text,
   View,
 } from "react-native";
+import {
+  chapterPlate,
+  type MarkedChapter,
+} from "../chapter-mark/chapter-mark.model";
 import { colorsOf, phoneLook } from "../look/phone";
+import { BAR_WORD_MAX_SCALE } from "../stands-on/stands-on.phone";
 import { Symbol } from "../symbol/symbol.phone";
 import { faceLook } from "./face.look";
 import { faceDrawn, type FaceProps as Said, type FaceSize } from "./face.model";
@@ -22,7 +27,7 @@ const ui = phoneLook(faceLook);
 
 /** The picture of a person or of a thing. */
 export function Face(props: FaceProps) {
-  const { name, src, away = null, symbol, badge, gold, on } = props;
+  const { name, src, away = null, symbol, badge, gold, on, chapter } = props;
   const { photo, without, onLoad, onError } = usePhoto(src);
   const { picks, fill, ink, symbolSize, letters } = faceDrawn(props);
   const painted = fill ? { backgroundColor: fill } : null;
@@ -71,22 +76,51 @@ export function Face(props: FaceProps) {
       {gold ? <View {...ui("gold")} pointerEvents="none" /> : null}
     </View>
   );
-  if (!badge) return face;
+  if (!badge && !chapter) return face;
   return (
     <View style={styles.face}>
       {face}
-      <View
-        {...ui("badge", { on })}
-        style={[ui("badge", { on }).style, styles.badge]}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
+      {chapter ? (
+        <ChapterLetters chapter={chapter} on={on} />
+      ) : (
+        <View
+          {...ui("badge", { on })}
+          style={[ui("badge", { on }).style, styles.badge]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {typeof badge === "string" ? (
+            <Text {...ui("mark")}>{badge}</Text>
+          ) : (
+            badge
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function ChapterLetters({
+  chapter,
+  on,
+}: Pick<FaceProps, "on"> & { chapter: MarkedChapter }) {
+  const { letters, stub, ink } = chapterPlate(chapter);
+  const plate = ui("chapter", { on });
+  return (
+    <View
+      {...plate}
+      style={[plate.style, styles.chapter, { backgroundColor: stub }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Text
+        {...ui("said", { ink })}
+        numberOfLines={1}
+        // The face doesn't grow with the text, so the letters would cover it.
+        maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
       >
-        {typeof badge === "string" ? (
-          <Text {...ui("mark")}>{badge}</Text>
-        ) : (
-          badge
-        )}
-      </View>
+        {letters}
+      </Text>
     </View>
   );
 }
@@ -94,4 +128,5 @@ export function Face(props: FaceProps) {
 const styles = StyleSheet.create({
   face: { flexShrink: 0 },
   badge: { right: -space[1], bottom: -space[1] },
+  chapter: { right: -space[2], bottom: -space[1.5] },
 });

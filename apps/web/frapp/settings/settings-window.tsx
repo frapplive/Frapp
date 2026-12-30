@@ -2,7 +2,7 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { matchWords } from "@repo/hooks/lit-words";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Fragment,
   useCallback,
@@ -12,7 +12,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentType,
 } from "react";
 import {
   SETTINGS_CLUSTER_NAMES,
@@ -27,7 +26,6 @@ import {
   settingsPageBySlug,
   settingsPagePath,
   settingsPagesToWarm,
-  useCurrentChapter,
   useCurrentUser,
   useSettingsPages,
   useWarmSettingsOnOpen,
@@ -37,7 +35,6 @@ import {
   type SettingsMatchGroup,
   type SettingsSearchOpened,
   type SettingsPage,
-  type SettingsPageId,
   type SettingsPageView,
   type SettingsPagesContext,
 } from "@repo/hooks";
@@ -48,12 +45,17 @@ import {
   ONE_SHOT_ADDRESS_PARAMS,
   SHELL_WORDS,
 } from "@repo/validation";
+import { useGateOpen } from "@repo/hooks/kept-gate";
+import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { LitWords } from "@repo/ui/web/lit";
-import { CHAT_PATH, shellPageFor } from "../shell/pages";
+import { PageBoundary } from "../shell/page-boundary";
+import { warmQuietly } from "../shell/page-code";
+import { CHAT_PATH } from "../shell/pages";
 import { useOpenedOver, useReturnTo } from "../shell/place-address";
-import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
+import { TwoColumns } from "../ui/two-columns";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -64,32 +66,13 @@ import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { AccountPage } from "./account-page";
-import { AppearanceSettings } from "./appearance";
-import { ChapterProfilePage } from "./chapter-profile-page";
+import { PageLoading } from "./page-loading";
 import { PageLock } from "./page-lock";
-import { ChapterChatPage } from "./chapter-chat-page";
-import { CalendarPage } from "./calendar-page";
-import { MeetingsPage } from "./meetings-page";
-import { ResourcesPage } from "./resources-page";
-import { PointsPage } from "./points-page";
-import { RecruitmentPage } from "./recruitment-page";
-import { ChapterIntelligencePage } from "./chapter-intelligence-page";
-import { BillingPage } from "./billing-page";
-import { LogsPage } from "./logs-page";
-import { ReportsPage } from "./reports-page";
-import { ChatPage } from "./chat-page";
-import { DevicesPage } from "./devices-page";
-import { IntelligencePage } from "./intelligence-page";
-import { LinkedAppsPage } from "./linked-apps-page";
-import { MembersPage } from "./members-page";
-import { NotificationsPage } from "./notifications-page";
-import { RolesPage } from "./roles-page";
-import { SemesterPage } from "./semester-page";
+import { BUILT_PAGE_VIEWS, settingsPageCode } from "./settings-page-views";
 import { useOneColumn } from "./use-one-column";
 import { VersionLine } from "./version-line";
+import { useRouter, usePrefetchPages } from "@repo/ui/web/page-move";
 
 /**
  * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
@@ -102,8 +85,9 @@ import { VersionLine } from "./version-line";
  *
  * Search settings sits pinned over the list, which scrolls under it on its
  * own (#7573), and draws its matches where the page would be, under the two
- * groups' names, each with where it lives. The page column takes the
- * window's width up to `settings-page`, so a wide window isn't half empty.
+ * groups' names, each with where it lives. The page fills the panel beside
+ * the list, its groups side by side where there is room (`TwoColumns`), and
+ * on a very large screen it is the window that stops growing (#9424).
  *
  * A phone's window has room for one of the two (#8859): the list first, the
  * matches of a search in its place, then the page that was picked, with an
@@ -112,56 +96,6 @@ import { VersionLine } from "./version-line";
  * Every page is built in the new look (3F2 to 3F10); #7573 took out the
  * list a page drew of its settings before then.
  */
-
-/**
- * The pages built in the new look, by their id: each step of 3F adds its
- * own, with its id in `BUILT_SETTINGS_PAGES` (`@repo/hooks`), which the
- * window's spec holds this to.
- */
-export const BUILT_PAGE_VIEWS: Partial<
-  Record<
-    SettingsPageId,
-    ComponentType<{
-      context: SettingsPagesContext;
-      view?: SettingsPageView;
-      /** The tier, role, group or member a view opens (`?item=`). */
-      item?: string;
-    }>
-  >
-> = {
-  // 3F2 (#7444).
-  notifications: NotificationsPage,
-  chat: ChatPage,
-  // 3F3 (#7445).
-  "linked-apps": LinkedAppsPage,
-  intelligence: IntelligencePage,
-  account: AccountPage,
-  // 3F10 (#7452): Appearance, moved into the window.
-  appearance: AppearanceSettings,
-  // Cutover 4.6 (#6564): Signed-in devices.
-  devices: DevicesPage,
-  // 3F4 (#7446).
-  "chapter-profile": ChapterProfilePage,
-  semester: SemesterPage,
-  // 3F5 (#7447).
-  roles: RolesPage,
-  // 3F6 (#7448).
-  members: MembersPage,
-  // 3F7 (#7449).
-  "chapter-chat": ChapterChatPage,
-  // 3F8 (#7450).
-  calendar: CalendarPage,
-  meetings: MeetingsPage,
-  resources: ResourcesPage,
-  // 3F9 (#7451).
-  "points-and-hours": PointsPage,
-  recruitment: RecruitmentPage,
-  "chapter-intelligence": ChapterIntelligencePage,
-  // 3F10 (#7452).
-  billing: BillingPage,
-  logs: LogsPage,
-  reports: ReportsPage,
-};
 
 /**
  * Where a setting opens: its page here once built, else today's page, lit
@@ -188,28 +122,6 @@ function usePointerRest<T>(onRest: (row: T) => void) {
   );
   const leave = useCallback(() => window.clearTimeout(timer.current), []);
   return { enter, leave };
-}
-
-/**
- * Keeps the tab's title on the page the address names. A move inside the
- * window doesn't run the route's metadata, so the title the server set for
- * the first page would stay (#7605). Each route's title is the shell's name
- * for it (`shellPageFor`) in the root layout's template; the name part is
- * swapped and the template's own part kept, so the product name is spelled
- * only there.
- */
-function useTitleFollowsAddress(pathname: string) {
-  const shown = useRef<string | null>(null);
-  useEffect(() => {
-    const name = shellPageFor(pathname)?.title;
-    if (!name) return;
-    const before = shown.current;
-    shown.current = name;
-    if (before === null || before === name) return;
-    if (document.title.startsWith(before)) {
-      document.title = name + document.title.slice(before.length);
-    }
-  }, [pathname]);
 }
 
 const LIST_ROW_CLASSES = {
@@ -242,17 +154,18 @@ export function SettingsWindow(props: {
 }) {
   const host = useLayerHost();
   const router = useRouter();
-  // Where the window is, read from the address (#7605): it moves between its
-  // pages with the History API (`open`), so the server page's props stay at
-  // the page it first opened on. They stand in only where the address can't
-  // be read as Settings'.
+  // Where the window is, read from the address (#7605), which moves without
+  // it being drawn again. The props stand in only where the address can't be
+  // read as Settings'.
   const pathname = usePathname() ?? "";
   const params = useSearchParams();
   const { area, slug, view, item } =
     settingsAddress(pathname, params ?? "") ?? props;
-  useTitleFollowsAddress(pathname);
-  const { pages, context, ready, failed, retry, retrying } =
+  const { pages, context, list, ready, failed, retry, retrying } =
     useSettingsPages("web");
+  // While the access check is out, the list is drawn as this browser last had
+  // it (#9423) and no page opens; the check's own notice says when it failed.
+  const gateOpen = useGateOpen();
   const [typed, setTyped] = useState("");
   // Bumped each time the list opens a page: pressing the page that's open
   // goes back to its top even while one of its own pages shows, where the
@@ -269,20 +182,25 @@ export function SettingsWindow(props: {
       setOpening((count) => count + 1);
     }
   }
+  const user = useCurrentUser();
+  const keptUser = useWhileOut(user, useKeptShell()?.me);
   const userName =
-    (useCurrentUser().data as { display_name?: string | null } | undefined)
+    ((user.data ?? keptUser) as { display_name?: string | null } | undefined)
       ?.display_name ?? "";
-  const chapterName =
-    (useCurrentChapter().data as { name?: string | null } | undefined)?.name ??
-    "";
+  const chapterName = useShellLook().chapter?.name ?? "";
 
-  // Until the grants and the AI read answer, the list isn't known yet. When
-  // the grants read gave up, a page of Your settings, which no grant decides,
-  // still opens, as on the phone (#7838); a Chapter page says it failed.
-  const loading = !ready && !(failed !== undefined && area === "personal");
+  // No page opens before the check, and a Chapter page waits for what decides
+  // it, or says that failed. No grant decides Your settings (#7838).
+  const loading = !gateOpen || (!ready && area === "chapter");
   const page = loading ? undefined : openedPage(pages, area, slug);
-  // An address of a page this viewer has no setting on.
-  const notYours = !loading && !page && !!settingsPageBySlug(area, slug);
+  // The page that is on its way, for its name and its place in the list.
+  const coming = page ?? (loading ? openedPage(list.pages, area, slug) : page);
+  // Its code comes while the check and its reads do, not after them.
+  useEffect(() => {
+    void warmQuietly(() =>
+      settingsPageCode(coming?.area ?? area, coming?.slug ?? slug),
+    );
+  }, [area, slug, coming?.area, coming?.slug]);
   // Each page's reads start before the member gets there (#7605): the
   // opened page and the first few of its group as the window opens, and a
   // row's page when the pointer rests on it or focus lands on it.
@@ -294,12 +212,14 @@ export function SettingsWindow(props: {
   // row of the other group, that group's first pages too. Left to the
   // effect above, those start a frame after the move commits, so whether
   // they land before the page's content showed is down to timing.
-  const warmFor = (next: SettingsPage) =>
+  const warmFor = (next: SettingsPage) => {
+    void warmQuietly(() => settingsPageCode(next.area, next.slug));
     warm(
       next.area === page?.area
         ? [next.id]
         : settingsPagesToWarm(inArea(next.area), next.id),
     );
+  };
   // A move inside the window keeps its page column mounted, so each page
   // opens at its top here, as a fresh route did (#7605); `opening` sends
   // the open page back to its top when the list opens it again. A layout
@@ -325,13 +245,12 @@ export function SettingsWindow(props: {
   const over = useOpenedOver();
   const returnTo = useReturnTo();
   const close = () => router.push(returnTo(CHAT_PATH));
-  // Closing is a move to another page, which the History API can't make:
-  // fetched ahead, so the press doesn't wait on the web server (#7605).
+  // The page under the window, got ready so closing waits on nothing (#7605).
   const prefetch = usePrefetchPages();
   useEffect(() => prefetch([over ?? CHAT_PATH]), [prefetch, over]);
   const found = useMemo(
-    () => (typed ? searchSettingsPages(typed, context) : null),
-    [typed, context],
+    () => (typed ? searchSettingsPages(typed, list.context) : null),
+    [typed, list.context],
   );
   const reportSearch = useSettingsSearchReport({
     typed,
@@ -345,7 +264,7 @@ export function SettingsWindow(props: {
     showsPage,
     showsList,
     lastPage,
-    list,
+    list: listColumn,
     arrow,
     keepListPlace,
     openInPlace,
@@ -354,8 +273,8 @@ export function SettingsWindow(props: {
     area,
     picked: slug !== undefined,
     searching: found !== null,
-    page,
-    ready,
+    page: coming,
+    ready: list.context.permissions !== undefined,
   });
   /** Opens an address: in place within the window, else through the router. */
   const open = (href: string) => {
@@ -363,7 +282,7 @@ export function SettingsWindow(props: {
   };
   const title = found
     ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
-    : (page ?? (notYours ? settingsPageBySlug(area, slug) : undefined))?.title;
+    : (coming ?? settingsPageBySlug(area, slug))?.title;
 
   const closeButton = (
     <IconButton
@@ -388,7 +307,7 @@ export function SettingsWindow(props: {
   // The grants read gave up: say so with Try again, not a skeleton that
   // never ends (#7838), or a list alone with the chapter's pages missing.
   const failure =
-    failed !== undefined && (loading || !showsPage) ? (
+    gateOpen && failed !== undefined && (loading || !showsPage) ? (
       <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
     ) : null;
 
@@ -405,7 +324,7 @@ export function SettingsWindow(props: {
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
-          className="fr:fixed fr:inset-10 fr:max-rail:inset-window-inset fr:z-dialog fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none"
+          className="fr:fixed fr:inset-10 fr:m-auto fr:max-h-settings-window-tall fr:max-w-settings-window fr:max-rail:inset-window-inset fr:z-dialog fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none"
         >
           {/* The window's own host: a popover or a picker on a page floats
               inside the window, above it, not under it at the shell's
@@ -437,7 +356,7 @@ export function SettingsWindow(props: {
                   {oneColumn ? closeButton : null}
                 </div>
                 <div
-                  ref={list}
+                  ref={listColumn}
                   onScroll={keepListPlace}
                   data-settings-list-scroll=""
                   className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-4 fr:overflow-y-auto fr:px-3 fr:pb-3"
@@ -451,8 +370,10 @@ export function SettingsWindow(props: {
                     </>
                   ) : (
                     <PageList
-                      pages={pages}
-                      current={typed ? undefined : oneColumn ? lastPage : page}
+                      pages={list.still}
+                      current={
+                        typed ? undefined : oneColumn ? lastPage : coming
+                      }
                       userName={userName}
                       chapterName={chapterName}
                       onIntent={warmFor}
@@ -478,9 +399,9 @@ export function SettingsWindow(props: {
                     place.top = event.currentTarget.scrollTop;
                 }}
                 data-scroll-gutter
-                className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
+                className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
               >
-                <div className="fr:flex fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
+                <div className="fr:flex fr:shrink-0 fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
                   {oneColumn ? (
                     <IconButton
                       symbol="back"
@@ -495,25 +416,27 @@ export function SettingsWindow(props: {
                   </h1>
                   {closeButton}
                 </div>
-                <div className="fr:@container fr:mt-4 fr:max-w-settings-page">
+                {/* All the room under the title, so a page can fill it. */}
+                <div className="fr:@container fr:mt-4 fr:shrink-0 fr:grow">
                   {results ??
                     failure ??
                     (loading ? (
-                      <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>
-                        <Group>
-                          <SkeletonRow lead="none" />
-                          <SkeletonRow lead="none" />
-                          <SkeletonRow lead="none" />
-                        </Group>
-                      </Skeleton>
+                      <PageLoading />
                     ) : page ? (
-                      <OpenPage
-                        key={opening}
-                        page={page}
-                        context={context}
-                        view={view}
-                        item={item}
-                      />
+                      <PageBoundary
+                        key={page.id}
+                        pathname={pathname}
+                        inPage
+                        waiting={<PageLoading />}
+                      >
+                        <OpenPage
+                          key={opening}
+                          page={page}
+                          context={context}
+                          view={view}
+                          item={item}
+                        />
+                      </PageBoundary>
                     ) : (
                       <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
                     ))}
@@ -675,7 +598,7 @@ function OpenPage({
   view?: SettingsPageView;
   item?: string;
 }) {
-  const Built = BUILT_PAGE_VIEWS[page.id]!;
+  const { Draw: Built } = BUILT_PAGE_VIEWS[page.id]!;
   // Members locks two of its lists and not itself, so it does that inside.
   return (
     <PageLock page={page.id}>
@@ -710,42 +633,39 @@ function SearchResults({
   if (found.length === 0) {
     return <EmptyLine line={SETTINGS_WINDOW_WORDS.none} />;
   }
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-3">
-      {found.map(({ area, pages, matches }) => (
-        <div key={area} className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
-          <Group>
-            {pages.map((page) => (
-              <Row
-                key={page.id}
-                lead={
-                  <span className="fr:text-text-muted">
-                    <PageSymbol page={page} />
-                  </span>
-                }
-                title={<LitWords text={page.title} words={words} />}
-                label={page.title}
-                onOpen={() =>
-                  onOpen(settingsPagePath(page), { kind: "page", id: page.id })
-                }
-                trailing={<RowArrow />}
-              />
-            ))}
-            {matches.map((match) => (
-              <SettingRow
-                key={match.entry.id}
-                entry={match.entry}
-                meta={match.hint}
-                words={words}
-                onOpen={(href) =>
-                  onOpen(href, { kind: "setting", id: match.entry.id })
-                }
-              />
-            ))}
-          </Group>
-        </div>
-      ))}
+  const [best, other] = found.map(({ area, pages, matches }) => (
+    <div key={area} className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
+      <Group>
+        {pages.map((page) => (
+          <Row
+            key={page.id}
+            lead={
+              <span className="fr:text-text-muted">
+                <PageSymbol page={page} />
+              </span>
+            }
+            title={<LitWords text={page.title} words={words} />}
+            label={page.title}
+            onOpen={() =>
+              onOpen(settingsPagePath(page), { kind: "page", id: page.id })
+            }
+            trailing={<RowArrow />}
+          />
+        ))}
+        {matches.map((match) => (
+          <SettingRow
+            key={match.entry.id}
+            entry={match.entry}
+            meta={match.hint}
+            words={words}
+            onOpen={(href) =>
+              onOpen(href, { kind: "setting", id: match.entry.id })
+            }
+          />
+        ))}
+      </Group>
     </div>
-  );
+  ));
+  return <TwoColumns first={best} side={other} />;
 }

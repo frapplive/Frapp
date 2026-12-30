@@ -25,19 +25,33 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import type {
   ChatChannel,
   ChatChannelView,
   ChatMessage,
+  OpenedChannel,
+  SharedChannel,
+  SharedChannelRow,
 } from '#domain/entities/chat.entity';
 import type { ChatMessageReportView } from '#domain/entities/chat-moderation.entity';
 import type { Member } from '#domain/entities/member.entity';
 import {
   canAccessChannel,
+  channelShows,
   EMPTY_ACCESS_HOLDER,
   listsNameGroups,
+  messageBegan,
+  sharedChannelRefusal,
+  TIMEOUT_REFUSES,
 } from '#domain/utils/channel-access';
-import type { ChannelOperation } from '#domain/utils/channel-access';
+import type {
+  ChannelAccessOperation,
+  ChannelOperation,
+} from '#domain/utils/channel-access';
 import { RbacService, type ChapterMemberAccess } from './rbac.service';
 import {
   ConflictError,
@@ -62,27 +76,15 @@ export type MessageOperation =
   Exclude<ChannelOperation, 'modify'> | ChatMessageChange | 'react';
 
 /**
- * What a channel is authorized for here: a {@link ChannelOperation}, or
- * `react`, an emoji reaction. A reaction is a `read` to the channel predicate
- * (any reader may react, even in a read-only channel), but a timeout refuses
- * it as it refuses a post (#6006).
+ * Whether a check also takes a conversation between chapters
+ * (`spec/behavior/chat/between-chapters.md`). Without it one answers 404, so
+ * a route nobody taught about them refuses. What such a check answers says
+ * which of its ids are the council's and which the caller's own chapter's
+ * ({@link OpenedChannel}).
  */
-export type ChannelAccessOperation = ChannelOperation | 'react';
-
-/**
- * The operations a chat timeout (#6006) or a mute (#6334) refuses
- * (`spec/behavior/chat/README.md` § Timeouts, § Mutes): anything that puts the member's words or reactions in a
- * channel. A send, an edit, an upload, a card or poll posted in a channel
- * and a scheduled send are `post`; a thread reply is `thread`. Votes, a
- * form's answers and sign-ups (`vote`, `answer`), closing one's own poll
- * (`close`) and deleting one's own message (`modify`) stay open: they add
- * nothing anyone can be spammed with.
- */
-const TIMEOUT_REFUSES: ReadonlySet<ChannelAccessOperation> = new Set([
-  'post',
-  'thread',
-  'react',
-]);
+export interface BetweenOption {
+  between?: boolean;
+}
 
 /**
  * The coded 403 for a write a timeout refuses (#6006). The message is the
@@ -116,14 +118,14 @@ const MESSAGE_CHANGES: ReadonlySet<string> = new Set<ChatMessageChange>([
 ]);
 
 function isMessageChange(
-  operation: MessageOperation,
+  operation: ChannelAccessOperation | MessageOperation,
 ): operation is ChatMessageChange {
   return MESSAGE_CHANGES.has(operation);
 }
 
 /** The channel operation a message operation authorizes as. */
 function channelOperationOf(
-  operation: MessageOperation,
+  operation: ChannelAccessOperation | MessageOperation,
 ): ChannelAccessOperation {
   return isMessageChange(operation) ? 'modify' : operation;
 }
@@ -158,13 +160,15 @@ function assertAuditLogTakes(
 export type ChannelAccessFields = Pick<
   ChatChannel,
   | 'id'
-  | 'type'
   | 'member_ids'
   | 'who_can_see'
   | 'who_can_post'
   | 'archived_at'
   | 'is_audit_log'
->;
+> & {
+  /** Any stored type: the predicate refuses one that isn't a chapter's own. */
+  type: string;
+};
 
 function toPredicateChannel(channel: Omit<ChannelAccessFields, 'id'>) {
   return {
@@ -268,8 +272,11 @@ export interface ChannelMemberEntry {
 export class ReportedMessageGrant {
   private constructor(
     readonly reportId: string,
-    readonly chapterId: string,
+    /** Null when no chapter owns the channel: two people at different ones. */
+    readonly chapterId: string | null,
     readonly messageId: string,
+    /** For Frapp's team, who are in none of the chapters. */
+    readonly fromFrapp: boolean,
   ) {}
 
   /**
@@ -283,18 +290,27 @@ export class ReportedMessageGrant {
    * message was hard-deleted (`message_id` SET NULL, e.g. a channel delete) has
    * nothing left to remove. (A message that is only soft-deleted still mints a
    * grant: the removal is idempotent on it — `ChatReportService.removeReportedMessage`.)
+   *
+   * `tenant` is the chapter whose channel the message is in. That is the
+   * report's own chapter, except on a report to Frapp, which has none: there it
+   * is the council, or null between two people, and the grant is Frapp's.
    */
-  static fromOpenReport(report: ChatMessageReportView): ReportedMessageGrant {
+  static fromOpenReport(
+    report: ChatMessageReportView,
+    tenant: string | null,
+  ): ReportedMessageGrant {
     if (report.status !== 'open') {
       throw new ConflictError('This report is no longer open');
     }
     if (!report.message_id) {
       throw new ConflictError('The reported message no longer exists');
     }
+    const fromFrapp = report.to === 'frapp';
     return new ReportedMessageGrant(
       report.id,
-      report.chapter_id,
+      fromFrapp ? tenant : report.chapter_id,
       report.message_id,
+      fromFrapp,
     );
   }
 }
@@ -315,7 +331,7 @@ export class ReportedMessageGrant {
 function assertGrantNames(
   grant: ReportedMessageGrant,
   messageId: string,
-  chapterId: string,
+  chapterId: string | null,
   operation: MessageOperation,
 ): void {
   if (operation !== 'read' && operation !== 'delete') {
@@ -349,6 +365,8 @@ export class ChannelAccessService {
     private readonly rbac: RbacService,
     @Inject(CHAT_MUTE_REPOSITORY)
     private readonly muteRepo: IChatMuteRepository,
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly sharedRepo: ISharedConversationRepository,
   ) {}
 
   /**
@@ -356,18 +374,47 @@ export class ChannelAccessService {
    * `read` or `post` to it. A channel in another chapter resolves to a 404
    * (the chapter scope holds); a channel the caller cannot see/post to
    * resolves to a 403. Returns the channel so callers can reuse it.
+   *
+   * With `between`, a conversation between chapters resolves too, for someone
+   * who speaks for `chapterId` in it ({@link openShared}).
    */
-  async assertChannelAccess(
+  assertChannelAccess(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    access?: ChannelAccessOperation,
+  ): Promise<ChatChannel>;
+  assertChannelAccess(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    access: ChannelAccessOperation,
+    options: BetweenOption,
+  ): Promise<OpenedChannel>;
+  assertChannelAccess(
     channelId: string,
     chapterId: string,
     userId: string,
     access: ChannelAccessOperation = 'read',
-  ): Promise<ChatChannel> {
-    const operation: ChannelOperation = access === 'react' ? 'read' : access;
+    options: BetweenOption = {},
+  ): Promise<OpenedChannel> {
+    return this.open(channelId, chapterId, userId, access, options);
+  }
+
+  private async open(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    asked: ChannelAccessOperation | MessageOperation,
+    { between }: BetweenOption,
+  ): Promise<OpenedChannel> {
     const channel = await this.channelRepo.findById(channelId, chapterId);
     if (!channel) {
+      if (between) return this.openShared(channelId, chapterId, userId, asked);
       throw new NotFoundError('Channel not found');
     }
+    const access = channelOperationOf(asked);
+    const operation: ChannelOperation = access === 'react' ? 'read' : access;
 
     const member = await this.memberRepo.findByUserAndChapter(
       userId,
@@ -451,18 +498,50 @@ export class ChannelAccessService {
   }
 
   /**
+   * A conversation between chapters, for someone with a place in it who speaks
+   * for `chapterId`. The place is the whole read rule and the database works
+   * it out, so no permission opens one, `*` included, and anyone without a
+   * place gets the 404 of a channel that isn't there. The chapter's timeouts
+   * and mutes don't reach here: it isn't that chapter's channel.
+   */
+  private async openShared(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    operation: ChannelAccessOperation | MessageOperation,
+  ): Promise<SharedChannel> {
+    const [found] = await this.sharedRepo.findSeats(userId, chapterId, [
+      channelId,
+    ]);
+    if (!found) throw new NotFoundError('Channel not found');
+    const refusal = sharedChannelRefusal(
+      found.channel,
+      operation,
+      found.stopped,
+    );
+    if (refusal) throw refusal;
+    return found.channel;
+  }
+
+  /**
    * The channel when `userId` reads it in this chapter, by the same check as
    * {@link assertChannelAccess}: `null` where that answers 403 or 404. For a
    * caller that must not name a channel to someone who can't see it (chat
    * mutes, #6334; where a link was posted, #8555).
    */
-  async readable(
+  readable(
     channelId: string,
     chapterId: string,
     userId: string,
   ): Promise<ChatChannel | null> {
+    return this.nullWithoutAccess(
+      this.assertChannelAccess(channelId, chapterId, userId),
+    );
+  }
+
+  private async nullWithoutAccess<T>(opening: Promise<T>): Promise<T | null> {
     try {
-      return await this.assertChannelAccess(channelId, chapterId, userId);
+      return await opening;
     } catch (error) {
       if (error instanceof NotAllowedError || error instanceof NotFoundError) {
         return null;
@@ -493,8 +572,12 @@ export class ChannelAccessService {
     channelId: string,
     chapterId: string,
     userId: string,
+    options: BetweenOption = {},
   ): Promise<boolean> {
-    return (await this.readable(channelId, chapterId, userId)) !== null;
+    const channel = await this.nullWithoutAccess(
+      this.assertChannelAccess(channelId, chapterId, userId, 'read', options),
+    );
+    return channel !== null;
   }
 
   /**
@@ -642,37 +725,79 @@ export class ChannelAccessService {
    * `grant` is the one way past the channel predicate, and it is narrow by
    * construction — see {@link ReportedMessageGrant}. With a grant the
    * message → channel → chapter resolution and the chapter-membership check
-   * still run; what is replaced is only the per-channel visibility rule, and
-   * only for the single message the grant's report names.
+   * still run (Frapp's team has no membership to check:
+   * {@link assertGrantedMessageBetween}); what is replaced is only the
+   * per-channel visibility rule, and
+   * only for the single message the grant's report names. Only a grant can come
+   * without a chapter, for a message in a channel that none owns.
    */
-  async assertMessageAccess(
+  assertMessageAccess(
     messageId: string,
     chapterId: string,
+    userId: string,
+    operation?: MessageOperation,
+  ): Promise<ChatMessage>;
+  assertMessageAccess(
+    messageId: string,
+    chapterId: string | null,
+    userId: string,
+    operation: MessageOperation,
+    grant: ReportedMessageGrant,
+  ): Promise<ChatMessage>;
+  async assertMessageAccess(
+    messageId: string,
+    chapterId: string | null,
     userId: string,
     operation: MessageOperation = 'read',
     grant?: ReportedMessageGrant,
   ): Promise<ChatMessage> {
     // A grant is checked against what it names before anything is read, so
     // pointing one at another message cannot even learn whether that id exists.
-    if (grant) assertGrantNames(grant, messageId, chapterId, operation);
-    const message = await this.messageRepo.findById(messageId);
-    if (!message) throw new NotFoundError('Message not found');
     if (grant) {
-      const channel = await this.assertGrantedMessageInChapter(
-        message,
-        chapterId,
-        userId,
-      );
+      assertGrantNames(grant, messageId, chapterId, operation);
+      const message = await this.messageRepo.findById(messageId);
+      if (!message) throw new NotFoundError('Message not found');
+      const channel = grant.fromFrapp
+        ? await this.assertGrantedMessageBetween(message, chapterId)
+        : await this.assertGrantedMessageInChapter(message, chapterId, userId);
       assertAuditLogTakes(channel, message, operation);
       return message;
     }
-    let channel: ChatChannel;
+    if (chapterId === null) throw new NotFoundError('Message not found');
+    const { message } = await this.messageAndChannel(
+      messageId,
+      chapterId,
+      userId,
+      operation,
+    );
+    return message;
+  }
+
+  /**
+   * {@link assertMessageAccess} without a grant, answering the channel too.
+   *
+   * With `between` it also takes a message in a conversation between chapters
+   * ({@link assertChannelAccess}). One from before the caller's place in it is
+   * not found, and so is a new reply in a thread from before then
+   * (`messageBegan`): its first message can't be shown to them.
+   */
+  async messageAndChannel(
+    messageId: string,
+    chapterId: string,
+    userId: string,
+    operation: MessageOperation = 'read',
+    options: BetweenOption = {},
+  ): Promise<{ message: ChatMessage; channel: OpenedChannel }> {
+    const message = await this.messageRepo.findById(messageId);
+    if (!message) throw new NotFoundError('Message not found');
+    let channel: OpenedChannel;
     try {
-      channel = await this.assertChannelAccess(
+      channel = await this.open(
         message.channel_id,
         chapterId,
         userId,
-        channelOperationOf(operation),
+        operation,
+        options,
       );
     } catch (error) {
       // A message whose channel is in another chapter surfaces as a
@@ -683,8 +808,18 @@ export class ChannelAccessService {
       }
       throw error;
     }
-    assertAuditLogTakes(channel, message, operation);
-    return message;
+    if (channel.seat) {
+      const root =
+        channel.seat.since && message.thread_root_id
+          ? await this.messageRepo.findById(message.thread_root_id)
+          : null;
+      if (!channelShows(channel, messageBegan(message, root))) {
+        throw new NotFoundError('Message not found');
+      }
+    } else {
+      assertAuditLogTakes(channel, message, operation);
+    }
+    return { message, channel };
   }
 
   /**
@@ -706,13 +841,12 @@ export class ChannelAccessService {
    */
   private async assertGrantedMessageInChapter(
     message: ChatMessage,
-    chapterId: string,
+    chapterId: string | null,
     userId: string,
   ): Promise<ChatChannel> {
-    const channel = await this.channelRepo.findById(
-      message.channel_id,
-      chapterId,
-    );
+    const channel =
+      chapterId &&
+      (await this.channelRepo.findById(message.channel_id, chapterId));
     if (!channel) throw new NotFoundError('Message not found');
     const member = await this.memberRepo.findByUserAndChapter(
       userId,
@@ -720,6 +854,22 @@ export class ChannelAccessService {
     );
     if (!member) {
       throw new NotAllowedError('You do not have access to this channel');
+    }
+    return channel;
+  }
+
+  /**
+   * {@link assertGrantedMessageInChapter} for Frapp's team, who are members of
+   * none of these chapters: `FrappTeamGuard` and the report are their whole
+   * authority, so it reaches no channel but one between chapters.
+   */
+  private async assertGrantedMessageBetween(
+    message: ChatMessage,
+    tenant: string | null,
+  ): Promise<SharedChannelRow> {
+    const channel = await this.channelRepo.findSharedById(message.channel_id);
+    if (!channel || channel.chapter_id !== tenant) {
+      throw new NotFoundError('Message not found');
     }
     return channel;
   }

@@ -262,11 +262,13 @@ describe("Account", () => {
   it("holds each part back while one over it is read (#9265)", async () => {
     state.emails = { ...state.emails, coming: true };
     draw();
-    expect(screen.queryByRole("button", { name: "Add email" })).toBeNull();
+    // The emails stand beside Sign in, and under it only once it is read.
+    const beside = screen
+      .getByRole("button", { name: "Add email" })
+      .closest("section")!.parentElement;
+    expect(beside).toHaveClass("fr:@max-two-up:hidden");
     await screen.findByText("Apple");
-    expect(
-      screen.getByRole("button", { name: "Add email" }),
-    ).toBeInTheDocument();
+    expect(beside).not.toHaveClass("fr:@max-two-up:hidden");
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   });
 

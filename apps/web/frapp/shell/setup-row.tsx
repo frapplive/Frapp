@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useHideSetup, useSetupRow, useSetupRowState } from "@repo/hooks";
 import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
 import type { MenuEntry } from "@repo/ui/web/menu";
@@ -9,6 +9,7 @@ import { tellNoticeAs } from "@repo/ui/web/toast";
 import { HomePlace } from "./home-place";
 import { cn } from "../ui/cn";
 import { PAGE_PATHS } from "./pages";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const sayHide = tellNoticeAs("setup-row: line");
 

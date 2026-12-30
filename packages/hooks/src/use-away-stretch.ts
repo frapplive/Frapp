@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { carriesOver } from "@repo/chat-core/carry-over";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import { awayFrom, type AwayLine } from "./away-updates";
 
 /** How often an open app records that the member is still here. */
@@ -34,6 +36,12 @@ export interface AwayStretch {
   gone: ReadonlySet<string>;
   reported: boolean;
 }
+
+/** A stretch as JSON holds it. */
+type CarriedStretch = Omit<AwayStretch, "ids" | "gone"> & {
+  ids: string[] | null;
+  gone: string[];
+};
 
 /** How an app keeps the last visit and knows it is on screen. */
 export interface AwayHost {
@@ -79,6 +87,28 @@ function put(key: string, stretch: AwayStretch | null) {
 }
 
 const held = () => stretches;
+
+// A summary still being written would be lost, and is asked for only once.
+countsAsUnsaved(() =>
+  [...stretches.values()].some(({ summary }) => summary.state === "asking"),
+);
+// The rest goes with the app when it loads a new version by itself.
+carriesOver("away-stretches", {
+  take: () =>
+    [...stretches.values()].map((stretch) => ({
+      ...stretch,
+      ids: stretch.ids && [...stretch.ids],
+      gone: [...stretch.gone],
+    })),
+  give: (kept) => {
+    for (const stretch of kept as CarriedStretch[])
+      put(stretch.key, {
+        ...stretch,
+        ids: stretch.ids && new Set(stretch.ids),
+        gone: new Set(stretch.gone),
+      });
+  },
+});
 
 /** Forgets every stretch but this member's; all of them, for a spec. */
 export function forgetAwayStretches(exceptViewerId?: string) {

@@ -70,6 +70,8 @@ export class NotificationController {
       dto.device_name,
       dto.notifications_enabled,
       dto.draws_chat_pushes,
+      dto.opens_shared_chats,
+      dto.opens_shared_direct,
     );
   }
 

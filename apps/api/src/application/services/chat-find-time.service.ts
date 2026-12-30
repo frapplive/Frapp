@@ -74,7 +74,7 @@ export class ChatFindTimeService {
     enabledModules: EnabledModules = null,
   ): Promise<ChatMessage> {
     const { message, payload } = await loadOrganizedCard(
-      { messageRepo: this.messageRepo, channelAccess: this.channelAccess },
+      { channelAccess: this.channelAccess },
       {
         messageId,
         chapterId,

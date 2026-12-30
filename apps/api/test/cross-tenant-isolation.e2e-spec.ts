@@ -356,6 +356,7 @@ describe('Cross-tenant isolation (e2e)', () => {
   async function boot(
     claims: Record<string, unknown> | null,
     tables: SeededTables = seed(),
+    rpcs?: Parameters<typeof createTableAwareSupabaseMock>[0]['rpcs'],
   ) {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -367,6 +368,7 @@ describe('Cross-tenant isolation (e2e)', () => {
           authUser: { id: AUTH_B, email: 'bob@example.com' },
           claims,
           tables,
+          rpcs,
         }),
       )
       .overrideGuard(PermissionsGuard)
@@ -424,6 +426,24 @@ describe('Cross-tenant isolation (e2e)', () => {
       expect(event.status).toBe(200);
       expect(event.body.id).toBe(EVENT_B);
     });
+  });
+
+  it("opens what is reported between chapters to nobody outside Frapp's team, whatever their chapter lets them do", async () => {
+    app = await boot({ active_chapter_id: CHAPTER_B });
+    const server = app.getHttpServer();
+    const report = `${V1}/team/reports/${TASK_A}`;
+
+    for (const asked of [
+      request(server).get(`${V1}/team/reports`),
+      request(server).get(`${report}/attachments`),
+      request(server).post(`${report}/close`),
+      request(server).post(`${report}/remove-message`),
+      request(server).put(`${report}/stop`).send({ for: 'week' }),
+      request(server).delete(`${report}/stop`),
+    ]) {
+      const res = await asBob(asked);
+      expect([res.status, res.body.code]).toEqual([403, 'frapp.team_only']);
+    }
   });
 
   describe('resource ids from another chapter', () => {
@@ -979,6 +999,285 @@ describe('Cross-tenant isolation (e2e)', () => {
         .send({ chapter_id: CHAPTER_A, category: 'chat', is_enabled: false });
 
       expect(res.status).toBe(403);
+    });
+  });
+
+  describe('a conversation between two people at two chapters', () => {
+    const DIRECT = '12121212-1212-4212-8212-121212121212';
+    const DIRECT_MESSAGE = '34343434-3434-4434-8434-343434343434';
+    const SECRET = 'Can we borrow the tent on Friday?';
+    /** Whose places it has: the user, and the chapter they talk from. */
+    type Place = [user: string, chapter: string];
+    let asked: [name: string, args: Record<string, unknown>][];
+
+    /** Bob in these chapters, with everything a role can hold in each. */
+    async function bootWith(bobIn: string[], places: Place[]) {
+      const tables = seed();
+      tables.members = bobIn.map((chapter) => ({
+        id: `${MEMBER_B.slice(0, 24)}${chapter.slice(24)}`,
+        user_id: USER_B,
+        chapter_id: chapter,
+        role_ids: [ROLE_A],
+        custom_role_ids: [],
+      }));
+      tables.roles = bobIn.map((chapter) => ({
+        id: ROLE_A,
+        chapter_id: chapter,
+        name: 'President',
+        permissions: ['*'],
+      }));
+      const channel = {
+        id: DIRECT,
+        chapter_id: null,
+        name: 'direct',
+        type: 'SHARED_DM',
+        council_job: null,
+        member_ids: null,
+        is_read_only: false,
+        archived_at: null,
+      };
+      tables.chat_channels = [channel];
+      tables.chat_messages = [
+        {
+          id: DIRECT_MESSAGE,
+          channel_id: DIRECT,
+          sender_id: USER_A,
+          from_chapter_id: CHAPTER_A,
+          content: SECRET,
+          type: 'TEXT',
+          kind: 'text',
+          payload: {},
+          metadata: {},
+          mentions: [],
+          reply_to_id: null,
+          thread_root_id: null,
+          is_deleted: false,
+          created_at: '2026-12-02T00:00:00.000Z',
+        },
+      ];
+      asked = [];
+      const record =
+        (name: string, answer: (args: Record<string, unknown>) => unknown) =>
+        (args: Record<string, unknown>) => {
+          asked.push([name, args]);
+          return answer(args);
+        };
+      app = await boot({ active_chapter_id: bobIn[0] }, tables, {
+        chat_shared_seats: record(
+          'chat_shared_seats',
+          ({ p_user_id, p_chapter_id, p_channel_ids: ids }) =>
+            places.some(
+              ([user, chapter]) =>
+                user === p_user_id && chapter === p_chapter_id,
+            ) &&
+            (!ids || (ids as string[]).includes(DIRECT))
+              ? [
+                  {
+                    channel,
+                    since: null,
+                    council: null,
+                    stopped: false,
+                    closed: false,
+                    texts_left: null,
+                  },
+                ]
+              : [],
+        ),
+        shared_finder_state: record('shared_finder_state', () => 'open'),
+        shared_dms: record('shared_dms', () => []),
+        shared_conversations: record('shared_conversations', () => []),
+        start_shared_dm: record('start_shared_dm', () => ({
+          refused: 'not_found',
+        })),
+        person_between_chapters: record('person_between_chapters', () => null),
+        find_people_between_chapters: record(
+          'find_people_between_chapters',
+          () => [],
+        ),
+        find_chapters_between: record('find_chapters_between', () => []),
+      });
+    }
+
+    /** Every way into what was said in it, or into who said it. */
+    const WAYS_IN: [
+      method: 'get' | 'post' | 'patch' | 'delete',
+      path: string,
+      body?: object,
+    ][] = [
+      ['get', `/channels/${DIRECT}/messages`],
+      [
+        'post',
+        `/channels/${DIRECT}/messages`,
+        { content: 'Hi', client_message_id: TASK_A },
+      ],
+      [
+        'get',
+        `/channels/${DIRECT}/messages/attachments?message_ids=${DIRECT_MESSAGE}`,
+      ],
+      ['get', `/channels/${DIRECT}/messages/${DIRECT_MESSAGE}/attachments`],
+      [
+        'post',
+        `/channels/${DIRECT}/upload-url`,
+        { filename: 'a.pdf', content_type: 'application/pdf' },
+      ],
+      ['post', `/channels/${DIRECT}/read`],
+      ['post', `/channels/${DIRECT}/leave`],
+      ['get', `/shared-conversations/${DIRECT}/people`],
+      ['patch', `/channels/messages/${DIRECT_MESSAGE}`, { content: 'Mine' }],
+      ['delete', `/channels/messages/${DIRECT_MESSAGE}`],
+      [
+        'post',
+        `/channels/messages/${DIRECT_MESSAGE}/actions`,
+        { action_type: 'reaction:👍' },
+      ],
+      [
+        'post',
+        '/chat/reports',
+        { message_id: DIRECT_MESSAGE, reason: 'harassment' },
+      ],
+      [
+        'post',
+        '/chat/reports/conversations',
+        { channel_id: DIRECT, reason: 'harassment' },
+      ],
+    ];
+
+    const SEARCH: (typeof WAYS_IN)[number] = [
+      'get',
+      `/search?q=tent&fromUserId=${USER_A}`,
+    ];
+
+    const ask = (
+      [method, path, body]: (typeof WAYS_IN)[number],
+      chapter: string,
+    ) => {
+      const sent = asBob(
+        request(app.getHttpServer())[method](`${V1}${path}`),
+        chapter,
+      );
+      return body ? sent.send(body) : sent;
+    };
+
+    it('opens for someone in it, under the chapter they talk from (positive control)', async () => {
+      await bootWith([CHAPTER_B], [[USER_B, CHAPTER_B]]);
+      const read = await ask(WAYS_IN[0], CHAPTER_B);
+      expect(read.status).toBe(200);
+      expect(JSON.stringify(read.body)).toContain(SECRET);
+    });
+
+    it.each<[who: string, chapter: string, bobIn: string[], places: Place[]]>([
+      [
+        'someone else at a chapter in it',
+        CHAPTER_A,
+        [CHAPTER_A],
+        [[USER_A, CHAPTER_A]],
+      ],
+      [
+        'someone in it who asks from their other chapter',
+        CHAPTER_C,
+        [CHAPTER_B, CHAPTER_C],
+        [[USER_B, CHAPTER_B]],
+      ],
+      [
+        'the president of a third chapter',
+        CHAPTER_C,
+        [CHAPTER_C],
+        [[USER_A, CHAPTER_A]],
+      ],
+      [
+        'an officer of the council over both',
+        COUNCIL,
+        [COUNCIL],
+        [[USER_A, CHAPTER_A]],
+      ],
+      ['someone who has lost their place', CHAPTER_B, [CHAPTER_B], []],
+    ])('gives nothing to %s', async (_, chapter, bobIn, places) => {
+      await bootWith(bobIn, places);
+      for (const way of WAYS_IN) {
+        const res = await ask(way, chapter);
+        expect([way[1], res.status]).toEqual([way[1], 404]);
+        expect(JSON.stringify(res.body)).not.toMatch(
+          new RegExp(`${SECRET.slice(0, 12)}|${USER_A}|${CHAPTER_A}`),
+        );
+      }
+      // Nor does looking for its words.
+      const found = await ask(SEARCH, chapter);
+      expect(found.status).toBe(200);
+      expect(JSON.stringify(found.body)).not.toContain(SECRET);
+    });
+
+    it('is closed to someone removed from the chapter they talked from', async () => {
+      await bootWith([CHAPTER_C], [[USER_B, CHAPTER_B]]);
+      for (const way of WAYS_IN) {
+        const res = await ask(way, CHAPTER_B);
+        expect([way[1], res.status]).toEqual([way[1], 403]);
+        expectDeniedBody(res.body, 'chapter.context.invalid');
+      }
+    });
+
+    it('asks who is reachable as the signed-in person, from the chapter they are in', async () => {
+      await bootWith([CHAPTER_B], []);
+      const others: (typeof WAYS_IN)[number][] = [
+        ['get', '/shared-conversations'],
+        ['get', '/other-chapters'],
+        ['get', '/other-chapters/people?q=al'],
+        ['get', `/other-chapters/${CHAPTER_A}`],
+        ['get', `/other-chapters/${CHAPTER_A}/people/${USER_A}`],
+        [
+          'post',
+          '/shared-conversations',
+          { user_id: USER_A, chapter_id: CHAPTER_A },
+        ],
+      ];
+      for (const other of others) {
+        asked = [];
+        const res = await ask(other, CHAPTER_B);
+        expect(res.status).not.toBe(500);
+        expect(asked.length).toBeGreaterThan(0);
+        for (const [name, args] of asked) {
+          const mine = Object.entries(args).filter(
+            ([, value]) => value === USER_B || value === CHAPTER_B,
+          );
+          expect([name, mine.map(([, value]) => value).sort()]).toEqual([
+            name,
+            [CHAPTER_B, USER_B].sort(),
+          ]);
+        }
+      }
+
+      const before = asked.length;
+      const stranger = await ask(others[4], CHAPTER_C);
+      expectDeniedBody(stranger.body, 'chapter.context.invalid');
+      expect(asked.length).toBe(before);
+    });
+
+    it('says the same about a person at the wrong chapter as about nobody', async () => {
+      await bootWith([CHAPTER_B], []);
+      const bodies = new Set<string>();
+      for (const [user, chapter] of [
+        [USER_A, CHAPTER_A],
+        [USER_A, CHAPTER_C],
+        [TASK_A, CHAPTER_A],
+        [TASK_A, TASK_B],
+      ]) {
+        const card = await ask(
+          ['get', `/other-chapters/${chapter}/people/${user}`],
+          CHAPTER_B,
+        );
+        const start = await ask(
+          [
+            'post',
+            '/shared-conversations',
+            { user_id: user, chapter_id: chapter },
+          ],
+          CHAPTER_B,
+        );
+        for (const res of [card, start]) {
+          expect(res.status).toBe(404);
+          bodies.add(JSON.stringify({ ...res.body, requestId: null }));
+        }
+      }
+      expect([...bodies]).toHaveLength(1);
     });
   });
 

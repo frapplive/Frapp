@@ -3,8 +3,8 @@ import { router } from "expo-router";
 import {
   countsLookUnread,
   sidebarUnreadCounts,
+  useAllUnread,
   useCategories,
-  useChannelUnreadCounts,
   useLeaveChannel,
   useNameConversationForm,
   HIDE_CONVERSATION_CONFIRM_ACTION,
@@ -23,6 +23,7 @@ import type { MenuEntry } from "@repo/ui/phone/menu";
 import { errorToast } from "@repo/ui/phone/toast";
 import { channelPath, membersPath, PLACE_PATHS, TABS } from "../shell/places";
 import { useChannelRowMenus } from "./channel-row-menu";
+import { ReportConversationSheet } from "./report-sheet";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 
 /**
@@ -31,10 +32,10 @@ import { useFailureToast } from "@repo/ui/phone/failure-toast";
  * its row's long press on Messages. Name opens `NameConversationDialog`;
  * Leave asks before a group is left (red: nobody can add you back), Hide
  * before a one-to-one leaves the member's own list. `onLeft` runs once it
- * has left: a header goes back to Messages, as web's does.
+ * has left: a header goes back to Messages, as web's does. Report asks why.
  *
  * The rows themselves are `useChannelRowMenuModel`'s, through
- * `useChannelRowMenus`: pass `name` and `leave` there.
+ * `useChannelRowMenus`: pass `name`, `leave` and `report` there.
  */
 export function useConversationActions({
   titleOf,
@@ -46,6 +47,7 @@ export function useConversationActions({
 }): {
   name: (channel: RowMenuChannel) => void;
   leave: (channel: RowMenuChannel) => void;
+  report: (channel: RowMenuChannel) => void;
   node: ReactNode;
 } {
   const leaveChannel = useLeaveChannel().mutate;
@@ -54,6 +56,7 @@ export function useConversationActions({
     channel: RowMenuChannel;
     title: string;
   } | null>(null);
+  const [reporting, setReporting] = useState<string | null>(null);
   const group = leaving?.channel.type === "GROUP_DM";
 
   const leaveNow = (channel: RowMenuChannel) => {
@@ -115,11 +118,16 @@ export function useConversationActions({
           </>
         }
       />
+      <ReportConversationSheet
+        channelId={reporting}
+        onClose={() => setReporting(null)}
+      />
     </>
   );
   return {
     name: (channel) => setNaming(channel),
     leave: (channel) => setLeaving({ channel, title: titleOf(channel) }),
+    report: (channel) => setReporting(channel.id),
     node,
   };
 }
@@ -142,6 +150,9 @@ export function useConversationActions({
  *   link, then Leave, red, behind a line.
  * - a one-to-one: the same without Name and People, and Hide in place of
  *   Leave.
+ * - one between chapters: People, Notifications, Mark as read and Copy link.
+ *   It is no chapter's to change. With one other person there are no People,
+ *   and Hide and Report come after.
  *
  * Notifications opens the levels and Mute for a while (`NotificationSheet`),
  * as the row's long press does. Leaving or hiding goes back to Messages;
@@ -149,19 +160,16 @@ export function useConversationActions({
  * isn't known, has no rows and nothing to draw.
  */
 export function useConversationMenu(
-  conversation: {
-    id: string;
-    type: string;
-    hidden?: boolean;
-    /** The stored name: a group's own, or `group-dm-…` when it has none. */
-    name?: string;
-    category_id?: string | null;
-    photo_album_id?: string | null;
-    /** As Messages names it: the other person, or the group. */
-    title: string;
-    /** A direct conversation: a one-to-one or a group. */
-    direct: boolean;
-  } | null,
+  conversation:
+    | (Omit<RowMenuChannel, "name"> & {
+        /** The stored name: a group's own, or `group-dm-…` when it has none. */
+        name?: string;
+        /** As Messages names it: the other person, or the group. */
+        title: string;
+        /** A direct conversation: a one-to-one or a group. */
+        direct: boolean;
+      })
+    | null,
   onPinned: () => void,
 ): { entries: MenuEntry[]; node: ReactNode } {
   const categories = useCategories();
@@ -169,7 +177,7 @@ export function useConversationMenu(
     () => (categories.data ?? []) as ChapterCategoryRow[],
     [categories.data],
   );
-  const counts = sidebarUnreadCounts(useChannelUnreadCounts());
+  const counts = sidebarUnreadCounts(useAllUnread());
   const direct = conversation?.direct === true;
   const actions = useConversationActions({
     titleOf: () => conversation?.title ?? "",
@@ -186,22 +194,19 @@ export function useConversationMenu(
     },
     pinnedMessages: onPinned,
     name: actions.name,
-    // A group's people, under its name, as web's ⋯ has them.
+    // A group's people, or those of a conversation between chapters.
     people: (channel) => router.push(membersPath(channel.id)),
     leave: actions.leave,
+    report: actions.report,
     onDeleted: () => router.dismissTo(TABS.chat.path),
   });
 
   if (!conversation) return { entries: [], node: null };
-  const channel: RowMenuChannel = {
-    id: conversation.id,
-    name: conversation.name ?? "",
-    type: conversation.type,
-    category_id: conversation.category_id ?? null,
-    photo_album_id: conversation.photo_album_id,
-    hidden: conversation.hidden,
-  };
-  const entries = menus.entriesFor(channel, { omit: ["new-channel"] });
+  // Whole, so a row's reason to be there is never lost on the way.
+  const entries = menus.entriesFor(
+    { ...conversation, name: conversation.name ?? "" },
+    { omit: ["new-channel"] },
+  );
   return {
     entries,
     node: (

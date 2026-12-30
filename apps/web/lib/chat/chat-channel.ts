@@ -1,3 +1,5 @@
+import type { BetweenChaptersType } from "@repo/validation";
+
 /**
  * A channel as web's chat reads it from `GET /v1/channels`: the row both
  * apps' chat draws, today's and the new Frapp's.
@@ -6,12 +8,22 @@
  * plumbing the new tree opens by name (`scripts/web-plumbing-modules.cjs`)
  * leads to no legacy component; that file re-exports it, so nothing that
  * imports it from there changes.
+ *
+ * A conversation between chapters is one too, from a list of its own:
+ * `isCouncilRow` and `isOutsideRow` in `@repo/hooks/shared-conversations` tell
+ * it apart and give what only it has.
  */
 export interface ChatChannel {
   id: string;
   name: string;
   description?: string | null;
-  type: "PUBLIC" | "PRIVATE" | "ROLE_GATED" | "DM" | "GROUP_DM";
+  type:
+    | "PUBLIC"
+    | "PRIVATE"
+    | "ROLE_GATED"
+    | "DM"
+    | "GROUP_DM"
+    | BetweenChaptersType;
   category_id?: string | null;
   /** The photo album it keeps, `null` for none (#6438). */
   photo_album_id?: string | null;

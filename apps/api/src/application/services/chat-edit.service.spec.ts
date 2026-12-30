@@ -6,7 +6,11 @@ import {
   createChatServiceFixture,
   type ChatServiceFixture,
 } from '#test/helpers/chat-service.fixture';
-import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
+import type {
+  ChatChannel,
+  ChatMessage,
+  SharedChannelRow,
+} from '#domain/entities/chat.entity';
 import { ReportedMessageGrant } from './channel-access.service';
 import type { ChatMessageReportView } from '#domain/entities/chat-moderation.entity';
 import {
@@ -848,13 +852,14 @@ describe('ChatEditService', () => {
       reason: 'harassment',
       details: null,
       status: 'open',
+      to: 'officers',
       created_at: '2026-01-01T12:05:00.000Z',
       resolved_at: null,
       resolved_by: null,
       reported_attachments: [],
     };
     const grantFor = (report: ChatMessageReportView = openReport) =>
-      ReportedMessageGrant.fromOpenReport(report);
+      ReportedMessageGrant.fromOpenReport(report, 'ch-1');
 
     beforeEach(() => {
       mockChannelRepo.findById.mockResolvedValue(dmChannel);
@@ -1049,6 +1054,21 @@ describe('ChatEditService', () => {
 
         await expect(
           chatEdits.reportedMessageState('msg-reported', 'ch-other'),
+        ).resolves.toBeNull();
+      });
+
+      it("finds one between chapters under the council's id, and no other", async () => {
+        mockChannelRepo.findById.mockResolvedValue(null);
+        mockChannelRepo.findSharedById.mockResolvedValue({
+          id: 'ch-dm',
+          chapter_id: 'council-1',
+        } as SharedChannelRow);
+
+        await expect(
+          chatEdits.reportedMessageState('msg-reported', 'council-1'),
+        ).resolves.toEqual({ channelId: 'ch-dm', isDeleted: false });
+        await expect(
+          chatEdits.reportedMessageState('msg-reported', 'council-2'),
         ).resolves.toBeNull();
       });
 

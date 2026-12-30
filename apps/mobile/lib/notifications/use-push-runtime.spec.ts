@@ -220,6 +220,8 @@ describe("usePushRuntime token lifecycle", () => {
     await waitFor(() => {
       expect(mockState.register).toHaveBeenCalledWith({
         token: "ExponentPushToken[abc]",
+        opens_shared_chats: true,
+        opens_shared_direct: true,
       });
     });
   });
@@ -234,7 +236,12 @@ describe("usePushRuntime token lifecycle", () => {
       expect(mockState.register).toHaveBeenCalledTimes(1);
     });
     expect(mockState.register.mock.calls[0]).toEqual([
-      { token: "ExponentPushToken[abc]", device_name: "android 15 · Pixel 9" },
+      {
+        token: "ExponentPushToken[abc]",
+        opens_shared_chats: true,
+        opens_shared_direct: true,
+        device_name: "android 15 · Pixel 9",
+      },
     ]);
   });
 
@@ -261,6 +268,8 @@ describe("usePushRuntime token lifecycle", () => {
     await waitFor(() => {
       expect(mockState.register).toHaveBeenCalledWith({
         token: "ExponentPushToken[rotated]",
+        opens_shared_chats: true,
+        opens_shared_direct: true,
       });
     });
     expect(mockState.remove).toHaveBeenCalledWith("row-ExponentPushToken[abc]");
@@ -298,6 +307,8 @@ describe("usePushRuntime token lifecycle", () => {
     await waitFor(() => {
       expect(mockState.register).toHaveBeenCalledWith({
         token: "ExponentPushToken[abc]",
+        opens_shared_chats: true,
+        opens_shared_direct: true,
       });
     });
   });
@@ -730,6 +741,30 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     expect(mockState.router.dismissTo).toHaveBeenCalledWith("/chat");
     expect(mockState.router.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(
       mockState.router.push.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("opens a conversation between chapters in the one the push was for", async () => {
+    mockState.launchResponse = tap("chap-x", {
+      screen: "chat",
+      channelId: "s-presidents",
+      between: "true",
+    });
+    const { rerender } = renderHook(() => usePushRuntime());
+    await waitFor(() =>
+      expect(mockState.selectChapter).toHaveBeenCalledWith(
+        "chap-x",
+        expect.anything(),
+      ),
+    );
+    expect(mockState.router.push).not.toHaveBeenCalled();
+    mockState.activeChapterId = "chap-x";
+    rerender();
+
+    await waitFor(() =>
+      expect(mockState.router.push).toHaveBeenCalledWith(
+        "/channel?channel=s-presidents",
+      ),
     );
   });
 

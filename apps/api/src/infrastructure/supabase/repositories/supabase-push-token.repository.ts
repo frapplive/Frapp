@@ -33,6 +33,8 @@ export class SupabasePushTokenRepository implements IPushTokenRepository {
       device_name: data.device_name ?? null,
       notifications_enabled: data.notifications_enabled ?? null,
       draws_chat_pushes: data.draws_chat_pushes ?? false,
+      opens_shared_chats: data.opens_shared_chats ?? false,
+      opens_shared_direct: data.opens_shared_direct ?? false,
     };
     const { data: created, error } = await this.supabase
       .from('push_tokens')
@@ -103,10 +105,14 @@ export class SupabasePushTokenRepository implements IPushTokenRepository {
     deviceName?: string,
     notificationsEnabled?: boolean,
     drawsChatPushes = false,
+    opensSharedChats = false,
+    opensSharedDirect = false,
   ): Promise<PushToken | null> {
     const patch: TablesUpdate<'push_tokens'> = {
       last_registered_at: now,
       draws_chat_pushes: drawsChatPushes,
+      opens_shared_chats: opensSharedChats,
+      opens_shared_direct: opensSharedDirect,
     };
     if (deviceName) patch.device_name = deviceName;
     if (notificationsEnabled !== undefined) {

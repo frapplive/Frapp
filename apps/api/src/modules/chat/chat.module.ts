@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SharedReportMailModule } from '../shared-report-mail/shared-report-mail.module';
 import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { TaskMentionService } from '../../application/services/task-mention.service';
 import { TaskAudienceService } from '../../application/services/task-audience.service';
@@ -69,7 +70,6 @@ import { SupabaseChatMessageRepository } from '../../infrastructure/supabase/rep
 import { SupabaseChatMessageActionRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-action.repository';
 import { SupabaseChatMessageAttachmentRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-attachment.repository';
 import { SupabaseReadReceiptRepository } from '../../infrastructure/supabase/repositories/supabase-read-receipt.repository';
-import { SupabaseChatMessageReportRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-report.repository';
 import { SupabaseChatSidebarRepository } from '../../infrastructure/supabase/repositories/supabase-chat-sidebar.repository';
 import {
   CHAT_CHANNEL_REPOSITORY,
@@ -79,13 +79,13 @@ import {
   CHAT_MESSAGE_ATTACHMENT_REPOSITORY,
   CHANNEL_READ_RECEIPT_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
-import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import { CHAT_SIDEBAR_REPOSITORY } from '#domain/repositories/chat-sidebar.repository.interface';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { SupabaseStorageService } from '../../infrastructure/storage/supabase-storage.service';
 import { NotificationModule } from '../notification/notification.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { AnalyticsModule } from '../analytics/analytics.module';
 import { ActivationModule } from '../activation/activation.module';
 import { ChapterModule } from '../chapter/chapter.module';
 import { SupabaseChatNotificationPreferenceRepository } from '../../infrastructure/supabase/repositories/supabase-chat-notification-preference.repository';
@@ -121,6 +121,7 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
   imports: [
     // The every-minute jobs' shared "anything due?" read (#6061).
     ScheduledWorkModule,
+    AnalyticsModule,
     NotificationModule,
     ChannelAccessModule,
     RbacModule,
@@ -130,6 +131,8 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatBlockModule,
     // Which readers a preview names a mentioned event to (#8816).
     ChatEventNamesModule,
+    // The report repository, and the team's email about one between chapters.
+    SharedReportMailModule,
     // `USER_REPOSITORY`: a forward's copy names the original's author (#4864).
     AuthModule,
   ],
@@ -294,10 +297,6 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     {
       provide: CHANNEL_READ_RECEIPT_REPOSITORY,
       useClass: SupabaseReadReceiptRepository,
-    },
-    {
-      provide: CHAT_MESSAGE_REPORT_REPOSITORY,
-      useClass: SupabaseChatMessageReportRepository,
     },
     {
       provide: CHAT_SIDEBAR_REPOSITORY,

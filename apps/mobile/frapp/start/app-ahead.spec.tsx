@@ -15,6 +15,7 @@ vi.mock("@repo/hooks", () => ({
   useCategories: vi.fn(),
   useChannelUnreadCounts: vi.fn(),
   useChannelNotificationPreferences: vi.fn(),
+  useSharedConversations: vi.fn(),
   useSidebarPreferences: vi.fn(),
 }));
 

@@ -4,7 +4,7 @@ import {
   conversationsYouChanged,
   type ChangedConversation,
 } from "./settings-notifications";
-import { useChannelNotificationPreferences, useChannels } from "./use-chat";
+import { useAllChannels, useAllLevels } from "./shared-conversations";
 import { useMemberDisplayNames } from "./use-members";
 import { useViewerUserId } from "./use-user";
 
@@ -21,8 +21,8 @@ export function useChangedConversations(): {
   retry: () => void;
   changed: ChangedConversation[];
 } {
-  const preferences = useChannelNotificationPreferences();
-  const channels = useChannels();
+  const preferences = useAllLevels();
+  const channels = useAllChannels();
   const viewerId = useViewerUserId();
   const { byId } = useMemberDisplayNames();
   const changed = useMemo(

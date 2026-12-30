@@ -1,0 +1,515 @@
+import type {
+  SharedConversationRow,
+  SharedDmRow,
+} from '#domain/entities/shared-conversation.entity';
+import { NotFoundError } from '#domain/errors/domain-error';
+import { SharedConversationService } from './shared-conversation.service';
+
+const CHAPTER = 'chapter-1';
+const COUNCIL = 'council-1';
+const ME = 'user-1';
+
+const row = (
+  over: Partial<SharedConversationRow> = {},
+): SharedConversationRow => ({
+  channel_id: 'presidents',
+  council_id: COUNCIL,
+  type: 'COUNCIL_JOB',
+  council_job: 'president',
+  name: 'presidents',
+  speaks_for_council: false,
+  since: null,
+  officers: 17,
+  council_officers: 2,
+  chapters: 16,
+  unread_count: 3,
+  mention_count: 1,
+  last_read_at: '2026-12-20T00:00:00Z',
+  first_unread_at: '2026-12-21T00:00:00Z',
+  latest: null,
+  council_name: `The ${over.council_id ?? COUNCIL}`,
+  council_branding: { primary: '#112233', secret: 'raw branding' },
+  ...over,
+});
+const announcements = row({
+  channel_id: 'announcements',
+  type: 'COUNCIL_ANNOUNCEMENTS',
+  council_job: null,
+  name: 'announcements',
+});
+
+const direct = (over: Partial<SharedDmRow> = {}): SharedDmRow => ({
+  channel_id: 'direct-1',
+  started_at: '2026-12-20T00:00:00Z',
+  user_id: 'user-2',
+  name: 'Jordan Lee',
+  avatar_url: 'profiles/user-2/a.jpg',
+  chapter_id: 'chapter-2',
+  chapter_name: 'Beta',
+  chapter_kind: 'chapter',
+  branding: { primary: '#112233', secret: 'raw branding' },
+  title: 'Archon',
+  closed: false,
+  texts_left: null,
+  they_wrote: true,
+  hidden: false,
+  unread_count: 2,
+  mention_count: 0,
+  last_read_at: null,
+  first_unread_at: null,
+  latest: null,
+  ...over,
+});
+const target = { user_id: 'user-2', chapter_id: 'chapter-2' };
+
+function setup(rows: SharedConversationRow[], directs: SharedDmRow[] = []) {
+  const shared = {
+    findForPerson: jest.fn().mockResolvedValue(rows),
+    findDirects: jest.fn().mockResolvedValue(directs),
+    finderState: jest.fn().mockResolvedValue('open'),
+    findChaptersInReach: jest.fn(),
+    startDirect: jest.fn(),
+    findStop: jest.fn().mockResolvedValue(null),
+    findPeople: jest.fn(),
+  };
+  const access = { assertChannelAccess: jest.fn() };
+  const preferences = {
+    findPreferencesForUser: jest.fn().mockResolvedValue([]),
+  };
+  const rbac = { memberHasAnyPermission: jest.fn().mockResolvedValue(true) };
+  const photos = {
+    signRows: jest.fn((people: object[], ownerOf: (row: object) => string) =>
+      Promise.resolve(
+        people.map((p) => ({ ...p, avatar_url: `signed:${ownerOf(p)}` })),
+      ),
+    ),
+  };
+  const analytics = { trackForChapter: jest.fn().mockResolvedValue(undefined) };
+  const service = new SharedConversationService(
+    shared as never,
+    access as never,
+    preferences as never,
+    rbac as never,
+    photos as never,
+    analytics as never,
+  );
+  return { service, shared, access, preferences, rbac, photos, analytics };
+}
+
+describe('SharedConversationService', () => {
+  describe('list', () => {
+    it('is empty for someone with no place in one, and reads nothing else', async () => {
+      const { service, shared, preferences } = setup([]);
+
+      await expect(service.list(CHAPTER, ME)).resolves.toEqual({
+        stopped: null,
+        finder: 'open',
+        direct: [],
+        councils: [],
+      });
+      expect(shared.findStop).not.toHaveBeenCalled();
+      expect(preferences.findPreferencesForUser).not.toHaveBeenCalled();
+    });
+
+    it('groups by council, announcements first, then the jobs in order', async () => {
+      const { service } = setup([
+        row({ channel_id: 'treasurers', council_job: 'treasurer' }),
+        row({ channel_id: 'other', council_id: 'a-council' }),
+        row(),
+        announcements,
+      ]);
+
+      const { councils } = await service.list(CHAPTER, ME);
+      expect(
+        councils.map((c) => [c.name, c.channels.map(({ id }) => id)]),
+      ).toEqual([
+        ['The a-council', ['other']],
+        ['The council-1', ['announcements', 'presidents', 'treasurers']],
+      ]);
+    });
+
+    it("answers a row in the shapes a chapter's own channel has", async () => {
+      const { service, rbac } = setup([
+        row({
+          latest: {
+            message_id: 'm-1',
+            sender_id: 'user-2',
+            sender_name: 'Jordan Lee',
+            from_chapter_id: 'chapter-2',
+            content: 'Budgets are due',
+            kind: 'text',
+            attachment_count: 0,
+            has_gif: false,
+            created_at: '2026-12-21T00:00:00Z',
+          },
+        }),
+      ]);
+
+      const { councils } = await service.list(CHAPTER, ME);
+      expect(councils[0]).toMatchObject({ id: COUNCIL, name: 'The council-1' });
+      expect(JSON.stringify(councils)).not.toContain('raw branding');
+      expect(councils[0].channels[0]).toEqual({
+        id: 'presidents',
+        type: 'COUNCIL_JOB',
+        job: 'President',
+        name: 'presidents',
+        can_post: true,
+        can_remove: false,
+        officers: 17,
+        council_officers: 2,
+        chapters: 16,
+        unread: {
+          channel_id: 'presidents',
+          unread_count: 3,
+          mention_count: 1,
+          last_read_at: '2026-12-20T00:00:00Z',
+          first_unread_at: '2026-12-21T00:00:00Z',
+        },
+        latest: {
+          channel_id: 'presidents',
+          message_id: 'm-1',
+          sender_id: 'user-2',
+          sender_name: 'Jordan Lee',
+          from_chapter_id: 'chapter-2',
+          author_name: null,
+          content: 'Budgets are due',
+          kind: 'text',
+          payload: null,
+          attachment_count: 0,
+          has_gif: false,
+          created_at: '2026-12-21T00:00:00Z',
+          forwarded_from: null,
+          read_status: null,
+        },
+        notification: {
+          channel_id: 'presidents',
+          level: 'all',
+          from_chapter_level: true,
+          set_on_channel: false,
+          follow_level: 'all',
+          follow_from_chapter_level: true,
+          muted_until: null,
+        },
+      });
+      // A chapter's officer never removes another's words, so there is nothing
+      // to look up.
+      expect(rbac.memberHasAnyPermission).not.toHaveBeenCalled();
+    });
+
+    it("takes the level the person set, for the chapter they're using", async () => {
+      const { service, preferences } = setup([row()]);
+      preferences.findPreferencesForUser.mockResolvedValue([
+        {
+          scope: 'channel',
+          scope_id: 'presidents',
+          scope_kind: null,
+          level: 'off',
+          muted_until: null,
+        },
+      ]);
+
+      const { councils } = await service.list(CHAPTER, ME);
+      expect(preferences.findPreferencesForUser).toHaveBeenCalledWith(
+        ME,
+        CHAPTER,
+      );
+      expect(councils[0].channels[0].notification).toMatchObject({
+        level: 'off',
+        set_on_channel: true,
+        follow_level: 'all',
+      });
+    });
+
+    it("only the council posts announcements, and only who manages its channels removes others' messages", async () => {
+      const mine = setup([announcements, row()]);
+      const [forChapter] = (await mine.service.list(CHAPTER, ME)).councils;
+      expect(forChapter.channels.map((c) => c.can_post)).toEqual([false, true]);
+
+      const theirs = setup([{ ...announcements, speaks_for_council: true }]);
+      const [forCouncil] = (await theirs.service.list(COUNCIL, ME)).councils;
+      expect(forCouncil.channels[0]).toMatchObject({
+        can_post: true,
+        can_remove: true,
+      });
+      expect(theirs.rbac.memberHasAnyPermission).toHaveBeenCalledWith(
+        COUNCIL,
+        ME,
+        ['channels:manage'],
+      );
+
+      theirs.rbac.memberHasAnyPermission.mockResolvedValue(false);
+      const [without] = (await theirs.service.list(COUNCIL, ME)).councils;
+      expect(without.channels[0].can_remove).toBe(false);
+    });
+
+    it('says when Frapp stopped them, and nothing takes a message', async () => {
+      const { service, shared } = setup([row()]);
+      shared.findStop.mockResolvedValue({ until: null });
+
+      const { stopped, councils } = await service.list(CHAPTER, ME);
+      expect(stopped).toEqual({ until: null });
+      expect(councils[0].channels[0].can_post).toBe(false);
+    });
+  });
+
+  describe('conversations with one person', () => {
+    const only = async (
+      over: Partial<SharedDmRow>,
+      stopped: object | null = null,
+    ) => {
+      const { service, shared } = setup([], [direct(over)]);
+      shared.findStop.mockResolvedValue(stopped);
+      const list = await service.list(CHAPTER, ME);
+      expect(list.direct).toHaveLength(1);
+      return { list, row: list.direct[0] };
+    };
+
+    it('are listed for someone in no council, by what the screen needs', async () => {
+      const { list, row } = await only({
+        latest: {
+          message_id: 'm-1',
+          sender_id: ME,
+          sender_name: 'Kai Reyes',
+          from_chapter_id: CHAPTER,
+          content: 'Joint philanthropy?',
+          kind: 'text',
+          attachment_count: 0,
+          has_gif: false,
+          created_at: '2026-12-21T00:00:00Z',
+          read_status: 'read',
+        },
+      });
+
+      expect(list.councils).toEqual([]);
+      expect(JSON.stringify(list)).not.toContain('raw branding');
+      expect(row).toEqual({
+        id: 'direct-1',
+        type: 'SHARED_DM',
+        created_at: '2026-12-20T00:00:00Z',
+        person: {
+          user_id: 'user-2',
+          name: 'Jordan Lee',
+          avatar_url: 'signed:user-2',
+          title: 'Archon',
+        },
+        chapter: {
+          id: 'chapter-2',
+          name: 'Beta',
+          mark_text: null,
+          color: expect.any(String) as string,
+        },
+        closed: null,
+        can_post: true,
+        texts_left: null,
+        can_report: true,
+        hidden: false,
+        unread: {
+          channel_id: 'direct-1',
+          unread_count: 2,
+          mention_count: 0,
+          last_read_at: null,
+          first_unread_at: null,
+        },
+        latest: expect.objectContaining({
+          channel_id: 'direct-1',
+          content: 'Joint philanthropy?',
+          read_status: 'read',
+        }) as object,
+        notification: expect.objectContaining({
+          channel_id: 'direct-1',
+          level: 'all',
+        }) as object,
+      });
+    });
+
+    // The finder's own list is the slow read, and this one is asked for again
+    // on every message.
+    it('never looks for who else there is to write to', async () => {
+      const { service, shared } = setup([], [direct()]);
+      shared.finderState.mockResolvedValue('unchecked');
+      const list = await service.list(CHAPTER, ME);
+      expect(list.finder).toBe('unchecked');
+      expect(shared.finderState).toHaveBeenCalledWith(CHAPTER, ME);
+      expect(shared.findChaptersInReach).not.toHaveBeenCalled();
+    });
+
+    it('take no more at the last text, when closed, or while stopped', async () => {
+      expect((await only({ texts_left: 1 })).row.can_post).toBe(true);
+      expect((await only({ texts_left: 0 })).row).toMatchObject({
+        can_post: false,
+        texts_left: 0,
+        closed: null,
+      });
+      const left = await only({ closed: true, they_wrote: false });
+      expect(left.row).toMatchObject({
+        can_post: false,
+        texts_left: null,
+        can_report: false,
+        closed: 'gone',
+      });
+      const { list, row } = await only({}, { until: null });
+      expect(list.stopped).toEqual({ until: null });
+      expect(row.can_post).toBe(false);
+    });
+
+    it('count nothing while hidden', async () => {
+      const { row } = await only({ hidden: true });
+      expect(row.hidden).toBe(true);
+      expect(row.unread.unread_count).toBe(0);
+    });
+
+    it("keep a deleted chapter's name, and nothing of a deleted account", async () => {
+      const { row } = await only({
+        chapter_id: null,
+        chapter_kind: null,
+        branding: null,
+        closed: true,
+      });
+      expect(row.chapter).toEqual({
+        id: null,
+        name: 'Beta',
+        mark_text: null,
+        color: null,
+      });
+
+      const gone = await only({
+        user_id: null,
+        name: 'Deleted User',
+        chapter_id: null,
+        chapter_name: null,
+        closed: true,
+      });
+      expect(gone.row.person).toMatchObject({
+        user_id: null,
+        name: 'Deleted User',
+      });
+      expect(gone.row.chapter.name).toBeNull();
+    });
+  });
+
+  describe('start', () => {
+    it('answers the row, and says whether it is new', async () => {
+      const { service, shared, analytics } = setup(
+        [],
+        [direct({ channel_id: 'other' }), direct({ texts_left: 3 })],
+      );
+      shared.startDirect.mockResolvedValue({
+        channel_id: 'direct-1',
+        created: true,
+      });
+
+      await expect(service.start(CHAPTER, ME, target)).resolves.toMatchObject({
+        id: 'direct-1',
+        texts_left: 3,
+        can_post: true,
+      });
+      expect(shared.startDirect).toHaveBeenCalledWith(CHAPTER, ME, target, {
+        perDay: 20,
+        afterHours: 24,
+      });
+      expect(analytics.trackForChapter).toHaveBeenCalledWith(
+        'shared-conversation-started',
+        CHAPTER,
+        { created: true },
+      );
+    });
+
+    it.each([
+      ['stopped', 'not_allowed', 'chat.shared_stopped'],
+      ['unchecked', 'not_allowed', 'chat.shared_unchecked'],
+      ['too_new', 'not_allowed', 'chat.shared_too_new'],
+      ['daily_limit', 'rate_limited', 'chat.shared_daily_limit'],
+    ])('refuses %s with its own code', async (refused, kind, code) => {
+      const { service, shared, analytics } = setup([]);
+      shared.startDirect.mockResolvedValue({ refused });
+
+      await expect(service.start(CHAPTER, ME, target)).rejects.toMatchObject({
+        kind,
+        body: { code },
+      });
+      expect(shared.findDirects).not.toHaveBeenCalled();
+      expect(analytics.trackForChapter).toHaveBeenCalledWith(
+        'shared-conversation-refused',
+        CHAPTER,
+        { reason: refused },
+      );
+    });
+
+    it('says nothing about someone it may not reach', async () => {
+      const { service, shared } = setup([]);
+      shared.startDirect.mockResolvedValue({ refused: 'not_found' });
+      const refusal: unknown = await service
+        .start(CHAPTER, ME, target)
+        .catch((error: unknown) => error);
+      expect(refusal).toBeInstanceOf(NotFoundError);
+      expect(refusal).toMatchObject({ message: "They can't be found." });
+      expect(JSON.stringify((refusal as NotFoundError).body)).not.toContain(
+        'code',
+      );
+    });
+  });
+
+  describe('people', () => {
+    const person = {
+      user_id: 'user-2',
+      name: 'Jordan Lee',
+      avatar_url: 'profiles/user-2/a.jpg',
+      chapter_id: 'chapter-2',
+      here: true,
+      council: false,
+      title: 'President',
+    };
+
+    it('answers them with signed photos, and their chapters without the raw branding', async () => {
+      const { service, shared, access } = setup([]);
+      access.assertChannelAccess.mockResolvedValue({ seat: {} });
+      shared.findPeople.mockResolvedValue({
+        people: [person],
+        chapters: [
+          {
+            id: 'chapter-2',
+            name: 'Beta',
+            branding: { primary: '#112233', secret: 'raw branding' },
+          },
+        ],
+      });
+
+      const view = await service.people('presidents', CHAPTER, ME);
+      expect(access.assertChannelAccess).toHaveBeenCalledWith(
+        'presidents',
+        CHAPTER,
+        ME,
+        'read',
+        { between: true },
+      );
+      expect(shared.findPeople).toHaveBeenCalledWith('presidents', ME);
+      expect(view.people).toEqual([{ ...person, avatar_url: 'signed:user-2' }]);
+      expect(Object.keys(view.chapters[0]).sort()).toEqual([
+        'color',
+        'id',
+        'mark_text',
+        'name',
+      ]);
+    });
+
+    it("never lists a chapter's own channel", async () => {
+      const { service, shared, access } = setup([]);
+      access.assertChannelAccess.mockResolvedValue({ id: 'general' });
+
+      await expect(service.people('general', CHAPTER, ME)).rejects.toThrow(
+        NotFoundError,
+      );
+      expect(shared.findPeople).not.toHaveBeenCalled();
+    });
+
+    it('is not found when they lost their place meanwhile', async () => {
+      const { service, shared, access } = setup([]);
+      access.assertChannelAccess.mockResolvedValue({ seat: {} });
+      shared.findPeople.mockResolvedValue(null);
+
+      await expect(service.people('presidents', CHAPTER, ME)).rejects.toThrow(
+        NotFoundError,
+      );
+    });
+  });
+});

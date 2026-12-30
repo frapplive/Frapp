@@ -458,6 +458,21 @@ describe("useFirstPaintCacheRuntime", () => {
     return observer.subscribe(() => undefined);
   }
 
+  /** The chapter's channel list, answered in this scope. */
+  async function listNames(client: QueryClient, ...ids: string[]) {
+    await act(async () => {
+      await client.fetchQuery({
+        queryKey: CHANNEL_LIST_KEY,
+        queryFn: async () => ids.map((id) => ({ id })),
+      });
+      await settled();
+    });
+  }
+  const keptTails = async () =>
+    (await readFirstPaint("auth-1", "chapter-1")).tails.map(
+      ({ channelId }) => channelId,
+    );
+
   async function writesSettle() {
     await act(async () => {
       vi.advanceTimersByTime(TAIL_WRITE_TIMING.maxWaitMs);
@@ -612,6 +627,7 @@ describe("useFirstPaintCacheRuntime", () => {
     const client = new QueryClient();
     mount(client);
     await act(settled);
+    await listNames(client, "c1");
 
     let stop = () => {};
     await act(async () => {
@@ -641,6 +657,7 @@ describe("useFirstPaintCacheRuntime", () => {
     const client = new QueryClient();
     mount(client);
     await act(settled);
+    await listNames(client, "tapped");
 
     const queryKey = chatMessagesKey("tapped");
     const queryFn = async () =>
@@ -676,6 +693,7 @@ describe("useFirstPaintCacheRuntime", () => {
     const client = new QueryClient();
     mount(client);
     await act(settled);
+    await listNames(client, "ahead");
 
     await act(async () => {
       await client.prefetchQuery({
@@ -689,6 +707,60 @@ describe("useFirstPaintCacheRuntime", () => {
 
     const kept = await readFirstPaint("auth-1", "chapter-1");
     expect(kept.tails).toEqual([]);
+  });
+
+  it("keeps nothing said between chapters, opened by a link before any list is read", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const client = new QueryClient();
+    mount(client);
+    await act(settled);
+    const stops: (() => void)[] = [];
+    await act(async () => {
+      stops.push(watch(client, "c1", [row("m1")]));
+      stops.push(watch(client, "s-presidents", [row("p1", "s-presidents")]));
+      await settled();
+    });
+    await writesSettle();
+    expect(await keptTails()).toEqual([]);
+
+    // The chapter's own list never names one, so only its own is written.
+    await listNames(client, "c1");
+    await writesSettle();
+    expect(await keptTails()).toEqual(["c1"]);
+    // Nor once a message lands in it.
+    act(() => {
+      client.setQueryData(
+        chatMessagesKey("s-presidents"),
+        mergeServerRows(emptyCache(), [row("p2", "s-presidents")]),
+      );
+    });
+    await writesSettle();
+    expect(await keptTails()).toEqual(["c1"]);
+    for (const stop of stops) stop();
+  });
+
+  it.each([
+    ["the kept channel list", [{ id: "c1" }]],
+    ["the live one", null],
+  ])("drops what was kept from between chapters by %s", async (_, channels) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    if (channels) put("channels", answer(channels));
+    put("tails", {
+      format: FIRST_PAINT_FORMAT,
+      tails: [
+        tail("s-presidents", [row("p1", "s-presidents")]),
+        tail("c1", [row("m1")]),
+      ],
+    });
+    const client = new QueryClient();
+    mount(client);
+    await act(settled);
+    if (!channels) await listNames(client, "c1");
+    await writesSettle();
+    expect(await keptTails()).toEqual(["c1"]);
+    expect(
+      client.getQueryData(chatMessagesKey("s-presidents")) === undefined,
+    ).toBe(channels !== null);
   });
 
   it("forgets a timeline the member can no longer read", async () => {
@@ -729,6 +801,7 @@ describe("useFirstPaintCacheRuntime", () => {
     });
     mount(client);
     await act(settled);
+    await listNames(client, "gone");
 
     const queryKey = chatMessagesKey("gone");
     await act(async () => {

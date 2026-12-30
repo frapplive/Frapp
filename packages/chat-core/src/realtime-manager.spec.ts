@@ -25,6 +25,7 @@ import {
   type ConnectionStatus,
   type MessageActivity,
 } from "./realtime-manager";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import { REFUSAL_CONFIRM_MS, RETRY_AFTER_TOKEN_MS } from "./join-denied";
 import {
   chatMessagesKey,
@@ -3793,6 +3794,40 @@ describe("ChatRealtimeManager — a channel the member can't read (#5765)", () =
     expect(joins()).toBe(asked + 1);
     expect(chatRealtime.isUnavailable("gone")).toBe(true);
   });
+
+  test.each([
+    ["a council's channel", false],
+    ["two people's conversation", true],
+  ])(
+    "%s between chapters is listed by the list of its own",
+    async (_, direct) => {
+      const rows = (ids: string[]) => ids.map((id) => ({ id }));
+      const listShared = (...ids: string[]) =>
+        queryClient.setQueryData(SHARED_CONVERSATIONS_KEY, {
+          stopped: null,
+          ...(direct
+            ? { councils: [], direct: rows(ids) }
+            : { councils: [{ id: "c1", channels: rows(ids) }] }),
+        });
+      listShared("gone");
+      chatRealtime.subscribe("gone");
+      await refuseForGood();
+      const asked = joins();
+
+      // Read again and again, the chapter's own list never holds it.
+      listChannels("other");
+      listChannels("other", "gone-too");
+      listShared("gone");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(joins()).toBe(asked);
+
+      // The job was taken from them, then given back.
+      listShared();
+      listShared("gone");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(joins()).toBe(asked + 1);
+    },
+  );
 
   test("a list that showed it all along asks nothing", async () => {
     chatRealtime.subscribe("gone");

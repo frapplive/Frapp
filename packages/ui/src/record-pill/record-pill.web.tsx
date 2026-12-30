@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { FOCUS_CLASS } from "../focus/focus.web";
 import { webLook } from "../look/web";
 import { useWordsOn } from "../message-words/words-on";
 import { Symbol } from "../symbol/symbol.web";
 import type { RecordPillLook } from "./record-pill.look";
 import { factSaid, titleSaid, type RecordPillProps } from "./record-pill.model";
+import { Link } from "../page-move/page-move.web";
 
 const uiClass = webLook<RecordPillLook>("record-pill");
 const PLACE_CLASS =

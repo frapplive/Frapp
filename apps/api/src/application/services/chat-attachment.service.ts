@@ -28,6 +28,7 @@ import type {
 import type {
   ChatMessageAttachment,
   ChatMessageAttachmentWithUrl,
+  OpenedChannel,
 } from '#domain/entities/chat.entity';
 import {
   CHAT_SCHEDULED_MESSAGE_REPOSITORY,
@@ -41,11 +42,16 @@ import type { IStorageProvider } from '#domain/adapters/storage.interface';
 import {
   CHAT_ARCHIVE_BUCKET,
   CHAT_PREVIEW_CONTENT_TYPE,
+  chatFolder,
   chatPreviewPathFor,
 } from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
-import { channelAllowsThreads } from '#domain/utils/channel-access';
+import {
+  channelAllowsThreads,
+  channelShows,
+} from '#domain/utils/channel-access';
 import { MAX_ATTACHMENTS_PER_MESSAGE } from '#domain/constants/chat';
+import { AnalyticsService } from './analytics.service';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import {
@@ -55,6 +61,7 @@ import {
 } from './signed-objects';
 import { keptPhotoEdge, keptThumbhash } from './photo-metadata';
 import { isFromBlockedSender } from './chat-block-mask';
+import { firstTextRefusal } from './first-text-refusal';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { stripUploadedPhotosMetadata } from './uploaded-photo-metadata';
@@ -273,6 +280,7 @@ export class ChatAttachmentService {
     // delete here asks which of them a message not yet posted still needs.
     @Inject(CHAT_SCHEDULED_MESSAGE_REPOSITORY)
     private readonly scheduledRepo: IChatScheduledMessageRepository,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   // ── Upload and send ──────────────────────────────────────────────────
@@ -341,19 +349,20 @@ export class ChatAttachmentService {
       chapterId,
       userId,
       forThread ? 'thread' : 'post',
+      { between: true },
     );
     if (forThread && !channelAllowsThreads(channel)) {
       throw new InvalidInputError('This channel does not take threads');
     }
+    if (channel.seat && channel.seat.texts_left !== null) {
+      throw firstTextRefusal(this.analytics, chapterId, 'text_only');
+    }
     for (const file of files) assertChatUploadAllowed(file);
-    return Promise.all(
-      files.map((file) => this.mintChatUpload(channelId, chapterId, file)),
-    );
+    return Promise.all(files.map((file) => this.mintChatUpload(channel, file)));
   }
 
   private async mintChatUpload(
-    channelId: string,
-    chapterId: string,
+    channel: Pick<OpenedChannel, 'id' | 'chapter_id'>,
     { filename, contentType, withPreview = false }: ChatUploadFile,
   ) {
     const video = isVideoType(contentType);
@@ -364,7 +373,7 @@ export class ChatAttachmentService {
     } = await mintChapterUpload(
       this.storageProvider,
       CHAT_BUCKET,
-      `chapters/${chapterId}/chat/${channelId}/`,
+      chatFolder(channel),
       { filename, contentType },
     );
 
@@ -408,7 +417,7 @@ export class ChatAttachmentService {
         logThrowable(
           this.logger,
           'warn',
-          `Could not mint a chat preview upload ${JSON.stringify({ channelId })}; sending without one`,
+          `Could not mint a chat preview upload ${JSON.stringify({ channelId: channel.id })}; sending without one`,
           error,
         );
       }
@@ -431,8 +440,7 @@ export class ChatAttachmentService {
    */
   validateAttachmentInputs(
     attachments: SendMessageAttachmentInput[],
-    chapterId: string,
-    channelId: string,
+    channel: Pick<OpenedChannel, 'id' | 'chapter_id'>,
   ): SendMessageAttachmentInput[] {
     if (attachments.length === 0) return [];
     if (attachments.length > MAX_ATTACHMENTS_PER_MESSAGE) {
@@ -441,7 +449,7 @@ export class ChatAttachmentService {
       );
     }
 
-    const prefix = `chapters/${chapterId}/chat/${channelId}/`;
+    const prefix = chatFolder(channel);
     const seen = new Set<string>();
 
     for (const attachment of attachments) {
@@ -730,11 +738,18 @@ export class ChatAttachmentService {
     userId: string,
     messageId: string,
   ): Promise<ChatMessageAttachmentWithUrl[]> {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    const channel = await this.channelAccess.assertChannelAccess(
+      channelId,
+      chapterId,
+      userId,
+      'read',
+      { between: true },
+    );
 
-    const [message, blockedUserIds] = await Promise.all([
+    const [message, blockedUserIds, [shown]] = await Promise.all([
       this.messageRepo.findById(messageId),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      this.chatBlocks.blockedIn(channel, chapterId, userId),
+      this.shownAmong(channel, [messageId]),
     ]);
     if (!message || message.channel_id !== channelId) {
       throw new NotFoundError('Message not found');
@@ -754,13 +769,33 @@ export class ChatAttachmentService {
     // withheld rather than served unchecked.
     if (
       message.is_deleted ||
+      !shown ||
       isFromBlockedSender(message.sender_id, new Set(blockedUserIds))
     ) {
       throw new NotFoundError('Message not found');
     }
 
-    const rows = await this.attachmentRepo.findByMessage(messageId, chapterId);
+    const rows = await this.attachmentRepo.findByMessage(
+      messageId,
+      channel.chapter_id,
+    );
     return this.withSignedUrls(rows, { messageId, channelId });
+  }
+
+  /**
+   * Those of `ids` that are in the reader's view (`channelShows`). A reader
+   * who sees all of the channel costs no read.
+   */
+  private async shownAmong(
+    channel: OpenedChannel,
+    ids: readonly string[],
+  ): Promise<readonly string[]> {
+    if (!channel.seat?.since) return ids;
+    const began = await this.messageRepo.findBegan(ids);
+    return ids.filter((id) => {
+      const at = began.get(id);
+      return at !== undefined && channelShows(channel, at);
+    });
   }
 
   /**
@@ -786,7 +821,13 @@ export class ChatAttachmentService {
     userId: string,
     messageIds: readonly string[],
   ): Promise<Record<string, ChatMessageAttachmentWithUrl[]>> {
-    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    const channel = await this.channelAccess.assertChannelAccess(
+      channelId,
+      chapterId,
+      userId,
+      'read',
+      { between: true },
+    );
 
     const ids = [...new Set(messageIds)];
     const result: Record<string, ChatMessageAttachmentWithUrl[]> =
@@ -796,8 +837,14 @@ export class ChatAttachmentService {
     // A block list that cannot be read throws here, as on the single route:
     // files are withheld rather than served unchecked.
     const [rows, blockedUserIds] = await Promise.all([
-      this.attachmentRepo.findByMessages(channelId, ids, chapterId),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      this.shownAmong(channel, ids).then((shown) =>
+        this.attachmentRepo.findByMessages(
+          channelId,
+          shown,
+          channel.chapter_id,
+        ),
+      ),
+      this.chatBlocks.blockedIn(channel, chapterId, userId),
     ]);
     const blocked = new Set(blockedUserIds);
     const visible = rows
@@ -993,6 +1040,9 @@ export class ChatAttachmentService {
    * tombstone never ran. A no-op for objects already gone or still referenced
    * by another message.
    *
+   * `owner` is the chapter that owns the channel, or null for two people at
+   * different chapters.
+   *
    * Callers confirm the message is deleted first
    * (`ChatEditService.reportedMessageState` on the report path) — this neither
    * authorizes nor checks, and on a message still in place it would delete
@@ -1000,14 +1050,11 @@ export class ChatAttachmentService {
    */
   async purgeRemovedMessageAttachments(
     messageId: string,
-    chapterId: string,
+    owner: string | null,
   ): Promise<void> {
     let attachments: ChatMessageAttachment[];
     try {
-      attachments = await this.attachmentRepo.findByMessage(
-        messageId,
-        chapterId,
-      );
+      attachments = await this.attachmentRepo.findByMessage(messageId, owner);
     } catch (error) {
       logThrowable(
         this.logger,
@@ -1054,7 +1101,7 @@ export class ChatAttachmentService {
     let heldKeys = new Set<string>();
     if (unshared.length > 0) {
       try {
-        heldKeys = objectKeys(await this.reportRepo.findHeldObjects(chapterId));
+        heldKeys = objectKeys(await this.reportRepo.findHeldObjects(owner));
       } catch (error) {
         // Fail closed, as the shared check does: an unanswerable "does a
         // report hold this?" must not be read as "no". An orphan costs
@@ -1120,7 +1167,7 @@ export class ChatAttachmentService {
     // and scheduled, #4971) still needs it. Fail closed, as above.
     let scheduledKeys: Set<string>;
     try {
-      scheduledKeys = await this.namedByScheduled(chapterId, [
+      scheduledKeys = await this.namedByScheduled(owner, [
         ...doomed,
         ...doomedPreviews,
       ]);
@@ -1285,17 +1332,18 @@ export class ChatAttachmentService {
   /**
    * The keys of these objects that a scheduled message in the chapter still
    * names (#4971), leaving out `excludingId`. Only `chat` holds uploads, so
-   * only its objects are asked. Throws when it can't tell: callers keep.
+   * only its objects are asked. Throws when it can't tell: callers keep. With
+   * no chapter there is none, because every scheduled message is in one.
    */
   private async namedByScheduled(
-    chapterId: string,
+    chapterId: string | null,
     objects: readonly StoredObjectRef[],
     excludingId: string | null = null,
   ): Promise<Set<string>> {
     const paths = objects
       .filter((object) => object.bucket === CHAT_BUCKET)
       .map((object) => object.storage_path);
-    if (paths.length === 0) return new Set();
+    if (chapterId === null || paths.length === 0) return new Set();
     const inUse = await this.scheduledRepo.findPathsInUse(
       chapterId,
       paths,
@@ -1359,9 +1407,9 @@ export class ChatAttachmentService {
    */
   async reportedAttachmentsSnapshot(
     messageId: string,
-    chapterId: string,
+    owner: string | null,
   ): Promise<ReportedAttachment[]> {
-    const rows = await this.attachmentRepo.findByMessage(messageId, chapterId);
+    const rows = await this.attachmentRepo.findByMessage(messageId, owner);
     return rows.map(
       ({ bucket, storage_path, filename, content_type, byte_size }) => ({
         bucket,
@@ -1374,8 +1422,10 @@ export class ChatAttachmentService {
   }
 
   /**
-   * Release resolved reports' evidence, all in `chapterId`, and answer which
-   * of them finished. Each object they held is
+   * Release resolved reports' evidence, all on files of `tenant`, and answer
+   * which of them finished. A null tenant is a conversation no chapter owns, or
+   * a council since deleted: nothing of either can still be scheduled, and every
+   * other check goes by the object. Each object they held is
    *
    * - **kept, and done with**, while an undeleted message still references it
    *   (the reported message itself counts, so a report dismissed over a live
@@ -1398,7 +1448,7 @@ export class ChatAttachmentService {
    * already gone succeeds, so a release that runs twice is harmless.
    */
   async releaseReportEvidence(
-    chapterId: string,
+    tenant: string | null,
     reports: readonly Pick<ReportEvidence, 'id' | 'reported_attachments'>[],
     claimWindowStart: Date,
   ): Promise<Set<string>> {
@@ -1416,10 +1466,10 @@ export class ChatAttachmentService {
           ...objectKeys(
             await this.attachmentRepo.findSharedObjects(objects, null),
           ),
-          ...(await this.namedByScheduled(chapterId, objects)),
+          ...(await this.namedByScheduled(tenant, objects)),
         ]);
         const held = await this.reportRepo.findHeldObjects(
-          chapterId,
+          tenant,
           reports.map(({ id }) => id),
         );
         heldBy = new Map(held.map((object) => [objectKey(object), object]));
@@ -1427,7 +1477,7 @@ export class ChatAttachmentService {
         logThrowable(
           this.logger,
           'warn',
-          `Could not check report evidence before releasing it in chapter ${chapterId} (${objects.length} attachments)`,
+          `Could not check report evidence before releasing it in chapter ${tenant} (${objects.length} attachments)`,
           error,
         );
         return finished;
@@ -1454,7 +1504,7 @@ export class ChatAttachmentService {
       (object) => outcome.get(objectKey(object)) === 'doomed',
     );
     const failedBuckets = await this.deleteChatObjects(doomed, {
-      chapterId,
+      chapterId: tenant,
       releasingReportIds: reports.map(({ id }) => id),
     });
 

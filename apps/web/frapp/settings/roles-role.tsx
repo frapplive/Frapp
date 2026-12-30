@@ -1,16 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useIsPermissionHidden } from "@repo/hooks";
 import {
   ROLES_PAGE_WORDS,
+  permissionGroups,
   type OverrideChoice,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
 import {
   mayGrant,
+  type PermissionRow,
   type TieredRole,
-  type TierRow,
 } from "@repo/hooks/role-tiers";
 import {
   ROLE_CHANNELS_WORDS,
@@ -47,13 +47,18 @@ import { tellAs } from "@repo/ui/web/toast";
 import { RolePlate } from "./role-plate";
 import {
   ConfirmDelete,
-  PermissionSwitches,
+  PermissionColumns,
+  PermissionSwitchRow,
   ViewFallback,
   ViewHead,
   failed,
   menuEntries,
 } from "./roles-parts";
 import { rolesViewAddress } from "./roles-address";
+import { useRouter } from "@repo/ui/web/page-move";
+
+/** Its card, Included in, Channels and View as, on most roles. */
+const ABOUT_ROWS = 15;
 
 /**
  * A role, opened (`?view=role&item=<id>`): its card (`role-plate.tsx`), what
@@ -122,9 +127,24 @@ function RoleBody({
     onDeleted: onBack,
   });
   const { everyone, lockedReason } = view;
+  const isHidden = useIsPermissionHidden();
+  const overrides = useRoleOverrides(role, view.tier, {
+    reachHolds: (permission) => mayGrant(reach, permission),
+    isHidden,
+    lockedReason,
+    failed,
+  });
+  const switches = useRoleOwnSwitches(data, role, {
+    wildcard: view.wildcard,
+    lockedReason,
+    disabled: isOffline,
+    failed,
+  });
+  /** It follows its tier, but for the permissions set apart from it. */
+  const inTier = view.tier !== null && !view.wildcard;
 
   return (
-    <div className="fr:flex fr:flex-col fr:gap-5">
+    <div className="fr:flex fr:flex-col fr:gap-6">
       <ViewHead
         backTo={ROLES_PAGE_WORDS.title}
         onBack={onBack}
@@ -132,74 +152,94 @@ function RoleBody({
         lead={<RoleDot color={hues.get(role.id)} />}
         menu={menuEntries(view.menu)}
       />
-      <RolePlate data={data} role={role} view={view} isOffline={isOffline} />
-      {data.membersQuery.isError && !data.membersQuery.data ? (
-        <ErrorCard
-          title={ROLES_PAGE_WORDS.membersFailed}
-          error={data.membersQuery.error}
-          onRetry={() => void data.membersQuery.refetch()}
-        />
-      ) : null}
-      {view.inclusions.length > 0 ? (
-        <section className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader title={ROLE_INCLUSION_COPY.heading} />
-          <Group>
-            {view.inclusions.map(({ area, symbol, title, label, on, set }) => {
-              return (
-                <Row
-                  key={area}
-                  size="compact"
-                  lead={
-                    <Symbol
-                      name={symbol}
-                      size="small"
-                      className="fr:text-text-faint"
-                    />
-                  }
-                  title={title}
-                  trailing={
-                    <Switch
-                      track={`roles-role: included in ${area}`}
-                      label={label}
-                      checked={on}
-                      disabled={isOffline}
-                      locked={lockedReason}
-                      onCheckedChange={set}
-                    />
-                  }
-                />
-              );
-            })}
-          </Group>
-        </section>
-      ) : null}
-      {everyone ? null : (
-        <RoleChannels
-          role={role}
-          permissions={reach.held}
-          isOffline={isOffline}
-          wildcard={view.wildcard}
-          lockedReason={lockedReason}
-        />
-      )}
-      {view.viewAs ? <ViewAsRow role={role} permissions={view.viewAs} /> : null}
-      {view.tier && !view.wildcard ? (
-        <OverrideList
-          role={role}
-          tier={view.tier}
-          reachHolds={(permission) => mayGrant(reach, permission)}
-          lockedReason={lockedReason}
-          disabled={isOffline}
-        />
-      ) : (
-        <OwnSwitches
-          data={data}
-          role={role}
-          wildcard={view.wildcard}
-          lockedReason={lockedReason}
-          disabled={isOffline}
-        />
-      )}
+      <PermissionColumns
+        aboutRows={ABOUT_ROWS}
+        groups={
+          inTier ? overrides.groups : permissionGroups(switches.extra, isHidden)
+        }
+        row={(entry) =>
+          inTier ? (
+            <OverrideRow
+              key={entry.permission}
+              entry={entry}
+              role={role}
+              overrides={overrides}
+              lockedReason={lockedReason}
+              disabled={isOffline}
+            />
+          ) : (
+            <PermissionSwitchRow
+              key={entry.permission}
+              entry={entry}
+              switches={switches}
+            />
+          )
+        }
+        about={
+          <>
+            <RolePlate
+              data={data}
+              role={role}
+              view={view}
+              isOffline={isOffline}
+            />
+            {data.membersQuery.isError && !data.membersQuery.data ? (
+              <ErrorCard
+                title={ROLES_PAGE_WORDS.membersFailed}
+                error={data.membersQuery.error}
+                onRetry={() => void data.membersQuery.refetch()}
+              />
+            ) : null}
+            {view.inclusions.length > 0 ? (
+              <section className="fr:flex fr:flex-col fr:gap-1">
+                <SectionHeader title={ROLE_INCLUSION_COPY.heading} />
+                <Group>
+                  {view.inclusions.map(
+                    ({ area, symbol, title, label, on, set }) => {
+                      return (
+                        <Row
+                          key={area}
+                          size="compact"
+                          lead={
+                            <Symbol
+                              name={symbol}
+                              size="small"
+                              className="fr:text-text-faint"
+                            />
+                          }
+                          title={title}
+                          trailing={
+                            <Switch
+                              track={`roles-role: included in ${area}`}
+                              label={label}
+                              checked={on}
+                              disabled={isOffline}
+                              locked={lockedReason}
+                              onCheckedChange={set}
+                            />
+                          }
+                        />
+                      );
+                    },
+                  )}
+                </Group>
+              </section>
+            ) : null}
+            {everyone ? null : (
+              <RoleChannels
+                role={role}
+                permissions={reach.held}
+                isOffline={isOffline}
+                wildcard={view.wildcard}
+                lockedReason={lockedReason}
+              />
+            )}
+            {view.viewAs ? (
+              <ViewAsRow role={role} permissions={view.viewAs} />
+            ) : null}
+          </>
+        }
+      />
       <ConfirmDelete
         open={view.confirming}
         onOpenChange={view.setConfirming}
@@ -351,76 +391,56 @@ function ViewAsRow({
 }
 
 /**
- * A role in a tier (`useRoleOverrides`): each permission with what the role
- * ends up with, and a picker of the three answers.
+ * A role in a tier (`useRoleOverrides`): a permission with what the role ends
+ * up with, and a picker of the three answers.
  */
-function OverrideList({
+function OverrideRow({
+  entry,
   role,
-  tier,
-  reachHolds,
+  overrides: { rowOf, pending, pick },
   lockedReason,
   disabled,
 }: {
+  entry: PermissionRow;
   role: TieredRole;
-  tier: TierRow;
-  reachHolds: (permission: string) => boolean;
+  overrides: ReturnType<typeof useRoleOverrides>;
   lockedReason: string | null;
   disabled: boolean;
 }) {
-  const { groups, rowOf, pending, pick } = useRoleOverrides(role, tier, {
-    reachHolds,
-    isHidden: useIsPermissionHidden(),
-    lockedReason,
-    failed,
-  });
+  const row = rowOf(entry.permission);
   return (
-    <>
-      {groups.map((group) => (
-        <section key={group.label} className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader title={group.label} />
-          <Group>
-            {group.entries.map((entry) => {
-              const row = rowOf(entry.permission);
-              return (
-                <Row
-                  key={entry.permission}
-                  size="compact"
-                  title={entry.label}
-                  meta={
-                    row.setApart || row.onRefused ? (
-                      <>
-                        {row.setApart ? (
-                          <span className="fr:text-accent-text">
-                            {ROLES_PAGE_WORDS.setForRole}
-                          </span>
-                        ) : null}
-                        {row.setApart && row.onRefused ? " · " : null}
-                        {row.onRefused ? ROLES_PAGE_WORDS.lockedOwn : null}
-                      </>
-                    ) : undefined
-                  }
-                  trailing={
-                    lockedReason ? (
-                      <LockedValue why={lockedReason}>{row.shown}</LockedValue>
-                    ) : (
-                      <SetApartPicker
-                        label={`${entry.label} for ${role.name}`}
-                        value={row.choice}
-                        shown={row.shown}
-                        setApart={row.setApart}
-                        options={row.options}
-                        disabled={disabled || pending === entry.permission}
-                        onPick={(choice) => pick(entry.permission, choice)}
-                      />
-                    )
-                  }
-                />
-              );
-            })}
-          </Group>
-        </section>
-      ))}
-    </>
+    <Row
+      size="compact"
+      title={entry.label}
+      meta={
+        row.setApart || row.onRefused ? (
+          <>
+            {row.setApart ? (
+              <span className="fr:text-accent-text">
+                {ROLES_PAGE_WORDS.setForRole}
+              </span>
+            ) : null}
+            {row.setApart && row.onRefused ? " · " : null}
+            {row.onRefused ? ROLES_PAGE_WORDS.lockedOwn : null}
+          </>
+        ) : undefined
+      }
+      trailing={
+        lockedReason ? (
+          <LockedValue why={lockedReason}>{row.shown}</LockedValue>
+        ) : (
+          <SetApartPicker
+            label={`${entry.label} for ${role.name}`}
+            value={row.choice}
+            shown={row.shown}
+            setApart={row.setApart}
+            options={row.options}
+            disabled={disabled || pending === entry.permission}
+            onPick={(choice) => pick(entry.permission, choice)}
+          />
+        )
+      }
+    />
   );
 }
 
@@ -465,32 +485,6 @@ function SetApartPicker({
       says={() => shown}
       disabled={disabled}
       onChange={onPick}
-    />
-  );
-}
-
-/** A role with no tier to follow: one switch per permission (`useRoleOwnSwitches`). */
-function OwnSwitches({
-  data,
-  role,
-  wildcard,
-  lockedReason,
-  disabled,
-}: {
-  data: RolesPageData;
-  role: TieredRole;
-  wildcard: boolean;
-  lockedReason: string | null;
-  disabled: boolean;
-}) {
-  return (
-    <PermissionSwitches
-      {...useRoleOwnSwitches(data, role, {
-        wildcard,
-        lockedReason,
-        disabled,
-        failed,
-      })}
     />
   );
 }

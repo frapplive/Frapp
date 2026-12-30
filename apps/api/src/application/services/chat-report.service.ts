@@ -1,6 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { CHAT_REPORT_QUEUE_PERMISSIONS } from '@repo/validation';
-import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
+import {
+  CHAT_REPORT_QUEUE_PERMISSIONS,
+  SHARED_NOTHING_SAID_REFUSAL,
+} from '@repo/validation';
+import {
+  CHAT_MESSAGE_REPORT_REPOSITORY,
+  FRAPP_QUEUE,
+} from '#domain/repositories/chat-moderation.repository.interface';
 import type {
   IChatMessageReportRepository,
   ReportEvidence,
@@ -13,6 +19,11 @@ import type {
   ReportedAttachmentWithUrl,
 } from '#domain/entities/chat-moderation.entity';
 import type { ChatMessage } from '#domain/entities/chat.entity';
+import { sharedChatRefusal } from '#domain/errors/shared-chat-refusal';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
@@ -28,6 +39,7 @@ import { ChatAttachmentService } from './chat-attachment.service';
 import { NotificationService } from './notification.service';
 import type { NotifyPayload } from './notification.service';
 import { RbacService } from './rbac.service';
+import { SharedReportMailService } from './shared-report-mail.service';
 import {
   ConflictError,
   NotFoundError,
@@ -43,6 +55,13 @@ import {
  */
 export interface FileChatReportInput {
   message_id: string;
+  reason: ChatReportReason;
+  details?: string;
+}
+
+/** The same for a report on a whole conversation between two chapters. */
+export interface FileConversationReportInput {
+  channel_id: string;
   reason: ChatReportReason;
   details?: string;
 }
@@ -81,6 +100,17 @@ const EVIDENCE_CLAIM_WINDOW_MS = 15 * 60 * 1000;
  * next tick carries on from where this one stopped.
  */
 const EVIDENCE_SWEEP_BATCH = 100;
+
+/**
+ * Where a report is read and where its message lives. In a chapter both are the
+ * chapter. For Frapp's reports `queue` is `FRAPP_QUEUE`, and `tenant` the
+ * council that owns the channel, its files and its messages, or null for two
+ * people at different chapters, whose conversation nobody owns.
+ */
+interface ReportScope {
+  queue: string;
+  tenant: string | null;
+}
 
 /**
  * What `POST /v1/chat/reports/{id}/remove-message` answers with: the report as
@@ -163,15 +193,17 @@ export class ChatReportService {
     private readonly attachments: ChatAttachmentService,
     private readonly rbac: RbacService,
     private readonly notificationService: NotificationService,
+    private readonly mail: SharedReportMailService,
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
   ) {}
 
   /**
    * File a report as the caller.
    *
    * **Authorized as a READ of the message's channel, never with ambient service
-   * authority.** `assertMessageAccess` resolves message → channel → chapter and
-   * delegates to `ChannelAccessService.assertChannelAccess` at
-   * `operation: 'read'`, so the set of reportable messages is exactly the set
+   * authority.** `messageAndChannel` resolves message → channel → chapter and
+   * decides it at `operation: 'read'`, so the set of reportable messages is exactly the set
    * the member could already render — a message in a private channel or a DM
    * they are not in is a 403, and one outside their chapter is normalized to a
    * 404 so the two cannot be told apart. `'read'` rather than `'post'` is
@@ -197,6 +229,11 @@ export class ChatReportService {
    * photo leaves the officer something to review
    * ({@link listReportEvidence}). A failed attachment read fails the report
    * before anything is written, rather than file one that holds nothing.
+   *
+   * **A message between chapters is reported to Frapp**, never to an officer of
+   * either chapter, who would be judging their own
+   * (`spec/behavior/chat/between-chapters.md`). Its files are read and held under
+   * whoever owns the channel, never the reporter's own chapter.
    *
    * Idempotency is the repository's: a second report on the same message while
    * the first is still `open` returns that first report instead of surfacing the
@@ -232,25 +269,37 @@ export class ChatReportService {
     reporterUserId: string,
     input: FileChatReportInput,
   ): Promise<ChatMessageReportView> {
-    const message = await this.channelAccess.assertMessageAccess(
+    const { message, channel } = await this.channelAccess.messageAndChannel(
       input.message_id,
       chapterId,
       reporterUserId,
+      'read',
+      { between: true },
     );
+    const toFrapp = channel.seat !== undefined;
+    const scope: ReportScope = {
+      queue: toFrapp ? FRAPP_QUEUE : chapterId,
+      tenant: channel.chapter_id,
+    };
+    // The reporter's own chapter: they aren't told a queue's name for one.
+    const filed = (report: ChatMessageReportView): ChatMessageReportView => ({
+      ...report,
+      chapter_id: chapterId,
+    });
     if (message.is_deleted) {
       const replay = await this.reportRepo.findOwnOpenReport(
-        chapterId,
+        scope.queue,
         reporterUserId,
         input.message_id,
       );
-      if (replay) return replay;
+      if (replay) return filed(replay);
       throw messageDeletedConflict();
     }
 
     const reportedAttachments =
       await this.attachments.reportedAttachmentsSnapshot(
         input.message_id,
-        chapterId,
+        scope.tenant,
       );
     // A posted Frapp Intelligence answer is the Frapp sender's row, but the member
     // who chose to post it is who a report is about (#4713).
@@ -260,7 +309,13 @@ export class ChatReportService {
         ? message.payload.asked_by
         : null;
     const { report, created } = await this.reportRepo.create({
-      chapter_id: chapterId,
+      ...(toFrapp
+        ? {
+            chapter_id: null,
+            reporter_chapter_id: chapterId,
+            reported_chapter_id: message.from_chapter_id ?? null,
+          }
+        : { chapter_id: chapterId }),
       message_id: input.message_id,
       channel_id: message.channel_id,
       reporter_user_id: reporterUserId,
@@ -271,14 +326,57 @@ export class ChatReportService {
       reason: input.reason,
       details: input.details ?? null,
     });
-    if (!created) return report;
+    if (!created) return filed(report);
 
-    if (await this.closeIfMessageGone(report.id, input.message_id, chapterId)) {
+    if (await this.closeIfMessageGone(report.id, input.message_id, scope)) {
       throw messageDeletedConflict();
     }
 
-    await this.notifyOfficers(chapterId, report, reporterUserId);
-    return report;
+    if (toFrapp) void this.mail.sendNew(report.id, chapterId);
+    else await this.notifyOfficers(chapterId, report, reporterUserId);
+    return filed(report);
+  }
+
+  /**
+   * Report the other person in a conversation between two chapters to Frapp,
+   * with a copy of the last they wrote in it. Someone the reporter blocked can
+   * still be reported, and so can someone who has left. The copy and the report
+   * are one write, so nothing can be deleted between them.
+   */
+  async reportConversation(
+    chapterId: string,
+    reporterUserId: string,
+    input: FileConversationReportInput,
+  ): Promise<{ already_reported: boolean }> {
+    const channel = await this.channelAccess.assertChannelAccess(
+      input.channel_id,
+      chapterId,
+      reporterUserId,
+      'read',
+      { between: true },
+    );
+    // In every other conversation a message is what's reported.
+    if (channel.type !== 'SHARED_DM') {
+      throw new NotFoundError('Channel not found');
+    }
+    const found = await this.shared.findPeople(channel.id, reporterUserId);
+    const other = found?.people.find(
+      ({ user_id }) => user_id !== reporterUserId,
+    );
+    if (!other) throw sharedChatRefusal('not_found');
+
+    const report = await this.shared.reportPerson({
+      reporterId: reporterUserId,
+      chapterId,
+      channelId: channel.id,
+      personId: other.user_id,
+      reason: input.reason,
+      details: input.details ?? null,
+    });
+    if (!report) throw new NotFoundError('Channel not found');
+    if (report.refused) throw new ConflictError(SHARED_NOTHING_SAID_REFUSAL);
+    if (report.created) void this.mail.sendNew(report.id, chapterId);
+    return { already_reported: !report.created };
   }
 
   /**
@@ -302,11 +400,11 @@ export class ChatReportService {
   private async closeIfMessageGone(
     reportId: string,
     messageId: string,
-    chapterId: string,
+    { queue, tenant }: ReportScope,
   ): Promise<boolean> {
     let state: ReportedMessageState | null;
     try {
-      state = await this.chatEdits.reportedMessageState(messageId, chapterId);
+      state = await this.chatEdits.reportedMessageState(messageId, tenant);
     } catch (error) {
       logThrowable(
         this.logger,
@@ -321,13 +419,13 @@ export class ChatReportService {
     try {
       const closed = await this.reportRepo.closeForDeletedMessage(
         reportId,
-        chapterId,
+        queue,
         new Date().toISOString(),
       );
       // Its snapshot held the objects from the moment it was written, so a
       // purge that ran since may have left them for it. It never opened for
       // an officer, so they go now.
-      if (closed) await this.releaseEvidence(chapterId, [reportId]);
+      if (closed) await this.releaseEvidence(queue, [reportId]);
     } catch (error) {
       logThrowable(
         this.logger,
@@ -503,26 +601,31 @@ export class ChatReportService {
    * import purge), not with an officer's judgement. The officer closes each
    * such report explicitly (`PATCH` to `actioned`, which the web queue offers
    * as Mark actioned).
+   *
+   * Frapp's team removes one through here too (`TeamReportService`), with its
+   * own `queue` and the council, or null, as `tenant`.
    */
   async removeReportedMessage(
     reportId: string,
-    chapterId: string,
+    queue: string,
     officerUserId: string,
+    tenant: string | null = queue,
   ): Promise<ChatReportRemoval> {
+    const scope: ReportScope = { queue, tenant };
     const report = await this.findReviewableReport(
       reportId,
-      chapterId,
+      queue,
       officerUserId,
     );
     if (report.status === 'actioned') {
-      return this.confirmEarlierRemoval(report, chapterId, officerUserId);
+      return this.confirmEarlierRemoval(report, scope, officerUserId);
     }
-    const grant = ReportedMessageGrant.fromOpenReport(report);
+    const grant = ReportedMessageGrant.fromOpenReport(report, tenant);
 
     const resolvedAt = new Date().toISOString();
     const claimed = await this.reportRepo.resolve(
       report.id,
-      chapterId,
+      queue,
       'actioned',
       officerUserId,
       resolvedAt,
@@ -533,11 +636,11 @@ export class ChatReportService {
       // reviewed / Dismiss landed first, and that decision stands.
       const current = await this.findReviewableReport(
         report.id,
-        chapterId,
+        queue,
         officerUserId,
       );
       if (current.status === 'actioned') {
-        return this.confirmEarlierRemoval(current, chapterId, officerUserId);
+        return this.confirmEarlierRemoval(current, scope, officerUserId);
       }
       throw reportNoLongerOpen();
     }
@@ -546,14 +649,14 @@ export class ChatReportService {
     try {
       removal = await this.chatEdits.deleteReportedMessage(
         grant,
-        chapterId,
+        tenant,
         officerUserId,
       );
     } catch (error) {
       await this.settleFailedRemoval(
         report.id,
         grant.messageId,
-        chapterId,
+        scope,
         officerUserId,
         resolvedAt,
         error,
@@ -562,7 +665,7 @@ export class ChatReportService {
     }
 
     const swept = await this.reportRepo.resolveOpenForMessage(
-      chapterId,
+      queue,
       grant.messageId,
       'actioned',
       officerUserId,
@@ -572,7 +675,7 @@ export class ChatReportService {
     // sibling still hold the objects until they are released, so the delete's
     // own purge left them (#2481). Released together, none holds against the
     // others.
-    await this.releaseEvidence(chapterId, [
+    await this.releaseEvidence(queue, [
       claimed.id,
       ...swept.map(({ id }) => id),
     ]);
@@ -603,7 +706,7 @@ export class ChatReportService {
    */
   private async confirmEarlierRemoval(
     report: ChatMessageReportView,
-    chapterId: string,
+    { queue, tenant }: ReportScope,
     officerUserId: string,
   ): Promise<ChatReportRemoval> {
     const gone = { ...report, message_already_deleted: true };
@@ -611,19 +714,19 @@ export class ChatReportService {
 
     const state = await this.chatEdits.reportedMessageState(
       report.message_id,
-      chapterId,
+      tenant,
     );
     if (!state) return { ...gone, channel_id: null };
     if (!state.isDeleted) throw reportNoLongerOpen();
 
     const swept = await this.reportRepo.resolveOpenForMessage(
-      chapterId,
+      queue,
       report.message_id,
       'actioned',
       officerUserId,
       new Date().toISOString(),
     );
-    await this.releaseEvidence(chapterId, [
+    await this.releaseEvidence(queue, [
       report.id,
       ...swept.map(({ id }) => id),
     ]);
@@ -638,32 +741,28 @@ export class ChatReportService {
   private async settleFailedRemoval(
     reportId: string,
     messageId: string,
-    chapterId: string,
+    { queue, tenant }: ReportScope,
     officerUserId: string,
     claimedAt: string,
     error: unknown,
   ): Promise<void> {
     const state = decidedBeforeWrite(error)
       ? null
-      : await this.messageStateAfterFailedRemoval(
-          reportId,
-          messageId,
-          chapterId,
-        );
+      : await this.messageStateAfterFailedRemoval(reportId, messageId, tenant);
     if (!state?.isDeleted) {
-      await this.releaseClaim(reportId, chapterId, officerUserId, claimedAt);
+      await this.releaseClaim(reportId, queue, officerUserId, claimedAt);
       return;
     }
-    await this.attachments.purgeRemovedMessageAttachments(messageId, chapterId);
+    await this.attachments.purgeRemovedMessageAttachments(messageId, tenant);
     try {
       const swept = await this.reportRepo.resolveOpenForMessage(
-        chapterId,
+        queue,
         messageId,
         'actioned',
         officerUserId,
         claimedAt,
       );
-      await this.releaseEvidence(chapterId, [
+      await this.releaseEvidence(queue, [
         reportId,
         ...swept.map(({ id }) => id),
       ]);
@@ -692,10 +791,10 @@ export class ChatReportService {
   private async messageStateAfterFailedRemoval(
     reportId: string,
     messageId: string,
-    chapterId: string,
+    tenant: string | null,
   ): Promise<ReportedMessageState | null> {
     try {
-      return await this.chatEdits.reportedMessageState(messageId, chapterId);
+      return await this.chatEdits.reportedMessageState(messageId, tenant);
     } catch (error) {
       logThrowable(
         this.logger,
@@ -721,14 +820,14 @@ export class ChatReportService {
    */
   private async releaseClaim(
     reportId: string,
-    chapterId: string,
+    queue: string,
     officerUserId: string,
     resolvedAt: string,
   ): Promise<void> {
     try {
       const released = await this.reportRepo.releaseClaim(
         reportId,
-        chapterId,
+        queue,
         officerUserId,
         resolvedAt,
       );
@@ -736,7 +835,7 @@ export class ChatReportService {
         reportCaughtFailure(this.logger, {
           level: 'error',
           site: 'chat-report-claim-release-refused',
-          message: `A failed chat report removal left its claim in place (report ${reportId}, chapter ${chapterId})`,
+          message: `A failed chat report removal left its claim in place (report ${reportId}, queue ${queue})`,
         });
       }
     } catch (error) {
@@ -799,22 +898,22 @@ export class ChatReportService {
    */
   async resolveReport(
     id: string,
-    chapterId: string,
+    queue: string,
     status: ChatReportResolutionStatus,
     resolvedBy: string,
   ): Promise<ChatMessageReportView> {
-    const report = await this.findReviewableReport(id, chapterId, resolvedBy);
+    const report = await this.findReviewableReport(id, queue, resolvedBy);
     if (report.status !== 'open') throw reportNoLongerOpen();
 
     const resolved = await this.reportRepo.resolve(
       id,
-      chapterId,
+      queue,
       status,
       resolvedBy,
       new Date().toISOString(),
     );
     if (!resolved) throw reportNoLongerOpen();
-    await this.releaseEvidence(chapterId, [resolved.id]);
+    await this.releaseEvidence(queue, [resolved.id]);
     return resolved;
   }
 
@@ -839,12 +938,12 @@ export class ChatReportService {
    */
   async listReportEvidence(
     id: string,
-    chapterId: string,
+    queue: string,
     reviewerUserId: string,
   ): Promise<ReportedAttachmentWithUrl[]> {
     const evidence = await this.reportRepo.findEvidence(
       id,
-      chapterId,
+      queue,
       reviewerUserId,
     );
     if (!evidence) throw new NotFoundError('Report not found');
@@ -865,7 +964,7 @@ export class ChatReportService {
    * Each tick reads one page of up to {@link EVIDENCE_SWEEP_BATCH} reports
    * resolved more than {@link EVIDENCE_CLAIM_WINDOW_MS} ago, in `id` order
    * from where the last tick stopped ({@link evidenceSweepCursor}), and
-   * releases it a chapter at a time ({@link releaseBatch}). At the end of the
+   * releases it a queue and a tenant at a time ({@link releaseBatch}). At the end of the
    * backlog it starts over from the lowest id. Carrying the cursor across
    * ticks is what keeps reports whose release keeps failing from taking the
    * page every tick and starving the rest: every pending report is read
@@ -873,7 +972,7 @@ export class ChatReportService {
    *
    * Safe on every replica at once: a release deletes only objects nothing
    * holds, deleting a gone object succeeds, and the stamp is idempotent. One
-   * chapter's failure is logged and does not stop the rest; a failed read
+   * batch's failure is logged and does not stop the rest; a failed read
    * throws before anything is released. Answers how many reports it
    * released.
    */
@@ -898,16 +997,15 @@ export class ChatReportService {
     // cap, and treating it as the end would start over every tick.
     this.evidenceSweepCursor = pending.at(-1)?.id;
 
-    const byChapter = new Map<string, ReportEvidence[]>();
+    const batches = new Map<string, ReportEvidence[]>();
     for (const report of pending) {
-      const reports = byChapter.get(report.chapter_id) ?? [];
-      reports.push(report);
-      byChapter.set(report.chapter_id, reports);
+      const key = `${report.queue} ${report.tenant}`;
+      batches.set(key, [...(batches.get(key) ?? []), report]);
     }
     let released = 0;
-    for (const [chapterId, reports] of byChapter) {
+    for (const reports of batches.values()) {
       try {
-        released += await this.releaseBatch(chapterId, reports, now);
+        released += await this.releaseBatch(reports, now);
       } catch (error) {
         logThrowable(
           this.logger,
@@ -928,16 +1026,16 @@ export class ChatReportService {
    * open, already released or holding nothing are skipped by the read.
    */
   private async releaseEvidence(
-    chapterId: string,
+    queue: string,
     reportIds: readonly string[],
   ): Promise<void> {
     try {
       const pending = await this.reportRepo.findPendingRelease(
-        chapterId,
+        queue,
         reportIds,
       );
       if (pending.length > 0) {
-        await this.releaseBatch(chapterId, pending, new Date());
+        await this.releaseBatch(pending, new Date());
       }
     } catch (error) {
       logThrowable(
@@ -950,20 +1048,20 @@ export class ChatReportService {
   }
 
   /**
-   * Delete what one chapter's resolved reports held and nothing still needs,
-   * in one pass: the holds are read once, an object several of them name (the
+   * Delete what resolved reports of one queue, on files of one tenant, held
+   * and nothing still needs, in one pass: the holds are read once, an object several of them name (the
    * sibling reports a removal closes) is weighed and deleted once, and none of
    * them holds against the others. Each report is stamped on its own outcome,
    * so one that must wait, or whose bucket failed, leaves the others released.
    * Answers how many it stamped.
    */
   private async releaseBatch(
-    chapterId: string,
     reports: readonly ReportEvidence[],
     now: Date,
   ): Promise<number> {
+    const [{ queue, tenant }] = reports;
     const finished = await this.attachments.releaseReportEvidence(
-      chapterId,
+      tenant,
       reports,
       new Date(now.getTime() - EVIDENCE_CLAIM_WINDOW_MS),
     );
@@ -971,11 +1069,7 @@ export class ChatReportService {
     let stamped = 0;
     for (const report of reports) {
       if (!finished.has(report.id)) continue;
-      await this.reportRepo.markEvidenceReleased(
-        report.id,
-        chapterId,
-        releasedAt,
-      );
+      await this.reportRepo.markEvidenceReleased(report.id, queue, releasedAt);
       stamped += 1;
     }
     return stamped;
@@ -988,14 +1082,10 @@ export class ChatReportService {
    */
   private async findReviewableReport(
     id: string,
-    chapterId: string,
+    queue: string,
     reviewerUserId: string,
   ): Promise<ChatMessageReportView> {
-    const report = await this.reportRepo.findById(
-      id,
-      chapterId,
-      reviewerUserId,
-    );
+    const report = await this.reportRepo.findById(id, queue, reviewerUserId);
     if (!report) throw new NotFoundError('Report not found');
     return report;
   }

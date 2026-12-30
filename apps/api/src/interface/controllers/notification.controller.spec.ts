@@ -88,6 +88,8 @@ describe('NotificationController', () => {
         dto.device_name,
         undefined,
         undefined,
+        undefined,
+        undefined,
       );
       expect(result).toEqual(expectedResult);
     });

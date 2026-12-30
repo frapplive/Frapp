@@ -38,10 +38,10 @@ const mockState = vi.hoisted(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   addressedUnreadTotal: (await importOriginal<typeof import("@repo/hooks")>())
     .addressedUnreadTotal,
-  useChannels: () => ({ data: mockState.channels }),
+  useAllChannels: () => ({ data: mockState.channels }),
   useActiveChapterId: () => mockState.chapterId,
   useNotifications: () => ({ data: mockState.notifications }),
-  useChannelUnreadCounts: (options?: { enabled?: boolean }) => {
+  useAllUnread: (options?: { enabled?: boolean }) => {
     mockState.channelUnreadOptions.push(options);
     return {
       data: mockState.channelUnread,
@@ -114,7 +114,7 @@ describe("useBadgeSyncRuntime", () => {
 
   // The API writes a notifications row (target.screen: "chat") for every
   // DM/group-DM/announcement message, on top of the read-receipt count
-  // useChannelUnreadCounts already reflects for that channel — counting an
+  // useAllUnread already reflects for that channel — counting an
   // unread chat-targeted notification row here would double it.
   it("does not double-count a chat-targeted notification against channel unread", () => {
     mockState.notifications = [

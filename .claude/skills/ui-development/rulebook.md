@@ -34,6 +34,7 @@ When two lines below pull against each other, that sentence decides.
 | **Page actions sit in the page's header on web and in the bar at the foot on the phone** (the main one and the page's search; the rest are in the "...", and Back is at the phone's top left), and a list starts with the viewer's own items. | Nothing stands between the title and the content, and a thumb reaches the foot of a phone. | A control needs the full width. |
 | **Every page shows its way back** and has its own address. **check** | Back, reload and a shared link should all work. | |
 | **Going back returns you to the view you left:** the same month, filters and place in the list. | Paul: "if you drill into anything and go back out, you should be taken to the same presets you came from." | A link opened from elsewhere names its own view. |
+| **A page uses the whole panel it is given.** Never pin a narrow column to the left and leave the rest empty. With the room, its groups stand side by side (`TwoColumns` on web), and a control stays near its label. | Paul, of Settings stopping two thirds of the way across: "tell tale AI pattern". | It is read as lines, such as a conversation. That keeps a readable width, in the middle. |
 | **What someone can't use isn't drawn.** A fact they can't change is shown as a fact, with a small lock. | A dead control reads as broken. | It will work again soon, such as when offline. Then it is greyed with its reason. |
 
 ## Lists, forms and states
@@ -76,7 +77,7 @@ When two lines below pull against each other, that sentence decides.
 ## How a UI change gets made
 
 1. **Look at Mobbin first,** at whole flows and not just screens. Name the apps you borrowed from.
-2. **Draw it on the real screen** before building, unless a picked board already shows it.
+2. **Draw it on the real screen** before building, unless a picked board already shows it. A concept shows the change inside the real window, at its real size.
 3. **Use the component that exists.** One per job. If two exist, merge them.
 4. **Think of four people:** a member, a committee chair, an officer, and someone with nothing yet. Any of them could be in a sorority, or years in and only signing back in. Size it for a chapter of about 50.
 5. **Fix every screen with the same problem,** not only the one that was named.

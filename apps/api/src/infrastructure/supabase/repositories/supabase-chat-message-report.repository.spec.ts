@@ -3,6 +3,7 @@ import {
   SupabaseChatMessageReportRepository,
 } from './supabase-chat-message-report.repository';
 import type { FrappSupabaseClient } from '../database.types';
+import { FRAPP_QUEUE } from '#domain/repositories/chat-moderation.repository.interface';
 import {
   CHAPTER_A,
   CHAPTER_B,
@@ -649,15 +650,12 @@ describe('SupabaseChatMessageReportRepository — evidence (#2481)', () => {
   });
 
   it("findHeldObjects returns every object a report in the chapter still holds, once, and nothing else's", async () => {
-    const held = await harness.expectTenantScoped(CHAPTER_A, () =>
-      repo.findHeldObjects(CHAPTER_A),
-    );
+    const held = await repo.findHeldObjects(CHAPTER_A);
 
     // The photo: HOLDING and ABOUT_REVIEWER are open. The clip: PENDING and
     // LATE are resolved and not yet released, so they still hold it (a
     // removal's claim in flight looks exactly like them), since the later of
-    // the two resolved. RELEASED holds nothing any more, EMPTY never did, and
-    // B's twins are another chapter's.
+    // the two resolved. RELEASED holds nothing any more, and EMPTY never did.
     expect(held).toEqual([
       {
         bucket: 'chat',
@@ -672,6 +670,30 @@ describe('SupabaseChatMessageReportRepository — evidence (#2481)', () => {
         pendingSince: '2026-02-02T05:00:00.000Z',
       },
     ]);
+  });
+
+  it("findHeldObjects adds what Frapp's reports hold, whose files name no chapter, and never another chapter's", async () => {
+    const at = (path: string) => ({ ...photo, storage_path: path });
+    const both = createTenantHarness({
+      collisionExempt: { chat_message_reports: ['reported_attachments'] },
+      tables: {
+        chat_message_reports: [
+          inA(row({ id: HOLDING, reported_attachments: [at('own')] })),
+          inB(row({ id: HOLDING_B, reported_attachments: [at('other')] })),
+          {
+            ...row({ id: LATE, reported_attachments: [at('frapps')] }),
+            chapter_id: null,
+          },
+        ],
+      },
+    });
+    const holds = new SupabaseChatMessageReportRepository(both.client);
+    const paths = async (tenant: string | null) =>
+      (await holds.findHeldObjects(tenant)).map((held) => held.storage_path);
+
+    await expect(paths(CHAPTER_A)).resolves.toEqual(['own', 'frapps']);
+    // A deleted council's: nothing but what Frapp's team still has to read.
+    await expect(paths(null)).resolves.toEqual(['frapps']);
   });
 
   it('findHeldObjects says an object an open report holds is held open, whatever resolved report also holds it', async () => {
@@ -756,7 +778,8 @@ describe('SupabaseChatMessageReportRepository — evidence (#2481)', () => {
       ),
     ).resolves.toEqual({
       id: HOLDING,
-      chapter_id: CHAPTER_A,
+      queue: CHAPTER_A,
+      tenant: CHAPTER_A,
       status: 'open',
       reported_attachments: [photo],
     });
@@ -847,6 +870,128 @@ describe('SupabaseChatMessageReportRepository — evidence (#2481)', () => {
  * report whose release lands between two page reads must not shift a holder
  * out of the next page, as an offset would.
  */
+describe("SupabaseChatMessageReportRepository — Frapp's queue", () => {
+  const FRAPPS = '0c000000-0000-4000-8000-000000000401';
+  const AT = '2026-02-03T00:00:00.000Z';
+  let harness: TenantHarness;
+  let repo: SupabaseChatMessageReportRepository;
+  const status = (id: string) =>
+    harness.rows('chat_message_reports').find((r) => r.id === id)?.status;
+
+  beforeEach(() => {
+    harness = createTenantHarness({
+      tables: {
+        chat_message_reports: [
+          inA({ id: REPORT_A_OPEN, ...openRow() }),
+          inB({ id: REPORT_B_OPEN, ...openRow() }),
+          { id: FRAPPS, ...openRow(), chapter_id: null },
+        ],
+      },
+      rpc: {
+        frapp_reports: { data: [{ id: FRAPPS }] },
+        claim_shared_report_mail: { data: [] },
+      },
+    });
+    repo = new SupabaseChatMessageReportRepository(harness.client);
+  });
+
+  it("is in no chapter's queue, and an officer who has its id can't open or close it", async () => {
+    const queue = await repo.findByChapterAndStatus(CHAPTER_A, 'open', USER_B);
+    expect(queue.map(({ id }) => id)).toEqual([REPORT_A_OPEN]);
+    await expect(repo.findById(FRAPPS, CHAPTER_A, USER_B)).resolves.toBeNull();
+    await expect(
+      repo.findEvidence(FRAPPS, CHAPTER_A, USER_B),
+    ).resolves.toBeNull();
+    await expect(
+      repo.resolve(FRAPPS, CHAPTER_A, 'reviewed', USER_B, AT),
+    ).resolves.toBeNull();
+    expect(status(FRAPPS)).toBe('open');
+  });
+
+  it("answers its own reports and changes no chapter's", async () => {
+    await expect(
+      repo.findById(FRAPPS, FRAPP_QUEUE, USER_B),
+    ).resolves.toMatchObject({ id: FRAPPS, to: 'frapp' });
+    await expect(
+      repo.findById(REPORT_A_OPEN, FRAPP_QUEUE, USER_B),
+    ).resolves.toBeNull();
+
+    // All three are open reports on the one message.
+    const closed = await repo.resolveOpenForMessage(
+      FRAPP_QUEUE,
+      MESSAGE_ONE,
+      'actioned',
+      USER_B,
+      AT,
+    );
+    expect(closed.map(({ id }) => id)).toEqual([FRAPPS]);
+    expect([status(REPORT_A_OPEN), status(REPORT_B_OPEN)]).toEqual([
+      'open',
+      'open',
+    ]);
+  });
+
+  it('create owes the team an email, which a chapter report never does', async () => {
+    const input = {
+      message_id: MESSAGE_TWO,
+      channel_id: CHANNEL_GENERAL,
+      reporter_user_id: USER_A,
+      reported_content: 'words',
+      reported_sender_id: USER_B,
+      reported_author_name: null,
+      reported_attachments: [],
+      reason: 'spam' as const,
+      details: null,
+    };
+    await repo.create({
+      ...input,
+      chapter_id: null,
+      reporter_chapter_id: CHAPTER_A,
+      reported_chapter_id: CHAPTER_B,
+    });
+    await repo.create({ ...input, chapter_id: CHAPTER_A });
+
+    const [frapps, chapters] = harness
+      .rows('chat_message_reports')
+      .filter((r) => r.message_id === MESSAGE_TWO);
+    expect(frapps).toMatchObject({
+      chapter_id: null,
+      reporter_chapter_id: CHAPTER_A,
+      reported_chapter_id: CHAPTER_B,
+      mail_due_at: expect.any(String),
+    });
+    // The database refuses any of the three on a chapter's report.
+    for (const column of [
+      'reporter_chapter_id',
+      'reported_chapter_id',
+      'mail_due_at',
+    ]) {
+      expect(chapters).not.toHaveProperty(column);
+    }
+  });
+
+  it('reads name the reviewer, whose own reports the database leaves out', async () => {
+    await repo.findFrappReports(USER_B, { open: false, before: AT, limit: 51 });
+    await expect(repo.findFrappReport(USER_B, FRAPPS)).resolves.toEqual({
+      id: FRAPPS,
+    });
+    await repo.claimMail(1, FRAPPS);
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'frapp_reports',
+        args: {
+          p_reviewer: USER_B,
+          p_open: false,
+          p_before: AT,
+          p_limit: 51,
+        },
+      },
+      { fn: 'frapp_reports', args: { p_reviewer: USER_B, p_id: FRAPPS } },
+      { fn: 'claim_shared_report_mail', args: { p_limit: 1, p_id: FRAPPS } },
+    ]);
+  });
+});
+
 describe('SupabaseChatMessageReportRepository — findHeldObjects across pages (#2481)', () => {
   const count = HELD_OBJECTS_PAGE_SIZE + 1;
   const id = (prefix: string, n: number) =>
@@ -901,11 +1046,12 @@ describe('SupabaseChatMessageReportRepository — findHeldObjects across pages (
     const from = harness.client.from as unknown as jest.Mock;
     const build = from.getMockImplementation()!;
     let reads = 0;
-    // The second page's read starts after the first page's returned: stamp a
+    // The second page's read starts after the first page's returned, and after
+    // the one read of Frapp's own reports, which goes beside it: stamp a
     // report the first page already read, as a concurrent release would.
     from.mockImplementation((table: string) => {
       reads += 1;
-      if (reads === 2) {
+      if (reads === 3) {
         // The harness applies a write when it is awaited, synchronously.
         void build('chat_message_reports')
           .update({ evidence_released_at: '2026-02-02T00:00:00.000Z' })

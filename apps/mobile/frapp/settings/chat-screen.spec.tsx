@@ -5,6 +5,8 @@ import { useRouter } from "expo-router";
 
 const state = vi.hoisted(() => ({
   blocked: new Set<string>(),
+  /** What the server says of each. */
+  blockedPeople: [] as unknown[],
   /** People at other chapters, blocked on the suggestions board (#8869). */
   others: [] as { id: string; created_at: string }[],
   unblockOther: vi.fn(),
@@ -77,9 +79,14 @@ vi.mock(
 );
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
-  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
+  useUnblockMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUnblockEverywhere: () => ({
+    mutateAsync: state.unblock,
+    isPending: false,
+  }),
   useBlockedUserIds: () => ({
     ids: state.blocked,
+    people: state.blockedPeople,
     isPaused: state.paused,
     status: state.status,
     retry: vi.fn(),
@@ -119,6 +126,7 @@ describe("the phone's Chat settings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.blocked = new Set(["u2", "u1"]);
+    state.blockedPeople = [];
     state.others = [];
     state.status = "ready";
     state.paused = false;
@@ -231,6 +239,30 @@ describe("the phone's Chat settings", () => {
       "Devin Okafor",
       "Sam Whitlock",
     ]);
+  });
+
+  it("draws someone blocked between chapters by name, photo and chapter, and unblocks them", async () => {
+    state.blocked = new Set(["u9"]);
+    state.blockedPeople = [
+      {
+        user_id: "u9",
+        name: "Kai Brooks",
+        avatar_url: "https://x.test/u9.png",
+        chapter_name: "Beta Test",
+      },
+    ];
+    await draw(<BlockedMembersScreen />);
+    const lines = screenText(tree!).split("\n");
+    expect(lines).toContain("Kai Brooks");
+    expect(lines).toContain("Beta Test");
+    expect(
+      tree!.root
+        .findAllByType("ExpoImage" as never)
+        .map((image) => image.props.source),
+    ).toContainEqual({ uri: "https://x.test/u9.png" });
+    await press("Unblock Kai Brooks");
+    await press("Unblock");
+    expect(state.unblock.mock.calls[0]?.[0]).toBe("u9");
   });
 
   it("says so with nobody blocked", async () => {

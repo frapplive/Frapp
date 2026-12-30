@@ -3,7 +3,11 @@ import {
   conversationBackgroundOf,
   type DrawnChatBackground,
 } from "@repo/chat-core/chat-backgrounds";
-import { CHAT_BACKGROUND_PHOTO, isDirectChannel } from "@repo/validation";
+import {
+  CHAT_BACKGROUND_PHOTO,
+  isBetweenChapters,
+  isDirectChannel,
+} from "@repo/validation";
 import {
   useChapterChatBackgroundWhile,
   useChatBackground,
@@ -57,7 +61,11 @@ export interface BackgroundChannel {
 export function useConversationBackground(
   channel: BackgroundChannel | null,
 ): DrawnChatBackground | null {
-  const channelId = channel?.id ?? null;
+  // Between chapters there is no chapter whose background it would be.
+  const channelId =
+    channel && !isBetweenChapters({ type: channel.type ?? "" })
+      ? channel.id
+      : null;
   const { data } = useChatBackground(channelId);
   const direct =
     channel !== null && isDirectChannel({ type: channel.type ?? "" });

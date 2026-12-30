@@ -8,6 +8,7 @@ import { createHistoryPageFetcher } from "@repo/chat-core/history";
 import { readNewestAhead } from "@repo/chat-core/newest-read";
 import { chatMessagesKey, type ChannelCache } from "@repo/chat-core/types";
 import type { FrappClient } from "@repo/hooks";
+import { isSharedChannel } from "@repo/hooks/shared-conversations-cache";
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 
 /**
@@ -58,7 +59,11 @@ export function prefetchConversationMessages(
       const newest = await readNewestAhead(
         queryClient,
         channelId,
-        createHistoryPageFetcher(apiClient, getRealtimeClient()),
+        createHistoryPageFetcher(
+          apiClient,
+          getRealtimeClient(),
+          (id) => !isSharedChannel(queryClient, id),
+        ),
       );
       return mergePersistedNotices(newest, {
         channelId,

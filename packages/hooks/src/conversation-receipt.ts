@@ -4,6 +4,8 @@ import {
   type ConversationReadStatus,
 } from "@repo/chat-core/channel-preview";
 import { useMemo } from "react";
+import { isOneToOne } from "@repo/validation";
+import { useSharedLatest } from "./shared-conversations";
 import { useChannelLatestMessages } from "./use-chat";
 
 type ChatChannel = { id: string; type: string };
@@ -24,7 +26,7 @@ export function receiptFor(
   channel: Pick<ChatChannel, "id" | "type">,
   viewerId: string | null,
 ): Receipt | null {
-  if (channel.type !== "DM" || !Array.isArray(latest)) return null;
+  if (!isOneToOne(channel) || !Array.isArray(latest)) return null;
   const row = (latest as ChannelLatestMessage[]).find(
     (entry) => entry.channel_id === channel.id,
   );
@@ -39,14 +41,18 @@ export function useReceipt(
   // Only a one-to-one conversation has the line, so opening a channel reads
   // nothing for it (#8804). Nothing announces a read, so a message still
   // unread is asked about again until it is.
-  const latest = useChannelLatestMessages({
+  const againIn = (rows: unknown) =>
+    receiptFor(rows, channel, viewerId)?.status === "sent"
+      ? UNREAD_AGAIN_MS
+      : false;
+  const own = useChannelLatestMessages({
     enabled: channel.type === "DM",
-    againIn: (rows) =>
-      receiptFor(rows, channel, viewerId)?.status === "sent"
-        ? UNREAD_AGAIN_MS
-        : false,
+    againIn,
   });
-  const found = receiptFor(latest.data, channel, viewerId);
+  // One between chapters is in the list of its own, and only there.
+  const outside = channel.type === "SHARED_DM";
+  const shared = useSharedLatest({ enabled: outside, againIn });
+  const found = receiptFor(outside ? shared : own.data, channel, viewerId);
   const messageId = found?.messageId ?? null;
   const status = found?.status ?? null;
   // Kept while it says the same, so the rows' kit doesn't change with it.

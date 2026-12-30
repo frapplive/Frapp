@@ -365,25 +365,20 @@ describe('ChatCardService', () => {
       const access = (
         chatCards as unknown as {
           channelAccess: {
-            assertChannelAccess: (...a: unknown[]) => Promise<unknown>;
+            assertMessageAccess: (...a: unknown[]) => Promise<unknown>;
           };
         }
       ).channelAccess;
       const refusal = new NotAllowedError('No access');
       const spy = jest
-        .spyOn(access, 'assertChannelAccess')
+        .spyOn(access, 'assertMessageAccess')
         .mockRejectedValue(refusal);
 
       await expect(chatCards.closeCard('msg-1', 'ch-1', 'user-1')).rejects.toBe(
         refusal,
       );
       // 'close', not 'post': a creator who lost post rights can still close.
-      expect(spy).toHaveBeenCalledWith(
-        card.channel_id,
-        'ch-1',
-        'user-1',
-        'close',
-      );
+      expect(spy).toHaveBeenCalledWith('msg-1', 'ch-1', 'user-1', 'close');
       expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
       spy.mockRestore();
     });

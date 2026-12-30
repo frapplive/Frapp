@@ -300,7 +300,7 @@ export class ChatCardService {
     enabledModules: EnabledModules = null,
   ): Promise<ChatMessage> {
     const { message, payload, copy } = await loadOrganizedCard(
-      { messageRepo: this.messageRepo, channelAccess: this.channelAccess },
+      { channelAccess: this.channelAccess },
       {
         messageId,
         chapterId,

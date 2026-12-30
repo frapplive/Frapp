@@ -55,6 +55,7 @@ describe("createMoveTimer (#7604)", () => {
         pageRequests: 1,
         apiReads: 2,
         swiped: false,
+        reloaded: false,
       },
     ]);
     expect(t.current()).toBe("settings/[page]");
@@ -293,6 +294,33 @@ describe("page fetches read from the app's record", () => {
   });
 });
 
+describe("a press that loaded the whole app again", () => {
+  it("is timed from the press on the page before, however long the load took", () => {
+    const moves: MoveRecord[] = [];
+    let clock = 900;
+    const t = createMoveTimer({
+      now: () => clock,
+      onMove: (move) => moves.push(move),
+    });
+    t.resume(MOVE_ABANDON_MS + 2_000, "chat/channel");
+    t.responded();
+    clock = 1_000;
+    t.content("settings", { seenBefore: false, address: "/settings" });
+    expect(moves[0]).toMatchObject({
+      from: "chat/channel",
+      to: "settings",
+      responseMs: MOVE_ABANDON_MS + 2_000,
+      contentMs: MOVE_ABANDON_MS + 2_100,
+      reloaded: true,
+    });
+
+    t.press();
+    clock = 1_050;
+    t.content("events", { seenBefore: true, address: "/events" });
+    expect(moves[1]).toMatchObject({ contentMs: 50, reloaded: false });
+  });
+});
+
 describe("moveSpanAttributes", () => {
   it("carries the move and nothing about a member", () => {
     expect(
@@ -305,6 +333,7 @@ describe("moveSpanAttributes", () => {
         pageRequests: 0,
         apiReads: 1,
         swiped: false,
+        reloaded: false,
       }),
     ).toEqual({
       "move.from": "launch",
@@ -315,6 +344,7 @@ describe("moveSpanAttributes", () => {
       "move.page_requests": 0,
       "move.api_reads": 1,
       "move.swiped": false,
+      "move.reloaded": false,
     });
   });
 });

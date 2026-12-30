@@ -892,6 +892,25 @@ describe("what today's chat draws on a row (#7590)", () => {
     });
   });
 
+  it("says whose chapter the sender speaks for, in Cozy and in Compact", () => {
+    const authorOf = () => ({
+      name: "Jordan Hale",
+      src: null,
+      tint: null,
+      tag: {
+        chapter: { name: "Alpha Test", mark_text: "AT", color: "#1F4E79" },
+        role: "President",
+      },
+    });
+    for (const density of ["cozy", "compact"] as const) {
+      cleanup();
+      draw(message(), { density, authorOf });
+      expect(screen.getByRole("listitem")).toHaveTextContent(
+        /Alpha Test.*President/,
+      );
+    }
+  });
+
   describe("Compact density", () => {
     const member = () => ({
       name: "Jordan Hale",

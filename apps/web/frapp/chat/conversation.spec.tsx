@@ -57,6 +57,7 @@ import {
   MARK_AS_READ_LABEL,
 } from "@repo/hooks/channel-row-actions";
 import {
+  BETWEEN_WORDS,
   SYSTEM_SENDER_ID,
   ALBUM_OFFER_WORDS,
   albumMadeLine,
@@ -108,6 +109,10 @@ import {
   CHAT_DENSITY_STORAGE_KEY,
   setChannelLocked,
 } from "@repo/chat-core/density";
+import {
+  sharedConversationFixture,
+  sharedListFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "@repo/ui/web/menu";
@@ -118,6 +123,7 @@ import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
 import { emptyPollDraft } from "@repo/chat-core/poll-draft";
+import { outsideRow } from "@/tests/outside-row";
 import { Conversation } from "./conversation";
 import { OpenChannelProvider, useOpenChannelDesk } from "../shell/open-channel";
 import {
@@ -186,6 +192,18 @@ const page = vi.hoisted(() => ({
   /** The shell's panel, for a conversation that closes it. */
   panel: { close: vi.fn() },
   permissions: [] as string[],
+  /** The channel whose people the conversation is drawn inside. */
+  peopleOf: null as string | null,
+  /** That read, as it stands. */
+  people: {} as Record<string, unknown>,
+  /** The people of the conversation between chapters around what is drawn. */
+  around: null as unknown,
+  isCouncil: false,
+  /** Whether a chapter channel's readers were asked for. */
+  membersAsked: true,
+  scheduledLine: false,
+  importantFor: null as string | null,
+  backgroundFor: null as string | null,
   messages: [] as unknown[],
   loading: false,
   hasOlder: false,
@@ -357,6 +375,7 @@ vi.mock(
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannelLatestMessages: () => ({ data: undefined }),
+  useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
   useChannelNotificationPreferences: () => ({
     data: ["c1", "d1", "g1"].map((channel_id) => ({
       channel_id,
@@ -382,6 +401,34 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // Who wrote each row (`useChatRowPeople`).
   useAuthorAvatars: () => ({ data: undefined }),
   useChannels: () => ({ data: page.channels }),
+}));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => {
+  const { nothingShared } =
+    await import("@repo/hooks/shared-conversation-fixtures");
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/shared-conversations")
+    >()),
+    ...nothingShared(await import("@repo/hooks/use-chat")),
+  };
+});
+// Who is in a conversation between chapters has its own spec; here, which
+// channel its names are read for.
+vi.mock("@repo/hooks/conversation-people", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/conversation-people")>()),
+  ConversationPeopleProvider: (props: {
+    channel: { id: string };
+    children: ReactNode;
+  }) => {
+    page.peopleOf = props.channel.id;
+    return props.children;
+  },
+  useSharedPeople: () => page.people,
+  useConversationPeople: () => page.around,
+}));
+vi.mock("@repo/hooks/tenant-kind", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/tenant-kind")>()),
+  useIsCouncil: () => page.isCouncil,
 }));
 vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-house")>()),
@@ -440,7 +487,10 @@ vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
   // A loading conversation's chapter default: not read here.
   useChapterChatBackgroundWhile: () => ({ data: undefined }),
-  useChatBackground: () => ({ data: page.background }),
+  useChatBackground: (channelId: string | null) => {
+    page.backgroundFor = channelId;
+    return { data: page.background };
+  },
   // The season's flair reads the chapter (`row-people.spec.tsx`).
   useHolidayFlair: () => false,
   useHanukkahCandles: () => null,
@@ -561,7 +611,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
     // The Important line reads the API; `important-line.spec.tsx` draws it.
-    useImportantMessages: () => page.important,
+    useImportantMessages: (channelId: string | null) => {
+      page.importantFor = channelId;
+      return page.important;
+    },
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
     useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
     // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
@@ -579,10 +632,12 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       cancel: () => undefined,
     }),
     useRemindMe: () => vi.fn(),
-    useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
+    useChannelMembers: (_id: string, options?: { enabled?: boolean }) => {
+      page.membersAsked = options?.enabled !== false;
+      return { data: [{ user_id: "u1" }, { user_id: "u2" }] };
+    },
     useConversationReaders: () => page.readers,
     useCategories: () => ({ data: [] }),
-    useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
     useComposerHold: () => page.hold,
     useMyPermissions: () => ({ data: { permissions: page.permissions } }),
     useCurrentChapter: () => ({
@@ -766,14 +821,29 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
     page.toast(said),
   ),
 }));
-vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
+vi.mock("./report-dialog", () => ({
+  ReportDialog: () => null,
+  ReportConversationDialog: ({ channelId }: { channelId: string | null }) =>
+    channelId ? <div role="dialog" aria-label={`report ${channelId}`} /> : null,
+}));
+// What the card of someone at another chapter holds is its own spec's.
+vi.mock("./outside-card", () => ({
+  OutsideCard: ({ of }: { of: { userId: string; chapterId: string } }) => (
+    <p>
+      card of {of.userId} from {of.chapterId}
+    </p>
+  ),
+}));
 vi.mock("@repo/hooks/composer-mentions", () => ({
   useComposerMentions: () => page.mentions,
 }));
 // The scheduled line and Send later read the API; `scheduled.spec.tsx`
 // covers them.
 vi.mock("./scheduled", () => ({
-  ScheduledLine: () => null,
+  ScheduledLine: () => {
+    page.scheduledLine = true;
+    return null;
+  },
 }));
 // What signing in left to settle reads the account's devices (its own spec).
 vi.mock("./signed-in-card", () => ({
@@ -860,6 +930,7 @@ vi.mock("./meeting-pane", async (importOriginal) => ({
 }));
 vi.mock("./members-pane", () => ({
   MembersPane: () => <div data-testid="pane">members</div>,
+  SharedMembersPane: () => <div data-testid="pane">people</div>,
 }));
 vi.mock("./thread-pane", () => ({
   ThreadPane: (props: {
@@ -955,6 +1026,20 @@ const GROUP: ChatChannel = {
   type: "GROUP_DM",
   member_ids: ["u1", "u2", "u3"],
 };
+
+/** One between chapters, as `useAllChannels` lists it. */
+const between = (over: Parameters<typeof sharedConversationFixture>[1] = {}) =>
+  ({
+    ...sharedConversationFixture("p1", { name: "presidents", ...over }),
+    council: sharedListFixture([]).councils[0]!,
+  }) as ChatChannel;
+const PRESIDENTS = between();
+const ANNOUNCEMENTS = between({
+  type: "COUNCIL_ANNOUNCEMENTS",
+  job: null,
+  name: "announcements",
+  can_post: false,
+});
 
 function message(id: string): ChatMessage {
   return normalizeRow({
@@ -1084,6 +1169,10 @@ beforeEach(() => {
   page.unread = [];
   page.form = "wide";
   page.permissions = [];
+  page.isCouncil = false;
+  page.people = { data: { people: [], chapters: [] }, fetchStatus: "idle" };
+  page.around = null;
+  page.scheduledLine = false;
   page.messages = [message("m1"), message("m2")];
   page.hasOlder = false;
   page.loadError = null;
@@ -1286,6 +1375,251 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
   });
 });
 
+describe("a channel between chapters", () => {
+  it("reads its people for its names, and says who is in it, with nothing to pin", () => {
+    render(<Conversation channel={PRESIDENTS} />);
+    expect(page.peopleOf).toBe("p1");
+    expect(page.membersAsked).toBe(false);
+    expect(
+      screen.getByText("17 presidents, 2 council officers"),
+    ).toBeInTheDocument();
+    expect(symbols()).toEqual([
+      SIDE_PANE_WORDS.search,
+      SIDE_PANE_WORDS.members,
+      moreLabel("# presidents"),
+    ]);
+    expect(pane()).toBe("people");
+  });
+
+  it("draws its first rows with their chapters, and doesn't wait for a read that failed", () => {
+    const reading = { failureCount: 0, fetchStatus: "fetching" };
+    page.people = reading;
+    const { rerender } = render(<Conversation channel={PRESIDENTS} />);
+    expect(screen.queryByTestId("timeline")).toBeNull();
+    page.people = { ...reading, failureCount: 1 };
+    rerender(<Conversation channel={PRESIDENTS} />);
+    expect(screen.getByTestId("timeline")).toBeInTheDocument();
+    // Read again, it never takes the rows away.
+    page.people = reading;
+    rerender(<Conversation channel={PRESIDENTS} />);
+    expect(screen.getByTestId("timeline")).toBeInTheDocument();
+  });
+
+  it("leaves out what only a chapter's own channel has", () => {
+    askRow.shown = true;
+    channelAsk.value = { busy: false, send: vi.fn() };
+    page.modules = { events: true, tasks: true };
+    page.permissions = ["*"];
+    render(<Conversation channel={PRESIDENTS} />);
+    expect(screen.queryByTestId("signed-in-card")).toBeNull();
+    expect(page.scheduledLine).toBe(false);
+    expect(page.importantFor).toBeNull();
+    expect(page.backgroundFor).toBeNull();
+    expect(page.meetingAsked).not.toContain(true);
+    expect(page.albumAsked).not.toContain(true);
+    expect(page.composer).toMatchObject({
+      ask: null,
+      slash: null,
+      sendLater: null,
+    });
+    const { context } = page.composer!.create as ComposerCreate;
+    expect(context.forms.map((form) => form.command)).toEqual(["poll"]);
+  });
+
+  it("keeps its ⋯ to how it notifies and its link, for whoever manages channels too", async () => {
+    page.permissions = ["*"];
+    askRow.shown = true;
+    render(<Conversation channel={PRESIDENTS} />);
+    await press(moreLabel("# presidents"));
+    expect(menuEntries().filter((entry) => entry !== "—")).toEqual([
+      CHANNEL_NOTIFICATIONS_LABEL,
+      COPY_CHANNEL_LINK_LABEL,
+    ]);
+  });
+
+  it("lets who may remove a message come from the channel, not the member's own chapter", () => {
+    const rows = (channel: ChatChannel) => {
+      cleanup();
+      render(<Conversation channel={channel} />);
+      return JSON.stringify((page.kit as RowKit).menuOf(message("m1")));
+    };
+    page.permissions = ["*"];
+    expect(rows(PRESIDENTS)).not.toContain(MESSAGE_MENU_WORDS.delete);
+    page.permissions = [];
+    expect(rows(between({ can_remove: true }))).toContain(
+      MESSAGE_MENU_WORDS.delete,
+    );
+  });
+
+  it("lets a chapter react to what its council announces, not write, there and in a thread", () => {
+    page.params = new URLSearchParams("thread=m1");
+    render(<Conversation channel={ANNOUNCEMENTS} />);
+    expect(page.composer).toBeNull();
+    expect(page.closedLine).toBe(BETWEEN_WORDS.onlyCouncil);
+    expect(page.kit).toMatchObject({ canReply: false, canReact: true });
+    expect(page.threadTools).toMatchObject({
+      canReply: false,
+      canReact: true,
+      held: null,
+      closedLine: BETWEEN_WORDS.onlyCouncil,
+    });
+  });
+
+  it("gives a job's channel its composer back the moment a stop ends", () => {
+    page.params = new URLSearchParams("thread=m1");
+    render(<Conversation channel={between({ can_post: false })} />);
+    expect(page.composer).not.toBeNull();
+    expect(page.closedLine).toBeNull();
+    expect(page.threadTools).toMatchObject({
+      canReply: true,
+      closedLine: null,
+    });
+  });
+
+  it("puts the box in the composer's place for someone Frapp stopped", () => {
+    page.hold = {
+      kind: "stop",
+      title: BETWEEN_WORDS.stopped,
+      detail: null,
+      label: BETWEEN_WORDS.stopped,
+      endsAt: null,
+    };
+    page.params = new URLSearchParams("thread=m1");
+    render(<Conversation channel={between({ can_post: false })} />);
+    expect(page.composer).toBeNull();
+    expect(page.heldBox?.hold.kind).toBe("stop");
+    expect(page.kit).toMatchObject({ canReact: false });
+    expect(page.threadTools).toMatchObject({
+      canReply: false,
+      canReact: false,
+      held: page.hold,
+    });
+    // Nobody in a chapter posts in the announcements, stopped or not.
+    cleanup();
+    page.heldBox = null;
+    render(<Conversation channel={ANNOUNCEMENTS} />);
+    expect(page.heldBox).toBeNull();
+    // The council does.
+    cleanup();
+    page.isCouncil = true;
+    render(<Conversation channel={ANNOUNCEMENTS} />);
+    expect(page.heldBox).not.toBeNull();
+  });
+});
+
+describe("a conversation with someone at another chapter", () => {
+  const KAI = outsideRow("d-kai") as ChatChannel;
+  const card = "card of kai from delta";
+
+  it("says who they are and their chapter, never whether they are online", () => {
+    render(<Conversation channel={KAI} />);
+    expect(
+      screen.getByRole("heading", { name: "Kai Reyes" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("President, Delta Nu Rho")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /Online|Offline/ })).toBeNull();
+    expect(symbols()).toEqual([SIDE_PANE_WORDS.search]);
+    expect(page.membersAsked).toBe(false);
+  });
+
+  it("opens their card from their name over it, and nothing once it has closed", async () => {
+    const { unmount } = render(<Conversation channel={KAI} />);
+    await press("Kai Reyes");
+    expect(screen.getByText(card)).toBeInTheDocument();
+    unmount();
+    page.composer = null;
+    render(
+      <Conversation
+        channel={
+          outsideRow("d-kai", {
+            closed: "gone",
+            can_post: false,
+          }) as ChatChannel
+        }
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Kai Reyes" })).toBeNull();
+    expect(page.composer).toBeNull();
+    expect(page.closedLine).toBe(BETWEEN_WORDS.closed);
+    expect(page.kit).toMatchObject({ canReply: false, canReact: false });
+  });
+
+  it("opens their card from their name beside a message", () => {
+    page.around = {
+      type: "SHARED_DM",
+      viewerId: "u1",
+      personById: new Map([["kai", { here: true, chapter_id: "delta" }]]),
+    };
+    page.messages = [message("m1")];
+    render(<Conversation channel={KAI} />);
+    const name = screen.getByRole("button", { name: "Kai Reyes" });
+    act(() => (page.kit as RowKit).openProfile!("kai", name));
+    expect(screen.getByText(card)).toBeInTheDocument();
+  });
+
+  it("takes text alone until they write back, then what any conversation between chapters does", () => {
+    const { rerender } = render(
+      <Conversation
+        channel={outsideRow("d-kai", { texts_left: 2 }) as ChatChannel}
+      />,
+    );
+    expect(page.composer).toMatchObject({
+      placeholder: COMPOSER_WORDS.personPlaceholder("Kai Reyes"),
+      uploadTo: null,
+      dropZone: undefined,
+      onSendGif: undefined,
+      create: undefined,
+      card: { onStageGif: undefined },
+    });
+    rerender(<Conversation channel={KAI} />);
+    expect(page.composer).toMatchObject({
+      uploadTo: "d-kai",
+      dropZone: expect.anything(),
+      onSendGif: expect.any(Function),
+      card: { onStageGif: expect.any(Function) },
+      ask: null,
+      slash: null,
+      sendLater: null,
+    });
+    const { context } = page.composer!.create as ComposerCreate;
+    expect(context.forms.map((form) => form.command)).toEqual(["poll"]);
+  });
+
+  it("draws nobody typing, there or in a council's channel", () => {
+    page.typingUsers = ["u2"];
+    for (const channel of [KAI, PRESIDENTS]) {
+      const { container, unmount } = render(<Conversation channel={channel} />);
+      expect(container.querySelector(".ui-typing-row-row")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("waits for its people, as each message says who wrote it", () => {
+    page.people = { failureCount: 0, fetchStatus: "fetching" };
+    render(<Conversation channel={KAI} />);
+    expect(screen.queryByTestId("timeline")).toBeNull();
+  });
+
+  it("is hidden or reported from its ⋯", async () => {
+    render(<Conversation channel={KAI} />);
+    await press(CONVERSATION_MENU_WORDS.more);
+    expect(menuEntries()).toEqual([
+      CHANNEL_NOTIFICATIONS_LABEL,
+      COPY_CHANNEL_LINK_LABEL,
+      "—",
+      HIDE_CONVERSATION_LABEL,
+      "—",
+      BETWEEN_WORDS.report,
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: BETWEEN_WORDS.report }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "report d-kai" }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("a channel's three dots (#7899)", () => {
   const open = async () => {
     await press(moreLabel("# general"));
@@ -1419,7 +1753,7 @@ describe("a pane the sidebar asks for (#7833, #7899)", () => {
     pane: kind,
   }: {
     channelId: string;
-    pane: "details" | "pinned";
+    pane: "details" | "pinned" | "members";
   }) {
     const { askPane } = useOpenChannelDesk();
     return (
@@ -1457,6 +1791,24 @@ describe("a pane the sidebar asks for (#7833, #7899)", () => {
     );
     await press("ask pinned");
     expect(pinnedProps.last).toEqual({ canManage: true, isAuditLog: true });
+  });
+
+  it("opens who is in a channel between chapters, and no details or pins there", async () => {
+    page.form = "narrow";
+    render(
+      <OpenChannelProvider>
+        <Ask channelId="p1" pane="members" />
+        <Ask channelId="p1" pane="details" />
+        <Ask channelId="p1" pane="pinned" />
+        <Conversation channel={PRESIDENTS} />
+      </OpenChannelProvider>,
+    );
+    await press("ask details");
+    expect(pane()).toBeNull();
+    await press("ask pinned");
+    expect(pane()).toBeNull();
+    await press("ask members");
+    expect(pane()).toBe("people");
   });
 
   it("opens no details in a direct conversation, which has none", async () => {

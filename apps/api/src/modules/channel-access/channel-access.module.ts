@@ -3,11 +3,13 @@ import { ChannelAccessService } from '../../application/services/channel-access.
 import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
 import { SupabaseChatMessageRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message.repository';
 import { SupabaseChatMuteRepository } from '../../infrastructure/supabase/repositories/supabase-chat-mute.repository';
+import { SupabaseSharedConversationRepository } from '../../infrastructure/supabase/repositories/supabase-shared-conversation.repository';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import {
   CHAT_CHANNEL_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
+import { SHARED_CONVERSATION_REPOSITORY } from '#domain/repositories/shared-conversation.repository.interface';
 import { ChapterModule } from '../chapter/chapter.module';
 import { RbacModule } from '../rbac/rbac.module';
 
@@ -40,7 +42,14 @@ import { RbacModule } from '../rbac/rbac.module';
       provide: CHAT_MUTE_REPOSITORY,
       useClass: SupabaseChatMuteRepository,
     },
+    // Who has a place in a conversation between chapters. Exported, because
+    // whoever a check let in then reads the list, the people and the readers
+    // from the same place.
+    {
+      provide: SHARED_CONVERSATION_REPOSITORY,
+      useClass: SupabaseSharedConversationRepository,
+    },
   ],
-  exports: [ChannelAccessService],
+  exports: [ChannelAccessService, SHARED_CONVERSATION_REPOSITORY],
 })
 export class ChannelAccessModule {}

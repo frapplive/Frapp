@@ -127,6 +127,17 @@ describe('SupabaseChatMessageAttachmentRepository — tenant scope', () => {
     ).toContainEqual(['chat_channels.chapter_id', CHAPTER_B]);
   });
 
+  it('reads files no chapter owns as those of two people, and never by an equality on nothing', async () => {
+    await repo.findByMessage(MESSAGE_B, null);
+    await repo.findByMessages(CHANNEL_B, [MESSAGE_B], null);
+
+    for (const { filters } of harness.ops) {
+      const asked = filters.map((f) => [f.op, f.column, f.value]);
+      expect(asked).toContainEqual(['is', 'chat_channels.chapter_id', null]);
+      expect(asked).toContainEqual(['eq', 'chat_channels.type', 'SHARED_DM']);
+    }
+  });
+
   it('never returns external_url, which would leak a source-system URL', async () => {
     // `ChatAttachmentService.listMessageAttachments` spreads whatever this returns into an
     // API response, so this is a disclosure boundary. A Discord CDN link is

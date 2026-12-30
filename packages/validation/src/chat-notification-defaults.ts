@@ -9,6 +9,7 @@
  * The full chain, with kinds and a member's own preferences, lives in the
  * API's `push-rules.ts`. This file is only the channel part of it.
  */
+import { isOneToOne } from "./between-chapters";
 
 /** A chat push level: every message, only `@`-mentions, or none. */
 export const CHAT_NOTIFICATION_LEVELS = ["all", "mentions", "off"] as const;
@@ -186,16 +187,19 @@ export function mutedUntilLabel(until: string, now: Date = new Date()): string {
 /** The channel fields the default reads. Structural, so any channel row fits. */
 export interface NotificationDefaultChannel {
   name: string;
-  /** `PUBLIC` / `PRIVATE` / `ROLE_GATED` / `DM` / `GROUP_DM`. */
+  /** `PUBLIC` / `PRIVATE` / `ROLE_GATED` / `DM` / `GROUP_DM`, or a `BetweenChaptersType`. */
   type: string;
   is_read_only: boolean | null;
 }
 
-/** A 1:1 or group DM. Every message there is addressed to its members. */
+/**
+ * A 1:1 or group DM, or a 1:1 with someone at another chapter. Every message
+ * there is addressed to its members.
+ */
 export function isDirectChannel(
   channel: Pick<NotificationDefaultChannel, "type">,
 ): boolean {
-  return channel.type === "DM" || channel.type === "GROUP_DM";
+  return isOneToOne(channel) || channel.type === "GROUP_DM";
 }
 
 /**

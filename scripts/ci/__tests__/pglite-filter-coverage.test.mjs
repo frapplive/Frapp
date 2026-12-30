@@ -66,9 +66,12 @@ import { runTiers, tierFiles } from "../../pglite/tier-list.mjs";
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const HARNESS = "scripts/pglite";
 const ENTRY = `${HARNESS}/run.mjs`;
-// The job's second step: the two-connection lock harness (#4862), which
+// The job's next steps: the two-connection lock harnesses. The first (#4862)
 // applies the migrations to a Postgres container (scripts/ci/start-postgres.sh).
-const RACE_ENTRY = "scripts/db-race/role-lock-race.mjs";
+const RACE_ENTRIES = [
+  "scripts/db-race/role-lock-race.mjs",
+  "scripts/db-race/shared-dm-race.mjs",
+];
 const TIER_LOADER = `${HARNESS}/tier-list.mjs`;
 const TIER_IMPORT = "import(new URL(file, dir).href)";
 
@@ -453,7 +456,7 @@ export function scan(src, file, { computedImport = null } = {}) {
 function inputs() {
   const seen = new Set();
   const found = new Set(STRUCTURAL);
-  const queue = [ENTRY, RACE_ENTRY];
+  const queue = [ENTRY, ...RACE_ENTRIES];
   while (queue.length) {
     const file = queue.shift();
     if (seen.has(file)) continue;
@@ -540,7 +543,7 @@ describe("pglite-migrations: required, and its path filter covers what it reads"
       "scripts/load-chapter-directory.mjs",
       "scripts/lib/chapter-directory-seed.mjs",
       "scripts/pglite/bootstrap.mjs",
-      RACE_ENTRY,
+      ...RACE_ENTRIES,
     ]) {
       assert.ok(
         found.includes(expected),

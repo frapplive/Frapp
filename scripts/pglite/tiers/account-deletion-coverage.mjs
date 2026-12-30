@@ -86,6 +86,7 @@ const KEPT_TABLES = {
       "photo_albums",
       "rush_bid_votes",
       "rush_candidates",
+      "school_chapter_checks",
       "school_chapters",
       "school_email_domains",
       "schools",

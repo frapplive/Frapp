@@ -1,4 +1,5 @@
 import type {
+  BlockedPerson,
   ChatMemberBlockRef,
   ChatMessageReportView,
   ChatReportReason,
@@ -6,9 +7,17 @@ import type {
   ChatReportStatus,
   ReportedAttachment,
 } from '../entities/chat-moderation.entity';
+import type { FrappReport } from '../entities/shared-conversation.entity';
 
 export const CHAT_MESSAGE_REPORT_REPOSITORY = 'CHAT_MESSAGE_REPORT_REPOSITORY';
 export const CHAT_MEMBER_BLOCK_REPOSITORY = 'CHAT_MEMBER_BLOCK_REPOSITORY';
+
+/**
+ * The queue Frapp's team reads: reports from conversations between chapters,
+ * whose `chapter_id` is null. Every other queue is a chapter's id, and its
+ * officers read it.
+ */
+export const FRAPP_QUEUE = 'frapp';
 
 /**
  * Everything the repository is allowed to decide about a new report. The
@@ -16,7 +25,12 @@ export const CHAT_MEMBER_BLOCK_REPOSITORY = 'CHAT_MEMBER_BLOCK_REPOSITORY';
  * the message row it just authorized — never supplied by the client.
  */
 export interface CreateChatReportInput {
-  chapter_id: string;
+  /** Null is a report to Frapp, whose team is owed an email about it. */
+  chapter_id: string | null;
+  /** Who the reporter speaks for. Only on a report to Frapp, as the next is. */
+  reporter_chapter_id?: string;
+  /** Who the reported message spoke for. */
+  reported_chapter_id?: string | null;
   message_id: string;
   /** The reported message's channel, snapshotted with the evidence. */
   channel_id: string;
@@ -56,7 +70,14 @@ export interface HeldObject extends StoredObjectRef {
  */
 export interface ReportEvidence {
   id: string;
-  chapter_id: string;
+  /** Whose report it is: a chapter's id, or {@link FRAPP_QUEUE}. */
+  queue: string;
+  /**
+   * The chapter or council its files are stored under. Null for two people at
+   * different chapters, whose conversation nobody owns, and when the council was
+   * deleted, which leaves the report but not its channel.
+   */
+  tenant: string | null;
   status: ChatReportStatus;
   reported_attachments: ReportedAttachment[];
 }
@@ -77,6 +98,27 @@ export interface CreateChatReportResult {
   created: boolean;
 }
 
+/** One page of Frapp's queue, newest first. */
+export interface FrappReportsPage {
+  open: boolean;
+  /** The `created_at` of the last one on the page above. */
+  before: string | null;
+  limit: number;
+}
+
+/** An email about a report to Frapp that is due, claimed for one try. */
+export interface ClaimedReportMail {
+  id: string;
+  attempts: number;
+  reason: ChatReportReason;
+  /** Null once that chapter is deleted. */
+  reporter_chapter_id: string | null;
+}
+
+/**
+ * `queue` is a chapter's id or {@link FRAPP_QUEUE}, and no method reads or
+ * writes a report in another one but {@link listPendingRelease}, the sweep's.
+ */
 export interface IChatMessageReportRepository {
   /**
    * File a report, idempotently on the caller's *open* report for this message.
@@ -109,7 +151,7 @@ export interface IChatMessageReportRepository {
    * answer is the caller's own report, stripped like every other exit.
    */
   findOwnOpenReport(
-    chapterId: string,
+    queue: string,
     reporterUserId: string,
     messageId: string,
   ): Promise<ChatMessageReportView | null>;
@@ -117,7 +159,7 @@ export interface IChatMessageReportRepository {
   /**
    * One report within a chapter, whatever its status, **as `reviewerUserId`
    * may see it**. Returns `null` when the id does not resolve inside
-   * `chapterId`, or when the report is about `reviewerUserId` themselves
+   * `queue`, or when the report is about `reviewerUserId` themselves
    * (`reported_sender_id` is the caller).
    *
    * - **Chapter.** A report id is a bare UUID and the caller's
@@ -134,7 +176,7 @@ export interface IChatMessageReportRepository {
    */
   findById(
     id: string,
-    chapterId: string,
+    queue: string,
     reviewerUserId: string,
   ): Promise<ChatMessageReportView | null>;
 
@@ -153,7 +195,7 @@ export interface IChatMessageReportRepository {
    * accumulate.
    */
   findByChapterAndStatus(
-    chapterId: string,
+    queue: string,
     status: ChatReportStatus,
     reviewerUserId: string,
     /** One channel's reports only (Chat admin's per-channel view). */
@@ -163,7 +205,7 @@ export interface IChatMessageReportRepository {
   /**
    * Resolve one **open** report within a chapter, as a compare-and-set.
    *
-   * Returns `null` when no row matched: the id is not in `chapterId`, the
+   * Returns `null` when no row matched: the id is not in `queue`, the
    * report is about `resolvedBy`, or — the case the predicate exists for — it
    * is no longer `open`. Without the status predicate a stale client could
    * overwrite an `actioned` report with `dismissed`, rewriting what the
@@ -172,7 +214,7 @@ export interface IChatMessageReportRepository {
    */
   resolve(
     id: string,
-    chapterId: string,
+    queue: string,
     status: ChatReportResolutionStatus,
     resolvedBy: string,
     resolvedAt: string,
@@ -191,7 +233,7 @@ export interface IChatMessageReportRepository {
    * everywhere else, though every report on one message shares its sender.
    */
   resolveOpenForMessage(
-    chapterId: string,
+    queue: string,
     messageId: string,
     status: ChatReportResolutionStatus,
     resolvedBy: string,
@@ -224,7 +266,7 @@ export interface IChatMessageReportRepository {
    */
   releaseClaim(
     id: string,
-    chapterId: string,
+    queue: string,
     resolvedBy: string,
     resolvedAt: string,
   ): Promise<boolean>;
@@ -242,13 +284,15 @@ export interface IChatMessageReportRepository {
    */
   closeForDeletedMessage(
     id: string,
-    chapterId: string,
+    queue: string,
     resolvedAt: string,
   ): Promise<boolean>;
 
   /**
-   * Every object a report in this chapter still holds (#2481), for a purge to
-   * leave alone and a release to weigh.
+   * Every object a report on this tenant's files may still hold (#2481), for a
+   * purge to leave alone and a release to weigh: the ones its own officers'
+   * reports hold, and every one a report to Frapp does, which doesn't say whose
+   * file it is on. A null tenant is a deleted council's, so only Frapp's.
    *
    * **A report holds its objects until its release finishes**, not only while
    * it is `open`. It is `evidence_released_at` that ends a hold, not the status:
@@ -269,8 +313,6 @@ export interface IChatMessageReportRepository {
    * up by the deleted message's id would miss a report on the *other* message,
    * and purge its evidence.
    *
-   * Chapter-scoped: an attachment's path lives under its chapter, and a report
-   * can only snapshot a message it was authorized to read in its own chapter.
    * Not filtered by viewer — no one views this; it is the purge's question.
    *
    * Paged by key (`id` after the last one read) until a page comes back empty.
@@ -280,7 +322,7 @@ export interface IChatMessageReportRepository {
    * truncated answer reads a held object as free and deletes it.
    */
   findHeldObjects(
-    chapterId: string,
+    tenant: string | null,
     excludingReportIds?: readonly string[],
   ): Promise<HeldObject[]>;
 
@@ -291,7 +333,7 @@ export interface IChatMessageReportRepository {
    */
   findEvidence(
     id: string,
-    chapterId: string,
+    queue: string,
     reviewerUserId: string,
   ): Promise<ReportEvidence | null>;
 
@@ -302,7 +344,7 @@ export interface IChatMessageReportRepository {
    * closes reports.
    */
   findPendingRelease(
-    chapterId: string,
+    queue: string,
     ids: readonly string[],
   ): Promise<ReportEvidence[]>;
 
@@ -330,9 +372,33 @@ export interface IChatMessageReportRepository {
    */
   markEvidenceReleased(
     id: string,
-    chapterId: string,
+    queue: string,
     releasedAt: string,
   ): Promise<void>;
+
+  /**
+   * Frapp's queue as `reviewerUserId` may see it. A report about them, or on a
+   * message they reported themselves, isn't in it: nobody handles their own.
+   */
+  findFrappReports(
+    reviewerUserId: string,
+    page: FrappReportsPage,
+  ): Promise<FrappReport[]>;
+
+  /** One of them, open or closed, by the same rule. */
+  findFrappReport(
+    reviewerUserId: string,
+    id: string,
+  ): Promise<FrappReport | null>;
+
+  /**
+   * Claims the emails to Frapp's team that are due, or with `id` the first try
+   * for a report just filed. A claimed one is due again later until
+   * {@link markMailed} says it went.
+   */
+  claimMail(limit: number, id?: string): Promise<ClaimedReportMail[]>;
+
+  markMailed(id: string): Promise<void>;
 }
 
 export interface IChatMemberBlockRepository {
@@ -376,6 +442,41 @@ export interface IChatMemberBlockRepository {
     blockedUserId: string,
     candidateBlockerUserIds: string[],
   ): Promise<Set<string>>;
+
+  /**
+   * Everyone this person blocked, in any chapter or in a conversation between
+   * chapters. Only such a conversation is masked by it: a block made in one
+   * chapter says nothing about the others' own chat.
+   */
+  findPersonBlocked(blockerUserId: string): Promise<string[]>;
+
+  /**
+   * {@link findBlockersAmong} for a conversation between chapters, with the
+   * same limits: the candidates are its readers, and no route reaches it.
+   */
+  findPersonBlockersAmong(
+    blockedUserId: string,
+    candidateBlockerUserIds: string[],
+  ): Promise<Set<string>>;
+
+  /** The people behind {@link findPersonBlocked}, each once, newest first. */
+  listPeopleBlocked(blockerUserId: string): Promise<BlockedPerson[]>;
+
+  /**
+   * Block someone in every conversation between chapters, idempotently.
+   * `blockedChapterId` is who they spoke for when it happened.
+   */
+  blockPerson(
+    blockerUserId: string,
+    blockedUserId: string,
+    blockedChapterId: string | null,
+  ): Promise<void>;
+
+  /**
+   * End every block the caller made on this person, in any chapter's own chat
+   * too: one left behind would keep hiding them here.
+   */
+  unblockPerson(blockerUserId: string, blockedUserId: string): Promise<void>;
 
   /**
    * Block a member, idempotently.

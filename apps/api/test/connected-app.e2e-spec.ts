@@ -49,10 +49,10 @@ const answer = {
   open: { label: 'Open tasks', url: 'https://app.example/tasks' },
 };
 const tool = {
-  name: 'past_due_tasks',
-  title: "What's past due",
-  description: 'Late tasks.',
-  permission: 'tasks:manage',
+  name: 'tasks',
+  title: 'Tasks',
+  description: 'The tasks.',
+  permission: 'members:view',
   module: 'tasks',
   input: z.object({}),
 };
@@ -191,8 +191,8 @@ describe('/mcp (e2e, #8039)', () => {
     const body = messageOf(await post('tools/list').expect(200));
     expect(body.result.tools).toEqual([
       expect.objectContaining({
-        name: 'past_due_tasks',
-        title: "What's past due",
+        name: 'tasks',
+        title: 'Tasks',
         annotations: expect.objectContaining({
           readOnlyHint: true,
           destructiveHint: false,
@@ -207,7 +207,7 @@ describe('/mcp (e2e, #8039)', () => {
   it('answers with the facts and the words', async () => {
     const body = messageOf(
       await post('tools/call', {
-        name: 'past_due_tasks',
+        name: 'tasks',
         arguments: {},
       }).expect(200),
     );
@@ -228,7 +228,7 @@ describe('/mcp (e2e, #8039)', () => {
     ask.mockRejectedValue(new InvalidInputError('on: Use YYYY-MM-DD.'));
     const args = { on: 'Sunday' };
     const wrong = messageOf(
-      await post('tools/call', { name: 'past_due_tasks', arguments: args }),
+      await post('tools/call', { name: 'tasks', arguments: args }),
     );
     expect(wrong.result).toMatchObject({
       isError: true,
@@ -243,8 +243,7 @@ describe('/mcp (e2e, #8039)', () => {
   });
 
   it("passes on words written for a member, and never an error's own", async () => {
-    const call = () =>
-      post('tools/call', { name: 'past_due_tasks', arguments: {} });
+    const call = () => post('tools/call', { name: 'tasks', arguments: {} });
     ask.mockRejectedValueOnce(new NotFoundError('Meeting not found'));
     expect(messageOf(await call()).result).toMatchObject({
       isError: true,
@@ -254,9 +253,7 @@ describe('/mcp (e2e, #8039)', () => {
     ask.mockRejectedValueOnce(new Error('relation "tasks" is missing'));
     const { result } = messageOf(await call());
     // Reported under a name the report takes, though the app got an answer.
-    expect(said.mock.calls.join()).toContain(
-      'connected-app-tool:past-due-tasks',
-    );
+    expect(said.mock.calls.join()).toContain('connected-app-tool:tasks');
     said.mockRestore();
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result)).not.toContain('relation');

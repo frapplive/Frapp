@@ -10,6 +10,8 @@ const token = (over: Partial<PushToken>): PushToken => ({
   last_registered_at: '2026-11-18T00:00:00.000Z',
   notifications_enabled: true,
   draws_chat_pushes: false,
+  opens_shared_chats: false,
+  opens_shared_direct: false,
   ...over,
 });
 

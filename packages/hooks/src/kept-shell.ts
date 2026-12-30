@@ -24,7 +24,8 @@ export type KeptShellPartName =
   | "tasks"
   | "roles"
   | "categories"
-  | "arrangement";
+  | "arrangement"
+  | "ai";
 
 /**
  * The row that says the gate opened the app for this member and chapter, the
@@ -51,7 +52,7 @@ export const HOME_PARTS: readonly HomePart[] = [
   "ask",
 ];
 
-/** The heights that are heights: any build may have written them (`keptRowBuild`). */
+/** The heights that are heights. */
 function keptHeights(value: unknown): HomeHeights | null {
   if (!value || typeof value !== "object") return null;
   const heights: HomeHeights = {};
@@ -65,15 +66,6 @@ function keptHeights(value: unknown): HomeHeights | null {
 
 /** The rows that keep something other than a read's answer. */
 export type KeptOwnPart = typeof KEPT_OPEN_PART | typeof KEPT_HOME_PART;
-
-/**
- * The build a part's row must come from to be drawn, for `usableKeptRow`. An
- * answer's shape can change with a build; the heights are a few numbers, and
- * dropping them would move the channel list on the first open after a deploy.
- */
-export function keptRowBuild(part: string, build: string): string | null {
-  return part === KEPT_HOME_PART ? null : build;
-}
 
 /** The chapter as the shell draws it. Nothing about what it pays. */
 export type KeptChapter = {
@@ -113,6 +105,8 @@ export interface KeptShell {
   roleIds: readonly string[] | null;
   categories: readonly KeptCategory[] | null;
   arrangement: KeptArrangement | null;
+  /** Whether the server had AI. */
+  ai: boolean | null;
   home: HomeHeights | null;
 }
 
@@ -129,6 +123,7 @@ export function keptShellFrom(
 ): KeptShell {
   const list = (value: unknown) =>
     Array.isArray(value) ? (value as unknown[]) : null;
+  const ai = row("ai");
   return {
     open: row(KEPT_OPEN_PART) === true,
     me,
@@ -139,6 +134,7 @@ export function keptShellFrom(
     roleIds: list(row("roles")) as readonly string[] | null,
     categories: list(row("categories")) as readonly KeptCategory[] | null,
     arrangement: (row("arrangement") as KeptArrangement | undefined) ?? null,
+    ai: typeof ai === "boolean" ? ai : null,
     home: keptHeights(row(KEPT_HOME_PART)),
   };
 }

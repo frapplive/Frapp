@@ -44,12 +44,13 @@ import { useRefuseOffline } from "./members-parts";
 import { PageLock } from "./page-lock";
 import { ConfirmDelete } from "./roles-parts";
 import { CopyButton } from "@repo/ui/web/copy-button";
+import { TwoColumns } from "../ui/two-columns";
 
 const say = tellAs("members-page: line");
 
 /**
  * Settings › Chapter › Members and invites in the new Frapp (3F6, #7448;
- * R15Settings). The join link first, a card with its address while it is on
+ * R15Settings). Invites: the join link first, a card with its address while it is on
  * and a switch in the group while it is off; then "Invited" with its count,
  * which opens the Directory's Invited list (Paul's 2:38 PM pick: this page
  * keeps no list of its own), and "Role for new invites", picked in place.
@@ -61,7 +62,7 @@ const say = tellAs("members-page: line");
  *
  * The phone's page is `apps/mobile/frapp/settings/members-screen.tsx`: the
  * same rows in the same order and words, from `members-settings.ts` in
- * `@repo/hooks`.
+ * `@repo/hooks`, its first group with no heading over it.
  */
 export function MembersPage({
   context,
@@ -108,14 +109,16 @@ export function MembersPage({
     );
   }
   return (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      <Invites rows={rows} />
-      <Members
-        rows={rows}
-        onOpenFields={() => setView("fields")}
-        onOpenClasses={() => setView("classes")}
-      />
-    </div>
+    <TwoColumns
+      first={<Invites rows={rows} />}
+      side={
+        <Members
+          rows={rows}
+          onOpenFields={() => setView("fields")}
+          onOpenClasses={() => setView("classes")}
+        />
+      }
+    />
   );
 }
 
@@ -136,37 +139,40 @@ function Invites({ rows }: { rows: MembersPageRows }) {
   const link = useJoinLink({ enabled: rows.joinLink });
   if (!rows.invited && !rows.joinLink && !rows.defaultRole) return null;
   return (
-    <>
-      {rows.joinLink && link.on ? <JoinLink link={link} /> : null}
-      <Group>
-        {rows.joinLink && !link.on ? <JoinRow link={link} /> : null}
-        {rows.invited ? <InvitedRow /> : null}
-        {rows.defaultRole ? (
-          config ? (
-            <DefaultRoleRow
-              configuredId={config.default_invite_role_id ?? null}
-              mayInvite={rows.invited}
-            />
-          ) : read.isError ? null : (
-            <SkeletonRow lead="none" size="compact" />
-          )
+    <section className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={WORDS.invites} />
+      <div className="fr:flex fr:flex-col fr:gap-3">
+        {rows.joinLink && link.on ? <JoinLink link={link} /> : null}
+        <Group>
+          {rows.joinLink && !link.on ? <JoinRow link={link} /> : null}
+          {rows.invited ? <InvitedRow /> : null}
+          {rows.defaultRole ? (
+            config ? (
+              <DefaultRoleRow
+                configuredId={config.default_invite_role_id ?? null}
+                mayInvite={rows.invited}
+              />
+            ) : read.isError ? null : (
+              <SkeletonRow lead="none" size="compact" />
+            )
+          ) : null}
+        </Group>
+        {rows.joinLink && link.on === null && link.read.isError ? (
+          <ErrorCard
+            title={WORDS.joinLinkLoadFailed}
+            error={link.read.error}
+            onRetry={() => void link.read.refetch()}
+          />
         ) : null}
-      </Group>
-      {rows.joinLink && link.on === null && link.read.isError ? (
-        <ErrorCard
-          title={WORDS.joinLinkLoadFailed}
-          error={link.read.error}
-          onRetry={() => void link.read.refetch()}
-        />
-      ) : null}
-      {rows.defaultRole && !config && read.isError ? (
-        <ErrorCard
-          title={WORDS.configFailed}
-          error={read.error}
-          onRetry={() => void read.refetch()}
-        />
-      ) : null}
-    </>
+        {rows.defaultRole && !config && read.isError ? (
+          <ErrorCard
+            title={WORDS.configFailed}
+            error={read.error}
+            onRetry={() => void read.refetch()}
+          />
+        ) : null}
+      </div>
+    </section>
   );
 }
 

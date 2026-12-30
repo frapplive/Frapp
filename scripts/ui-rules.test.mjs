@@ -710,6 +710,19 @@ test("new tree: a symbol is drawn by its meaning, never from an icon set (#7952)
   ]);
 });
 
+test("web new tree: a link and a router are the shared ones, which stay in the app (#9423)", async () => {
+  await expectEach("web", NEW_WEB_FILES, [
+    [
+      'import Link from "next/link"; export const A = () => <Link href="/chat">Chat</Link>;',
+      "Link comes from @repo/ui/web/page-move",
+    ],
+    [
+      'import { usePathname, useRouter } from "next/navigation"; export const useA = () => [usePathname(), useRouter()];',
+      "useRouter comes from @repo/ui/web/page-move",
+    ],
+  ]);
+});
+
 test("web new tree: a row is scrolled within its own list, never with scrollIntoView", async () => {
   const SCROLL = "Scroll a row with scrollWithin";
   await expectEach("web", NEW_WEB_FILES, [

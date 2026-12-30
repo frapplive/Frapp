@@ -5,6 +5,7 @@ import {
   useChannelNotificationPreferences,
   useChannels,
   useChannelUnreadCounts,
+  useSharedConversations,
   useSidebarPreferences,
 } from "@repo/hooks";
 import { useAppVerdict } from "../gate/use-app-verdict";
@@ -26,6 +27,7 @@ export function AppAhead({ onIn }: { onIn?: () => void }) {
   useChapterChatBackgroundWhile(true);
   useChannelUnreadCounts();
   useChannelNotificationPreferences();
+  useSharedConversations();
   useSidebarPreferences();
 
   const isIn =

@@ -1,6 +1,11 @@
 import { statusOf } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk/types";
-import { AI_REPORT_COPY } from "@repo/validation";
+import {
+  AI_REPORT_COPY,
+  BETWEEN_WORDS,
+  SHARED_NOTHING_SAID_REFUSAL,
+  type ReportReader,
+} from "@repo/validation";
 
 /**
  * What a member reporting a message is told, on web and mobile alike (#2687).
@@ -52,6 +57,9 @@ export const REPORT_REASON_OPTIONS = (
 export const REPORT_SENT_TITLE = "Report sent";
 export const REPORT_SENT_BODY =
   "Your chapter's officers can see it. The member isn't told.";
+/** The same, by who the API says reads it: Frapp, for a message between chapters. */
+export const reportSentBody = (to: ReportReader): string =>
+  to === "frapp" ? BETWEEN_WORDS.reportSent : REPORT_SENT_BODY;
 
 /**
  * The API keeps one open report per member per message and hands the first one
@@ -83,5 +91,20 @@ export function reportFailureBody(error: unknown): string | null {
   const status = statusOf(error);
   return status === 403 || status === 404 || status === 409
     ? REPORT_UNAVAILABLE_BODY
+    : null;
+}
+
+/** A conversation reported whole, to Frapp: the words that differ. */
+export const REPORT_CONVERSATION_ALREADY_BODY =
+  "You already reported this conversation.";
+const CONVERSATION_UNAVAILABLE_BODY =
+  "This conversation can't be reported anymore.";
+
+/** {@link reportFailureBody} for one: its only 409 is that they never wrote. */
+export function conversationReportFailureBody(error: unknown): string | null {
+  const status = statusOf(error);
+  if (status === 409) return SHARED_NOTHING_SAID_REFUSAL;
+  return status === 403 || status === 404
+    ? CONVERSATION_UNAVAILABLE_BODY
     : null;
 }

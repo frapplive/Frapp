@@ -56,7 +56,12 @@
  * topic, not re-keying it, is the fix.
  */
 
-import type { QueryCache, QueryClient } from "@tanstack/react-query";
+import {
+  hashKey,
+  type QueryCache,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import type {
   RealtimeChannel,
   RealtimePostgresChangesPayload,
@@ -250,6 +255,29 @@ export type MessageActivity =
  * again once the list shows it again (#5765).
  */
 export const CHANNEL_LIST_QUERY_KEY = ["channels"] as const;
+
+/** The ids in a cached channel list; nothing for a shape that holds none. */
+function idsIn(rows: unknown): string[] {
+  if (!Array.isArray(rows)) return [];
+  return (rows as ({ id?: unknown } | null)[]).flatMap((row) =>
+    typeof row?.id === "string" ? [row.id] : [],
+  );
+}
+
+/** The ids in the cached conversations between chapters (`SHARED_CONVERSATIONS_KEY`). */
+function sharedIdsIn(data: unknown): string[] {
+  const { councils, direct } = (data ?? {}) as {
+    councils?: unknown;
+    direct?: unknown;
+  };
+  const theirs = Array.isArray(councils)
+    ? (councils as ({ channels?: unknown } | null)[])
+    : [];
+  return [
+    ...idsIn(direct),
+    ...theirs.flatMap((council) => idsIn(council?.channels)),
+  ];
+}
 
 /**
  * How often `resume()`'s probe looks at the socket's outstanding heartbeat. A
@@ -1618,7 +1646,9 @@ class ChatRealtimeManager {
    * the database when the join is checked, not by the token, so a role given
    * back changes the answer without any token changing; the list, which the
    * client reads again after a refusal and whenever roles or groups change,
-   * is where that shows.
+   * is where that shows. The conversations between chapters have a list of
+   * their own (`SHARED_CONVERSATIONS_KEY`), so a channel is listed when either
+   * shows it.
    */
   private watchChannelList(queryClient: QueryClient): void {
     const cache = queryClient.getQueryCache();
@@ -1627,9 +1657,21 @@ class ChatRealtimeManager {
     this.listCache = cache;
     this.listUnsub = cache.subscribe((event) => {
       if (event.type !== "updated" || event.action.type !== "success") return;
-      const key = event.query.queryKey;
-      if (key.length !== 1 || key[0] !== CHANNEL_LIST_QUERY_KEY[0]) return;
-      this.noteChannelList(event.query.state.data);
+      const { queryHash } = event.query;
+      if (
+        queryHash !== hashKey(CHANNEL_LIST_QUERY_KEY) &&
+        queryHash !== hashKey(SHARED_CONVERSATIONS_KEY)
+      ) {
+        return;
+      }
+      const chapter: unknown = queryClient.getQueryData(CHANNEL_LIST_QUERY_KEY);
+      const shared: unknown = queryClient.getQueryData(
+        SHARED_CONVERSATIONS_KEY,
+      );
+      if (!Array.isArray(chapter)) return;
+      this.noteChannelList(
+        new Set([...idsIn(chapter), ...sharedIdsIn(shared)]),
+      );
     });
   }
 
@@ -1645,13 +1687,7 @@ class ChatRealtimeManager {
    * Realtime refuses (the two read access a little differently) asks nothing,
    * so the two disagreeing can't start a loop.
    */
-  private noteChannelList(data: unknown): void {
-    if (!Array.isArray(data)) return;
-    const listed = new Set<string>();
-    for (const row of data as unknown[]) {
-      const id = (row as { id?: unknown } | null)?.id;
-      if (typeof id === "string") listed.add(id);
-    }
+  private noteChannelList(listed: ReadonlySet<string>): void {
     const back: PerChannelState[] = [];
     for (const state of this.channels.values()) {
       if (state.status !== "unavailable") continue;

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   categoryIdFromSectionKey,
+  councilIdFromSectionKey,
   DEFAULT_SIDEBAR_SORT,
   isSidebarSectionKey,
   SIDEBAR_FIXED_SECTION_KEYS,
@@ -16,6 +17,10 @@ import {
   CHAT_CATEGORY_REPOSITORY,
   type IChatCategoryRepository,
 } from '#domain/repositories/chat.repository.interface';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import { ChannelAccessService } from './channel-access.service';
 import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
@@ -54,6 +59,8 @@ export class ChatSidebarService {
     @Inject(CHAT_CATEGORY_REPOSITORY)
     private readonly categoryRepo: IChatCategoryRepository,
     private readonly channelAccess: ChannelAccessService,
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly sharedRepo: ISharedConversationRepository,
   ) {}
 
   /**
@@ -141,13 +148,20 @@ export class ChatSidebarService {
   ): Promise<ChatSidebarView> {
     if (!isSidebarSectionKey(sectionKey)) {
       throw new InvalidInputError(
-        `Unknown sidebar section. Use ${SIDEBAR_FIXED_SECTION_KEYS.join(', ')}, or category:<id>.`,
+        `Unknown sidebar section. Use ${SIDEBAR_FIXED_SECTION_KEYS.join(', ')}, category:<id> or council:<id>.`,
       );
     }
     const categoryId = categoryIdFromSectionKey(sectionKey);
     if (collapsed && categoryId !== null) {
       const category = await this.categoryRepo.findById(categoryId, chapterId);
       if (!category) throw new NotFoundError('Category not found');
+    }
+    const councilId = councilIdFromSectionKey(sectionKey);
+    if (collapsed && councilId !== null) {
+      const seats = await this.sharedRepo.findSeats(userId, chapterId);
+      if (!seats.some(({ channel }) => channel.chapter_id === councilId)) {
+        throw new NotFoundError('Council not found');
+      }
     }
     await this.sidebarRepo.setSectionCollapsed(
       chapterId,

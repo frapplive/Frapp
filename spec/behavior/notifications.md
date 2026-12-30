@@ -27,6 +27,7 @@ What someone changing a push, the notification list or a notification setting ha
 - Opening an entry reads every row it stands for, not only the newest. The channel's own read never clears a thread's rows, and can't run once the member has lost the channel.
 - Clearing an entry deletes its rows, and the server also deletes that conversation's older rows. Otherwise the entry would come back with rows the app hadn't loaded. Rows that mention the member stay, because each is its own entry.
 - The app icon's number differs from the list's unread count on purpose (see Badge Count).
+- A row about a conversation between chapters shows only while its reader still has a place there, because the row holds the message's words and an officer whose term ended may no longer read them.
 
 ### A row that carries its action
 - Whether an ask still waits is read from the hours entry or the excuse each time, never stored on the row, because half a dozen places can answer it.
@@ -87,7 +88,7 @@ What someone changing a push, the notification list or a notification setting ha
 - In a direct message, a setting for a kind of message can only make it louder. Otherwise turning down `#general` would silence every direct message.
 - The push worker is the only thing that sends chat pushes. A second sender once pushed announcements twice and ignored muted direct messages.
 - The announcements channel decides an announcement push, its title, its priority and its category together. Neither the message's kind nor a thread reply under an announcement makes one.
-- Presence quiets a push for whoever has the channel open, but never an announcement, because presence comes from the reader's own app and could be forged to silence one.
+- Presence quiets a push for whoever has the channel open, but never an announcement, a council's to its chapters included, because presence comes from the reader's own app and could be forged to silence one.
 
 ### Write paths
 - Each kind of preference row needs its own plain unique index, because PostgREST can't target the shared index, which is on an expression. Without it every save fails at runtime while the build stays green.
@@ -109,6 +110,8 @@ What someone changing a push, the notification list or a notification setting ha
 ## What a push says
 - The title is the thing itself, such as the event's name, never a category like "New event".
 - When a person's action is the news, the title names the person and the action.
+- Between chapters, the title also names the sender's chapter and the council, because every council has channels of the same names. In a direct conversation it is the sender and their chapter alone.
+- One between chapters goes only to a phone whose app says, each time it registers, that it can open that kind of conversation. A council's channels and direct conversations are two answers, and no answer is a no, because a tap would otherwise open Chat on nothing.
 - The body is facts, most important first, joined by `·`. It never tells the reader what to do (Paul, 2026-11-20: "stop narrating like directions").
 - A task push says it is a task in the first words of its body (Paul, 2026-12-15), because a task's name alone read as a mystery.
 - Dates are written out in full.

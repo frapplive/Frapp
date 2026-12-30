@@ -22,11 +22,13 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine } from "@repo/ui/web/add-line";
 import { Sortable } from "@repo/ui/web/sortable";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
+import { TwoColumns } from "../ui/two-columns";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Settings › Chapter › Chat › Channels (3F7, #7449): New channel, the
@@ -61,72 +63,99 @@ export function ChannelsView({
   if (!tree.loaded) {
     return (
       <Skeleton label={CHAPTER_CHAT_WORDS.channels}>
-        <Group>
-          <SkeletonRow lead="none" size="compact" />
-          <SkeletonRow lead="none" size="compact" />
-        </Group>
+        <TwoColumns
+          coming
+          first={
+            <>
+              {canCreateChannel(permissions) ? (
+                <SkeletonSection
+                  headed={false}
+                  rows={1}
+                  row={{ meta: false }}
+                />
+              ) : null}
+              <SkeletonSection />
+            </>
+          }
+          side={<SkeletonSection />}
+        />
       </Skeleton>
     );
   }
   return (
-    <div className="fr:flex fr:flex-col fr:gap-4">
-      {canCreateChannel(permissions) ? (
-        <Group>
-          <Row
-            setting="new-channel"
-            title={WORDS.newChannel}
-            lead={
-              <Symbol name="plus" size="small" className="fr:text-text-muted" />
-            }
-            onOpen={() => setCreating(true)}
-          />
-        </Group>
-      ) : null}
-      <Categories categories={tree.categories} />
-      {tree.sections.length === 0 ? (
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {CHAPTER_CHAT_WORDS.noChannels}
-        </p>
-      ) : (
-        tree.sections.map((section) => (
-          <section key={section.key} className="fr:flex fr:flex-col fr:gap-1">
-            <SectionHeader
-              title={section.title}
-              count={section.channels.length}
-            />
-            {section.channels.length === 0 ? (
-              <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-                {CHAPTER_CHAT_WORDS.noChannels}
-              </p>
-            ) : (
+    <>
+      <TwoColumns
+        first={
+          <>
+            {canCreateChannel(permissions) ? (
               <Group>
-                {section.channels.map((channel) => (
-                  <Row
-                    key={channel.id}
-                    size="compact"
-                    lead={
-                      <Symbol
-                        name="channel"
-                        size="small"
-                        className="fr:text-text-faint"
-                      />
-                    }
-                    title={channel.name}
-                    onOpen={() => onOpenChannel(channel.id)}
-                    trailing={<RowArrow />}
-                  />
-                ))}
+                <Row
+                  setting="new-channel"
+                  title={WORDS.newChannel}
+                  lead={
+                    <Symbol
+                      name="plus"
+                      size="small"
+                      className="fr:text-text-muted"
+                    />
+                  }
+                  onOpen={() => setCreating(true)}
+                />
               </Group>
-            )}
-          </section>
-        ))
-      )}
+            ) : null}
+            <Categories categories={tree.categories} />
+          </>
+        }
+        side={
+          tree.sections.length === 0 ? (
+            <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+              {CHAPTER_CHAT_WORDS.noChannels}
+            </p>
+          ) : (
+            tree.sections.map((section) => (
+              <section
+                key={section.key}
+                className="fr:flex fr:flex-col fr:gap-1"
+              >
+                <SectionHeader
+                  title={section.title}
+                  count={section.channels.length}
+                />
+                {section.channels.length === 0 ? (
+                  <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+                    {CHAPTER_CHAT_WORDS.noChannels}
+                  </p>
+                ) : (
+                  <Group>
+                    {section.channels.map((channel) => (
+                      <Row
+                        key={channel.id}
+                        size="compact"
+                        lead={
+                          <Symbol
+                            name="channel"
+                            size="small"
+                            className="fr:text-text-faint"
+                          />
+                        }
+                        title={channel.name}
+                        onOpen={() => onOpenChannel(channel.id)}
+                        trailing={<RowArrow />}
+                      />
+                    ))}
+                  </Group>
+                )}
+              </section>
+            ))
+          )
+        }
+      />
       <NewChannelDialog
         open={creating}
         onOpenChange={setCreating}
         categories={tree.categories}
       />
-    </div>
+    </>
   );
 }
 

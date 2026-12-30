@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { preferredEmail } from '@repo/validation';
+import { isBetweenChapters, preferredEmail } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
 import {
@@ -73,7 +73,7 @@ export const EVENT_SEARCH_COLUMNS =
  * on the one read whose result set the archive import grows most.
  */
 const MESSAGE_SEARCH_COLUMNS =
-  'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, content, type, kind, payload, client_message_id, reply_to_id, thread_root_id, metadata, mentions, forwarded_from, is_pinned, pinned_at, pinned_by, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at';
+  'id, channel_id, sender_id, from_chapter_id, author_name, author_avatar_path, author_external_id, content, type, kind, payload, client_message_id, reply_to_id, thread_root_id, metadata, mentions, forwarded_from, is_pinned, pinned_at, pinned_by, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at';
 
 /**
  * The order both message-search functions return, `created_at desc, id desc`,
@@ -367,10 +367,10 @@ export class SupabaseSearchRepository implements ISearchRepository {
         .order('id', { ascending: true })
         .range(from, to);
     };
-    const { rows } = await fetchCountedPages<SearchChannelAccessRow>(
-      channelQuery,
-      { pageSize: 1000 },
+    const { rows } = await fetchCountedPages(channelQuery, { pageSize: 1000 });
+    return rows.filter(
+      (channel): channel is SearchChannelAccessRow =>
+        !isBetweenChapters(channel),
     );
-    return rows;
   }
 }

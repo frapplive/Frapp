@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { EventFormDraft } from "@repo/chat-core/event-form";
 import { useMemberDisplayNames, useMyPermissions } from "@repo/hooks";
@@ -47,6 +46,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { memberFace } from "@repo/hooks/member-face";
 import { Face } from "@repo/ui/web/face";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const COPY = AI_SUGGESTION_COPY;
 const KIND = SUGGESTION_KIND_COPY;

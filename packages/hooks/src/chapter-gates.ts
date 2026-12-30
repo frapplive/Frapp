@@ -5,6 +5,7 @@ import {
   isModuleEnabled,
 } from "@repo/validation";
 import { formatDay } from "@repo/formatting";
+import { useConversationPeople } from "./conversation-people";
 import { useCurrentChapter } from "./use-chapters";
 
 /**
@@ -59,6 +60,8 @@ export function useChapterModulesRead(
 } {
   const enabled = (chapter.data as ChapterFields | undefined)?.enabled_modules;
   const known = chapter.data !== undefined;
+  // Between chapters no one chapter's switch decides, so a poll always is on.
+  const between = useConversationPeople() !== null;
   const { isError, refetch } = chapter;
 
   // Back from an outage with nothing read: read it again.
@@ -70,15 +73,18 @@ export function useChapterModulesRead(
   }, [isOffline, known, isError, refetch]);
 
   return {
-    status: known
-      ? "ready"
-      : chapter.fetchStatus === "paused" || (isError && isOffline)
-        ? "offline"
-        : isError
-          ? "error"
-          : "loading",
-    isEnabled: (moduleKey) => isModuleEnabled(enabled, moduleKey),
-    pollsEnabled: known ? isModuleEnabled(enabled, "polls") : undefined,
+    status:
+      known || between
+        ? "ready"
+        : chapter.fetchStatus === "paused" || (isError && isOffline)
+          ? "offline"
+          : isError
+            ? "error"
+            : "loading",
+    isEnabled: (moduleKey) =>
+      (between && moduleKey === "polls") || isModuleEnabled(enabled, moduleKey),
+    pollsEnabled:
+      between || (known ? isModuleEnabled(enabled, "polls") : undefined),
     retry: () => void refetch(),
   };
 }

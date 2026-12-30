@@ -90,6 +90,7 @@ export const CHAPTER_PROFILE_WORDS = {
   typeFailed: "Couldn't switch the organization type.",
   loadFailed: "The chapter profile didn't load",
   configLoadFailed: "The chapter's look and details didn't load",
+  configLoading: "Loading the chapter's look and details",
   backgroundLoadFailed: "The chat background didn't load",
   offline: "You're offline. Reconnect to change this.",
   /** Over a page the viewer's role can only read. */

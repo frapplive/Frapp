@@ -5,7 +5,10 @@ import {
   mentionPicksIn,
   withoutObjectReplacement,
 } from '@repo/validation';
-import { channelAllowsThreads } from '#domain/utils/channel-access';
+import {
+  channelAllowsThreads,
+  channelShows,
+} from '#domain/utils/channel-access';
 import { normalizeSignupCard } from '#domain/utils/signup-card-rules';
 import { normalizeFindTimeCard } from '#domain/utils/find-time-card-rules';
 import { normalizeFormCard } from '#domain/utils/form-card-rules';
@@ -22,14 +25,15 @@ import {
 } from '#domain/repositories/chat-thread.repository.interface';
 import {
   CHAT_MESSAGE_REPOSITORY,
+  ChatFirstTextError,
   ChatMessageDuplicateError,
 } from '#domain/repositories/chat.repository.interface';
 import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type {
-  ChatChannel,
   ChatMessage,
   ChatMessageKind,
+  OpenedChannel,
 } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { assertModuleEnabled } from './module-gate';
@@ -39,10 +43,12 @@ import {
 } from './chat-attachment.service';
 import { redactDeletedMessage } from './chat-block-mask';
 import { ActivationService } from './activation.service';
+import { AnalyticsService } from './analytics.service';
 import { ChatMentionService } from './chat-mention.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { LinkPreviewSweepService } from '../workers/link-preview-sweep.service';
 import { type SendMessageInput } from './chat-inputs';
+import { firstTextRefusal } from './first-text-refusal';
 import {
   InvalidInputError,
   NotAllowedError,
@@ -83,6 +89,15 @@ const SERVER_ONLY_KINDS: ReadonlySet<ChatMessageKind> = new Set([
   // The day's sign-ups in the recruitment card channel (#5985). Written only
   // by `RushSignupsCardService`, on the service-role path.
   'rush_signups',
+]);
+
+/**
+ * What a conversation between chapters takes. Every other card belongs to one
+ * chapter, and there it would open nothing for the rest.
+ */
+const BETWEEN_CHAPTERS_KINDS: ReadonlySet<ChatMessageKind> = new Set([
+  'text',
+  'poll',
 ]);
 
 /**
@@ -191,7 +206,7 @@ function checkedCardPayload(
  */
 function misplacedAnnouncement(
   kind: ChatMessageKind,
-  channel: Pick<ChatChannel, 'name' | 'type' | 'is_read_only'>,
+  channel: Pick<OpenedChannel, 'name' | 'type' | 'is_read_only'>,
   threadRootId: string | null,
 ): boolean {
   if (kind !== 'announcement') return false;
@@ -232,6 +247,14 @@ function clientMetadata(
   return own;
 }
 
+export interface SentChatMessage {
+  message: ChatMessage;
+  /** It had already been sent: a retry on the same `client_message_id`. */
+  deduplicated: boolean;
+  /** Sent to one person at another chapter. */
+  direct?: true;
+}
+
 /**
  * The one way a message a member or Frapp sends reaches a channel: the checks
  * on who, where and what, then the row, its files and its thread, in an order
@@ -257,6 +280,7 @@ export class ChatSendService {
     // A sent link's preview is read now, not at the next tick
     // (#6061 step 5).
     private readonly linkPreviews: LinkPreviewSweepService,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   /**
@@ -283,39 +307,28 @@ export class ChatSendService {
    *   exists, to each reader's `inbox:<user id>` (#5754). Pinned by
    *   `chat-realtime-carrier.spec.ts`.
    */
-  async sendMessage(
-    sent: SendMessageInput,
-  ): Promise<{ message: ChatMessage; deduplicated: boolean }> {
+  async sendMessage(sent: SendMessageInput): Promise<SentChatMessage> {
     // The text loses U+FFFC, the placeholder a phone keyboard leaves where a
     // picture or sticker couldn't go, before anything reads it: the emptiness
     // rule, the mentions and the insert all see the cleaned text (#4346).
     // Here rather than in the DTO, so the server's own cards built from a
     // member's typing (a task title, an event name) are cleaned too.
     const input = { ...sent, content: withoutObjectReplacement(sent.content) };
-    // Validated before anything else, because the emptiness rule below depends
-    // on it: a message that is nothing but a file is a real message.
-    let attachments = this.attachments.validateAttachmentInputs(
-      input.attachments ?? [],
-      input.chapter_id,
-      input.channel_id,
-    );
+    // A message that is nothing but a file is a real message.
+    const hasFiles = (input.attachments ?? []).length > 0;
 
     const gif = input.gif ?? null;
     if (gif) {
       // Words typed with a GIF are its caption (#8187): the GIF stays in
       // `metadata.gif` and the words are the message's text. Files never go
       // with one.
-      if (attachments.length > 0) {
+      if (hasFiles) {
         throw new InvalidInputError('A GIF message has no attachments');
       }
       if ((input.kind ?? 'text') !== 'text') {
         throw new InvalidInputError('Only a plain message can be a GIF');
       }
-    } else if (
-      !input.content.trim() &&
-      attachments.length === 0 &&
-      !input.forwarded_from
-    ) {
+    } else if (!input.content.trim() && !hasFiles && !input.forwarded_from) {
       throw new InvalidInputError(
         'A message needs content or at least one attachment',
       );
@@ -340,15 +353,33 @@ export class ChatSendService {
         // A thread reply authorizes as `thread`, which a read-only channel
         // allows: any reader may thread under an announcement (#3785).
         threadRootId ? 'thread' : 'post',
+        { between: input.between },
       ),
     );
+    const kind: ChatMessageKind = input.kind ?? 'text';
+    // The database refuses it too. Said here so it costs nothing first: a file
+    // would be read back and cleaned before the insert.
+    if (
+      channel.seat &&
+      channel.seat.texts_left !== null &&
+      (hasFiles || gif || kind !== 'text')
+    ) {
+      throw firstTextRefusal(this.analytics, input.chapter_id, 'text_only');
+    }
+    let attachments = this.attachments.validateAttachmentInputs(
+      input.attachments ?? [],
+      channel,
+    );
+
+    if (channel.seat && !BETWEEN_CHAPTERS_KINDS.has(kind)) {
+      throw new InvalidInputError('Only a message or a poll can be sent here');
+    }
 
     const { threadRoot, replyTo } = await this.assertSendTargets(channel, {
       reply_to_id: input.reply_to_id ?? null,
       thread_root_id: threadRootId,
     });
 
-    const kind: ChatMessageKind = input.kind ?? 'text';
     // A refusal below that only exists because something changed after the
     // card committed (the module switched off, the announcements channel
     // renamed or opened up) must not refuse that card's replay: answer it as
@@ -414,7 +445,8 @@ export class ChatSendService {
       }
     }
 
-    const gatedModule = MODULE_GATED_KINDS[kind];
+    // Between chapters no one chapter's switch decides what can be sent.
+    const gatedModule = channel.seat ? undefined : MODULE_GATED_KINDS[kind];
     if (
       gatedModule &&
       !isModuleEnabled(input.enabled_modules ?? null, gatedModule)
@@ -434,14 +466,23 @@ export class ChatSendService {
       input.content,
       input.mention_picks ?? [],
     );
-    const { mentions, rolePicks } = await this.mentions.resolveForSend(
-      input.chapter_id,
-      input.sender_id,
-      input.content,
-      channel,
-      replyTo,
-      mentionPicks,
-    );
+    const { mentions, rolePicks } = channel.seat
+      ? await this.mentions.resolveForSharedSend(
+          channel,
+          input.sender_id,
+          input.content,
+          replyTo,
+          mentionPicks,
+          threadRoot,
+        )
+      : await this.mentions.resolveForSend(
+          input.chapter_id,
+          input.sender_id,
+          input.content,
+          channel,
+          replyTo,
+          mentionPicks,
+        );
 
     // Auto-follow BEFORE the insert, so the push worker, which reacts to the
     // insert, already finds the follows it decides by: the sender (whose own
@@ -468,7 +509,22 @@ export class ChatSendService {
     // and a preview copy it drops is neither stripped nor stored.
     attachments = await this.attachments.checkStoredFiles(attachments);
     await this.attachments.stripPhotoMetadata(attachments);
+    // Those can take seconds, and other chapters read what is stored here: a
+    // place lost or a stop made meanwhile still refuses it.
+    if (channel.seat && attachments.length > 0) {
+      await this.channelAccess.assertChannelAccess(
+        input.channel_id,
+        input.chapter_id,
+        input.sender_id,
+        threadRootId ? 'thread' : 'post',
+        { between: input.between },
+      );
+    }
 
+    // A link between chapters is never queued, so there is none to wake for.
+    const wakeLinkPreview = (content: string) => {
+      if (!channel.seat) this.linkPreviews.wake(content);
+    };
     let message: ChatMessage;
     const deduplicated = false;
     try {
@@ -504,6 +560,7 @@ export class ChatSendService {
           ...(rolePicks.length > 0 ? { role_picks: rolePicks } : {}),
         },
         mentions,
+        ...(channel.seat ? { from_chapter_id: channel.seat.chapter_id } : {}),
         ...(input.forwarded_from
           ? { forwarded_from: input.forwarded_from }
           : {}),
@@ -532,7 +589,7 @@ export class ChatSendService {
         }
         // The first attempt's insert queued its link but never reached the
         // wake below.
-        this.linkPreviews.wake(existing.content);
+        wakeLinkPreview(existing.content);
         // A retry reaches here when the FIRST attempt committed the message and
         // then failed — which is exactly the case where the attachments were
         // never written. Returning the existing row without them would make the
@@ -560,11 +617,14 @@ export class ChatSendService {
         });
         return { message: restored, deduplicated: true };
       }
+      if (error instanceof ChatFirstTextError) {
+        throw firstTextRefusal(this.analytics, input.chapter_id, error.reason);
+      }
       throw error;
     }
 
     // The insert's trigger has queued its link, if it has one.
-    this.linkPreviews.wake(message.content);
+    wakeLinkPreview(message.content);
 
     await this.attachments.persistAttachments(
       message.id,
@@ -604,8 +664,8 @@ export class ChatSendService {
     // otherwise mark every chapter as having chatted the moment it was
     // created, which is the one thing this step must not report. The
     // deduplicated path returns above, so a client retry cannot count twice
-    // either.
-    if (input.system_originated !== true) {
+    // either. One between chapters says nothing about the chapter's own chat.
+    if (input.system_originated !== true && !channel.seat) {
       await this.activation.record(
         input.chapter_id,
         'activation-first-chat-message',
@@ -613,7 +673,11 @@ export class ChatSendService {
       );
     }
 
-    return { message, deduplicated };
+    return {
+      message,
+      deduplicated,
+      ...(channel.type === 'SHARED_DM' && { direct: true }),
+    };
   }
 
   /**
@@ -630,7 +694,7 @@ export class ChatSendService {
    * reply). Answers the messages the targets name.
    */
   async assertSendTargets(
-    channel: ChatChannel,
+    channel: OpenedChannel,
     targets: { reply_to_id: string | null; thread_root_id: string | null },
   ): Promise<{ threadRoot: ChatMessage | null; replyTo: ChatMessage | null }> {
     const threadRoot = targets.thread_root_id
@@ -642,7 +706,11 @@ export class ChatSendService {
       // A quote reply is a post: whoever may post here may quote (#3722),
       // which the caller's channel check already decided.
       replyTo = await this.messageRepo.findById(targets.reply_to_id);
-      if (!replyTo || replyTo.channel_id !== channel.id) {
+      if (
+        !replyTo ||
+        replyTo.channel_id !== channel.id ||
+        !channelShows(channel, replyTo.created_at)
+      ) {
         throw new InvalidInputError(
           'reply_to_id must reference a message in the same channel',
         );
@@ -659,7 +727,7 @@ export class ChatSendService {
   }
 
   private async assertThreadRoot(
-    channel: ChatChannel,
+    channel: OpenedChannel,
     rootId: string,
     input: { reply_to_id?: string | null },
   ): Promise<ChatMessage> {
@@ -672,7 +740,11 @@ export class ChatSendService {
       );
     }
     const root = await this.messageRepo.findById(rootId);
-    if (!root || root.channel_id !== channel.id) {
+    if (
+      !root ||
+      root.channel_id !== channel.id ||
+      !channelShows(channel, root.created_at)
+    ) {
       throw new InvalidInputError(
         'thread_root_id must reference a message in the same channel',
       );

@@ -9,6 +9,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useChapterRoster: () => ({ data: undefined }),
   useMemberDisplayNames: () => ({
     nameFor: () => null,
     chatNameFor: () => null,

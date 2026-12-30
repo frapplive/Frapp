@@ -3,6 +3,7 @@ import type { CouncilOfficerRow } from '#domain/entities/council-officer.entity'
 import type { UserContact } from '#domain/entities/user.entity';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import type { ICouncilOfficerRepository } from '#domain/repositories/council-officer.repository.interface';
+import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { AnalyticsService } from './analytics.service';
 import { CouncilOfficerService } from './council-officer.service';
@@ -22,12 +23,14 @@ function setup({
   links = [],
   listings = [],
   self = { officer: true, email_shared: true },
+  schoolLinks = [],
 }: {
   rows?: CouncilOfficerRow[];
   contacts?: UserContact[];
   links?: object[];
   listings?: object[];
   self?: { officer: boolean; email_shared: boolean };
+  schoolLinks?: { school_id: string; status: string }[];
 } = {}) {
   const officers = {
     officers: jest.fn().mockResolvedValue(rows),
@@ -46,10 +49,16 @@ function setup({
     {
       findListings: jest.fn().mockResolvedValue(listings),
       findLiveLinksForChapter: jest.fn().mockResolvedValue(links),
+      findLiveSchoolLinks: jest.fn().mockResolvedValue(schoolLinks),
     } as unknown as IAffiliationRepository,
     {
       findContactsByIds: jest.fn().mockResolvedValue(contacts),
     } as unknown as IUserRepository,
+    {
+      findById: jest.fn((id: string) =>
+        Promise.resolve({ id, name: `School ${id}` }),
+      ),
+    } as unknown as ISchoolRepository,
     { trackForChapter: track } as unknown as AnalyticsService,
   );
   return { service, officers, track };
@@ -199,6 +208,22 @@ describe('matching a job', () => {
       { id: 'ifc', name: 'Interfraternity Council' },
     ]);
     expect(officers.matches).toHaveBeenLastCalledWith('chapter', COUNCIL_JOBS);
+  });
+
+  it('names the school whose other chapters read them, the active link only', async () => {
+    const at = async (schoolLinks: { school_id: string; status: string }[]) =>
+      (await setup({ schoolLinks }).service.matches('chapter')).school;
+
+    await expect(
+      at([
+        { school_id: 'proposed', status: 'proposed' },
+        { school_id: 'primary', status: 'active' },
+        { school_id: 'other', status: 'active' },
+      ]),
+    ).resolves.toEqual({ name: 'School primary' });
+    await expect(
+      at([{ school_id: 'proposed', status: 'proposed' }]),
+    ).resolves.toBeNull();
   });
 
   it('drops the roles when there is nobody for it', async () => {

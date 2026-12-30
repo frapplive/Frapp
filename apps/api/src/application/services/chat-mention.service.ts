@@ -49,7 +49,12 @@ import {
   CHAPTER_GROUP_REPOSITORY,
   type IChapterGroupRepository,
 } from '#domain/repositories/chapter-group.repository.interface';
-import type { ChatMessage } from '#domain/entities/chat.entity';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
+import type { ChatMessage, SharedChannel } from '#domain/entities/chat.entity';
+import { channelShows } from '#domain/utils/channel-access';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
 import { RbacService } from './rbac.service';
 import {
@@ -159,6 +164,8 @@ export class ChatMentionService {
     private readonly groupRepo: IChapterGroupRepository,
     /** Who can read a channel, for the mentions it offers and stores (#6783). */
     private readonly channelAccess: ChannelAccessService,
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
   ) {}
 
   /**
@@ -178,16 +185,12 @@ export class ChatMentionService {
    */
   private async onlyReaders(
     chapterId: string,
-    channelSource: ChannelSource,
+    channel: ChannelAccessFields,
     ids: string[],
     candidates?: readonly ChapterMemberIdentity[],
   ): Promise<string[]> {
     if (ids.length === 0) return ids;
     try {
-      const channel =
-        typeof channelSource === 'function'
-          ? await channelSource()
-          : channelSource;
       const roster =
         candidates && candidates.length > 0
           ? () => Promise.resolve(toRosterRows(chapterId, candidates))
@@ -314,7 +317,7 @@ export class ChatMentionService {
   async resolveForEdit(
     chapterId: string,
     senderId: string,
-    channel: ChannelSource,
+    channel: ChannelAccessFields,
     content: string,
     previousMentions: readonly string[],
     quotedAuthorId: string | null | undefined,
@@ -354,6 +357,101 @@ export class ChatMentionService {
         rolePicks,
       };
     });
+  }
+
+  /**
+   * {@link resolveForSend} for a conversation between chapters. A name means
+   * someone who reads the message there, whichever chapter they are from. It
+   * has no roles of its own, so `@everyone`, `@here` and a role name reach
+   * nobody.
+   */
+  async resolveForSharedSend(
+    channel: SharedChannel,
+    senderId: string,
+    content: string,
+    replyTo: ReplyTarget | null,
+    picks: readonly MentionPick[],
+    threadRoot: { created_at: string } | null,
+  ): Promise<ResolvedMentions> {
+    const found = await this.resolveShared(
+      channel,
+      content,
+      picks,
+      replyPingTarget(senderId, replyTo),
+      () => Promise.resolve(threadRoot?.created_at ?? null),
+    );
+    return { mentions: found ?? [], rolePicks: [] };
+  }
+
+  /**
+   * {@link resolveForEdit} for a conversation between chapters, by
+   * {@link resolveForSharedSend}'s names. A failed read keeps the stored
+   * mentions, since an edit must not take a mention off anyone's badge.
+   */
+  async resolveForSharedEdit(
+    channel: SharedChannel,
+    content: string,
+    previousMentions: readonly string[],
+    quotedAuthorId: string | null | undefined,
+    picks: readonly MentionPick[],
+    began: () => Promise<string>,
+  ): Promise<ResolvedMentions> {
+    const found = await this.resolveShared(
+      channel,
+      content,
+      picks,
+      null,
+      began,
+    );
+    const kept =
+      found === null || quotedAuthorId === undefined
+        ? previousMentions
+        : previousMentions.filter((id) => id === quotedAuthorId);
+    return { mentions: kept.reduce(withMention, found ?? []), rolePicks: [] };
+  }
+
+  /**
+   * Who `content` names among the people who read `channel` from `began`, and
+   * `pinged` when they are one of them. Null when that couldn't be read.
+   */
+  private async resolveShared(
+    channel: SharedChannel,
+    content: string,
+    picks: readonly MentionPick[],
+    pinged: string | null,
+    began: () => Promise<string | null>,
+  ): Promise<string[] | null> {
+    const named = extractMentionTokens(content).length > 0;
+    if (!named && !pinged) return [];
+    try {
+      const [readers, from] = await Promise.all([
+        this.shared.findReaders(channel.id),
+        began(),
+      ]);
+      const ids = readers
+        .filter((reader) => !from || channelShows({ seat: reader }, from))
+        .map((reader) => reader.user_id);
+      const people = named
+        ? await this.userRepo.findDisplayIdentitiesByIds(ids)
+        : [];
+      return withMention(
+        resolveMentions(
+          content,
+          people.map(({ id, display_name }) => ({ user_id: id, display_name })),
+          [],
+          picks,
+        ),
+        pinged && ids.includes(pinged) ? pinged : null,
+      );
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'chat-mention-shared-resolve',
+        message: `Failed to resolve mentions in channel ${channel.id} between chapters`,
+        error,
+      });
+      return null;
+    }
   }
 
   /**
@@ -618,14 +716,6 @@ export class ChatMentionService {
       .map((view) => withMentionable(view, officer));
   }
 }
-
-/**
- * The channel a message is in, or a read of it that runs only when a mention
- * needs narrowing: an edit has only the channel's id to hand, and most edits
- * mention nobody.
- */
-export type ChannelSource =
-  ChannelAccessFields | (() => Promise<ChannelAccessFields>);
 
 /**
  * What a body's `@`s resolved to: the members it pings, and the roles, tiers

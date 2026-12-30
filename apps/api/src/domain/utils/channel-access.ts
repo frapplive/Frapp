@@ -1,7 +1,23 @@
-import { channelAccessEntry, channelListEntry } from '@repo/validation';
+import {
+  channelAccessEntry,
+  channelListEntry,
+  isOneToOne,
+  type ChatMessageChange,
+} from '@repo/validation';
 import { SystemPermissions } from '../constants/permissions';
-import type { ChannelType } from '../entities/chat.entity';
+import type {
+  ChannelSeat,
+  ChannelType,
+  OpenedChannel,
+  SharedChannel,
+} from '../entities/chat.entity';
 import type { Role } from '../entities/role.entity';
+import {
+  NotAllowedError,
+  NotFoundError,
+  type DomainError,
+} from '../errors/domain-error';
+import { sharedChatRefusal } from '../errors/shared-chat-refusal';
 
 /**
  * The chat channel-access predicate, shared by every chat and search path in
@@ -234,14 +250,14 @@ export function listsNameGroups(
 
 /**
  * Whether a channel takes message threads (#3785). Channels and group DMs do,
- * read-only ones included; a 1:1 DM does not in slice 1, and the audit log
- * (system-write only) never does. `canAccessChannel` with `operation:
+ * read-only ones included; two people's own conversation does not in slice 1,
+ * and the audit log (system-write only) never does. `canAccessChannel` with `operation:
  * 'thread'` still decides whether this caller may write in one.
  */
 export function channelAllowsThreads(
   channel: Pick<ChannelAccessRecord, 'type' | 'is_audit_log'>,
 ): boolean {
-  return channel.type !== 'DM' && channel.is_audit_log !== true;
+  return !isOneToOne(channel) && channel.is_audit_log !== true;
 }
 
 /**
@@ -339,4 +355,108 @@ export function isOpenToWholeChapter(
     channel.who_can_see === null &&
     !channel.is_audit_log
   );
+}
+
+/**
+ * What a channel is authorized for: a {@link ChannelOperation}, or `react`, an
+ * emoji reaction. A reaction is a `read` to {@link canAccessChannel} (any
+ * reader may react, even in a read-only channel), but a timeout refuses it as
+ * it refuses a post (#6006).
+ */
+export type ChannelAccessOperation = ChannelOperation | 'react';
+
+/**
+ * The operations a chat timeout (#6006), a mute (#6334) or a stop between
+ * chapters refuses (`spec/behavior/chat/README.md` § Timeouts, § Mutes):
+ * anything that puts the member's words or reactions in a channel. A send, an
+ * edit, an upload, a card or poll posted in a channel and a scheduled send are
+ * `post`; a thread reply is `thread`. Votes, a form's answers and sign-ups
+ * (`vote`, `answer`), closing one's own poll (`close`) and deleting one's own
+ * message (`modify`) stay open: they add nothing anyone can be spammed with.
+ */
+export const TIMEOUT_REFUSES: ReadonlySet<string> =
+  new Set<ChannelAccessOperation>(['post', 'thread', 'react']);
+
+/**
+ * Why someone with a place in a conversation between chapters may not do this
+ * there, or null when they may. A place is the whole of the read rule, so a
+ * read is never refused here.
+ *
+ * Changes to a message are named rather than a bare `modify`, because only a
+ * delete exists here. Any other answers as if the channel weren't there, so
+ * code nobody taught about these conversations refuses.
+ *
+ * `texts_left` isn't asked: an edit is a `post` too, and a text sent again after
+ * a lost answer has to reach the message it already became.
+ */
+export function sharedChannelRefusal(
+  channel: Pick<SharedChannel, 'type' | 'seat'>,
+  operation: ChannelAccessOperation | ChatMessageChange,
+  stopped: boolean,
+): DomainError | null {
+  switch (operation) {
+    case 'read':
+    case 'delete':
+      return null;
+    case 'vote':
+    case 'answer':
+    case 'close':
+      return channel.seat.closed ? sharedChatRefusal('closed') : null;
+    case 'post':
+    case 'thread':
+    case 'react':
+      if (stopped) return sharedChatRefusal('stopped');
+      if (channel.seat.closed) return sharedChatRefusal('closed');
+      return operation !== 'react' &&
+        channel.type === 'COUNCIL_ANNOUNCEMENTS' &&
+        !channel.seat.council
+        ? new NotAllowedError('Only the council posts here')
+        : null;
+    default:
+      return new NotFoundError('Channel not found');
+  }
+}
+
+/**
+ * Whether a permission the caller holds in the chapter they speak for counts
+ * in this channel. Between chapters it counts only for the council that owns
+ * the channel: a chapter's President holds `*`, and could otherwise remove
+ * every other chapter's messages. Two people's own has no owner, so nobody.
+ */
+export function chapterRunsChannel(
+  channel: Pick<OpenedChannel, 'seat'>,
+): boolean {
+  return channel.seat ? channel.seat.council === true : true;
+}
+
+/**
+ * When a message began for whoever reads it: a reply is read with its thread,
+ * so it goes by the thread's first message. The database asks the same
+ * (`can_read_chat_message`).
+ */
+export function messageBegan(
+  message: { created_at: string },
+  root: { created_at: string } | null | undefined,
+): string {
+  return root?.created_at ?? message.created_at;
+}
+
+/**
+ * Whether what began then ({@link messageBegan}) is in a reader's view: all of
+ * an ordinary channel, and of one between chapters what came since their place
+ * in it did.
+ */
+export function channelShows(
+  channel: { seat?: Pick<ChannelSeat, 'since'> },
+  began: string,
+): boolean {
+  return readsSince(channel.seat?.since, began);
+}
+
+/** The same, for a reader whose own `since` is in hand. */
+export function readsSince(
+  since: string | null | undefined,
+  began: string,
+): boolean {
+  return !since || Date.parse(began) >= Date.parse(since);
 }

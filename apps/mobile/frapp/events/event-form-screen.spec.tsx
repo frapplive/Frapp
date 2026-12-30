@@ -85,6 +85,7 @@ vi.mock("@repo/hooks", () => ({
   useNow: () => Date.now(),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useChatOnly: () => false,
+  useConversationPeople: () => null,
   useEventTypes: () => ({ data: state.types }),
   useCreateEvent: () => ({ mutateAsync: state.createEvent }),
   useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),

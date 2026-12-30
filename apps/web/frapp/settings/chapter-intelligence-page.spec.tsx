@@ -71,16 +71,16 @@ describe("Chapter › Frapp Intelligence", () => {
     state.update.mockResolvedValue({});
   });
 
-  it("draws today's four switches, in order, with their values", () => {
+  it("draws the four switches, the one that waits under its own, with their values", () => {
     render(<ChapterIntelligencePage />);
     const names = screen
       .getAllByRole("switch")
       .map((node) => node.getAttribute("aria-label"));
     expect(names).toEqual([
       "Minutes from notes",
+      "More time on tasks",
       "Questions and requests",
       "Include channel messages",
-      "More time on tasks",
     ]);
     expect(switchFor("Minutes from notes")).toHaveAttribute(
       "aria-checked",

@@ -16,8 +16,10 @@ const state = vi.hoisted(() => ({
   makingAlbum: false,
 }));
 vi.mock("./use-chat", () => ({
-  useChannelNotificationPreferences: () => ({ data: state.levels }),
   useMarkChannelRead: () => ({ mutate: vi.fn() }),
+}));
+vi.mock("./shared-conversations", () => ({
+  useAllLevels: () => ({ data: state.levels }),
 }));
 vi.mock("./use-chat-sidebar", () => ({
   useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
@@ -168,6 +170,39 @@ describe("a channel row's menu, shared by web and the phone (#7833)", () => {
     expect(leave).toHaveBeenCalledWith(dm);
     // Without a leave handler, neither is offered.
     expect(labels(model().rowsFor(dm))).not.toContain("Hide conversation");
+  });
+
+  it("puts Report last and red with someone at another chapter, and nowhere else", () => {
+    const report = vi.fn();
+    const menus = renderHook(() =>
+      useChannelRowMenuModel({
+        categories: [],
+        isUnread: () => false,
+        onError: vi.fn(),
+        on: { ...on, leave: vi.fn(), report },
+      }),
+    ).result.current;
+    const kai = {
+      id: "d1",
+      name: "Kai Reyes",
+      type: "SHARED_DM",
+      can_report: true,
+    };
+    const rows = menus.rowsFor(kai);
+    expect(labels(rows)).toEqual([
+      "Notifications",
+      "Copy link",
+      "-",
+      "Hide conversation",
+      "Report",
+    ]);
+    const last = rowsOnly(rows).at(-1);
+    expect(last?.danger).toBe(true);
+    last?.onSelect();
+    expect(report).toHaveBeenCalledWith(kai);
+    expect(
+      labels(menus.rowsFor({ id: "d2", name: "dm", type: "DM" })),
+    ).not.toContain("Report");
   });
 
   it("offers a category's Rename, Who can see and post, and Delete category to who manages channels only", () => {

@@ -25,7 +25,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useViewerUserId: () => "u1",
   useActiveChapterId: () => "c1",
-  useChannels: () => ({ data: state.channels }),
+  useAllChannels: () => ({ data: state.channels }),
   useMemberDisplayNames: () => ({
     byId: { u2: "Alice Chen" },
   }),

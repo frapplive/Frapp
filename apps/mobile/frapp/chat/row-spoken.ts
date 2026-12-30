@@ -10,6 +10,7 @@ import {
 import { messageMarks } from "@repo/chat-core/message-marks";
 import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { spokenReplies, type ThreadReplies } from "@repo/hooks/thread-replies";
+import { chapterTagDrawn } from "@repo/ui/phone/chapter-tag";
 import { MESSAGE_WORDS } from "@repo/validation";
 import type { ForwardedFacts } from "./forwarded-card";
 import { spokenFiles } from "./message-files";
@@ -40,7 +41,11 @@ export function spokenRow(
 ): string {
   const { message, author, time, quote, forward, parsed } = parts;
   const thread = replies ? spokenReplies(replies) : null;
-  const who = [author.name, time];
+  const who = [
+    author.name,
+    author.tag ? chapterTagDrawn(author.tag).spoken : null,
+    time,
+  ];
   const marks = parts.quiet ? [] : messageMarks(message, parts.flag);
   const marked = [
     ...marks.map(({ says }) => says),

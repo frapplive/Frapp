@@ -25,8 +25,8 @@ export const CHAT_MUTED_REFUSAL =
   "You're muted in this channel, so you can't post or react here.";
 
 /**
- * Whether a channel can carry a mute: a chapter channel, never a DM or group
- * DM. The same channels a timeout reaches.
+ * Whether a channel can carry a mute: a chapter's own channel, never a DM or
+ * group DM. The same channels a timeout reaches.
  */
 export function chatMuteApplies(channel: { type?: string | null }): boolean {
   return chatTimeoutApplies(channel);

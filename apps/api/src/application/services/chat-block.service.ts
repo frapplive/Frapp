@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { isBetweenChapters } from '@repo/validation';
 import { CHAT_MEMBER_BLOCK_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import type { IChatMemberBlockRepository } from '#domain/repositories/chat-moderation.repository.interface';
 import {
@@ -77,6 +78,44 @@ export class ChatBlockService {
     blockerUserId: string,
   ): Promise<string[]> {
     return this.blockRepo.findBlockedUserIds(chapterId, blockerUserId);
+  }
+
+  /**
+   * Whose words this channel hides from the caller. In a chapter's own channel,
+   * {@link listBlockedUserIds} for `chapterId`. Between chapters, everyone they
+   * blocked anywhere: a block that counted in one chapter only would be undone
+   * by writing from another. Never pass the council's id for that: it reads
+   * like a chapter with no blocks in it, and shows the person they blocked.
+   */
+  blockedIn(
+    channel: { type: string },
+    chapterId: string,
+    userId: string,
+  ): Promise<string[]> {
+    return isBetweenChapters(channel)
+      ? this.blockRepo.findPersonBlocked(userId)
+      : this.listBlockedUserIds(chapterId, userId);
+  }
+
+  /** {@link filterOutBlockers} for this channel, by {@link blockedIn}'s rule. */
+  async filterOutBlockersIn(
+    channel: { type: string; chapter_id: string | null },
+    senderUserId: string | null,
+    recipientUserIds: string[],
+  ): Promise<string[]> {
+    if (channel.chapter_id !== null && !isBetweenChapters(channel)) {
+      return this.filterOutBlockers(
+        channel.chapter_id,
+        senderUserId,
+        recipientUserIds,
+      );
+    }
+    if (!senderUserId || recipientUserIds.length === 0) return recipientUserIds;
+    const blockers = await this.blockRepo.findPersonBlockersAmong(
+      senderUserId,
+      recipientUserIds,
+    );
+    return recipientUserIds.filter((userId) => !blockers.has(userId));
   }
 
   /**

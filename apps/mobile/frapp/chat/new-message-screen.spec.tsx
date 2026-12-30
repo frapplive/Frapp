@@ -30,6 +30,12 @@ const state = vi.hoisted(() => ({
   blockStatus: "ready" as "ready" | "pending" | "unavailable",
   blocked: new Set<string>(),
   offline: false,
+  council: false,
+  /** The row that opens the other chapters, and who a name finds there. */
+  chaptersRow: null as unknown,
+  outside: [] as unknown[],
+  outsideFailed: false,
+  startDirect: vi.fn(),
   startDm: vi.fn(),
   startGroup: vi.fn(),
   toasts: [] as string[],
@@ -74,8 +80,8 @@ vi.mock("@repo/hooks", async () => {
     useChapterAccent: () => null,
     useViewerUserId: () => state.viewerId,
     useActiveChapterId: () => "chapter",
-    useChannels: () => ({ data: state.channels, isError: false }),
-    useChannelLatestMessages: () => ({
+    useAllChannels: () => ({ data: state.channels, isError: false }),
+    useAllLatest: () => ({
       data: [
         {
           channel_id: "dm-u1",
@@ -85,7 +91,7 @@ vi.mock("@repo/hooks", async () => {
         },
       ],
     }),
-    useChannelUnreadCounts: () => ({ data: [], isError: false }),
+    useAllUnread: () => ({ data: [], isError: false }),
     useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
     useReopenConversation: () => vi.fn(),
     useMemberDisplayNames: memberDisplayNames,
@@ -95,6 +101,10 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 // What the shared `useNewMessage` reads, mocked where each one lives.
+vi.mock("@repo/hooks/tenant-kind", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useIsCouncil: () => state.council,
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useViewerUserId: () => state.viewerId,
@@ -125,6 +135,32 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useGetOrCreateDm: () => ({ mutateAsync: state.startDm }),
   useCreateGroupDm: () => ({ mutateAsync: state.startGroup }),
+}));
+// Other chapters as the server answers them; none unless a test says so.
+vi.mock("@repo/hooks/other-chapters", async (importOriginal) => {
+  const { noOtherChapters } =
+    await import("@repo/hooks/shared-conversation-fixtures");
+  const none = noOtherChapters();
+  return {
+    ...(await importOriginal<object>()),
+    ...none,
+    useOutsidePeople: (typed: string, { enabled = true } = {}) => {
+      const asked = enabled && typed.trim().length > 1;
+      return {
+        ...none.useOutsidePeople(),
+        asked,
+        people: asked && !state.outsideFailed ? state.outside : [],
+        failed: asked && state.outsideFailed,
+        error: { statusCode: 500 },
+      };
+    },
+    useStartDirect: () => ({ mutateAsync: state.startDirect }),
+  };
+});
+vi.mock("@repo/hooks/other-chapters-view", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useFinderState: () => (state.chaptersRow ? "open" : "none"),
+  useOtherChaptersRow: () => state.chaptersRow,
 }));
 // An edit's `+` links read as the label a pick writes (#6990).
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
@@ -162,6 +198,7 @@ import {
   keepNewMessageDraft,
   readNewMessageDraft,
   takeFirstMessage,
+  writeDraftToOutside,
 } from "@repo/chat-core/first-message";
 import {
   DM_SEARCH_CHECKING_BLOCK_LIST,
@@ -171,11 +208,17 @@ import {
   NEW_MESSAGE_TITLE,
 } from "@repo/hooks/dm-search";
 import {
+  directFixture,
+  outsidePersonFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
+import {
+  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
+  ERROR_CARD_WORDS,
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
-import { channelPath } from "@/frapp/shell/places";
+import { channelPath, SHELL_PATHS } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 import { NewMessageScreen } from "./new-message-screen";
@@ -225,6 +268,11 @@ describe("a new message on the phone", () => {
     state.blockStatus = "ready";
     state.blocked = new Set();
     state.offline = false;
+    state.council = false;
+    state.chaptersRow = null;
+    state.outside = [];
+    state.outsideFailed = false;
+    state.startDirect = vi.fn(async () => ({ id: "made-direct" }));
     state.startDm = vi.fn(async () => ({ id: "made-dm" }));
     state.startGroup = vi.fn(async () => ({ id: "made-group" }));
     state.toasts = [];
@@ -293,6 +341,148 @@ describe("a new message on the phone", () => {
         (label): label is string =>
           typeof label === "string" && label.startsWith("Remove "),
       );
+
+  describe("someone at another chapter", () => {
+    const KAI = outsidePersonFixture();
+    const CHAPTERS_ROW = {
+      title: BETWEEN_WORDS.otherChapters,
+      line: "Westfield University",
+      chapters: [KAI.chapter],
+      coming: false,
+    };
+    const loading = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === BETWEEN_WORDS.chaptersLoading,
+      );
+    beforeEach(() => {
+      state.chaptersRow = CHAPTERS_ROW;
+      state.outside = [KAI];
+    });
+
+    it("has a row over the people that opens the other chapters", async () => {
+      await draw();
+      expect(rows().slice(0, 2)).toEqual([
+        "Other chapters, Westfield University",
+        "Ava Stone",
+      ]);
+      await press("Other chapters");
+      expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.otherChapters);
+    });
+
+    it("has no row for a member who can't, while a name is typed, or with someone in To", async () => {
+      state.chaptersRow = null;
+      await draw();
+      expect(screenText(tree!)).not.toContain(BETWEEN_WORDS.otherChapters);
+      act(() => tree!.unmount());
+      state.chaptersRow = CHAPTERS_ROW;
+      await draw();
+      await type("ma");
+      expect(rows()).not.toContain("Other chapters, Westfield University");
+      await press("Maya Chen");
+      expect(rows()).not.toContain("Other chapters, Westfield University");
+    });
+
+    it("holds the row's place while the chapters are read, and stands alone without them", async () => {
+      state.chaptersRow = { ...CHAPTERS_ROW, coming: true };
+      await draw();
+      expect(loading().length).toBeGreaterThan(0);
+      act(() => tree!.unmount());
+      state.chaptersRow = { ...CHAPTERS_ROW, line: null, chapters: [] };
+      await draw();
+      expect(loading()).toEqual([]);
+      expect(rows()[0]).toBe("Other chapters");
+    });
+
+    it("finds them by name under the chapter's own, and return takes the chapter's first", async () => {
+      state.outside = [
+        outsidePersonFixture({ user_id: "ava-o", name: "Ava Ortiz" }),
+      ];
+      await draw();
+      await type("ava");
+      expect(rows()).toEqual([
+        expect.stringMatching(/^Jordan Ellis, Ava Stone/),
+        "Ava Stone",
+        "Ava Ortiz, President, Delta Nu Rho",
+      ]);
+      const text = screenText(tree!);
+      expect(text.indexOf(NEW_MESSAGE_WORDS.people)).toBeLessThan(
+        text.indexOf(BETWEEN_WORDS.otherChapters),
+      );
+      expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+        NEW_MESSAGE_WORDS.resultCount(3),
+      );
+    });
+
+    it("calls them Chapters for a council, which has none of its own", async () => {
+      state.council = true;
+      await draw();
+      await type("kai");
+      const lines = screenText(tree!).split("\n");
+      expect(lines).toContain(BETWEEN_WORDS.chapters);
+      expect(lines).not.toContain(BETWEEN_WORDS.otherChapters);
+    });
+
+    it("keeps what the chapter's own people answer when the others can't be searched, and says so", async () => {
+      state.outsideFailed = true;
+      await draw();
+      await type("maya");
+      expect(rows()).toEqual(["Maya Chen", ERROR_CARD_WORDS.retry]);
+      const lines = screenText(tree!).split("\n");
+      expect(lines).toContain(BETWEEN_WORDS.peopleFailed);
+      expect(lines).not.toContain(BETWEEN_WORDS.otherChapters);
+    });
+
+    it("says nothing of a list of people that didn't load, once they are in To", async () => {
+      state.roster = { ...state.roster, data: undefined, isError: true };
+      act(() => writeDraftToOutside("me", "chapter", KAI));
+      await draw();
+      expect(screenText(tree!)).not.toContain(NEW_MESSAGE_MEMBERS_FAILED);
+    });
+
+    it("is written to alone, and starts the conversation with what was typed", async () => {
+      await draw();
+      await write("Mixer on Friday?");
+      await type("kai");
+      await act(async () => to().props.onSubmitEditing());
+      expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Kai Reyes")]);
+      expect(rows()).toEqual([]);
+      // Nobody joins them, so there is no box to type a name in.
+      expect(to()).toBeUndefined();
+      expect(box().props.accessibilityLabel).toBe(
+        COMPOSER_WORDS.personPlaceholder("Kai Reyes"),
+      );
+      await act(async () => sendButton().props.onPress());
+      expect(state.startDirect).toHaveBeenCalledExactlyOnceWith({
+        user_id: "kai",
+        chapter_id: "delta",
+      });
+      expect(router.replace).toHaveBeenCalledWith(channelPath("made-direct"));
+      expect(state.startDm).not.toHaveBeenCalled();
+    });
+
+    it("shows who was picked on a screen over it, with the words kept", async () => {
+      await draw();
+      await write("Mixer on Friday?");
+      act(() => writeDraftToOutside("me", "chapter", KAI));
+      expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Kai Reyes")]);
+      expect(box().props.value).toBe("Mixer on Friday?");
+      await press(NEW_MESSAGE_WORDS.remove("Kai Reyes"));
+      expect(chips()).toEqual([]);
+      expect(rows()).toContain("Maya Chen");
+    });
+
+    it("offers the conversation there is, by its chapter too", async () => {
+      state.channels = [{ ...directFixture("sdm"), name: "Kai Reyes" }];
+      act(() => writeDraftToOutside("me", "chapter", KAI));
+      await draw();
+      expect(rows()[0]).toMatch(/^Kai Reyes, Delta Nu Rho/);
+      await write("Hi");
+      await act(async () => sendButton().props.onPress());
+      expect(state.startDirect).not.toHaveBeenCalled();
+      expect(router.replace).toHaveBeenCalledWith(channelPath("sdm"));
+    });
+  });
 
   describe("who it is to", () => {
     it("opens on the field, with everyone who may be messaged by name", async () => {

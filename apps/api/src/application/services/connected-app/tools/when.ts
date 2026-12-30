@@ -1,9 +1,10 @@
 import { eventIsDated, eventTiming } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
-import { localDateIn } from '#domain/utils/zoned-time';
+import { localDateIn, parseLocalDate } from '#domain/utils/zoned-time';
 import { clockTime } from '../../ask/agent/tools-chapter/chapter-tool-kit';
 import { oneLine } from '../../ask/ask-lines';
-import { daysBetween } from '../app-answer';
+import { memberAttendance } from '../../event-role-targeting';
+import { daysBetween, item, type AppAnswerItem } from '../app-answer';
 import type { AppToolContext } from '../app-tool';
 
 /** How a day and a time read on a card, and in the member's own zone. */
@@ -44,7 +45,7 @@ function eventTime(event: Event, context: AppToolContext): string {
     return `On now, until ${
       last === today(context)
         ? clockTime(event.end_time, context.timeZone)
-        : cardDay(last)
+        : cardDay(last, context)
     }`;
   }
   return eventTiming(event) === 'time_tbd' ? 'Time not set' : 'All day';
@@ -67,18 +68,49 @@ export function eventLine(
     .join(', ');
 }
 
+/** What this event asks of the member: to be there, or nothing. */
+export function askedTo(event: Event, context: AppToolContext) {
+  return memberAttendance(event, context.member.role_ids, context.userId);
+}
+
+/** An event among others, on its day. */
+export function eventItem(
+  event: Event,
+  context: AppToolContext,
+): AppAnswerItem {
+  const asked = askedTo(event, context);
+  return item('event', oneLine(event.name), {
+    date: eventDay(event, context),
+    detail: [
+      // Nobody is required at an event on the calendar only (#6098).
+      eventLine(event, context, !event.calendar_only && asked === 'required'),
+      // An officer who can edit events sees the ones that leave them out.
+      asked === 'not_invited' ? 'not invited' : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
+  });
+}
+
 /** "Sunday, December 6 at 7:00 PM", for the head of a card about one event. */
 export function eventHeading(event: Event, context: AppToolContext): string {
-  const day = cardDay(firstDay(event, context));
+  const day = cardDay(firstDay(event, context), context);
   if (!eventIsDated(event)) {
     return `${day} at ${clockTime(event.start_time, context.timeZone)}`;
   }
   return eventTiming(event) === 'time_tbd' ? `${day}, time not set` : day;
 }
 
-/** "Sunday, December 6". */
-export function cardDay(date: string): string {
+/** Half a year: past it, a day with no year could be either of two. */
+const YEAR_SAID_DAYS = 180;
+
+/** "Sunday, December 6", with its year when that is a long way off. */
+export function cardDay(date: string, context: AppToolContext): string {
+  // Minutes keep a day as it was written, real or not.
+  if (!parseLocalDate(date)) return date;
+  const far = Math.abs(daysBetween(today(context), date)) > YEAR_SAID_DAYS;
   return new Intl.DateTimeFormat('en-US', {
+    ...(far ? { year: 'numeric' as const } : {}),
     weekday: 'long',
     month: 'long',
     day: 'numeric',

@@ -3,7 +3,7 @@ import type { SymbolName } from "../symbol/symbol.model";
 
 /**
  * A place nobody writes in (`line`), or one held for this member for a while
- * (`hold`): timed out, or muted there.
+ * (`hold`): timed out, muted there, or stopped from writing to other chapters.
  */
 export type HeldLineProps = { line: string } | { hold: ComposerHold };
 
@@ -21,7 +21,7 @@ export const heldLineDrawn = (props: HeldLineProps): HeldLineDrawn =>
   "hold" in props
     ? {
         why: "held",
-        symbol: props.hold.kind === "timeout" ? "time" : "mute",
+        symbol: props.hold.kind === "mute" ? "mute" : "time",
         words: props.hold.title,
         left: props.hold.detail || null,
         label: props.hold.label,

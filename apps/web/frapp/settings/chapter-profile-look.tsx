@@ -29,18 +29,25 @@ import {
 import { downscaleImage } from "@/lib/downscale-image";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useBackgroundPick } from "../chat/background-photo-pick";
+import { TwoColumns } from "../ui/two-columns";
 import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { Button } from "@repo/ui/web/button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
-import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
+import {
+  Choices,
+  ConfigGate,
+  ReadOnlyLine,
+  SkeletonField,
+} from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
 import { SavedField } from "./saved-field";
+import { SkeletonSection } from "./skeleton-section";
 
 /**
  * Chapter profile's Look pages on web (3F4, #7446): Chapter mark and
@@ -85,7 +92,15 @@ export function MarkView({
     <>
       {settings.canManage ? null : <ReadOnlyLine />}
       <LogoRow settings={settings} branding={branding} />
-      <ConfigGate settings={settings} rows={2}>
+      <ConfigGate
+        settings={settings}
+        bars={
+          <>
+            <SkeletonField />
+            <SkeletonSection headed={false} rows={1} />
+          </>
+        }
+      >
         <div className="fr:flex fr:flex-col fr:gap-6">
           <div {...settingMark("short-name")}>
             <SavedField
@@ -256,11 +271,16 @@ export function BackgroundView({
       />
     ) : (
       <Skeleton label={WORDS.background}>
-        <Group>
-          <SkeletonRow lead="none" size="compact" />
-          <SkeletonRow lead="none" size="compact" />
-          <SkeletonRow lead="none" size="compact" />
-        </Group>
+        <TwoColumns
+          first={
+            <SkeletonSection
+              headed={false}
+              rows={CHAPTER_BACKGROUND_OPTIONS.length}
+              row={{ meta: false }}
+            />
+          }
+          side={<SkeletonSection headed={false} rows={1} row={{}} />}
+        />
       </Skeleton>
     );
   }
@@ -276,46 +296,53 @@ export function BackgroundView({
   return (
     <>
       {editable ? null : <ReadOnlyLine />}
-      <section
-        {...settingMark("chat-background")}
-        className="fr:flex fr:flex-col fr:gap-1"
-      >
-        <Choices
-          label={WORDS.background}
-          value={picking ?? stored}
-          options={CHAPTER_BACKGROUND_OPTIONS}
-          editable={editable && !isOffline && !setDefault.isPending}
-          onChange={pick}
-        />
-        {editable && stored === "photo" ? (
-          <div className="fr:mt-2">
-            <Button
-              label={WORDS.replacePhoto}
-              size="small"
-              pending={setDefault.isPending}
-              disabled={isOffline}
-              onClick={replacePhoto}
+      <TwoColumns
+        first={
+          <section
+            {...settingMark("chat-background")}
+            className="fr:flex fr:flex-col fr:gap-1"
+          >
+            <Choices
+              label={WORDS.background}
+              value={picking ?? stored}
+              options={CHAPTER_BACKGROUND_OPTIONS}
+              editable={editable && !isOffline && !setDefault.isPending}
+              onChange={pick}
             />
-          </div>
-        ) : null}
-        {fileInput}
-      </section>
-      <Group>
-        <Row
-          title={season.label}
-          meta={season.meta}
-          trailing={
-            <Switch
-              track="chapter-profile-look: season label"
-              label={season.label}
-              checked={season.checked}
-              disabled={season.disabled}
-              locked={!editable}
-              onCheckedChange={season.onChange}
+            {editable && stored === "photo" ? (
+              <div className="fr:mt-2">
+                <Button
+                  label={WORDS.replacePhoto}
+                  size="small"
+                  pending={setDefault.isPending}
+                  disabled={isOffline}
+                  onClick={replacePhoto}
+                />
+              </div>
+            ) : null}
+            {fileInput}
+          </section>
+        }
+        side={
+          <Group>
+            <Row
+              title={season.label}
+              meta={season.meta}
+              wrap="whole"
+              trailing={
+                <Switch
+                  track="chapter-profile-look: season label"
+                  label={season.label}
+                  checked={season.checked}
+                  disabled={season.disabled}
+                  locked={!editable}
+                  onCheckedChange={season.onChange}
+                />
+              }
             />
-          }
-        />
-      </Group>
+          </Group>
+        }
+      />
     </>
   );
 }

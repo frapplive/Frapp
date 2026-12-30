@@ -9,6 +9,7 @@ import type { HolidayFlair } from "@repo/chat-core/holiday-flair";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import type { ReplyQuotes } from "@repo/hooks/reply-quotes";
+import type { ChapterTagProps } from "@repo/ui/web/chapter-tag";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { ForwardedFacts } from "./forwarded-card";
 
@@ -43,6 +44,8 @@ export type RowKit = {
     profileId?: string | null;
     /** A member wrote it, so it wears the season's flair: never the system. */
     flair?: boolean;
+    /** Between chapters: the chapter they speak for, and their job there. */
+    tag?: ChapterTagProps | null;
   };
   /**
    * The Holiday season's flair, read once for the conversation (#6919).

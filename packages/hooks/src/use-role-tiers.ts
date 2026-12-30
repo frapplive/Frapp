@@ -12,6 +12,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { withSavedRow } from "./saved-row";
 import { rosterQueryKey } from "./use-members";
 import { myPermissionsQueryKey } from "./use-user";
 
@@ -60,7 +61,6 @@ function useInvalidateAfterTierWrite() {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
     void queryClient.invalidateQueries({
       queryKey: myPermissionsQueryKey(chapterId),
     });
@@ -71,6 +71,8 @@ function useInvalidateAfterTierWrite() {
     void queryClient.invalidateQueries({
       queryKey: rosterQueryKey(chapterId),
     });
+    // Returned, so a write settles once the tiers and roles are read again.
+    return queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
   };
 }
 
@@ -90,6 +92,8 @@ export function useCreateRoleTier() {
 
 export function useUpdateRoleTier() {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
   const invalidate = useInvalidateAfterTierWrite();
   return useMutation({
     mutationKey: ["roles", "update-tier"],
@@ -107,7 +111,12 @@ export function useUpdateRoleTier() {
       if (error) throw error;
       return data;
     },
-    onSuccess: invalidate,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(tiersKey(chapterId), (tiers: unknown) =>
+        withSavedRow(tiers, saved),
+      );
+      return invalidate();
+    },
   });
 }
 
@@ -145,6 +154,7 @@ export function useDeleteRoleTier() {
       if (error) throw error;
       return data;
     },
-    onSuccess: invalidate,
+    // Not waited for: its page would read as gone before it closes.
+    onSuccess: () => void invalidate(),
   });
 }

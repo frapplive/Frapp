@@ -8,6 +8,7 @@
  * rules from here, so a composer never offers what the server refuses.
  */
 
+import { isBetweenChapters } from "./between-chapters";
 import { isDirectChannel } from "./chat-notification-defaults";
 
 /** The lengths an officer picks from, shortest first. */
@@ -59,8 +60,12 @@ export function isChatTimeoutActive(
 
 /**
  * Whether a timeout reaches this channel: every channel but a DM or group
- * DM. A thread is in its channel, so a thread reply counts as the channel.
+ * DM, and one between chapters, which isn't the chapter's to time anyone out
+ * of. A thread is in its channel, so a thread reply counts as the channel.
  */
 export function chatTimeoutApplies(channel: { type?: string | null }): boolean {
-  return !isDirectChannel({ type: channel.type ?? "" });
+  return (
+    !isDirectChannel({ type: channel.type ?? "" }) &&
+    !isBetweenChapters(channel)
+  );
 }

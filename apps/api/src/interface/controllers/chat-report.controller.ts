@@ -39,7 +39,9 @@ import {
   ChatReportAttachmentDto,
   ChatReportDto,
   ChatReportRemovalDto,
+  ConversationReportDto,
   CreateChatReportDto,
+  CreateConversationReportDto,
   ListChatReportsQueryDto,
   ResolveChatReportDto,
 } from '../dtos/chat-moderation.dto';
@@ -117,6 +119,7 @@ export class ChatReportController {
     'message-reported',
     ({ result }: FeatureEventInput<CreateChatReportDto, ChatReportDto>) => ({
       reason: result.reason,
+      to: result.to,
     }),
   )
   async fileReport(
@@ -126,6 +129,36 @@ export class ChatReportController {
   ): Promise<ChatReportDto> {
     return this.reportService.fileReport(chapterId, userId, {
       message_id: dto.message_id,
+      reason: dto.reason,
+      details: dto.details,
+    });
+  }
+
+  @Post('conversations')
+  @ApiOperation({
+    summary: 'Report the other person in a conversation between two chapters',
+    description:
+      'Goes to Frapp with a copy of the last 10 messages they wrote there. 409 when they haven’t written any.',
+  })
+  @ThrottleFanOutWrite()
+  @ApiCreatedResponse({ type: ConversationReportDto })
+  @FeatureEvent(
+    'conversation-reported',
+    ({
+      body,
+      result,
+    }: FeatureEventInput<
+      CreateConversationReportDto,
+      ConversationReportDto
+    >) => ({ reason: body.reason, again: result.already_reported }),
+  )
+  async reportConversation(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateConversationReportDto,
+  ): Promise<ConversationReportDto> {
+    return this.reportService.reportConversation(chapterId, userId, {
+      channel_id: dto.channel_id,
       reason: dto.reason,
       details: dto.details,
     });

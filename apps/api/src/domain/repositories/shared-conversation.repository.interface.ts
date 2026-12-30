@@ -1,0 +1,138 @@
+import type {
+  ChatReportReason,
+  ChatSharedStop,
+} from '../entities/chat-moderation.entity';
+import type { SharedChannel } from '../entities/chat.entity';
+import type {
+  ChatChannelReader,
+  OutsideChapterRow,
+  OutsidePersonCardRow,
+  OutsidePersonRow,
+  ReportSharedPersonRead,
+  SharedConversationPeopleRead,
+  SharedConversationRow,
+  SharedDmRow,
+  SharedFinderState,
+  StartSharedDmRead,
+} from '../entities/shared-conversation.entity';
+
+export const SHARED_CONVERSATION_REPOSITORY = 'SHARED_CONVERSATION_REPOSITORY';
+
+/** A place in a conversation, and whether its holder may write there. */
+export interface SharedSeat {
+  channel: SharedChannel;
+  /** Frapp's team stopped them: `sharedChannelRefusal`. */
+  stopped: boolean;
+}
+
+/** Someone at another chapter, by the chapter they speak for there. */
+export interface OutsidePersonRef {
+  user_id: string;
+  chapter_id: string;
+}
+
+/**
+ * Conversations between chapters (`spec/behavior/chat/between-chapters.md`).
+ * `chapterId` is always the chapter or council the caller's request names, and
+ * a place counts only under the one it speaks for. It is never the council
+ * that owns the channel, which each answer names itself.
+ */
+export interface ISharedConversationRepository {
+  /**
+   * The caller's places under `chapterId`: in each of `channelIds`, or in every
+   * channel when none are named. A channel they have no place in is left out,
+   * and so is any id that isn't one of these channels.
+   */
+  findSeats(
+    userId: string,
+    chapterId: string,
+    channelIds?: readonly string[],
+  ): Promise<SharedSeat[]>;
+  /** The caller's council channels under `chapterId`, in no order. */
+  findForPerson(
+    chapterId: string,
+    userId: string,
+  ): Promise<SharedConversationRow[]>;
+  /**
+   * Who is in one, and who wrote what the viewer can still see. Null for a
+   * viewer with no place in it. It doesn't ask which chapter they speak for,
+   * so the caller checks their place first ({@link findSeats}).
+   */
+  findPeople(
+    channelId: string,
+    viewerUserId: string,
+  ): Promise<SharedConversationPeopleRead | null>;
+  /**
+   * Everyone who reads a channel, of any type, each once and with the chapter
+   * they read it for: who a push, a mention or an edited notification reaches.
+   * No route serves it as it is.
+   */
+  findReaders(channelId: string): Promise<ChatChannelReader[]>;
+  /**
+   * Their conversations with one person at another chapter, newest first. One
+   * the other person opened and never wrote in is left out, and so is one whose
+   * only words are from someone they blocked.
+   */
+  findDirects(chapterId: string, userId: string): Promise<SharedDmRow[]>;
+  /** What New message offers them, from their own standing alone. */
+  finderState(chapterId: string, userId: string): Promise<SharedFinderState>;
+  /** The chapters and councils that have someone they may write to. */
+  findChaptersInReach(
+    chapterId: string,
+    userId: string,
+  ): Promise<OutsideChapterRow[]>;
+  /** One of them, or null, which never says why. */
+  findChapterInReach(
+    chapterId: string,
+    userId: string,
+    targetChapterId: string,
+  ): Promise<OutsideChapterRow | null>;
+  /**
+   * The people they may write to, one row for each chapter someone is in,
+   * matching `query` or in `targetChapterId`.
+   */
+  findPeopleInReach(
+    chapterId: string,
+    userId: string,
+    find:
+      | { query: string; limit: number }
+      | { targetChapterId: string; limit: number },
+  ): Promise<OutsidePersonRow[]>;
+  /**
+   * One person's card: someone they may write to, or have a conversation with.
+   * Null for anyone else, which never says why.
+   */
+  findPersonCard(
+    chapterId: string,
+    userId: string,
+    person: OutsidePersonRef,
+  ): Promise<OutsidePersonCardRow | null>;
+  /**
+   * The conversation these two have, or a new one. An existing one is found
+   * before any limit is asked, so sending the same start twice is safe.
+   */
+  startDirect(
+    chapterId: string,
+    userId: string,
+    person: OutsidePersonRef,
+    limits: { perDay: number; afterHours: number },
+  ): Promise<StartSharedDmRead>;
+  /**
+   * Report the other person in a `SHARED_DM` to Frapp, with a copy of the last
+   * they wrote. Null for a reporter with no place in it.
+   */
+  reportPerson(report: {
+    reporterId: string;
+    chapterId: string;
+    channelId: string;
+    personId: string;
+    reason: ChatReportReason;
+    details: string | null;
+  }): Promise<ReportSharedPersonRead | null>;
+  /** The stop on this person now, or null. */
+  findStop(userId: string): Promise<Pick<ChatSharedStop, 'until'> | null>;
+  /** Stops them, in place of any stop they already have. */
+  stop(stop: Omit<ChatSharedStop, 'created_at'>): Promise<void>;
+  /** Nothing happens when there is no stop to lift. */
+  liftStop(userId: string): Promise<void>;
+}

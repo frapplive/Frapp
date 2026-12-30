@@ -11,6 +11,7 @@ import {
   ChannelUnreadCount,
   ChannelLatestMessage,
   ListedChatChannel,
+  SharedChannelRow,
 } from '../entities/chat.entity';
 import type { ImportantMessageRow } from '../entities/chat-important.entity';
 
@@ -37,6 +38,19 @@ export class ChatMessageDuplicateError extends Error {
   ) {
     super('Duplicate chat_messages insert (client_message_id collision)');
     this.name = 'ChatMessageDuplicateError';
+  }
+}
+
+/**
+ * Thrown by `IChatMessageRepository.create` when the database refuses a message
+ * between two chapters: nobody is there to read it, or the other person hasn't
+ * written yet and this isn't plain text, or is one text too many. The database
+ * counts them, because two sent at once would both pass a count made here.
+ */
+export class ChatFirstTextError extends Error {
+  constructor(public readonly reason: 'closed' | 'text_only' | 'wait') {
+    super(`Refused chat_messages insert between chapters (${reason})`);
+    this.name = 'ChatFirstTextError';
   }
 }
 
@@ -90,8 +104,21 @@ export class SignupClaimRefusedError extends Error {
   }
 }
 
+/**
+ * Every read here is of a chapter's own channels. A council's channels for its
+ * chapters' officers answer as if they weren't there, to the council too,
+ * because no role or list in either decides who is in one. They are read
+ * through `ISharedConversationRepository`.
+ */
 export interface IChatChannelRepository {
   findById(id: string, chapterId: string): Promise<ChatChannel | null>;
+  /**
+   * One of the channels between chapters by its id alone, and null for any
+   * other. It proves nothing about who is asking, so only what already holds
+   * its own authority calls it: a report's check that its message is still
+   * there, and Frapp's team removing the message a report names.
+   */
+  findSharedById(id: string): Promise<SharedChannelRow | null>;
   findByChapter(chapterId: string): Promise<ListedChatChannel[]>;
   /**
    * Load the given channel ids that belong to `chapterId`. `chapterId` is
@@ -113,11 +140,13 @@ export interface IChatChannelRepository {
     categoryId: string,
   ): Promise<ChatChannel[]>;
   /**
-   * The push worker's routing columns for one channel, or null when it is
-   * gone. Keyed by id alone, because the Realtime `chat_messages` INSERT that
-   * triggers the read carries no chapter; the worker scopes everything after
-   * it by the returned `chapter_id`. Worker-only: a request path must read a
-   * channel with `findById(id, chapterId)`, never this.
+   * What a chat notification is decided by, for one channel, or null when it
+   * is gone. Keyed by id alone, because the Realtime `chat_messages` INSERT
+   * that triggers a push carries no chapter; the worker scopes everything after
+   * it by the returned `chapter_id`. Only for deciding who a message or a
+   * reaction already saved is told to: a request path must read a channel with
+   * `findById(id, chapterId)`, never this. The one read here that answers a
+   * channel between chapters as well.
    */
   findPushRouting(channelId: string): Promise<ChatChannelPushRouting | null>;
   /**
@@ -242,6 +271,14 @@ export interface IChatCategoryRepository {
   ): Promise<string[]>;
 }
 
+/** One page of a channel's timeline: `IChatMessageRepository.findByChannel`. */
+export interface ChannelPageOptions {
+  limit?: number;
+  before?: string;
+  since?: string;
+  notBefore?: string;
+}
+
 export interface IChatMessageRepository {
   findById(id: string): Promise<ChatMessage | null>;
   /**
@@ -252,6 +289,12 @@ export interface IChatMessageRepository {
   findDeletedAmong(
     ids: string[],
   ): Promise<{ id: string; channel_id: string }[]>;
+  /**
+   * When each of these messages began (`messageBegan`), by id. Only a reader
+   * who can't see all of a channel needs it, to be refused what is older than
+   * their place there. An id that names no message has no entry.
+   */
+  findBegan(ids: readonly string[]): Promise<Map<string, string>>;
   /**
    * The chapter's live `kind:"event"` cards for any of `eventIds` (#8279):
    * the snapshots an edit that leaves people out turns into record
@@ -277,11 +320,12 @@ export interface IChatMessageRepository {
    * page is still the **newest** `limit` of them, not the ones right after it:
    * a full page may not reach back to the cursor (#2807). Throws
    * `ChatMessageCursorNotFoundError` when `since` names no message in this
-   * channel.
+   * channel. `notBefore` is the instant a reader's view begins: nothing older
+   * is answered, and a cursor older than it throws as a missing one does.
    */
   findByChannel(
     channelId: string,
-    options?: { limit?: number; before?: string; since?: string },
+    options?: ChannelPageOptions,
   ): Promise<ChatMessage[]>;
   findPinnedByChannel(channelId: string): Promise<ChatMessage[]>;
   countPinnedByChannel(channelId: string): Promise<number>;
@@ -547,7 +591,8 @@ export interface IChannelReadReceiptRepository {
   /**
    * Hide a 1:1 DM from one member's own list (#2303) and mark it read, through
    * the `hide_direct_message` RPC. Returns `null` when nothing matched: the
-   * channel is gone, in another chapter, or not a `DM`.
+   * channel is gone, in another chapter, or neither a `DM` nor a `SHARED_DM`
+   * that this person speaks for this chapter in.
    */
   hideDirectMessage(
     channelId: string,
@@ -608,14 +653,16 @@ export interface IChatMessageAttachmentRepository {
   /**
    * Attachments for one message, oldest first (the order they were attached).
    *
-   * `chapterId` is not redundant with `messageId`: the tenant predicate belongs
-   * in the same statement as the lookup, so a message id from another chapter
-   * returns nothing rather than relying on the caller having checked first
+   * `owner` is the chapter that owns the channel, or null for two people at
+   * different chapters. It is not redundant with `messageId`: the tenant
+   * predicate belongs in the same statement as the lookup, so a message id from
+   * another chapter returns nothing rather than relying on the caller having
+   * checked first
    * (spec/behavior/multi-tenancy.md — scope the query, don't read-then-check).
    */
   findByMessage(
     messageId: string,
-    chapterId: string,
+    owner: string | null,
   ): Promise<ChatMessageAttachment[]>;
 
   /**
@@ -632,7 +679,7 @@ export interface IChatMessageAttachmentRepository {
   findByMessages(
     channelId: string,
     messageIds: readonly string[],
-    chapterId: string,
+    owner: string | null,
   ): Promise<(ChatMessageAttachment & { sender_id: string | null })[]>;
 
   /**

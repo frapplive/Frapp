@@ -57,6 +57,17 @@ export interface PushToken {
    * notifications elsewhere.
    */
   draws_chat_pushes: boolean;
+  /**
+   * Whether the phone's build can open a conversation between chapters. One
+   * that can't would open Chat on nothing, so it gets no push about one. False
+   * for anything that hasn't said.
+   */
+  opens_shared_chats: boolean;
+  /**
+   * The same for a conversation with one person at another chapter, which came
+   * a build later. Someone whose phones all lack it can't be found.
+   */
+  opens_shared_direct: boolean;
 }
 
 export interface NotificationPreference {

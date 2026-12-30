@@ -4,6 +4,11 @@ import { SYSTEM_SENDER_ID } from "@repo/validation";
 import { chatRowPeople, mentionTargets } from "./chat-row-people";
 import { useAuthorAvatars, useChannels } from "./use-chat";
 import { useHanukkahCandles, useHolidayFlair } from "./use-chat-background";
+import {
+  asMentionCandidate,
+  useConversationPeople,
+} from "./conversation-people";
+import { usePageOf } from "./use-page-of";
 import { useChapterRoster, useMemberDisplayNames } from "./use-members";
 import { useMentionRoles } from "./use-roles";
 
@@ -14,6 +19,9 @@ import { useMentionRoles } from "./use-roles";
  * flair (#6919). Made once per list of rows, on web and the phone. Each app
  * adds what only it has: its crest (`systemAvatar`, which must be the same
  * function on every render) and where a profile opens.
+ *
+ * Between chapters each sender wears their chapter, and who has a page to
+ * open, and which, is `usePageOf`'s to say.
  */
 export function useChatRowPeople<Src>(input: {
   channelId: string;
@@ -37,6 +45,8 @@ export function useChatRowPeople<Src>(input: {
   const candles = useHanukkahCandles();
   const imported = useAuthorAvatars(channelId, messages as ChatMessage[]).data;
   const channels = useChannels().data;
+  const between = useConversationPeople();
+  const pageOf = usePageOf();
   return useMemo(() => {
     const { authorOf, ...people } = chatRowPeople({
       nameFor,
@@ -49,6 +59,8 @@ export function useChatRowPeople<Src>(input: {
       channels,
       viewerId,
       systemAvatar,
+      tagFor: between?.tagFor,
+      opens: (userId) => pageOf(userId) !== null,
     });
     return {
       ...people,
@@ -71,16 +83,26 @@ export function useChatRowPeople<Src>(input: {
     channels,
     viewerId,
     systemAvatar,
+    between,
+    pageOf,
   ]);
 }
 
 /**
  * Who a conversation's `@` words could have addressed (`mentionTargets`),
  * for the provider around its rows. The roster is the read
- * `useMemberDisplayNames` already makes.
+ * `useMemberDisplayNames` already makes. Between chapters it is the people of
+ * that conversation, and no role: a chapter's roles name nobody there.
  */
 export function useMentionTargets() {
+  const between = useConversationPeople();
   const members = useChapterRoster().data;
-  const roles = useMentionRoles().data;
-  return useMemo(() => mentionTargets(members, roles), [members, roles]);
+  const roles = useMentionRoles(null, { enabled: !between }).data;
+  return useMemo(
+    () =>
+      between
+        ? mentionTargets(between.people?.map(asMentionCandidate), [])
+        : mentionTargets(members, roles),
+    [between, members, roles],
+  );
 }
