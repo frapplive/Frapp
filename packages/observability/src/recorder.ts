@@ -956,8 +956,11 @@ export function createRecorder({
     /** One call to the API; the answer says how it ended. */
     call: beginning((call: StartedCall) => {
       const { method, read, route } = call;
-      if (UNRECORDED_ROUTES.has(route)) return () => undefined;
       const name = `${method} ${route}`;
+      // It leaves no row, but `wasAway` is asked about it too.
+      if (UNRECORDED_ROUTES.has(route)) {
+        return watch({ kind: "act", name }, null, 0, () => false);
+      }
       const quiet = isQuietRequest(route, call.body) || quietNow();
       if (quiet) noteQuietCall(call.requestId);
       return watch(
