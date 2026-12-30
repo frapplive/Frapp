@@ -208,12 +208,16 @@ export const RUSH_SETTINGS_COPY = {
     noCard: "No card",
     pickChannel: "Pick a channel",
   },
-  /** Under the Sign-up form row. */
-  formHint: "A public page where people sign up to be prospects.",
+  /**
+   * Under the Sign-up form row. The three Tools lines stay short enough to
+   * keep one line beside their value in a 375 px pane, so the row doesn't
+   * grow when the value lands (`holds-still.spec.ts`).
+   */
+  formHint: "The page people sign up on.",
   stages: {
     title: "Stages",
     /** Under the Stages row. */
-    hint: "The steps prospects move through, like Met and Bid ready.",
+    hint: "The steps on your board.",
     newStage: "New stage",
     /** A stage dropped past its kind: "Met stages stay together". */
     among: (kind: string) => `${kind} stages stay together`,
@@ -226,7 +230,7 @@ export const RUSH_SETTINGS_COPY = {
   tags: {
     title: "Tags",
     /** Under the Tags row. */
-    hint: "Labels for prospects, like legacy or athlete.",
+    hint: "Labels for prospects.",
     add: "Add a tag",
     full: (max: number) => `A chapter can have up to ${max} tags.`,
     deleteTitle: (label: string) => `Delete ${label}?`,
