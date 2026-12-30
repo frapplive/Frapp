@@ -10,6 +10,7 @@ import {
   useSettingsPages,
   useChatOnly,
 } from "@repo/hooks";
+import { useGateOpen } from "@repo/hooks/kept-gate";
 import { CHAT_ONLY_HOLD_WORD } from "@repo/validation";
 import { Header } from "../ui/header";
 import { Group } from "@repo/ui/phone/group";
@@ -94,6 +95,7 @@ export function SettingsPageScreen({
 }) {
   const { ready, failed, retry, retrying } = useSettingsPages("phone");
   const chatOnly = useChatOnly();
+  const checked = useGateOpen();
   const page = SETTINGS_PAGES.find((candidate) => candidate.id === id);
   const Built = page ? BUILT_PAGE_SCREENS[page.id] : undefined;
   if (!Built || !page) return <NoPageScreen />;
@@ -102,7 +104,9 @@ export function SettingsPageScreen({
   // until they are read it holds its shape (a cold start on a link). A read
   // that failed says so with Try again instead (#7838): the error card holds
   // no content, so the launch gate and the move timer count it as shown.
-  if (page.area === "chapter" && !ready) {
+  // Every page holds that shape, under its name, while the access check is out
+  // (#9459): the list that opens it is drawn before then.
+  if (!checked || (page.area === "chapter" && !ready)) {
     return (
       <Screen
         bar={{

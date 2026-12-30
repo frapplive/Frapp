@@ -51,6 +51,20 @@ describe("PLACE_READS", () => {
     );
   });
 
+  it("starts what Tasks waits on, and suggestions for who may decide them", () => {
+    const own = ["/v1/open-tasks", "/v1/tasks"];
+    expect(warm("tasks").paths()).toEqual(own);
+    for (const holds of ["tasks:manage", "events:update"]) {
+      const permissions = [holds];
+      expect(warm("tasks", { permissions }).paths()).toEqual([
+        "/v1/ai/suggestions",
+        ...own,
+      ]);
+      const access = { permissions, enabledModules: null, chatOnly: true };
+      expect(warm("tasks", { permissions, access }).paths()).toEqual(own);
+    }
+  });
+
   it("starts a council's own events for its Calendar", () => {
     const access = {
       permissions: [],

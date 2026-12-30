@@ -1,13 +1,23 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { throwUnlessOk, type components } from "@repo/api-sdk";
 import { isAiNotAvailable } from "./use-ai";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { invalidatePointReads } from "./use-points";
 import { openTaskKeys } from "./use-open-tasks";
 import { ACTION_ITEM_TASKS, taskKeys } from "./use-tasks";
 import { eventsQueryKey } from "./use-events";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /**
  * AI suggestions (#4309, #4313, `spec/behavior/ai.md` § Suggestions): the
@@ -89,17 +99,15 @@ function bodyOf<T>(data: T | undefined): T {
 }
 
 /**
- * The waiting suggestions the caller could accept, newest first: all of
- * them (the Suggested list), or one source's (the list on posted minutes).
+ * The read useAiSuggestions makes of the whole list, for a screen that loads
+ * it ahead (#9459), and of one source's.
  */
-export function useAiSuggestions(options?: {
-  source?: AiSuggestionSourceRef;
-  enabled?: boolean;
-}) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const source = options?.source;
-  return useQuery({
+export function aiSuggestionsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+  source?: AiSuggestionSourceRef,
+) {
+  return queryOptions({
     queryKey: aiSuggestionKeys.list(chapterId, source),
     queryFn: async ({ signal }): Promise<AiSuggestionList> => {
       const result = await client.GET("/v1/ai/suggestions", {
@@ -115,6 +123,23 @@ export function useAiSuggestions(options?: {
       return bodyOf(result.data);
     },
     staleTime: 30_000,
+    // One source's goes with its page, as before.
+    ...(source ? {} : { gcTime: KEPT_WHILE_OPEN }),
+  });
+}
+
+/**
+ * The waiting suggestions the caller could accept, newest first: all of
+ * them (the Suggested list), or one source's (the list on posted minutes).
+ */
+export function useAiSuggestions(options?: {
+  source?: AiSuggestionSourceRef;
+  enabled?: boolean;
+}) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...aiSuggestionsQuery(client, chapterId, options?.source),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }

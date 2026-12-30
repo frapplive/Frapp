@@ -92,6 +92,7 @@ export const skeletonTicketStates: States<SkeletonTicketProps> = {
   "the next one": { props: { next: true }, draws: ["ticket"] },
   "atop Chat": { props: { small: true }, draws: ["ticket"] },
   "a meeting's": { props: { meeting: true }, draws: ["ticket"] },
+  "a plate's": { props: { plate: true }, draws: ["ticket"] },
 };
 
 export const skeletonControlStates: States<SkeletonControlProps> = {
