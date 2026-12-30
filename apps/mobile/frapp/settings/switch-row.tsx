@@ -1,5 +1,6 @@
 import type { SettingSwitch, SettingSwitchCopy } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
+import { useHoldContent } from "@repo/ui/phone/hold-content";
 import { Row } from "@repo/ui/phone/row";
 import { SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
@@ -20,8 +21,10 @@ export function SwitchRow({
   setting: SettingSwitch;
 }) {
   const { isOffline } = useConnection();
+  const coming = !setting.ready && setting.loading;
+  useHoldContent(coming);
   if (!setting.ready) {
-    return setting.loading ? <SkeletonRow lead="none" /> : null;
+    return coming ? <SkeletonRow lead="none" /> : null;
   }
   return (
     <Row

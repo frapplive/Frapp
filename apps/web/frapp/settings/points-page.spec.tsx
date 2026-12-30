@@ -125,6 +125,7 @@ vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
   }),
 }));
 
+import { contentIsLoading } from "@repo/ui/web/hold-content";
 import { PointsPage } from "./points-page";
 
 const CONFIG = {
@@ -324,6 +325,16 @@ describe("Settings › Chapter › Points and hours", () => {
     expect(
       screen.getByLabelText("Adjustments per officer each hour"),
     ).toBeDisabled();
+  });
+
+  it("isn't counted as drawn until the rules are read", () => {
+    state.config = null;
+    const { rerender } = render(<PointsPage />);
+    expect(screen.getByRole("status", { name: "Rules" })).toBeInTheDocument();
+    expect(contentIsLoading()).toBe(true);
+    state.config = CONFIG;
+    rerender(<PointsPage />);
+    expect(contentIsLoading()).toBe(false);
   });
 
   it("says a failed read with a retry", () => {

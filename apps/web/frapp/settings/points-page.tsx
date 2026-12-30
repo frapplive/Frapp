@@ -32,7 +32,7 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
+import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
 import {
@@ -215,13 +215,16 @@ function RulesState({
     );
   }
   return (
-    <div className="fr:flex fr:flex-col fr:gap-2">
+    <Skeleton
+      label={FEATURE_PAGE_WORDS.sections.rules}
+      className="fr:flex fr:flex-col fr:gap-2"
+    >
       <Group>
         <SkeletonRow lead="none" meta={false} />
         <SkeletonRow lead="none" />
       </Group>
       <SkeletonWords size="meta" />
-    </div>
+    </Skeleton>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import type { SettingSwitch, SettingSwitchCopy } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { useHoldContent } from "@repo/ui/web/hold-content";
 import { Row } from "@repo/ui/web/row";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
@@ -22,8 +23,10 @@ export function SwitchRow({
   setting: SettingSwitch;
 }) {
   const { isOffline } = useNetwork();
+  const coming = !setting.ready && setting.loading;
+  useHoldContent(coming);
   if (!setting.ready) {
-    return setting.loading ? <SkeletonRow lead="none" /> : null;
+    return coming ? <SkeletonRow lead="none" /> : null;
   }
   return (
     <Row

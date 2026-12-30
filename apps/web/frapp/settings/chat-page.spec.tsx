@@ -130,6 +130,7 @@ import { resetChatDensityForTests } from "@/lib/chat/chat-density";
 import type { FindableSwitch } from "@repo/hooks/findable";
 import { findableStates, findableSwitches } from "@repo/hooks/findable-states";
 import { CHAT_PAGE_WORDS } from "@repo/hooks/settings-notifications";
+import { contentIsLoading } from "@repo/ui/web/hold-content";
 import { ChatPage } from "./chat-page";
 
 /** Settings › Chat in the new look (3F2, #7444; R12You). */
@@ -218,6 +219,7 @@ describe("Chat", () => {
       screen.queryByRole("switch", { name: "Play GIFs automatically" }),
     ).toBeNull();
     expect(bars()).toHaveLength(1);
+    expect(contentIsLoading()).toBe(true);
   });
 
   it("draws the card alone in their place when settings didn't load", () => {
