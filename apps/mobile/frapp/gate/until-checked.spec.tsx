@@ -53,6 +53,8 @@ describe("a screen while the access check is out", () => {
     ["the Calendar", frappTabScreenLayout, "calendar"],
     ["a channel", frappStackScreenLayout, "channel"],
     ["Chapter settings", frappStackScreenLayout, "chapter-settings"],
+    // It holds its own shape, under its name (`settings-list.spec.tsx`).
+    ["a page of Settings", frappStackScreenLayout, "settings-page"],
   ])("draws %s", (_, layout, name) => {
     expect(draw(layout, name, false)).toContain("the screen");
   });
@@ -61,7 +63,7 @@ describe("a screen while the access check is out", () => {
     ["Messages", frappTabScreenLayout, "messages"],
     ["Profile", frappTabScreenLayout, "profile"],
     ["an event", frappStackScreenLayout, "event"],
-    ["a page of Settings", frappStackScreenLayout, "settings-page"],
+    ["Suggestions", frappStackScreenLayout, "suggestions"],
   ])("holds %s to its still shape, then draws it", (_, layout, name) => {
     expect(draw(layout, name, false)).not.toContain("the screen");
     expect(draw(layout, name, true)).toContain("the screen");

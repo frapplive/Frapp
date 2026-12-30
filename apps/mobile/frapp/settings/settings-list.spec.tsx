@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Linking from "expo-linking";
+import * as ExpoRouter from "expo-router";
 import { useRouter } from "expo-router";
 import { Text } from "react-native";
 
@@ -14,6 +15,8 @@ const state = vi.hoisted(() => ({
   retrying: false,
   retry: vi.fn(),
   warm: vi.fn(),
+  /** The grants each draw would start reads by. */
+  warmedBy: [] as (readonly string[] | undefined)[],
   ring: undefined as string | undefined,
   chatOnly: false,
   chapterRead: true,
@@ -52,7 +55,10 @@ vi.mock("@repo/hooks", async () => {
       isError: state.chapterFailed,
     }),
     useChapterColor: () => "#5C2A9D",
-    useWarmSettingsPages: () => state.warm,
+    useWarmSettingsPages: (by: { permissions?: readonly string[] }) => {
+      state.warmedBy.push(by.permissions);
+      return state.warm;
+    },
     useChatOnly: () => state.chatOnly,
     useMyReleaseRing: () => ({ data: state.ring }),
     useWarmSettingsOnOpen: warming.useWarmSettingsOnOpen,
@@ -69,10 +75,12 @@ vi.mock("@repo/hooks", async () => {
         permissions: state.permissions ?? state.kept,
       };
       const drawn = pages.settingsPagesFor(drawnBy);
+      // One row short, so what draws the whole list instead is told apart.
+      const still = state.aiKnown ? drawn : drawn.slice(0, -1);
       return {
         pages: pages.settingsPagesFor(context),
         context,
-        list: { pages: drawn, still: drawn, context: drawnBy },
+        list: { pages: drawn, still, context: drawnBy },
         ready: state.permissions !== undefined && state.aiKnown,
         failed: state.failed,
         retry: state.retry,
@@ -148,7 +156,8 @@ import {
   BUILT_PAGE_SCREENS,
   SettingsPageScreen,
 } from "@/frapp/settings/settings-page-screen";
-import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
+import { BUILT_SETTINGS_PAGES, SETTINGS_WINDOW_WORDS } from "@repo/hooks";
+import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import { useLock } from "@repo/ui/phone/locked";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
@@ -190,6 +199,16 @@ describe("Chapter settings on the phone", () => {
   };
   const pressables = () =>
     tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  const { __blur, __refocus } = ExpoRouter as unknown as {
+    __blur: () => void;
+    __refocus: () => void;
+  };
+  const loading = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityRole === "progressbar" &&
+        node.props.accessibilityLabel === label,
+    ).length;
   const names = () =>
     pressables().map((node) => node.props.accessibilityLabel as string);
   const press = async (label: string) => {
@@ -228,10 +247,84 @@ describe("Chapter settings on the phone", () => {
     expect(state.warm).not.toHaveBeenCalled();
     act(() => tree!.unmount());
 
-    // One page is a list of one until the live answer says it is the only one.
-    state.kept = ["members:view", "channels:manage"];
+    // Only as far as nothing can still move.
+    state.aiKnown = false;
     await draw(<ChapterSettingsScreen />);
+    expect(screenText(tree!)).toContain("Semester");
+    expect(screenText(tree!)).not.toContain("Reports and data");
+  });
+
+  it("holds its loading shape with one row or none to draw", async () => {
+    for (const kept of [undefined, ["members:view", "channels:manage"]]) {
+      state.permissions = undefined;
+      state.kept = kept;
+      await draw(<ChapterSettingsScreen />);
+      expect(loading("Loading Chapter settings")).toBeGreaterThan(0);
+      expect(screenText(tree!)).not.toContain("Chapter chat");
+      expect(router.replace).not.toHaveBeenCalled();
+      act(() => tree!.unmount());
+    }
+  });
+
+  it("searches the kept list, and starts no reads from it", async () => {
+    state.permissions = undefined;
+    state.kept = ["*"];
+    await draw(<ChapterSettingsScreen />);
+    await type("semester");
+    expect(names().some((name) => name?.startsWith("Semester"))).toBe(true);
+    expect(state.warm).not.toHaveBeenCalled();
+    expect(state.warmedBy.at(-1)).toBeUndefined();
+  });
+
+  it("leaves a page opened from it alone when the live answer lands", async () => {
+    state.permissions = undefined;
+    state.kept = ["*"];
+    await draw(<ChapterSettingsScreen />);
+    act(() => __blur());
+    state.permissions = ["members:view", "channels:manage"];
+    const screen = (
+      <FrappUi>
+        <ChapterSettingsScreen />
+      </FrappUi>
+    );
+    await act(async () => tree!.update(screen));
     expect(router.replace).not.toHaveBeenCalled();
+    // Back on the list, it goes to their one page.
+    act(() => __refocus());
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't leave a search for a chair's one page", async () => {
+    state.permissions = undefined;
+    state.kept = ["*"];
+    await draw(<ChapterSettingsScreen />);
+    await type("dark");
+    state.permissions = ["members:view", "channels:manage"];
+    await type("dar");
+    expect(router.replace).not.toHaveBeenCalled();
+    await type("");
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when the live answer leaves them nothing here", async () => {
+    state.permissions = [];
+    state.kept = ["*"];
+    await draw(<ChapterSettingsScreen />);
+    expect(screenText(tree!)).toContain(SETTINGS_WINDOW_WORDS.notYours);
+  });
+
+  it("names a page that waits for the access check, and draws none of it", async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <GateOpenProvider value={false}>
+            <SettingsPageScreen id="linked-apps" />
+          </GateOpenProvider>
+        </FrappUi>,
+      );
+    });
+    expect(loading("Linked apps")).toBeGreaterThan(0);
+    expect(screenText(tree!)).not.toContain("LinkedAppsScreen");
   });
 
   it("keeps that list up when the check failed", async () => {

@@ -1,7 +1,7 @@
 import { matchWords } from "@repo/hooks/lit-words";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import {
   SETTINGS_CLUSTER_NAMES,
   SETTINGS_SEARCH_COPY,
@@ -29,6 +29,7 @@ import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { openSetting } from "@/lib/settings/settings-search";
 import { useIsCouncil } from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
+import { RowsBars } from "../shell/loading-screen";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { ChapterMark } from "@repo/ui/phone/chapter-mark";
@@ -146,9 +147,18 @@ export function ChapterSettingsScreen() {
   // Drawn as this phone last had it until the live answers land (#9459), as
   // web's window draws its own. What a row opens waits for the check.
   const drawn = chapterSettingsPages(list.still);
+  // The loading shape while there is nothing to draw yet, or one row: a list
+  // of one is on its way to that row's page.
+  const coming =
+    failed === undefined &&
+    (ready ? drawn.length === 0 && inArea.length > 0 : drawn.length < 2);
   // A chair's one area, once the list is known: their door goes there.
-  // Keyed by the page's id, so it replaces this list once.
-  const onlyPageId = ready && inArea.length === 1 ? inArea[0]!.id : null;
+  // Keyed by the page's id, so it replaces this list once. Not over a page
+  // they have opened from it, which is what a replace would take, nor out
+  // from under their search.
+  const inFront = useIsFocused();
+  const onlyPageId =
+    ready && inFront && !typed && inArea.length === 1 ? inArea[0]!.id : null;
 
   // Each page's reads start before the member gets there, as on web
   // (#7605): the list's first few as it opens, and a row's as a finger
@@ -228,6 +238,11 @@ export function ChapterSettingsScreen() {
           // the list says so instead of drawing no rows (#7838). The kept
           // list stays while the check is asked again.
           <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
+        ) : coming ? (
+          <RowsBars title={SHELL_PLACE_NAMES.chapterSettings} />
+        ) : drawn.length === 0 ? (
+          // The live answer took the last page they had here.
+          <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
         ) : (
           <>
             {profile ? (

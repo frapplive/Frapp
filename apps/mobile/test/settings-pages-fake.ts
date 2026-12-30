@@ -21,7 +21,8 @@ export async function settingsPagesHooks(permissions: () => string[]) {
       };
       const all = pages.settingsPagesFor(context);
       const list = { pages: all, still: all, context };
-      return { pages: all, context, list, ready: true };
+      // The doors draw from `list`; the live one is empty to tell them apart.
+      return { pages: [], context, list, ready: true };
     },
   };
 }

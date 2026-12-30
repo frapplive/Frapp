@@ -1,10 +1,20 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { useChapterScope } from "./chapter-scope";
 import { taskKeys } from "./use-tasks";
+import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /**
  * Tasks up for grabs (Paul, 2026-11-18): one open task that anyone in the
@@ -24,6 +34,20 @@ export type OpenTask = components["schemas"]["OpenTaskDto"];
 export type CreateOpenTaskBody = components["schemas"]["CreateOpenTaskDto"];
 export type UpdateOpenTaskBody = components["schemas"]["UpdateOpenTaskDto"];
 
+/** The read useOpenTasks makes, for a screen that loads it ahead (#9459). */
+export function openTasksQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
+    queryKey: openTaskKeys.list(chapterId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/open-tasks", { signal });
+      if (error) throw error;
+      return data ?? [];
+    },
+    staleTime: 30_000,
+    gcTime: KEPT_WHILE_OPEN,
+  });
+}
+
 /**
  * The postings the caller may claim now. A `tasks:manage` holder gets every
  * open posting, with `viewer_can_claim` saying which they may claim
@@ -35,13 +59,7 @@ export function useOpenTasks(options: { enabled?: boolean } = {}) {
   const chapterId = useActiveChapterId();
   const scope = useChapterScope();
   return useQuery({
-    queryKey: openTaskKeys.list(chapterId),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/open-tasks", { signal });
-      if (error) throw error;
-      return data ?? [];
-    },
-    staleTime: 30_000,
+    ...openTasksQuery(client, chapterId),
     enabled: scope === "chapter" && (options.enabled ?? true),
   });
 }

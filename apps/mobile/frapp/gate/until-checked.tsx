@@ -18,7 +18,8 @@ import { SkeletonRecord } from "@repo/ui/phone/skeleton";
  * check is still out (#8691): the Chat and Calendar tabs and a channel, whose
  * rows are kept, Chapter settings, whose list comes from the kept permissions
  * (web's `drawsBeforeCheck`), and the tabs' own route, which holds two of
- * them.
+ * them. A page of Settings holds its own shape, under the name of the row
+ * that opened it (`SettingsPageScreen`).
  */
 const DRAWS_BEFORE_CHECK: ReadonlySet<string> = new Set([
   "(tabs)",
@@ -26,6 +27,7 @@ const DRAWS_BEFORE_CHECK: ReadonlySet<string> = new Set([
   "calendar",
   "channel",
   "chapter-settings",
+  "settings-page",
 ]);
 
 /**

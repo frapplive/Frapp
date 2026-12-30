@@ -31,7 +31,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       };
       const all = real.settingsPagesFor(context);
       return {
-        pages: all,
+        // The live list, which this one doesn't wait for.
+        pages: [],
         context,
         list: { pages: all, still: all, context },
         ready: state.permissions !== undefined,
