@@ -4,6 +4,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +33,13 @@ import {
   resetResourceRowIds,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import { keptDocuments, stillDocuments } from "@repo/hooks/kept-lists";
+import { GateOpenProvider } from "@repo/hooks/kept-gate";
+import {
+  KeptShellContextProvider,
+  type KeptShell,
+} from "@repo/hooks/kept-shell";
+import { buildResourceIndex } from "@repo/hooks/resources-browse";
 import { BACKWORK_WORDS } from "@repo/hooks/backwork-view";
 import { ResourcesPage } from "./resources-page";
 
@@ -48,6 +56,8 @@ const NOW = new Date(2026, 11, 8, 12, 0);
 
 const state = vi.hoisted(() => ({
   permissionList: [] as string[],
+  keepLastMeeting: vi.fn(),
+  keptStars: undefined as unknown,
   data: null as unknown,
   params: new URLSearchParams(),
   push: vi.fn(),
@@ -108,6 +118,12 @@ vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
+vi.mock("@/lib/shell-cache/use-kept-copy", () => ({
+  useKeepLastMeeting: () => state.keepLastMeeting,
+}));
+vi.mock("@repo/hooks/shell-look", async () => ({
+  useShellLook: (await import("../shell/use-shell-access")).useShellAccess,
 }));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({
@@ -198,6 +214,7 @@ vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => state.params,
+  usePathname: () => "/documents",
 }));
 
 const mutation = (mutate: (...args: unknown[]) => void) => ({
@@ -391,6 +408,177 @@ const section = (title: string) =>
 
 const names = (list: HTMLElement[]) =>
   list.map((one) => one.getAttribute("aria-label"));
+
+/** The names a device kept of `officerLibrary`, while the library is out. */
+function keptLibrary(over: Partial<ResourcesData> = {}): ResourcesData {
+  const { folders, documents } = stillDocuments(
+    keptDocuments(officerLibrary())!,
+  );
+  return {
+    ...resources(officerLibrary()),
+    index: null,
+    folderRows: null,
+    loading: true,
+    still: buildResourceIndex(folders, documents),
+    viewer: {
+      userId: "user-me",
+      manages: true,
+      uploads: true,
+      still: true,
+    },
+    ...over,
+  };
+}
+
+describe("Resources from the names this device kept", () => {
+  const draw = (open = true, lastMeeting: number | undefined = 96) =>
+    render(
+      <GateOpenProvider value={open}>
+        <KeptShellContextProvider
+          value={
+            { lastMeeting, stars: state.keptStars } as unknown as KeptShell
+          }
+        >
+          <ResourcesPage />
+        </KeptShellContextProvider>
+      </GateOpenProvider>,
+    );
+
+  it("draws its first page while the library is out, access check or not", () => {
+    for (const open of [true, false]) {
+      state.data = keptLibrary();
+      draw(open);
+      expect(
+        screen.getByRole("button", { name: /^Chapter bylaws/ }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: /^Committees/ }),
+      ).toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it("holds the last meeting's place at the height it had", () => {
+    state.data = keptLibrary();
+    draw();
+    const held =
+      section("Last meeting").querySelector<HTMLElement>("[style*=height]");
+    expect(held).toHaveStyle({ height: "96px" });
+  });
+
+  it("opens nothing an address names until the access check passes", () => {
+    state.data = keptLibrary();
+    state.params = new URLSearchParams("folder=House");
+    draw(false);
+    expect(screen.queryByText("Chapter bylaws")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "House" })).toBeNull();
+  });
+
+  it("keeps the names up when the read fails, and says so with Try again", async () => {
+    const retry = vi.fn();
+    state.data = keptLibrary({
+      loading: false,
+      failed: true,
+      unread: { error: { statusCode: 503 }, retrying: false, retry },
+    });
+    draw();
+    expect(
+      screen.getByRole("button", { name: /^Chapter bylaws/ }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(said.toast).toHaveBeenCalled());
+    const [notice] = said.toast.mock.lastCall as [{ retry?: () => void }];
+    notice.retry!();
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("draws them with no last meeting's height kept, once the read fails", () => {
+    state.data = keptLibrary();
+    render(
+      <GateOpenProvider value>
+        <ResourcesPage />
+      </GateOpenProvider>,
+    );
+    expect(
+      screen.queryByRole("button", { name: /^Chapter bylaws/ }),
+    ).toBeNull();
+    cleanup();
+    state.data = keptLibrary({ stuck: true });
+    render(
+      <GateOpenProvider value>
+        <ResourcesPage />
+      </GateOpenProvider>,
+    );
+    expect(
+      screen.getByRole("button", { name: /^Chapter bylaws/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("holds a row for a starred folder whose name wasn't kept", () => {
+    state.stars = undefined as never;
+    state.keptStars = { folder_ids: ["inside"], document_ids: [] };
+    state.data = keptLibrary();
+    draw();
+    expect(section("Starred")).toBeInTheDocument();
+  });
+
+  it("has Upload from the first draw, by what the member held last time", () => {
+    state.data = keptLibrary({
+      viewer: {
+        userId: "user-me",
+        manages: false,
+        uploads: false,
+        still: true,
+      },
+      buttonsFor: {
+        userId: "user-me",
+        manages: false,
+        uploads: true,
+        still: true,
+      },
+    });
+    draw();
+    expect(
+      screen.getByRole("button", { name: RESOURCES_WORDS.upload }),
+    ).toBeInTheDocument();
+  });
+
+  it("searches only once the library is here, or says it isn't coming", async () => {
+    state.data = keptLibrary();
+    draw();
+    await userEvent.type(
+      screen.getByPlaceholderText(RESOURCES_WORDS.search),
+      "bylaws",
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: /^Chapter bylaws/ }),
+      ).toBeNull(),
+    );
+    expect(screen.getByPlaceholderText(RESOURCES_WORDS.search)).toHaveValue(
+      "bylaws",
+    );
+    cleanup();
+    const retry = vi.fn();
+    state.data = keptLibrary({
+      failed: true,
+      retry,
+      error: { statusCode: 503 },
+      unread: { error: { statusCode: 503 }, retrying: false, retry },
+    });
+    draw();
+    const field = screen.getByPlaceholderText(RESOURCES_WORDS.search);
+    await userEvent.clear(field);
+    await userEvent.type(field, "bylaws");
+    expect(await screen.findByText(RESOURCES_WORDS.cantLoad)).toBeVisible();
+  });
+
+  it("shows an open folder's bars, never its kept names", () => {
+    state.data = keptLibrary();
+    state.params = new URLSearchParams("folder=House");
+    draw();
+    expect(screen.queryByText("Chapter bylaws")).toBeNull();
+  });
+});
 
 describe("Resources' own page", () => {
   it("opens on the last meeting, the classes and the files, pinned first then each folder", () => {

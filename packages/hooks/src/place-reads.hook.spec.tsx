@@ -59,6 +59,16 @@ describe("starting reads ahead", () => {
     expect(paths()).toEqual([]);
   });
 
+  // A council has no board, and the API refuses it one (#8869).
+  it("starts Suggestions for a chapter, never for a council", async () => {
+    warm().place("suggestions");
+    await waitFor(() => expect(paths()).toEqual(["/v1/suggestions"]));
+    state.chapter = { kind: "council", enabled_modules: {} };
+    warm().place("suggestions");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(paths()).toHaveLength(1);
+  });
+
   it("starts nothing until what they may open is known", async () => {
     state.permissions = undefined;
     warm().record({ kind: "event", id: "e1" });

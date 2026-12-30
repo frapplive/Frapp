@@ -13,6 +13,15 @@ import {
   type SettingsPagesContext,
 } from "./settings-pages";
 
+/** The rows both lists start with, before one has a row the other doesn't. */
+function untilTheyDiffer(
+  pages: SettingsPage[],
+  without: readonly SettingsPage[],
+): SettingsPage[] {
+  const differs = pages.findIndex((page, at) => page !== without[at]);
+  return differs === -1 ? pages : pages.slice(0, differs);
+}
+
 /**
  * The new Settings' pages this viewer has on this platform (3F, #6456), and
  * what decided them: the one read web's window, the phone's two lists, the
@@ -32,7 +41,8 @@ import {
  * at once and the live answers correct it. A page opens, saves and reads by
  * `context`, which never answers from a kept copy. `list.still` is the part of
  * it to draw: on a device that never heard whether the server has AI, it stops
- * where that answer could add or take a row, so no row moves under a press.
+ * where that answer could add or take a row, so no row moves under a press. The
+ * phone draws each area on a screen of its own, so there each stops by itself.
  *
  * `failed` is the permissions read's error once it has given up with nothing
  * cached (#7838): `ready` can't turn true then, so a screen draws the shared
@@ -126,8 +136,13 @@ export function useSettingsPages(platform: "web" | "phone"): {
     let still = list.pages;
     if (!drawnAiKnown) {
       const without = listing(drawnBy, drawnModules, false).pages;
-      const differs = still.findIndex((page, at) => page !== without[at]);
-      if (differs !== -1) still = still.slice(0, differs);
+      still =
+        platform === "phone"
+          ? (["personal", "chapter"] as const).flatMap((area) => {
+              const here = (page: SettingsPage) => page.area === area;
+              return untilTheyDiffer(still.filter(here), without.filter(here));
+            })
+          : untilTheyDiffer(still, without);
     }
     return {
       ...live,

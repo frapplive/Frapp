@@ -19,7 +19,10 @@ export async function settingsPagesHooks(permissions: () => string[]) {
         aiAvailable: true,
         isModuleEnabled: () => true,
       };
-      return { pages: pages.settingsPagesFor(context), context, ready: true };
+      const all = pages.settingsPagesFor(context);
+      const list = { pages: all, still: all, context };
+      // The doors draw from `list`; the live one is empty to tell them apart.
+      return { pages: [], context, list, ready: true };
     },
   };
 }

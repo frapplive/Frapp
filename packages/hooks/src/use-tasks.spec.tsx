@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { TASK_LIST_PAGE_SIZE } from "@repo/validation";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +8,6 @@ import {
   ACTION_ITEM_TASKS,
   invalidateTask,
   readAllTaskPages,
-  TASK_PAGE_SIZE,
   taskKeys,
   useConfirmTask,
   subtaskProgress,
@@ -802,9 +802,11 @@ describe("readAllTaskPages", () => {
 
   it("follows the cursor until a short page, and returns one array", async () => {
     const pages = [
-      Array.from({ length: TASK_PAGE_SIZE }, (_, i) => row(i)),
-      Array.from({ length: TASK_PAGE_SIZE }, (_, i) => row(TASK_PAGE_SIZE + i)),
-      [row(2 * TASK_PAGE_SIZE)],
+      Array.from({ length: TASK_LIST_PAGE_SIZE }, (_, i) => row(i)),
+      Array.from({ length: TASK_LIST_PAGE_SIZE }, (_, i) =>
+        row(TASK_LIST_PAGE_SIZE + i),
+      ),
+      [row(2 * TASK_LIST_PAGE_SIZE)],
     ];
     const GET = vi.fn();
     for (const page of pages) {
@@ -813,17 +815,17 @@ describe("readAllTaskPages", () => {
 
     const rows = await readAllTaskPages({ GET } as never);
 
-    expect(rows).toHaveLength(2 * TASK_PAGE_SIZE + 1);
+    expect(rows).toHaveLength(2 * TASK_LIST_PAGE_SIZE + 1);
     expect(GET).toHaveBeenCalledTimes(3);
     expect(GET).toHaveBeenNthCalledWith(1, "/v1/tasks", {
-      params: { query: { limit: TASK_PAGE_SIZE } },
+      params: { query: { limit: TASK_LIST_PAGE_SIZE } },
     });
     expect(GET).toHaveBeenNthCalledWith(2, "/v1/tasks", {
       params: {
         query: {
-          limit: TASK_PAGE_SIZE,
+          limit: TASK_LIST_PAGE_SIZE,
           before: "2026-01-01T00:00:00.123456+00:00",
-          before_id: `task-${TASK_PAGE_SIZE - 1}`,
+          before_id: `task-${TASK_LIST_PAGE_SIZE - 1}`,
         },
       },
     });
@@ -833,14 +835,14 @@ describe("readAllTaskPages", () => {
     const GET = vi
       .fn()
       .mockResolvedValueOnce({
-        data: Array.from({ length: TASK_PAGE_SIZE }, (_, i) => row(i)),
+        data: Array.from({ length: TASK_LIST_PAGE_SIZE }, (_, i) => row(i)),
         error: undefined,
       })
       .mockResolvedValueOnce({ data: [], error: undefined });
 
     const rows = await readAllTaskPages({ GET } as never);
 
-    expect(rows).toHaveLength(TASK_PAGE_SIZE);
+    expect(rows).toHaveLength(TASK_LIST_PAGE_SIZE);
     expect(GET).toHaveBeenCalledTimes(2);
   });
 
@@ -857,14 +859,14 @@ describe("readAllTaskPages", () => {
     expect(ignoresLimit).toHaveBeenCalledTimes(1);
 
     // Exactly a page long: the repeat of the first page ends it.
-    const exact = Array.from({ length: TASK_PAGE_SIZE }, (_, i) => row(i));
+    const exact = Array.from({ length: TASK_LIST_PAGE_SIZE }, (_, i) => row(i));
     const ignoresCursor = vi
       .fn()
       .mockResolvedValue({ data: exact, error: undefined });
 
     await expect(
       readAllTaskPages({ GET: ignoresCursor } as never),
-    ).resolves.toHaveLength(TASK_PAGE_SIZE);
+    ).resolves.toHaveLength(TASK_LIST_PAGE_SIZE);
     expect(ignoresCursor).toHaveBeenCalledTimes(2);
   });
 
@@ -883,7 +885,9 @@ describe("readAllTaskPages", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(GET).toHaveBeenCalledWith(
       "/v1/tasks",
-      expect.objectContaining({ params: { query: { limit: TASK_PAGE_SIZE } } }),
+      expect.objectContaining({
+        params: { query: { limit: TASK_LIST_PAGE_SIZE } },
+      }),
     );
   });
 
@@ -892,7 +896,7 @@ describe("readAllTaskPages", () => {
     const GET = vi
       .fn()
       .mockResolvedValueOnce({
-        data: Array.from({ length: TASK_PAGE_SIZE }, (_, i) => row(i)),
+        data: Array.from({ length: TASK_LIST_PAGE_SIZE }, (_, i) => row(i)),
         error: undefined,
       })
       .mockResolvedValueOnce({ data: undefined, error: failure });
@@ -902,8 +906,8 @@ describe("readAllTaskPages", () => {
 
   it("sends scope on every page, cursor pages included (#8448)", async () => {
     const pages = [
-      Array.from({ length: TASK_PAGE_SIZE }, (_, i) => row(i)),
-      [row(TASK_PAGE_SIZE)],
+      Array.from({ length: TASK_LIST_PAGE_SIZE }, (_, i) => row(i)),
+      [row(TASK_LIST_PAGE_SIZE)],
     ];
     const GET = vi.fn();
     for (const page of pages) {
@@ -914,18 +918,18 @@ describe("readAllTaskPages", () => {
       scope: "mine_open",
     });
 
-    expect(rows).toHaveLength(TASK_PAGE_SIZE + 1);
+    expect(rows).toHaveLength(TASK_LIST_PAGE_SIZE + 1);
     expect(GET).toHaveBeenCalledTimes(2);
     expect(GET).toHaveBeenNthCalledWith(1, "/v1/tasks", {
-      params: { query: { scope: "mine_open", limit: TASK_PAGE_SIZE } },
+      params: { query: { scope: "mine_open", limit: TASK_LIST_PAGE_SIZE } },
     });
     expect(GET).toHaveBeenNthCalledWith(2, "/v1/tasks", {
       params: {
         query: {
           scope: "mine_open",
-          limit: TASK_PAGE_SIZE,
+          limit: TASK_LIST_PAGE_SIZE,
           before: "2026-01-01T00:00:00.123456+00:00",
-          before_id: `task-${TASK_PAGE_SIZE - 1}`,
+          before_id: `task-${TASK_LIST_PAGE_SIZE - 1}`,
         },
       },
     });
@@ -951,7 +955,7 @@ describe("useOwnOpenTasks (#8448)", () => {
     expect(GET).toHaveBeenCalledWith(
       "/v1/tasks",
       expect.objectContaining({
-        params: { query: { scope: "mine_open", limit: TASK_PAGE_SIZE } },
+        params: { query: { scope: "mine_open", limit: TASK_LIST_PAGE_SIZE } },
       }),
     );
 

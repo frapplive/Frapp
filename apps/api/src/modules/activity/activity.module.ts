@@ -200,6 +200,7 @@ import { TaskModule } from '../task/task.module';
   ],
   // For Frapp Intelligence's standing tools (#4901), which read the standing as `GET
   // /v1/activity/standing` does.
-  exports: [ActivityStandingService],
+  // `ActivityService` and `ActivityNeedsYouService`: the bootstrap's sections.
+  exports: [ActivityStandingService, ActivityService, ActivityNeedsYouService],
 })
 export class ActivityModule {}

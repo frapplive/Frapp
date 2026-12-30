@@ -129,5 +129,7 @@ import { SchoolModule } from '../school/school.module';
       useClass: SupabaseAffiliationRepository,
     },
   ],
+  // The bootstrap's section.
+  exports: [ChapterCouncilEventService],
 })
 export class CouncilModule {}

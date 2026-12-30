@@ -64,6 +64,10 @@ export type SkeletonTicketProps = {
   small?: boolean;
   /** A meeting's, which stands beside its day. */
   meeting?: boolean;
+  /** A plate that is one line of a list (`SmallPlate`). */
+  plate?: boolean;
+  /** The height it had when it was last here, where the device kept it. */
+  height?: number;
 };
 
 export type SkeletonControlProps = {
@@ -81,5 +85,18 @@ export type SkeletonHeadingProps = {
 };
 
 /** One pick of a variant whose first option is the look's own. */
-export const ticketKind = ({ next, small, meeting }: SkeletonTicketProps) =>
-  next ? "next" : small ? "small" : meeting ? "meeting" : undefined;
+export const ticketKind = ({
+  next,
+  small,
+  meeting,
+  plate,
+}: SkeletonTicketProps) =>
+  next
+    ? "next"
+    : small
+      ? "small"
+      : meeting
+        ? "meeting"
+        : plate
+          ? "plate"
+          : undefined;

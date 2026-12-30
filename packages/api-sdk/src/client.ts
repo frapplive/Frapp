@@ -83,7 +83,8 @@ export interface FrappClientConfig {
   getTimeZone?: () => string | null;
   /**
    * Answer the reads a screen fires together from `GET /v1/bootstrap`, the
-   * shell's and the page's as two calls at once (#4709, #5049): see
+   * shell's, the page's and the rest as calls of their own at once (#4709,
+   * #5049, #9459): see
    * `createFirstScreenBatchMiddleware`, and a channel screen's from
    * `GET /v1/channels/{id}/open` (#7465, `createChannelOpenMiddleware`).
    * The web dashboard and the phone app turn it on; off by default, so a client that doesn't ask

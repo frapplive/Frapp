@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  KEPT_ALBUM_FIELDS,
+  KEPT_FILE_FIELDS,
+  KEPT_FOLDER_FIELDS,
+  KEPT_LIST_EXTRAS,
+} from "./kept-lists";
 import { KEPT_ROW_SHAPE } from "./kept-rows";
 import { HOME_PARTS } from "./kept-shell";
 import {
@@ -82,13 +88,16 @@ describe("the shape of what a device keeps", () => {
   it("covers every read that is kept: add a new one to the test below", () => {
     expect(KEPT_SHELL_PARTS.map((part) => part.name).sort()).toEqual([
       "ai",
+      "albums",
       "arrangement",
       "categories",
       "chapter",
+      "documents",
       "events",
       "permissions",
       "roles",
       "roster",
+      "stars",
       "tasks",
     ]);
   });
@@ -103,6 +112,10 @@ describe("the shape of what a device keeps", () => {
       roles: fieldsOf("ChapterMembershipSummaryDto", ["role_ids"]),
       arrangement: fieldsOf("ChatSidebarDto", KEPT_ARRANGEMENT_FIELDS),
       // The contract doesn't describe these reads' answers.
+      folders: [...KEPT_FOLDER_FIELDS, ...KEPT_LIST_EXTRAS.folder].sort(),
+      files: [...KEPT_FILE_FIELDS, ...KEPT_LIST_EXTRAS.file].sort(),
+      albums: [...KEPT_ALBUM_FIELDS, ...KEPT_LIST_EXTRAS.album].sort(),
+      stars: ["document_ids", "folder_ids"],
       tasks: [...KEPT_TASK_FIELDS, ...KEPT_EXTENSION_FIELDS].sort(),
       categories: [...KEPT_CATEGORY_FIELDS].sort(),
       // Whether the server has AI: yes or no, not a field of the answer.

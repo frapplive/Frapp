@@ -7,7 +7,10 @@ import { categoriesQueryKey } from "./use-chat";
 import { chatSidebarKeys } from "./use-chat-sidebar";
 import { eventsQueryKey, keptEventList } from "./use-events";
 import { rosterQueryKey } from "./use-members";
+import { keptAlbums, keptDocuments, keptStars } from "./kept-lists";
 import { keptCalendarTasks } from "./kept-tasks";
+import { documentStarsKey, documentsSummaryKey } from "./use-documents";
+import { photoAlbumsKey } from "./use-photo-albums";
 import { taskKeys } from "./use-tasks";
 import { myPermissionsQueryKey } from "./use-user";
 
@@ -38,6 +41,9 @@ export const KEPT_CHAPTER_FIELDS = [
   "enabled_modules",
   "kind",
   "recruitment_model",
+  // What its card in the phone's Chapter settings says, and its color.
+  "university",
+  "accent_color",
 ] as const;
 
 function keptChapter(data: unknown): unknown {
@@ -117,4 +123,8 @@ export const KEPT_SHELL_PARTS: readonly KeptShellPart[] = [
     keep: (data) =>
       aiAvailableFrom({ data: data as AiConsentState | null | undefined }),
   },
+  // The names Resources and Photos open on (`kept-lists.ts`).
+  { name: "documents", key: documentsSummaryKey, keep: keptDocuments },
+  { name: "stars", key: documentStarsKey, keep: keptStars },
+  { name: "albums", key: photoAlbumsKey, keep: keptAlbums },
 ];

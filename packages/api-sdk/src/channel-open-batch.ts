@@ -23,10 +23,11 @@ export const CHANNEL_OPEN_PAGE_LIMIT = 50;
 
 /**
  * The header a history read sets when it is the first read of a channel's
- * thread, the one read that opens it (chat-core's `readNewestPage` on an
- * empty cache). Only such a read starts an open: the realtime manager's
- * catch-up reads of the same newest page, and a refetch on reconnect or
- * focus, go to their route as before. The middleware takes the header off
+ * thread since the app started, the one read that opens it (chat-core's
+ * `readNewestPage`), with nothing cached or over the copy the device kept
+ * (#9459). Only such a read starts an open: the realtime manager's catch-up
+ * reads of the same newest page, and a later refetch on reconnect or focus,
+ * go to their route as before. The middleware takes the header off
  * every request, so it never reaches the API (or a CORS preflight).
  */
 export const CHANNEL_OPEN_HEADER = "x-frapp-channel-open";
@@ -162,6 +163,8 @@ interface Held {
 interface Waiter {
   part: Part;
   resolve: (response: Response | undefined) => void;
+  /** Aborted once the caller no longer wants the read. */
+  signal: AbortSignal;
 }
 
 interface Batch {
@@ -468,6 +471,9 @@ export function createChannelOpenMiddleware(options: {
       entry = null;
     }
     for (const waiter of batch.waiters) {
+      // One whose caller left takes nothing: its part is still there for the
+      // screen that asks again.
+      if (waiter.signal?.aborted) continue;
       waiter.resolve(
         entry ? answerFrom(entry, channelId, waiter.part) : undefined,
       );
@@ -508,7 +514,8 @@ export function createChannelOpenMiddleware(options: {
         params as Parameters<typeof channelOpenPartFor>[2],
         opening,
       );
-      if (!read) return passOn;
+      // Nothing below hears of a read called off already.
+      if (!read || request.signal?.aborted) return passOn;
       const { channelId, part } = read;
       const key = keyOf(channelId);
       // A read no open answers goes on to its route, without the header.
@@ -532,6 +539,7 @@ export function createChannelOpenMiddleware(options: {
             once: true,
           });
           void coming.then(() => {
+            if (request.signal?.aborted) return;
             const landed = held.get(key);
             resolve(
               own(landed ? answerFrom(landed, channelId, part) : undefined),
@@ -547,15 +555,20 @@ export function createChannelOpenMiddleware(options: {
         request.signal?.addEventListener("abort", () => resolve(passOn), {
           once: true,
         });
+        const waiter: Waiter = {
+          part,
+          resolve: settle,
+          signal: request.signal,
+        };
         const batch = openBatches.get(key);
         if (batch) {
-          batch.waiters.push({ part, resolve: settle });
+          batch.waiters.push(waiter);
           if (part.kind === "messages" && !batch.anchor) batch.anchor = request;
           return;
         }
         const created: Batch = {
           anchor: part.kind === "messages" ? request : null,
-          waiters: [{ part, resolve: settle }],
+          waiters: [waiter],
           writesAtStart: writes.get(session) ?? 0,
         };
         openBatches.set(key, created);

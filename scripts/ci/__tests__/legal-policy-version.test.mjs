@@ -160,6 +160,10 @@
 //   It is the owner's material change, picked on his decision card ("Yes, use
 //   this wording", which said everyone agrees once more). The constant takes
 //   2026-12.3 once the page is live.
+//   Saying that a conversation with other chapters is deleted a year after
+//   everyone in it has left (2026-12-30, #9443) was ruled non-material by the
+//   owner on his decision card ("Add it, without asking again"), so it moved
+//   only the Privacy pin.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -211,7 +215,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "ba6bbd1542e2278f",
+    fingerprint: "67dfef6094d88c9d",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

@@ -165,6 +165,9 @@
   .ui-skeleton-ticket:where(.ui-skeleton-ticket--ticket-meeting) {
     height: var(--fr-spacing-ticket-day-tall);
   }
+  .ui-skeleton-ticket:where(.ui-skeleton-ticket--ticket-plate) {
+    height: var(--fr-spacing-ticket-day);
+  }
   .ui-skeleton-tasks {
     display: flex;
     flex-direction: column;

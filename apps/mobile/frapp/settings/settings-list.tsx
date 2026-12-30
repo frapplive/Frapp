@@ -1,7 +1,7 @@
 import { matchWords } from "@repo/hooks/lit-words";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import {
   SETTINGS_CLUSTER_NAMES,
   SETTINGS_SEARCH_COPY,
@@ -12,7 +12,6 @@ import {
   settingPhoneTarget,
   settingsMatchCount,
   settingsPageById,
-  useChapterColor,
   useCurrentChapter,
   useSettingsPages,
   useSettingsSearchReport,
@@ -25,10 +24,13 @@ import {
   type SettingsSearchOpened,
 } from "@repo/hooks";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { storedChapterAccent } from "@repo/hooks/settings-chapter-profile";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { openSetting } from "@/lib/settings/settings-search";
 import { useIsCouncil } from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
+import { RowsBars } from "../shell/loading-screen";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { ChapterMark } from "@repo/ui/phone/chapter-mark";
@@ -139,13 +141,25 @@ function SettingRow({
 export function ChapterSettingsScreen() {
   const router = useRouter();
   const open = useShellNav();
-  const { pages, context, ready, failed, retry, retrying } =
+  const { pages, context, list, ready, failed, retry, retrying } =
     useSettingsPages("phone");
   const [typed, setTyped] = useState("");
   const inArea = chapterSettingsPages(pages);
+  // Drawn as this phone last had it until the live answers land (#9459), as
+  // web's window draws its own. What a row opens waits for the check.
+  const drawn = chapterSettingsPages(list.still);
+  // The loading shape while there is nothing to draw yet, or one row: a list
+  // of one is on its way to that row's page.
+  const coming =
+    failed === undefined &&
+    (ready ? drawn.length === 0 && inArea.length > 0 : drawn.length < 2);
   // A chair's one area, once the list is known: their door goes there.
-  // Keyed by the page's id, so it replaces this list once.
-  const onlyPageId = ready && inArea.length === 1 ? inArea[0]!.id : null;
+  // Keyed by the page's id, so it replaces this list once. Not over a page
+  // they have opened from it, which is what a replace would take, nor out
+  // from under their search.
+  const inFront = useIsFocused();
+  const onlyPageId =
+    ready && inFront && !typed && inArea.length === 1 ? inArea[0]!.id : null;
 
   // Each page's reads start before the member gets there, as on web
   // (#7605): the list's first few as it opens, and a row's as a finger
@@ -162,12 +176,12 @@ export function ChapterSettingsScreen() {
   const found = useMemo(
     () =>
       typed
-        ? searchSettingsPages(typed, context, {
+        ? searchSettingsPages(typed, list.context, {
             // They are rows of Your settings.
             links: phoneLinks(),
           })
         : null,
-    [typed, context],
+    [typed, list.context],
   );
   // No count line, but a screen reader still hears how many it found, as
   // the line it replaced said (and only when the number changes).
@@ -188,8 +202,8 @@ export function ChapterSettingsScreen() {
     send: useLatestTrack(),
   });
   // The chapter itself is a card over the rows, not one of them.
-  const profile = inArea.find((page) => page.id === "chapter-profile");
-  const listed = inArea.filter((page) => page !== profile);
+  const profile = drawn.find((page) => page.id === "chapter-profile");
+  const listed = drawn.filter((page) => page !== profile);
   const clusters = listed.reduce<SettingsPage[][]>((out, page, index) => {
     if (index === 0 || page.cluster !== listed[index - 1]!.cluster) {
       out.push([]);
@@ -220,10 +234,16 @@ export function ChapterSettingsScreen() {
             onPage={(page) => open(settingsPageRoute(page))}
             go={open}
           />
-        ) : failed !== undefined ? (
+        ) : failed !== undefined && drawn.length === 0 ? (
           // The Chapter pages come from the permissions read; when it failed
-          // the list says so instead of drawing no rows (#7838).
+          // the list says so instead of drawing no rows (#7838). The kept
+          // list stays while the check is asked again.
           <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
+        ) : coming ? (
+          <RowsBars title={SHELL_PLACE_NAMES.chapterSettings} />
+        ) : drawn.length === 0 ? (
+          // The live answer took the last page they had here.
+          <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
         ) : (
           <>
             {profile ? (
@@ -278,8 +298,10 @@ function ProfileCard({
   onPressIn: () => void;
   onOpen: () => void;
 }) {
-  const { data: chapter, isError } = useCurrentChapter();
-  const color = useChapterColor();
+  const { isError } = useCurrentChapter();
+  // Its name and look as the shell has them: the kept ones until it is read.
+  const { chapter } = useShellLook();
+  const color = storedChapterAccent(chapter);
   if (!chapter) {
     return isError ? (
       <Group>
@@ -292,7 +314,7 @@ function ProfileCard({
       </Group>
     ) : (
       <Skeleton label={title}>
-        <SkeletonTicket small />
+        <SkeletonTicket plate />
       </Skeleton>
     );
   }

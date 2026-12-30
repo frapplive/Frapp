@@ -14,8 +14,11 @@ const REREAD_AFTER_MS = 10 * 60_000;
  * or `null` while a thread shows a copy read from the server. Timed from the
  * reads and never from `dataUpdatedAt`, which every write moves: the backfill
  * on each open would keep saying the copy is new (#7607).
+ *
+ * `read`: whether the server has answered for the channel since the app
+ * started. A copy the device kept has none.
  */
-type Watch = { shown: number; unwatchedSince: number | null };
+type Watch = { shown: number; unwatchedSince: number | null; read: boolean };
 
 const watches = new WeakMap<QueryClient, Map<string, Watch>>();
 
@@ -49,6 +52,7 @@ export function watchChannel(
   const watch = known.get(channelId) ?? {
     shown: 0,
     unwatchedSince: unwatchedSince(queryClient, channelId),
+    read: false,
   };
   known.set(channelId, watch);
   watch.shown += 1;
@@ -64,10 +68,22 @@ export function noteNewestRead(
   channelId: string,
 ): void {
   const known = watchesOf(queryClient);
-  const shown = known.get(channelId)?.shown ?? 0;
-  const watch = known.get(channelId) ?? { shown, unwatchedSince: null };
-  watch.unwatchedSince = shown > 0 ? null : Date.now();
+  const watch = known.get(channelId) ?? {
+    shown: 0,
+    unwatchedSince: null,
+    read: true,
+  };
+  watch.unwatchedSince = watch.shown > 0 ? null : Date.now();
+  watch.read = true;
   known.set(channelId, watch);
+}
+
+/** Whether the server has answered for the channel since the app started. */
+export function hasReadNewest(
+  queryClient: QueryClient,
+  channelId: string,
+): boolean {
+  return watchesOf(queryClient).get(channelId)?.read ?? false;
 }
 
 /** Whether the channel's kept copy is due to be read again as it opens. */

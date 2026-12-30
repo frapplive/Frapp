@@ -10259,26 +10259,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/bootstrap": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * What a client's first screen reads, in one request
-         * @description The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.
-         */
-        get: operations["BootstrapController_getBootstrap_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/councils": {
         parameters: {
             query?: never;
@@ -11345,6 +11325,26 @@ export interface paths {
         post?: never;
         /** Let them write to other chapters again */
         delete: operations["TeamReportController_liftStop_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a client's first screen reads, in one request
+         * @description The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, roles, events, geofences, documents, whether any document exists, roster and the first inbox page, plus event types, channel meetings, council events, events on now, what needs the caller, their open tasks, threads, conversations with other chapters, scheduled messages, chat moderation and Frapp Intelligence consent), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out or its route would refuse the caller; read such a section from its own route.
+         */
+        get: operations["BootstrapController_getBootstrap_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -22944,79 +22944,6 @@ export interface components {
              */
             remind_at: string;
         };
-        BootstrapDto: {
-            /** @description As `GET /v1/users/me`. */
-            user?: {
-                [key: string]: unknown;
-            } | null;
-            /** @description As `GET /v1/users/me/permissions`. */
-            permissions?: components["schemas"]["MyPermissionsDto"] | null;
-            /** @description As `GET /v1/users/me/legal-acceptance`. */
-            legal_acceptance?: components["schemas"]["LegalAcceptanceDto"] | null;
-            /** @description As `GET /v1/users/me/whats-new`. */
-            whats_new?: components["schemas"]["WhatsNewSeenDto"] | null;
-            /** @description As `GET /v1/users/me/new-frapp`. */
-            new_frapp_preview?: components["schemas"]["NewFrappPreviewDto"] | null;
-            /** @description As `GET /v1/users/me/release-ring`. */
-            release_ring?: components["schemas"]["ReleaseRingDto"] | null;
-            /** @description As `GET /v1/chapters`. */
-            chapters?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** @description As `GET /v1/chapters/current`. */
-            current_chapter?: components["schemas"]["CurrentChapterResponseDto"] | null;
-            /** @description As `GET /v1/settings`. */
-            settings?: components["schemas"]["UserSettingsDto"] | null;
-            /** @description As `GET /v1/channels`. */
-            channels?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** @description As `GET /v1/channels/unread`. */
-            channel_unread?: components["schemas"]["ChannelUnreadCountDto"][] | null;
-            /** @description As `GET /v1/channels/categories/list`. */
-            channel_categories?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** @description As `GET /v1/channels/notification-preferences`. */
-            channel_notification_preferences?: components["schemas"]["ChannelNotificationPreferenceDto"][] | null;
-            /** @description As `GET /v1/channels/mention-roles`. */
-            mention_roles?: components["schemas"]["MentionRoleDto"][] | null;
-            /** @description As `GET /v1/chat-sidebar`. */
-            chat_sidebar?: components["schemas"]["ChatSidebarDto"] | null;
-            /** @description As `GET /v1/chat/blocks`. */
-            chat_blocks?: components["schemas"]["ChatBlockListDto"] | null;
-            /** @description As `GET /v1/chat-backgrounds/default`. */
-            chat_background_default?: components["schemas"]["ChapterChatBackgroundResponseDto"] | null;
-            /** @description As `GET /v1/gifs/availability`. */
-            gif_availability?: components["schemas"]["GifAvailabilityDto"] | null;
-            /**
-             * @deprecated
-             * @description Always empty: saved messages were taken out (#8308). Kept for phone builds already in stores.
-             */
-            bookmarks?: components["schemas"]["BookmarkDto"][] | null;
-            /** @description As `GET /v1/roles`. */
-            roles?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** @description As `GET /v1/events`. */
-            events?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** @description Always empty: study zones were taken out. */
-            geofences?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** @description As `GET /v1/documents` with no folder or search. */
-            documents?: components["schemas"]["ChapterDocumentDto"][] | null;
-            /** @description As `GET /v1/documents/any`. */
-            documents_any?: components["schemas"]["DocumentsAnyDto"] | null;
-            /** @description As `GET /v1/members/roster`. */
-            member_roster?: components["schemas"]["MemberRosterEntryDto"][] | null;
-            /** @description As `GET /v1/notifications?limit=50`. */
-            notifications?: {
-                [key: string]: unknown;
-            }[] | null;
-        };
         CreateCouncilDto: {
             /**
              * Format: uuid
@@ -24329,6 +24256,103 @@ export interface components {
         SetTeamReportStopDto: {
             /** @enum {string} */
             for: "week" | "until_lifted";
+        };
+        BootstrapDto: {
+            /** @description As `GET /v1/users/me`. */
+            user?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description As `GET /v1/users/me/permissions`. */
+            permissions?: components["schemas"]["MyPermissionsDto"] | null;
+            /** @description As `GET /v1/users/me/legal-acceptance`. */
+            legal_acceptance?: components["schemas"]["LegalAcceptanceDto"] | null;
+            /** @description As `GET /v1/users/me/whats-new`. */
+            whats_new?: components["schemas"]["WhatsNewSeenDto"] | null;
+            /** @description As `GET /v1/users/me/new-frapp`. */
+            new_frapp_preview?: components["schemas"]["NewFrappPreviewDto"] | null;
+            /** @description As `GET /v1/users/me/release-ring`. */
+            release_ring?: components["schemas"]["ReleaseRingDto"] | null;
+            /** @description As `GET /v1/chapters`. */
+            chapters?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description As `GET /v1/chapters/current`. */
+            current_chapter?: components["schemas"]["CurrentChapterResponseDto"] | null;
+            /** @description As `GET /v1/settings`. */
+            settings?: components["schemas"]["UserSettingsDto"] | null;
+            /** @description As `GET /v1/channels`. */
+            channels?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description As `GET /v1/channels/unread`. */
+            channel_unread?: components["schemas"]["ChannelUnreadCountDto"][] | null;
+            /** @description As `GET /v1/channels/categories/list`. */
+            channel_categories?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description As `GET /v1/channels/notification-preferences`. */
+            channel_notification_preferences?: components["schemas"]["ChannelNotificationPreferenceDto"][] | null;
+            /** @description As `GET /v1/channels/mention-roles`. */
+            mention_roles?: components["schemas"]["MentionRoleDto"][] | null;
+            /** @description As `GET /v1/chat-sidebar`. */
+            chat_sidebar?: components["schemas"]["ChatSidebarDto"] | null;
+            /** @description As `GET /v1/chat/blocks`. */
+            chat_blocks?: components["schemas"]["ChatBlockListDto"] | null;
+            /** @description As `GET /v1/chat-backgrounds/default`. */
+            chat_background_default?: components["schemas"]["ChapterChatBackgroundResponseDto"] | null;
+            /** @description As `GET /v1/gifs/availability`. */
+            gif_availability?: components["schemas"]["GifAvailabilityDto"] | null;
+            /**
+             * @deprecated
+             * @description Always empty: saved messages were taken out (#8308). Kept for phone builds already in stores.
+             */
+            bookmarks?: components["schemas"]["BookmarkDto"][] | null;
+            /** @description As `GET /v1/roles`. */
+            roles?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description As `GET /v1/events`. */
+            events?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description Always empty: study zones were taken out. */
+            geofences?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description As `GET /v1/documents` with no folder or search. */
+            documents?: components["schemas"]["ChapterDocumentDto"][] | null;
+            /** @description As `GET /v1/documents/any`. */
+            documents_any?: components["schemas"]["DocumentsAnyDto"] | null;
+            /** @description As `GET /v1/members/roster`. */
+            member_roster?: components["schemas"]["MemberRosterEntryDto"][] | null;
+            /** @description As `GET /v1/notifications?limit=50`. */
+            notifications?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description As `GET /v1/event-types`. */
+            event_types?: components["schemas"]["EventTypeDto"][] | null;
+            /** @description As `GET /v1/events/channel-meetings`. */
+            channel_meetings?: components["schemas"]["ChannelMeetingDto"][] | null;
+            /** @description As `GET /v1/council-events` with no `since`. */
+            council_events?: components["schemas"]["ChapterCouncilEventDto"][] | null;
+            /** @description As `GET /v1/activity/now`. */
+            events_now?: components["schemas"]["ActivityNowDto"] | null;
+            /** @description As `GET /v1/activity/needs-you`. */
+            needs_you?: components["schemas"]["NeedsYouDto"] | null;
+            /** @description As `GET /v1/tasks?scope=mine_open&limit=200`. */
+            my_open_tasks?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** @description As `GET /v1/threads`. */
+            threads?: components["schemas"]["MemberThreadDto"][] | null;
+            /** @description As `GET /v1/shared-conversations`. */
+            shared_conversations?: components["schemas"]["SharedConversationListDto"] | null;
+            /** @description As `GET /v1/scheduled-messages` with no channel. */
+            scheduled_messages?: components["schemas"]["ScheduledMessageDto"][] | null;
+            /** @description As `GET /v1/chat/timeout`. */
+            chat_timeout?: components["schemas"]["MyChatModerationDto"] | null;
+            /** @description As `GET /v1/ai/consent`. Absent while AI is off. */
+            ai_consent?: components["schemas"]["AiConsentStateDto"] | null;
         };
     };
     responses: never;
@@ -46405,37 +46429,6 @@ export interface operations {
             };
         };
     };
-    BootstrapController_getBootstrap_v1: {
-        parameters: {
-            query?: {
-                /** @description Comma-separated sections to read; every section when omitted. A client batching its first-screen reads asks for the ones it is about to read. A name the API does not know is ignored, so a section a later API drops costs an older client only that section. */
-                include?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BootstrapDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     CouncilsController_create_v1: {
         parameters: {
             query?: never;
@@ -48467,6 +48460,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BootstrapController_getBootstrap_v1: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated sections to read; every section when omitted. A client batching its first-screen reads asks for the ones it is about to read. A name the API does not know is ignored, so a section a later API drops costs an older client only that section. */
+                include?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootstrapDto"];
+                };
             };
             /** @description Error */
             default: {

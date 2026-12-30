@@ -32,5 +32,7 @@ import { RbacModule } from '../rbac/rbac.module';
       useClass: SupabaseChatNotificationPreferenceRepository,
     },
   ],
+  // The bootstrap's section.
+  exports: [SharedConversationService],
 })
 export class SharedConversationModule {}

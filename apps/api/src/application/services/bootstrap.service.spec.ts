@@ -1,17 +1,29 @@
 import { Logger } from '@nestjs/common';
-import { INBOX_FIRST_PAGE_SIZE } from '@repo/validation';
+import { INBOX_FIRST_PAGE_SIZE, TASK_LIST_PAGE_SIZE } from '@repo/validation';
 import { NotAllowedError } from '#domain/errors/domain-error';
 import {
   BOOTSTRAP_SECTION_NAMES,
   BootstrapService,
   LOCAL_SAFE_BOOTSTRAP_SECTIONS,
 } from './bootstrap.service';
+import type { ActivityNeedsYouService } from './activity-needs-you.service';
+import type { ActivityService } from './activity.service';
+import type { AiConsentService } from './ai/ai-consent.service';
+import type { ChapterCouncilEventService } from './chapter-council-event.service';
 import type { ChapterDocumentService } from './chapter-document.service';
 import type { ChapterService } from './chapter.service';
 import type { ChatBackgroundService } from './chat-background.service';
 import type { ChatBlockService } from './chat-block.service';
 import type { ChatCategoryService } from './chat-category.service';
 import type { ChatMentionService } from './chat-mention.service';
+import type { ChatMuteService } from './chat-mute.service';
+import type { ChatScheduledMessageService } from './chat-scheduled-message.service';
+import type { ChatThreadService } from './chat-thread.service';
+import type { ChatTimeoutService } from './chat-timeout.service';
+import type { EventChannelService } from './event-channel.service';
+import type { EventTypeService } from './event-type.service';
+import type { SharedConversationService } from './shared-conversation.service';
+import type { TaskReadService } from './task-read.service';
 import type { ChatNotificationPreferenceService } from './chat-notification-preference.service';
 import type { ChatSidebarService } from './chat-sidebar.service';
 import type { ChatChannelListService } from './chat-channel-list.service';
@@ -28,6 +40,21 @@ import type { UserService } from './user.service';
 
 const USER = 'user-1';
 const CHAPTER = 'chapter-1';
+
+const SCHEDULED = {
+  id: 's-1',
+  channel_id: 'c-1',
+  content: 'Later',
+  mention_picks: [],
+  attachments: [{ filename: 'a.pdf', content_type: 'application/pdf' }],
+  reply_to_id: null,
+  thread_root_id: null,
+  send_at: '2026-12-31T12:00:00.000Z',
+  status: 'pending',
+  failure_reason: null,
+  created_at: '2026-12-30T12:00:00.000Z',
+  updated_at: '2026-12-30T12:00:00.000Z',
+};
 
 function build() {
   const users = {
@@ -119,6 +146,40 @@ function build() {
     findByChapter: jest.fn().mockResolvedValue([{ id: 'd-1' }]),
     hasVisible: jest.fn().mockResolvedValue(true),
   };
+  const eventTypes = { list: jest.fn().mockResolvedValue([{ id: 't-1' }]) };
+  const eventChannels = {
+    nextMeetings: jest.fn().mockResolvedValue([{ channel_id: 'c-1' }]),
+  };
+  const councilEvents = { list: jest.fn().mockResolvedValue([{ id: 'ce-1' }]) };
+  const activity = { getNow: jest.fn().mockResolvedValue({ events: [] }) };
+  const needsYou = { getNeedsYou: jest.fn().mockResolvedValue({ asks: [] }) };
+  const tasks = {
+    listOwnOpen: jest.fn().mockResolvedValue([{ id: 'task-1' }]),
+  };
+  const threads = {
+    getMemberThreads: jest.fn().mockResolvedValue([{ id: 'th-1' }]),
+  };
+  const sharedConversations = {
+    list: jest.fn().mockResolvedValue({ conversations: [] }),
+  };
+  // As the row is stored: more than the route lets out.
+  const scheduledMessages = {
+    list: jest.fn().mockResolvedValue([
+      {
+        ...SCHEDULED,
+        user_id: USER,
+        chapter_id: CHAPTER,
+        attachments: [{ ...SCHEDULED.attachments[0], storage_path: 'secret' }],
+      },
+    ]),
+  };
+  const timeouts = {
+    mine: jest.fn().mockResolvedValue({ timed_out_until: null }),
+  };
+  const mutes = { mine: jest.fn().mockResolvedValue([]) };
+  const aiConsent = {
+    getConsentState: jest.fn().mockResolvedValue({ answer: null }),
+  };
   const service = new BootstrapService(
     users as unknown as UserService,
     newFrappPreview as unknown as NewFrappPreviewService,
@@ -139,6 +200,18 @@ function build() {
     blocks as unknown as ChatBlockService,
     events as unknown as EventService,
     documents as unknown as ChapterDocumentService,
+    eventTypes as unknown as EventTypeService,
+    eventChannels as unknown as EventChannelService,
+    councilEvents as unknown as ChapterCouncilEventService,
+    activity as unknown as ActivityService,
+    needsYou as unknown as ActivityNeedsYouService,
+    tasks as unknown as TaskReadService,
+    threads as unknown as ChatThreadService,
+    sharedConversations as unknown as SharedConversationService,
+    scheduledMessages as unknown as ChatScheduledMessageService,
+    timeouts as unknown as ChatTimeoutService,
+    mutes as unknown as ChatMuteService,
+    aiConsent as unknown as AiConsentService,
   );
   return {
     service,
@@ -160,12 +233,29 @@ function build() {
     blocks,
     events,
     documents,
+    eventTypes,
+    eventChannels,
+    councilEvents,
+    activity,
+    needsYou,
+    tasks,
+    threads,
+    sharedConversations,
+    scheduledMessages,
+    timeouts,
+    mutes,
+    aiConsent,
   };
 }
 
 describe('BootstrapService', () => {
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    // A provider's key turns AI on (`isAiEnabled`).
+    jest.replaceProperty(process, 'env', {
+      NODE_ENV: 'test',
+      ANTHROPIC_API_KEY: 'test',
+    });
   });
   afterEach(() => jest.restoreAllMocks());
 
@@ -218,7 +308,49 @@ describe('BootstrapService', () => {
       documents_any: { any: true },
       member_roster: [{ user_id: USER }],
       notifications: [{ id: 'n-1', action: null }],
+      event_types: [{ id: 't-1' }],
+      channel_meetings: [{ channel_id: 'c-1' }],
+      council_events: [{ id: 'ce-1' }],
+      events_now: { events: [] },
+      needs_you: { asks: [] },
+      my_open_tasks: [{ id: 'task-1' }],
+      threads: [{ id: 'th-1' }],
+      shared_conversations: { conversations: [] },
+      // The route's view: no author, chapter or storage path.
+      scheduled_messages: [SCHEDULED],
+      chat_timeout: { timed_out_until: null, mutes: [] },
+      ai_consent: { answer: null },
     });
+  });
+
+  it('leaves out what a council would be refused on its own route', async () => {
+    const m = build();
+
+    const sections = await m.service.load(USER, CHAPTER, undefined, {
+      tenantKind: 'council',
+    });
+
+    expect(
+      BOOTSTRAP_SECTION_NAMES.filter((name) => !(name in sections)),
+    ).toEqual([
+      'event_types',
+      'channel_meetings',
+      'council_events',
+      'events_now',
+      'my_open_tasks',
+    ]);
+    expect(m.councilEvents.list).not.toHaveBeenCalled();
+  });
+
+  // `null` would say the read failed, and stop a deploy with AI off.
+  it('leaves the consent read to its route while AI is off here', async () => {
+    jest.replaceProperty(process, 'env', { NODE_ENV: 'test' });
+    const m = build();
+
+    await expect(
+      m.service.load(USER, CHAPTER, ['ai_consent']),
+    ).resolves.toEqual({});
+    expect(m.aiConsent.getConsentState).not.toHaveBeenCalled();
   });
 
   // Parity with the routes: each section calls the method its route calls,
@@ -226,7 +358,9 @@ describe('BootstrapService', () => {
   it('reads each section for the caller and the guarded chapter', async () => {
     const m = build();
 
-    await m.service.load(USER, CHAPTER);
+    await m.service.load(USER, CHAPTER, undefined, {
+      enabledModules: { polls: false },
+    });
 
     expect(m.users.findProfile).toHaveBeenCalledWith(USER);
     expect(m.users.whatsNewSeen).toHaveBeenCalledWith(USER);
@@ -264,6 +398,31 @@ describe('BootstrapService', () => {
       undefined,
     );
     expect(m.documents.hasVisible).toHaveBeenCalledWith(CHAPTER, USER);
+    expect(m.eventTypes.list).toHaveBeenCalledWith(CHAPTER);
+    expect(m.eventChannels.nextMeetings).toHaveBeenCalledWith(CHAPTER, USER);
+    expect(m.councilEvents.list).toHaveBeenCalledWith(CHAPTER, USER);
+    // The chapter's module switches, as the routes pass them.
+    expect(m.activity.getNow).toHaveBeenCalledWith(
+      CHAPTER,
+      USER,
+      { polls: false },
+      { now: expect.any(Date) as Date },
+    );
+    expect(m.needsYou.getNeedsYou).toHaveBeenCalledWith(
+      CHAPTER,
+      USER,
+      { polls: false },
+      expect.any(Date),
+    );
+    expect(m.tasks.listOwnOpen).toHaveBeenCalledWith(CHAPTER, USER, {
+      limit: TASK_LIST_PAGE_SIZE,
+    });
+    expect(m.threads.getMemberThreads).toHaveBeenCalledWith(CHAPTER, USER);
+    expect(m.sharedConversations.list).toHaveBeenCalledWith(CHAPTER, USER);
+    expect(m.scheduledMessages.list).toHaveBeenCalledWith(CHAPTER, USER);
+    expect(m.timeouts.mine).toHaveBeenCalledWith(CHAPTER, USER);
+    expect(m.mutes.mine).toHaveBeenCalledWith(CHAPTER, USER);
+    expect(m.aiConsent.getConsentState).toHaveBeenCalledWith(USER);
   });
 
   it('reads only the sections `include` names', async () => {
@@ -374,6 +533,11 @@ describe('BootstrapService', () => {
       ['current_chapter', ['current_chapter'] as const],
       ['member_roster', ['member_roster'] as const],
       ['documents', ['documents'] as const],
+      ['event_types', ['event_types'] as const],
+      ['council_events', ['council_events'] as const],
+      ['scheduled_messages', ['scheduled_messages'] as const],
+      ['chat_timeout', ['chat_timeout'] as const],
+      ['ai_consent', ['ai_consent'] as const],
       ['chat_background_default', ['chat_background_default'] as const],
     ])(
       'refuses section outside LOCAL_SAFE_BOOTSTRAP_SECTIONS (%s)',

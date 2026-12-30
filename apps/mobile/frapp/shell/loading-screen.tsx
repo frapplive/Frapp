@@ -39,7 +39,8 @@ export function LoadingScreen({
   );
 }
 
-function RowsBars({ title }: { title?: string }) {
+/** The still shape of rows, for a screen that draws its own header. */
+export function RowsBars({ title }: { title?: string }) {
   return (
     <Skeleton label={title ? LOADING_WORDS.page(title) : LOADING_WORDS.label}>
       <View style={styles.body}>

@@ -11,6 +11,7 @@ import { CachedRosterProvider } from "@repo/hooks";
 import type { HomeHeights } from "@repo/hooks/home-places";
 import {
   KEPT_HOME_PART,
+  KEPT_LAST_MEETING_PART,
   KEPT_OPEN_PART,
   KeptShellContextProvider,
   keptShellFrom,
@@ -158,20 +159,29 @@ export function useKeptCopy(): {
   return useMemo(() => ({ keepOpen, forget }), [keepOpen, forget]);
 }
 
-/** Keeps how tall the sections over the channels were, for the next launch. */
-export function useKeepHomeHeights(): (heights: HomeHeights) => void {
+/** Keeps a height for the next launch, under its own row. */
+function useKeepRow<T>(
+  part: typeof KEPT_HOME_PART | typeof KEPT_LAST_MEETING_PART,
+): (value: T) => void {
   const [authUserId, chapterId] = useKeptShellScope();
   return useCallback(
-    (heights) => {
+    (value) => {
       if (!authUserId || !chapterId) return;
       writeKeptShellRow(
         firstPaintGeneration(),
         { authUserId, chapterId },
-        KEPT_HOME_PART,
-        heights,
+        part,
+        value,
         Date.now(),
       );
     },
-    [authUserId, chapterId],
+    [authUserId, chapterId, part],
   );
 }
+
+/** Keeps how tall the sections over the channels were, for the next launch. */
+export const useKeepHomeHeights = () => useKeepRow<HomeHeights>(KEPT_HOME_PART);
+
+/** Keeps how tall Resources' last meeting was, for the next launch. */
+export const useKeepLastMeeting = () =>
+  useKeepRow<number>(KEPT_LAST_MEETING_PART);

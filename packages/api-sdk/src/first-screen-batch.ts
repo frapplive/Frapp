@@ -1,5 +1,5 @@
 import type { Middleware } from "openapi-fetch";
-import { INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
+import { INBOX_FIRST_PAGE_SIZE, TASK_LIST_PAGE_SIZE } from "@repo/validation";
 import { mintRequestId, REQUEST_ID_HEADER } from "./request-id";
 import type { components, paths } from "./types";
 
@@ -9,7 +9,7 @@ export type BootstrapSection = keyof components["schemas"]["BootstrapDto"];
 /**
  * The reads `GET /v1/bootstrap` answers, by the route each stands in for
  * (#4709). Only routes that take no path or query parameter are here, plus
- * the inbox at the one page the bootstrap reads.
+ * the two {@link FIXED_QUERIES} names, at the one page the bootstrap reads.
  */
 const SECTION_BY_PATH: Readonly<Record<string, BootstrapSection>> = {
   // Checked against the generated paths (the `satisfies` below), so a route
@@ -39,7 +39,26 @@ const SECTION_BY_PATH: Readonly<Record<string, BootstrapSection>> = {
   "/v1/documents/any": "documents_any",
   "/v1/members/roster": "member_roster",
   "/v1/notifications": "notifications",
+  "/v1/event-types": "event_types",
+  "/v1/events/channel-meetings": "channel_meetings",
+  "/v1/council-events": "council_events",
+  "/v1/activity/now": "events_now",
+  "/v1/activity/needs-you": "needs_you",
+  "/v1/tasks": "my_open_tasks",
+  "/v1/threads": "threads",
+  "/v1/shared-conversations": "shared_conversations",
+  "/v1/scheduled-messages": "scheduled_messages",
+  "/v1/chat/timeout": "chat_timeout",
+  "/v1/ai/consent": "ai_consent",
 } satisfies Partial<Record<keyof paths, BootstrapSection>>;
+
+/** The sections that answer a route at one exact query, and that query. */
+const FIXED_QUERIES: Partial<
+  Record<BootstrapSection, Readonly<Record<string, string>>>
+> = {
+  notifications: { limit: String(INBOX_FIRST_PAGE_SIZE) },
+  my_open_tasks: { scope: "mine_open", limit: String(TASK_LIST_PAGE_SIZE) },
+};
 
 /**
  * Sections that read the same whatever chapter is active. A read for one of
@@ -55,6 +74,7 @@ const USER_SECTIONS: ReadonlySet<BootstrapSection> = new Set([
   "release_ring",
   "chapters",
   "settings",
+  "ai_consent",
 ]);
 
 /**
@@ -72,13 +92,11 @@ export function bootstrapSectionFor(
   const keys = Object.keys(query ?? {}).filter(
     (key) => query?.[key] !== undefined,
   );
-  if (section === "notifications") {
-    const onlyLimit = keys.length === 1 && keys[0] === "limit";
-    return onlyLimit && Number(query?.limit) === INBOX_FIRST_PAGE_SIZE
-      ? section
-      : null;
-  }
-  return keys.length === 0 ? section : null;
+  const fixed = FIXED_QUERIES[section] ?? {};
+  return keys.length === Object.keys(fixed).length &&
+    keys.every((key) => String(query?.[key]) === fixed[key])
+    ? section
+    : null;
 }
 
 /** How long a batch waits for more reads after its first. */
@@ -137,6 +155,28 @@ const SHELL_SECTIONS: ReadonlySet<BootstrapSection> = new Set([
   "current_chapter",
   "member_roster",
   "settings",
+]);
+
+/**
+ * The last layer of an open: what the app asks for around the page, which
+ * the page itself doesn't wait for (the marks on the sidebar, Needs you, what
+ * the composer checks). Each was a request of its own, so an open sent eleven
+ * more, each through the whole guard chain (#9459). They always go apart from
+ * the shell's and the page's sections, so the slowest of them never holds
+ * those back: a lone one goes to its own route instead of joining them.
+ */
+const AROUND_SECTIONS: ReadonlySet<BootstrapSection> = new Set([
+  "event_types",
+  "channel_meetings",
+  "council_events",
+  "events_now",
+  "needs_you",
+  "my_open_tasks",
+  "threads",
+  "shared_conversations",
+  "scheduled_messages",
+  "chat_timeout",
+  "ai_consent",
 ]);
 
 /**
@@ -311,8 +351,9 @@ function batchFor(
  * the bootstrap covers for {@link FIRST_SCREEN_BATCH_WINDOW_MS}; every covered
  * read that arrives in that window joins it, and the batch goes out as one
  * bootstrap call that `include`s the sections asked for (plus companions), or
- * as two at once, the shell's sections and the page's, when each side has two
- * or more ({@link SHELL_SECTIONS}, #5049). Each read
+ * as one per layer at once: the shell's sections, the page's
+ * ({@link SHELL_SECTIONS}, #5049) and what sits around the page
+ * ({@link AROUND_SECTIONS}). Each read
  * then gets its own section as an ordinary 200, so the hooks above see the
  * same body their own route would have answered and need no change.
  *
@@ -345,38 +386,50 @@ export function createFirstScreenBatchMiddleware(options: {
 }): Middleware {
   const windowMs = options.windowMs ?? FIRST_SCREEN_BATCH_WINDOW_MS;
 
+  const alone = (waiters: Waiter[]) => {
+    for (const waiter of waiters) waiter.resolve(undefined);
+  };
+  const sectionsOf = (waiters: Waiter[]) => [
+    ...new Set(waiters.map((w) => w.section)),
+  ];
+
   /**
-   * Splits a batch into its layers (shell, then the page) and sends each at
-   * once, when each layer is worth a bootstrap call of its own; otherwise the
-   * batch goes out whole, as before the split. Companions are worked out for
-   * the whole batch, so none is fetched twice, and each rides the layer that
-   * shares its kind: What's new with the shell, the nav's "not set up yet"
-   * read (documents_any) with the page, so the shell's answer never
-   * waits on them.
+   * Splits a batch into its layers and sends each at once. What sits around
+   * the page always goes apart ({@link AROUND_SECTIONS}). The shell and the
+   * page split when each is worth a bootstrap call of its own; otherwise they
+   * go out whole. Companions are worked out for the two together, so none is
+   * fetched twice, and each rides the layer that shares its kind: What's new
+   * with the shell, the nav's "not set up yet" read (documents_any) with the
+   * page, so the shell's answer never waits on them.
    */
   const send = (batch: Batch) => {
     if (batch.chapter === null) {
-      for (const waiter of batch.waiters) waiter.resolve(undefined);
+      alone(batch.waiters);
       return;
     }
-    const asked = [...new Set(batch.waiters.map((w) => w.section))];
+    const around = batch.waiters.filter((w) => AROUND_SECTIONS.has(w.section));
+    if (sectionsOf(around).length < FIRST_SCREEN_BATCH_MIN_SECTIONS) {
+      alone(around);
+    } else {
+      void sendLayer(batch, around, []);
+    }
+    const screen = batch.waiters.filter((w) => !AROUND_SECTIONS.has(w.section));
+    const asked = sectionsOf(screen);
     if (asked.length < FIRST_SCREEN_BATCH_MIN_SECTIONS) {
-      for (const waiter of batch.waiters) waiter.resolve(undefined);
+      alone(screen);
       return;
     }
     const companions = [
       ...new Set(asked.flatMap((section) => COMPANIONS[section] ?? [])),
     ].filter((section) => !asked.includes(section));
     const isShell = (section: BootstrapSection) => SHELL_SECTIONS.has(section);
-    const shell = batch.waiters.filter((w) => isShell(w.section));
-    const page = batch.waiters.filter((w) => !isShell(w.section));
-    const sections = (waiters: Waiter[]) =>
-      new Set(waiters.map((w) => w.section)).size;
+    const shell = screen.filter((w) => isShell(w.section));
+    const page = screen.filter((w) => !isShell(w.section));
     if (
-      sections(shell) < FIRST_SCREEN_BATCH_MIN_SECTIONS ||
-      sections(page) < FIRST_SCREEN_BATCH_MIN_SECTIONS
+      sectionsOf(shell).length < FIRST_SCREEN_BATCH_MIN_SECTIONS ||
+      sectionsOf(page).length < FIRST_SCREEN_BATCH_MIN_SECTIONS
     ) {
-      void sendLayer(batch, batch.waiters, companions);
+      void sendLayer(batch, screen, companions);
       return;
     }
     void sendLayer(batch, shell, companions.filter(isShell));
@@ -392,7 +445,7 @@ export function createFirstScreenBatchMiddleware(options: {
     waiters: Waiter[],
     companions: BootstrapSection[],
   ) => {
-    const asked = [...new Set(waiters.map((w) => w.section))];
+    const asked = sectionsOf(waiters);
     const companionKeys = companions.map((section) =>
       stashKey(batch.session, batch.chapter, section),
     );

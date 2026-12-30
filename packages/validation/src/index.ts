@@ -437,6 +437,7 @@ export * from "./task-due";
 // Asking for more time on a task (#6096).
 export * from "./task-extension";
 export * from "./task-follower";
+export * from "./task-list";
 // Mentioning a task in chat with `+` (#6485).
 export * from "./task-mention";
 // Nudging someone about a task (#8003).

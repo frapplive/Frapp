@@ -142,6 +142,12 @@ const LOCAL_SAFE_BOOTSTRAP_ROUTES: Readonly<
   geofences: 'GET geofences',
   documents_any: 'GET documents/any',
   notifications: 'GET notifications',
+  channel_meetings: 'GET events/channel-meetings',
+  events_now: 'GET activity/now',
+  needs_you: 'GET activity/needs-you',
+  my_open_tasks: 'GET tasks',
+  threads: 'GET threads',
+  shared_conversations: 'GET shared-conversations',
 };
 
 interface MarkedRoute extends ControllerRoute {

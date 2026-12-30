@@ -121,6 +121,7 @@ describe("useSettingsPages while an answer is out", () => {
   const draw = (
     answers: Record<string, Promise<Answer> | Answer>,
     kept = KEPT,
+    platform: "web" | "phone" = "web",
   ) => {
     const Client = createHookWrapper({
       client: {
@@ -129,7 +130,7 @@ describe("useSettingsPages while an answer is out", () => {
       chapterId: "chapter-1",
       displayName: "SettingsListWrapper",
     });
-    return renderHook(() => useSettingsPages("web"), {
+    return renderHook(() => useSettingsPages(platform), {
       wrapper: ({ children }) => (
         <KeptShellContextProvider value={kept}>
           <Client>{children}</Client>
@@ -237,6 +238,26 @@ describe("useSettingsPages while an answer is out", () => {
     const all = result.current.list.still.map(({ id }) => id);
     expect(all.slice(0, early.length)).toEqual(early);
     expect(all).not.toContain("intelligence");
+  });
+
+  // Its Chapter settings is a screen of its own, which no personal row moves.
+  it("stops each of the phone's lists by itself", async () => {
+    const result = draw(
+      {
+        "/v1/users/me/permissions": { data: { permissions: ["*"] } },
+        "/v1/chapters/current": { data: {} },
+      },
+      KEPT,
+      "phone",
+    );
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    const early = result.current.list.still.map(({ id }) => id);
+    expect(early).not.toContain("account");
+    expect(early).toEqual(
+      expect.arrayContaining(["chapter-profile", "semester", "roles"]),
+    );
+    expect(early).not.toContain("chapter-intelligence");
+    expect(early).not.toContain("reports");
   });
 
   it("lists the AI pages by what this device last heard", () => {

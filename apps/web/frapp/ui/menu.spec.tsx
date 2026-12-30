@@ -114,6 +114,16 @@ describe("lazy menu entries", () => {
     ]);
   });
 
+  it("leaves a right click to the browser with nothing to offer", () => {
+    render(
+      <ContextMenu entries={[]} label="Nothing yet">
+        <span>Kept row</span>
+      </ContextMenu>,
+    );
+    fireEvent.contextMenu(screen.getByText("Kept row"));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("builds entries only when ContextMenu opens", async () => {
     const user = userEvent.setup();
     const buildContext = vi.fn(() => GIVEN);

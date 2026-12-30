@@ -11,12 +11,17 @@ import {
   type ShellPlace,
 } from "@repo/validation";
 import { activityStandingQuery } from "./activity-standing";
+import { aiSuggestionsQuery } from "./use-ai-suggestions";
 import { resourcesViews } from "./backwork-view";
 import { memberBirthdaysQuery } from "./calendar-birthdays";
 import { useMeetingsOn } from "./chapter-gates";
 import { councilChaptersQuery } from "./use-council-chapters";
 import { councilEventsQuery } from "./use-council-events";
-import { documentsQuery, documentsSummaryQuery } from "./use-documents";
+import {
+  documentStarsQuery,
+  documentsQuery,
+  documentsSummaryQuery,
+} from "./use-documents";
 import { eventTypesQuery } from "./use-event-types";
 import { councilOfficersQuery } from "./use-council-officers";
 import { councilQuery } from "./use-councils";
@@ -29,6 +34,7 @@ import {
 import { invitedListQuery } from "./use-invites";
 import { joinRequestsQuery } from "./use-join-requests";
 import { meetingsQuery } from "./use-meetings";
+import { openTasksQuery } from "./use-open-tasks";
 import { membersQuery } from "./use-members";
 import { photoAlbumQuery, photoAlbumsQuery } from "./use-photo-albums";
 import { pledgeClassesQuery } from "./use-pledge-classes";
@@ -67,6 +73,7 @@ export type PlaceReadContext = {
  */
 export type PageWithReads =
   | Exclude<ShellPlace, "messages" | "chapterSettings">
+  | "tasks"
   | "profile"
   | "suggestions"
   | "councilCalendar"
@@ -96,9 +103,22 @@ export const PLACE_READS: Readonly<
     one(memberBirthdaysQuery(client, chapterId)),
     ...(meetingsOn ? [one(meetingsQuery(client, chapterId))] : []),
   ],
+  // Its suggestions are an officer's, and none in a chat only chapter, as the
+  // page itself reads them (`useCalendarTaskView`).
+  tasks: ({ client, chapterId, permissions, access }) => [
+    one(tasksQuery(client, chapterId)),
+    one(openTasksQuery(client, chapterId)),
+    ...(!access.chatOnly &&
+    (can("tasks:manage", permissions) || can("events:update", permissions))
+      ? [one(aiSuggestionsQuery(client, chapterId))]
+      : []),
+  ],
   resources: ({ client, chapterId, access }) =>
     resourcesViews(access).includes("documents")
-      ? [one(documentsSummaryQuery(client, chapterId))]
+      ? [
+          one(documentsSummaryQuery(client, chapterId)),
+          one(documentStarsQuery(client, chapterId)),
+        ]
       : [],
   directory: ({ client, chapterId, permissions, access }) => [
     one(membersQuery(client, chapterId)),
@@ -157,8 +177,12 @@ export const PLACE_READS: Readonly<
 function hasPage(page: PageWithReads, access: ShellAccess): boolean {
   switch (page) {
     case "profile":
-    case "suggestions":
       return true;
+    // A council has no board: the API serves it to chapters (#8869).
+    case "suggestions":
+      return access.kind !== "council";
+    case "tasks":
+      return hasShellPlace("calendar", access);
     case "councilCalendar":
       return hasCouncilCalendar(access);
     case "councilChapters":

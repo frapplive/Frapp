@@ -64,10 +64,12 @@ export function warmTargetOf(address: string): WarmTarget | null {
     if (folder) record = { kind: "folder", id: folder };
   }
   const channelId = chats ? id(chat.channel) : null;
+  // Tasks is a view of Calendar's page, with reads of its own.
+  const tasks = place === "calendar" && id(events.view) === "tasks";
   return {
     path: url.pathname,
     address: url.pathname + url.search,
-    place,
+    place: tasks ? "tasks" : place,
     record,
     channelId,
   };

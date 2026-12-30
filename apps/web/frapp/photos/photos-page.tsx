@@ -12,6 +12,9 @@ import {
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { failureLine } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
+import { hasCover, type StillAlbum } from "@repo/hooks/kept-lists";
+import { useStillAlbums } from "@repo/hooks/still-list";
+import { useGateOpen } from "@repo/hooks/kept-gate";
 import { useKeptView } from "@repo/hooks/kept-view";
 import {
   DOCKED_PANELS,
@@ -29,12 +32,14 @@ import {
 import { toastLine } from "../root/toast-bridge";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useRecordBack } from "../shell/place-address";
+import { FrappLoading } from "../shell/system-pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { warmsAddress } from "../shell/warms-address";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
+import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { errorToast } from "@repo/ui/web/toast";
 import { AddPhotosPane } from "./add-photos";
@@ -72,6 +77,13 @@ const ADD_PANEL = DOCKED_PANELS.photos.add;
  * albums: the shell draws no door to it and its gate moves a council on.
  */
 export function PhotosPage() {
+  // Its own page draws from the kept names while the access check is out
+  // (`drawsBeforeCheck`); an album waits.
+  const bare = useSearchParams().size === 0;
+  return useGateOpen() || bare ? <AlbumsPage /> : <FrappLoading />;
+}
+
+function AlbumsPage() {
   const router = useRouter();
   const page = shellPage(PLACE_PATHS.photos);
   const onClose = page.closes ? () => router.push(CHAT_PATH) : undefined;
@@ -100,8 +112,18 @@ export function PhotosPage() {
   const openAdd = () => pushAddress({ [A.panel]: ADD_PANEL });
   const closeAdd = () => closeAddress([A.panel]);
 
-  const albums = albumsQuery.data;
-  const listed = albums?.find((album) => album.id === openId) ?? null;
+  // Until the albums are in, the names this device kept: a cover and what
+  // may be changed come with the read.
+  const { still, unread } = useStillAlbums(albumsQuery);
+  const albums: StillAlbum[] | undefined =
+    albumsQuery.data ?? still ?? undefined;
+  useFailureToast(
+    unread && openId === null
+      ? actionFailure(unread.error, PHOTOS_COPY.loadFailed)
+      : null,
+    { track: "photos: read failed", retry: unread?.retry },
+  );
+  const listed = albumsQuery.data?.find((album) => album.id === openId) ?? null;
   const gone = useGoneAfterRecheck(openId, albumsQuery, (data, id) =>
     data.some((album) => album.id === id),
   );
@@ -231,7 +253,7 @@ export function PhotosPage() {
     : (albums ?? []);
 
   let body;
-  if (albumsQuery.isPending) {
+  if (albumsQuery.isPending && !albums) {
     body = <AlbumsBars />;
   } else if (!albums) {
     body = (
@@ -257,7 +279,7 @@ export function PhotosPage() {
               key={album.id}
               album={album}
               // An album nobody has filled is no bigger than the rest.
-              lead={index === 0 && album.cover !== null}
+              lead={index === 0 && hasCover(album)}
               busy={busyId === album.id}
               entries={albumEntries(album)}
               warm={warmsAddress(
