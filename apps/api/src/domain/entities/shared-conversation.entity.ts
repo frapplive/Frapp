@@ -150,6 +150,8 @@ export interface SharedDmRow {
   closed: boolean;
   /** Null is no limit. */
   texts_left: number | null;
+  /** The other person has written in it. */
+  they_wrote: boolean;
   /** The reader hid it, and nothing new has been said since. */
   hidden: boolean;
   unread_count: number;

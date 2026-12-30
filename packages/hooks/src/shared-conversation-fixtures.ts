@@ -62,6 +62,7 @@ export function directFixture(
     closed: null,
     can_post: true,
     texts_left: null,
+    can_report: true,
     hidden: false,
     unread: {
       channel_id: id,

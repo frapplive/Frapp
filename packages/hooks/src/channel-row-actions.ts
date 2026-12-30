@@ -67,13 +67,6 @@ export function newChannelHereLabel(categoryName: string | null): string {
 /** Mobile's way into the chapter order (#3838); web drags in the rail itself. */
 export const ARRANGE_CHANNELS_LABEL = "Arrange channels";
 
-/**
- * Whether the other person has written in a conversation with someone at
- * another chapter. Until then there is nothing of theirs to report.
- */
-export const theyHaveWritten = (channel: { texts_left?: number | null }) =>
-  typeof channel.texts_left !== "number";
-
 /** The permission behind Edit channel and Delete channel. */
 export const MANAGE_CHANNELS_PERMISSION = "channels:manage";
 
@@ -87,8 +80,8 @@ export interface ChannelRowActionInput {
      * known, which offers neither opening nor making one.
      */
     photo_album_id?: string | null;
-    /** A number until the other person at another chapter has answered. */
-    texts_left?: number | null;
+    /** Someone at another chapter has written in it. */
+    can_report?: boolean;
   };
   /** The row is unread by the server's counts. Unknown counts are `false`. */
   unread: boolean;
@@ -164,9 +157,7 @@ export function channelRowActions({
     if (surface.people && !outside) own.push("people");
     if (surface.copyLink) own.push("copy-link");
     if (canHideConversation(channel) && !channel.hidden) own.push("hide");
-    if (surface.report && outside && theyHaveWritten(channel)) {
-      own.push("report");
-    }
+    if (surface.report && outside && channel.can_report) own.push("report");
     return { member: own, officer: [] };
   }
   // A system channel (`#chapter-audit`, the audit log's mirror) offers no

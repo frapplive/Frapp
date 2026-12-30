@@ -172,13 +172,13 @@ describe("channelRowActions", () => {
   });
 
   it("offers a conversation with someone at another chapter only what is the member's own, then Report", () => {
-    const offered = (over: { hidden?: boolean; texts_left?: number } = {}) =>
+    const offered = (over: { hidden?: boolean; can_report?: boolean } = {}) =>
       channelRowActions(
         input({
           channel: {
             type: "SHARED_DM",
             name: "Kai Reyes",
-            texts_left: null,
+            can_report: true,
             ...over,
           },
           permissions: ["*"],
@@ -200,7 +200,7 @@ describe("channelRowActions", () => {
     });
     expect(offered({ hidden: true }).member).not.toContain("hide");
     // Nothing of theirs to report until they have written.
-    expect(offered({ texts_left: 0 }).member).not.toContain("report");
+    expect(offered({ can_report: false }).member).not.toContain("report");
   });
 
   describe("a channel's photo album", () => {

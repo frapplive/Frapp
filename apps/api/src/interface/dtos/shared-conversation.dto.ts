@@ -246,6 +246,12 @@ export class SharedDirectDto {
 
   @ApiProperty({
     description:
+      'The other person has written in it, so there is something to report with `POST /v1/chat/reports/conversations`.',
+  })
+  can_report: boolean;
+
+  @ApiProperty({
+    description:
       'The caller hid it with `POST /v1/channels/{id}/leave`, and nothing new was said since.',
   })
   hidden: boolean;

@@ -51,6 +51,7 @@ const direct = (over: Partial<SharedDmRow> = {}): SharedDmRow => ({
   title: 'Archon',
   closed: false,
   texts_left: null,
+  they_wrote: true,
   hidden: false,
   unread_count: 2,
   mention_count: 0,
@@ -300,6 +301,7 @@ describe('SharedConversationService', () => {
         closed: null,
         can_post: true,
         texts_left: null,
+        can_report: true,
         hidden: false,
         unread: {
           channel_id: 'direct-1',
@@ -338,9 +340,11 @@ describe('SharedConversationService', () => {
         texts_left: 0,
         closed: null,
       });
-      expect((await only({ closed: true })).row).toMatchObject({
+      const left = await only({ closed: true, they_wrote: false });
+      expect(left.row).toMatchObject({
         can_post: false,
         texts_left: null,
+        can_report: false,
         closed: 'gone',
       });
       const { list, row } = await only({}, { until: null });

@@ -3,7 +3,6 @@ import { FIRST_MESSAGE_WORDS } from "@repo/validation";
 import {
   hasNewMessageDraft,
   keepNewMessageDraft,
-  letNewMessageDraftGo,
   readNewMessageDraft,
   sendFirstMessage,
   stageFirstMessage,
@@ -196,12 +195,22 @@ describe("a new message left unsent", () => {
     takeOutsideFromDraft("me", "ch3");
     expect(draft()).toEqual({ to: ["u1"], text: "Dues are late\nMixer?" });
 
-    // Sent: what waited behind is the draft again, then nothing is.
+    // Back to someone whose message is the one waiting: it is theirs again,
+    // and whoever else is waiting still is.
     writeDraftToOutside("me", "ch3", kai);
-    letNewMessageDraftGo("me", "ch3");
-    expect(draft().to).toEqual(["u1"]);
-    letNewMessageDraftGo("me", "ch3");
-    expect(draft()).toEqual({ to: [], text: "" });
+    keepNewMessageDraft("me", "ch3", { ...draft(), text: "Rides?" });
+    writeDraftToOutside("me", "ch3", lee);
+    writeDraftToOutside("me", "ch3", kai);
+    expect(draft()).toMatchObject({ outside: kai, text: "Rides?" });
+    expect(draft().aside?.to).toEqual(["u1"]);
+    writeDraftToOutside("me", "ch3", lee);
+    keepNewMessageDraft("me", "ch3", { ...draft(), text: "Formal?" });
+    writeDraftToOutside("me", "ch3", kai);
+    expect(draft()).toMatchObject({
+      outside: kai,
+      text: "Rides?",
+      aside: { outside: lee, text: "Formal?", aside: { to: ["u1"] } },
+    });
 
     keepNewMessageDraft("me", "ch3", { to: [], text: "", outside: kai });
     expect(hasNewMessageDraft("me", "ch3")).toBe(true);

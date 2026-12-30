@@ -1705,15 +1705,18 @@ try {
   await undone(async () => {
     const { channel_id: NEW } = await startRow("presA", "A", "presD", "D");
     await send("presA", {}, NEW);
-    const left = async () =>
-      (await list("presA")).find((r) => r.channel_id === NEW).texts_left;
-    const before = await left();
+    const row = async (channel = NEW) => {
+      const r = (await list("presA")).find((r) => r.channel_id === channel);
+      return [r.texts_left, r.they_wrote];
+    };
+    const before = await row();
     await leave("presD", "D");
     check(
-      "a closed conversation counts no texts down, in the list or the seat",
+      "a closed conversation counts no texts down, in the list or the seat, and never says someone wrote who didn't",
       [
         before,
-        await left(),
+        await row(),
+        (await row(DM))[1],
         (
           await one(
             `select closed, texts_left from chat_shared_seats($1, $2, $3)`,
@@ -1721,7 +1724,7 @@ try {
           )
         ),
       ],
-      [2, null, { closed: true, texts_left: null }],
+      [[2, false], [null, false], true, { closed: true, texts_left: null }],
     );
   });
 

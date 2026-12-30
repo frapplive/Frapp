@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import {
   keepPreviousData,
   useMutation,
@@ -20,6 +20,7 @@ import {
   SHARED_NOT_FOUND_REFUSAL,
 } from "@repo/validation";
 import { failureLine, sentRefusalOf } from "./error-copy";
+import { optionMatchesSearch } from "./fuzzy-match";
 import { markChannelBack } from "./gone-record";
 import { searchAtPace } from "./search-pace";
 import {
@@ -119,7 +120,8 @@ const NOBODY: readonly OutsidePerson[] = [];
 
 /**
  * Officers at other chapters by name or by what they do. While the next letter
- * is asked for, the last answer stays, so the rows don't blink.
+ * is asked for, whoever of the last answer still matches stays, so the rows
+ * don't blink and nobody is offered for a name that isn't theirs.
  */
 export function useOutsidePeople(typed: string, { enabled = true } = {}) {
   const client = useFrappClient();
@@ -145,8 +147,22 @@ export function useOutsidePeople(typed: string, { enabled = true } = {}) {
     networkMode: "always",
     refetchOnReconnect: true,
   });
+  const older = now !== settled || read.isPlaceholderData;
+  const answer = (wanted && read.data) || NOBODY;
+  const people = useMemo(
+    () =>
+      older
+        ? answer.filter(({ name, title }) =>
+            optionMatchesSearch(
+              { label: name, detail: title ?? undefined },
+              now,
+            ),
+          )
+        : answer,
+    [older, answer, now],
+  );
   return {
-    people: (wanted && read.data) || NOBODY,
+    people,
     /** Whether anyone was asked for at all. */
     asked: wanted,
     /** The answer to what is typed now isn't in yet. */

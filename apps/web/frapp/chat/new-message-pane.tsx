@@ -167,12 +167,17 @@ export function NewMessagePane({
   let lastKind: Option["kind"] | null = null;
   const drawnOf = (option: Option) => {
     switch (option.kind) {
-      case "conversation":
+      case "conversation": {
+        const face = form.faceOf(option.channel);
         return {
           title: form.titleOf(option.channel),
-          face: form.faceOf(option.channel),
+          face,
           line: previewOf(option.channel),
+          // Their line is the last message, so only the mark says where they
+          // are from.
+          from: face?.chapter?.name,
         };
+      }
       case "person": {
         const { user_id: userId } = option.member;
         return {
@@ -184,11 +189,17 @@ export function NewMessagePane({
           // Their title, as R15Messages draws "Events Chair"; the name alone
           // when they have none.
           line: memberTitle(option.member),
+          from: undefined,
         };
       }
       case "outside": {
         const { person, line } = option.row;
-        return { title: person.name, face: form.outsideFace(person), line };
+        return {
+          title: person.name,
+          face: form.outsideFace(person),
+          line,
+          from: undefined,
+        };
       }
     }
   };
@@ -242,10 +253,7 @@ export function NewMessagePane({
         />
       </div>
       <p role="status" aria-live="polite" className="fr:sr-only">
-        {form.noMatch ??
-          (searching && form.ready && options.length > 0
-            ? NEW_MESSAGE_WORDS.resultCount(options.length)
-            : "")}
+        {form.heard}
       </p>
       {/* A block that scrolls around a list that doesn't. */}
       <div
@@ -273,7 +281,7 @@ export function NewMessagePane({
               const isActive = searching && index === at;
               // Named here: the token lint reads a word inside `cn` as a class.
               const look = isActive ? "active" : "rest";
-              const { title, face, line } = drawnOf(option);
+              const { title, face, line, from } = drawnOf(option);
               // A second line takes the taller row.
               const twoLines = line !== null;
               return (
@@ -309,6 +317,7 @@ export function NewMessagePane({
                           <LitWords text={title} words={words} tight />
                         )}
                       </span>
+                      {from ? <span className="fr:sr-only">{from}</span> : null}
                       {line === null ? null : (
                         <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
                           <EmojiText text={line} />

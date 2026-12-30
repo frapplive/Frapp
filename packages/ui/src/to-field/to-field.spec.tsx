@@ -1,5 +1,5 @@
 import { Pressable, TextInput } from "react-native";
-import { act } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 import { draw, drawnAlike, partsOnWeb, words } from "../../testing/parts";
 import { Chip as PhoneChip } from "../chip/chip.phone";
@@ -54,6 +54,21 @@ it("is edged in the chapter's color while it is typed in", () => {
     style.borderColor;
   const drawn = drawnAlike(toFieldLook, onWeb(state), phone, "focus");
   expect(edge(drawn.onWeb[0] as never)).toBe(edge(drawn.onPhone[0] as never));
+});
+
+it("isn't drawn as typed in once the box it was typed in has gone", () => {
+  const look = (tree: ReactTestRenderer) =>
+    JSON.stringify(tree.root.findAllByType(Pressable)[0]!.props.style);
+  const at = (closed: boolean) => (
+    <PhoneTo {...said} chips={null} value="" closed={closed} />
+  );
+  let tree!: ReactTestRenderer;
+  act(() => void (tree = create(at(false))));
+  const rest = look(tree);
+  act(() => tree.root.findByType(TextInput).props.onFocus({}));
+  expect(look(tree)).not.toBe(rest);
+  act(() => tree.update(at(true)));
+  expect(look(tree)).toBe(rest);
 });
 
 it("takes the last one back from an empty box, and only then", () => {

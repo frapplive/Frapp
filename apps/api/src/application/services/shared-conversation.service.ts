@@ -74,6 +74,7 @@ export interface SharedDirectView {
   closed: 'gone' | null;
   can_post: boolean;
   texts_left: number | null;
+  can_report: boolean;
   hidden: boolean;
   unread: ReturnType<typeof unreadView>;
   latest: ReturnType<typeof latestView> | null;
@@ -311,6 +312,7 @@ export class SharedConversationService {
             stopped !== null,
           ) === null,
         texts_left,
+        can_report: row.they_wrote,
         hidden: row.hidden,
         // A hidden conversation is off the list, so its count must be too.
         unread: unreadView(row.hidden ? { ...row, unread_count: 0 } : row),

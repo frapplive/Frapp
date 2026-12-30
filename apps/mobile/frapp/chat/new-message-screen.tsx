@@ -81,19 +81,14 @@ export function NewMessageScreen() {
   });
   const { query, searching, note, nameOf, outsidePeople } = form;
   const { conversations: found, people, avatarFor, avatarTintFor } = form;
-  const count = found.length + people.length + outsidePeople.length;
   const input = useRef<TextInput>(null);
 
   // Says what the name found to a screen reader, by hand: iOS has no live
   // region (as the search inside a conversation does).
-  const counted =
-    form.noMatch ??
-    (searching && form.ready && count > 0
-      ? NEW_MESSAGE_WORDS.resultCount(count)
-      : "");
+  const { heard } = form;
   useEffect(() => {
-    if (counted) AccessibilityInfo.announceForAccessibility(counted);
-  }, [counted]);
+    if (heard) AccessibilityInfo.announceForAccessibility(heard);
+  }, [heard]);
 
   // The box keeps the keyboard through whatever a press put in it or took out.
   const andType = (change: () => void) => {

@@ -550,6 +550,18 @@ describe("someone at another chapter", () => {
     expect(kept()).toEqual({ to: ["sam"], text: "Dues" });
   });
 
+  it("keeps what was meant for someone else when they leave To as it is being sent", async () => {
+    keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "Dues" });
+    writeDraftToOutside("me", "chapter", KAI);
+    const { result } = start();
+    await act(async () => {
+      result.current.send("Hi");
+      result.current.chips[0]!.remove();
+    });
+    act(() => takeFirstMessage("d-new", "me")?.sent());
+    expect(kept()).toEqual({ to: ["sam"], text: "Dues" });
+  });
+
   it("isn't held up by the chapter's own people", () => {
     page.members = undefined;
     page.blockStatus = "unavailable";
@@ -650,11 +662,15 @@ describe("someone at another chapter", () => {
   it("says nobody matches only once both have answered, and for who was asked", () => {
     const { result } = start({ conversations: [] });
     page.elsewhere = { coming: true };
+    act(() => result.current.setQuery("sam"));
+    // Nor is a count said that the other chapters can still change.
+    expect(result.current.heard).toBe("");
     act(() => result.current.setQuery("zzz"));
     expect(result.current.noMatch).toBeNull();
     page.elsewhere = {};
     act(() => result.current.setQuery("zzzz"));
     expect(result.current.noMatch).toBe("No one matches “zzzz”.");
+    expect(result.current.heard).toBe(result.current.noMatch);
     expect(result.current.outsideFailed).toBeNull();
     const retry = vi.fn();
     page.elsewhere = { failed: true, retry };

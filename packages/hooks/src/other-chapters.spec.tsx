@@ -8,6 +8,7 @@ import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import { conversationReportProblem } from "./moderation-forms";
 import {
   outsideProblem,
+  useOutsidePeople,
   useStartDirect,
   useWriteToOutside,
   type OtherChapter,
@@ -66,7 +67,7 @@ const CARD: OutsidePersonCard = {
 type Answer = { data?: unknown; status?: number; error?: unknown };
 const api = {
   finder: "open" as SharedConversations["finder"],
-  direct: [] as SharedConversations["direct"],
+  direct: [directFixture("d-kai")] as SharedConversations["direct"],
   around: { data: { people: [], chapters: [] } } as Answer,
   blocks: { data: { people: [] } } as Answer,
   kind: "chapter",
@@ -190,6 +191,25 @@ describe("the row in New message", () => {
     const { result } = render(useOtherChaptersRow);
     await waitFor(() => expect(result.current?.coming).toBe(false));
     expect(result.current).toMatchObject({ line: null, chapters: [] });
+  });
+});
+
+describe("people found by name", () => {
+  it("never stand under a name typed since, while the answer to it is out", async () => {
+    const sam = outsidePersonFixture({ user_id: "sam", name: "Sam Lee" });
+    api.people = { data: { people: [KAI, sam] } };
+    const { result, rerender } = render(
+      ({ typed }: { typed: string }) => useOutsidePeople(typed),
+      { typed: "president" },
+    );
+    const names = () => result.current.people.map(({ name }) => name);
+    await waitFor(() => expect(names()).toEqual(["Kai Reyes", "Sam Lee"]));
+    // Who still matches stays, so the rows don't blink.
+    rerender({ typed: "president sam" });
+    expect(result.current.coming).toBe(true);
+    expect(names()).toEqual(["Sam Lee"]);
+    rerender({ typed: "dev" });
+    expect(names()).toEqual([]);
   });
 });
 
@@ -331,7 +351,7 @@ describe("someone's card", () => {
   });
 
   it("offers Report only once they have written", async () => {
-    api.direct = [directFixture("d-kai", { texts_left: 2 })];
+    api.direct = [directFixture("d-kai", { can_report: false })];
     api.person = { data: { ...CARD, channel_id: "d-kai" } };
     const { result } = render(() => useOutsideCard(OF));
     await waitFor(() =>

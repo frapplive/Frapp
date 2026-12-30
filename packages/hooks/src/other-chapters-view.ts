@@ -11,7 +11,6 @@ import {
   joinNames,
   SHARED_NOT_FOUND_REFUSAL,
 } from "@repo/validation";
-import { theyHaveWritten } from "./channel-row-actions";
 import {
   onePerPerson,
   useConversationPeople,
@@ -291,10 +290,10 @@ export function useOutsideCard(
   const card = read.data ?? seat.card;
   const has = card?.channel_id != null;
   const direct = useSharedConversations().data?.direct.find(
-    ({ id }) => id === card?.channel_id,
+    ({ id }) => has && id === card.channel_id,
   );
   const actions: OutsideAction[] = [];
-  if (has && (!direct || theyHaveWritten(direct))) {
+  if (direct?.can_report) {
     actions.push({
       ask: "report",
       label: WORDS.report,

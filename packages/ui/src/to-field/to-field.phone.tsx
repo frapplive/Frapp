@@ -33,7 +33,8 @@ export function ToField({
     <Pressable
       accessible={false}
       onPress={() => box.current?.focus()}
-      {...useLook()("frame", { focus: picks.focus })}
+      // Its box can go while it is typed in, and says nothing as it does.
+      {...useLook()("frame", { focus: closed ? undefined : picks.focus })}
     >
       <Text
         accessibilityElementsHidden

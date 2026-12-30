@@ -182,7 +182,12 @@ describe("a channel row's menu, shared by web and the phone (#7833)", () => {
         on: { ...on, leave: vi.fn(), report },
       }),
     ).result.current;
-    const kai = { id: "d1", name: "Kai Reyes", type: "SHARED_DM" };
+    const kai = {
+      id: "d1",
+      name: "Kai Reyes",
+      type: "SHARED_DM",
+      can_report: true,
+    };
     const rows = menus.rowsFor(kai);
     expect(labels(rows)).toEqual([
       "Notifications",

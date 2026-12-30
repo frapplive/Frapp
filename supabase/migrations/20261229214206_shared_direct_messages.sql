@@ -813,12 +813,13 @@ create trigger chat_messages_first_texts before insert on public.chat_messages
 -- 5. The list, the card and hiding ----------------------------------------------
 
 -- `title` is null once they are out, and `closed` means nobody is there to read
--- it. A hidden one comes back marked, so a link to it still opens.
+-- it. `they_wrote` is whether there is anything of theirs to report. A hidden one
+-- comes back marked, so a link to it still opens.
 create function public.shared_dms(p_chapter_id uuid, p_user_id uuid)
 returns table (
   channel_id uuid, started_at timestamptz, user_id uuid, name text, avatar_url text,
   chapter_id uuid, chapter_name text, chapter_kind text, branding jsonb, title text,
-  closed boolean, texts_left integer, hidden boolean,
+  closed boolean, texts_left integer, they_wrote boolean, hidden boolean,
   unread_count bigint, mention_count bigint, last_read_at timestamptz, first_unread_at timestamptz,
   latest jsonb
 )
@@ -847,6 +848,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
          shared_title(o.user_id, o.chapter_id, (select roles from jobs)),
          o.user_id is null or not chat_seat_is_live(o.user_id, o.chapter_id),
          shared_texts_left(mine.channel_id, p_user_id),
+         o.user_id is not null and o.wrote_at is not null,
          r.hidden_at is not null and not exists (
            select 1 from chat_messages m
             where m.channel_id = mine.channel_id and m.created_at > r.hidden_at

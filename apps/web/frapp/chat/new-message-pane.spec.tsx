@@ -9,7 +9,10 @@ import {
 } from "@repo/hooks/dm-search";
 import type { OutsidePerson } from "@repo/hooks/other-chapters";
 import type { OtherChaptersRow } from "@repo/hooks/other-chapters-view";
-import { outsidePersonFixture } from "@repo/hooks/shared-conversation-fixtures";
+import {
+  directFixture,
+  outsidePersonFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import {
   BETWEEN_WORDS,
   COMPOSER_WORDS,
@@ -538,6 +541,17 @@ describe("someone at another chapter", () => {
     expect(to()).toHaveValue("");
     expect(to()).toHaveFocus();
     expect(options().length).toBeGreaterThan(1);
+  });
+
+  it("says which chapter they are from in a conversation already started", async () => {
+    // As `useAllChannels` lists it.
+    open([
+      { ...directFixture("d-kai"), name: KAI.name, member_ids: [KAI.user_id] },
+    ] as ChatChannel[]);
+    await userEvent.type(to(), "kai");
+    expect(
+      screen.getByRole("option", { name: /Delta Nu Rho/ }),
+    ).toHaveTextContent("last line of d-kai");
   });
 
   it("stands under Chapters for a council, as on its page", async () => {

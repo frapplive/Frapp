@@ -69380,6 +69380,10 @@
             "nullable": true,
             "description": "How many messages the caller can send before the other person writes, text only. Null is no limit, and when it is `closed`."
           },
+          "can_report": {
+            "type": "boolean",
+            "description": "The other person has written in it, so there is something to report with `POST /v1/chat/reports/conversations`."
+          },
           "hidden": {
             "type": "boolean",
             "description": "The caller hid it with `POST /v1/channels/{id}/leave`, and nothing new was said since."
@@ -69414,6 +69418,7 @@
           "closed",
           "can_post",
           "texts_left",
+          "can_report",
           "hidden",
           "unread",
           "latest",

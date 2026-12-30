@@ -23621,6 +23621,8 @@ export interface components {
             can_post: boolean;
             /** @description How many messages the caller can send before the other person writes, text only. Null is no limit, and when it is `closed`. */
             texts_left: number | null;
+            /** @description The other person has written in it, so there is something to report with `POST /v1/chat/reports/conversations`. */
+            can_report: boolean;
             /** @description The caller hid it with `POST /v1/channels/{id}/leave`, and nothing new was said since. */
             hidden: boolean;
             unread: components["schemas"]["ChannelUnreadCountDto"];

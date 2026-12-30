@@ -8,7 +8,6 @@ import {
 import {
   hasNewMessageDraft,
   keepNewMessageDraft,
-  letNewMessageDraftGo,
   readNewMessageDraft,
   stageFirstMessage,
   subscribeNewMessageDrafts,
@@ -289,7 +288,8 @@ export function useNewMessage<C extends NewMessageConversation>({
         stageFirstMessage(
           made,
           words,
-          () => letNewMessageDraftGo(draftOwner, chapterId),
+          // As it stood when it was sent: To can change while it starts.
+          () => keepNewMessageDraft(draftOwner, chapterId, aside ?? NOTHING),
           draftOwner,
         );
         openConversation(made);
@@ -318,6 +318,14 @@ export function useNewMessage<C extends NewMessageConversation>({
   const peopleNote = outside
     ? { ready: true, loading: false, note: null }
     : newMessagePeopleNote({ viewerId, roster, blockList });
+  const count = found.length + offered.length + outsidePeople.length;
+  /** Everywhere has answered the name typed now. */
+  const answered = searching && peopleNote.ready && !elsewhere.coming;
+  /** What a name that found nobody says. */
+  const noMatch =
+    answered && !outside && count === 0
+      ? dmSearchNoMatches(query, elsewhere.asked && !elsewhere.failed)
+      : null;
   const chips: NewMessageChip[] = outside
     ? [
         {
@@ -369,15 +377,11 @@ export function useNewMessage<C extends NewMessageConversation>({
     full: result.full,
     /** Why nobody is listed, so an empty list never reads as "nobody matches". */
     ...peopleNote,
-    /** What a name that found nobody says, once everywhere has answered. */
-    noMatch:
-      searching &&
-      !outside &&
-      peopleNote.ready &&
-      !elsewhere.coming &&
-      found.length + offered.length + outsidePeople.length === 0
-        ? dmSearchNoMatches(query, elsewhere.asked && !elsewhere.failed)
-        : null,
+    noMatch,
+    /** What a screen reader hears of what the name found. */
+    heard:
+      noMatch ??
+      (answered && count > 0 ? NEW_MESSAGE_WORDS.resultCount(count) : ""),
     nameOf,
     titleOf: (channel: C) => conversationTitle(channel, viewerId, byId),
     /** A conversation's face, `undefined` for a group. */
@@ -409,6 +413,7 @@ export function useNewMessage<C extends NewMessageConversation>({
 }
 
 const NO_ONE: readonly string[] = [];
+const NOTHING = { to: NO_ONE, text: "" };
 
 /** Whether a new message was left unsent, so the pencil says one is kept. */
 export function useNewMessageDraftKept(
