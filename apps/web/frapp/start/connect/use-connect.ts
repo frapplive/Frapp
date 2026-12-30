@@ -11,6 +11,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { useActiveChapterId } from "@repo/hooks";
 import { useListChapters } from "@repo/hooks/use-chapters";
 import { yourChapter, yourHouse } from "@repo/hooks/use-your-chapters";
+import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { FRAPP_HOUSE, type HouseView } from "@repo/house-scene/view";
 import { timing } from "@repo/theme/tokens";
 import {
@@ -232,6 +233,8 @@ export function useConnect(requestId: string | null, here: string) {
     wordsGone: connecting && lights >= WORDS_GONE,
     app,
     chapter: row ? yourChapter(row) : null,
+    /** What that chapter calls its Recruitment page. */
+    recruitment: vocab("recruitment", memberViewVocabulary(row?.chapter)),
     chapters: rows?.map(yourChapter) ?? [],
     pick: (id: string) => {
       setPickedId(id);
