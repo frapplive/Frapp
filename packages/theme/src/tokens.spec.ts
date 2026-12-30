@@ -108,6 +108,7 @@ describe("web text-size scaling (rem units)", () => {
     "countSmall",
     "fieldArea",
     "fieldAreaTall",
+    "fieldChips",
     "fieldMessage",
   ] as const;
 
@@ -126,8 +127,8 @@ describe("web text-size scaling (rem units)", () => {
     }
   });
 
-  it("emits all 30 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
-    expect(REM_SIZE_KEYS).toHaveLength(30);
+  it("emits all 31 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
+    expect(REM_SIZE_KEYS).toHaveLength(31);
     for (const key of REM_SIZE_KEYS) {
       const name = `--spacing-${tokenName(key)}`;
       const value = vars.get(name);

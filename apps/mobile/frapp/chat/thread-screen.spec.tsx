@@ -241,7 +241,7 @@ vi.mock("@repo/hooks", async () => {
     useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
-    useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
+    useBlockMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useRequestChatUploadUrls: () => ({
       mutateAsync: state.requestUploadUrl,
     }),

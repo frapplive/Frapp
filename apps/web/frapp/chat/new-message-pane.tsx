@@ -57,11 +57,11 @@ type Option =
 /**
  * A new message (R15Messages, "A new message"), in the conversation's place
  * beside Messages' list: who it is to, then the message. One name starts a
- * direct conversation and several start a group, up to ten people. A name
- * finds the conversation you already have first, and a message to exactly
- * the people of one goes into it, never into a second conversation with the
- * same people. Someone at another chapter is found by name too, or from the
- * row that opens the other chapters, and is written to alone.
+ * direct conversation and several start a group. A name finds the
+ * conversation you already have first, and a message to exactly the people of
+ * one goes into it, never into a second conversation with the same people.
+ * People at other chapters are found by name too, or from the row that opens
+ * the other chapters.
  *
  * Who is offered, what a name finds, starting the conversation and the draft
  * a close keeps are `useNewMessage`'s, shared with the phone's screen.
@@ -358,7 +358,7 @@ export function NewMessagePane({
             </div>
           ) : form.full ? (
             <div className="fr:px-2.5">
-              <EmptyLine line={NEW_MESSAGE_WORDS.full} flush />
+              <EmptyLine line={form.full} flush />
             </div>
           ) : form.noMatch ? (
             <div className="fr:px-2.5">
@@ -400,8 +400,7 @@ export function NewMessagePane({
         onSaveEdit={() => Promise.resolve()}
         hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
         needs={form.needs}
-        // Once nobody else can be added, the words are what is left.
-        takesFocus={form.alone}
+        takesFocus={form.wordsNext}
         busy={form.starting}
         // One left edge with the title and the field above (R15Messages).
         className={cn("fr:pt-3.5 fr:pb-4", edgeClass)}

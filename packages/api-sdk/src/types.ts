@@ -1125,7 +1125,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Leave a Group DM, or hide a 1-on-1 DM from your own list */
+        /** Leave a group, or hide a 1-on-1 DM from your own list */
         post: operations["ChatController_leaveGroupDm_v1"];
         delete?: never;
         options?: never;
@@ -1142,8 +1142,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Name a group DM, or clear its name
-         * @description Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter.
+         * Name a group conversation, or clear its name
+         * @description Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter. A group with people of other chapters answers only its `id` and `name`, and 404 until somebody of another chapter has written in it.
          */
         put: operations["ChatController_nameGroupConversation_v1"];
         post?: never;
@@ -10997,7 +10997,7 @@ export interface paths {
         };
         /**
          * The caller’s conversations with other chapters
-         * @description With one person each in `direct`, the requests to and from the caller in `requests`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.
+         * @description With one person each in `direct`, with several in `groups`, the requests to and from the caller in `requests`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.
          */
         get: operations["SharedConversationController_list_v1"];
         put?: never;
@@ -11006,6 +11006,26 @@ export interface paths {
          * @description Answers the one the two already have when there is one, so sending it again is safe. The first message is then an ordinary `POST /v1/channels/{id}/messages`.
          */
         post: operations["SharedConversationController_start_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared-conversations/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a group with people of other chapters
+         * @description All of them or none. Everyone has to be someone the caller can put in one: `can_group` on a person at another chapter, and `GET /v1/other-chapters/group-people` for the caller’s own. Asked again for the same people it answers the same group until somebody of another chapter has written in it. The first message is then an ordinary `POST /v1/channels/{id}/messages`.
+         */
+        post: operations["SharedConversationController_startGroup_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11141,6 +11161,26 @@ export interface paths {
          * @description For a caller whose `finds_people` is true on `GET /v1/shared-conversations`. An officer finds officers, by a job too, and members who let people find them. Anyone else finds only people who let others find them, or who asked the caller, and by name.
          */
         get: operations["OtherChaptersController_search_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/other-chapters/group-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who in the caller’s own chapter can be in a group with others
+         * @description The people of the chapter or council the caller is using who they can put in a group with people of other chapters: officers, and members who let people find them. Ask only once somebody of another chapter is being added.
+         */
+        get: operations["OtherChaptersController_groupPeople_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13487,7 +13527,8 @@ export interface components {
             /**
              * @description What else this build has a screen for, by its own names. Someone whose phones all lack `requests` can not be sent one, and only a token that has it is pushed about one. A name the API does not know is kept. Omitted means none.
              * @example [
-             *       "requests"
+             *       "requests",
+             *       "groups"
              *     ]
              */
             opens?: string[];
@@ -23793,6 +23834,68 @@ export interface components {
             /** @description The caller’s own, for the chapter or council they are using. */
             notification: components["schemas"]["ChannelNotificationPreferenceDto"];
         };
+        SharedGroupPersonDto: {
+            /** Format: uuid */
+            user_id: string;
+            /** @description Their own name, never the nickname their chapter gave them. */
+            name: string;
+            avatar_url: string | null;
+            /**
+             * Format: uuid
+             * @description Which of `chapters` they speak for.
+             */
+            chapter_id: string;
+        };
+        SharedGroupChapterDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+            /**
+             * @description What its mark is cut from: the color it picked, else its organization's, else Frapp's gold.
+             * @example #6C2D7E
+             */
+            color: string;
+            /** @enum {string} */
+            kind: "chapter" | "council";
+        };
+        SharedGroupDto: {
+            /**
+             * Format: uuid
+             * @description The channel id every `/v1/channels/{id}` chat route takes.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "SHARED_GROUP";
+            /** @description Null while it goes by its people. Set with `PUT /v1/channels/{id}/name` once `texts_left` is null. */
+            name: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Everyone else in it, by name. */
+            people: components["schemas"]["SharedGroupPersonDto"][];
+            /** @description The ones `people` speak for, and the caller’s own. */
+            chapters: components["schemas"]["SharedGroupChapterDto"][];
+            /**
+             * Format: uuid
+             * @description Which of `chapters` the caller speaks for.
+             */
+            my_chapter_id: string;
+            /**
+             * @description `gone` when `people` is empty. Posting then answers 403 `chat.shared_closed`.
+             * @enum {string|null}
+             */
+            closed: "gone" | null;
+            /** @description False while it is `closed`, while `stopped` is set, and at 0 `texts_left`. */
+            can_post: boolean;
+            /** @description How many messages the caller can send before somebody of another chapter writes, text only. Null is no limit, and when it is `closed`. */
+            texts_left: number | null;
+            unread: components["schemas"]["ChannelUnreadCountDto"];
+            /** @description Its `read_status` is `read` once every one of them has read it. */
+            latest: components["schemas"]["SharedLatestMessageDto"] | null;
+            /** @description The caller’s own, for the chapter or council they are using. */
+            notification: components["schemas"]["ChannelNotificationPreferenceDto"];
+        };
         SharedRequestPersonDto: {
             /**
              * Format: uuid
@@ -23897,6 +24000,8 @@ export interface components {
             findable: components["schemas"]["FindableDto"] | null;
             /** @description Conversations with one person each, newest first. */
             direct: components["schemas"]["SharedDirectDto"][];
+            /** @description Groups with people of other chapters, newest first. */
+            groups: components["schemas"]["SharedGroupDto"][];
             /** @description Not conversations yet, so none is in an unread count, a search or a read receipt. */
             requests: components["schemas"]["SharedRequestsDto"];
             councils: components["schemas"]["SharedConversationCouncilDto"][];
@@ -23949,6 +24054,17 @@ export interface components {
             notification: components["schemas"]["ChannelNotificationPreferenceDto"];
             /** @description The other person had sent the caller a request, and this accepted it. */
             accepted: boolean;
+        };
+        StartSharedGroupDto: {
+            /** @description Everyone but the caller, each once and with the chapter or council they speak for. At least one of another chapter than the caller’s. */
+            people: components["schemas"]["StartSharedDirectDto"][];
+            /** @description The caller pressed Message all, for the count of starts. */
+            from_all?: boolean;
+        };
+        StartedSharedGroupDto: {
+            conversation: components["schemas"]["SharedGroupDto"];
+            /** @description False when the caller had already made one of these people and nobody of another chapter has written in it, which is then that one. */
+            created: boolean;
         };
         SendSharedRequestDto: {
             /**
@@ -24063,10 +24179,16 @@ export interface components {
             chapter: components["schemas"]["OutsideTenantDto"];
             /** @description `open` starts a conversation with `POST /v1/shared-conversations`. `request` asks first, with `POST /v1/shared-conversations/requests`. `sent` is already asked, and can’t be again. */
             reach: components["schemas"]["SharedReach"];
+            /** @description The caller can put them in a group with `POST /v1/shared-conversations/groups`. */
+            can_group: boolean;
         };
         OutsidePeopleDto: {
             /** @description At most 20. */
             people: components["schemas"]["OutsidePersonDto"][];
+        };
+        GroupPeopleDto: {
+            /** @description Empty for someone who can’t start a group. Nothing says why anyone is missing. */
+            user_ids: string[];
         };
         SetFindableDto: {
             on: boolean;
@@ -24100,6 +24222,8 @@ export interface components {
             /** @description Their role there, in that chapter’s own words. Null for someone who does no job. */
             title: string | null;
             chapter: components["schemas"]["OutsideTenantDto"];
+            /** @description The caller can put them in a group with `POST /v1/shared-conversations/groups`. */
+            can_group: boolean;
             /** @description As on a person in a list, and `none` for someone in a conversation or a request with the caller who can’t be written to anew. */
             reach: components["schemas"]["SharedCardReach"];
             class_year: number | null;
@@ -24132,6 +24256,8 @@ export interface components {
             job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator" | null;
             /** @description A conversation between two people, which has no council and no job. */
             direct: boolean;
+            /** @description In a group with people of several chapters. */
+            group: boolean;
         };
         TeamReportPersonDto: {
             name: string;
@@ -47707,6 +47833,59 @@ export interface operations {
             };
         };
     };
+    SharedConversationController_startGroup_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSharedGroupDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedSharedGroupDto"];
+                };
+            };
+            /** @description `chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller. `chat.shared_wait` when they sent these people 3 messages in groups they left, and nobody of another chapter wrote back. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Somebody can’t be in it. The same answer whoever it is and whatever the reason. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chat.shared_group_daily_limit`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     SharedConversationController_sendRequest_v1: {
         parameters: {
             query?: never;
@@ -47961,6 +48140,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutsidePeopleDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    OtherChaptersController_groupPeople_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPeopleDto"];
                 };
             };
             /** @description Error */

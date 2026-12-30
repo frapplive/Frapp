@@ -1,4 +1,9 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -84,7 +89,12 @@ vi.mock("@repo/hooks/use-members", () => ({
 }));
 
 import { useRouter } from "expo-router";
-import { CHANNEL_VIEW_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
+import {
+  CHANNEL_VIEW_WORDS,
+  CONVERSATION_MENU_WORDS,
+  SIDE_PANE_WORDS,
+} from "@repo/validation";
+import { space } from "@repo/theme/phone";
 import { MembersScreen } from "@/frapp/chat/members-screen";
 import { otherPersonPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -97,6 +107,7 @@ import { flatStyle } from "@/test/flat-style";
 import { peopleAround } from "@/test/between-chapters";
 import {
   sharedConversationFixture,
+  sharedGroupFixture,
   sharedPersonFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 
@@ -147,6 +158,23 @@ describe("a channel's members on the phone", () => {
   };
   const labelled = (label: string) =>
     tree!.root.findAll((node) => node.props.accessibilityLabel === label);
+  /** How many headings are in each block of the page, the gap between them. */
+  const blocks = () => {
+    const [page] = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "View" &&
+        flatStyle(node.props.style).gap === space[5],
+    );
+    return page?.children.map(
+      (block) =>
+        (block as ReactTestInstance).findAll(
+          ({ type, props }) =>
+            typeof type === "string" &&
+            (props.accessibilityRole === "header" ||
+              props.testID === "skeleton.heading"),
+        ).length,
+    );
+  };
   const field = () =>
     tree!.root.findAll(
       (node) =>
@@ -162,6 +190,17 @@ describe("a channel's members on the phone", () => {
     expect(labelled("Back to # general").length).toBeGreaterThan(0);
     // No channel details here: they are their own screen.
     expect(lines).not.toContain(SIDE_PANE_WORDS.notifications);
+  });
+
+  it("is titled People for a group of the chapter's own, as its menu says", async () => {
+    state.channels = [
+      { id: "c1", name: "Formal crew", type: "GROUP_DM", member_ids: ["a"] },
+    ];
+    state.members = [member("a", false)];
+    await draw();
+    expect(screenText(tree!).split("\n")[0]).toBe(
+      CONVERSATION_MENU_WORDS.people,
+    );
   });
 
   describe("between chapters", () => {
@@ -188,12 +227,19 @@ describe("a channel's members on the phone", () => {
         },
       }),
     ) => {
-      state.channels = [
+      await listed(
         {
           ...sharedConversationFixture("c1", channel),
           council: { id: "ifc", name: "State IFC" },
         },
-      ];
+        get,
+      );
+    };
+    const listed = async (
+      row: object,
+      get: Parameters<typeof peopleAround>[0],
+    ) => {
+      state.channels = [row];
       const Around = await peopleAround(get);
       await act(async () => {
         tree = create(
@@ -228,6 +274,7 @@ describe("a channel's members on the phone", () => {
         "Kai Brooks",
         "Beta Test",
       ]);
+      expect(blocks()).toEqual([1, 1]);
     });
 
     it("opens a member's page, or the card of someone at another chapter", async () => {
@@ -259,6 +306,80 @@ describe("a channel's members on the phone", () => {
             String(node.props.accessibilityLabel).startsWith("Kai Brooks"),
         ),
       ).toEqual([]);
+    });
+
+    describe("in a group", () => {
+      const ROW = {
+        ...sharedGroupFixture("c1"),
+        name: "",
+        member_ids: ["kai", "reid"],
+      };
+      const PEOPLE = {
+        chapters: ROW.chapters,
+        people: [
+          sharedPersonFixture("kai", {
+            name: "Kai Reyes",
+            chapter_id: "delta",
+          }),
+          sharedPersonFixture("reid", { name: "Reid Miller", title: null }),
+          sharedPersonFixture("me", { name: "Sam Rivera", title: "Treasurer" }),
+          sharedPersonFixture("lee", { name: "Lee Park", here: false }),
+        ],
+      };
+      const bones = () =>
+        tree!.root
+          .findAll(
+            (node) =>
+              typeof node.type === "string" &&
+              /^skeleton\.(heading|row)$/.test(String(node.props.testID)),
+          )
+          .map((node) => String(node.props.testID).split(".")[1]);
+
+      it("lists people by chapter, the member's own first", async () => {
+        await listed(ROW, async () => ({ data: PEOPLE }));
+        const lines = screenText(tree!).split("\n");
+        expect(lines[0]).toBe(CONVERSATION_MENU_WORDS.people);
+        expect(
+          labelled("Back to Kai Reyes, Reid Miller").length,
+        ).toBeGreaterThan(0);
+        expect(lines.slice(lines.indexOf("Alpha Test"), -1)).toEqual([
+          "Alpha Test",
+          "2",
+          "RM",
+          expect.any(String),
+          "Reid Miller",
+          "SR",
+          expect.any(String),
+          "Sam Rivera",
+          "Treasurer",
+          "Delta Nu Rho",
+          "1",
+          "KR",
+          "ΔΝΡ",
+          "Kai Reyes",
+          "President",
+        ]);
+        expect(blocks()).toEqual([1, 1]);
+      });
+
+      it("holds a row for each while they are read", async () => {
+        await listed(ROW, () => new Promise(() => undefined));
+        expect(bones()).toEqual(["heading", "row", "row", "heading", "row"]);
+        expect(blocks()).toEqual([1, 1]);
+      });
+
+      it("opens the card of someone at another chapter", async () => {
+        await listed(ROW, async () => ({ data: PEOPLE }));
+        const row = tree!.root.find(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            String(node.props.accessibilityLabel).startsWith("Kai Reyes"),
+        );
+        await act(async () => row.props.onPress());
+        expect(vi.mocked(useRouter)().push).toHaveBeenLastCalledWith(
+          otherPersonPath("kai", "delta", { openIn: "c1" }),
+        );
+      });
     });
 
     it("says it couldn't load them, with a way to try again", async () => {
@@ -318,6 +439,7 @@ describe("a channel's members on the phone", () => {
       expect.arrayContaining(["Name a", "President", "Name b"]),
     );
     expect(lines.indexOf("Name a")).toBeLessThan(lines.indexOf("Name b"));
+    expect(blocks()).toEqual([1, 1]);
     // Two readers fit on screen: no search field.
     expect(field()).toHaveLength(0);
   });
@@ -354,6 +476,7 @@ describe("a channel's members on the phone", () => {
     state.members = undefined;
     await draw();
     expect(labelled(SIDE_PANE_WORDS.membersLoading)).not.toHaveLength(0);
+    expect(blocks()).toEqual([1, 1]);
   });
 
   it("says the members didn't load, with a way to try again", async () => {

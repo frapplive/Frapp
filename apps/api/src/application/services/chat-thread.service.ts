@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { NotificationService } from './notification.service';
-import { CHAT_SINCE_NOT_FOUND_CODE } from '@repo/validation';
+import { allowsThreads, CHAT_SINCE_NOT_FOUND_CODE } from '@repo/validation';
 import {
   CHAT_MESSAGE_REPOSITORY,
   ChatMessageCursorNotFoundError,
@@ -22,10 +22,7 @@ import type {
   MemberThreadRow,
   OpenedChannel,
 } from '#domain/entities/chat.entity';
-import {
-  channelAllowsThreads,
-  channelShows,
-} from '#domain/utils/channel-access';
+import { channelShows } from '#domain/utils/channel-access';
 import { clampListLimit } from '#domain/constants/list-query-limits';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
@@ -301,7 +298,7 @@ export class ChatThreadService {
 
   /** Following and reading write a row, so a channel without threads refuses them. */
   private assertThreadable(channel: OpenedChannel): void {
-    if (!channelAllowsThreads(channel)) {
+    if (!allowsThreads(channel)) {
       throw new InvalidInputError('This channel does not take threads');
     }
   }

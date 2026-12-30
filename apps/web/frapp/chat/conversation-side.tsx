@@ -5,9 +5,9 @@ import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { canSetChannelBackground, canSetChannelDisplayLock } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import { isCreateKind } from "@repo/hooks/create-drafts";
-import { isCouncilRow } from "@repo/hooks/shared-conversations";
+import { isCouncilRow, isGroupRow } from "@repo/hooks/shared-conversations";
 import { unpinWithUndo } from "@repo/hooks/unpin-with-undo";
-import { CONVERSATION_MENU_WORDS } from "@repo/validation";
+import { CONVERSATION_MENU_WORDS, isGroupConversation } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
@@ -107,7 +107,8 @@ export function ConversationSide({
       onClose={panes.closeThread}
       back={back}
     />
-  ) : side.kind === "members" && isCouncilRow(channel) ? (
+  ) : side.kind === "members" &&
+    (isCouncilRow(channel) || isGroupRow(channel)) ? (
     <SharedMembersPane
       channel={channel}
       onOpenMember={onOpenMember}
@@ -121,7 +122,9 @@ export function ConversationSide({
       openId={openMemberId}
       channelId={channelId}
       title={
-        channel.type === "GROUP_DM" ? CONVERSATION_MENU_WORDS.people : undefined
+        isGroupConversation(channel)
+          ? CONVERSATION_MENU_WORDS.people
+          : undefined
       }
       onClose={panes.closeMembers}
       back={back}

@@ -36,7 +36,9 @@ const state = vi.hoisted(() => ({
   moveClass: vi.fn(),
   createClass: vi.fn(),
   dm: vi.fn(),
-  block: vi.fn(),
+  block: vi.fn<
+    (id: string, on?: { onSuccess?: () => void }) => Promise<unknown>
+  >(() => Promise.resolve()),
   updateRoles: vi.fn(),
   blockIds: new Set<string>(),
 }));
@@ -118,7 +120,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 // A row's long press (#7898 row 7): Message, Roles, Block.
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
-  useBlockMember: () => ({ mutate: state.block, isPending: false }),
+  useBlockMember: () => ({ mutateAsync: state.block, isPending: false }),
   useUnblockMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useBlockedUserIds: () => ({
     status: "ready",

@@ -16,7 +16,9 @@ const state = vi.hoisted(() => ({
   lift: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   mute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   unmute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
-  block: vi.fn(),
+  block: vi.fn<(id: string, on?: { onError?: () => void }) => Promise<unknown>>(
+    () => Promise.resolve(),
+  ),
   /** Where the block was told they were met. */
   metIn: null as MetIn | null,
   toast: vi.fn(),
@@ -41,7 +43,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUnmuteMember: () => ({ isPending: false, mutateAsync: state.unmute }),
   useBlockMember: (met: MetIn | null) => {
     state.metIn = met;
-    return { isPending: false, mutate: state.block };
+    return { isPending: false, mutateAsync: state.block };
   },
 }));
 
@@ -318,10 +320,12 @@ describe("BlockDialog", () => {
   });
 
   it("handles not-a-member with and without onNotAMember and shows generic failure on other errors", async () => {
-    state.block.mockImplementation(
-      (_id: string, opts: { onError: (error: unknown) => void }) =>
-        opts.onError({ status: 404, message: "Member not found" }),
-    );
+    const refuse = (error: unknown) =>
+      state.block.mockImplementation((_id, on) => {
+        on?.onError?.();
+        return Promise.reject(error);
+      });
+    refuse({ status: 404, message: "Member not found" });
     const onClose = vi.fn();
     const onNotAMember = vi.fn();
     await draw(
@@ -354,10 +358,7 @@ describe("BlockDialog", () => {
       BLOCK_NOT_A_MEMBER_BODY,
     );
 
-    state.block.mockImplementation(
-      (_id: string, opts: { onError: (error: unknown) => void }) =>
-        opts.onError({ status: 500, message: "Down" }),
-    );
+    refuse({ status: 500, message: "Down" });
     state.toast.mockReset();
     await act(async () => pressable(BLOCK_CONFIRM_LABEL).props.onPress());
     expect(String(state.toast.mock.calls[0]?.[0]?.line)).toContain(

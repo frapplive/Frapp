@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   BETWEEN_CHAPTERS_TYPES,
   BETWEEN_WORDS,
+  MAX_SHARED_GROUP_PEOPLE,
+  NEW_SHARED_GROUP_REFUSED,
   PHONE_OPENS,
   SHARED_ALREADY_ASKED_REFUSAL,
   SHARED_ASK_FIRST_REFUSAL,
+  SHARED_GROUPS_PER_DAY,
+  SHARED_GROUP_DAILY_LIMIT_REFUSAL,
   SHARED_REQUEST_CHAPTER_LIMIT_REFUSAL,
   SHARED_REQUEST_DAILY_LIMIT_REFUSAL,
   SHARED_REQUEST_MAX_CHARS,
@@ -12,21 +16,24 @@ import {
   SHARED_REQUESTS_PER_DAY,
   SHARED_REQUESTS_PER_WEEK,
   SHARED_REQUESTS_TO_A_CHAPTER_PER_WEEK,
+  allowsThreads,
   councilJobOf,
   councilJobPeople,
   councilJobPlural,
   isBetweenChapters,
+  isGroupConversation,
   isOneToOne,
 } from "./between-chapters";
 import { isAnnouncementChannel } from "./chat-notification-defaults";
 import { COUNCIL_JOBS } from "./council-officers";
 
 describe("isBetweenChapters", () => {
-  it("is true for a council's channels and a DM between chapters, and nothing else", () => {
+  it("is true for a council's channels, a DM and a group between chapters, and nothing else", () => {
     expect(BETWEEN_CHAPTERS_TYPES).toEqual([
       "COUNCIL_JOB",
       "COUNCIL_ANNOUNCEMENTS",
       "SHARED_DM",
+      "SHARED_GROUP",
     ]);
     for (const type of BETWEEN_CHAPTERS_TYPES) {
       expect(isBetweenChapters({ type })).toBe(true);
@@ -53,9 +60,49 @@ describe("isOneToOne", () => {
   it("is true for two people, in one chapter or between two", () => {
     expect(isOneToOne({ type: "DM" })).toBe(true);
     expect(isOneToOne({ type: "SHARED_DM" })).toBe(true);
-    for (const type of ["GROUP_DM", "PUBLIC", "COUNCIL_JOB", null, undefined]) {
+    for (const type of [
+      "GROUP_DM",
+      "SHARED_GROUP",
+      "PUBLIC",
+      "COUNCIL_JOB",
+      null,
+      undefined,
+    ]) {
       expect(isOneToOne({ type })).toBe(false);
     }
+  });
+});
+
+describe("a group", () => {
+  it("is one in a chapter or between several, and nothing else", () => {
+    expect(isGroupConversation({ type: "GROUP_DM" })).toBe(true);
+    expect(isGroupConversation({ type: "SHARED_GROUP" })).toBe(true);
+    for (const type of ["DM", "SHARED_DM", "PRIVATE", "COUNCIL_JOB", null]) {
+      expect(isGroupConversation({ type })).toBe(false);
+    }
+  });
+
+  it("between chapters is held to the limits the spec promises", () => {
+    expect([MAX_SHARED_GROUP_PEOPLE, SHARED_GROUPS_PER_DAY]).toEqual([20, 5]);
+    expect(SHARED_GROUP_DAILY_LIMIT_REFUSAL).toBe(
+      "You can start 5 groups a day with other chapters.",
+    );
+    expect(NEW_SHARED_GROUP_REFUSED).toBe("Someone you picked can't be added.");
+  });
+});
+
+describe("allowsThreads", () => {
+  it("is true for a channel and a chapter's group", () => {
+    for (const type of ["PUBLIC", "PRIVATE", "GROUP_DM", "COUNCIL_JOB"]) {
+      expect(allowsThreads({ type })).toBe(true);
+    }
+  });
+
+  it("is false for two people, a group between chapters and the audit log", () => {
+    for (const type of ["DM", "SHARED_DM", "SHARED_GROUP"]) {
+      expect(allowsThreads({ type })).toBe(false);
+    }
+    expect(allowsThreads({ type: "PUBLIC", is_audit_log: true })).toBe(false);
   });
 });
 
@@ -86,7 +133,7 @@ describe("a request", () => {
   });
 
   it("is a screen a phone names in few enough words to be stored", () => {
-    expect(PHONE_OPENS).toContain("requests");
+    expect(PHONE_OPENS).toEqual(["requests", "groups"]);
     expect(PHONE_OPENS.length).toBeLessThanOrEqual(20);
     for (const screen of PHONE_OPENS) {
       expect(screen.length).toBeLessThanOrEqual(40);
@@ -151,6 +198,15 @@ describe("the words for a job", () => {
     expect(BETWEEN_WORDS.personLine(null, null)).toBe("");
     expect(BETWEEN_WORDS.chapterCount(17)).toBe("17 chapters");
     expect(BETWEEN_WORDS.chapterCount(1)).toBe("1 chapter");
+  });
+
+  it("says who is in a group, and its chapters only while each is one", () => {
+    const chapter = { kind: "chapter" };
+    const line = BETWEEN_WORDS.groupLine;
+    expect(line(4, [chapter, chapter])).toBe("4 people, 2 chapters");
+    expect(line(4, [chapter, { kind: "council" }])).toBe("4 people");
+    expect(line(3, [chapter])).toBe("3 people");
+    expect(line(1, [chapter])).toBe("1 person");
   });
 
   it("speaks of a request by the sender's first name", () => {

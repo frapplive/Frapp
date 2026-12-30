@@ -96,6 +96,7 @@ const ROSTER = [
   'GET other-chapters',
   'GET other-chapters/:chapterId',
   'GET other-chapters/:chapterId/people/:userId',
+  'GET other-chapters/group-people',
   'GET other-chapters/people',
   'GET points/leaderboard',
   'GET points/me',

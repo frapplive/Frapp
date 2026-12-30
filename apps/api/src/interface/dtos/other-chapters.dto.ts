@@ -119,6 +119,12 @@ export class OutsidePersonDto implements OutsidePersonView {
       '`open` starts a conversation with `POST /v1/shared-conversations`. `request` asks first, with `POST /v1/shared-conversations/requests`. `sent` is already asked, and can’t be again.',
   })
   reach: SharedReach;
+
+  @ApiProperty({
+    description:
+      'The caller can put them in a group with `POST /v1/shared-conversations/groups`.',
+  })
+  can_group: boolean;
 }
 
 /** `GET /v1/other-chapters/people`. */
@@ -129,6 +135,17 @@ export class OutsidePeopleDto {
     description: 'At most 20.',
   })
   people: OutsidePersonDto[];
+}
+
+/** `GET /v1/other-chapters/group-people`. */
+export class GroupPeopleDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Empty for someone who can’t start a group. Nothing says why anyone is missing.',
+  })
+  user_ids: string[];
 }
 
 /** `GET /v1/other-chapters/{chapterId}`. */

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { NEW_MESSAGE_TITLE } from "@repo/hooks";
 import { useOutsideFace } from "@repo/hooks/conversation-face";
 import {
+  useMessageAll,
   useWriteToOutside,
   type OutsidePerson,
 } from "@repo/hooks/other-chapters";
@@ -22,6 +23,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
 import { Group } from "@repo/ui/web/group";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { MarkRow } from "@repo/ui/web/mark-row";
 import { Plate } from "@repo/ui/web/plate";
 import { Row } from "@repo/ui/web/row";
@@ -112,7 +114,9 @@ export function OtherChaptersPane({
   // Kept here, over both: back from a chapter the search still stands.
   const [query, setQuery] = useState("");
   const list = useOtherChaptersList(query);
-  const pick = useWriteToOutside(useChatViewerId(), {
+  const viewerId = useChatViewerId();
+  const messageAll = useMessageAll(viewerId, onPicked);
+  const pick = useWriteToOutside(viewerId, {
     openRequest: onOpenRequest,
     openNewMessage: onPicked,
     tell,
@@ -132,6 +136,7 @@ export function OtherChaptersPane({
       chapterId={at}
       back={{ to: list.title, onBack: onList }}
       onPick={pick}
+      onAll={messageAll}
     />
   );
 }
@@ -257,10 +262,13 @@ function ChapterPage({
   chapterId,
   back,
   onPick,
+  onAll,
 }: {
   chapterId: string;
   back: { to: string; onBack: () => void };
   onPick: (person: OutsidePerson) => void;
+  /** Starts a message to everyone in a section. */
+  onAll: (people: readonly OutsidePerson[]) => void;
 }) {
   const { failed, empty, chapter, school, sections } =
     useOtherChapterPage(chapterId);
@@ -294,9 +302,20 @@ function ChapterPage({
         ) : empty ? (
           <EmptyLine line={empty} />
         ) : chapter ? (
-          sections.map(({ title, people }) => (
+          sections.map(({ title, people, all }) => (
             <section key={title} className={SECTION_CLASS}>
-              <SectionHeader title={title} />
+              <SectionHeader
+                title={title}
+                action={
+                  all ? (
+                    <LinkButton
+                      label={WORDS.messageAll}
+                      track="Message all"
+                      onClick={() => onAll(all)}
+                    />
+                  ) : undefined
+                }
+              />
               <People people={people} onPick={onPick} />
             </section>
           ))

@@ -45,6 +45,7 @@ import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { chatActivityStampsSettled } from "./read-cursor";
 import {
   invalidateSharedConversations,
+  dropGroupConversation,
   isSharedChannel,
   patchSharedConversation,
 } from "./shared-conversations-cache";
@@ -1042,7 +1043,10 @@ export function useLeaveChannel() {
     // notifications about it (#3788), so the inbox refetches when it shows one.
     onSuccess: (_data, id) => {
       refetchIfChannelNotificationsShown(queryClient, id);
-      return queryClient.invalidateQueries({ queryKey: ["channels"] });
+      const reread = queryClient.invalidateQueries({ queryKey: ["channels"] });
+      // A group between chapters is out of the list already: waiting would hold
+      // its page empty for as long as the read takes.
+      return dropGroupConversation(queryClient, id) ? undefined : reread;
     },
   });
 }
@@ -1072,6 +1076,15 @@ export function useNameGroupConversation() {
     },
     onSuccess: (data, { id }) => {
       const name = (data as { name?: unknown } | undefined)?.name;
+      if (isSharedChannel(queryClient, id)) {
+        // One between chapters goes back to no name at all.
+        const given = typeof name === "string" ? name : null;
+        patchSharedConversation(queryClient, id, (row) => ({
+          ...row,
+          name: given,
+        }));
+        return;
+      }
       if (typeof name !== "string") {
         void queryClient.invalidateQueries({ queryKey: CHANNEL_LIST_KEY });
         return;

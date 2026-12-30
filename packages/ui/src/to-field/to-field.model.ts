@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 /**
  * A "To" line: its word, what is picked as chips, and the box to type the next
  * in, all inside one field that grows a line at a time (Mail's, and
- * Messages'). A press anywhere in it is a press in its box; Backspace in an
- * empty box takes the last chip back.
+ * Messages') up to three, then scrolls inside, with the line being typed kept
+ * in view. A press anywhere in it is a press in its box; Backspace in an empty
+ * box takes the last chip back.
  */
 export type ToFieldProps = {
   /** Its word, drawn first in the line: "To". */

@@ -99,9 +99,10 @@ vi.mock("../chat/conversation-menu", () => ({
   }),
 }));
 
-// No conversation here is with one person, so none has a face of its own.
+// No conversation here is with one person or a group, so none has a face.
 vi.mock("@repo/hooks/conversation-face", () => ({
   useConversationFace: () => () => undefined,
+  useGroupFaces: () => () => [],
 }));
 
 vi.mock("../ask/ask-access", () => ({ useMayAsk: () => "no" }));

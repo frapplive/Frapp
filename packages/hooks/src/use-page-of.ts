@@ -23,6 +23,8 @@ export type PersonPage =
  * - In a council's channels the viewer's own chapter's people open their page,
  *   and the rest the card, which the server answers for the people it lets the
  *   viewer write to: in the announcements, between two chapters, not everyone.
+ * - In a group it goes by the chapter each is there for: someone on the roster
+ *   here too can be in it for their other one.
  * - Someone who isn't here any more opens nothing.
  */
 export function usePageOf(): (userId: string) => PersonPage | null {
@@ -38,8 +40,13 @@ export function usePageOf(): (userId: string) => PersonPage | null {
       if (!between) return member;
       const { personById, type, viewerId } = between;
       if (userId === viewerId) return member;
-      if (!isOneToOne({ type }) && own.has(userId)) return member;
       const person = personById.get(userId);
+      if (type === "SHARED_GROUP") {
+        const ownChapterId = viewerId && personById.get(viewerId)?.chapter_id;
+        if (ownChapterId && person?.chapter_id === ownChapterId) {
+          return person.here || own.has(userId) ? member : null;
+        }
+      } else if (!isOneToOne({ type }) && own.has(userId)) return member;
       if (!person?.here || !person.chapter_id) return null;
       if (
         type === "COUNCIL_ANNOUNCEMENTS" &&

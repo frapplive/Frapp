@@ -3326,7 +3326,7 @@
             "bearer": []
           }
         ],
-        "summary": "Leave a Group DM, or hide a 1-on-1 DM from your own list",
+        "summary": "Leave a group, or hide a 1-on-1 DM from your own list",
         "tags": [
           "Chat"
         ]
@@ -3334,7 +3334,7 @@
     },
     "/v1/channels/{id}/name": {
       "put": {
-        "description": "Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter.",
+        "description": "Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter. A group with people of other chapters answers only its `id` and `name`, and 404 until somebody of another chapter has written in it.",
         "operationId": "ChatController_nameGroupConversation_v1",
         "parameters": [
           {
@@ -3376,7 +3376,7 @@
             "bearer": []
           }
         ],
-        "summary": "Name a group DM, or clear its name",
+        "summary": "Name a group conversation, or clear its name",
         "tags": [
           "Chat"
         ]
@@ -34795,7 +34795,7 @@
     },
     "/v1/shared-conversations": {
       "get": {
-        "description": "With one person each in `direct`, the requests to and from the caller in `requests`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.",
+        "description": "With one person each in `direct`, with several in `groups`, the requests to and from the caller in `requests`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.",
         "operationId": "SharedConversationController_list_v1",
         "parameters": [],
         "responses": {
@@ -34881,6 +34881,63 @@
           }
         ],
         "summary": "Start a conversation with one person at another chapter",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/shared-conversations/groups": {
+      "post": {
+        "description": "All of them or none. Everyone has to be someone the caller can put in one: `can_group` on a person at another chapter, and `GET /v1/other-chapters/group-people` for the caller’s own. Asked again for the same people it answers the same group until somebody of another chapter has written in it. The first message is then an ordinary `POST /v1/channels/{id}/messages`.",
+        "operationId": "SharedConversationController_startGroup_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSharedGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedSharedGroupDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller. `chat.shared_wait` when they sent these people 3 messages in groups they left, and nobody of another chapter wrote back."
+          },
+          "404": {
+            "description": "Somebody can’t be in it. The same answer whoever it is and whatever the reason."
+          },
+          "429": {
+            "description": "`chat.shared_group_daily_limit`."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start a group with people of other chapters",
         "tags": [
           "Chat"
         ]
@@ -35224,6 +35281,44 @@
           }
         ],
         "summary": "Find someone at another chapter to write to",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/other-chapters/group-people": {
+      "get": {
+        "description": "The people of the chapter or council the caller is using who they can put in a group with people of other chapters: officers, and members who let people find them. Ask only once somebody of another chapter is being added.",
+        "operationId": "OtherChaptersController_groupPeople_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupPeopleDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who in the caller’s own chapter can be in a group with others",
         "tags": [
           "Chat"
         ]
@@ -41618,7 +41713,8 @@
           "opens": {
             "maxItems": 20,
             "example": [
-              "requests"
+              "requests",
+              "groups"
             ],
             "description": "What else this build has a screen for, by its own names. Someone whose phones all lack `requests` can not be sent one, and only a token that has it is pushed about one. A name the API does not know is kept. Omitted means none.",
             "type": "array",
@@ -69811,6 +69907,167 @@
           "notification"
         ]
       },
+      "SharedGroupPersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Their own name, never the nickname their chapter gave them."
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Which of `chapters` they speak for."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "avatar_url",
+          "chapter_id"
+        ]
+      },
+      "SharedGroupChapterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its mark shows; null for its initials."
+          },
+          "color": {
+            "type": "string",
+            "example": "#6C2D7E",
+            "description": "What its mark is cut from: the color it picked, else its organization's, else Frapp's gold."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chapter",
+              "council"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mark_text",
+          "color",
+          "kind"
+        ]
+      },
+      "SharedGroupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The channel id every `/v1/channels/{id}` chat route takes."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SHARED_GROUP"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null while it goes by its people. Set with `PUT /v1/channels/{id}/name` once `texts_left` is null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "people": {
+            "description": "Everyone else in it, by name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedGroupPersonDto"
+            }
+          },
+          "chapters": {
+            "description": "The ones `people` speak for, and the caller’s own.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedGroupChapterDto"
+            }
+          },
+          "my_chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Which of `chapters` the caller speaks for."
+          },
+          "closed": {
+            "type": "string",
+            "enum": [
+              "gone"
+            ],
+            "nullable": true,
+            "description": "`gone` when `people` is empty. Posting then answers 403 `chat.shared_closed`."
+          },
+          "can_post": {
+            "type": "boolean",
+            "description": "False while it is `closed`, while `stopped` is set, and at 0 `texts_left`."
+          },
+          "texts_left": {
+            "type": "integer",
+            "nullable": true,
+            "description": "How many messages the caller can send before somebody of another chapter writes, text only. Null is no limit, and when it is `closed`."
+          },
+          "unread": {
+            "$ref": "#/components/schemas/ChannelUnreadCountDto"
+          },
+          "latest": {
+            "nullable": true,
+            "description": "Its `read_status` is `read` once every one of them has read it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedLatestMessageDto"
+              }
+            ]
+          },
+          "notification": {
+            "description": "The caller’s own, for the chapter or council they are using.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChannelNotificationPreferenceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "created_at",
+          "people",
+          "chapters",
+          "my_chapter_id",
+          "closed",
+          "can_post",
+          "texts_left",
+          "unread",
+          "latest",
+          "notification"
+        ]
+      },
       "SharedRequestPersonDto": {
         "type": "object",
         "properties": {
@@ -70130,6 +70387,13 @@
               "$ref": "#/components/schemas/SharedDirectDto"
             }
           },
+          "groups": {
+            "description": "Groups with people of other chapters, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedGroupDto"
+            }
+          },
           "requests": {
             "description": "Not conversations yet, so none is in an unread count, a search or a read receipt.",
             "allOf": [
@@ -70151,6 +70415,7 @@
           "finds_people",
           "findable",
           "direct",
+          "groups",
           "requests",
           "councils"
         ]
@@ -70270,6 +70535,43 @@
           "latest",
           "notification",
           "accepted"
+        ]
+      },
+      "StartSharedGroupDto": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "minItems": 2,
+            "maxItems": 19,
+            "description": "Everyone but the caller, each once and with the chapter or council they speak for. At least one of another chapter than the caller’s.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StartSharedDirectDto"
+            }
+          },
+          "from_all": {
+            "type": "boolean",
+            "description": "The caller pressed Message all, for the count of starts."
+          }
+        },
+        "required": [
+          "people"
+        ]
+      },
+      "StartedSharedGroupDto": {
+        "type": "object",
+        "properties": {
+          "conversation": {
+            "$ref": "#/components/schemas/SharedGroupDto"
+          },
+          "created": {
+            "type": "boolean",
+            "description": "False when the caller had already made one of these people and nobody of another chapter has written in it, which is then that one."
+          }
+        },
+        "required": [
+          "conversation",
+          "created"
         ]
       },
       "SendSharedRequestDto": {
@@ -70582,6 +70884,10 @@
                 "$ref": "#/components/schemas/SharedReach"
               }
             ]
+          },
+          "can_group": {
+            "type": "boolean",
+            "description": "The caller can put them in a group with `POST /v1/shared-conversations/groups`."
           }
         },
         "required": [
@@ -70590,7 +70896,8 @@
           "avatar_url",
           "title",
           "chapter",
-          "reach"
+          "reach",
+          "can_group"
         ]
       },
       "OutsidePeopleDto": {
@@ -70607,6 +70914,22 @@
         },
         "required": [
           "people"
+        ]
+      },
+      "GroupPeopleDto": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "description": "Empty for someone who can’t start a group. Nothing says why anyone is missing.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "user_ids"
         ]
       },
       "SetFindableDto": {
@@ -70715,6 +71038,10 @@
           "chapter": {
             "$ref": "#/components/schemas/OutsideTenantDto"
           },
+          "can_group": {
+            "type": "boolean",
+            "description": "The caller can put them in a group with `POST /v1/shared-conversations/groups`."
+          },
           "reach": {
             "description": "As on a person in a list, and `none` for someone in a conversation or a request with the caller who can’t be written to anew.",
             "allOf": [
@@ -70748,6 +71075,7 @@
           "avatar_url",
           "title",
           "chapter",
+          "can_group",
           "reach",
           "class_year",
           "bio",
@@ -70819,12 +71147,17 @@
           "direct": {
             "type": "boolean",
             "description": "A conversation between two people, which has no council and no job."
+          },
+          "group": {
+            "type": "boolean",
+            "description": "In a group with people of several chapters."
           }
         },
         "required": [
           "council_name",
           "job",
-          "direct"
+          "direct",
+          "group"
         ]
       },
       "TeamReportPersonDto": {

@@ -1,7 +1,6 @@
 import {
   accessHolderFromRoles,
   canAccessChannel,
-  channelAllowsThreads,
   channelShows,
   chapterRunsChannel,
   MEMBER_ACCESS_HOLDER,
@@ -510,21 +509,6 @@ describe('listsNameGroups (#4076)', () => {
     [null, null, false],
   ])('see %j, post %j: %s', (who_can_see, who_can_post, named) => {
     expect(listsNameGroups({ who_can_see, who_can_post })).toBe(named);
-  });
-});
-
-describe('channelAllowsThreads', () => {
-  it('allows channels and group DMs, read-only ones included', () => {
-    expect(channelAllowsThreads({ type: 'PUBLIC' })).toBe(true);
-    expect(channelAllowsThreads({ type: 'GROUP_DM' })).toBe(true);
-  });
-
-  it('refuses a 1:1 DM, one between chapters too, and the audit log', () => {
-    expect(channelAllowsThreads({ type: 'DM' })).toBe(false);
-    expect(channelAllowsThreads({ type: 'SHARED_DM' })).toBe(false);
-    expect(channelAllowsThreads({ type: 'PUBLIC', is_audit_log: true })).toBe(
-      false,
-    );
   });
 });
 

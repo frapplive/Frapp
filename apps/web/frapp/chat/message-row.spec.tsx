@@ -29,7 +29,9 @@ import {
   CHAT_PICKER_WORDS,
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
+  NEW_SHARED_GROUP_REFUSED,
 } from "@repo/validation";
+import * as posthog from "@repo/observability/identified-posthog";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
@@ -619,7 +621,7 @@ describe("a message that didn't send", () => {
     ).toBeInTheDocument();
   });
 
-  it("says why and offers only Delete when its module is off (#5448)", () => {
+  it("says why and never offers Retry when its module is off (#5448)", () => {
     const reason =
       "Polls are turned off for your chapter right now. An officer can turn them back on.";
     draw(
@@ -637,6 +639,35 @@ describe("a message that didn't send", () => {
     expect(
       screen.getByRole("button", { name: MESSAGE_WORDS.discard }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a message that never can be sent", () => {
+  it("offers its words to copy in place of Retry", async () => {
+    draw(
+      message({
+        sender_id: VIEWER,
+        content: "want to split a venue?",
+        _status: "failed",
+        _error: NEW_SHARED_GROUP_REFUSED,
+        _final: true,
+      }),
+    );
+    expect(screen.getByText(NEW_SHARED_GROUP_REFUSED)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: MESSAGE_WORDS.retry }),
+    ).toBeNull();
+    const user = userEvent.setup();
+    const captured = vi.spyOn(posthog, "captureUiEvent");
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_MENU_WORDS.copyText }),
+    );
+    expect(await navigator.clipboard.readText()).toBe("want to split a venue?");
+    expect(captured).toHaveBeenCalledWith("copied", {
+      target: "Copy unsent text",
+      ok: true,
+    });
+    captured.mockRestore();
   });
 });
 
