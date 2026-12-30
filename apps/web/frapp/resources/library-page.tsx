@@ -19,6 +19,7 @@ import {
   type MinutesListFilter,
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   RESOURCES_HEADER_LABELS,
   minutesFilterRows,
@@ -31,6 +32,7 @@ import {
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
   availableNewActions,
+  type ShellAccess,
 } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
@@ -70,7 +72,7 @@ import {
   uploadPath,
 } from "./resource-paths";
 import { ResourceUploadPane } from "./resource-upload";
-import { ResourcesBars } from "./resources-bars";
+import { ResourcesBars, ResourcesFoundBars } from "./resources-bars";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
@@ -82,6 +84,15 @@ const HEADER_ICONS: Record<ResourcesHeaderAction, SymbolName> = {
   "new-folder": "newFolder",
   "new-minutes": "minutes",
 };
+
+function startsMinutes(access: ShellAccess): boolean {
+  return availableNewActions({
+    permissions: access.permissions,
+    enabledModules: access.enabledModules,
+    council: access.kind === "council",
+    chatOnly: access.chatOnly,
+  }).includes("newMinutes");
+}
 
 /**
  * Documents' half of Resources (`/documents`): Resources' own page, or a
@@ -121,13 +132,8 @@ export function LibraryPage({
   const router = useRouter();
   const params = useSearchParams();
   const page = shellPage(PLACE_PATHS.resources);
-  const { access } = useShellAccess();
-  const mayStartMinutes = availableNewActions({
-    permissions: access.permissions,
-    enabledModules: access.enabledModules,
-    council: access.kind === "council",
-    chatOnly: access.chatOnly,
-  }).includes("newMinutes");
+  const mayStartMinutes = startsMinutes(useShellAccess().access);
+  const keptAccess = useShellLook().access;
   const data = useResourcesData();
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
   const typeParam = params.get(WEB_ADDRESS_PARAMS.documents.type);
@@ -343,6 +349,18 @@ export function LibraryPage({
             onUpload={mayUpload ? upload : undefined}
           />
         </>
+      ) : query.trim() && !data.index ? (
+        data.unread ? (
+          <ErrorCard
+            title={RESOURCES_WORDS.cantLoad}
+            error={data.error}
+            retrying={data.retrying}
+            onRetry={data.retry}
+          />
+        ) : (
+          // The kept names say too little of where a file is to search by.
+          <ResourcesFoundBars />
+        )
       ) : query.trim() ? (
         <ResourcesSearch
           index={index}
@@ -408,10 +426,10 @@ export function LibraryPage({
 
   // One is its own symbol button, more the "..."; never a menu of one.
   const headerActions = resourcesHeaderActions({
-    manages: data.viewer.manages && !chatOnly,
+    manages: data.buttonsFor.manages && !chatOnly,
     atTop: !place,
     inMinutes: !!place && isMinutesPlace(place),
-    mayStartMinutes,
+    mayStartMinutes: data.still ? startsMinutes(keptAccess) : mayStartMinutes,
   });
   const headerShape = resourcesHeaderShape(headerActions);
   const runHeader = (action: ResourcesHeaderAction) => {
@@ -456,7 +474,7 @@ export function LibraryPage({
         }
         more={headerShape === "menu" ? headerMenu : undefined}
         action={
-          mayUpload ? (
+          mayUploadDocuments(data.buttonsFor) ? (
             <Button
               label={RESOURCES_WORDS.upload}
               variant="main"

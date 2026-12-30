@@ -1,5 +1,6 @@
 import type { PictureName } from "@repo/theme/pictures";
 import type { ReactNode } from "react";
+import { useStillPlaceName } from "@repo/hooks";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
@@ -63,12 +64,21 @@ const SCREEN_BARS: Partial<
     view: <ViewWordComing />,
     bars: <DirectoryBars led />,
   },
-  resources: {
-    title: SHELL_PLACE_NAMES.resources,
-    picture: "library",
-    bars: <ResourcesBars />,
-  },
 };
+
+/** A place in Resources, under the name of the row that opened it. */
+function ResourcesComing({ params }: { params?: { folder?: unknown } }) {
+  const { folder } = params ?? {};
+  const name = useStillPlaceName(typeof folder === "string" ? folder : null);
+  return (
+    <LoadingScreen
+      title={name ?? SHELL_PLACE_NAMES.resources}
+      picture={name ? undefined : "library"}
+    >
+      <ResourcesBars folder={name !== undefined} />
+    </LoadingScreen>
+  );
+}
 
 /**
  * One screen of the app, or the still shape of one while the gate is drawing
@@ -92,6 +102,7 @@ export function UntilChecked({
     (bare && FIRST_PAGES.has(route))
   )
     return children;
+  if (route === "resources") return <ResourcesComing params={params} />;
   const own = SCREEN_BARS[route];
   return (
     <LoadingScreen title={own?.title} picture={own?.picture} view={own?.view}>

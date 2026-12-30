@@ -1,3 +1,4 @@
+import { fileExtension } from "@repo/validation";
 import type { DocumentStarIds } from "./use-documents";
 import type { PhotoAlbumSummary } from "./use-photo-albums";
 import { pickFields } from "./kept-rows";
@@ -8,13 +9,15 @@ import {
   type ResourceFolderRow,
   type ResourcePlace,
 } from "./resources-browse";
+import { firstPageFiles } from "./resources-top";
 
 /**
  * What a device keeps of Resources and Photos between visits (Paul,
  * 2026-12-30): the names on each one's first page, so a return visit draws
- * the page while its read is out. Names only: no link to a file, no photo,
- * nothing said at a meeting, and not who may see or change a thing. What an
- * opened folder holds is read when it is opened.
+ * the page while its read is out. Names only: no link to a file and no Drive
+ * id one is made from, no photo, nothing said at a meeting, and not who may
+ * see or change a thing, past the lock a limited one shows. What an opened
+ * folder holds is read when it is opened.
  * (`spec/ui/resilience/caching.md` § Shell cache.)
  */
 
@@ -22,7 +25,6 @@ export const KEPT_FOLDER_FIELDS = [
   "id",
   "name",
   "pinned_at",
-  "drive_folder_id",
   "minutes_series_key",
 ] as const;
 
@@ -32,7 +34,6 @@ export const KEPT_FILE_FIELDS = [
   "folder",
   "created_at",
   "drive_modified_at",
-  "drive_file_id",
   "content_type",
   "pinned_at",
   "meeting_id",
@@ -42,19 +43,20 @@ export const KEPT_ALBUM_FIELDS = ["id", "title", "photo_count"] as const;
 
 /** What is worked out of the answers and kept beside their own fields. */
 export const KEPT_LIST_EXTRAS = {
-  folder: ["facts"],
+  folder: ["facts", "drive"],
   /** The name's ending, for a file of no declared type: it picks its tile. */
-  file: ["ending"],
+  file: ["ending", "drive"],
   album: ["limited_to", "covered"],
 } as const;
 
 type KeptFolder = Pick<
   ResourceFolderRow,
   (typeof KEPT_FOLDER_FIELDS)[number]
-> & { facts: ResourceFolderFacts };
+> & { facts: ResourceFolderFacts; drive?: true };
 
 type KeptFile = Pick<ResourceDocumentRow, (typeof KEPT_FILE_FIELDS)[number]> & {
   ending?: string;
+  drive?: true;
 };
 
 /** Resources' first page, as a device keeps it. */
@@ -72,12 +74,16 @@ export type KeptAlbum = Pick<
 /** An album drawn from its kept name: its cover is still to come. */
 export type StillAlbum = PhotoAlbumSummary & { covered?: boolean };
 
-const ENDING = /\.[a-z0-9]{1,8}$/i;
+/** Stands where a kept row's Drive id was: from Drive, and never which. */
+const FROM_DRIVE = "kept";
 
 /**
  * Resources' summary, cut to the names on its first page: the folders of the
  * first level, the pinned ones, and the ones a named file is in, each with
- * what its row says of everything inside it.
+ * what its row says of everything inside it. The answer also holds every
+ * meeting's minutes and every file with readers of its own: of those, only
+ * the ones the page draws, and the newest minutes, which say there is a last
+ * meeting.
  */
 export function keptDocuments(data: unknown): KeptDocuments | undefined {
   const { folders, documents } = (data ?? {}) as {
@@ -86,6 +92,7 @@ export function keptDocuments(data: unknown): KeptDocuments | undefined {
   };
   if (!Array.isArray(folders) || !Array.isArray(documents)) return undefined;
   const index = buildResourceIndex(folders, documents);
+  const files = firstPageFiles(index);
   const named = new Set<string>();
   const name = (place: ResourcePlace | null | undefined) => {
     for (let at = place; at; at = at.parent)
@@ -99,7 +106,7 @@ export function keptDocuments(data: unknown): KeptDocuments | undefined {
   }
   for (const place of index.byKey.values())
     if (place.folder?.pinned_at) name(place);
-  for (const doc of documents)
+  for (const doc of files)
     if (doc.folder) name(index.byFolderName.get(doc.folder));
   return {
     folders: folders
@@ -107,8 +114,9 @@ export function keptDocuments(data: unknown): KeptDocuments | undefined {
       .map((folder) => ({
         ...(pickFields(folder, KEPT_FOLDER_FIELDS) as Omit<
           KeptFolder,
-          "facts"
+          "facts" | "drive"
         >),
+        ...(folder.drive_folder_id ? { drive: true as const } : {}),
         facts: index.byKey.get(folder.id)?.facts ?? {
           folders: 0,
           files: 0,
@@ -116,12 +124,13 @@ export function keptDocuments(data: unknown): KeptDocuments | undefined {
           limited: folder.who_can_see != null,
         },
       })),
-    documents: documents.map((doc) => {
+    documents: files.map((doc) => {
       const ending = doc.content_type
-        ? undefined
-        : ENDING.exec(doc.storage_path ?? "")?.[0];
+        ? ""
+        : fileExtension(doc.storage_path ?? "");
       return {
         ...(pickFields(doc, KEPT_FILE_FIELDS) as KeptFile),
+        ...(doc.drive_file_id ? { drive: true as const } : {}),
         ...(ending ? { ending } : {}),
       };
     }),
@@ -138,9 +147,10 @@ export function stillDocuments(kept: KeptDocuments): {
 } {
   return {
     folders: kept.folders.map(
-      (folder) =>
+      ({ drive, ...folder }) =>
         ({
           ...folder,
+          drive_folder_id: drive ? FROM_DRIVE : null,
           who_can_see: folder.facts.limited ? [] : null,
           can_edit: [],
           can_manage: [],
@@ -149,10 +159,11 @@ export function stillDocuments(kept: KeptDocuments): {
         }) as unknown as ResourceFolderRow,
     ),
     documents: kept.documents.map(
-      ({ ending, ...doc }) =>
+      ({ ending, drive, ...doc }) =>
         ({
           ...doc,
-          storage_path: ending ?? "",
+          drive_file_id: drive ? FROM_DRIVE : null,
+          storage_path: ending ? `.${ending}` : "",
           uploaded_by: null,
         }) as unknown as ResourceDocumentRow,
     ),

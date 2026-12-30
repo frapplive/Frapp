@@ -68,13 +68,16 @@ export function ResourcesTopView({
   const last = useLastMeetingPlace(
     useLastMeeting(index, now, { still: !data.index }),
     useKeepLastMeeting(),
+    data.stuck,
   );
-  const { row: meeting, waiting, place, tell } = last;
+  const { row: meeting, place, tell } = last;
   const ticket = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (ticket.current && meeting) tell(ticket.current.offsetHeight);
+    // Nothing while the page is covered, as New covers it in a narrow window.
+    const height = meeting ? ticket.current?.offsetHeight : 0;
+    if (height) tell(height);
   });
-  if (waiting && place === null) return <ResourcesTopBars />;
+  if (last.holds) return <ResourcesTopBars />;
   const files = isResourcesDayOne(index) ? (
     <ResourcesEmpty viewer={data.viewer} />
   ) : (

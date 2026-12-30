@@ -44,6 +44,9 @@ import {
   type ResourcesIndex,
   type ResourcesPlace,
 } from "./resources-view";
+import { newestMinutes } from "./resources-top";
+import { stillDocuments } from "./kept-lists";
+import { buildResourceIndex } from "./resources-browse";
 
 /**
  * Resources' meetings as dated tickets, newest first ("for the morning you
@@ -843,20 +846,6 @@ export function useMinutesList({
   };
 }
 
-/** The minutes in the library whose meeting was last, posted or filed. */
-function newestMinutes(
-  index: ResourcesIndex | null,
-): (ResourceDocumentRow & { meeting_id: string }) | null {
-  const heldAt = (doc: ResourceDocumentRow) =>
-    time(doc.minutes?.event_start_time ?? doc.created_at);
-  let newest: (ResourceDocumentRow & { meeting_id: string }) | null = null;
-  for (const doc of index?.documents ?? []) {
-    if (!isMinutesDocument(doc)) continue;
-    if (!newest || heldAt(doc) > heldAt(newest)) newest = doc;
-  }
-  return newest;
-}
-
 /** The last meeting: a row that opens its minutes, whoever wrote them. */
 export type LastMeetingRow = Exclude<MinutesListRow, { kind: "to-write" }>;
 
@@ -935,20 +924,26 @@ export function useLastMeeting(
  * The last meeting, and the place it holds while it is out. How tall its
  * ticket is depends on what was said at it, so a device keeps that height
  * (`tell`) and what is under the ticket never moves. `place` is null where
- * nothing was kept: then nothing stands under it until it is here.
+ * nothing was kept: then nothing stands under it until it is here, or until
+ * it is clear it won't be for now (`stuck`), when it takes a plain one.
  */
 export function useLastMeetingPlace(
   last: ReturnType<typeof useLastMeeting>,
   keep: (height: number) => void,
+  /** The read failed, or waits for a connection (`useStillList`). */
+  stuck: boolean,
 ): ReturnType<typeof useLastMeeting> & {
   place: number | null;
+  /** Nothing can stand under it yet: the page waits whole. */
+  holds: boolean;
   /** There is a meeting on the page, or its place. */
   shown: boolean;
   /** Its ticket's own height, once it is here; 0 with none. */
   tell: (height: number) => void;
 } {
   const place = useKeptShell()?.lastMeeting ?? null;
-  const told = useRef(place);
+  // Told anew on each visit, so a height that never changes doesn't age out.
+  const told = useRef<number | null>(null);
   const tell = useCallback(
     (height: number) => {
       if (told.current === height) return;
@@ -964,9 +959,26 @@ export function useLastMeetingPlace(
   return {
     ...last,
     place,
-    shown: last.waiting ? !!place : !!last.row,
+    holds: last.waiting && place === null && !stuck,
+    shown: last.waiting ? place !== 0 : !!last.row,
     tell,
   };
+}
+
+/**
+ * A folder's name from what this device kept, for the page a press on its
+ * kept row opens before the library is here.
+ */
+export function useStillPlaceName(
+  folder: string | null | undefined,
+): string | undefined {
+  const kept = useKeptShell()?.documents;
+  return useMemo(() => {
+    if (!folder || !kept) return undefined;
+    const { folders, documents } = stillDocuments(kept);
+    const place = buildResourceIndex(folders, documents).byKey.get(folder);
+    return place && minutesPlaceName(place);
+  }, [folder, kept]);
 }
 
 /**

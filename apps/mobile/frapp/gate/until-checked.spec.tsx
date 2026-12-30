@@ -7,7 +7,12 @@ import { GateOpenProvider } from "@repo/hooks/kept-gate";
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useStillPlaceName: (folder: string | null) =>
+    folder === "house-id" ? "House" : undefined,
+}));
 
 import {
   frappStackScreenLayout,
@@ -80,6 +85,14 @@ describe("a screen while the access check is out", () => {
         draw(frappStackScreenLayout, name, false, { folder: "House" }),
       ).not.toContain("the screen");
     }
+  });
+
+  it("opens a kept folder's row under the folder's own name", () => {
+    const title = (folder: string) =>
+      draw(frappStackScreenLayout, "resources", false, { folder });
+    expect(title("house-id")).toContain("House");
+    expect(title("house-id")).not.toContain("Resources");
+    expect(title("not-kept")).toContain("Resources");
   });
 
   it("keeps the way back on a pushed screen, and none on a tab", () => {

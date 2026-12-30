@@ -7,7 +7,14 @@ import {
   recordingMinutesRow,
 } from "./resources-fixtures";
 import { buildResourceIndex } from "./resources-browse";
-import { useLastMeeting, useMinutesList } from "./resources-minutes";
+import {
+  useLastMeeting,
+  useLastMeetingPlace,
+  useMinutesList,
+  useStillPlaceName,
+} from "./resources-minutes";
+import { keptDocuments } from "./kept-lists";
+import { KeptShellContextProvider, type KeptShell } from "./kept-shell";
 
 type Read = { data?: unknown; isError: boolean; fetchStatus: string };
 
@@ -80,5 +87,87 @@ describe("the minutes the library already holds", () => {
     expect(list().list?.posted).toHaveLength(1);
     expect(last().waiting).toBe(false);
     expect(last().row?.kind).toBe("posted");
+  });
+});
+
+describe("the last meeting's place", () => {
+  const out = { row: null, all: 0, waiting: true };
+  const none = { row: null, all: 0, waiting: false };
+  const here = { ...none, row: { kind: "posted" } };
+  const draw = (first: object, kept?: number, stuck = false) => {
+    const keep = vi.fn();
+    const view = renderHook(
+      ({ last }) => useLastMeetingPlace(last as never, keep, stuck),
+      {
+        initialProps: { last: first },
+        wrapper: ({ children }) => (
+          <KeptShellContextProvider
+            value={{ lastMeeting: kept } as unknown as KeptShell}
+          >
+            {children}
+          </KeptShellContextProvider>
+        ),
+      },
+    );
+    return { keep, ...view };
+  };
+
+  it("stands at the height it had, or not at all where there was none", () => {
+    expect(draw(out, 96).result.current).toMatchObject({
+      place: 96,
+      holds: false,
+      shown: true,
+    });
+    expect(draw(out, 0).result.current).toMatchObject({
+      holds: false,
+      shown: false,
+    });
+  });
+
+  it("holds the page with no height kept, until the read fails or can't go", () => {
+    expect(draw(out).result.current.holds).toBe(true);
+    expect(draw(out, undefined, true).result.current).toMatchObject({
+      holds: false,
+      shown: true,
+    });
+  });
+
+  it("keeps its height once a visit, the same one again on the next", () => {
+    for (let visit = 0; visit < 2; visit++) {
+      const { keep, result, unmount } = draw(here, 96);
+      result.current.tell(96);
+      result.current.tell(96);
+      expect(keep.mock.calls).toEqual([[96]]);
+      unmount();
+    }
+  });
+
+  it("keeps that there was none, once that is known", () => {
+    const { keep, rerender } = draw(out, 96);
+    expect(keep).not.toHaveBeenCalled();
+    rerender({ last: none });
+    expect(keep.mock.calls).toEqual([[0]]);
+  });
+});
+
+describe("a kept folder's name", () => {
+  const house = folderRow("Drive files / House");
+  const documents = keptDocuments({
+    folders: [folderRow("Drive files"), house],
+    documents: [documentRow("Lease", { folder: house.name })],
+  });
+  const named = (folder: string | null) =>
+    renderHook(() => useStillPlaceName(folder), {
+      wrapper: ({ children }) => (
+        <KeptShellContextProvider value={{ documents } as unknown as KeptShell}>
+          {children}
+        </KeptShellContextProvider>
+      ),
+    }).result.current;
+
+  it("is its own, not its path, and none for one that wasn't kept", () => {
+    expect(named(house.id)).toBe("House");
+    expect(named("nothing-kept")).toBeUndefined();
+    expect(named(null)).toBeUndefined();
   });
 });

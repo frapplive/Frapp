@@ -141,30 +141,31 @@ beforeEach(() => {
 
 describe("Photos from the names this device kept", () => {
   const out = { data: undefined, isPending: true, isError: false, error: null };
-  const draw = (open = true) =>
-    render(
-      <GateOpenProvider value={open}>
-        <KeptShellContextProvider
-          value={
-            {
-              albums: [
-                {
-                  id: "a",
-                  title: "Spring formal",
-                  photo_count: 12,
-                  limited_to: null,
-                  covered: true,
-                },
-              ],
-            } as unknown as KeptShell
-          }
-        >
-          <QueryClientProvider client={new QueryClient()}>
-            <PhotosPage />
-          </QueryClientProvider>
-        </KeptShellContextProvider>
-      </GateOpenProvider>,
-    );
+  const client = new QueryClient();
+  const page = (open = true) => (
+    <GateOpenProvider value={open}>
+      <KeptShellContextProvider
+        value={
+          {
+            albums: [
+              {
+                id: "a",
+                title: "Spring formal",
+                photo_count: 12,
+                limited_to: null,
+                covered: true,
+              },
+            ],
+          } as unknown as KeptShell
+        }
+      >
+        <QueryClientProvider client={client}>
+          <PhotosPage />
+        </QueryClientProvider>
+      </KeptShellContextProvider>
+    </GateOpenProvider>
+  );
+  const draw = (open = true) => render(page(open));
 
   it("draws the album at its own size with its cover still to come, access check or not", () => {
     for (const open of [true, false]) {
@@ -176,6 +177,20 @@ describe("Photos from the names this device kept", () => {
       expect(container.querySelector("[data-symbol=photo]")).toBeNull();
       unmount();
     }
+  });
+
+  it("keeps a tile the same one as the live albums land, so a press on it holds", () => {
+    state.albums = out;
+    const { rerender } = draw();
+    const pressed = screen.getByRole("listitem");
+    state.albums = {
+      ...out,
+      data: [album("a", "Spring formal", { can_edit: true })],
+      isPending: false,
+    };
+    rerender(page());
+    expect(screen.getByRole("button", { name: /^More/ })).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toBe(pressed);
   });
 
   it("opens no album until the access check passes", () => {

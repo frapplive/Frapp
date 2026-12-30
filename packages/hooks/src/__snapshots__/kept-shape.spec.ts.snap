@@ -64,7 +64,7 @@ exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (rai
   "files": [
     "content_type",
     "created_at",
-    "drive_file_id",
+    "drive",
     "drive_modified_at",
     "ending",
     "folder",
@@ -74,7 +74,7 @@ exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (rai
     "title",
   ],
   "folders": [
-    "drive_folder_id",
+    "drive",
     "facts",
     "id",
     "minutes_series_key",

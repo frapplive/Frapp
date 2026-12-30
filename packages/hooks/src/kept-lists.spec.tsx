@@ -115,6 +115,47 @@ describe("Resources, as a device keeps it", () => {
     );
   });
 
+  it("keeps no older meeting's minutes, and no file with its own readers that isn't on the page", () => {
+    const live = library();
+    live.documents.push(
+      // Newest first: the page draws the last few under the Minutes folder.
+      ...["11", "10", "09", "08", "07"].map((month) =>
+        minutesDocument(
+          `m-${month}`,
+          "Minutes / Exec",
+          {
+            event_name: `The meeting of month ${month}`,
+            event_start_time: `2026-${month}-06T23:00:00Z`,
+          },
+          { created_at: `2026-${month}-07T01:00:00Z` },
+        ),
+      ),
+      ...["One", "Two", "Three", "Four"].map((title, at) =>
+        documentRow(`House ${title}`, {
+          folder: "House",
+          created_at: `2026-11-0${9 - at}T00:00:00Z`,
+          who_can_see: ["role:treasurer"],
+        }),
+      ),
+    );
+    const kept = keptDocuments(live)!.documents;
+    // The page draws the last few changed under each folder.
+    const page = (rows: { folders: unknown[]; documents: unknown[] }) =>
+      seen(
+        resourcesTop(
+          buildResourceIndex(rows.folders as never, rows.documents as never),
+          null,
+          { meetingsApart: true },
+        ),
+      ).groups;
+    const titles = kept.map((file) => file.title);
+    expect(titles).toContain("House One");
+    expect(titles).not.toContain("House Four");
+    expect(kept.map((file) => file.meeting_id)).toContain("m-1");
+    expect(kept.map((file) => file.meeting_id)).not.toContain("m-07");
+    expect(page(stillDocuments(keptDocuments(live)!))).toEqual(page(live));
+  });
+
   it("keeps no way to a file, who added it, or who may see or change a thing", () => {
     const words = JSON.stringify(keptDocuments(library()));
     for (const word of [
@@ -122,6 +163,8 @@ describe("Resources, as a device keeps it", () => {
       "chapter-1",
       "user-uploader",
       "drive.google.com",
+      "drive-Budget",
+      "drive-folder-",
       "tier:officers",
       "manage",
     ])
@@ -177,12 +220,14 @@ describe("useStillList", () => {
     error: null as unknown,
     isError: false,
     isFetching: true,
+    fetchStatus: "fetching",
     refetch,
   };
   const down = {
     ...out,
     isError: true,
     isFetching: false,
+    fetchStatus: "idle",
     error: { statusCode: 503, message: "down" },
   };
   const read = (
@@ -197,25 +242,43 @@ describe("useStillList", () => {
     }).result.current;
 
   it("draws the kept list until the read is in", () => {
-    expect(read(out)).toEqual({ still: ["a"], unread: null });
-    expect(read({ ...out, data: [] })).toEqual({ still: null, unread: null });
-    expect(read(out, true, null)).toEqual({ still: null, unread: null });
+    const none = { still: null, unread: null, stuck: false };
+    expect(read(out)).toEqual({ still: ["a"], unread: null, stuck: false });
+    expect(read({ ...out, data: [] })).toEqual(none);
+    expect(read(out, true, null)).toEqual(none);
   });
 
   it("keeps the list up when the read fails, with Try again", () => {
-    const { still, unread } = read(down);
+    const { still, unread, stuck } = read(down);
     expect(still).toEqual(["a"]);
+    expect(stuck).toBe(true);
     unread!.retry();
     expect(refetch).toHaveBeenCalledOnce();
   });
 
-  it("takes the list down when the server refuses it", () => {
-    expect(
-      read({ ...down, error: { statusCode: 403, message: "no" } }).still,
-    ).toBeNull();
+  it("says the list may be all there is with no connection", () => {
+    expect(read({ ...out, fetchStatus: "paused" })).toEqual({
+      still: ["a"],
+      unread: null,
+      stuck: true,
+    });
+  });
+
+  it("takes a refused list down, and keeps it down while it is asked for again", () => {
+    const kept = ["a"];
+    const no = { ...down, error: { statusCode: 403, message: "no" } };
+    expect(read(no, true, kept).still).toBeNull();
+    expect(read(out, true, kept).still).toBeNull();
+    expect(read(down, true, kept).still).toBeNull();
+    // Another chapter's, or a later launch's, is its own list.
+    expect(read(out, true, ["b"]).still).toEqual(["b"]);
   });
 
   it("leaves a failure to the gate until the access check passes", () => {
-    expect(read(down, false)).toEqual({ still: ["a"], unread: null });
+    expect(read(down, false)).toEqual({
+      still: ["a"],
+      unread: null,
+      stuck: true,
+    });
   });
 });

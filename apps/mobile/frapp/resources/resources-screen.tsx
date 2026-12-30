@@ -17,6 +17,7 @@ import {
   usePlaceFiles,
   useResourceSearchLibrary,
   useResourcesData,
+  useStillPlaceName,
   type MinutesListFilter,
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
@@ -48,7 +49,7 @@ import { BackworkScreen } from "./backwork-screen";
 import { DriveStatusButton } from "./drive-status";
 import { useResourceMenu } from "./resource-menu";
 import { openPlace } from "./resource-rows";
-import { ResourcesBars } from "./resources-bars";
+import { ResourcesBars, ResourcesFoundBars } from "./resources-bars";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
@@ -167,6 +168,8 @@ function LibraryScreen({
   );
   const meetings = !!place && isMinutesPlace(place);
 
+  const stillName = useStillPlaceName(data.index ? null : folder);
+
   let body;
   let search: BarSearch | null = null;
   if (data.failed && !index) {
@@ -227,6 +230,18 @@ function LibraryScreen({
               }}
             />
           </>
+        ) : query.trim() && !data.index && !selecting ? (
+          data.unread ? (
+            <ErrorCard
+              title={RESOURCES_WORDS.cantLoad}
+              error={data.error}
+              retrying={data.retrying}
+              onRetry={data.retry}
+            />
+          ) : (
+            // The kept names say too little of where a file is to search by.
+            <ResourcesFoundBars />
+          )
         ) : query.trim() && !selecting ? (
           <ResourcesSearch
             index={index}
@@ -278,7 +293,7 @@ function LibraryScreen({
   } else {
     more = resourcesHeaderEntries(
       resourcesHeaderActions({
-        manages: data.viewer.manages && !chatOnly,
+        manages: data.buttonsFor.manages && !chatOnly,
         atTop: true,
         inMinutes: false,
         mayStartMinutes: false,
@@ -296,7 +311,7 @@ function LibraryScreen({
       refreshable
       keep={`resources:${placeAddress}`}
       bar={{
-        main: mayUploadDocuments(data.viewer)
+        main: mayUploadDocuments(data.buttonsFor)
           ? {
               label: RESOURCES_WORDS.upload,
               symbol: "upload",
@@ -310,7 +325,11 @@ function LibraryScreen({
       }}
       header={
         <Header
-          title={place ? minutesPlaceName(place) : SHELL_PLACE_NAMES.resources}
+          title={
+            place
+              ? minutesPlaceName(place)
+              : (stillName ?? SHELL_PLACE_NAMES.resources)
+          }
           picture={atTop ? "library" : undefined}
           more={more}
           aside={<DriveStatusButton enabled={data.viewer.manages} />}

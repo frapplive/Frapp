@@ -67,9 +67,10 @@ export function ResourcesTopView({
   const last = useLastMeetingPlace(
     useLastMeeting(index, now, { still: !data.index }),
     useKeepLastMeeting(),
+    data.stuck,
   );
-  const { row: meeting, all, waiting, place, tell } = last;
-  if (waiting && place === null) return <ResourcesBars />;
+  const { row: meeting, all, place, tell } = last;
+  if (last.holds) return <ResourcesBars />;
   return (
     <View style={styles.page}>
       {last.shown ? (

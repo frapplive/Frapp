@@ -57,6 +57,7 @@ const NOW = new Date(2026, 11, 8, 12, 0);
 const state = vi.hoisted(() => ({
   permissionList: [] as string[],
   keepLastMeeting: vi.fn(),
+  keptStars: undefined as unknown,
   data: null as unknown,
   params: new URLSearchParams(),
   push: vi.fn(),
@@ -430,11 +431,13 @@ function keptLibrary(over: Partial<ResourcesData> = {}): ResourcesData {
 }
 
 describe("Resources from the names this device kept", () => {
-  const draw = (open = true) =>
+  const draw = (open = true, lastMeeting: number | undefined = 96) =>
     render(
       <GateOpenProvider value={open}>
         <KeptShellContextProvider
-          value={{ lastMeeting: 96 } as unknown as KeptShell}
+          value={
+            { lastMeeting, stars: state.keptStars } as unknown as KeptShell
+          }
         >
           <ResourcesPage />
         </KeptShellContextProvider>
@@ -483,6 +486,90 @@ describe("Resources from the names this device kept", () => {
       screen.getByRole("button", { name: /^Chapter bylaws/ }),
     ).toBeInTheDocument();
     await waitFor(() => expect(said.toast).toHaveBeenCalled());
+    const [notice] = said.toast.mock.lastCall as [{ retry?: () => void }];
+    notice.retry!();
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("draws them with no last meeting's height kept, once the read fails", () => {
+    state.data = keptLibrary();
+    render(
+      <GateOpenProvider value>
+        <ResourcesPage />
+      </GateOpenProvider>,
+    );
+    expect(
+      screen.queryByRole("button", { name: /^Chapter bylaws/ }),
+    ).toBeNull();
+    cleanup();
+    state.data = keptLibrary({ stuck: true });
+    render(
+      <GateOpenProvider value>
+        <ResourcesPage />
+      </GateOpenProvider>,
+    );
+    expect(
+      screen.getByRole("button", { name: /^Chapter bylaws/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("holds a row for a starred folder whose name wasn't kept", () => {
+    state.stars = undefined as never;
+    state.keptStars = { folder_ids: ["inside"], document_ids: [] };
+    state.data = keptLibrary();
+    draw();
+    expect(section("Starred")).toBeInTheDocument();
+  });
+
+  it("has Upload from the first draw, by what the member held last time", () => {
+    state.data = keptLibrary({
+      viewer: {
+        userId: "user-me",
+        manages: false,
+        uploads: false,
+        still: true,
+      },
+      buttonsFor: {
+        userId: "user-me",
+        manages: false,
+        uploads: true,
+        still: true,
+      },
+    });
+    draw();
+    expect(
+      screen.getByRole("button", { name: RESOURCES_WORDS.upload }),
+    ).toBeInTheDocument();
+  });
+
+  it("searches only once the library is here, or says it isn't coming", async () => {
+    state.data = keptLibrary();
+    draw();
+    await userEvent.type(
+      screen.getByPlaceholderText(RESOURCES_WORDS.search),
+      "bylaws",
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: /^Chapter bylaws/ }),
+      ).toBeNull(),
+    );
+    expect(screen.getByPlaceholderText(RESOURCES_WORDS.search)).toHaveValue(
+      "bylaws",
+    );
+    cleanup();
+    const retry = vi.fn();
+    state.data = keptLibrary({
+      failed: true,
+      retry,
+      error: { statusCode: 503 },
+      unread: { error: { statusCode: 503 }, retrying: false, retry },
+    });
+    draw();
+    const field = screen.getByPlaceholderText(RESOURCES_WORDS.search);
+    await userEvent.clear(field);
+    await userEvent.type(field, "bylaws");
+    expect(await screen.findByText(RESOURCES_WORDS.cantLoad)).toBeVisible();
   });
 
   it("shows an open folder's bars, never its kept names", () => {

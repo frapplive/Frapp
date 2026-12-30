@@ -11,7 +11,7 @@ import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
  * always on a touch screen, as a row's "..." is (`recruitment/list.tsx`).
  * The "..." sits on the pane's own surface so it reads over any photo.
  * With no entries (an album a member can't change, a photo while a cover is
- * being picked) the tile is drawn bare.
+ * being picked) the tile has neither.
  */
 export function TileMenu({
   name,
@@ -60,11 +60,11 @@ export function TileMenu({
       ) : null}
     </li>
   );
-  return entries.length > 0 ? (
+  // Wrapped with no entries too: they can land on a drawn tile, which must
+  // stay the same one under a press.
+  return (
     <ContextMenu entries={entries} label={moreLabel(name)}>
       {body}
     </ContextMenu>
-  ) : (
-    body
   );
 }
