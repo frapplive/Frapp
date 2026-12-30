@@ -118,7 +118,7 @@ const sections = [
       },
       {
         lead: "AI apps members connect.",
-        text: "If your chapter allows it, a member can connect their own AI app, such as Claude, to Frapp. When they ask it something, Frapp sends it what they can already open: events, tasks, posted minutes, and members' names and roles, which can include yours. It never gets chat messages, recruitment records, or the phone number, email and address on your profile. That company handles what it gets under its own terms and privacy policy, not this one, and may use it to train its AI, depending on that member's settings there. Disconnecting stops it reading anything new, but doesn't delete what it already has. We keep a record of each time it reads from Frapp.",
+        text: "If your chapter allows it, a member can connect their own AI app, such as Claude, to Frapp. When they ask it something, Frapp sends it what they can already open: events, tasks, posted minutes, and members' names and roles, which can include yours. It never gets chat messages, anything on the Recruitment page, or the phone number, email and address on your profile. Minutes, tasks and events can still mention recruitment. That company handles what it gets under its own terms and privacy policy, not this one, and may use it to train its AI, depending on that member's settings there. Disconnecting stops it reading anything new, but doesn't delete what it already has. We keep a record of each time it reads from Frapp.",
       },
       {
         lead: "Legal requests or a sale.",

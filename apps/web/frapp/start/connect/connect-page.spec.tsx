@@ -160,12 +160,31 @@ describe("connecting an AI app, on the web", () => {
     vi.unstubAllGlobals();
   });
 
+  it("calls the Recruitment page what the picked chapter calls it", async () => {
+    const ofKind = (row: typeof KTG, org_archetype: string) => ({
+      ...row,
+      chapter: { ...row.chapter, org_archetype },
+    });
+    state.chapters = { data: [ofKind(KTG, "ifc"), ofKind(OCD, "nphc")] };
+    render(<ConnectPage />);
+    expect(
+      screen.getByText("Not messages, the Rush page or contact info"),
+    ).toBeInTheDocument();
+    await press(/Change chapter/);
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: /Omega Chi Delta/ }),
+    );
+    expect(
+      screen.getByText("Not messages, the Intake page or contact info"),
+    ).toBeInTheDocument();
+  });
+
   it("says what is read, at the chapter's own house", () => {
     render(<ConnectPage />);
     expect(heading("Connect Claude")).toBeInTheDocument();
     for (const line of [
       ...START_WORDS.connectReads,
-      START_WORDS.connectNever,
+      "Not messages, the Recruitment page or contact info",
       "Kappa Tau Gamma",
     ]) {
       expect(screen.getByText(line)).toBeInTheDocument();
