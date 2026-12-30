@@ -383,8 +383,7 @@ export class BootstrapDto {
   @ApiPropertyOptional({
     type: AiConsentStateDto,
     nullable: true,
-    description:
-      'As `GET /v1/ai/consent`. Absent while AI is off.',
+    description: 'As `GET /v1/ai/consent`. Absent while AI is off.',
   })
   ai_consent?: AiConsentStateDto | null;
 }
