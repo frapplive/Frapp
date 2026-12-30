@@ -588,6 +588,11 @@ describe("Settings › Chapter › Recruitment", () => {
         RUSH_SETTINGS_COPY.voting.namesSeenByHint,
         RUSH_SETTINGS_COPY.staleDays.hint,
         RUSH_SETTINGS_COPY.joining.hint,
+        RUSH_SETTINGS_COPY.signUps.contactsHint,
+        RUSH_SETTINGS_COPY.signUps.cardHint,
+        RUSH_SETTINGS_COPY.formHint,
+        RUSH_SETTINGS_COPY.stages.hint,
+        RUSH_SETTINGS_COPY.tags.hint,
       ]) {
         expect(screen.getByText(line)).toBeInTheDocument();
       }

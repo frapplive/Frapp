@@ -385,7 +385,7 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "rush:manage",
     "rush",
     "Manage recruitment",
-    "Change the Recruitment settings, stages and tags, and delete anyone's note on a prospect.",
+    "Edit the chapter's stages and tags, and delete anyone's note on a prospect.",
   ),
 
   chapterPermission(

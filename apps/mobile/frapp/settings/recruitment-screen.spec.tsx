@@ -363,6 +363,26 @@ describe("the phone's Chapter › Recruitment", () => {
     ).toContain(RECRUITMENT_WORDS.voting.footnote);
   });
 
+  it("says what each setting does, in one line under it (#9448)", async () => {
+    await draw(<RecruitmentScreen />);
+    const said = screenText(tree!);
+    for (const line of [
+      RECRUITMENT_WORDS.staleDays.hint,
+      RECRUITMENT_WORDS.voting.whoHint,
+      RECRUITMENT_WORDS.voting.passHint(60),
+      RECRUITMENT_WORDS.voting.abstainHint,
+      RECRUITMENT_WORDS.voting.namesSeenByHint,
+      RECRUITMENT_WORDS.joining.hint,
+      RECRUITMENT_WORDS.signUps.contactsHint,
+      RECRUITMENT_WORDS.signUps.cardHint,
+      RECRUITMENT_WORDS.formHint,
+      RECRUITMENT_WORDS.stages.hint,
+      RECRUITMENT_WORDS.tags.hint,
+    ]) {
+      expect(said).toContain(line);
+    }
+  });
+
   describe("Voting on bids (#7674)", () => {
     const VOTING = RECRUITMENT_WORDS.voting;
     const { press } = pressByLabel(() => tree!);

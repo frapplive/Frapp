@@ -1,5 +1,6 @@
 import {
   CHAPTER_LOGS_PERMISSIONS,
+  INTEREST_FORM_SETTINGS_COPY,
   RUSH_SETTINGS_COPY,
   SEMESTER_ROLLOVER_PERMISSIONS,
   canAll,
@@ -1060,7 +1061,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   // (`interest-form.controller.ts`).
   {
     id: "interest-form",
-    label: "Sign-up form",
+    label: INTEREST_FORM_SETTINGS_COPY.title,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment", view: "interest-form" },
@@ -1206,13 +1207,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     section: "Recruitment",
     home: { page: "recruitment" },
     newSettingsOnly: true,
-    keywords: [
-      "channel",
-      "card channel",
-      "sign-up card",
-      "post",
-      "announce sign ups",
-    ],
+    keywords: ["channel", "sign-up card", "post", "announce sign ups"],
     requires: RUSH_MANAGE,
     module: "rush",
     web: { page: "rush" },

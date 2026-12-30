@@ -125,7 +125,12 @@ function Rules({ opensAt }: { opensAt?: string }) {
             {headed ? <SkeletonHeading /> : null}
             <Group>
               {rows.map((meta, row) => (
-                <SkeletonRow key={row} lead="none" size="base" meta={meta} />
+                <SkeletonRow
+                  key={row}
+                  lead="none"
+                  size={meta ? "large" : "base"}
+                  meta={meta}
+                />
               ))}
             </Group>
           </View>

@@ -122,7 +122,7 @@ export const RUSH_SETTINGS_COPY = {
     heading: "Voting on bids",
     /** Beside the heading, behind the i. */
     footnote:
-      "Each name is voted on by these rules as they stand when its vote opens. A result doesn't give the bid: you mark that on the prospect.",
+      "Each name is voted on by these rules as they stand when it opens. A result doesn't give the bid: you mark that on the prospect.",
     who: "Who votes",
     whoHint: "Members with any of these roles vote on each name.",
     /** Read with a role in Who votes: "Actives, 47 people". */
@@ -136,7 +136,9 @@ export const RUSH_SETTINGS_COPY = {
     quorum: "Quorum",
     /** Under Quorum: how many people it comes to. */
     quorumOf: (needed: number, voters: number) =>
-      `At least ${needed} of ${voters} voters have to answer for a name to get a result.`,
+      voters === 1
+        ? "The one voter has to answer for a name to get a result."
+        : `At least ${needed} of ${voters} voters have to answer for a name to get a result.`,
     /** Under Quorum while the voters aren't counted yet. */
     quorumHint: "How many voters have to answer for a name to get a result.",
     pass: "Yes votes to pass",
@@ -198,19 +200,16 @@ export const RUSH_SETTINGS_COPY = {
     footnote:
       "Used once your sign-up form is open. The card shows each person's name, class and who referred them, never contact details.",
     contacts: "Recruitment contacts",
-    contactsHint:
-      "Members with this role are told about each new sign-up, as are members who manage recruitment.",
+    contactsHint: "Members with this role are told about each new sign-up.",
     noContacts: "No role",
     pickContacts: "Pick a role",
-    card: "Sign-ups card",
-    cardHint:
-      "Each day's new sign-ups are posted in this channel as one card. Everyone in it has to be able to see recruitment.",
+    card: "Card channel",
+    cardHint: "Each day's new sign-ups are posted here as one card.",
     noCard: "No card",
     pickChannel: "Pick a channel",
   },
   /** Under the Sign-up form row. */
-  formHint:
-    "A public page where people sign up. Each sign-up becomes a prospect.",
+  formHint: "A public page where people sign up to be prospects.",
   stages: {
     title: "Stages",
     /** Under the Stages row. */

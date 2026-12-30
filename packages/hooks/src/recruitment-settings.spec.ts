@@ -527,6 +527,14 @@ describe("questions", () => {
   });
 });
 
+describe("Quorum, in words (#9448)", () => {
+  it("says one voter as one", () => {
+    expect(RUSH_SETTINGS_COPY.voting.quorumOf(1, 1)).toBe(
+      "The one voter has to answer for a name to get a result.",
+    );
+  });
+});
+
 describe("Yes votes to pass, in words (#9448)", () => {
   const line = RUSH_SETTINGS_COPY.voting.passHint;
   it("says the share as the database counts it", () => {
