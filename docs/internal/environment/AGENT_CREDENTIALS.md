@@ -18,7 +18,7 @@ APIs before proposing changes. Sessions carry no GitHub token: how they reach Gi
 
 | Env var | Typical use |
 | ------- | ----------- |
-| `INFISICAL_SERVICE_TOKEN` | Infisical service token (`st.*` format — scoped at mint time; per [#1279](https://github.com/pdcarlson/Frapp/issues/1279) minted `dev` + `staging` **read-only**, never `prod`, and confirmed so against `GET /api/v2/service-token` on 2026-08-27). The Infisical CLI reads it as `INFISICAL_TOKEN`: `export INFISICAL_TOKEN="$INFISICAL_SERVICE_TOKEN"` |
+| `INFISICAL_SERVICE_TOKEN` | Infisical service token (`st.*` format — scoped at mint time; per [#1279](https://github.com/pdcarlson/Frapp/issues/1279) minted `dev` + `staging` **read-only**, never `prod`, and confirmed so against `GET /api/v2/service-token` on 2026-08-27; `staging` was deleted on 2026-12-24, which leaves `dev`). The Infisical CLI reads it as `INFISICAL_TOKEN`: `export INFISICAL_TOKEN="$INFISICAL_SERVICE_TOKEN"` |
 | `INFISICAL_PROJECT_ID` | Infisical project (workspace) id — same value as `workspaceId` in `.infisical.json` |
 
 **Stitch Loop's key is a network secret, not a variable.** The *Frapp default* environment carries one

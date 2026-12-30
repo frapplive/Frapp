@@ -46,6 +46,10 @@ import { actionFiles, workflowFiles } from "./helpers/workflow-yaml.mjs";
 //   F. No job that references a secret or names an `environment:` uses
 //      `actions/cache`, `actions/cache/restore` or `actions/cache/save`,
 //      directly or through a local action (#8408).
+//   G. Every job that names an environment names one of KNOWN_ENVIRONMENTS, with
+//      or without a secret. GitHub creates a missing one with no rules, so a job
+//      naming a deleted one (`staging`, #7643) or a misspelt `promote` would run
+//      with no branch rule and no reviewer.
 //
 // "References a secret" includes the dynamic forms, `secrets['NAME']` and
 // `toJSON(secrets)`, which dump what a name would have picked out.
@@ -63,7 +67,10 @@ const WORKFLOWS = join(REPO, ".github", "workflows");
  * The environments secrets may live in. Each admits `main` only (the owner's
  * #2583, set 2026-09-23). A new one gets that rule before its first secret.
  */
-export const CREDENTIAL_ENVIRONMENTS = ["automation", "production", "production-backup", "staging"];
+export const CREDENTIAL_ENVIRONMENTS = ["automation", "production", "production-backup"];
+
+/** Every environment a job may name. `promote` holds no secret: it is the owner's click (#7341). */
+const KNOWN_ENVIRONMENTS = [...CREDENTIAL_ENVIRONMENTS, "promote"];
 
 // Every trigger whose run executes workflow definitions a PR's branch
 // controls: its merge ref (the review events run on it too), or, for
@@ -135,6 +142,16 @@ function environmentOf(body) {
   if (!raw) return { name: null, literal: false };
   const name = raw.replace(/^["']|["']$/g, "");
   return { name, literal: !name.includes("${{") };
+}
+
+/**
+ * Every name an environment can resolve to: itself when literal, else each
+ * quoted result of `cond && 'a' || 'b'`. An expression that shows none, such as
+ * `inputs.environment`, gives [], which rule G refuses.
+ */
+function environmentNamesOf({ name, literal }) {
+  if (literal) return [name];
+  return [...(name ?? "").matchAll(/(?:&&|\|\|)\s*'([^']+)'(?=\s*(?:\|\||\}\}))/g)].map((m) => m[1]);
 }
 
 function secretsOf(body) {
@@ -517,6 +534,36 @@ describe("workflow secrets scope (#2518)", () => {
       "actions/cache/restore@v6",
       "actions/cache/save@v6",
     ]);
+  });
+
+  it("G: every job that names an environment names one that exists (#7643)", () => {
+    const offenders = [];
+    let checked = 0;
+    for (const wf of workflows) {
+      for (const job of wf.jobs) {
+        const env = environmentOf(job.body);
+        if (!env) continue;
+        checked++;
+        const names = environmentNamesOf(env);
+        if (names.length === 0 || !names.every((n) => KNOWN_ENVIRONMENTS.includes(n))) {
+          offenders.push(`${wf.name} / ${job.id}: environment "${env.name}"`);
+        }
+      }
+    }
+    assert.ok(checked >= 10, `expected at least 10 jobs that name an environment, saw ${checked}`);
+    assert.deepEqual(
+      offenders,
+      [],
+      `These jobs name an environment that is not one of ${KNOWN_ENVIRONMENTS.join(", ")}. GitHub creates ` +
+        "a missing environment with no branch rule and no reviewer. Fix the name, or have the owner create " +
+        "the environment with a main-only branch policy first and then add it to the list.",
+    );
+
+    const names = (value) => environmentNamesOf(environmentOf([`    environment: ${value}`]));
+    assert.deepEqual(names("staging"), ["staging"]);
+    assert.deepEqual(names("${{ x.y == 'true' && 'production' || 'promote' }}"), ["production", "promote"]);
+    assert.deepEqual(names("${{ inputs.environment }}"), []);
+    assert.ok(!KNOWN_ENVIRONMENTS.includes("staging"), "deleted 2026-12-24");
   });
 
   it("the parser reads the shapes it relies on", () => {

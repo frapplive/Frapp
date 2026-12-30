@@ -4,12 +4,12 @@
 // must name one that actually exists.
 //
 // The failure this exists to catch is not hypothetical. Infisical's environments carry a
-// display *name* and a separate *slug*, and two of our three differ — "Development" is
+// display *name* and a separate *slug*, and both of ours differ — "Development" is
 // `dev` and "Production" is `prod`. The docs asserted a `local` environment and a
 // `production` slug, neither of which exists, and `package.json` followed the docs: all
 // five `npm run dev:*` scripts passed `--env=local` and could never resolve an
 // environment. It survived a long time because the only automation that talks to Infisical
-// (the deploy/migrate workflows) hardcodes `staging`/`prod` correctly, and the cloud
+// (the deploy/migrate workflows) hardcodes its slug correctly, and the cloud
 // sandbox writes `apps/*/.env.local` directly — so nothing in CI ever exercised the
 // `--env=` path that was broken.
 //
@@ -30,12 +30,12 @@ import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
 
 /**
  * The real slugs, mirrored from Infisical → Project Settings → Environments.
- * Update here — and only here — if an environment is ever added or renamed.
+ * Update here — and only here — if an environment is ever added, renamed or deleted.
  */
-export const INFISICAL_ENV_SLUGS = ["dev", "staging", "prod"];
+export const INFISICAL_ENV_SLUGS = ["dev", "prod"];
 
 /** UI display names, kept only so failure output can explain the name/slug trap. */
-const UI_NAMES = { dev: "Development", staging: "Staging", prod: "Production" };
+const UI_NAMES = { dev: "Development", prod: "Production" };
 
 const CANONICAL_DOC = "docs/internal/environment/ENV_REFERENCE.md";
 
