@@ -44,7 +44,7 @@ const FAILURES: Readonly<Record<string, number>> = {
 };
 /** What a quiet feature's file, expression or wording is likely to hold. */
 const TELLING =
-  /bid|ballot|report|block|excuse|rush|recruit|pnm|interest|prospect|candidate|moderation|signup|school|withdraw-page|council.form/i;
+  /bid|ballot|report|block|declin|excuse|rush|recruit|pnm|interest|prospect|candidate|moderation|signup|school|withdraw-page|council.form/i;
 
 /**
  * Every other page of either app, and what an address opens on one. A new one
@@ -63,11 +63,11 @@ const OPEN_SCREENS: ReadonlySet<string> = new Set(
   full gallery glass-test group groups hours id in-space index intelligence item
   join
   kind linked-apps list logs meeting meetings member member-points members
-  message messages
+  message message-request messages
   minutes minutes-new minutes-part missing module needs-you new new-message notes
   notifications open other-chapter other-chapters other-person others page pane
   panel part photo-album photos points
-  points-and-hours posting profile reports resource-access resource-file
+  points-and-hours posting profile reports request resource-access resource-file
   resource-upload resources review role roles search season section semester
   service-entry setting settings settings-page setup sign-in sort
   start-council suggestion suggestions tab task task-edit task-new tasks terms

@@ -16,6 +16,8 @@ export const USER_SETTINGS_REPOSITORY = 'USER_SETTINGS_REPOSITORY';
 /** Which rows about conversations between chapters a list may hold. */
 export interface BetweenNoticeFilter {
   places: readonly { channelId: string; since: string | null }[];
+  /** The requests that wait for the member, by id. */
+  requests: readonly string[];
   withholdFrom: readonly string[];
 }
 
@@ -41,7 +43,8 @@ export interface INotificationRepository {
    *
    * `between`, when given, leaves out every chat row about a conversation
    * between chapters (`data.between`) but those from one of `places` since that
-   * place began, and those from anyone in `withholdFrom`. It fills a page that
+   * place began and those that open one of `requests`, and any from someone in
+   * `withholdFrom`. It fills a page that
    * the caller's own filter left short, and doesn't stand in for that filter.
    *
    * `limit` is required: a member's history only grows, and an unbounded read
@@ -92,6 +95,12 @@ export interface INotificationRepository {
     channelId: string,
     readThrough: string,
     threadRootId?: string,
+  ): Promise<void>;
+  /** Mark read what told this member of the request between chapters. */
+  markRequestRead(
+    userId: string,
+    chapterId: string,
+    requestId: string,
   ): Promise<void>;
   /**
    * Mark read every unread row this member has in the chapter, created at or
@@ -149,6 +158,20 @@ export interface INotificationRepository {
   ): Promise<void>;
 }
 
+/**
+ * What one register writes. What a build can draw and open is always there: a
+ * phone that doesn't say so can't, and a wrong yes mustn't outlive its build.
+ */
+export type PushTokenRegistration = Pick<
+  PushToken,
+  | 'last_registered_at'
+  | 'draws_chat_pushes'
+  | 'opens_shared_chats'
+  | 'opens_shared_direct'
+  | 'opens'
+> &
+  Partial<Pick<PushToken, 'device_name' | 'notifications_enabled'>>;
+
 export interface IPushTokenRepository {
   create(data: Partial<PushToken>): Promise<PushToken>;
   findByUser(userId: string): Promise<PushToken[]>;
@@ -156,26 +179,14 @@ export interface IPushTokenRepository {
   findById(id: string): Promise<PushToken | null>;
   findByToken(token: string): Promise<PushToken | null>;
   /**
-   * A re-register by the token's own member: stamps `last_registered_at`
-   * with `now`, and sets `device_name` only when `deviceName` is given (an
-   * absent label never clears a stored one). Null when no row with that id
-   * belongs to the user any more.
+   * A re-register by the token's own member. Writes what `phone` holds and
+   * leaves the rest as stored, so a field it leaves out is one an older build
+   * doesn't know. Null when no row with that id belongs to the user any more.
    */
   markRegistered(
     id: string,
     userId: string,
-    now: string,
-    deviceName?: string,
-    /** Left as stored when `undefined` (an older phone build). */
-    notificationsEnabled?: boolean,
-    /**
-     * Always written: a register that doesn't say its build draws chat
-     * pushes stores `false`, so a wrong `true` can't outlive the build.
-     */
-    drawsChatPushes?: boolean,
-    /** Always written, for the same reason. */
-    opensSharedChats?: boolean,
-    opensSharedDirect?: boolean,
+    phone: PushTokenRegistration,
   ): Promise<PushToken | null>;
   delete(id: string, userId: string): Promise<void>;
   deleteByToken(token: string): Promise<void>;

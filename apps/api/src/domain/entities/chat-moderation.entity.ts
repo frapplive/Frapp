@@ -147,10 +147,14 @@ export interface ChatMessageReport {
  */
 export interface ChatMessageReportRow extends Omit<
   ChatMessageReport,
-  'chapter_id'
+  'chapter_id' | 'reporter_user_id'
 > {
   /** Null is a report to Frapp. */
   chapter_id: string | null;
+  /** Null only when `about` is `declines`. */
+  reporter_user_id: string | null;
+  /** Null is a report on a message or on a whole conversation. */
+  about: SharedReportAbout | null;
   /** Who the reporter spoke for. Only on a report to Frapp. */
   reporter_chapter_id: string | null;
   /** Who the reported message spoke for. Only on a report to Frapp. */
@@ -161,6 +165,13 @@ export interface ChatMessageReportRow extends Omit<
   /** Set on a report on a whole conversation, which has no `message_id`. */
   reported_messages: ReportedMessage[] | null;
 }
+
+/**
+ * What a report to Frapp is about, where that isn't something in a conversation:
+ * a request, or someone whose requests keep being declined, which nobody
+ * reported.
+ */
+export type SharedReportAbout = 'request' | 'declines';
 
 /** One message as it read when its conversation was reported. */
 export interface ReportedMessage {

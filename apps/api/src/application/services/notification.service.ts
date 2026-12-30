@@ -36,6 +36,7 @@ import {
   isNotificationCategoryKey,
   isSupportedTimeZone,
   withoutObjectReplacement,
+  type PHONE_OPENS,
   type SentNotificationCategory,
 } from '@repo/validation';
 import {
@@ -44,7 +45,11 @@ import {
   type SharedSeat,
 } from '#domain/repositories/shared-conversation.repository.interface';
 import { channelShows } from '#domain/utils/channel-access';
-import { isBetweenNotice, noticeChannelId } from './between-chapters-notice';
+import {
+  isBetweenNotice,
+  noticeChannelId,
+  noticeRequestId,
+} from './between-chapters-notice';
 import { ChatBlockService } from './chat-block.service';
 import {
   InvalidInputError,
@@ -219,6 +224,18 @@ export type NotifyPayload = {
   personalize?: (recipient: NotifyRecipient) => { title: string; body: string };
 };
 
+/** What a phone says about itself each time it registers for pushes. */
+export interface RegisteredPhone {
+  deviceName?: string;
+  /** Left as stored when absent, which an older build's is. */
+  notificationsEnabled?: boolean;
+  drawsChatPushes?: boolean;
+  opensSharedChats?: boolean;
+  opensSharedDirect?: boolean;
+  /** The screens its build has, by its own names for them. */
+  opens?: string[];
+}
+
 export type NotifyRecipientOverride = {
   title?: string;
   body?: string;
@@ -327,19 +344,24 @@ function screenOf(row: Pick<Notification, 'data'>): unknown {
 /** What decides which rows about conversations between chapters a caller sees. */
 interface BetweenPlaces {
   seats: readonly SharedSeat[];
+  /** The requests that wait for them, newest first. */
+  requests: readonly string[];
   blocked: readonly string[];
 }
 
 /**
  * Whether the caller may see this row: any that isn't about a conversation
  * between chapters, and one that is while they have a place there that reaches
- * back to it, unless they blocked whoever it is from.
+ * back to it, unless they blocked whoever it is from. One about a request shows
+ * while the request waits for them, so a tap on it never opens nothing.
  */
 function showsBetweenNotice(
   row: Pick<Notification, 'data' | 'created_at'>,
-  { seats, blocked }: BetweenPlaces,
+  { seats, requests, blocked }: BetweenPlaces,
 ): boolean {
   if (!isBetweenNotice(row)) return true;
+  const requestId = noticeRequestId(row);
+  if (requestId) return requests.includes(requestId);
   const channelId = noticeChannelId(row);
   const seat = seats.find(({ channel }) => channel.id === channelId);
   return (
@@ -365,6 +387,9 @@ function cleanText(payload: NotifyPayload): NotifyPayload {
   };
 }
 
+/** The name a phone registers when it has a screen for requests. */
+const REQUESTS_SCREEN = 'requests' satisfies (typeof PHONE_OPENS)[number];
+
 /**
  * The devices to push this to. One about a conversation between chapters goes
  * only to an app that can open it, or its tap would land on nothing. The row
@@ -374,7 +399,11 @@ function tokensThatOpen(
   payload: NotifyPayload,
   tokens: PushToken[],
 ): PushToken[] {
-  if (!isBetweenNotice({ data: payload.data ?? {} })) return tokens;
+  const notice = { data: payload.data ?? {} };
+  if (!isBetweenNotice(notice)) return tokens;
+  if (noticeRequestId(notice)) {
+    return tokens.filter((token) => token.opens.includes(REQUESTS_SCREEN));
+  }
   return payload.data?.direct === true
     ? tokens.filter((token) => token.opens_shared_direct === true)
     : tokens.filter((token) => token.opens_shared_chats === true);
@@ -1385,6 +1414,7 @@ export class NotificationService {
           channelId: channel.id,
           since: channel.seat.since,
         })),
+        requests: places.requests.slice(0, limit),
         withholdFrom: places.blocked,
       },
     });
@@ -1392,17 +1422,21 @@ export class NotificationService {
   }
 
   /**
-   * Every place the caller has between chapters for this one, and whose words
-   * they don't see there: a block made in any chapter counts. Both reads
-   * throw, as the block list above does.
+   * Every place the caller has between chapters for this one, the requests
+   * that wait for them in it, and whose words they don't see there: a block
+   * made in any chapter counts. Every read throws, as the block list above does.
    */
   private async betweenPlaces(
     userId: string,
     chapterId: string,
   ): Promise<BetweenPlaces> {
-    const seats = await this.shared.findSeats(userId, chapterId);
+    const [seats, requests] = await Promise.all([
+      this.shared.findSeats(userId, chapterId),
+      this.shared.findRequestsReceived(chapterId, userId),
+    ]);
     return {
       seats,
+      requests: requests.map(({ id }) => id),
       blocked: seats[0]
         ? await this.chatBlocks.blockedIn(seats[0].channel, chapterId, userId)
         : [],
@@ -1457,6 +1491,27 @@ export class NotificationService {
       readThrough,
       threadRootId,
     );
+  }
+
+  /**
+   * Clear what told the member of a request between chapters, once they have
+   * opened it. Never throws: the request is open either way.
+   */
+  async markRequestNotificationRead(
+    userId: string,
+    chapterId: string,
+    requestId: string,
+  ): Promise<void> {
+    try {
+      await this.notificationRepo.markRequestRead(userId, chapterId, requestId);
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'shared-request-notice-read',
+        message: 'Could not mark the notification for a request read',
+        error,
+      });
+    }
   }
 
   /**
@@ -1541,12 +1596,16 @@ export class NotificationService {
   async registerPushToken(
     userId: string,
     token: string,
-    deviceName?: string,
-    notificationsEnabled?: boolean,
-    drawsChatPushes = false,
-    opensSharedChats = false,
-    opensSharedDirect = false,
+    phone: RegisteredPhone = {},
   ): Promise<PushToken> {
+    const {
+      deviceName,
+      notificationsEnabled,
+      drawsChatPushes = false,
+      opensSharedChats = false,
+      opensSharedDirect = false,
+      opens = [],
+    } = phone;
     const existing = await this.pushTokenRepo.findByToken(token);
     if (existing) {
       if (existing.user_id === userId) {
@@ -1559,23 +1618,28 @@ export class NotificationService {
         const updated = await this.pushTokenRepo.markRegistered(
           existing.id,
           userId,
-          new Date().toISOString(),
-          deviceName && existing.device_name !== deviceName
-            ? deviceName
-            : undefined,
-          // What the phone's push switch reads now (officers' Directory
-          // "Phone app" filter). Absent from an older build, which leaves the
-          // stored value as it was.
-          notificationsEnabled,
-          // Whether this build draws chat pushes itself (#6035). Unlike the
-          // switch above, an absent answer is a no: it decides the shape of
-          // every chat push, and a `true` left from another build would send
-          // pushes this one can't show in the background.
-          drawsChatPushes,
-          // Whether it can open a conversation between chapters, by the same
-          // rule: a `true` left from another build would push it one it can't.
-          opensSharedChats,
-          opensSharedDirect,
+          {
+            last_registered_at: new Date().toISOString(),
+            ...(deviceName && existing.device_name !== deviceName
+              ? { device_name: deviceName }
+              : {}),
+            // What the phone's push switch reads now (officers' Directory
+            // "Phone app" filter). Absent from an older build, which leaves
+            // the stored value as it was.
+            ...(notificationsEnabled !== undefined
+              ? { notifications_enabled: notificationsEnabled }
+              : {}),
+            // Whether this build draws chat pushes itself (#6035). Unlike the
+            // switch above, an absent answer is a no: it decides the shape of
+            // every chat push, and a `true` left from another build would send
+            // pushes this one can't show in the background.
+            draws_chat_pushes: drawsChatPushes,
+            // What it can open between chapters, by the same rule: a yes left
+            // from another build would push it something it can't.
+            opens_shared_chats: opensSharedChats,
+            opens_shared_direct: opensSharedDirect,
+            opens,
+          },
         );
         return updated ?? existing;
       }
@@ -1600,6 +1664,7 @@ export class NotificationService {
       draws_chat_pushes: drawsChatPushes,
       opens_shared_chats: opensSharedChats,
       opens_shared_direct: opensSharedDirect,
+      opens,
     });
     try {
       await this.dropOldestPushTokens(userId);

@@ -38,7 +38,7 @@ export function useOpenPerson(
       const path =
         page.kind === "member"
           ? personPath(userId, viewerId)
-          : otherPersonPath(userId, page.chapterId, openIn);
+          : otherPersonPath(userId, page.chapterId, { openIn });
       return () => nav(path);
     },
     [nav, pageOf, openIn, viewerId],

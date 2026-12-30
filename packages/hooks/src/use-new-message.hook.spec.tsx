@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
 import {
   keepNewMessageDraft,
@@ -6,16 +6,30 @@ import {
   takeFirstMessage,
   writeDraftToOutside,
 } from "@repo/chat-core/first-message";
-import { NEW_MESSAGE_WORDS } from "@repo/validation";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  BETWEEN_WORDS,
+  NEW_MESSAGE_WORDS,
+  SHARED_ALREADY_ASKED_CODE,
+  SHARED_ASK_FIRST_CODE,
+  SHARED_CONVERSATIONS_KEY,
+} from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { newGroupFailedBody } from "./dm-search";
 import { failureLine } from "./error-copy";
-import type { useOutsidePeople } from "./other-chapters";
+import type { OutsidePersonCard, useOutsidePeople } from "./other-chapters";
 import {
   directFixture,
   outsidePersonFixture,
+  receivedRequestFixture,
+  sentRequestFixture,
+  sharedListFixture,
 } from "./shared-conversation-fixtures";
-import type { SharedDirect } from "./shared-conversations-cache";
+import type {
+  ReceivedRequest,
+  SentRequest,
+  SharedDirect,
+} from "./shared-conversations-cache";
 import { useNewMessage, useNewMessageDraftKept } from "./use-new-message";
 
 type Elsewhere = ReturnType<typeof useOutsidePeople>;
@@ -40,6 +54,9 @@ const page = vi.hoisted(() => ({
   startGroup: vi.fn(),
   dmOptions: vi.fn(),
   startDirect: vi.fn(),
+  sendRequest: vi.fn(),
+  /** What the live card says of them, once it is read. */
+  card: undefined as Partial<OutsidePersonCard> | undefined,
   finder: "none" as "coming" | "none" | "open",
   council: false,
   elsewhere: {} as Partial<Elsewhere>,
@@ -93,10 +110,26 @@ vi.mock("./use-chat", () => ({
   useCreateGroupDm: () => ({ mutateAsync: page.startGroup }),
 }));
 
+vi.mock("./message-requests", () => ({
+  useSendRequest: () => ({ mutateAsync: page.sendRequest }),
+}));
+// The list as it stands in the cache (`share`), never read.
+vi.mock("./shared-conversations", async (importActual) => {
+  const { useQuery } = await import("@tanstack/react-query");
+  return {
+    ...(await importActual<typeof import("./shared-conversations")>()),
+    useSharedConversations: () =>
+      useQuery({ queryKey: SHARED_CONVERSATIONS_KEY, enabled: false }),
+  };
+});
+
 // Who is found at other chapters is `other-chapters.spec.tsx`'s.
 vi.mock("./other-chapters", async (importActual) => ({
   ...(await importActual<typeof import("./other-chapters")>()),
   useStartDirect: () => ({ mutateAsync: page.startDirect }),
+  useOutsidePerson: (of: object | null) => ({
+    data: of ? page.card : undefined,
+  }),
   useOutsidePeople: (
     typed: string,
     { enabled }: { enabled: boolean },
@@ -139,7 +172,35 @@ const dm = (id: string, ...others: string[]) => ({
   member_ids: ["me", ...others],
 });
 const openConversation = vi.fn();
+const openRequest = vi.fn();
+const tell = vi.fn();
 const failed = vi.fn();
+const queries = new QueryClient();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+);
+
+/** What the member has with others at other chapters. */
+const share = ({
+  direct = [],
+  received = [],
+  sent = [],
+}: {
+  direct?: SharedDirect[];
+  received?: ReceivedRequest[];
+  sent?: SentRequest[];
+}) =>
+  queries.setQueryData(
+    SHARED_CONVERSATIONS_KEY,
+    sharedListFixture([], { direct, requests: { received, sent } }),
+  );
+
+/** The same while New message is open, as a live signal brings it. */
+const shareLive = (has: Parameters<typeof share>[0]) =>
+  act(async () => {
+    share(has);
+    await new Promise((told) => setTimeout(told));
+  });
 
 function start({
   conversations = [dm("dm-sam", "sam")],
@@ -154,9 +215,11 @@ function start({
         conversations,
         draftOwner,
         openConversation,
+        openRequest,
+        tell,
         failed,
       }),
-    { initialProps: { draftOwner: owner } },
+    { initialProps: { draftOwner: owner }, wrapper },
   );
 }
 const kept = (owner: string | null = "me") =>
@@ -173,7 +236,15 @@ beforeEach(() => {
   page.startDirect.mockReset().mockResolvedValue(directFixture("d-new"));
   page.startDm.mockReset().mockResolvedValue({ id: "dm-new" });
   page.startGroup.mockReset().mockResolvedValue({ id: "group-new" });
+  page.sendRequest.mockReset().mockResolvedValue({
+    request: sentRequestFixture("q-new"),
+    conversation: null,
+  });
+  page.card = undefined;
+  queries.clear();
   openConversation.mockReset();
+  openRequest.mockReset();
+  tell.mockReset();
   failed.mockReset();
   for (const owner of ["me", "sam", null])
     keepNewMessageDraft(owner, "chapter", { to: [], text: "" });
@@ -351,9 +422,15 @@ describe("starting it", () => {
           conversations: [dm("dm-sam", "sam")],
           draftOwner: "me",
           openConversation,
+          openRequest,
+          tell,
           failed,
         }),
-      { wrapper: StrictMode },
+      {
+        wrapper: ({ children }) => (
+          <StrictMode>{wrapper({ children })}</StrictMode>
+        ),
+      },
     );
     act(() => result.current.pick("sam"));
     await act(async () => result.current.send("Hi"));
@@ -499,6 +576,7 @@ describe("someone at another chapter", () => {
     page.elsewhere = {
       people: [KAI, { ...KAI, chapter: { ...KAI.chapter, id: "sigma" } }],
     };
+    share({ direct: [kaiRow("d-kai")] });
     const { result } = start({ conversations: [kaiRow("d-kai")] });
     act(() => result.current.setQuery("kai"));
     expect(result.current.conversations.map(({ id }) => id)).toEqual(["d-kai"]);
@@ -614,7 +692,7 @@ describe("someone at another chapter", () => {
       chapter_id: "delta",
     });
     expect(openConversation).toHaveBeenCalledWith("d-new");
-    expect(kept().outside).toBe(KAI);
+    expect(kept().outside).toEqual(KAI);
     const first = takeFirstMessage("d-new", "me");
     expect(first?.text).toBe("Hi");
     act(() => first?.sent());
@@ -625,16 +703,16 @@ describe("someone at another chapter", () => {
     // In this chapter too, and an officer in two others.
     page.members = ["me", "kai"];
     const elsewhere = { ...directFixture("x").chapter, id: "sigma" };
-    const conversations = [
-      dm("dm-kai", "kai"),
-      kaiRow("d-sigma", { chapter: elsewhere }),
-    ];
+    const sigma = kaiRow("d-sigma", { chapter: elsewhere });
+    const conversations = [dm("dm-kai", "kai"), sigma];
+    share({ direct: [sigma] });
     const other = start({ conversations }).result;
     act(() => other.current.pickOutside(KAI));
     expect(other.current.conversations).toEqual([]);
     await act(async () => other.current.send("Hi"));
     expect(page.startDirect).toHaveBeenCalledOnce();
 
+    share({ direct: [sigma, kaiRow("d-kai")] });
     const { result } = start({
       conversations: [...conversations, kaiRow("d-kai")],
     });
@@ -697,5 +775,344 @@ describe("someone at another chapter", () => {
     expect(result.current.noMatch).toBe(
       "No one in your chapter matches “zzz”.",
     );
+  });
+});
+
+describe("someone who can only be asked", () => {
+  const LEE = outsidePersonFixture({
+    user_id: "lee",
+    name: "Lee Park",
+    title: "Treasurer",
+    reach: "request",
+  });
+  const to = (person = LEE, words = "Can we borrow your grill?") => {
+    act(() => writeDraftToOutside("me", "chapter", person));
+    const view = start();
+    act(() => view.result.current.setText(words));
+    return view;
+  };
+  const send = (view: ReturnType<typeof start>) =>
+    act(async () => view.result.current.send(view.result.current.text));
+  /** As the list names them. */
+  const LEE_THERE = {
+    user_id: LEE.user_id,
+    name: LEE.name,
+    avatar_url: null,
+    title: LEE.title,
+  };
+  /** The two have written to each other. */
+  const withLee = (over: Partial<SharedDirect> = {}) =>
+    directFixture("d-lee", { person: LEE_THERE, request_id: "q-0", ...over });
+  /** More than a request may say. */
+  const LONG = "a".repeat(501);
+  /** Their words start a conversation, or go in theirs, and are never asked. */
+  const writes = async (view: ReturnType<typeof start>) => {
+    expect(view.result.current).toMatchObject({
+      asRequest: false,
+      needs: null,
+    });
+    await send(view);
+    expect(page.startDirect).toHaveBeenCalledWith({
+      user_id: "lee",
+      chapter_id: "delta",
+    });
+    expect(page.sendRequest).not.toHaveBeenCalled();
+  };
+  const sentAs = () =>
+    page.sendRequest.mock.calls.map(
+      ([body]) => (body as { client_message_id: string }).client_message_id,
+    );
+
+  beforeEach(() => {
+    page.finder = "open";
+    for (const id of ["d-lee", "d-new"]) takeFirstMessage(id);
+  });
+
+  it("is told so with the pick, and asked with the words in the request", async () => {
+    keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "Dues" });
+    const view = to(LEE, "  Can we borrow your grill? ");
+    expect(view.result.current.asRequest).toBe(true);
+    await send(view);
+    expect(page.sendRequest).toHaveBeenCalledWith({
+      user_id: "lee",
+      chapter_id: "delta",
+      content: "Can we borrow your grill?",
+      client_message_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
+    expect(page.startDirect).not.toHaveBeenCalled();
+    expect(openRequest).toHaveBeenCalledExactlyOnceWith("q-new");
+    expect(openConversation).not.toHaveBeenCalled();
+    // The words have gone, so what was put aside for them is the draft again,
+    // while what is drawn still says what was sent.
+    expect(kept()).toEqual({ to: ["sam"], text: "Dues" });
+    expect(view.result.current).toMatchObject({
+      toNames: "Lee Park",
+      starting: true,
+    });
+  });
+
+  it("holds what is longer than a request may be, and nothing to anyone else", () => {
+    const view = to(LEE, "a".repeat(500));
+    expect(view.result.current.needs).toBeNull();
+    act(() => view.result.current.setText("a".repeat(501)));
+    expect(view.result.current.needs).toBe(BETWEEN_WORDS.requestTooLong);
+    act(() => view.result.current.removeLast());
+    act(() => writeDraftToOutside("me", "chapter", KAI));
+    act(() => view.result.current.setText("a".repeat(501)));
+    expect(view.result.current).toMatchObject({
+      asRequest: false,
+      needs: null,
+    });
+    act(() => view.result.current.removeLast());
+    expect(view.result.current.needs).toBe(NEW_MESSAGE_WORDS.needsSomeone);
+  });
+
+  it("is the same request again after an answer that was lost, and another for other words", async () => {
+    page.sendRequest.mockRejectedValue({ statusCode: 500 });
+    const view = to();
+    await send(view);
+    expect(failed).toHaveBeenLastCalledWith(
+      `${BETWEEN_WORDS.requestSendFailed}.`,
+    );
+    expect(view.result.current).toMatchObject({
+      text: "Can we borrow your grill?",
+      starting: false,
+    });
+    await send(view);
+    act(() => view.result.current.setText("Can we borrow your tent?"));
+    await send(view);
+    const [first, again, other] = sentAs();
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
+  it("goes once for two presses in the same moment", async () => {
+    const view = to();
+    await act(async () => {
+      view.result.current.send("Hi");
+      view.result.current.send("Hi");
+    });
+    expect(page.sendRequest).toHaveBeenCalledOnce();
+  });
+
+  it("lets the draft go once it was sent, though New message has closed", async () => {
+    let answer = () => {};
+    page.sendRequest.mockReturnValue(
+      new Promise((resolve) => {
+        answer = () =>
+          resolve({ request: sentRequestFixture("q-new"), conversation: null });
+      }),
+    );
+    const view = to();
+    act(() => view.result.current.send(view.result.current.text));
+    view.unmount();
+    await act(async () => answer());
+    expect(kept()).toEqual({ to: [], text: "" });
+    expect(openRequest).not.toHaveBeenCalled();
+  });
+
+  it("keeps what was written since to someone else, though New message has closed", async () => {
+    let answer = () => {};
+    page.sendRequest.mockReturnValue(
+      new Promise((resolve) => {
+        answer = () =>
+          resolve({ request: sentRequestFixture("q-new"), conversation: null });
+      }),
+    );
+    const view = to();
+    act(() => view.result.current.send(view.result.current.text));
+    view.unmount();
+    keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "Dues" });
+    await act(async () => answer());
+    expect(kept()).toEqual({ to: ["sam"], text: "Dues" });
+  });
+
+  it("writes in the conversation there turned out to be, with the same id", async () => {
+    page.sendRequest.mockResolvedValue({
+      request: null,
+      conversation: directFixture("d-lee"),
+    });
+    const view = to();
+    await send(view);
+    expect(openConversation).toHaveBeenCalledWith("d-lee");
+    expect(openRequest).not.toHaveBeenCalled();
+    const first = takeFirstMessage("d-lee", "me");
+    expect(first).toMatchObject({
+      text: "Can we borrow your grill?",
+      clientMessageId: sentAs()[0],
+    });
+    act(() => first?.sent());
+    expect(kept()).toEqual({ to: [], text: "" });
+  });
+
+  it.each([
+    [
+      "a request",
+      () => {
+        page.sendRequest.mockResolvedValue({
+          request: null,
+          conversation: directFixture("d-lee"),
+        });
+        return LEE;
+      },
+    ],
+    [
+      "a start that accepted what they asked",
+      () => {
+        page.startDirect.mockResolvedValue({
+          ...directFixture("d-lee"),
+          accepted: true,
+        });
+        return { ...LEE, reach: "open" as const };
+      },
+    ],
+  ])(
+    "owes the words to the conversation %s made, though New message has closed",
+    async (_, given) => {
+      const view = to(given());
+      act(() => view.result.current.send(view.result.current.text));
+      view.unmount();
+      await act(async () => undefined);
+      expect(openConversation).not.toHaveBeenCalled();
+      // Still the draft until that conversation has them.
+      expect(kept().text).toBe("Can we borrow your grill?");
+      const first = takeFirstMessage("d-lee", "me");
+      expect(first?.text).toBe("Can we borrow your grill?");
+      act(() => first?.sent());
+      expect(kept()).toEqual({ to: [], text: "" });
+    },
+  );
+
+  it("is learned from a start that was refused, and waits for another press", async () => {
+    page.startDirect.mockRejectedValue({
+      statusCode: 403,
+      code: SHARED_ASK_FIRST_CODE,
+      message: "Update Frapp to write to them.",
+    });
+    const view = to({ ...LEE, reach: "open" });
+    expect(view.result.current.asRequest).toBe(false);
+    await send(view);
+    expect(failed).toHaveBeenLastCalledWith(BETWEEN_WORDS.goesAsRequest);
+    expect(page.sendRequest).not.toHaveBeenCalled();
+    expect(view.result.current).toMatchObject({
+      asRequest: true,
+      starting: false,
+      text: "Can we borrow your grill?",
+    });
+    await send(view);
+    expect(openRequest).toHaveBeenCalledWith("q-new");
+  });
+
+  it("goes by how they are reached now, not when the draft was written", () => {
+    page.card = { reach: "open" };
+    expect(to().result.current.asRequest).toBe(false);
+    page.card = { reach: "request" };
+    expect(to({ ...LEE, reach: "open" }).result.current.asRequest).toBe(true);
+  });
+
+  it("opens the request sent from another device, and keeps the words", async () => {
+    page.sendRequest.mockImplementation(async () => {
+      share({ sent: [sentRequestFixture("q-old", { person: LEE_THERE })] });
+      throw {
+        statusCode: 409,
+        code: SHARED_ALREADY_ASKED_CODE,
+        message: BETWEEN_WORDS.alreadyAsked,
+      };
+    });
+    const view = to();
+    await send(view);
+    expect(failed).toHaveBeenCalledWith(BETWEEN_WORDS.alreadyAsked);
+    expect(openRequest).toHaveBeenCalledWith("q-old");
+    expect(kept().text).toBe("Can we borrow your grill?");
+  });
+
+  it("never goes in To twice: the request there is opens, or it is said", () => {
+    share({ received: [receivedRequestFixture("q-theirs")] });
+    const { result } = start();
+    act(() => result.current.pickOutside(KAI));
+    expect(openRequest).toHaveBeenLastCalledWith("q-theirs");
+    act(() => result.current.pickOutside({ ...LEE, reach: "sent" }));
+    expect(tell).toHaveBeenCalledWith(BETWEEN_WORDS.alreadyAsked);
+    expect(result.current.toSomeone).toBe(false);
+    expect(kept().outside).toBeUndefined();
+  });
+
+  it("is written to, not asked, once they asked first", async () => {
+    // Picked before their request came, which their card doesn't know of yet.
+    page.card = { reach: "request" };
+    const view = to(LEE, LONG);
+    expect(view.result.current.needs).toBe(BETWEEN_WORDS.requestTooLong);
+    await shareLive({
+      received: [receivedRequestFixture("q", { person: LEE_THERE })],
+    });
+    await writes(view);
+  });
+
+  it("is written to when the API is from before requests", async () => {
+    await writes(to({ ...LEE, reach: undefined } as never, LONG));
+  });
+
+  it.each([
+    [
+      "in the list",
+      () => share({ direct: [withLee({ hidden: true })] }),
+      { reach: "request" },
+    ],
+    [
+      "known to their card alone",
+      () => share({}),
+      { reach: "request", channel_id: "d-lee" },
+    ],
+  ] as const)(
+    "is written to where the two have a conversation that isn't listed, %s",
+    async (_, given, card) => {
+      given();
+      page.card = card;
+      await writes(to(LEE, LONG));
+    },
+  );
+
+  it("is judged by a hidden conversation as they are picked too", () => {
+    share({ direct: [withLee({ hidden: true })] });
+    const { result } = start();
+    act(() => result.current.pickOutside({ ...LEE, reach: "sent" }));
+    expect(tell).not.toHaveBeenCalled();
+    expect(result.current.toNames).toBe("Lee Park");
+  });
+
+  it("gets the words once when a request whose answer was lost was accepted", async () => {
+    page.sendRequest.mockRejectedValue({ statusCode: 500 });
+    const row = {
+      ...withLee(),
+      name: "Lee Park",
+      member_ids: ["lee"],
+      display_order: 0,
+    };
+    act(() => writeDraftToOutside("me", "chapter", LEE));
+    const view = start({ conversations: [row] });
+    act(() => view.result.current.setText("Can we borrow your grill?"));
+    await send(view);
+    await shareLive({ direct: [row] });
+    await send(view);
+    expect(openConversation).toHaveBeenCalledWith("d-lee");
+    expect(takeFirstMessage("d-lee", "me")?.clientMessageId).toBe(sentAs()[0]);
+    expect(sentAs()).toHaveLength(1);
+  });
+
+  it("gets them once from a start that answers after New message closed", async () => {
+    page.sendRequest.mockRejectedValue({ statusCode: 500 });
+    page.startDirect.mockResolvedValue({
+      ...directFixture("d-lee"),
+      accepted: true,
+    });
+    const view = to();
+    await send(view);
+    await shareLive({
+      received: [receivedRequestFixture("q", { person: LEE_THERE })],
+    });
+    act(() => view.result.current.send(view.result.current.text));
+    view.unmount();
+    await act(async () => undefined);
+    expect(takeFirstMessage("d-lee", "me")?.clientMessageId).toBe(sentAs()[0]);
   });
 });

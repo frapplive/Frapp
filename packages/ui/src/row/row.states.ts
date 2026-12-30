@@ -83,6 +83,17 @@ export const rowStates: Record<
     draws: ["row", "title", "value", "arrow"],
     symbols: ["open"],
   },
+  "counts what waits behind it, and opens": {
+    props: {
+      title: "Requests",
+      size: "large",
+      value: "2",
+      label: "Requests, 2",
+      onOpen,
+    },
+    draws: ["row", "title", "value", "arrow"],
+    symbols: ["open"],
+  },
   opens: {
     props: { title: "Maya Kim", size: "base", onOpen },
     draws: ["row", "title"],

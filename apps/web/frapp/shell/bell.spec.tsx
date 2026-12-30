@@ -749,6 +749,7 @@ describe("what the recorder is told of a press", () => {
     Record<string, unknown>
   > = {
     chat: target("chat", { channelId: "c1", threadRootId: "m1" }),
+    "message-request": target("chat", { requestId: "q1" }),
     reports: target("chat_reports"),
     "school-and-council": target("council_link"),
     "council-chapters": target("council_chapters"),

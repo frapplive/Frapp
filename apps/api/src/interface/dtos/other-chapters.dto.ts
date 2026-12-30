@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsString, MaxLength, MinLength } from 'class-validator';
 import type {
@@ -9,9 +9,23 @@ import type {
   OutsidePersonView,
   OutsideTenantView,
 } from '../../application/services/other-chapters.service';
-import type { SharedFinderState } from '#domain/entities/shared-conversation.entity';
+import type {
+  SharedFinderState,
+  SharedReach,
+} from '#domain/entities/shared-conversation.entity';
 import { CouncilEventTenantDto } from './council-event.dto';
 import { SHARED_FINDER_STATES } from './shared-conversation.dto';
+
+const SHARED_REACHES = [
+  'open',
+  'request',
+  'sent',
+] as const satisfies readonly SharedReach[];
+
+const CARD_REACHES = [
+  ...SHARED_REACHES,
+  'none',
+] as const satisfies readonly OutsidePersonCardView['reach'][];
 
 export class SearchOutsidePeopleQueryDto {
   @ApiProperty({
@@ -64,13 +78,13 @@ export class OtherChaptersDto implements OtherChaptersView {
   @ApiProperty({
     type: () => [OutsideChapterDto],
     description:
-      'Only those with someone the caller can write to. Empty unless `state` is `open`.',
+      'Only those with someone the caller can write to or ask. Empty unless `state` is `open`.',
   })
   chapters: OutsideChapterDto[];
 }
 
 /**
- * Someone the caller can write to. A person who is an officer in two chapters
+ * Someone the caller can write to or ask. A person who is an officer in two chapters
  * is two of these, so a list is keyed by the person and the chapter.
  */
 export class OutsidePersonDto implements OutsidePersonView {
@@ -94,6 +108,14 @@ export class OutsidePersonDto implements OutsidePersonView {
 
   @ApiProperty({ type: () => OutsideTenantDto })
   chapter: OutsideTenantDto;
+
+  @ApiProperty({
+    enum: SHARED_REACHES,
+    enumName: 'SharedReach',
+    description:
+      '`open` starts a conversation with `POST /v1/shared-conversations`. `request` asks first, with `POST /v1/shared-conversations/requests`. `sent` is already asked, and can’t be again.',
+  })
+  reach: SharedReach;
 }
 
 /** `GET /v1/other-chapters/people`. */
@@ -132,9 +154,17 @@ export class OtherChapterDto implements OtherChapterView {
 
 /** `GET /v1/other-chapters/{chapterId}/people/{userId}`. */
 export class OutsidePersonCardDto
-  extends OutsidePersonDto
+  extends OmitType(OutsidePersonDto, ['reach'])
   implements OutsidePersonCardView
 {
+  @ApiProperty({
+    enum: CARD_REACHES,
+    enumName: 'SharedCardReach',
+    description:
+      'As on a person in a list, and `none` for someone in a conversation or a request with the caller who can’t be written to anew.',
+  })
+  reach: OutsidePersonCardView['reach'];
+
   @ApiProperty({ type: Number, nullable: true })
   class_year: number | null;
 

@@ -1,12 +1,25 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import {
   BETWEEN_CHAPTERS_TYPES,
   COUNCIL_JOBS,
+  SHARED_REQUEST_MAX_CHARS,
+  withoutObjectReplacement,
   type BetweenChaptersType,
   type CouncilJob,
 } from '@repo/validation';
 import type { SharedConversationPeopleView } from '../../application/services/shared-conversation.service';
+import type {
+  ReceivedRequestView,
+  SentRequestView,
+} from '../../application/services/shared-request-views';
 import type {
   SharedConversationPerson,
   SharedFinderState,
@@ -16,6 +29,7 @@ import {
   ChannelNotificationPreferenceDto,
   ChannelUnreadCountDto,
 } from './chat.dto';
+import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { CouncilEventTenantDto } from './council-event.dto';
 
 export const SHARED_FINDER_STATES = [
@@ -35,6 +49,40 @@ export class StartSharedDirectDto {
   })
   @IsUUID()
   chapter_id: string;
+}
+
+export class SendSharedRequestDto extends StartSharedDirectDto {
+  @ApiProperty({
+    minLength: 1,
+    maxLength: SHARED_REQUEST_MAX_CHARS,
+    description: 'The first message. Text only.',
+  })
+  // As a chat send cleans its words, and before the length is asked: a space or
+  // the placeholder for a picture that couldn't go is not a message.
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? withoutObjectReplacement(value).trim() : value,
+  )
+  @IsString()
+  @MinLength(1)
+  @MaxLength(SHARED_REQUEST_MAX_CHARS)
+  content: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Client-generated idempotency key, as on a message send: sending the same one again answers the same request. When the answer is a conversation, send the words there with it.',
+  })
+  @IsUUID()
+  client_message_id: string;
+}
+
+export class DeclineSharedRequestDto {
+  @ApiPropertyOptional({
+    description: 'Block who sent it too. Neither is told to them.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  block?: boolean;
 }
 
 export class SharedLatestMessageDto extends ChannelLatestMessageDto {
@@ -256,6 +304,15 @@ export class SharedDirectDto {
   })
   hidden: boolean;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The request it was before it was accepted, for a client that still has that one open. Null when it never was one.',
+  })
+  request_id: string | null;
+
   @ApiProperty({ type: () => ChannelUnreadCountDto })
   unread: ChannelUnreadCountDto;
 
@@ -267,6 +324,111 @@ export class SharedDirectDto {
     description: 'The caller’s own, for the chapter or council they are using.',
   })
   notification: ChannelNotificationPreferenceDto;
+}
+
+/** `POST /v1/shared-conversations`. */
+export class StartedSharedDirectDto extends SharedDirectDto {
+  @ApiProperty({
+    description:
+      'The other person had sent the caller a request, and this accepted it.',
+  })
+  accepted: boolean;
+}
+
+export class SharedRequestPersonDto extends SharedDirectPersonDto {
+  @ApiProperty({ format: 'uuid' })
+  user_id: string;
+}
+
+/**
+ * A request the caller sent that isn't a conversation. It is the same whether it
+ * waits, was declined or was sent to someone who blocked them, and must stay so.
+ */
+export class SentRequestDto implements SentRequestView {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'The message’s id too, once it is accepted. Until then no other chat route takes it.',
+  })
+  id: string;
+
+  @ApiProperty({
+    type: () => SharedRequestPersonDto,
+    description: 'Who it was sent to.',
+  })
+  person: SharedRequestPersonDto;
+
+  @ApiProperty({
+    type: () => CouncilEventTenantDto,
+    description: 'The chapter or council it was sent to them in.',
+  })
+  chapter: CouncilEventTenantDto;
+
+  @ApiProperty({ maxLength: SHARED_REQUEST_MAX_CHARS })
+  content: string;
+
+  @ApiProperty({ format: 'date-time' })
+  sent_at: string;
+}
+
+/** A request that waits for the caller. */
+export class ReceivedRequestDto implements ReceivedRequestView {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'The message’s id too, once it is accepted. Until then no other chat route takes it.',
+  })
+  id: string;
+
+  @ApiProperty({
+    type: () => SharedRequestPersonDto,
+    description: 'Who sent it.',
+  })
+  person: SharedRequestPersonDto;
+
+  @ApiProperty({
+    type: () => CouncilEventTenantDto,
+    description: 'The chapter or council they sent it from.',
+  })
+  chapter: CouncilEventTenantDto;
+
+  @ApiProperty({ maxLength: SHARED_REQUEST_MAX_CHARS })
+  content: string;
+
+  @ApiProperty({ format: 'date-time' })
+  sent_at: string;
+
+  @ApiProperty({ description: 'The caller has looked at it.' })
+  opened: boolean;
+}
+
+export class SharedRequestsDto {
+  @ApiProperty({
+    type: () => [ReceivedRequestDto],
+    description: 'Waiting for the caller in this chapter, newest first.',
+  })
+  received: ReceivedRequestDto[];
+
+  @ApiProperty({
+    type: () => [SentRequestDto],
+    description:
+      'Sent by the caller from this chapter and not accepted, newest first. Never says what became of one.',
+  })
+  sent: SentRequestDto[];
+}
+
+/** `POST /v1/shared-conversations/requests`: one of the two. */
+export class SentSharedRequestDto {
+  @ApiProperty({ type: () => SentRequestDto, nullable: true })
+  request: SentRequestDto | null;
+
+  @ApiProperty({
+    type: () => StartedSharedDirectDto,
+    nullable: true,
+    description:
+      'Set when they can be written to straight in, or had asked the caller. The words aren’t in it yet: send them with `POST /v1/channels/{id}/messages` and the same `client_message_id`.',
+  })
+  conversation: StartedSharedDirectDto | null;
 }
 
 /** `GET /v1/shared-conversations`. */
@@ -283,7 +445,7 @@ export class SharedConversationListDto {
     enum: SHARED_FINDER_STATES,
     enumName: 'SharedFinderState',
     description:
-      'Whether the caller can start a conversation with someone at another chapter. `unchecked` can once Frapp has checked their chapter.',
+      'Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter.',
   })
   finder: SharedFinderState;
 
@@ -292,6 +454,13 @@ export class SharedConversationListDto {
     description: 'Conversations with one person each, newest first.',
   })
   direct: SharedDirectDto[];
+
+  @ApiProperty({
+    type: () => SharedRequestsDto,
+    description:
+      'Not conversations yet, so none is in an unread count, a search or a read receipt.',
+  })
+  requests: SharedRequestsDto;
 
   @ApiProperty({ type: () => [SharedConversationCouncilDto] })
   councils: SharedConversationCouncilDto[];

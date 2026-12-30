@@ -448,10 +448,18 @@ describe('the onboarding emails in the new look (#6566)', () => {
   it('tells the team why a message between chapters was reported, and where to read it', () => {
     const url = 'https://app.frapp.live/team/reports';
     const { subject, text } = renderEmail(
-      sharedReportEmail({ reason: 'self_harm', url }),
+      sharedReportEmail({ reason: 'self_harm', about: null, url }),
     );
     expect(subject).toBe('Reported message: self harm');
     expect(text).toContain(url);
+
+    const about = (what: 'request' | 'declines') =>
+      renderEmail(sharedReportEmail({ reason: 'spam', about: what, url }));
+    expect(about('request').subject).toBe('Reported request: spam');
+    expect(about('declines').subject).toBe(
+      "5 of someone's last 10 requests were declined or blocked",
+    );
+    expect(about('declines').text).toContain(url);
   });
 
   it('gives the team a report with the words reported, though they are gone (#8869)', () => {

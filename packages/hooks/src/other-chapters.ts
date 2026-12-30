@@ -7,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { statusOf, throwUnlessOk } from "@repo/api-sdk";
+import { codeOf, statusOf, throwUnlessOk } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk/types";
 import { refreshHoldIfRefused } from "@repo/chat-core/chat-client";
 import {
@@ -16,6 +16,7 @@ import {
 } from "@repo/chat-core/first-message";
 import {
   BETWEEN_WORDS,
+  SHARED_ASK_FIRST_CODE,
   SHARED_CONVERSATIONS_KEY,
   SHARED_NOT_FOUND_REFUSAL,
 } from "@repo/validation";
@@ -23,15 +24,18 @@ import { failureLine, sentRefusalOf } from "./error-copy";
 import { optionMatchesSearch } from "./fuzzy-match";
 import { markChannelBack } from "./gone-record";
 import { searchAtPace } from "./search-pace";
+import { useSharedConversations } from "./shared-conversations";
 import {
   invalidateSharedConversations,
   putDirectConversation,
+  reachNow,
+  type SharedDirect,
 } from "./shared-conversations-cache";
 import { useDebouncedValue } from "./use-debounced-value";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
- * Who someone can write to at other chapters, and starting it
+ * Who someone can write to or ask at other chapters, and starting it
  * (`spec/behavior/chat/between-chapters.md`): the reads and writes. What each
  * screen says of them is `other-chapters-view`. None of it is kept on the
  * device, which can be used from another chapter next.
@@ -198,23 +202,14 @@ export function useOutsidePerson(of: OutsidePersonOf | null) {
 }
 
 /**
- * Starts a conversation with someone at another chapter, or brings back the one
- * there is: a pair has one, so asking twice makes no second. It is in the list
- * before this answers, so it can be opened at once.
+ * Puts a conversation the API answered with in the list, before whoever asked
+ * for it opens it.
  */
-export function useStartDirect() {
-  const client = useFrappClient();
+export function usePutDirect(): (row: SharedDirect) => Promise<void> {
   const from = useActiveChapterId();
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["shared-conversations", "start"],
-    mutationFn: async (body: components["schemas"]["StartSharedDirectDto"]) => {
-      const result = await client.POST("/v1/shared-conversations", { body });
-      throwUnlessOk(result);
-      if (!result.data) throw new Error("No conversation came back");
-      return result.data;
-    },
-    onSuccess: async (row) => {
+  return useCallback(
+    async (row) => {
       markChannelBack(row.id);
       // A read already out would put back the list without it.
       await queryClient.cancelQueries({
@@ -228,23 +223,55 @@ export function useStartDirect() {
         queryKey: [...OTHER_CHAPTERS_KEY, from, "person"],
       });
     },
-    onError: (error) => {
+    [from, queryClient],
+  );
+}
+
+/**
+ * Starts a conversation with someone at another chapter, or brings back the one
+ * there is: a pair has one, so asking twice makes no second. It is in the list
+ * before this answers, so it can be opened at once. `accepted` says it answered
+ * a request of theirs too.
+ */
+export function useStartDirect() {
+  const client = useFrappClient();
+  const from = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const putDirect = usePutDirect();
+  return useMutation({
+    mutationKey: ["shared-conversations", "start"],
+    mutationFn: async (body: components["schemas"]["StartSharedDirectDto"]) => {
+      const result = await client.POST("/v1/shared-conversations", { body });
+      throwUnlessOk(result);
+      if (!result.data) throw new Error("No conversation came back");
+      return result.data;
+    },
+    onSuccess: putDirect,
+    onError: (error, { user_id: userId, chapter_id: chapterId }) => {
       refreshHoldIfRefused(queryClient, error);
-      if (statusOf(error) === 404) {
-        void queryClient.invalidateQueries({ queryKey: OTHER_CHAPTERS_KEY });
-      }
+      if (codeOf(error) === SHARED_ASK_FIRST_CODE) {
+        queryClient.setQueryData<OutsidePersonCard>(
+          otherChaptersKeys.person(from, { userId, chapterId }),
+          (card) => card && { ...card, reach: "request" },
+        );
+      } else if (statusOf(error) !== 404) return;
+      void queryClient.invalidateQueries({ queryKey: OTHER_CHAPTERS_KEY });
     },
   });
 }
 
 /**
  * Why something about someone at another chapter didn't work: the API's own
- * sentence, that they can't be found, or `what` and the reason.
+ * sentence, that they can't be found, or `what` and the reason. The sentence
+ * for someone who can only be asked is for an app that can't ask them.
  */
 export function outsideProblem(
   error: unknown,
   what: string = BETWEEN_WORDS.startFailed,
 ): string {
+  if (codeOf(error) === SHARED_ASK_FIRST_CODE) {
+    return BETWEEN_WORDS.goesAsRequest;
+  }
   return (
     sentRefusalOf(error, "chat.shared_") ??
     (statusOf(error) === 404
@@ -254,27 +281,50 @@ export function outsideProblem(
 }
 
 /**
- * Message, on someone's card: the conversation there is, or New message with
- * them in To.
+ * What pressing someone at another chapter does, wherever they are found: opens
+ * the conversation or the request there is, or New message with them in To.
+ * Someone already asked, whose request isn't in this list (it was sent from
+ * another chapter, or is an old one), is only said to have been.
  */
 export function useWriteToOutside(
   draftOwner: string | null,
   {
     openConversation,
+    openRequest,
     openNewMessage,
+    tell,
   }: {
-    openConversation: (channelId: string) => void;
+    /**
+     * Left out where they are picked for a message being written: they go in To,
+     * and New message sends it to the conversation there is.
+     */
+    openConversation?: (channelId: string) => void;
+    openRequest: (requestId: string) => void;
+    /** They are in its To. */
     openNewMessage: () => void;
+    /** Shows the sentence for someone who can't be written to. */
+    tell: (line: string) => void;
   },
-): (card: OutsidePersonCard) => void {
+): (person: OutsidePerson | OutsidePersonCard) => void {
   const from = useActiveChapterId();
-  return useCallback(
-    ({ user_id, name, avatar_url, title, chapter, channel_id: channelId }) => {
-      if (channelId) return openConversation(channelId);
-      const person = { user_id, name, avatar_url, title, chapter };
-      writeDraftToOutside(draftOwner, from, person);
-      openNewMessage();
-    },
-    [draftOwner, from, openConversation, openNewMessage],
-  );
+  const shared = useSharedConversations().data;
+  return (person) => {
+    const now = reachNow(person, shared);
+    if (now.to === "request") return openRequest(now.requestId);
+    if (now.to === "asked") return tell(BETWEEN_WORDS.alreadyAsked);
+    if (now.to === "nobody") return tell(SHARED_NOT_FOUND_REFUSAL);
+    if (now.to === "conversation" && openConversation) {
+      return openConversation(now.channelId);
+    }
+    const { user_id, name, avatar_url, title, chapter } = person;
+    writeDraftToOutside(draftOwner, from, {
+      user_id,
+      name,
+      avatar_url,
+      title,
+      chapter,
+      reach: now.to === "new" ? now.reach : "open",
+    });
+    openNewMessage();
+  };
 }

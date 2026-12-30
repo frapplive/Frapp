@@ -118,6 +118,7 @@ import { compareInstants } from "./instant-order";
 import {
   CHAT_ACTION_EVENT,
   CHAT_MESSAGE_EVENT,
+  CHAT_REQUESTS_EVENT,
   inboxTopic,
   type ChatActionSignal,
   type ChatMessageSignal,
@@ -215,6 +216,8 @@ interface ManagerContext {
  *   (#4442). Its channel's latest line and unread count may have changed;
  *   nothing new arrived, so nothing is to be marked read. A phone takes a
  *   deleted message's push out of its tray by the id (#4470).
+ * - `requests`: a request between chapters was sent, accepted or otherwise
+ *   changed, so the list they are in is out of date.
  * - `resync`: the manager may have missed messages (the inbox rejoined after a
  *   drop, or the app came back from the background) and anything derived from
  *   them should be read again.
@@ -243,6 +246,7 @@ export type MessageActivity =
       /** Soft-deleted, rather than edited. */
       deleted: boolean;
     }
+  | { type: "requests" }
   | { type: "resync" }
   | { type: "joined" }
   | { type: "dropped" }
@@ -2044,6 +2048,9 @@ class ChatRealtimeManager {
     );
     channel.on("broadcast", { event: CHAT_ACTION_EVENT }, (msg) =>
       this.onActionSignal(msg.payload as ChatActionSignal),
+    );
+    channel.on("broadcast", { event: CHAT_REQUESTS_EVENT }, () =>
+      this.reportActivity({ type: "requests" }),
     );
     this.inboxChannel = channel;
     channel.subscribe((status, error) => {

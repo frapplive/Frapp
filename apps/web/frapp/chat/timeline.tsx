@@ -37,6 +37,7 @@ import type { ConversationChecks } from "./conversation-checks";
 import { useFloatingDay } from "./floating-day";
 import type { RowKit } from "./message-row";
 import { rowsInView } from "./rows-in-view";
+import { MESSAGES_LIST_CLASS, MESSAGES_SCROLL_CLASS } from "./timeline-look";
 import { TimelineRows } from "./timeline-rows";
 import { useChannelAskTurns } from "../ask/ask-in-channel";
 
@@ -476,13 +477,13 @@ export function Timeline({
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) byHand();
         }}
-        className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad"
+        className={MESSAGES_SCROLL_CLASS}
       >
         <div
           role="list"
           aria-label={CHANNEL_VIEW_WORDS.conversation(name)}
           className={cn(
-            "fr:flex fr:flex-col fr:pt-4 fr:pb-1",
+            MESSAGES_LIST_CLASS,
             olderFillsIn && "fr:min-h-full fr:justify-end",
           )}
         >

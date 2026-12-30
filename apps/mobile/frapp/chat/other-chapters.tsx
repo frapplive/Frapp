@@ -1,11 +1,10 @@
-import { useCallback } from "react";
 import { useRouter } from "expo-router";
-import {
-  writeDraftToOutside,
-  type OutsidePerson,
-} from "@repo/chat-core/first-message";
-import { useActiveChapterId, useViewerUserId } from "@repo/hooks";
+import { useViewerUserId } from "@repo/hooks";
 import { useOutsideFace } from "@repo/hooks/conversation-face";
+import {
+  useWriteToOutside,
+  type OutsidePerson,
+} from "@repo/hooks/other-chapters";
 import type {
   OtherChaptersRow as RowSaid,
   OutsidePersonRow,
@@ -17,9 +16,12 @@ import { MarkRow } from "@repo/ui/phone/mark-row";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
+import { tellAs } from "@repo/ui/phone/toast";
 import { asRoute } from "@/lib/href";
-import { SHELL_PATHS } from "../shell/places";
+import { requestPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
+
+const tell = tellAs("other-chapters: already asked");
 
 /** Whose marks stand before the row's words; the page behind it has the rest. */
 const MARKS = 3;
@@ -101,18 +103,19 @@ export function OutsidePeople({
 }
 
 /**
- * Picks someone on a screen over New message: they are in its To when it is
- * back in front.
+ * Picks someone on a screen over New message, as picking them there does: they
+ * are in its To when it is back in front. A request there is with them opens in
+ * New message's place, so Back from it isn't this screen.
  */
 export function usePickOutside(): (person: OutsidePerson) => void {
   const router = useRouter();
-  const viewerId = useViewerUserId();
-  const chapterId = useActiveChapterId();
-  return useCallback(
-    (person) => {
-      writeDraftToOutside(viewerId, chapterId, person);
-      router.dismissTo(asRoute(SHELL_PATHS.newMessage));
+  const toNewMessage = () => router.dismissTo(asRoute(SHELL_PATHS.newMessage));
+  return useWriteToOutside(useViewerUserId(), {
+    openRequest: (requestId) => {
+      toNewMessage();
+      router.replace(requestPath(requestId));
     },
-    [router, viewerId, chapterId],
-  );
+    openNewMessage: toNewMessage,
+    tell,
+  });
 }

@@ -36,6 +36,7 @@ const person = (over: Partial<OutsidePersonRow> = {}): OutsidePersonRow => ({
   chapter_name: 'Beta',
   chapter_kind: 'chapter',
   branding: { primary: '#112233', secret: 'raw branding' },
+  reach: 'open',
   ...PRIVATE,
   ...over,
 });
@@ -55,6 +56,7 @@ const card = (
   branding: { primary: '#112233', secret: 'raw branding' },
   channel_id: null,
   blocked: false,
+  reach: 'open',
   ...PRIVATE,
   ...over,
 });
@@ -84,7 +86,14 @@ function setup() {
 }
 
 const TENANT_KEYS = ['color', 'id', 'kind', 'mark_text', 'name'];
-const PERSON_KEYS = ['avatar_url', 'chapter', 'name', 'title', 'user_id'];
+const PERSON_KEYS = [
+  'avatar_url',
+  'chapter',
+  'name',
+  'reach',
+  'title',
+  'user_id',
+];
 
 const refusalOf = async (answer: Promise<unknown>) => {
   const error = await answer.then(
@@ -154,6 +163,31 @@ describe('OtherChaptersService', () => {
       targetChapterId: 'chapter-2',
       limit: 100,
     });
+  });
+
+  it('says who is written to straight in, who is asked, and who has been', async () => {
+    const { service, shared } = setup();
+    shared.findPeopleInReach.mockResolvedValue([
+      person({ user_id: 'open', reach: 'open' }),
+      person({ user_id: 'request', reach: 'request' }),
+      person({ user_id: 'sent', reach: 'sent' }),
+    ]);
+    const { people } = await service.search(CHAPTER, ME, 'jo');
+    const { exec } = await service.chapter(CHAPTER, ME, 'chapter-2');
+    for (const list of [people, exec]) {
+      expect(list.map(({ reach }) => reach)).toEqual([
+        'open',
+        'request',
+        'sent',
+      ]);
+    }
+
+    shared.findPersonCard.mockResolvedValue(card({ reach: 'none' }));
+    const met = await service.person(CHAPTER, ME, {
+      user_id: 'user-2',
+      chapter_id: 'chapter-2',
+    });
+    expect(met.reach).toBe('none');
   });
 
   it("lists a council's people as officers", async () => {

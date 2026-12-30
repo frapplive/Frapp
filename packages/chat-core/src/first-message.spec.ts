@@ -4,12 +4,14 @@ import {
   hasNewMessageDraft,
   keepNewMessageDraft,
   readNewMessageDraft,
+  requestIdOfDraft,
   sendFirstMessage,
   stageFirstMessage,
   subscribeNewMessageDrafts,
   takeFirstMessage,
   takeOutsideFromDraft,
   writeDraftToOutside,
+  type OutsidePerson,
 } from "./first-message";
 
 describe("a new message's first words", () => {
@@ -92,6 +94,16 @@ describe("sending a new message's first words (#7064)", () => {
     expect(ways.toast).not.toHaveBeenCalled();
   });
 
+  it("go under the id they were asked with, so they arrive once", async () => {
+    stageFirstMessage("c5", "Mixer?", undefined, "me", "asked-1");
+    const ways = how(async () => true, true);
+    await sendFirstMessage(takeFirstMessage("c5", "me")!, ways);
+    expect(ways.send).toHaveBeenCalledWith(
+      "Mixer?",
+      expect.objectContaining({ clientMessageId: "asked-1" }),
+    );
+  });
+
   it("keeps the kept draft when the send resolves without queueing anything", async () => {
     const onTaken = vi.fn();
     const ways = how(async () => false, true);
@@ -126,6 +138,22 @@ describe("sending a new message's first words (#7064)", () => {
   });
 });
 
+const kai: OutsidePerson = {
+  user_id: "kai",
+  name: "Kai Reyes",
+  avatar_url: null,
+  title: "President",
+  chapter: {
+    id: "dnr",
+    name: "Delta Nu Rho",
+    mark_text: "ΔΝΡ",
+    color: "#7a4a2b",
+    kind: "chapter",
+  },
+  reach: "open",
+};
+const lee = { ...kai, user_id: "lee", name: "Lee Park" };
+
 describe("a new message left unsent", () => {
   it("is kept per member and chapter, and let go once emptied", () => {
     expect(hasNewMessageDraft("me", "ch")).toBe(false);
@@ -143,20 +171,6 @@ describe("a new message left unsent", () => {
   });
 
   it("puts someone at another chapter in To alone, and never sends them words meant for others", () => {
-    const kai = {
-      user_id: "kai",
-      name: "Kai Reyes",
-      avatar_url: null,
-      title: "President",
-      chapter: {
-        id: "dnr",
-        name: "Delta Nu Rho",
-        mark_text: "ΔΝΡ",
-        color: "#7a4a2b",
-        kind: "chapter" as const,
-      },
-    };
-    const lee = { ...kai, user_id: "lee", name: "Lee Park" };
     const draft = () => readNewMessageDraft("me", "ch3");
     // Written to nobody yet: the words are for them.
     keepNewMessageDraft("me", "ch3", { to: [], text: "Hi" });
@@ -216,6 +230,38 @@ describe("a new message left unsent", () => {
     expect(hasNewMessageDraft("me", "ch3")).toBe(true);
     keepNewMessageDraft("me", "ch3", { to: [], text: "" });
     expect(hasNewMessageDraft("me", "ch3")).toBe(false);
+  });
+
+  it("keeps the id a request went under for as long as it is the same request", () => {
+    const at = ["me", "ch4"] as const;
+    const asked = { to: [], text: "Mixer?", outside: kai };
+    keepNewMessageDraft(...at, asked);
+    const id = requestIdOfDraft(...at);
+    // Pressed again, closed and opened, or read from a newer card.
+    keepNewMessageDraft(...at, {
+      ...asked,
+      outside: { ...kai, title: "Secretary" },
+    });
+    expect(requestIdOfDraft(...at)).toBe(id);
+    // Set aside for someone else, and back.
+    writeDraftToOutside(...at, lee);
+    expect(readNewMessageDraft(...at).clientMessageId).toBeUndefined();
+    takeOutsideFromDraft(...at);
+    expect(requestIdOfDraft(...at)).toBe(id);
+    writeDraftToOutside(...at, lee);
+    writeDraftToOutside(...at, kai);
+    expect(requestIdOfDraft(...at)).toBe(id);
+    // Other words, or the same ones to someone else, are another request.
+    keepNewMessageDraft(...at, { ...asked, text: "Mixer on Friday?" });
+    const second = requestIdOfDraft(...at);
+    expect(second).not.toBe(id);
+    keepNewMessageDraft(...at, {
+      ...asked,
+      text: "Mixer on Friday?",
+      outside: lee,
+    });
+    expect(requestIdOfDraft(...at)).not.toBe(second);
+    keepNewMessageDraft(...at, { to: [], text: "" });
   });
 
   it("tells whoever listens when a draft is kept or let go", () => {

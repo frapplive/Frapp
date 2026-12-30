@@ -61,7 +61,8 @@ The old text is in Git history at `d12b766`.
 ## Per-Domain Cache Configuration
 
 - Chat messages never go stale on their own, because Realtime keeps them fresh. Any path that can miss a live update must read again itself.
-- The messages kept on the device for a channel's next open keep their reactions and votes, so nothing grows when the live ones land. The server's newest page replaces them whole. Messages [between chapters](../../behavior/chat/between-chapters.md) are never kept, because they are other chapters' words.
+- Requests between chapters come with the list of those conversations. A live `requests` signal on the member's own inbox says only that something about them changed, and the app reads the list again. It never says what, and a decline sends one only to whoever declined, because the sender could tell from it.
+- The messages kept on the device for a channel's next open keep their reactions and votes, so nothing grows when the live ones land. The server's newest page replaces them whole. Messages and requests [between chapters](../../behavior/chat/between-chapters.md) are never kept, because they are other chapters' words.
 - Realtime's catch-up brings new messages, not the votes, reactions, reply counts or pins changed on kept ones. Both apps keep a channel's messages for hours after the member leaves it, so it opens on them. One left for ten minutes or more is read again behind its rows as it opens.
 - A read that returns a signed link goes stale well before the link expires. A press that opens or downloads a file asks for a new link (`staleTime: 0`, or a mutation).
 

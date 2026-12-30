@@ -35,11 +35,21 @@ import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { useConversationFace } from "@repo/hooks/conversation-face";
 import {
+  messagesRows,
+  requestsNamed,
+  useRequestRows,
+  useRequestsRow,
+} from "@repo/hooks/message-requests";
+import {
+  isOutsideRow,
   useAllChannels,
   useAllLatest,
   useAllUnread,
+  useSharedConversations,
 } from "@repo/hooks/shared-conversations";
+import { requestsIn } from "@repo/hooks/shared-conversations-cache";
 import {
+  BETWEEN_WORDS,
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   CONVERSATION_MENU_WORDS,
@@ -50,6 +60,7 @@ import {
   NEW_MESSAGE_WORDS,
   ONE_SHOT_ADDRESS_PARAMS,
   OTHER_CHAPTERS_ALL,
+  REQUESTS_ALL,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import {
@@ -68,6 +79,7 @@ import { useChatViewerId } from "@/lib/chat/viewer-id";
 import {
   CHANNEL_PARAM,
   chatAddress,
+  requestAddress,
   CONVERSATION_PATHS,
   useGoToConversation,
   useOpenChannel,
@@ -97,6 +109,15 @@ import {
   isCandidateChannelId,
   prefetchConversationMessages,
 } from "./prefetch-conversation";
+import { RequestPane } from "./request-pane";
+import {
+  LIST_CLASS,
+  PickRequest,
+  RequestRow,
+  RequestsPane,
+  RequestsRow,
+  useListFocus,
+} from "./requests-pane";
 import { withMessage, withThread } from "./side-pane";
 
 /**
@@ -112,7 +133,13 @@ export function ChatPage() {
     () => channels.filter((channel) => !isDirectChannel(channel)),
     [channels],
   );
-  const state = useNamedConversation("channels", listed, channels, query);
+  const state = useNamedConversation(
+    "channels",
+    useSearchParams().get(CHANNEL_PARAM),
+    listed,
+    channels,
+    query,
+  );
   if ((query.isError && channels.length === 0) || state.kind === "failed") {
     return <ListFailed query={query} />;
   }
@@ -134,6 +161,11 @@ export function ChatPage() {
  * (`?new=1`), so Back closes it and a link opens it. Conversations the
  * member hid wait folded at the end of the list, and opening one brings it
  * back (`spec/behavior/chat/README.md` § Direct Messages).
+ *
+ * The first messages waiting to be accepted from other chapters are behind the
+ * row over the list, and `?request=` names one of them, or all: their list
+ * stands in this one's place, beside the one open. One the member sent is a row
+ * of this list, and opens beside it.
  */
 /** Direct conversations sit in no category. */
 const NO_CATEGORIES: readonly ChapterCategoryRow[] = [];
@@ -144,7 +176,12 @@ export function MessagesPage() {
   // A hidden conversation opened by a link or a notification keeps its
   // usual place while it is the one open, so the list marks it, as today's
   // does (`spec/behavior/chat/README.md` § Direct Messages).
-  const named = params.get(CHANNEL_PARAM);
+  // A request named beside it is the one open.
+  const writing = params.get(NEW_PARAM) !== null;
+  const requestId = writing
+    ? null
+    : params.get(WEB_ADDRESS_PARAMS.messages.request);
+  const named = requestId === null ? params.get(CHANNEL_PARAM) : null;
   const direct = useMemo(
     () =>
       channels.filter(
@@ -177,7 +214,6 @@ export function MessagesPage() {
   );
 
   // A new message, in the conversation's place while it is written.
-  const writing = params.get(NEW_PARAM) !== null;
   const startNew = () => pushAddress({ [NEW_PARAM]: "1" });
   const stopNew = () => closeAddress([NEW_PARAM, OTHERS_PARAM]);
   // Over it, the other chapters to write to, or one of them.
@@ -212,6 +248,33 @@ export function MessagesPage() {
         optionMatchesSearch({ label: titleOf(channel) }, search),
       )
     : ordered;
+  const shared = useSharedConversations().data;
+  const { received, sent } = requestsIn(shared);
+  const requestsRow = useRequestsRow(search);
+  const requestRowOf = useRequestRows();
+  // For drawing only: a request is no conversation, and what counts, searches
+  // or opens one never sees it.
+  const rows = messagesRows(shown, requestsNamed(sent, search), {
+    latestAt: (channel) => latestById.get(channel.id)?.created_at,
+    pinned: (channel) => pinnedIds.has(channel.id),
+  });
+  const requestOpen = requestId === REQUESTS_ALL ? null : requestId;
+  // Which list stands beside the one open: the requests until it turns out to
+  // be one the member sent, a conversation by now, or the last there was.
+  const listed =
+    requestId !== null &&
+    (requestOpen === null || received.length > 0 || shared === undefined) &&
+    !sent.some(({ id }) => id === requestOpen) &&
+    !channels.some(
+      (channel) => isOutsideRow(channel) && channel.request_id === requestId,
+    )
+      ? "requests"
+      : "messages";
+  const { list, onAnswered } = useListFocus({
+    listed,
+    openId: requestOpen,
+    openAt: received.findIndex(({ id }) => id === requestOpen),
+  });
   const counts = sidebarUnreadCounts({
     data: unread.data,
     isError: unread.isError,
@@ -226,11 +289,13 @@ export function MessagesPage() {
   const single = useWindowForm() !== "wide";
   const state = useNamedConversation(
     "direct",
+    named,
     ordered,
     channels,
     query,
-    // A new message opens on itself: landing would write the address over it.
-    !single && !writing,
+    // A new message or a request opens on itself: landing would write the
+    // address over it.
+    !single && !writing && requestId === null,
   );
   const open = state.kind === "open" ? state.channel : null;
   const go = useGoToConversation();
@@ -274,6 +339,7 @@ export function MessagesPage() {
         onChapter={openOthers}
         onList={() => replaceAddress({ [OTHERS_PARAM]: OTHER_CHAPTERS_ALL })}
         onPicked={closeOthers}
+        onOpenRequest={(id) => go(requestAddress(id), "replace")}
         onBack={closeOthers}
       />
     ) : (
@@ -281,6 +347,7 @@ export function MessagesPage() {
         conversations={ordered}
         previewOf={previewOf}
         onOpen={(channelId) => go(chatAddress(channelId, "direct"), "replace")}
+        onOpenRequest={(id) => go(requestAddress(id), "replace")}
         onOtherChapters={() => openOthers(OTHER_CHAPTERS_ALL)}
         onClose={stopNew}
         back={back}
@@ -339,11 +406,52 @@ export function MessagesPage() {
     !coming &&
     query.data !== undefined &&
     direct.length === 0 &&
-    hidden.length === 0;
+    hidden.length === 0 &&
+    received.length === 0 &&
+    sent.length === 0;
   const nothingYet = <EmptyPlace place="messages" onAdd={startNew} />;
   const backToList = { to: MESSAGES_PAGE_WORDS.title, onBack: stopNew };
 
   if (single && writing) return newMessage(backToList);
+
+  const toMessages = () => go(CONVERSATION_PATHS.direct);
+  const toRequests = () => go(requestAddress(REQUESTS_ALL));
+  const requestPane = (back?: { to: string; onBack: () => void }) =>
+    requestOpen === null ? null : (
+      <RequestPane
+        key={requestOpen}
+        id={requestOpen}
+        back={back}
+        onAnswered={(to) => {
+          onAnswered();
+          go(
+            to === "requests"
+              ? requestAddress(REQUESTS_ALL)
+              : CONVERSATION_PATHS.direct,
+            "replace",
+          );
+        }}
+      />
+    );
+  const requests = (
+    <RequestsPane
+      ref={list}
+      width={single ? "fill" : "list"}
+      openId={requestOpen}
+      onOpen={(id) => go(requestAddress(id))}
+      onBack={toMessages}
+    />
+  );
+
+  if (single && requestId !== null) {
+    return (
+      requestPane(
+        listed === "requests"
+          ? { to: BETWEEN_WORDS.requests, onBack: toRequests }
+          : { to: MESSAGES_PAGE_WORDS.title, onBack: toMessages },
+      ) ?? requests
+    );
+  }
 
   if (single && open) {
     return (
@@ -352,7 +460,7 @@ export function MessagesPage() {
         channel={open}
         back={{
           to: MESSAGES_PAGE_WORDS.title,
-          onBack: () => go(CONVERSATION_PATHS.direct),
+          onBack: toMessages,
         }}
       />
     );
@@ -361,83 +469,110 @@ export function MessagesPage() {
   return (
     <>
       {menus.dialogs}
-      <Pane width={single ? "fill" : "list"}>
-        <PaneHeader
-          title={MESSAGES_PAGE_WORDS.title}
-          panes={
-            <IconButton
-              symbol="compose"
-              label={
-                draftKept ? NEW_MESSAGE_WORDS.draftKept : NEW_MESSAGE_TITLE
-              }
-              tone={draftKept ? "on" : "plain"}
-              aria-pressed={writing}
-              onClick={writing ? stopNew : startNew}
-            />
-          }
-        />
-        <div className="fr:px-3.5 fr:pb-2">
-          <SearchField
-            size="base"
-            value={search}
-            onChange={setSearch}
-            placeholder={MESSAGES_PAGE_WORDS.search}
+      {listed === "requests" ? (
+        requests
+      ) : (
+        <Pane
+          ref={list}
+          width={single ? "fill" : "list"}
+          tabIndex={-1}
+          aria-label={MESSAGES_PAGE_WORDS.title}
+          className="fr:outline-none"
+        >
+          <PaneHeader
+            title={MESSAGES_PAGE_WORDS.title}
+            panes={
+              <IconButton
+                symbol="compose"
+                label={
+                  draftKept ? NEW_MESSAGE_WORDS.draftKept : NEW_MESSAGE_TITLE
+                }
+                tone={draftKept ? "on" : "plain"}
+                aria-pressed={writing}
+                onClick={writing ? stopNew : startNew}
+              />
+            }
           />
-        </div>
-        <PaneBody keep="messages" className="fr:gap-0 fr:px-3.5">
-          {(query.isError && channels.length === 0) ||
-          // One column has no pane beside the list to say it in.
-          (single && state.kind === "failed") ? (
-            <ErrorCard
-              title={MESSAGES_PAGE_WORDS.failed}
-              error={query.error}
-              onRetry={() => void query.refetch()}
+          <div className="fr:px-3.5 fr:pb-2">
+            <SearchField
+              size="base"
+              value={search}
+              onChange={setSearch}
+              placeholder={MESSAGES_PAGE_WORDS.search}
             />
-          ) : query.isPending || coming ? (
-            <MessagesListSkeleton />
-          ) : shown.length === 0 && search.trim() ? (
-            <NothingFound
-              query={search}
-              line={MESSAGES_PAGE_WORDS.noMatch}
-              onClear={() => setSearch("")}
-            />
-          ) : none ? (
-            // Beside the list, the pane shows it.
-            single ? (
-              nothingYet
-            ) : null
-          ) : (
-            <>
-              <ul className={LIST_CLASS}>
-                {shown.map((channel) =>
-                  row(channel, () => go(chatAddress(channel.id, "direct"))),
-                )}
-              </ul>
-              {hidden.length > 0 && !search.trim() ? (
-                <section>
-                  <div className="fr:mt-2 fr:px-2.5">
-                    <SectionHeader
-                      title={HIDDEN_CONVERSATIONS_LABEL}
-                      count={hidden.length}
-                      folded={hiddenFolded}
-                      onFoldedChange={setHiddenFolded}
-                    />
-                  </div>
-                  {hiddenFolded ? null : (
-                    <ul className={LIST_CLASS}>
-                      {hidden.map((channel) =>
-                        row(channel, () => reopen(channel), true),
-                      )}
-                    </ul>
+          </div>
+          <PaneBody keep="messages">
+            {(query.isError && channels.length === 0) ||
+            // One column has no pane beside the list to say it in.
+            (single && state.kind === "failed") ? (
+              <ErrorCard
+                title={MESSAGES_PAGE_WORDS.failed}
+                error={query.error}
+                onRetry={() => void query.refetch()}
+              />
+            ) : query.isPending || coming ? (
+              <MessagesListSkeleton />
+            ) : rows.length === 0 && !requestsRow && search.trim() ? (
+              <NothingFound
+                query={search}
+                line={MESSAGES_PAGE_WORDS.noMatch}
+                onClear={() => setSearch("")}
+              />
+            ) : none ? (
+              // Beside the list, the pane shows it.
+              single ? (
+                nothingYet
+              ) : null
+            ) : (
+              <>
+                {requestsRow ? (
+                  <RequestsRow row={requestsRow} onOpen={toRequests} />
+                ) : null}
+                <ul className={LIST_CLASS}>
+                  {rows.map((each) =>
+                    each.kind === "request" ? (
+                      <RequestRow
+                        key={each.id}
+                        row={requestRowOf(each.request)}
+                        sent
+                        current={each.id === requestOpen}
+                        onOpen={() => go(requestAddress(each.id))}
+                      />
+                    ) : (
+                      row(each.conversation, () =>
+                        go(chatAddress(each.id, "direct")),
+                      )
+                    ),
                   )}
-                </section>
-              ) : null}
-            </>
-          )}
-        </PaneBody>
-      </Pane>
+                </ul>
+                {hidden.length > 0 && !search.trim() ? (
+                  <section>
+                    <div className="fr:mt-2 fr:px-2.5">
+                      <SectionHeader
+                        title={HIDDEN_CONVERSATIONS_LABEL}
+                        count={hidden.length}
+                        folded={hiddenFolded}
+                        onFoldedChange={setHiddenFolded}
+                      />
+                    </div>
+                    {hiddenFolded ? null : (
+                      <ul className={LIST_CLASS}>
+                        {hidden.map((channel) =>
+                          row(channel, () => reopen(channel), true),
+                        )}
+                      </ul>
+                    )}
+                  </section>
+                ) : null}
+              </>
+            )}
+          </PaneBody>
+        </Pane>
+      )}
       {single ? null : writing ? (
         newMessage()
+      ) : requestId !== null ? (
+        (requestPane() ?? <PickRequest />)
       ) : open ? (
         <Conversation key={open.id} channel={open} />
       ) : state.kind === "failed" ? (
@@ -464,8 +599,6 @@ export function MessagesPage() {
 const NEW_PARAM = ONE_SHOT_ADDRESS_PARAMS.new;
 /** `&others=all`, or a chapter's id, while the other chapters stand over it. */
 const OTHERS_PARAM = WEB_ADDRESS_PARAMS.messages.others;
-
-const LIST_CLASS = "fr:m-0 fr:flex fr:list-none fr:flex-col fr:p-0";
 
 /** Every conversation the member can open, between chapters included. */
 function useOpenableChannels() {
@@ -603,6 +736,8 @@ export function redirectTarget(
  */
 function useNamedConversation(
   view: ChatView,
+  /** The one the address names. */
+  named: string | null,
   candidates: readonly ChatChannel[],
   all: readonly ChatChannel[],
   query: ReturnType<typeof useAllChannels>,
@@ -613,7 +748,6 @@ function useNamedConversation(
 } {
   const params = useSearchParams();
   const go = useGoToConversation();
-  const named = params.get(CHANNEL_PARAM);
   const viewerId = useChatViewerId();
   const chapterId = useActiveChapterId();
   const queryClient = useContext(QueryClientContext);

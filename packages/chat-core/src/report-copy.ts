@@ -94,17 +94,23 @@ export function reportFailureBody(error: unknown): string | null {
     : null;
 }
 
-/** A conversation reported whole, to Frapp: the words that differ. */
+/** A conversation reported whole, or a request, to Frapp: the words that differ. */
 export const REPORT_CONVERSATION_ALREADY_BODY =
   "You already reported this conversation.";
+export const REPORT_REQUEST_ALREADY_BODY = "You already reported this request.";
 const CONVERSATION_UNAVAILABLE_BODY =
   "This conversation can't be reported anymore.";
+const REQUEST_UNAVAILABLE_BODY = "This request can't be reported anymore.";
 
 /** {@link reportFailureBody} for one: its only 409 is that they never wrote. */
-export function conversationReportFailureBody(error: unknown): string | null {
+export function outsideReportFailureBody(
+  error: unknown,
+  of: "conversation" | "request",
+): string | null {
   const status = statusOf(error);
   if (status === 409) return SHARED_NOTHING_SAID_REFUSAL;
-  return status === 403 || status === 404
-    ? CONVERSATION_UNAVAILABLE_BODY
-    : null;
+  if (status !== 403 && status !== 404) return null;
+  return of === "request"
+    ? REQUEST_UNAVAILABLE_BODY
+    : CONVERSATION_UNAVAILABLE_BODY;
 }

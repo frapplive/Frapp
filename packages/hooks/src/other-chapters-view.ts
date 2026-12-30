@@ -32,6 +32,7 @@ import {
   type OutsideTenant,
 } from "./other-chapters";
 import { useAllChannels, useSharedConversations } from "./shared-conversations";
+import { reachNow, requestsIn, type MetIn } from "./shared-conversations-cache";
 import { useIsCouncil } from "./tenant-kind";
 import { useBlockedUserIds } from "./use-chat-safety";
 
@@ -258,13 +259,35 @@ export type OutsideAction = {
   track: string;
   icon: "report" | "block";
   danger: boolean;
+  /** Where they were met, which a report or a block names. */
+  of: MetIn | null;
 };
+
+export const reportAction = (of: MetIn): OutsideAction => ({
+  ask: "report",
+  label: WORDS.report,
+  track: WORDS.report,
+  icon: "report",
+  danger: true,
+  of,
+});
+
+export const blockAction = (name: string, of: MetIn): OutsideAction => ({
+  ask: "block",
+  label: blockActionLabel(name),
+  track: "Block",
+  icon: "block",
+  danger: true,
+  of,
+});
 
 /**
  * Someone at another chapter, as their card shows them. Report and Block act on
- * a conversation, so both wait for one, and Report until they have written in
- * it. Message is left off for someone they blocked, and for whoever they are
- * reading already (`openIn`, or the conversation around the card).
+ * what they wrote, so both wait for a conversation with them or a request from
+ * them; someone who was only sent one has neither. Message is left off for
+ * someone they blocked, for whoever they are reading already (`openIn`,
+ * `openInRequest` or the conversation around the card), and where there is
+ * nothing it could open.
  *
  * Someone in a council's channel whom the viewer can't write to has no card on
  * the server. Theirs says what the channel already does: who they are, their
@@ -272,7 +295,14 @@ export type OutsideAction = {
  */
 export function useOutsideCard(
   of: OutsidePersonOf | null,
-  { openIn }: { openIn?: string | null } = {},
+  {
+    openIn,
+    openInRequest,
+  }: {
+    openIn?: string | null;
+    /** The request the card was opened from. */
+    openInRequest?: string | null;
+  } = {},
 ): {
   loading: boolean;
   failed: Failed | null;
@@ -289,28 +319,33 @@ export function useOutsideCard(
   const gone = !read.data && statusOf(read.error) === 404;
   const seat = useSeatCard(gone ? of : null, around);
   const card = read.data ?? seat.card;
-  const has = card?.channel_id != null;
-  const direct = useSharedConversations().data?.direct.find(
-    ({ id }) => has && id === card.channel_id,
-  );
+  const list = useSharedConversations().data;
+  const channelId = card?.channel_id ?? null;
+  const conversation = list?.direct?.find(({ id }) => id === channelId);
+  const request =
+    card &&
+    requestsIn(list).received.find(
+      ({ person, chapter }) =>
+        person.user_id === card.user_id && chapter.id === card.chapter.id,
+    );
+  const theirRequest = request ? { requestId: request.id } : null;
+  const now = card && reachNow(card, list);
+  const readingIt =
+    now?.to === "conversation"
+      ? now.channelId === around
+      : now?.to === "request" && now.requestId === openInRequest;
   const actions: OutsideAction[] = [];
-  if (direct?.can_report) {
-    actions.push({
-      ask: "report",
-      label: WORDS.report,
-      track: WORDS.report,
-      icon: "report",
-      danger: true,
-    });
+  const reportable =
+    conversation?.can_report === true
+      ? { channelId: conversation.id }
+      : theirRequest;
+  if (reportable) {
+    actions.push(reportAction(reportable));
   }
-  if (card && has && !card.blocked) {
-    actions.push({
-      ask: "block",
-      label: blockActionLabel(card.name),
-      track: "Block",
-      icon: "block",
-      danger: true,
-    });
+  // Their request first, since a block answers it too.
+  const blockable = theirRequest ?? (channelId ? { channelId } : null);
+  if (card && blockable && !card.blocked) {
+    actions.push(blockAction(card.name, blockable));
   }
   if (card?.blocked) {
     actions.push({
@@ -319,6 +354,7 @@ export function useOutsideCard(
       track: "Unblock",
       icon: "block",
       danger: false,
+      of: null,
     });
   }
   return {
@@ -341,7 +377,9 @@ export function useOutsideCard(
     canMessage:
       read.data !== undefined &&
       !read.data.blocked &&
-      (!has || read.data.channel_id !== around),
+      !readingIt &&
+      now?.to !== "asked" &&
+      now?.to !== "nobody",
     actions,
   };
 }
@@ -376,6 +414,7 @@ function useSeatCard(
             class_year: null,
             bio: null,
             channel_id: null,
+            reach: "none",
             blocked: ids.has(person.user_id),
           }
         : null,

@@ -30,13 +30,14 @@ export function ConversationRow({
   onPress: () => void;
 }) {
   const { title, face, line, status, unread } = said;
+  const { track = CONVERSATION_ROW_TRACK } = said;
   const box = useRef<View>(null);
   const thing = useThingMenu(menu, { label: title, box });
   const is = unread ? "unread" : undefined;
   return (
     <>
       <Pressable
-        {...pressTag(CONVERSATION_ROW_TRACK)}
+        {...pressTag(track)}
         ref={box}
         testID={at(false).testID}
         accessibilityRole="button"

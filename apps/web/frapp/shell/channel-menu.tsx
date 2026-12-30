@@ -28,7 +28,7 @@ import {
 } from "../chat/conversation-menu";
 import { DeleteChannelDialog } from "../chat/delete-channel-dialog";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
-import { ReportConversationDialog } from "../chat/report-dialog";
+import { ReportOutsideDialog } from "../chat/report-dialog";
 import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
@@ -296,8 +296,8 @@ export function useChannelRowMenus({
             name={naming?.name ?? ""}
             onClose={() => setNaming(null)}
           />
-          <ReportConversationDialog
-            channelId={reporting}
+          <ReportOutsideDialog
+            of={reporting ? { channelId: reporting } : null}
             onClose={() => setReporting(null)}
           />
         </>

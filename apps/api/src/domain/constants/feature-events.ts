@@ -241,6 +241,13 @@ export const FEATURE_EVENTS = {
   'outside-people-searched': { feature: 'chat', properties: ['results'] },
   // `again` while their earlier report there is still open.
   'conversation-reported': { feature: 'chat', properties: ['reason', 'again'] },
+  // What someone did with a request they were sent, under their own chapter:
+  // whose it was is never sent.
+  'shared-request-declined': { feature: 'chat', properties: ['block'] },
+  'shared-request-reported': {
+    feature: 'chat',
+    properties: ['reason', 'again'],
+  },
 
   // Documents and backwork
   'document-uploaded': {

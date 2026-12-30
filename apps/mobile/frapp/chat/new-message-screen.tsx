@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   View,
 } from "react-native";
@@ -11,17 +12,19 @@ import { useAiSurfaces } from "@/lib/ai/availability";
 import { memberTitle, NEW_MESSAGE_TITLE, useViewerUserId } from "@repo/hooks";
 import { useNewMessage } from "@repo/hooks/use-new-message";
 import {
+  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { channelPath } from "../shell/places";
-import { scrollbar, size, space } from "@repo/theme/phone";
+import { channelPath, requestPath } from "../shell/places";
+import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
 import { ToField } from "@repo/ui/phone/to-field";
 import { Face } from "@repo/ui/phone/face";
+import { dropParts } from "../ui/drop-foot";
 import { Header } from "../ui/header";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
@@ -30,7 +33,7 @@ import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { errorToast } from "@repo/ui/phone/toast";
+import { errorToast, tellAs } from "@repo/ui/phone/toast";
 import { Composer } from "./composer";
 import { useListedConversations } from "./messages-list";
 import { OtherChaptersRow, OutsidePeople } from "./other-chapters";
@@ -51,7 +54,7 @@ const NEW_MESSAGE_DICTATION = { key: "new-message", tidy: false } as const;
  *
  * Someone at another chapter is found by name under the chapter's own people,
  * or from the row over them, which opens the other chapters. They are written
- * to alone.
+ * to alone, and the box says so when the first message goes as a request.
  *
  * Who is offered, what a name finds, starting the conversation and the draft
  * a close keeps are `useNewMessage`'s, shared with web. The conversation
@@ -76,6 +79,8 @@ export function NewMessageScreen() {
     conversations: ordered,
     draftOwner: useViewerUserId(),
     openConversation,
+    openRequest: (requestId) => router.replace(requestPath(requestId)),
+    tell: tellAs("new-message-screen: already asked"),
     failed: (line) =>
       errorToast({ line, track: "new-message-screen: error copy" }),
   });
@@ -89,6 +94,13 @@ export function NewMessageScreen() {
   useEffect(() => {
     if (heard) AccessibilityInfo.announceForAccessibility(heard);
   }, [heard]);
+
+  const { asRequest } = form;
+  useEffect(() => {
+    if (asRequest) {
+      AccessibilityInfo.announceForAccessibility(BETWEEN_WORDS.goesAsRequest);
+    }
+  }, [asRequest]);
 
   // The box keeps the keyboard through whatever a press put in it or took out.
   const andType = (change: () => void) => {
@@ -262,7 +274,14 @@ export function NewMessageScreen() {
             error={null}
             mentions={null}
             hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
-            needs={form.toSomeone ? null : NEW_MESSAGE_WORDS.needsSomeone}
+            needs={form.needs}
+            over={
+              asRequest ? (
+                <Text style={[dropParts.line, styles.note]}>
+                  {BETWEEN_WORDS.goesAsRequest}
+                </Text>
+              ) : null
+            }
             busy={form.starting}
             // A new message starts a direct conversation, whose words Frapp
             // Intelligence never reads: dictated, never tidied (#5826).
@@ -282,4 +301,5 @@ const styles = StyleSheet.create({
   },
   list: { gap: space[2], paddingBottom: space[3] },
   section: { gap: space[1] },
+  note: { ...text("small"), color: color.textMuted },
 });

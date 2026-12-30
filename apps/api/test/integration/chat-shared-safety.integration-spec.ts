@@ -30,6 +30,7 @@ describeIntegration('Safety between chapters against live PostgREST', () => {
   let storage: SupabaseStorageService;
   let messages: SupabaseChatMessageRepository;
   let shared: SupabaseSharedConversationRepository;
+  let reportRepo: SupabaseChatMessageReportRepository;
   let reports: ChatReportService;
   let team: TeamReportService;
   let blocks: PersonBlockService;
@@ -95,7 +96,7 @@ describeIntegration('Safety between chapters against live PostgREST', () => {
     messages = new SupabaseChatMessageRepository(supabase);
     shared = new SupabaseSharedConversationRepository(supabase);
     const channels = new SupabaseChatChannelRepository(supabase);
-    const reportRepo = new SupabaseChatMessageReportRepository(supabase);
+    reportRepo = new SupabaseChatMessageReportRepository(supabase);
     const unused = {} as never;
     const access = new ChannelAccessService(
       channels,
@@ -232,6 +233,15 @@ describeIntegration('Safety between chapters against live PostgREST', () => {
         chat_since: '2026-01-01T00:00:00Z',
       })),
     );
+    // A request shows only while its chapter is checked at a school it is in.
+    await add(
+      'school_chapters',
+      [alpha, beta].map((chapter_id) => ({
+        school_id: school,
+        chapter_id,
+        status: 'active',
+      })),
+    );
     channelId = ok(
       'channel',
       await supabase
@@ -357,6 +367,62 @@ describeIntegration('Safety between chapters against live PostgREST', () => {
 
     await team.liftStop(reviewer, filed.id);
     await expect(shared.findStop(writer)).resolves.toBeNull();
+  });
+
+  it('takes a report of a request, which declines it, and has mail to send about it', async () => {
+    const id = randomUUID();
+    await add('chat_message_requests', {
+      id,
+      from_user_id: writer,
+      from_chapter_id: alpha,
+      to_user_id: outsider,
+      to_chapter_id: beta,
+      words: 'Send me your number',
+      client_message_id: randomUUID(),
+    });
+    const words = { request_id: id, reason: 'spam' } as const;
+    const waits = async () =>
+      (await shared.findRequestsReceived(beta, outsider)).map((one) => one.id);
+    await expect(waits()).resolves.toEqual([id]);
+    const [unanswered] = await shared.findRequestsSent(alpha, writer, id);
+
+    // Nobody else's, and not from the wrong chapter.
+    for (const [chapter, someone] of [
+      [alpha, writer],
+      [beta, reporter],
+      [alpha, outsider],
+    ]) {
+      await expect(
+        reports.reportRequest(chapter, someone, words),
+      ).rejects.toThrow('Request not found');
+    }
+    await expect(reports.reportRequest(beta, outsider, words)).resolves.toEqual(
+      { already_reported: false },
+    );
+    await expect(reports.reportRequest(beta, outsider, words)).resolves.toEqual(
+      { already_reported: true },
+    );
+    await expect(waits()).resolves.toEqual([]);
+    await expect(shared.findRequestsSent(alpha, writer, id)).resolves.toEqual([
+      unanswered,
+    ]);
+
+    const [listed] = (
+      await team.list(reviewer, { view: 'open', before: null })
+    ).reports.filter((one) => one.kind === 'request');
+    expect(listed).toMatchObject({
+      words: 'Send me your number',
+      message_gone: true,
+      where: { council_name: null, job: null, direct: false },
+      person: { name: 'Writer' },
+      reported_by: { name: 'Outsider' },
+    });
+    await expect(team.removeMessage(reviewer, listed.id)).rejects.toThrow(
+      'This report has no message to remove',
+    );
+    await expect(reportRepo.claimMail(1, listed.id)).resolves.toEqual([
+      expect.objectContaining({ id: listed.id, about: 'request' }),
+    ]);
   });
 
   it('blocks someone in the conversation for good, and nobody outside it', async () => {

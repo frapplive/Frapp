@@ -433,6 +433,7 @@ export function notificationSourceKey(data: unknown): string | null {
   // does, and is not a message: it stands alone, never counted in the
   // conversation's "2 messages".
   if (data.reaction === true) return null;
+  if (noticeRequestId({ data })) return null;
   const channelId = stringAt(target, "channelId");
   if (!channelId) return null;
   const threadRootId = stringAt(target, "threadRootId");
@@ -451,7 +452,9 @@ export function notificationSourceKey(data: unknown): string | null {
  * returns for the same channel, so adding every unread row to the channel
  * counts would count those messages twice. "Mark all read" still clears chat
  * rows; only the icon's sum leaves them out. A reaction row (#7559) is the
- * exception: it marks no unread message, so it counts.
+ * exception: it marks no unread message, so it counts. A request between
+ * chapters marks none either and is left out all the same: it rings no badge
+ * until it is accepted.
  */
 export function unreadNonChatNotificationCount(data: unknown): number {
   if (!Array.isArray(data)) return 0;
@@ -506,8 +509,18 @@ export function notificationChatTarget(row: {
   const data = isRecord(row.data) ? row.data : null;
   const target = data && isRecord(data.target) ? data.target : null;
   if (!target || stringAt(target, "screen") !== "chat") return null;
+  if (noticeRequestId(row)) return null;
   const channelId = stringAt(target, "channelId");
   return channelId ? { channelId, ...notificationMessagePlace(row) } : null;
+}
+
+/** The request between chapters a chat row is about, which is no conversation. */
+function noticeRequestId(row: { data?: unknown }): string | null {
+  const data = isRecord(row.data) ? row.data : {};
+  const target = isRecord(data.target) ? data.target : {};
+  return stringAt(target, "screen") === "chat"
+    ? stringAt(target, "requestId")
+    : null;
 }
 
 /**
@@ -712,6 +725,8 @@ export type NotificationDestination =
        */
       inShell: boolean;
     }
+  /** The first message of an officer who had to ask, or what it became. */
+  | { to: "message-request"; requestId: string }
   /** Chapter › Chat's report queue in Settings (3F10, #7452). */
   | { to: "reports" }
   /** School and council in Settings, or the council's Chapters (#8916). */
@@ -768,6 +783,8 @@ export function notificationDestination(
       target.place === "profile" ||
       !hasPlace ||
       hasPlace(target.place));
+  const requestId = noticeRequestId(row);
+  if (requestId) return { to: "message-request", requestId };
   const chat = notificationChatTarget(row);
   if (chat) return { to: "chat", ...chat, inShell };
   if (notificationLook(row).kind === "reports") return { to: "reports" };
@@ -829,7 +846,7 @@ export const NOTIFICATION_PROMISES: Readonly<
   admin: ["reports", "event", "minutes"],
   announcements: ["chat"],
   billing: ["billing"],
-  chat: ["chat"],
+  chat: ["chat", "message-request"],
   // Also the yes to whoever asked to join a council, which opens on its people.
   council: ["school-and-council", "council-chapters", "place"],
   // Like tasks and points, also what Frapp Intelligence suggested of its kind.

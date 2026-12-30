@@ -9,13 +9,23 @@ import {
   hasNewMessageDraft,
   keepNewMessageDraft,
   readNewMessageDraft,
+  requestIdOfDraft,
   stageFirstMessage,
   subscribeNewMessageDrafts,
   takeOutsideFromDraft,
-  writeDraftToOutside,
+  type NewMessageDraft,
   type OutsidePerson,
 } from "@repo/chat-core/first-message";
-import { NEW_MESSAGE_WORDS } from "@repo/validation";
+import { codeOf } from "@repo/api-sdk";
+import {
+  BETWEEN_WORDS,
+  NEW_MESSAGE_WORDS,
+  SHARED_ALREADY_ASKED_CODE,
+  SHARED_ASK_FIRST_CODE,
+  SHARED_CONVERSATIONS_KEY,
+  SHARED_REQUEST_MAX_CHARS,
+} from "@repo/validation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useConversationFace,
   useOutsideFace,
@@ -34,11 +44,14 @@ import {
 } from "./dm-search";
 import { failureLine } from "./error-copy";
 import { useFirstHold } from "./first-try";
+import { useSendRequest } from "./message-requests";
 import {
   outsidePersonKey,
   outsideProblem,
   useOutsidePeople,
+  useOutsidePerson,
   useStartDirect,
+  useWriteToOutside,
 } from "./other-chapters";
 import {
   otherChaptersTitle,
@@ -47,7 +60,11 @@ import {
   useFinderState,
   useOtherChaptersRow,
 } from "./other-chapters-view";
-import { isOutsideRow } from "./shared-conversations";
+import { isOutsideRow, useSharedConversations } from "./shared-conversations";
+import {
+  reachNow,
+  type SharedConversations,
+} from "./shared-conversations-cache";
 import { useIsCouncil } from "./tenant-kind";
 import { useCreateGroupDm, useGetOrCreateDm } from "./use-chat";
 import { useBlockedUserIds } from "./use-chat-safety";
@@ -93,11 +110,17 @@ const CONVERSATIONS_SHOWN = 3;
  * keeps them, dimmed while it starts (`starting`), and they stay the kept
  * draft. Leaving keeps the people and the words for the pencil to bring
  * back, and a start that answers after it closed sends nothing.
+ *
+ * To an officer who can only be asked, the words go as a request
+ * (`asRequest`), which isn't a conversation yet: it opens in New message's
+ * place, on its own. Someone already asked is never put in To.
  */
 export function useNewMessage<C extends NewMessageConversation>({
   conversations,
   draftOwner,
   openConversation,
+  openRequest,
+  tell,
   failed,
 }: {
   /**
@@ -113,6 +136,10 @@ export function useNewMessage<C extends NewMessageConversation>({
   draftOwner: string | null;
   /** Opens a conversation in New message's place. */
   openConversation: (channelId: string) => void;
+  /** Opens a request in New message's place. */
+  openRequest: (requestId: string) => void;
+  /** Shows the sentence for someone who can't be written to. */
+  tell: (line: string) => void;
   /** Says why it couldn't be started. */
   failed: (line: string) => void;
 }) {
@@ -124,6 +151,9 @@ export function useNewMessage<C extends NewMessageConversation>({
   const startDm = useGetOrCreateDm({ awaitRefetch: false }).mutateAsync;
   const startGroup = useCreateGroupDm().mutateAsync;
   const startDirect = useStartDirect().mutateAsync;
+  const sendRequest = useSendRequest().mutateAsync;
+  const queryClient = useQueryClient();
+  const shared = useSharedConversations().data;
   const faceOf = useConversationFace();
   const outsideFace = useOutsideFace();
   const finder = useFinderState();
@@ -134,9 +164,12 @@ export function useNewMessage<C extends NewMessageConversation>({
   const [kept] = useState(() => readNewMessageDraft(draftOwner, chapterId));
   const [picked, setPicked] = useState<readonly string[]>(kept.to);
   const [text, setText] = useState(kept.text);
+  // What was sent as a request, drawn until the request takes this one's
+  // place: its draft goes as it is sent.
+  const leaving = useRef<NewMessageDraft | null>(null);
   const { outside = null, aside } = useSyncExternalStore(
     subscribeNewMessageDrafts,
-    () => readNewMessageDraft(draftOwner, chapterId),
+    () => leaving.current ?? readNewMessageDraft(draftOwner, chapterId),
     () => kept,
   );
   // Who is signed in became known after it opened: what they kept comes
@@ -159,6 +192,11 @@ export function useNewMessage<C extends NewMessageConversation>({
     setText(now.text);
   }
   const [query, setQuery] = useState("");
+  const pickOutside = useWriteToOutside(draftOwner, {
+    openRequest,
+    openNewMessage: () => setQuery(""),
+    tell,
+  });
   const [starting, setStarting] = useState(false);
   // Claimed in the press: a second press landing before the next draw would
   // still read `starting` as false, and a group is made anew each time.
@@ -173,7 +211,7 @@ export function useNewMessage<C extends NewMessageConversation>({
   }, []);
 
   useEffect(() => {
-    if (draftOwner === null) return;
+    if (draftOwner === null || leaving.current) return;
     keepNewMessageDraft(
       draftOwner,
       chapterId,
@@ -219,16 +257,27 @@ export function useNewMessage<C extends NewMessageConversation>({
       }),
     [query, picked, conversations, people, byId, viewerId],
   );
-  // The one with exactly who is in To. Someone at another chapter is told by
-  // that chapter as well: they can be in this one too, or an officer in two.
-  const exact = outside
-    ? (conversations.find(
-        (channel) =>
-          isOutsideRow(channel) &&
-          channel.person.user_id === outside.user_id &&
-          channel.chapter.id === outside.chapter.id,
-      ) ?? null)
-    : result.exact;
+  // A draft can be days old, and their card says how they are reached now.
+  const card = useOutsidePerson(
+    outside ? { userId: outside.user_id, chapterId: outside.chapter.id } : null,
+  ).data;
+  const now = outside && reachNow({ ...outside, ...card }, shared);
+  // The one with exactly who is in To.
+  const exact = !now
+    ? result.exact
+    : now.to === "conversation"
+      ? (conversations.find(({ id }) => id === now.channelId) ?? null)
+      : null;
+  const asRequest = now?.to === "new" && now.reach === "request";
+  /**
+   * Sent as a request, not started and then written in. So is what can't be
+   * sent: the API's answer to one says why.
+   */
+  const asks =
+    asRequest ||
+    now?.to === "asked" ||
+    now?.to === "nobody" ||
+    (now?.to === "request" && !now.theirs);
   const found = useMemo(
     () =>
       outside
@@ -246,7 +295,7 @@ export function useNewMessage<C extends NewMessageConversation>({
       picked.length === 0,
   });
   // Written to alone, so someone whose conversation is already listed over
-  // them would be the same press twice.
+  // them would be the same press twice. One that takes no words anymore isn't.
   const outsidePeople = useMemo(() => {
     const listed = new Set(
       found.flatMap((channel) =>
@@ -258,9 +307,97 @@ export function useNewMessage<C extends NewMessageConversation>({
           : [],
       ),
     );
-    return outsideRows(elsewhere.people).filter(({ key }) => !listed.has(key));
-  }, [elsewhere.people, found]);
+    return outsideRows(elsewhere.people).filter(
+      ({ key, person }) =>
+        !listed.has(key) || reachNow(person, shared).to !== "conversation",
+    );
+  }, [elsewhere.people, found, shared]);
   const nameOf = (userId: string) => memberLabel(byId[userId], userId);
+
+  /**
+   * The words go to the conversation they are for, which sends them as it
+   * opens. The draft goes once that has them: as it stood when it was sent,
+   * since To can change while it starts. `clientMessageId` is the id the words
+   * were sent to them under before, if they were.
+   */
+  const handOver = (
+    channelId: string,
+    words: string,
+    {
+      clientMessageId,
+      late = false,
+    }: { clientMessageId: string | undefined; late?: boolean },
+  ) =>
+    stageFirstMessage(
+      channelId,
+      words,
+      () => {
+        // Something else can have been written since New message closed.
+        if (late && !stillTo(outside, words)) return;
+        keepNewMessageDraft(draftOwner, chapterId, aside ?? NOTHING);
+      },
+      draftOwner,
+      clientMessageId,
+    );
+  const stillTo = (person: OutsidePerson | null, words: string) => {
+    const kept = readNewMessageDraft(draftOwner, chapterId);
+    return (
+      person !== null &&
+      kept.outside !== undefined &&
+      outsidePersonKey(kept.outside) === outsidePersonKey(person) &&
+      kept.text.trim() === words.trim()
+    );
+  };
+
+  /** Asks someone, with `words` as what they are asked. */
+  const ask = async (
+    person: OutsidePerson,
+    words: string,
+    clientMessageId: string,
+  ) => {
+    const { request, conversation } = await sendRequest({
+      user_id: person.user_id,
+      chapter_id: person.chapter.id,
+      content: words.trim(),
+      client_message_id: clientMessageId,
+    });
+    if (conversation) {
+      handOver(conversation.id, words, {
+        clientMessageId,
+        late: !open.current,
+      });
+      if (open.current) openConversation(conversation.id);
+      return;
+    }
+    // Gone already, whether or not New message is still open to see it.
+    const kept = readNewMessageDraft(draftOwner, chapterId);
+    if (open.current) leaving.current = kept;
+    if (kept.clientMessageId === clientMessageId) {
+      keepNewMessageDraft(draftOwner, chapterId, kept.aside ?? NOTHING);
+    }
+    if (open.current) openRequest(request.id);
+  };
+
+  /** What a refusal changes here, before it is said. */
+  const learnFrom = (error: unknown, person: OutsidePerson) => {
+    const code = codeOf(error);
+    if (code === SHARED_ASK_FIRST_CODE) {
+      const kept = readNewMessageDraft(draftOwner, chapterId);
+      if (kept.outside === person) {
+        keepNewMessageDraft(draftOwner, chapterId, {
+          ...kept,
+          outside: { ...person, reach: "request" },
+        });
+      }
+    } else if (code === SHARED_ALREADY_ASKED_CODE) {
+      // From another device: the list was read again before this answered.
+      const there = reachNow(
+        { ...person, reach: "sent" },
+        queryClient.getQueryData<SharedConversations>(SHARED_CONVERSATIONS_KEY),
+      );
+      if (there.to === "request") openRequest(there.requestId);
+    }
+  };
 
   // The words stay in the box, dimmed, until the conversation has them:
   // nothing typed is ever cleared on a promise.
@@ -270,29 +407,41 @@ export function useNewMessage<C extends NewMessageConversation>({
     setStarting(true);
     void (async () => {
       try {
+        if (outside && asks) {
+          return await ask(
+            outside,
+            words,
+            requestIdOfDraft(draftOwner, chapterId),
+          );
+        }
+        const { clientMessageId } = readNewMessageDraft(draftOwner, chapterId);
+        const started =
+          outside && !exact
+            ? await startDirect({
+                user_id: outside.user_id,
+                chapter_id: outside.chapter.id,
+              })
+            : null;
         const made =
           exact?.id ??
           dmChannelIdOf(
-            outside
-              ? await startDirect({
-                  user_id: outside.user_id,
-                  chapter_id: outside.chapter.id,
-                })
-              : picked.length === 1
+            started ??
+              (picked.length === 1
                 ? await startDm({ member_id: picked[0]! })
-                : await startGroup({ member_ids: [...picked] }),
+                : await startGroup({ member_ids: [...picked] })),
           );
         if (!made) throw new Error("No conversation came back");
         // Closed, or left for another conversation, while it was starting:
-        // nothing is sent and nobody is moved. The draft is still kept.
-        if (!open.current) return;
-        stageFirstMessage(
-          made,
-          words,
-          // As it stood when it was sent: To can change while it starts.
-          () => keepNewMessageDraft(draftOwner, chapterId, aside ?? NOTHING),
-          draftOwner,
-        );
+        // nothing is sent and nobody is moved. The draft is still kept. But a
+        // start that accepted what they asked owes them the words: they wait in
+        // the conversation, which sends them when it is opened.
+        if (!open.current) {
+          if (started?.accepted) {
+            handOver(made, words, { clientMessageId, late: true });
+          }
+          return;
+        }
+        handOver(made, words, { clientMessageId });
         openConversation(made);
       } catch (error) {
         if (!open.current) return;
@@ -301,11 +450,17 @@ export function useNewMessage<C extends NewMessageConversation>({
         setStarting(false);
         failed(
           outside
-            ? outsideProblem(error, NEW_MESSAGE_WORDS.startFailed)
+            ? outsideProblem(
+                error,
+                asks
+                  ? BETWEEN_WORDS.requestSendFailed
+                  : NEW_MESSAGE_WORDS.startFailed,
+              )
             : picked.length === 1
               ? failureLine(error, NEW_MESSAGE_WORDS.startFailed)
               : newGroupFailedBody(error, NEW_MESSAGE_WORDS.startFailed),
         );
+        if (outside) learnFrom(error, outside);
       }
     })();
   };
@@ -366,10 +521,17 @@ export function useNewMessage<C extends NewMessageConversation>({
     outsideTitle: otherChaptersTitle(isCouncil),
     /** Other chapters couldn't be looked in; who is found here still stands. */
     outsideFailed: peopleFailure(elsewhere),
-    pickOutside: (person: OutsidePerson) => {
-      writeDraftToOutside(draftOwner, chapterId, person);
-      setQuery("");
-    },
+    /** Puts them in To, or opens the request there is between the two. */
+    pickOutside,
+    /** The words go as a request, which is said over the box. */
+    asRequest,
+    /** Why they can't be sent as they are, on Send. */
+    needs:
+      chips.length === 0
+        ? NEW_MESSAGE_WORDS.needsSomeone
+        : asks && text.trim().length > SHARED_REQUEST_MAX_CHARS
+          ? BETWEEN_WORDS.requestTooLong
+          : null,
     text,
     setText,
     query,

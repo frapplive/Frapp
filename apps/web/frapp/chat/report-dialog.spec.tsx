@@ -11,7 +11,7 @@ import {
   REPORT_SENT_BODY,
 } from "@repo/chat-core/report-copy";
 import { BETWEEN_WORDS } from "@repo/validation";
-import { ReportConversationDialog, ReportDialog } from "./report-dialog";
+import { ReportOutsideDialog, ReportDialog } from "./report-dialog";
 
 const page = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useReportConversation: () => ({
+  useReportOutside: () => ({
     mutate: page.sendConversation,
     isPending: false,
   }),
@@ -89,10 +89,12 @@ describe("ReportDialog", () => {
   });
 });
 
-describe("ReportConversationDialog", () => {
+describe("ReportOutsideDialog", () => {
   const send = async () => {
     const onClose = vi.fn();
-    render(<ReportConversationDialog channelId="d-kai" onClose={onClose} />);
+    render(
+      <ReportOutsideDialog of={{ channelId: "d-kai" }} onClose={onClose} />,
+    );
     await sendForFirstReason();
     return onClose;
   };
@@ -104,7 +106,7 @@ describe("ReportConversationDialog", () => {
     );
     const onClose = await send();
     expect(page.sendConversation.mock.calls[0]![0]).toEqual({
-      channelId: "d-kai",
+      of: { channelId: "d-kai" },
       reason: REPORT_REASON_OPTIONS[0]!.reason,
       details: "",
     });
@@ -112,8 +114,32 @@ describe("ReportConversationDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("says a request goes with who sent it, and says once it went", async () => {
+    page.sendConversation.mockImplementation((_input, on) =>
+      on.onSuccess({ alreadyReported: false }),
+    );
+    const onSent = vi.fn();
+    render(
+      <ReportOutsideDialog
+        of={{ requestId: "q-1" }}
+        onClose={vi.fn()}
+        onSent={onSent}
+      />,
+    );
+    expect(
+      screen.getByRole("dialog", { name: BETWEEN_WORDS.reportRequest }),
+    ).toHaveTextContent(BETWEEN_WORDS.reportRequestLine);
+    await sendForFirstReason();
+    expect(page.sendConversation.mock.calls[0]![0]).toMatchObject({
+      of: { requestId: "q-1" },
+    });
+    expect(onSent).toHaveBeenCalledOnce();
+  });
+
   it("shows its line before anything is sent", () => {
-    render(<ReportConversationDialog channelId="d-kai" onClose={vi.fn()} />);
+    render(
+      <ReportOutsideDialog of={{ channelId: "d-kai" }} onClose={vi.fn()} />,
+    );
     expect(
       screen.getByRole("dialog", { name: BETWEEN_WORDS.reportConversation }),
     ).toHaveTextContent(BETWEEN_WORDS.reportLine);

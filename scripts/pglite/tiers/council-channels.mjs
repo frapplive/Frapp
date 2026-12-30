@@ -1247,7 +1247,7 @@ try {
     (await db.query(`select * from claim_shared_report_mail(0)`)).fields.map(
       (f) => f.name,
     ),
-    ["id", "attempts", "reason", "reporter_chapter_id"],
+    ["id", "attempts", "reason", "reporter_chapter_id", "about"],
   );
 
   // ── A deleted account, and what nobody may change ─────────────────────────

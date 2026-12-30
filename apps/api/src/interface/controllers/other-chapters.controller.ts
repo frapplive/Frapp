@@ -43,10 +43,10 @@ import { PermissionsGuard } from '../guards/permissions.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 
 const NOT_FOUND =
-  'There is nobody there the caller can write to. The same answer whatever the reason.';
+  'There is nobody there the caller can write to or ask. The same answer whatever the reason.';
 
 /**
- * The officers at other chapters the caller can write to
+ * The officers at other chapters the caller can write to or ask
  * (`spec/behavior/chat/between-chapters.md`). Starting a conversation with one
  * is `POST /v1/shared-conversations`.
  */
@@ -113,7 +113,7 @@ export class OtherChaptersController {
   @ApiOperation({
     summary: 'One person at another chapter',
     description:
-      'Answers for someone the caller can write to, and for the other person in a conversation they have.',
+      'Answers for someone the caller can write to or ask, and for the other person in a conversation they have.',
   })
   @ApiOkResponse({ type: OutsidePersonCardDto })
   @ApiNotFoundResponse({ description: NOT_FOUND })
