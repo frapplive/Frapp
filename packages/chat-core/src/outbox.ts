@@ -1,0 +1,211 @@
+/**
+ * The outbox both apps send through: what a queued message goes through, over
+ * the device's own storage ({@link OutboxDisk}: IndexedDB on web, AsyncStorage
+ * on the phone).
+ *
+ * ## When the device can't save
+ *
+ * A full phone or browser refuses every write. What it refused is held here in
+ * memory, over whatever older copy the device still has, and each later use of
+ * the outbox tries to save it again. It is lost when the app closes, so
+ * `enqueue` says when a message has no copy on the device at all, and
+ * `sendMessage` never lets such a message wait without a word.
+ */
+import type {
+  EnqueuedRow,
+  NewOutboxRow,
+  OutboxDisk,
+  OutboxRow,
+  OutboxStore,
+} from "./adapters";
+
+/**
+ * What the device wouldn't save: a message it has no copy of, a change to one
+ * it has, or the removal of one, which it then still has.
+ */
+type UnsavedChange = "new" | "update" | "removal";
+
+export interface OutboxOptions {
+  now?: () => number;
+  /** Told when a message's change is first refused, not at each later try. */
+  onUnsaved?: (change: UnsavedChange) => void;
+}
+
+interface Held {
+  /** The message as it now is, or `null` once it is gone. */
+  row: OutboxRow | null;
+  /** Whether the device has an older copy, which a restart would bring back. */
+  copy: boolean;
+}
+
+export function createOutbox(
+  disk: OutboxDisk,
+  { now = Date.now, onUnsaved }: OutboxOptions = {},
+): OutboxStore {
+  const held = new Map<string, Held>();
+  let last: Promise<unknown> = Promise.resolve();
+
+  async function saveHeld(): Promise<void> {
+    for (const [clientId, { row }] of held) {
+      try {
+        await (row ? disk.put(row) : disk.remove(clientId));
+        held.delete(clientId);
+      } catch {
+        // Still held, for the next use to try.
+      }
+    }
+  }
+
+  /**
+   * One use of the outbox after another. A change is a read and then a write,
+   * and the flush and a member's own send can overlap.
+   */
+  function inTurn<T>(use: () => Promise<T>): Promise<T> {
+    const turn = last.then(saveHeld).then(use);
+    last = turn.catch(() => undefined);
+    return turn;
+  }
+
+  /** Answers why the device has no copy of the message, if it has none. */
+  async function save(row: OutboxRow): Promise<{ saveError?: unknown }> {
+    const before = held.get(row.clientId);
+    try {
+      await disk.put(row);
+      held.delete(row.clientId);
+      return {};
+    } catch (saveError) {
+      const copy = before
+        ? before.copy
+        : (await disk.get(row.clientId).catch(() => undefined)) !== undefined;
+      held.set(row.clientId, { row, copy });
+      if (!before) onUnsaved?.(copy ? "update" : "new");
+      return copy ? {} : { saveError };
+    }
+  }
+
+  /** Does nothing to a message that is gone, or that can't be read. */
+  function change(
+    clientId: string,
+    changed: (row: OutboxRow) => OutboxRow,
+  ): Promise<void> {
+    return inTurn(async () => {
+      const kept = held.get(clientId);
+      const row = kept
+        ? kept.row
+        : await disk.get(clientId).catch(() => undefined);
+      if (row) await save(changed(row));
+    });
+  }
+
+  /** Oldest first, so a flush sends messages in the order they were written. */
+  function list(
+    read: () => Promise<OutboxRow[]>,
+    wanted: (row: OutboxRow) => boolean,
+  ): Promise<OutboxRow[]> {
+    return inTurn(async () => {
+      const saved = (await read()).filter((row) => !held.has(row.clientId));
+      const unsaved = [...held.values()].flatMap(({ row }) =>
+        row && wanted(row) ? [row] : [],
+      );
+      return [...saved, ...unsaved].sort((a, b) => a.queuedAt - b.queuedAt);
+    });
+  }
+
+  return {
+    enqueue: (row: NewOutboxRow): Promise<EnqueuedRow> =>
+      inTurn(async () => {
+        const full: OutboxRow = {
+          ...row,
+          // After the spread: the caller may pass any of these as `undefined`.
+          attempts: row.attempts ?? 0,
+          status: row.status ?? "queued",
+          queuedAt: row.queuedAt ?? now(),
+        };
+        return { ...full, ...(await save(full)) };
+      }),
+
+    dequeue: (clientId) =>
+      inTurn(async () => {
+        const before = held.get(clientId);
+        if (before && !before.copy) {
+          held.delete(clientId);
+          return;
+        }
+        try {
+          await disk.remove(clientId);
+          held.delete(clientId);
+        } catch (error) {
+          held.set(clientId, { row: null, copy: true });
+          if (before?.row !== null) onUnsaved?.("removal");
+          throw error;
+        }
+      }),
+
+    requeue: (clientId) =>
+      change(clientId, (row) => ({
+        ...row,
+        status: "queued",
+        lastError: undefined,
+        final: undefined,
+      })),
+
+    markFailed: (clientId, error, options) =>
+      change(clientId, (row) => ({
+        ...row,
+        status: "failed",
+        attempts: row.attempts + 1,
+        lastError: error,
+        final: options?.final === true ? true : undefined,
+      })),
+
+    bumpAttempt: (clientId, error) =>
+      change(clientId, (row) => ({
+        ...row,
+        attempts: row.attempts + 1,
+        lastError: error,
+      })),
+
+    get: (clientId) =>
+      inTurn(async () => {
+        const kept = held.get(clientId);
+        return kept ? (kept.row ?? undefined) : disk.get(clientId);
+      }),
+
+    listQueued: () =>
+      list(
+        () => disk.listQueued(),
+        (row) => row.status === "queued",
+      ),
+
+    listForChannel: (channelId) =>
+      list(
+        () => disk.listForChannel(channelId),
+        (row) => row.channelId === channelId,
+      ),
+
+    clearDraft: (channelId) => disk.clearDraft(channelId),
+  };
+}
+
+const opened = new Map<string, OutboxStore>();
+
+/**
+ * The one outbox over `key` for as long as the app runs. A second one over the
+ * same storage would not know what the first holds in memory, nor wait its turn.
+ */
+export function openOutbox(
+  key: string,
+  create: () => OutboxStore,
+): OutboxStore {
+  let outbox = opened.get(key);
+  if (!outbox) {
+    outbox = create();
+    opened.set(key, outbox);
+  }
+  return outbox;
+}
+
+/** Module state outlives a test. */
+export function closeOutboxesForTests(): void {
+  opened.clear();
+}

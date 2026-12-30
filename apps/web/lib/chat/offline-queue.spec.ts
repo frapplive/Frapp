@@ -22,10 +22,12 @@ import Dexie from "dexie";
 import { QueryClient } from "@tanstack/react-query";
 import { flushOutbox } from "@repo/chat-core/chat-client";
 import type { OutboxStore } from "@repo/chat-core/adapters";
+import { closeOutboxesForTests } from "@repo/chat-core/outbox";
 import {
   CHAT_OUTBOUND_DB_NAME,
   clearDraft,
   createDexieOutboxStore,
+  getOutboxStore,
   loadDraft,
   resetChatDBForTests,
   saveDraft,
@@ -46,6 +48,7 @@ const ALICE_ELSEWHERE: ChatScope = {
 };
 
 async function wipeDatabase(): Promise<void> {
+  closeOutboxesForTests();
   resetChatDBForTests();
   await Dexie.delete(CHAT_OUTBOUND_DB_NAME);
 }
@@ -108,8 +111,6 @@ describe("dexieOutboxStore", () => {
         "clearDraft",
         "dequeue",
         "enqueue",
-        // Not on the port: the single-row read the Retry / Discard controls
-        // need, kept on the store so a scope is bound to a queue exactly once.
         "get",
         "listForChannel",
         "listQueued",
@@ -345,20 +346,58 @@ describe("dexieOutboxStore", () => {
     });
   });
 
-  it("posts a held message once when both of a queue's stores flush it at the same time (#9094)", async () => {
+  it("posts a held message once when two flush the queue at the same time (#9094)", async () => {
     await createDexieOutboxStore(ALICE).enqueue({
       clientId: "alice-1",
       channelId: "chan-1",
       body: "typed offline",
     });
 
-    // The chat page's store and the open channel's, both asked on a reconnect.
-    const page = flushContext(ALICE, createDexieOutboxStore(ALICE));
-    const channel = flushContext(ALICE, createDexieOutboxStore(ALICE));
+    // The chat page and the open channel, both asked on a reconnect.
+    const page = flushContext(ALICE, getOutboxStore(ALICE));
+    const channel = flushContext(ALICE, getOutboxStore(ALICE));
     await Promise.all([flushOutbox(page.ctx), flushOutbox(channel.ctx)]);
 
     expect([...page.posts, ...channel.posts]).toHaveLength(1);
     expect(await createDexieOutboxStore(ALICE).listQueued()).toEqual([]);
+  });
+
+  describe("in a browser that can't save (#9463)", () => {
+    const hi = { clientId: "c1", channelId: "chan-1", body: "hi" };
+
+    it("holds the message, sends it, and saves nothing of it", async () => {
+      const put = vi.spyOn(IDBObjectStore.prototype, "put");
+      put.mockImplementation(() => {
+        throw new DOMException("No room", "QuotaExceededError");
+      });
+      const alice = createDexieOutboxStore(ALICE);
+      const row = await alice.enqueue(hi);
+      expect(row.saveError).toMatchObject({ name: "QuotaExceededError" });
+
+      const { ctx, posts } = flushContext(ALICE, alice);
+      await flushOutbox(ctx);
+      put.mockRestore();
+      expect(posts).toMatchObject([{ clientId: "c1" }]);
+      expect(await alice.listForChannel("chan-1")).toEqual([]);
+      expect(await createDexieOutboxStore(ALICE).get("c1")).toBeUndefined();
+    });
+
+    it("says so when it has no IndexedDB at all", async () => {
+      vi.stubGlobal("indexedDB", undefined);
+      const alice = createDexieOutboxStore(ALICE);
+      const row = await alice.enqueue(hi);
+      vi.unstubAllGlobals();
+
+      expect(row.saveError).toEqual(new Error("This browser has no IndexedDB"));
+    });
+
+    it("shares what it holds between the chat page and the open channel", () => {
+      const page = getOutboxStore({ ...ALICE });
+
+      expect(getOutboxStore({ ...ALICE })).toBe(page);
+      expect(getOutboxStore(ALICE_ELSEWHERE)).not.toBe(page);
+      expect(getOutboxStore(BOB)).not.toBe(page);
+    });
   });
 
   describe("drafts", () => {

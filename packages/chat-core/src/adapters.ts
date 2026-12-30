@@ -124,25 +124,27 @@ export type NewOutboxRow = Omit<OutboxRow, "attempts" | "status" | "queuedAt"> &
 /** A row as `enqueue` took it. */
 export interface EnqueuedRow extends OutboxRow {
   /**
-   * Why the device couldn't save the row, such as a full phone. The store
-   * then holds it in memory, where it waits, fails and retries like any other
-   * until the app closes. Never saved with the row.
+   * Why the device has no copy of the message, such as a full phone. The
+   * outbox then holds it in memory, and it is lost when the app closes.
    */
   saveError?: unknown;
 }
 
 /**
  * Durable queue for messages composed while offline or mid-failure, plus the
- * one draft operation that sits on the send hot path.
+ * one draft operation that sits on the send hot path. `createOutbox`
+ * (`outbox.ts`) makes one over each app's storage.
  */
 export interface OutboxStore {
   /**
-   * Takes a message, or rejects and holds nothing. A store that holds one it
-   * couldn't save says so in `saveError`, and never by rejecting: `sendMessage`
-   * hands a rejected message back to the member, so one still held would be
-   * sent by a later flush as well.
+   * Rejects, and holds nothing, only when there is nobody to keep the message
+   * for. What the device can't save is held all the same (`saveError`).
    */
   enqueue(row: NewOutboxRow): Promise<EnqueuedRow>;
+  /**
+   * Rejects when the device can't remove its copy. The message is gone until
+   * the app closes; after that the copy is back.
+   */
   dequeue(clientId: string): Promise<void>;
   requeue(clientId: string): Promise<void>;
   /** `final`: refused because its module is off, so only Discard (#5448). */
@@ -152,6 +154,8 @@ export interface OutboxStore {
     options?: { final?: boolean },
   ): Promise<void>;
   bumpAttempt(clientId: string, error: string): Promise<void>;
+  /** One message, for its Retry and Discard. */
+  get(clientId: string): Promise<OutboxRow | undefined>;
   /** All queued rows ordered FIFO — drives the in-order flush loop. */
   listQueued(): Promise<OutboxRow[]>;
   /**
@@ -166,6 +170,20 @@ export interface OutboxStore {
    * dispatch — so it rides on this port instead of forcing a second one.
    */
   clearDraft(channelId: string): Promise<void>;
+}
+
+/**
+ * Where a device keeps its outbox, for `createOutbox`. A write rejects when it
+ * isn't saved, and a read answers with what is saved, never with a write that
+ * was refused.
+ */
+export interface OutboxDisk extends Pick<
+  OutboxStore,
+  "get" | "listQueued" | "listForChannel" | "clearDraft"
+> {
+  /** Adds the row, or replaces the one with its `clientId`. */
+  put(row: OutboxRow): Promise<void>;
+  remove(clientId: string): Promise<void>;
 }
 
 /**

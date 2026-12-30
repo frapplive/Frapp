@@ -113,7 +113,7 @@ const mocks = vi.hoisted(() => {
     setMessageFlag: vi.fn<(ctx: unknown, args: unknown) => Promise<void>>(),
     setMessagePinned: vi.fn<(ctx: unknown, args: unknown) => Promise<void>>(),
     bootChatAdapters: vi.fn((): Promise<void> => Promise.resolve()),
-    listForChannel: vi.fn(async () => [] as unknown[]),
+    outboxRows: [] as { clientId: string }[],
     draftLoad: vi.fn<(channelId?: string) => Promise<string>>(async () => ""),
     draftPicks: new Map<string, DraftPicks>(),
     draftSave: vi.fn(async () => undefined),
@@ -265,7 +265,10 @@ beforeEach(() => {
     viewerId: "user-1",
     // Scoped per member since #2228 — the hook reads both off the runtime
     // rather than importing a process-wide singleton.
-    outbox: { listForChannel: mocks.listForChannel },
+    outbox: {
+      get: async (clientId: string) =>
+        mocks.outboxRows.find((row) => row.clientId === clientId),
+    },
     drafts: {
       // The store answers a draft's words and its picks as one record; the
       // specs set the words on `draftLoad` and the picks in `draftPicks`.
@@ -292,7 +295,7 @@ beforeEach(() => {
   });
   mocks.getTypingUsers.mockImplementation(() => mocks.noTypingUsers);
   mocks.isUnavailable.mockImplementation(() => false);
-  mocks.listForChannel.mockImplementation(async () => []);
+  mocks.outboxRows = [];
   mocks.supabaseIn.mockImplementation(async () => ({ data: [] }));
 });
 
@@ -1311,9 +1314,7 @@ describe("before the viewer's ctx resolves", () => {
   // suite green until this block existed.
   it("reports canSend false and refuses every write path", async () => {
     mocks.runtime = { ...mocks.runtime, ctx: null, viewerId: null };
-    mocks.listForChannel.mockImplementation(async () => [
-      { clientId: "client-aaa", id: "server-zzz", channelId: CHANNEL },
-    ]);
+    mocks.outboxRows = [{ clientId: "client-aaa" }];
 
     const { result } = renderChannel();
 
@@ -1353,10 +1354,9 @@ describe("retry / discard", () => {
   ];
 
   it("looks the row up by client_message_id, not by server id", async () => {
-    // The port has no get-by-id, so the row is found through `listForChannel`.
     // Matching on the server id instead would miss every row that has not been
     // acknowledged yet — which is the entire population retry exists to serve.
-    mocks.listForChannel.mockImplementation(async () => rows);
+    mocks.outboxRows = rows;
 
     const { result } = renderChannel();
     await waitFor(() => expect(result.current.canSend).toBe(true));
@@ -1370,7 +1370,7 @@ describe("retry / discard", () => {
   });
 
   it("discards by client_message_id too", async () => {
-    mocks.listForChannel.mockImplementation(async () => rows);
+    mocks.outboxRows = rows;
 
     const { result } = renderChannel();
     await waitFor(() => expect(result.current.canSend).toBe(true));
@@ -1384,7 +1384,7 @@ describe("retry / discard", () => {
   });
 
   it("does nothing when the client id matches no queued row", async () => {
-    mocks.listForChannel.mockImplementation(async () => rows);
+    mocks.outboxRows = rows;
 
     const { result } = renderChannel();
     await waitFor(() => expect(result.current.canSend).toBe(true));

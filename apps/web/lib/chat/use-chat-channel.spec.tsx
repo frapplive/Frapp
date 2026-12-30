@@ -148,7 +148,7 @@ vi.mock("@repo/chat-core/realtime-manager", () => ({
 }));
 
 vi.mock("./offline-queue", () => ({
-  createDexieOutboxStore: (): OutboxStore & { get: () => Promise<null> } => ({
+  getOutboxStore: (): OutboxStore => ({
     enqueue: mocks.enqueue,
     dequeue: vi.fn(async () => {}),
     requeue: vi.fn(async () => {}),
@@ -157,7 +157,7 @@ vi.mock("./offline-queue", () => ({
     listQueued: vi.fn(async () => []),
     listForChannel: vi.fn(async () => []),
     clearDraft: vi.fn(async () => {}),
-    get: async () => null,
+    get: async () => undefined,
   }),
 }));
 

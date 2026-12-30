@@ -158,7 +158,7 @@ export interface ChatActionContext {
   /**
    * Durable outbox (plus the hot-path draft clear). Web injects the
    * Dexie-backed store from `apps/web/lib/chat/offline-queue.ts`, built per
-   * signed-in member by `createDexieOutboxStore(scope)` (#2226) so a context
+   * signed-in member by `getOutboxStore(scope)` (#2226) so a context
    * can only ever address its own member's queue;
    * mobile brings its own. Required — silently dropping queued sends is the
    * failure this port exists to prevent (see `adapters.ts`).
@@ -680,8 +680,8 @@ async function waitForSend(send: Promise<unknown>): Promise<boolean> {
  * (the authenticated session) — never the client payload.
  *
  * Throws only when the message was **never sent** and the outbox doesn't have
- * it: `enqueue` failed after the optimistic upsert, or the device can neither
- * send the message nor save it. POST failures are handled here and resolve. A
+ * it: nobody is signed in to keep it for, or the device has no connection and
+ * can't save it. POST failures are handled here and resolve. A
  * post-commit `dequeue` fault resolves with {@link POSTED_OUTBOX_WARNING}
  * and does not `markFailed` the visible row.
  */
@@ -776,53 +776,44 @@ async function queueAndPost(
   } as const;
 
   const attempts = args.priorAttempts ?? 0;
-  const row = {
-    clientId,
-    channelId: args.channelId,
-    body: args.content,
-    attempts,
-    queuedAt: args.queuedAt ?? Date.now(),
-    status: "queued",
-    ...intent,
-  } as const;
-  // A retry or a flush: the outbox has the message already.
-  const waiting = args.queuedAt !== undefined;
+  /** Neither sent nor kept, so its Retry and Discard would do nothing (#1718). */
+  const takeBack = () =>
+    patchCache(ctx.queryClient, args.channelId, (cache) =>
+      removeMessage(cache, clientId),
+    );
   let enqueued: EnqueuedRow;
   try {
-    enqueued = await ctx.outbox.enqueue(row);
-    if (enqueued.saveError !== undefined) {
-      const offline = isOffline(ctx);
-      emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.unsaved, {
-        channel_id: args.channelId,
-        attempts,
-        offline,
-      });
-      // It would wait for a connection in memory alone, and be lost without a
-      // word if the app closed first. The member gets it back instead.
-      if (offline && !waiting) {
-        await ctx.outbox.dequeue(clientId);
-        throw enqueued.saveError;
-      }
-    }
+    enqueued = await ctx.outbox.enqueue({
+      clientId,
+      channelId: args.channelId,
+      body: args.content,
+      attempts,
+      queuedAt: args.queuedAt ?? Date.now(),
+      ...intent,
+    });
   } catch (err) {
-    if (!waiting) {
-      // No outbox row exists, so Retry/Discard would be no-ops. Remove the
-      // optimistic card rather than leaving a failed phantom (#1718).
-      patchCache(ctx.queryClient, args.channelId, (cache) =>
-        removeMessage(cache, clientId),
-      );
-      throw err;
-    }
-    // The outbox still has it as it was, so this try goes ahead.
-    enqueued = row;
+    takeBack();
+    throw err;
+  }
+  const { saveError } = enqueued;
+  // The device has no copy, so the message is lost when the app closes. It
+  // never waits for a connection then: it goes back to the composer, or shows
+  // as failed.
+  const unsaved = saveError !== undefined;
+  const offline = isOffline(ctx);
+  if (unsaved && offline && args.queuedAt === undefined) {
+    await ctx.outbox.dequeue(clientId);
+    takeBack();
+    throw new Error(OFFLINE_COPY, { cause: saveError });
   }
   args.onQueued?.();
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.queued, {
     channel_id: args.channelId,
     attempts,
   });
-  // Offline: the row is safely queued; the reconnect flush will POST it.
-  if (isOffline(ctx)) {
+  // Offline: the row is safely queued; the reconnect flush will POST it. A
+  // retry the device has no copy of is tried all the same, and fails in sight.
+  if (offline && !unsaved) {
     ctx.onHeld?.();
     return {};
   }
@@ -871,39 +862,40 @@ async function queueAndPost(
     const throttled = status === 429;
     const message =
       throttled && !classified.busy ? RATE_LIMITED_COPY : classified.message;
-    if (terminal) {
+    if (terminal || unsaved) {
       patchCache(ctx.queryClient, args.channelId, (cache) =>
         markFailed(cache, clientId, message, { final }),
       );
-      // Toast before the Dexie write: a `markFailed` throw used to skip the
+      // Toast before the outbox write: a `markFailed` throw used to skip the
       // toast and then, once swallowed, look like success to slash dispatch.
       ctx.toast?.({
-        title: throttled ? "Message not sent" : "Message rejected",
+        title: throttled || !terminal ? "Message not sent" : "Message rejected",
         description: message,
         variant: "destructive",
       });
-      try {
+    }
+    const about = {
+      channel_id: args.channelId,
+      elapsed_ms: Date.now() - enqueued.queuedAt,
+      attempts,
+    };
+    try {
+      if (terminal || unsaved) {
         await ctx.outbox.markFailed(clientId, message, { final });
+      } else {
+        await ctx.outbox.bumpAttempt(clientId, message);
+      }
+      if (terminal) {
         emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.failedTerminal, {
-          channel_id: args.channelId,
-          elapsed_ms: Date.now() - enqueued.queuedAt,
-          attempts,
+          ...about,
           status: status ?? null,
         });
-      } catch {
-        // Cache already shows failed. Do not rethrow.
+      } else {
+        emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.failedTransient, about);
       }
-    } else {
-      try {
-        await ctx.outbox.bumpAttempt(clientId, message);
-        emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.failedTransient, {
-          channel_id: args.channelId,
-          elapsed_ms: Date.now() - enqueued.queuedAt,
-          attempts,
-        });
-      } catch {
-        // Still pending in the cache; the row stays queued if bump failed.
-      }
+    } catch {
+      // The cache already shows it as failed, or as still pending. Do not
+      // rethrow.
     }
     return {};
   }
@@ -1204,7 +1196,11 @@ export async function discardOutboxRow(
   patchCache(ctx.queryClient, row.channelId, (cache) =>
     removeMessage(cache, row.clientId),
   );
-  await ctx.outbox.dequeue(row.clientId);
+  try {
+    await ctx.outbox.dequeue(row.clientId);
+  } catch {
+    // Gone until the app closes. The outbox records that a copy is left.
+  }
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.discarded, {
     channel_id: row.channelId,
     attempts: row.attempts,

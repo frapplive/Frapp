@@ -1233,13 +1233,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         // (#4141). chat-core already cleared the sent draft before the POST.
         if (!latestDraftRef.current.trim()) await drafts.clear(channelId);
       } catch (error) {
-        // `sendMessage` rethrows a message it could neither send nor save, such
-        // as one written offline on a full phone, after taking its optimistic
-        // bubble back out (#1718), so nothing is queued and nothing is on
-        // screen. Restoring the text and naming the failure is the only way the
-        // member learns their message did not go anywhere — but only onto the
-        // channel this send was actually for; see the generation/channel guard
-        // above.
+        // `sendMessage` throws for a message it could neither send nor save,
+        // such as one written offline on a full phone, after taking its
+        // optimistic bubble back out (#1718), so nothing is queued and nothing
+        // is on screen. There is no toast on this platform, so restoring the
+        // text and naming the failure is the only way the member learns their
+        // message did not go anywhere — but only onto the channel this send was
+        // actually for; see the generation/channel guard above.
         forgetLocalPhotos(clientMessageId);
         options?.onRefused?.();
         if (currentChannelIdRef.current === forChannelId) {
@@ -1564,32 +1564,22 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     announceTyping(queryClient, channelId, viewerId);
   }, [queryClient, channelId, viewerId]);
 
-  /** The port has no get-by-id, so the row is found through its channel list. */
-  const findOutboxRow = useCallback(
-    async (clientMessageId: string) => {
-      if (!channelId) return undefined;
-      const rows = await outbox.listForChannel(channelId);
-      return rows.find((row) => row.clientId === clientMessageId);
-    },
-    [channelId, outbox],
-  );
-
   const retry = useCallback(
     async (clientMessageId: string) => {
       if (!ctx) return;
-      const row = await findOutboxRow(clientMessageId);
+      const row = await outbox.get(clientMessageId);
       if (row) await retryOutboxRow(ctx, row);
     },
-    [ctx, findOutboxRow],
+    [ctx, outbox],
   );
 
   const discard = useCallback(
     async (clientMessageId: string) => {
       if (!ctx) return;
-      const row = await findOutboxRow(clientMessageId);
+      const row = await outbox.get(clientMessageId);
       if (row) await discardOutboxRow(ctx, row);
     },
-    [ctx, findOutboxRow],
+    [ctx, outbox],
   );
 
   // Best-effort flush whenever this channel's connection comes live. The runtime

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { browserNetworkState } from "@repo/chat-core/adapters";
+import { closeOutboxesForTests } from "@repo/chat-core/outbox";
 import { createAsyncStorageKeyValueStore } from "./key-value-store";
 import { createMonitorNetworkState } from "./network-state";
 import {
@@ -7,7 +8,6 @@ import {
   draftKey,
   getOutboxStore,
   outboxKey,
-  resetOutboxStoresForTests,
   UnscopedOutboxError,
 } from "./outbox-store";
 import {
@@ -270,14 +270,14 @@ const SCOPE = { userId: "user-a" };
 
 describe("createAsyncStorageOutboxStore", () => {
   let clock = 0;
-  const now = () => ++clock;
+  const clocked = { now: () => ++clock };
 
   beforeEach(() => {
     clock = 0;
   });
 
   it("enqueues with bookkeeping defaults and lists it as queued", async () => {
-    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
+    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), clocked);
     const row = await store.enqueue({
       clientId: "a",
       channelId: "c1",
@@ -292,7 +292,7 @@ describe("createAsyncStorageOutboxStore", () => {
     // `NewOutboxRow` makes attempts/status/queuedAt optional, so a caller
     // spreading an intent object can hand us the keys with undefined values. If
     // those overwrote the defaults, `bumpAttempt` would produce NaN.
-    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
+    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), clocked);
     await store.enqueue({
       clientId: "a",
       channelId: "c1",
@@ -309,7 +309,7 @@ describe("createAsyncStorageOutboxStore", () => {
   });
 
   it("replaces rather than duplicates on a repeated client id", async () => {
-    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
+    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), clocked);
     await store.enqueue({ clientId: "a", channelId: "c1", body: "first" });
     await store.enqueue({ clientId: "a", channelId: "c1", body: "second" });
 
@@ -319,7 +319,7 @@ describe("createAsyncStorageOutboxStore", () => {
   });
 
   it("lists queued rows FIFO and omits failed ones", async () => {
-    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
+    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), clocked);
     await store.enqueue({ clientId: "a", channelId: "c1", body: "1" });
     await store.enqueue({ clientId: "b", channelId: "c1", body: "2" });
     await store.enqueue({ clientId: "c", channelId: "c1", body: "3" });
@@ -332,7 +332,7 @@ describe("createAsyncStorageOutboxStore", () => {
   });
 
   it("requeues a failed row and clears its error", async () => {
-    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
+    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), clocked);
     await store.enqueue({ clientId: "a", channelId: "c1", body: "1" });
     await store.markFailed("a", "boom");
     await store.requeue("a");
@@ -348,11 +348,11 @@ describe("createAsyncStorageOutboxStore", () => {
 
   it("keeps a final failure across a reload, and a requeue clears it (#5448)", async () => {
     const storage = fakeStorage();
-    const store = createAsyncStorageOutboxStore(SCOPE, storage, now);
+    const store = createAsyncStorageOutboxStore(SCOPE, storage, clocked);
     await store.enqueue({ clientId: "a", channelId: "c1", body: "1" });
     await store.markFailed("a", "Polls are off", { final: true });
 
-    const reloaded = createAsyncStorageOutboxStore(SCOPE, storage, now);
+    const reloaded = createAsyncStorageOutboxStore(SCOPE, storage, clocked);
     const [row] = await reloaded.listForChannel("c1");
     expect(row).toMatchObject({ status: "failed", final: true });
 
@@ -361,7 +361,7 @@ describe("createAsyncStorageOutboxStore", () => {
   });
 
   it("bumps attempts cumulatively", async () => {
-    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
+    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), clocked);
     await store.enqueue({ clientId: "a", channelId: "c1", body: "1" });
     await store.bumpAttempt("a", "e1");
     await store.bumpAttempt("a", "e2");
@@ -371,7 +371,7 @@ describe("createAsyncStorageOutboxStore", () => {
   });
 
   it("dequeues by client id", async () => {
-    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
+    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), clocked);
     await store.enqueue({ clientId: "a", channelId: "c1", body: "1" });
     await store.dequeue("a");
 
@@ -379,7 +379,7 @@ describe("createAsyncStorageOutboxStore", () => {
   });
 
   it("scopes listForChannel and includes failed rows", async () => {
-    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
+    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), clocked);
     await store.enqueue({ clientId: "a", channelId: "c1", body: "1" });
     await store.enqueue({ clientId: "b", channelId: "c2", body: "2" });
     await store.markFailed("a", "boom");
@@ -393,7 +393,7 @@ describe("createAsyncStorageOutboxStore", () => {
     // AsyncStorage has no compare-and-swap, so unserialized read-modify-write
     // cycles drop one of two concurrent enqueues. The flush loop and a user
     // send genuinely race here.
-    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
+    const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), clocked);
     await Promise.all([
       store.enqueue({ clientId: "a", channelId: "c1", body: "1" }),
       store.enqueue({ clientId: "b", channelId: "c1", body: "2" }),
@@ -407,7 +407,7 @@ describe("createAsyncStorageOutboxStore", () => {
     const store = createAsyncStorageOutboxStore(
       SCOPE,
       fakeStorage({ [outboxKey(SCOPE)]: "{not json" }),
-      now,
+      clocked,
     );
 
     expect(await store.listQueued()).toEqual([]);
@@ -429,51 +429,63 @@ describe("createAsyncStorageOutboxStore", () => {
         if (os === "iOS" || !phone.full) storage.map.set(key, value);
         if (phone.full) throw new Error("No space left on device");
       });
-      const store = createAsyncStorageOutboxStore(SCOPE, storage, now);
+      const store = createAsyncStorageOutboxStore(SCOPE, storage, clocked);
       return { phone, storage, store };
     }
     const hi = { clientId: "a", channelId: "c1", body: "hi" };
 
-    it("holds a message it couldn't save, and says so", async () => {
-      const { store } = fullPhone();
-      const row = await store.enqueue(hi);
-
-      expect(row).toMatchObject({ clientId: "a", status: "queued" });
-      expect(row.saveError).toEqual(new Error("No space left on device"));
-      expect(await store.listQueued()).toMatchObject([hi]);
-
-      await store.markFailed("a", "boom");
-      expect(await store.listForChannel("c1")).toMatchObject([
-        { clientId: "a", status: "failed", lastError: "boom" },
-      ]);
-    });
-
-    it("lets go of a message that went", async () => {
-      const { store } = fullPhone();
+    it("tells a message it has saved from one it hasn't", async () => {
+      const { phone, store } = fullPhone();
+      phone.full = false;
       await store.enqueue(hi);
-      await expect(store.dequeue("a")).resolves.toBeUndefined();
+      phone.full = true;
 
-      expect(await store.listForChannel("c1")).toEqual([]);
+      expect((await store.enqueue(hi)).saveError).toBeUndefined();
+      const later = await store.enqueue({ ...hi, clientId: "b" });
+      expect(later.saveError).toEqual(new Error("No space left on device"));
     });
 
-    it("saves what it holds with the next change once there is room", async () => {
+    it("keeps nothing of a refused message once it is let go", async () => {
       const { phone, storage, store } = fullPhone();
       await store.enqueue(hi);
-      phone.full = false;
-      const next = await store.enqueue({ ...hi, clientId: "b" });
-      expect(next.saveError).toBeUndefined();
+      await store.dequeue("a");
+      expect(await store.listQueued()).toEqual([]);
 
-      const reopened = createAsyncStorageOutboxStore(SCOPE, storage, now);
+      phone.full = false;
+      await store.enqueue({ ...hi, clientId: "b" });
+      const reopened = createAsyncStorageOutboxStore(SCOPE, storage, clocked);
       const saved = await reopened.listQueued();
-      expect(saved.map((row) => row.clientId)).toEqual(["a", "b"]);
-      expect(saved[0]).not.toHaveProperty("saveError");
+      expect(saved.map((row) => row.clientId)).toEqual(["b"]);
     });
+  });
+
+  it("never saves over messages it couldn't read", async () => {
+    const storage = fakeStorage();
+    await createAsyncStorageOutboxStore(SCOPE, storage, clocked).enqueue({
+      clientId: "a",
+      channelId: "c1",
+      body: "saved before",
+    });
+    const read = storage.getItem;
+    storage.getItem = vi.fn().mockRejectedValue(new Error("locked"));
+    const store = createAsyncStorageOutboxStore(SCOPE, storage, clocked);
+    const row = await store.enqueue({
+      clientId: "b",
+      channelId: "c1",
+      body: "2",
+    });
+    expect(row.saveError).toEqual(new Error("locked"));
+    expect(await store.listQueued()).toMatchObject([{ clientId: "b" }]);
+
+    storage.getItem = read;
+    const queued = await store.listQueued();
+    expect(queued.map(({ clientId }) => clientId)).toEqual(["a", "b"]);
   });
 
   it("clears a draft without failing the send that triggered it", async () => {
     const storage = fakeStorage();
     storage.removeItem = vi.fn().mockRejectedValue(new Error("disk full"));
-    const store = createAsyncStorageOutboxStore(SCOPE, storage, now);
+    const store = createAsyncStorageOutboxStore(SCOPE, storage, clocked);
 
     await expect(store.clearDraft("c1")).resolves.toBeUndefined();
   });
@@ -490,7 +502,7 @@ describe("createAsyncStorageOutboxStore", () => {
  */
 describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
   let clock = 0;
-  const now = () => ++clock;
+  const clocked = { now: () => ++clock };
 
   const MEMBER_A = { userId: "user-a" };
   const MEMBER_B = { userId: "user-b" };
@@ -503,10 +515,10 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
     // The exact shape of the reported bug: A queues offline, B signs in on the
     // same device, and `flushOutbox` runs `listQueued` at boot.
     const storage = fakeStorage();
-    const a = createAsyncStorageOutboxStore(MEMBER_A, storage, now);
+    const a = createAsyncStorageOutboxStore(MEMBER_A, storage, clocked);
     await a.enqueue({ clientId: "a-1", channelId: "c1", body: "A's message" });
 
-    const b = createAsyncStorageOutboxStore(MEMBER_B, storage, now);
+    const b = createAsyncStorageOutboxStore(MEMBER_B, storage, clocked);
 
     expect(await b.listQueued()).toEqual([]);
     expect(await b.listForChannel("c1")).toEqual([]);
@@ -516,10 +528,10 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
 
   it("cannot dequeue, fail, requeue or bump another member's row", async () => {
     const storage = fakeStorage();
-    const a = createAsyncStorageOutboxStore(MEMBER_A, storage, now);
+    const a = createAsyncStorageOutboxStore(MEMBER_A, storage, clocked);
     await a.enqueue({ clientId: "a-1", channelId: "c1", body: "A's message" });
 
-    const b = createAsyncStorageOutboxStore(MEMBER_B, storage, now);
+    const b = createAsyncStorageOutboxStore(MEMBER_B, storage, clocked);
     await b.dequeue("a-1");
     await b.markFailed("a-1", "boom");
     await b.requeue("a-1");
@@ -536,12 +548,12 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
 
   it("writes each member's queue under its own key, clear of the legacy namespace", async () => {
     const storage = fakeStorage();
-    await createAsyncStorageOutboxStore(MEMBER_A, storage, now).enqueue({
+    await createAsyncStorageOutboxStore(MEMBER_A, storage, clocked).enqueue({
       clientId: "a-1",
       channelId: "c1",
       body: "A",
     });
-    await createAsyncStorageOutboxStore(MEMBER_B, storage, now).enqueue({
+    await createAsyncStorageOutboxStore(MEMBER_B, storage, clocked).enqueue({
       clientId: "b-1",
       channelId: "c1",
       body: "B",
@@ -567,11 +579,15 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
     // out from under already-queued rows on a chapter switch, leaving their
     // Retry/Discard controls as dead taps. The scope carries the member only.
     const storage = fakeStorage();
-    const first = createAsyncStorageOutboxStore(MEMBER_A, storage, now);
+    const first = createAsyncStorageOutboxStore(MEMBER_A, storage, clocked);
     await first.enqueue({ clientId: "a-1", channelId: "c1", body: "queued" });
 
     // A second store for the same member, built after a chapter change.
-    const afterSwitch = createAsyncStorageOutboxStore(MEMBER_A, storage, now);
+    const afterSwitch = createAsyncStorageOutboxStore(
+      MEMBER_A,
+      storage,
+      clocked,
+    );
 
     expect(await afterSwitch.listQueued()).toHaveLength(1);
     expect(await afterSwitch.listForChannel("c1")).toHaveLength(1);
@@ -582,7 +598,7 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
     // not exist — the silent loss the outbox exists to prevent. It fails the
     // send instead, which the composer surfaces and the member can retry.
     const storage = fakeStorage();
-    const unscoped = createAsyncStorageOutboxStore(null, storage, now);
+    const unscoped = createAsyncStorageOutboxStore(null, storage, clocked);
 
     await expect(
       unscoped.enqueue({ clientId: "x", channelId: "c1", body: "nowhere" }),
@@ -604,7 +620,7 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
   it("round-trips one member's own queue unchanged", async () => {
     // The boundary must not cost the ordinary path anything.
     const storage = fakeStorage();
-    const a = createAsyncStorageOutboxStore(MEMBER_A, storage, now);
+    const a = createAsyncStorageOutboxStore(MEMBER_A, storage, clocked);
 
     await a.enqueue({ clientId: "a-1", channelId: "c1", body: "one" });
     await a.enqueue({ clientId: "a-2", channelId: "c1", body: "two" });
@@ -627,7 +643,7 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
     await storage.setItem(draftKey(MEMBER_A, "c1"), "A's half-typed message");
     await storage.setItem(draftKey(MEMBER_B, "c1"), "B's half-typed message");
 
-    await createAsyncStorageOutboxStore(MEMBER_B, storage, now).clearDraft(
+    await createAsyncStorageOutboxStore(MEMBER_B, storage, clocked).clearDraft(
       "c1",
     );
 
@@ -640,15 +656,14 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
 
 describe("getOutboxStore", () => {
   beforeEach(() => {
-    resetOutboxStoresForTests();
+    closeOutboxesForTests();
   });
 
   it("hands the same store back for one member, so one chain owns one key", () => {
-    // The store serializes every read-modify-write through a single promise
-    // chain because AsyncStorage has no compare-and-swap. That is a guarantee
-    // per *key*, not per object: two live stores over one key would each have
-    // their own chain, and an interleaved flush-dequeue and user-enqueue would
-    // silently drop a queued row.
+    // AsyncStorage has no compare-and-swap, so an outbox does one thing after
+    // another. Two live outboxes over one key would not wait for each other,
+    // and an interleaved flush-dequeue and user-enqueue would silently drop a
+    // queued row.
     const first = getOutboxStore({ userId: "user-a" });
     const second = getOutboxStore({ userId: "user-a" });
 

@@ -16,15 +16,13 @@
  * content.
  */
 export const OUTBOX_ANALYTICS_EVENTS = {
-  /** A message was written to the outbox — the first send attempt, or a retry. */
+  /** The outbox took a message — the first send attempt, or a retry. */
   queued: "outbox-queued",
-  /** The device couldn't save the message, so it is held in memory only. */
-  unsaved: "outbox-unsaved",
   /** The server accepted the message and it left the outbox. */
   confirmed: "outbox-confirmed",
   /** A 4xx response — terminal, the row moves to `failed` and stays for a manual retry/discard. */
   failedTerminal: "outbox-failed-4xx",
-  /** A network error or 5xx — transient, the row stays `queued` for the next reconnect flush. */
+  /** A network error or 5xx — transient, the row stays `queued` for the next reconnect flush (or moves to `failed`, when the device has no copy of it). */
   failedTransient: "outbox-failed-network",
   /** A member tapped Retry on a failed row. */
   retried: "outbox-retried",

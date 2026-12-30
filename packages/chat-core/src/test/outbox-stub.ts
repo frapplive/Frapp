@@ -18,6 +18,7 @@ export function stubOutbox(overrides: Partial<OutboxStore> = {}): OutboxStore {
     requeue: vi.fn().mockResolvedValue(undefined),
     markFailed: vi.fn().mockResolvedValue(undefined),
     bumpAttempt: vi.fn().mockResolvedValue(undefined),
+    get: vi.fn().mockResolvedValue(undefined),
     listQueued: vi.fn().mockResolvedValue([]),
     listForChannel: vi.fn().mockResolvedValue([]),
     clearDraft: vi.fn().mockResolvedValue(undefined),

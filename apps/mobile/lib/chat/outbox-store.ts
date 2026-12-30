@@ -13,23 +13,18 @@
  * atomic write. Drafts live under their own per-channel keys because
  * `clearDraft` is the only operation that touches them.
  *
- * Every mutation is funnelled through one promise chain. AsyncStorage offers no
- * compare-and-swap, so two concurrent read-modify-write cycles would lose an
- * update — and the flush loop plus a user send can genuinely overlap. That
- * invariant is **per storage key, not per store object**, which is why
- * {@link getOutboxStore} memoizes: two live stores over one key would each have
- * their own chain and the guarantee would quietly evaporate.
+ * AsyncStorage offers no compare-and-swap, so two read-modify-write cycles at
+ * once would lose an update. `createOutbox` runs one use after another, which
+ * holds **per outbox, not per storage key**, so {@link getOutboxStore} opens
+ * one for each key.
  *
  * ## A full phone
  *
- * A message the phone can't save is held here in memory, with the rest of the
- * queue as it should then be, and the next change that saves writes it all
- * down. It can't be left to AsyncStorage: after a refused write iOS goes on
- * answering with the new value until the app closes (its copy in memory changes
- * before the file does, `RNCAsyncStorage.mm`), and Android with the old one. A
- * send that failed on a refused write used to leave its message in iOS's copy.
- * Every channel opened then tried it again, and once there was room it would
- * have gone out, after the member was told that it hadn't.
+ * `createOutbox` holds what the phone won't save. This file only has to answer
+ * with what was saved, and AsyncStorage doesn't: after a refused write iOS goes
+ * on answering with the new value until the app closes, because its copy in
+ * memory changes before the file does (`RNCAsyncStorage.mm`). So the queue is
+ * read from AsyncStorage once, and from what was last saved after that.
  *
  * ## Every key carries the member who wrote it (#2228)
  *
@@ -77,11 +72,16 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
-  EnqueuedRow,
-  NewOutboxRow,
+  OutboxDisk,
   OutboxRow,
   OutboxStore,
 } from "@repo/chat-core/adapters";
+import {
+  createOutbox,
+  openOutbox,
+  type OutboxOptions,
+} from "@repo/chat-core/outbox";
+import { record } from "@repo/observability/identified-posthog";
 
 import type { ChatScope } from "./chat-scope";
 
@@ -170,139 +170,60 @@ const INERT_OUTBOX: OutboxStore = {
   requeue: () => Promise.resolve(),
   markFailed: () => Promise.resolve(),
   bumpAttempt: () => Promise.resolve(),
+  get: () => Promise.resolve(undefined),
   listQueued: () => Promise.resolve([]),
   listForChannel: () => Promise.resolve([]),
   clearDraft: () => Promise.resolve(),
 };
 
-export function createAsyncStorageOutboxStore(
-  scope: ChatScope | null,
-  storage: Storage = AsyncStorage,
-  now: () => number = Date.now,
-): OutboxStore {
-  if (!scope) return INERT_OUTBOX;
-
+function asyncStorageDisk(scope: ChatScope, storage: Storage): OutboxDisk {
   const key = outboxKey(scope);
-  /** Serializes read-modify-write cycles; see the module comment. */
-  let tail: Promise<unknown> = Promise.resolve();
-  /** The queue as it is while the phone won't save it; see "A full phone". */
-  let unsaved: OutboxRow[] | null = null;
+  let saved: OutboxRow[] | null = null;
 
-  async function readAll(): Promise<OutboxRow[]> {
-    if (unsaved) return unsaved;
+  /** Rejects when AsyncStorage can't be read, so nothing is saved over it. */
+  async function read(): Promise<OutboxRow[]> {
+    if (saved) return saved;
+    const raw = await storage.getItem(key);
+    let rows: unknown;
     try {
-      const raw = await storage.getItem(key);
-      if (!raw) return [];
-      const parsed: unknown = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as OutboxRow[]) : [];
+      rows = JSON.parse(raw ?? "[]");
     } catch {
       // A corrupt payload must not wedge the send path permanently. Treating it
       // as empty loses the queue, but the alternative is every send throwing
       // forever with no way back.
-      return [];
     }
+    saved = Array.isArray(rows) ? (rows as OutboxRow[]) : [];
+    return saved;
   }
 
-  /** Changes the queue and saves it. Resolves with why it couldn't be saved. */
-  function change(
-    mutate: (rows: OutboxRow[]) => OutboxRow[],
-  ): Promise<{ saveError?: unknown }> {
-    const next = tail.then(async () => {
-      const rows = mutate(await readAll());
-      try {
-        await storage.setItem(key, JSON.stringify(rows));
-        unsaved = null;
-        return {};
-      } catch (saveError) {
-        unsaved = rows;
-        return { saveError };
-      }
-    });
-    // Keep the chain alive even when this link rejects, so one failed change
-    // does not permanently block every later mutation.
-    tail = next.catch(() => undefined);
-    return next;
+  async function save(rows: OutboxRow[]): Promise<void> {
+    await storage.setItem(key, JSON.stringify(rows));
+    saved = rows;
   }
 
-  /** Applies `patch` to one row, leaving the queue untouched if it is gone. */
-  async function patchRow(
-    clientId: string,
-    patch: (row: OutboxRow) => OutboxRow,
-  ): Promise<void> {
-    await change((rows) =>
-      rows.map((row) => (row.clientId === clientId ? patch(row) : row)),
-    );
-  }
+  /** None, when AsyncStorage can't be read. */
+  const list = async (wanted: (row: OutboxRow) => boolean) =>
+    (await read().catch(() => [])).filter(wanted);
 
   return {
-    async enqueue(row: NewOutboxRow): Promise<EnqueuedRow> {
-      const full: OutboxRow = {
-        ...row,
-        // Applied after the spread, not before it. `NewOutboxRow` makes these
-        // three optional, and an explicitly-undefined value in the caller's
-        // object would otherwise overwrite the default — leaving `attempts`
-        // undefined, which `bumpAttempt` turns into NaN.
-        attempts: row.attempts ?? 0,
-        status: row.status ?? "queued",
-        queuedAt: row.queuedAt ?? now(),
-      };
-      const saved = await change((rows) => {
-        // `client_message_id` is the server's idempotency key, so a repeat
-        // enqueue of the same id replaces rather than duplicates.
-        const existing = rows.findIndex((r) => r.clientId === full.clientId);
-        if (existing < 0) return [...rows, full];
-        const rewritten = [...rows];
-        rewritten[existing] = full;
-        return rewritten;
-      });
-      return { ...full, ...saved };
+    async put(row) {
+      const rows = [...(await read())];
+      // `client_message_id` is the server's idempotency key, so the same id
+      // replaces rather than duplicates.
+      const at = rows.findIndex(({ clientId }) => clientId === row.clientId);
+      if (at < 0) rows.push(row);
+      else rows[at] = row;
+      await save(rows);
     },
-
-    async dequeue(clientId) {
-      await change((rows) => rows.filter((row) => row.clientId !== clientId));
+    async remove(clientId) {
+      const rows = await read();
+      await save(rows.filter((row) => row.clientId !== clientId));
     },
-
-    requeue(clientId) {
-      return patchRow(clientId, (row) => ({
-        ...row,
-        status: "queued",
-        lastError: undefined,
-        final: undefined,
-      }));
+    async get(clientId) {
+      return (await read()).find((row) => row.clientId === clientId);
     },
-
-    markFailed(clientId, error, options) {
-      return patchRow(clientId, (row) => ({
-        ...row,
-        status: "failed",
-        lastError: error,
-        final: options?.final === true ? true : undefined,
-      }));
-    },
-
-    bumpAttempt(clientId, error) {
-      return patchRow(clientId, (row) => ({
-        ...row,
-        attempts: row.attempts + 1,
-        lastError: error,
-      }));
-    },
-
-    async listQueued() {
-      // FIFO by `queuedAt` so the flush replays in composition order. Insertion
-      // order already matches, but sorting keeps that true if a row is ever
-      // rewritten in place.
-      const rows = await readAll();
-      return rows
-        .filter((row) => row.status === "queued")
-        .sort((a, b) => a.queuedAt - b.queuedAt);
-    },
-
-    async listForChannel(channelId) {
-      const rows = await readAll();
-      return rows.filter((row) => row.channelId === channelId);
-    },
-
+    listQueued: () => list((row) => row.status === "queued"),
+    listForChannel: (channelId) => list((row) => row.channelId === channelId),
     async clearDraft(channelId) {
       try {
         await storage.removeItem(draftKey(scope, channelId));
@@ -314,36 +235,29 @@ export function createAsyncStorageOutboxStore(
   };
 }
 
-/**
- * One store per member per process.
- *
- * Two things depend on this rather than on a `useMemo`. The serialization chain
- * above is only a guarantee while one chain owns one key, and React treats a
- * `useMemo` as a cache it may discard — so a remount, a concurrent re-render,
- * or simply a second `useChatRuntime()` caller could otherwise put two chains
- * on one key and lose a queued row to an interleaved read-modify-write.
- *
- * It also keeps the store's *identity* stable, which matters upward:
- * `ChatActionContext` holds the store, and `use-chat-channel.ts` keys effects on
- * that context. A store rebuilt on every render would churn them.
- *
- * Unbounded by design — one entry per member who signs in during a process, on
- * a device where that is approximately one.
- */
-const stores = new Map<string, OutboxStore>();
-
-/** Test seam — module state outlives a `renderHook`, so specs must reset it. */
-export function resetOutboxStoresForTests(): void {
-  stores.clear();
+export function createAsyncStorageOutboxStore(
+  scope: ChatScope | null,
+  storage: Storage = AsyncStorage,
+  options?: OutboxOptions,
+): OutboxStore {
+  return scope
+    ? createOutbox(asyncStorageDisk(scope, storage), options)
+    : INERT_OUTBOX;
 }
 
+/**
+ * One outbox per member per process.
+ *
+ * Two things depend on this rather than on a `useMemo`, which React may drop:
+ * the outbox's own guarantees (`openOutbox`), and its *identity*.
+ * `ChatActionContext` holds it, and `use-chat-channel.ts` keys effects on that
+ * context, so one rebuilt on every render would churn them.
+ */
 export function getOutboxStore(scope: ChatScope | null): OutboxStore {
   if (!scope) return INERT_OUTBOX;
-  const key = outboxKey(scope);
-  let store = stores.get(key);
-  if (!store) {
-    store = createAsyncStorageOutboxStore(scope);
-    stores.set(key, store);
-  }
-  return store;
+  return openOutbox(outboxKey(scope), () =>
+    createAsyncStorageOutboxStore(scope, AsyncStorage, {
+      onUnsaved: (change) => record("message-unsaved", { change }),
+    }),
+  );
 }
