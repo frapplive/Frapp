@@ -13,6 +13,7 @@ import { SupabaseSharedConversationRepository } from './supabase-shared-conversa
  */
 const COUNCIL = 'council-1';
 const CHANNEL = 'channel-1';
+const REQUEST = 'request-1';
 
 function setup(rpc: Record<string, { data?: unknown; error?: unknown }> = {}) {
   const harness = createTenantHarness({
@@ -96,6 +97,11 @@ describe('SupabaseSharedConversationRepository — tenant scope', () => {
 describe('SupabaseSharedConversationRepository — who is asking, and about whom', () => {
   const them = { user_id: 'them', chapter_id: 'their-chapter' };
   const viewer = { p_viewer: USER_A, p_viewer_chapter: CHAPTER_A };
+  const REQUEST_ARGS = {
+    p_user_id: USER_A,
+    p_chapter_id: CHAPTER_A,
+    p_id: REQUEST,
+  };
 
   it.each<
     [
@@ -163,6 +169,104 @@ describe('SupabaseSharedConversationRepository — who is asking, and about whom
         p_target_chapter: them.chapter_id,
         p_daily_limit: 20,
         p_min_hours: 24,
+      },
+    ],
+    [
+      'findRequestsSent',
+      'shared_requests_sent',
+      (r) => r.findRequestsSent(CHAPTER_A, USER_A),
+      { p_chapter_id: CHAPTER_A, p_user_id: USER_A },
+    ],
+    [
+      'findRequestsSent, one of them',
+      'shared_requests_sent',
+      (r) => r.findRequestsSent(CHAPTER_A, USER_A, REQUEST),
+      REQUEST_ARGS,
+    ],
+    [
+      'findRequestsReceived',
+      'shared_requests_received',
+      (r) => r.findRequestsReceived(CHAPTER_A, USER_A),
+      { p_chapter_id: CHAPTER_A, p_user_id: USER_A },
+    ],
+    [
+      'findRequestsReceived, one of them',
+      'shared_requests_received',
+      (r) => r.findRequestsReceived(CHAPTER_A, USER_A, REQUEST),
+      REQUEST_ARGS,
+    ],
+    [
+      'sendRequest',
+      'send_shared_request',
+      (r) =>
+        r.sendRequest(
+          CHAPTER_A,
+          USER_A,
+          them,
+          { words: 'Hello', clientMessageId: 'client-1' },
+          {
+            startsPerDay: 20,
+            afterHours: 24,
+            perDay: 10,
+            perWeek: 30,
+            perChapter: 3,
+          },
+        ),
+      {
+        p_user_id: USER_A,
+        p_chapter_id: CHAPTER_A,
+        p_target: them.user_id,
+        p_target_chapter: them.chapter_id,
+        p_words: 'Hello',
+        p_client_message_id: 'client-1',
+        p_starts_per_day: 20,
+        p_min_hours: 24,
+        p_per_day: 10,
+        p_per_week: 30,
+        p_per_chapter: 3,
+      },
+    ],
+    [
+      'openRequest',
+      'open_shared_request',
+      (r) => r.openRequest(CHAPTER_A, USER_A, REQUEST),
+      REQUEST_ARGS,
+    ],
+    [
+      'acceptRequest',
+      'accept_shared_request',
+      (r) => r.acceptRequest(CHAPTER_A, USER_A, REQUEST),
+      REQUEST_ARGS,
+    ],
+    [
+      'declineRequest',
+      'decline_shared_request',
+      (r) => r.declineRequest(CHAPTER_A, USER_A, REQUEST, true),
+      { ...REQUEST_ARGS, p_block: true },
+    ],
+    [
+      'acceptRequestByWriting',
+      'accept_request_by_writing',
+      (r) => r.acceptRequestByWriting(USER_A, CHANNEL),
+      { p_user_id: USER_A, p_channel_id: CHANNEL },
+    ],
+    [
+      'reportRequest',
+      'report_shared_request',
+      (r) =>
+        r.reportRequest({
+          reporterId: USER_A,
+          chapterId: CHAPTER_A,
+          requestId: REQUEST,
+          reason: 'spam',
+          details: null,
+        }),
+      {
+        p_reporter: USER_A,
+        p_chapter_id: CHAPTER_A,
+        p_id: REQUEST,
+        p_reason: 'spam',
+        p_details: null,
       },
     ],
     [

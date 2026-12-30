@@ -2,6 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
 import {
+  BLOCK_CONFIRM_LABEL,
   blockActionLabel,
   unblockActionLabel,
 } from "@repo/chat-core/block-copy";
@@ -9,17 +10,32 @@ import {
   keepNewMessageDraft,
   readNewMessageDraft,
 } from "@repo/chat-core/first-message";
+import {
+  REPORT_REASON_OPTIONS,
+  REPORT_SEND_LABEL,
+} from "@repo/chat-core/report-copy";
 import { DIRECTORY_WORDS, useChannels } from "@repo/hooks";
 import type { OutsidePersonCard } from "@repo/hooks/other-chapters";
 import {
   directFixture,
   outsidePersonFixture,
+  receivedRequestFixture,
   sharedPersonFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
-import { BETWEEN_WORDS, SHARED_NOT_FOUND_REFUSAL } from "@repo/validation";
+import {
+  BETWEEN_WORDS,
+  REQUESTS_ALL,
+  SHARED_NOT_FOUND_REFUSAL,
+} from "@repo/validation";
 import { apiAround } from "@/test/between-chapters";
 import { screenText } from "@/test/screen-text";
-import { channelPath, SHELL_PATHS } from "../shell/places";
+import { stackScreen } from "@/test/stack-screen";
+import {
+  channelPath,
+  PLACE_PATHS,
+  requestPath,
+  SHELL_PATHS,
+} from "../shell/places";
 import { FrappUi } from "../ui/provider";
 import { OutsidePersonScreen } from "./outside-person-screen";
 
@@ -34,10 +50,13 @@ const card = (over: Partial<OutsidePersonCard> = {}): OutsidePersonCard => ({
   ...over,
 });
 
+/** What the member has between chapters. */
+let list: object;
 let around: { data: unknown } | undefined;
 let answer: { data?: unknown; error?: unknown; status?: number };
 let tree: ReactTestRenderer | undefined;
-const { push } = vi.mocked(useRouter)();
+const router = vi.mocked(useRouter)();
+const { push } = router;
 
 /** The shell reads the channels, and the conversations between chapters follow. */
 const Shell = () => {
@@ -46,14 +65,31 @@ const Shell = () => {
 };
 
 const settle = () => act(() => new Promise((answered) => setTimeout(answered)));
-const draw = async (openIn: string | null = null) => {
+const OVER_REQUEST = [
+  { name: "messages" },
+  { name: "message-request", params: { request: "q-1" } },
+];
+const draw = async (
+  openIn: string | null = null,
+  openInRequest: string | null = null,
+  below: { name: string; params?: object }[] = OVER_REQUEST,
+) => {
+  const { element } = stackScreen(
+    below,
+    <OutsidePersonScreen
+      userId="kai"
+      chapterId="delta"
+      openIn={openIn}
+      openInRequest={openInRequest}
+    />,
+  );
   const Around = await apiAround((path) =>
     path === "/v1/other-chapters/{chapterId}/people/{userId}"
       ? answer
       : path === "/v1/shared-conversations/{id}/people"
         ? around
         : path === "/v1/shared-conversations"
-          ? { data: { councils: [], direct: [directFixture("sdm")] } }
+          ? { data: { councils: [], direct: [], ...list } }
           : path === "/v1/channels"
             ? { data: [] }
             : undefined,
@@ -63,7 +99,7 @@ const draw = async (openIn: string | null = null) => {
       <Around>
         <FrappUi>
           <Shell />
-          <OutsidePersonScreen userId="kai" chapterId="delta" openIn={openIn} />
+          {element}
         </FrappUi>
       </Around>,
     );
@@ -89,6 +125,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   answer = { data: card() };
   around = undefined;
+  list = {};
   keepNewMessageDraft("me", "chapter-1", { to: ["u1"], text: "Hi" });
 });
 afterEach(() => {
@@ -128,6 +165,7 @@ describe("someone at another chapter", () => {
   });
 
   it("opens the conversation there is, and offers Report and Block", async () => {
+    list = { direct: [directFixture("sdm")] };
     answer = { data: card({ channel_id: "sdm" }) };
     await draw("ch-council");
     expect(offered()).toEqual([
@@ -138,7 +176,116 @@ describe("someone at another chapter", () => {
     expect(push).toHaveBeenCalledWith(channelPath("sdm"));
   });
 
+  it("opens the request they sent, which it can report and block over", async () => {
+    list = {
+      requests: { received: [receivedRequestFixture("q-1")], sent: [] },
+    };
+    await draw();
+    expect(offered()).toEqual([
+      BETWEEN_WORDS.report,
+      blockActionLabel("Kai Reyes"),
+    ]);
+    await act(async () => message()!.onPress());
+    expect(push).toHaveBeenCalledWith(requestPath("q-1"));
+    act(() => tree!.unmount());
+    // Opened from that request, it is already in front of them.
+    await draw(null, "q-1");
+    expect(message()).toBeNull();
+  });
+
+  describe("opened over their request", () => {
+    const OTHER = receivedRequestFixture("q-2", {
+      person: { ...receivedRequestFixture("q-2").person, user_id: "reid" },
+    });
+    const press = async (label: string) => {
+      const node = tree!.root.find(
+        (each) =>
+          (each.type as unknown) === "Pressable" &&
+          String(each.props.accessibilityLabel).startsWith(label),
+      );
+      await act(async () => node.props.onPress({ nativeEvent: {} }));
+      await settle();
+    };
+    const choose = async (label: string) => {
+      const [menu] = tree!.root.findAll((node) =>
+        Array.isArray(node.props.entries),
+      );
+      const { onSelect } = (
+        menu!.props.entries as { label: string; onSelect: () => void }[]
+      ).find((entry) => entry.label === label)!;
+      await act(async () => onSelect());
+    };
+    const block = async () => {
+      await choose(blockActionLabel("Kai Reyes"));
+      await press(BLOCK_CONFIRM_LABEL);
+      await settle();
+    };
+    const report = async () => {
+      await choose(BETWEEN_WORDS.report);
+      await press(REPORT_REASON_OPTIONS[0]!.label);
+      await press(REPORT_SEND_LABEL);
+      await settle();
+    };
+    const waiting = (...received: object[]) => {
+      list = { requests: { received, sent: [] } };
+    };
+
+    it.each([
+      ["a report", report],
+      ["a block", block],
+    ])(
+      "leaves it with %s, for Messages when no other waits",
+      async (_, does) => {
+        waiting(receivedRequestFixture("q-1"));
+        await draw(null, "q-1");
+        await does();
+        // The card goes, and Messages is what is left of the rest.
+        expect(router.back).toHaveBeenCalledOnce();
+        expect(router.dismissTo).toHaveBeenCalledExactlyOnceWith(
+          PLACE_PATHS.messages,
+        );
+        expect(router.replace).not.toHaveBeenCalled();
+      },
+    );
+
+    it("leaves it for the others that wait, on the list under it or a new one", async () => {
+      waiting(receivedRequestFixture("q-1"), OTHER);
+      await draw(null, "q-1");
+      await block();
+      expect(router.back).toHaveBeenCalledOnce();
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith(
+        requestPath(REQUESTS_ALL),
+      );
+      act(() => tree!.unmount());
+      vi.clearAllMocks();
+      await draw(null, "q-1", [
+        { name: "messages" },
+        { name: "message-request", params: { request: REQUESTS_ALL } },
+        { name: "message-request", params: { request: "q-1" } },
+      ]);
+      await block();
+      expect(router.back).toHaveBeenCalledTimes(2);
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(router.dismissTo).not.toHaveBeenCalled();
+    });
+
+    it("stays where it was opened from anything else", async () => {
+      waiting(receivedRequestFixture("q-1"));
+      await draw("ch-council", null, [{ name: "channel" }]);
+      await block();
+      expect(router.back).not.toHaveBeenCalled();
+      expect(router.dismissTo).not.toHaveBeenCalled();
+    });
+  });
+
+  it("has no Message to someone already asked", async () => {
+    answer = { data: card({ reach: "sent" }) };
+    await draw();
+    expect(message()).toBeNull();
+  });
+
   it("has no Message over their own conversation, nor once they are blocked", async () => {
+    list = { direct: [directFixture("sdm")] };
     answer = { data: card({ channel_id: "sdm" }) };
     await draw("sdm");
     expect(message()).toBeNull();

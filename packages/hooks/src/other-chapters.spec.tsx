@@ -4,8 +4,13 @@ import {
   keepNewMessageDraft,
   readNewMessageDraft,
 } from "@repo/chat-core/first-message";
-import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
-import { conversationReportProblem } from "./moderation-forms";
+import {
+  BETWEEN_WORDS,
+  SHARED_ASK_FIRST_CODE,
+  SHARED_CONVERSATIONS_KEY,
+  SHARED_NOT_FOUND_REFUSAL,
+} from "@repo/validation";
+import { outsideReportWords } from "./moderation-forms";
 import {
   outsideProblem,
   useOutsidePeople,
@@ -26,12 +31,14 @@ import {
 import {
   directFixture,
   outsidePersonFixture,
+  receivedRequestFixture,
+  sentRequestFixture,
   sharedListFixture,
   sharedPersonFixture,
 } from "./shared-conversation-fixtures";
 import type { SharedConversations } from "./shared-conversations-cache";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
-import { useReportConversation } from "./use-chat-safety";
+import { useReportOutside } from "./use-chat-safety";
 import { useReopenConversation } from "./use-reopen-conversation";
 
 vi.mock("./use-debounced-value", () => ({
@@ -69,6 +76,7 @@ type Answer = { data?: unknown; status?: number; error?: unknown };
 const api = {
   finder: "open" as SharedConversations["finder"],
   direct: [directFixture("d-kai")] as SharedConversations["direct"],
+  requests: { received: [], sent: [] } as SharedConversations["requests"],
   around: { data: { people: [], chapters: [] } } as Answer,
   blocks: { data: { people: [] } } as Answer,
   kind: "chapter",
@@ -99,6 +107,7 @@ const client = {
           data: sharedListFixture([], {
             finder: api.finder,
             direct: api.direct,
+            requests: api.requests,
           }),
         });
       case "/v1/shared-conversations/{id}/people":
@@ -427,6 +436,51 @@ describe("someone's card", () => {
     });
   });
 
+  it("reports and blocks whoever sent a request by that request", async () => {
+    api.direct = [];
+    api.requests = { received: [receivedRequestFixture("q-1")], sent: [] };
+    const { result } = render(
+      ({ from }: { from?: string }) =>
+        useOutsideCard(OF, { openInRequest: from }),
+      {},
+    );
+    await waitFor(() =>
+      expect(offered(result.current)).toEqual(["message", "report", "block"]),
+    );
+    expect(result.current.actions.map(({ of }) => of)).toEqual([
+      { requestId: "q-1" },
+      { requestId: "q-1" },
+    ]);
+
+    // Opened from that request, Message would go nowhere.
+    const inside = render(() => useOutsideCard(OF, { openInRequest: "q-1" }));
+    await waitFor(() =>
+      expect(offered(inside.result.current)).toEqual(["report", "block"]),
+    );
+  });
+
+  it("still blocks by it beside a conversation nobody has written in", async () => {
+    api.direct = [directFixture("d-kai", { can_report: false })];
+    api.requests = { received: [receivedRequestFixture("q-1")], sent: [] };
+    api.person = { data: { ...CARD, channel_id: "d-kai" } };
+    const { result } = render(() =>
+      useOutsideCard(OF, { openInRequest: "q-1" }),
+    );
+    await waitFor(() =>
+      expect(result.current.actions.map(({ ask, of }) => [ask, of])).toEqual([
+        ["report", { requestId: "q-1" }],
+        ["block", { requestId: "q-1" }],
+      ]),
+    );
+  });
+
+  it("offers Message by how they are reached, and nothing else of one asked", async () => {
+    api.direct = [];
+    expect(await can({ reach: "request" })).toEqual(["message"]);
+    expect(await can({ reach: "sent" })).toEqual([]);
+    expect(await can({ reach: "none" })).toEqual([]);
+  });
+
   it("offers no Message to whoever is being read, or is blocked", async () => {
     expect(await can({ channel_id: "d-kai" }, "d-kai")).toEqual([
       "report",
@@ -448,16 +502,71 @@ describe("someone's card", () => {
     );
   });
 
-  it("writes in the conversation there is, else in New message", () => {
+  it("writes in the conversation there is, else in New message", async () => {
+    api.direct = [];
     const openConversation = vi.fn();
+    const openRequest = vi.fn();
     const openNewMessage = vi.fn();
-    const { result } = render(() =>
-      useWriteToOutside("me", { openConversation, openNewMessage }),
+    const tell = vi.fn();
+    const { result, queryClient } = render(() =>
+      useWriteToOutside("me", {
+        openConversation,
+        openRequest,
+        openNewMessage,
+        tell,
+      }),
+    );
+    await waitFor(() =>
+      expect(queryClient.getQueryData(SHARED_CONVERSATIONS_KEY)).toBeDefined(),
     );
     act(() => result.current({ ...CARD, channel_id: "d-kai" }));
     expect(openConversation).toHaveBeenCalledWith("d-kai");
     expect(openNewMessage).not.toHaveBeenCalled();
     act(() => result.current(CARD));
+    expect(openNewMessage).toHaveBeenCalledOnce();
+    expect(readNewMessageDraft("me", "chapter-1").outside).toEqual(KAI);
+
+    // One already asked, on another device or past the end of the list.
+    act(() => result.current({ ...CARD, reach: "sent" }));
+    expect(tell).toHaveBeenCalledWith(BETWEEN_WORDS.alreadyAsked);
+    // And one whose request is here is opened, whoever sent it.
+    const holds = async (has: Partial<typeof api>) => {
+      Object.assign(api, initial, { direct: [] }, has);
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: SHARED_CONVERSATIONS_KEY,
+        });
+        await new Promise((told) => setTimeout(told));
+      });
+    };
+    await holds({
+      requests: { received: [], sent: [sentRequestFixture("q-2")] },
+    });
+    act(() => result.current({ ...CARD, reach: "sent" }));
+    expect(openRequest).toHaveBeenCalledWith("q-2");
+    // One the member hid is still theirs.
+    await holds({
+      direct: [directFixture("d-hidden", { hidden: true, request_id: "q-0" })],
+    });
+    act(() => result.current({ ...CARD, reach: "sent" }));
+    expect(openConversation).toHaveBeenLastCalledWith("d-hidden");
+    expect(openNewMessage).toHaveBeenCalledOnce();
+    await holds({});
+    act(() => result.current({ ...CARD, reach: "none" }));
+    expect(tell).toHaveBeenLastCalledWith(SHARED_NOT_FOUND_REFUSAL);
+    expect(openNewMessage).toHaveBeenCalledOnce();
+  });
+
+  it("puts whoever is picked for a message being written in To, conversation or not", () => {
+    const openNewMessage = vi.fn();
+    const { result } = render(() =>
+      useWriteToOutside("me", {
+        openRequest: vi.fn(),
+        openNewMessage,
+        tell: vi.fn(),
+      }),
+    );
+    act(() => result.current({ ...CARD, channel_id: "d-kai" }));
     expect(openNewMessage).toHaveBeenCalledOnce();
     expect(readNewMessageDraft("me", "chapter-1").outside).toEqual(KAI);
   });
@@ -500,6 +609,56 @@ describe("starting a conversation", () => {
     expect(POST).not.toHaveBeenCalled();
   });
 
+  it("takes the request it answered out of the list in the same write", async () => {
+    api.start = { data: directFixture("d-new", { request_id: "q-1" }) };
+    const { result, queryClient } = render(useStartDirect);
+    queryClient.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([], {
+        requests: { received: [receivedRequestFixture("q-1")], sent: [] },
+      }),
+    );
+    await act(() =>
+      result.current.mutateAsync({ user_id: "kai", chapter_id: "delta" }),
+    );
+    expect(list(queryClient)?.direct.map((row) => row.id)).toEqual(["d-new"]);
+    expect(list(queryClient)?.requests.received).toEqual([]);
+  });
+
+  it("learns that they can only be asked, and says how it goes", async () => {
+    api.start = {
+      status: 403,
+      error: {
+        statusCode: 403,
+        code: SHARED_ASK_FIRST_CODE,
+        message: "Update Frapp to write to them.",
+      },
+    };
+    const read = render(() =>
+      useOutsideCard({ userId: "kai", chapterId: "delta" }),
+    );
+    await waitFor(() => expect(read.result.current.card).not.toBeNull());
+    api.person = { data: { ...CARD, reach: "request" } };
+    const { result } = renderHook(useStartDirect, {
+      wrapper: createHookWrapper({
+        client,
+        queryClient: read.queryClient,
+        chapterId: "chapter-1",
+        userId: "me",
+      }),
+    });
+    const refused = await act(() =>
+      result.current
+        .mutateAsync({ user_id: "kai", chapter_id: "delta" })
+        .catch((error: unknown) => error),
+    );
+    // This build does ask, so it says that and not to update.
+    expect(outsideProblem(refused)).toBe(BETWEEN_WORDS.goesAsRequest);
+    await waitFor(() =>
+      expect(read.result.current.card?.reach).toBe("request"),
+    );
+  });
+
   it("says why it wasn't, without a word about the other person", () => {
     const message = "You can start 20 conversations a day with other chapters.";
     expect(
@@ -518,11 +677,11 @@ describe("starting a conversation", () => {
 
 describe("reporting a conversation", () => {
   it("goes with its reason, and says when one is already open", async () => {
-    const { result } = render(useReportConversation);
+    const { result } = render(useReportOutside);
     const send = (details: string) =>
       act(() =>
         result.current.mutateAsync({
-          channelId: "d-kai",
+          of: { channelId: "d-kai" },
           reason: "spam",
           details,
         }),
@@ -536,11 +695,38 @@ describe("reporting a conversation", () => {
   });
 
   it("says when there is nothing to report", () => {
-    expect(conversationReportProblem({ statusCode: 409 })).toContain(
+    const { problem } = outsideReportWords({ channelId: "d-kai" });
+    expect(problem({ statusCode: 409 })).toContain(
       "They haven't written anything here.",
     );
-    expect(conversationReportProblem({ statusCode: 404 })).toContain(
-      "can't be reported anymore",
+    expect(problem({ statusCode: 404 })).toContain(
+      "This conversation can't be reported anymore",
+    );
+  });
+
+  it("takes a request along, which is answered by it", async () => {
+    const of = { requestId: "q-1" };
+    const { result, queryClient } = render(useReportOutside);
+    queryClient.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([], {
+        requests: { received: [receivedRequestFixture("q-1")], sent: [] },
+      }),
+    );
+    await act(() => result.current.mutateAsync({ of, reason: "spam" }));
+    expect(POST).toHaveBeenLastCalledWith("/v1/chat/reports/requests", {
+      body: { request_id: "q-1", reason: "spam" },
+    });
+    expect(
+      queryClient.getQueryData<SharedConversations>(SHARED_CONVERSATIONS_KEY)
+        ?.requests.received,
+    ).toEqual([]);
+    const words = outsideReportWords(of);
+    expect(words.title).toBe(BETWEEN_WORDS.reportRequest);
+    expect(words.line).toBe(BETWEEN_WORDS.reportRequestLine);
+    expect(words.sent(true)).toContain("You already reported this request.");
+    expect(words.problem({ statusCode: 404 })).toContain(
+      "This request can't be reported anymore",
     );
   });
 });

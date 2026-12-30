@@ -638,7 +638,7 @@ try {
       ["presB@B", "presD@D"],
       ["officer@C"],
       ["socB@B"],
-      [],
+      ["presB@B", "presD@D"],
     ],
   );
   check(
@@ -654,7 +654,7 @@ try {
     [[], [], [], [], [], []],
   );
   check(
-    "a chapter's page has only who they can write to, in the order of its roles",
+    "a chapter's page has everyone they can write to or ask, in the order of its roles",
     [
       await found("presA", null, "B"),
       await found("socA", null, "B"),
@@ -667,9 +667,9 @@ try {
       await found("presA", "president", "D"),
     ],
     [
-      ["presB@B", "execB@B"],
-      ["socB@B"],
-      [],
+      ["presB@B", "socB@B", "execB@B"],
+      ["presB@B", "socB@B", "execB@B"],
+      ["presD@D"],
       [],
       [],
       [],
@@ -698,6 +698,7 @@ try {
       "chapter_name",
       "chapter_kind",
       "branding",
+      "reach",
     ],
   );
   const chapters = async (viewer, only = null) =>
@@ -709,7 +710,7 @@ try {
       ])
     ).map((r) => [r.name, r.kind, r.school_name]);
   check(
-    "the chapters: only ones with someone to write to, with the school both are at",
+    "the chapters: only ones with someone to write to or ask, with the school both are at",
     [
       await chapters("presA"),
       await chapters("socA"),
@@ -728,14 +729,16 @@ try {
       ],
       [
         ["Beta", "chapter", "Test Tech"],
+        ["Delta", "chapter", "Test Tech"],
         ["IFC", "council", "Test Tech"],
       ],
       [
         ["Alpha", "chapter", "Test Tech"],
         ["Beta", "chapter", "Test Tech"],
+        ["Delta", "chapter", "Test Tech"],
       ],
       [["Delta", "chapter", "Test Tech"]],
-      [],
+      [["Delta", "chapter", "Test Tech"]],
       [],
       [],
       [],
@@ -763,12 +766,17 @@ try {
       branding: {},
       channel_id: null,
       blocked: false,
+      reach: "open",
     },
   ]);
   check(
-    "no card for someone out of reach, in another chapter than named, or who isn't there",
+    "and one for someone they would have to ask, which says so",
+    (await card("presA", "socB", "B")).map((r) => [r.name, r.reach]),
+    [["socB", "request"]],
+  );
+  check(
+    "no card for someone who can't be found, in another chapter than named, or who isn't there",
     [
-      await card("presA", "socB", "B"),
       await card("presA", "presB", "D"),
       await card("presA", "memA", "A"),
       await card("presA", "alumB", "B"),
@@ -781,7 +789,7 @@ try {
       await card("presA", "presD", "D", "B"),
       await card(null, "presB", "B", "A"),
     ],
-    [[], [], [], [], [], [], [], [], [], [], [], []],
+    [[], [], [], [], [], [], [], [], [], [], []],
   );
 
   // ── Starting ──────────────────────────────────────────────────────────────
@@ -916,7 +924,10 @@ try {
     check(
       "started from the other end it is the same one, and then theirs too",
       [again, await listed("presB")],
-      [{ created: false, channel_id: DM }, [["presA", "Alpha", "Archon A"]]],
+      [
+        { created: false, accepted: false, channel_id: DM },
+        [["presA", "Alpha", "Archon A"]],
+      ],
     );
   });
   check(
@@ -1424,7 +1435,13 @@ try {
         "ok",
         true,
         true,
-        [{ refused: "not_found" }, { refused: "not_found" }, [], [], []],
+        [
+          { refused: "not_found", ask_first: false },
+          { refused: "not_found", ask_first: false },
+          [],
+          [],
+          [],
+        ],
         "sent",
         1,
       ],
@@ -1457,7 +1474,14 @@ try {
         shown.channel_id === DM,
         await startRow("presA", "A", "presB", "B"),
       ],
-      [0, "presA", [], true, true, { created: false, channel_id: DM }],
+      [
+        0,
+        "presA",
+        [],
+        true,
+        true,
+        { created: false, accepted: false, channel_id: DM },
+      ],
     );
   });
 

@@ -13,7 +13,7 @@ import {
   chatDeepLink,
   type ChatView,
 } from "@/lib/chat/chat-links";
-import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
+import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
 import { useRouter } from "@repo/ui/web/page-move";
 
@@ -146,6 +146,14 @@ export function chatAddress(
 ): string {
   const link = chatDeepLink({ channelId });
   return `${CONVERSATION_PATHS[view]}${link.slice(CONVERSATION_PATHS.channels.length)}`;
+}
+
+/**
+ * A request between chapters, in the same pane, or every one waiting
+ * (`REQUESTS_ALL`).
+ */
+export function requestAddress(id: string): string {
+  return `${CONVERSATION_PATHS.direct}?${WEB_ADDRESS_PARAMS.messages.request}=${encodeURIComponent(id)}`;
 }
 
 /**

@@ -350,6 +350,7 @@ describe('ResendEmailProvider', () => {
     await expect(
       provider.sendSharedReportEmail({
         reason: 'harassment',
+        about: null,
         url: 'https://app.example.com/team/reports',
       }),
     ).resolves.toBe(true);

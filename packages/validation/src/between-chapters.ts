@@ -3,10 +3,12 @@ import {
   COUNCIL_JOBS,
   type CouncilJob,
 } from "./council-officers";
+import { firstNameOf } from "./name-parts";
 
 /**
  * Conversations that people from more than one chapter are in: a council's job
- * channels, its announcements, and two officers writing to each other
+ * channels, its announcements, and two officers writing to each other, the
+ * first message of which can be a request
  * (`spec/behavior/chat/between-chapters.md`). The test every surface asks
  * before it offers what only a chapter's own channel has, and the words both
  * apps show.
@@ -39,8 +41,29 @@ export const SHARED_FIRST_TEXTS = 3;
 /** How many conversations one person can start in a day, from every chapter together. */
 export const SHARED_STARTS_PER_DAY = 20;
 
-/** How long someone has to be in a chapter before they start one from it. */
+/** How long someone has to be in a chapter before they start or ask from it. */
 export const SHARED_START_AFTER_HOURS = 24;
+
+/**
+ * How many characters the message in a request has at most. The words check on
+ * `chat_message_requests` is the same number.
+ */
+export const SHARED_REQUEST_MAX_CHARS = 500;
+
+/**
+ * How many requests one person can send in a day and in a week, from every
+ * chapter together, and in a week to one chapter.
+ */
+export const SHARED_REQUESTS_PER_DAY = 10;
+export const SHARED_REQUESTS_PER_WEEK = 30;
+export const SHARED_REQUESTS_TO_A_CHAPTER_PER_WEEK = 3;
+
+/**
+ * What this build of the phone app has a screen for, which it says when it
+ * registers for pushes (`push_tokens.opens`). Someone whose phones all lack one
+ * can't be sent it, and `chat_reach_people()` reads the same word.
+ */
+export const PHONE_OPENS = ["requests"] as const;
 
 /**
  * Where a client caches the caller's conversations between chapters. The
@@ -94,6 +117,19 @@ export const SHARED_UNCHECKED_CODE = "chat.shared_unchecked";
 export const SHARED_TOO_NEW_CODE = "chat.shared_too_new";
 /** They started {@link SHARED_STARTS_PER_DAY} today. */
 export const SHARED_DAILY_LIMIT_CODE = "chat.shared_daily_limit";
+/** The person can only be asked, by a request. */
+export const SHARED_ASK_FIRST_CODE = "chat.shared_ask_first";
+/** They already sent this person a request, whatever became of it. */
+export const SHARED_ALREADY_ASKED_CODE = "chat.shared_already_asked";
+/** They sent {@link SHARED_REQUESTS_PER_DAY} requests today. */
+export const SHARED_REQUEST_DAILY_LIMIT_CODE =
+  "chat.shared_request_daily_limit";
+/** They sent {@link SHARED_REQUESTS_PER_WEEK} this week. */
+export const SHARED_REQUEST_WEEKLY_LIMIT_CODE =
+  "chat.shared_request_weekly_limit";
+/** They sent {@link SHARED_REQUESTS_TO_A_CHAPTER_PER_WEEK} to this chapter this week. */
+export const SHARED_REQUEST_CHAPTER_LIMIT_CODE =
+  "chat.shared_request_chapter_limit";
 
 /**
  * What each refusal says, which a client shows as it is. All of it is about the
@@ -110,6 +146,15 @@ export const SHARED_UNCHECKED_REFUSAL =
 export const SHARED_TOO_NEW_REFUSAL =
   "You can start conversations with other chapters a day after you join.";
 export const SHARED_DAILY_LIMIT_REFUSAL = `You can start ${SHARED_STARTS_PER_DAY} conversations a day with other chapters.`;
+/**
+ * Only an app from before requests is told this: a current one sends the
+ * request, and never says that someone else changed jobs.
+ */
+export const SHARED_ASK_FIRST_REFUSAL = "Update Frapp to write to them.";
+export const SHARED_ALREADY_ASKED_REFUSAL = "You already sent them a request.";
+export const SHARED_REQUEST_DAILY_LIMIT_REFUSAL = `You can send ${SHARED_REQUESTS_PER_DAY} requests a day.`;
+export const SHARED_REQUEST_WEEKLY_LIMIT_REFUSAL = `You can send ${SHARED_REQUESTS_PER_WEEK} requests a week.`;
+export const SHARED_REQUEST_CHAPTER_LIMIT_REFUSAL = `You can send ${SHARED_REQUESTS_TO_A_CHAPTER_PER_WEEK} requests a week to one chapter.`;
 
 /** The one answer about anybody who can't be reached, whatever the reason. */
 export const SHARED_NOT_FOUND_REFUSAL = "They can't be found.";
@@ -145,6 +190,8 @@ export const BETWEEN_WORDS = {
       .join(", "),
   onlyCouncil: "Only the council posts here.",
   stopped: "You can't write to other chapters",
+  /** The same on a greyed button, which has room for the reason alone. */
+  stoppedShort: "Stopped by Frapp",
   reportSent: "Frapp will look at it. They won't be told.",
   notHere: "They aren't in this conversation.",
 
@@ -179,4 +226,44 @@ export const BETWEEN_WORDS = {
   /** The title of the form that sends one. */
   reportConversation: "Report conversation",
   reportLine: "Frapp gets their last 10 messages here.",
+
+  // The first message to an officer who can only be asked.
+  /** The row over Messages, and the list behind it. */
+  requests: "Requests",
+  /** What a screen reader hears on that row: "Requests, 2". */
+  requestsCounted: (count: string) => `Requests, ${count}`,
+  /** What it hears on one that hasn't been looked at. */
+  requestNew: "New",
+  pickRequest: "Pick a request.",
+  noRequests: "No requests",
+  /** Over New message's box, before it is sent. */
+  goesAsRequest: "Your first message goes as a request.",
+  requestTooLong: `Up to ${SHARED_REQUEST_MAX_CHARS} characters`,
+  /** In place of the box, until they accept. Never more: it reads the same whatever they did. */
+  requestSent: (name: string) =>
+    `Request sent. Write more once ${goesBy(name)} accepts.`,
+  alreadyAsked: SHARED_ALREADY_ASKED_REFUSAL,
+  accept: "Accept",
+  decline: "Decline",
+  /** What a screen reader hears on those two: "Accept, Colin's request". */
+  aboutRequest: (act: string, name: string) =>
+    `${act}, ${goesBy(name)}'s request`,
+  declineRequest: (name: string) => `Decline ${goesBy(name)}'s request?`,
+  declineLine: (name: string) => `${goesBy(name)} won't be told.`,
+  blockSender: (name: string) => `Block ${goesBy(name)}`,
+  reportRequest: "Report request",
+  reportRequestLine: "Frapp gets this message.",
+  requestGone: "This request isn't here anymore.",
+  requestsLoading: "Loading requests",
+  requestsFailed: "Couldn't load requests",
+  requestLoading: "Loading request",
+  requestFailed: "Couldn't load the request",
+  acceptFailed: "Couldn't accept the request",
+  declineFailed: "Couldn't decline the request",
+  requestSendFailed: "Couldn't send the request",
 } as const;
+
+/** "Colin" from "Colin Reyes", or the whole name when it has no first. */
+function goesBy(name: string): string {
+  return firstNameOf(name) ?? name;
+}

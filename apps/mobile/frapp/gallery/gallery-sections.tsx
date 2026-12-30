@@ -53,6 +53,9 @@ import { messageFrameStates } from "@repo/ui/states/message-frame";
 import { noteBarStates } from "@repo/ui/states/note-bar";
 import { foldLineStates } from "@repo/ui/states/fold-line";
 import { recapStates, type RecapState } from "@repo/ui/states/recap";
+import { ComposerRefusal } from "../chat/composer-box";
+import { DeclineDialog, RequestAnswers } from "../chat/request-screen";
+import { RequestsRow } from "../chat/requests-screen";
 import { systemAvatar } from "../chat/system-avatar";
 import { NoticeStrip } from "@repo/ui/phone/notice-strip";
 import { ConversationRow } from "@repo/ui/phone/conversation-row";
@@ -97,7 +100,12 @@ import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps } from "react";
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { CONTROL_WORDS, moreLabel, TOAST_UNDO_WORD } from "@repo/validation";
+import {
+  BETWEEN_WORDS,
+  CONTROL_WORDS,
+  moreLabel,
+  TOAST_UNDO_WORD,
+} from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Adding } from "@repo/ui/phone/adding";
@@ -2290,6 +2298,10 @@ export function Forms({ say }: { say: Say }) {
         </AtInset>
       </Section>
 
+      <Section title="A request between chapters">
+        <Requests />
+      </Section>
+
       <Section title="Bullet box">
         <AtInset>
           <BulletBox
@@ -2925,6 +2937,80 @@ export function Layers({ say }: { say: Say }) {
             />
           </>
         }
+      />
+    </>
+  );
+}
+
+const ASKER = "Kai Reyes";
+
+function Requests() {
+  const [declining, setDeclining] = useState(false);
+  const close = () => setDeclining(false);
+  const answers = (unmet: string | null, pending = false) => ({
+    accept: {
+      label: BETWEEN_WORDS.accept,
+      spoken: BETWEEN_WORDS.aboutRequest(BETWEEN_WORDS.accept, ASKER),
+      pending,
+      unmet,
+      press: () => undefined,
+    },
+    decline: {
+      label: BETWEEN_WORDS.decline,
+      spoken: BETWEEN_WORDS.aboutRequest(BETWEEN_WORDS.decline, ASKER),
+      disabled: pending,
+      unmet: null,
+      press: () => setDeclining(true),
+    },
+  });
+  return (
+    <>
+      <RequestsRow
+        row={{
+          title: BETWEEN_WORDS.requests,
+          count: "2",
+          spoken: BETWEEN_WORDS.requestsCounted("2"),
+          faces: PEOPLE.slice(0, 2).map(({ name }) => ({
+            id: name,
+            name,
+            face: { src: null, tint: null },
+          })),
+        }}
+        onOpen={() => undefined}
+      />
+      <Note>Over Messages, while any waits</Note>
+      <RequestAnswers {...answers(null)} />
+      <Note>Under one they were sent, where the message box will be</Note>
+      <RequestAnswers {...answers(null, true)} />
+      <Note>While Accept is on its way</Note>
+      <RequestAnswers {...answers(BETWEEN_WORDS.stoppedShort)} />
+      <Note>For someone Frapp stopped</Note>
+      <ComposerRefusal line={BETWEEN_WORDS.requestSent(ASKER)} />
+      <Note>Under one they sent</Note>
+      <DeclineDialog
+        declining={{
+          open: declining,
+          title: BETWEEN_WORDS.declineRequest(ASKER),
+          line: BETWEEN_WORDS.declineLine(ASKER),
+          commit: BETWEEN_WORDS.decline,
+          pending: false,
+          confirm: close,
+          close,
+          rows: [
+            {
+              label: BETWEEN_WORDS.blockSender(ASKER),
+              track: "Decline: block",
+              icon: "block",
+              onPress: close,
+            },
+            {
+              label: BETWEEN_WORDS.report,
+              track: "Decline: report",
+              icon: "report",
+              onPress: close,
+            },
+          ],
+        }}
       />
     </>
   );

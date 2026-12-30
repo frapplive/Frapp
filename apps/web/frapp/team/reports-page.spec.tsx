@@ -59,6 +59,9 @@ const report = (over: Partial<TeamReport> = {}): TeamReport => ({
   ...over,
 });
 
+/** What a request and `declines` answer, which were in no conversation. */
+const NOWHERE = { council_name: null, job: null, direct: false };
+
 const ok = (data: unknown) => ({
   data,
   response: new Response(null, { status: 200 }),
@@ -141,7 +144,11 @@ describe("Frapp's own reports", () => {
     expect([...list.children].map((line) => line.textContent)).toEqual(said);
     expect(
       screen.getByText(
-        WORDS.where({ council_name: null, job: null, direct: true })!,
+        WORDS.where("conversation", {
+          council_name: null,
+          job: null,
+          direct: true,
+        })!,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(WORDS.messageGone)).toBeNull();
@@ -170,6 +177,59 @@ describe("Frapp's own reports", () => {
       expect(within(card).getByText(said)).toBeInTheDocument();
     }
     expect(within(card).queryByText(WORDS.facts.stopped)).toBeNull();
+  });
+
+  it("shows a reported request as what it said, with no message to remove", async () => {
+    shows(
+      report({
+        kind: "request",
+        words: "swap weeks?",
+        message_gone: true,
+        where: NOWHERE,
+      }),
+    );
+    open();
+    const card = await screen.findByRole("listitem");
+    for (const said of [
+      "swap weeks?",
+      "A request",
+      "Avery Lin, Beta Theta Omega",
+    ]) {
+      expect(within(card).getByText(said)).toBeInTheDocument();
+    }
+    expect(within(card).queryByText(WORDS.messageGone)).toBeNull();
+    await menu(moreLabel("Jordan Ellis"));
+    expect(
+      screen.queryByRole("menuitem", { name: WORDS.removeMessage }),
+    ).toBeNull();
+  });
+
+  it("shows someone nobody reported as the count that filed it, and no more", async () => {
+    shows(
+      report({
+        kind: "declines",
+        reason: "other",
+        words: null,
+        message_gone: true,
+        where: NOWHERE,
+        reported_by: null,
+      }),
+    );
+    open();
+    const card = await screen.findByRole("listitem");
+    expect(within(card).getByText(WORDS.declines)).toBeInTheDocument();
+    for (const fact of ["reason", "where", "reportedBy"] as const) {
+      expect(within(card).queryByText(WORDS.facts[fact])).toBeNull();
+    }
+    expect(within(card).queryByText(WORDS.accountGone)).toBeNull();
+    expect(within(card).queryByText(WORDS.messageGone)).toBeNull();
+    await menu(moreLabel("Jordan Ellis"));
+    expect(
+      screen.queryByRole("menuitem", { name: WORDS.removeMessage }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: WORDS.stop.week }),
+    ).toBeInTheDocument();
   });
 
   it("draws the cards' shape while they load, under the page's own name", () => {

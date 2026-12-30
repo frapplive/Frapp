@@ -6,6 +6,7 @@ import type {
   ChatReportResolutionStatus,
   ChatReportStatus,
   ReportedAttachment,
+  SharedReportAbout,
 } from '../entities/chat-moderation.entity';
 import type { FrappReport } from '../entities/shared-conversation.entity';
 
@@ -111,8 +112,9 @@ export interface ClaimedReportMail {
   id: string;
   attempts: number;
   reason: ChatReportReason;
-  /** Null once that chapter is deleted. */
+  /** Null once that chapter is deleted, and when nobody reported it. */
   reporter_chapter_id: string | null;
+  about: SharedReportAbout | null;
 }
 
 /**
@@ -399,6 +401,13 @@ export interface IChatMessageReportRepository {
   claimMail(limit: number, id?: string): Promise<ClaimedReportMail[]>;
 
   markMailed(id: string): Promise<void>;
+
+  /**
+   * Reports everyone whose requests to other chapters keep being declined, and
+   * answers how many that was. For the sweep alone: run by an ask or an answer,
+   * it would let the sender time a decline.
+   */
+  reportDeclinedRequests(): Promise<number>;
 }
 
 export interface IChatMemberBlockRepository {

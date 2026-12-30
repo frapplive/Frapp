@@ -1,13 +1,14 @@
 import {
-  conversationReportProblem,
   messageReportProblem,
+  outsideReportWords,
 } from "@repo/hooks/moderation-forms";
+import type { MetIn } from "@repo/hooks/shared-conversations-cache";
 import { useState } from "react";
+import { useHeld } from "@repo/hooks/ask-first";
 import { StyleSheet, Text, View } from "react-native";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
-  REPORT_CONVERSATION_ALREADY_BODY,
   REPORT_DETAILS_LABEL,
   REPORT_FORM_PROMPT,
   REPORT_REASON_NEEDED,
@@ -16,12 +17,8 @@ import {
   REPORT_SENT_TITLE,
   reportSentBody,
 } from "@repo/chat-core/report-copy";
-import { useReportConversation, useReportMessage } from "@repo/hooks";
-import {
-  BETWEEN_WORDS,
-  REPORT_DETAILS_MAX_LENGTH,
-  toastLine,
-} from "@repo/validation";
+import { useReportMessage, useReportOutside } from "@repo/hooks";
+import { REPORT_DETAILS_MAX_LENGTH, toastLine } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Field, TextArea } from "@repo/ui/phone/field";
 import { PickerList } from "@repo/ui/phone/picker";
@@ -85,44 +82,47 @@ export function ReportSheet({
   );
 }
 
-/** Reports a conversation with someone at another chapter, to Frapp's team. */
-export function ReportConversationSheet({
-  channelId,
+/**
+ * Reports someone at another chapter to Frapp's team: a conversation with them
+ * whole, or the request they sent.
+ */
+export function ReportOutsideSheet({
+  of,
   onClose,
+  onSent,
 }: {
-  /** The conversation being reported, or `null` while the sheet is shut. */
-  channelId: string | null;
+  /** What is being reported, or `null` while the sheet is shut. */
+  of: MetIn | null;
   onClose: () => void;
+  /** It went, which answers a request. */
+  onSent?: () => void;
 }) {
-  const report = useReportConversation();
+  const report = useReportOutside();
+  const words = outsideReportWords(useHeld(of));
   return (
     <ReportForm
-      open={channelId !== null}
-      track={BETWEEN_WORDS.reportConversation}
-      line={BETWEEN_WORDS.reportLine}
+      open={of !== null}
+      track={words.title}
+      line={words.line}
       pending={report.isPending}
       onClose={onClose}
       onSend={(reason, details, close) => {
-        if (!channelId) return;
+        if (!of) return;
         report.mutate(
-          { channelId, reason, details },
+          { of, reason, details },
           {
             onSuccess: ({ alreadyReported }) => {
               toast({
-                line: alreadyReported
-                  ? toastLine(
-                      REPORT_ALREADY_TITLE,
-                      REPORT_CONVERSATION_ALREADY_BODY,
-                    )
-                  : toastLine(REPORT_SENT_TITLE, reportSentBody("frapp")),
-                track: "report-sheet: conversation report sent",
+                line: words.sent(alreadyReported),
+                track: "report-sheet: outside report sent",
               });
               close();
+              onSent?.();
             },
             onError: (error) =>
               errorToast({
-                line: conversationReportProblem(error),
-                track: "report-sheet: conversation report failed",
+                line: words.problem(error),
+                track: "report-sheet: outside report failed",
               }),
           },
         );

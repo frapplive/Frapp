@@ -54,9 +54,19 @@ export class CreateConversationReportDto extends ReportReasonDto {
   channel_id: string;
 }
 
+export class CreateRequestReportDto extends ReportReasonDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'A request the caller was sent.',
+  })
+  @IsUUID()
+  request_id: string;
+}
+
 export class ConversationReportDto {
   @ApiProperty({
-    description: 'The caller’s earlier report on them here is still open.',
+    description:
+      'The caller already reported this conversation or request, and that report is still open.',
   })
   already_reported: boolean;
 }

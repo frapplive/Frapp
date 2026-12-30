@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useState } from "react";
+import { Children, createContext, type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ScreenBottomEdge } from "@/lib/keyboard";
 import {
@@ -9,11 +9,53 @@ import {
   size,
   space,
 } from "@repo/theme/phone";
-import { BAR_EDGE } from "@repo/ui/phone/stands-on";
+import { BAR_EDGE, OnBarProvider } from "@repo/ui/phone/stands-on";
 import { Glass } from "@repo/ui/phone/glass";
 
 /** Says the words need more than the room beside Send (`DropWords`). */
 export const DropRoomContext = createContext<(tall: boolean) => void>(() => {});
+
+/** Where the bar stands, on a page that draws its own. */
+function BarPlace({
+  children,
+  testID,
+}: {
+  children: ReactNode;
+  testID?: string;
+}) {
+  return (
+    <ScreenBottomEdge
+      gap={space[2]}
+      rests={size.floatingBarFoot}
+      pointerEvents="box-none"
+      style={styles.foot}
+      testID={testID}
+    >
+      {children}
+    </ScreenBottomEdge>
+  );
+}
+
+/**
+ * Two answers where the words are written, until one is given. As tall as the
+ * box with a line in it (`DropFoot`), which takes its place.
+ */
+export function DropAnswers({ children }: { children: ReactNode }) {
+  return (
+    <BarPlace>
+      <View style={styles.drop} testID="drop">
+        <Glass style={styles.glass} />
+        <OnBarProvider value="own">
+          <View style={styles.row} testID="drop-answers">
+            {Children.map(children, (answer) => (
+              <View style={styles.answer}>{answer}</View>
+            ))}
+          </View>
+        </OnBarProvider>
+      </View>
+    </BarPlace>
+  );
+}
 
 /**
  * The bar's shape where a page is for writing (#9140): the same glass, in the
@@ -67,13 +109,7 @@ export function DropFoot({
   const [tall, setTall] = useState(false);
   const leads = Boolean(start);
   return (
-    <ScreenBottomEdge
-      gap={space[2]}
-      rests={size.floatingBarFoot}
-      pointerEvents="box-none"
-      style={styles.foot}
-      testID={testID}
-    >
+    <BarPlace testID={testID}>
       <View style={styles.drop} testID="drop">
         {asFrapp ? (
           <View style={[styles.glass, styles.frapp]} testID="drop-frapp" />
@@ -127,7 +163,7 @@ export function DropFoot({
           {after}
         </View>
       </View>
-    </ScreenBottomEdge>
+    </BarPlace>
   );
 }
 
@@ -145,6 +181,8 @@ const styles = StyleSheet.create({
   },
   drop: { paddingHorizontal: BAR_EDGE, paddingBottom: BAR_EDGE },
   glass: { ...StyleSheet.absoluteFill, borderRadius: radius.drop },
+  // Halves, whatever their words.
+  answer: { flex: 1 },
   // Out to the glass's own edge, so a strip of photos scrolls under its
   // corners and never past them.
   over: {

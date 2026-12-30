@@ -40,7 +40,8 @@ function chapterChannelIds(queryClient: QueryClient): Set<string> {
 /**
  * Reads again the summaries the touched channels are drawn from: the
  * chapter's own, the conversations between chapters, or both for a channel
- * neither holds, which may be new to either. So a message in a busy chapter
+ * neither holds, which may be new to either. `requests` reads the shared list
+ * whatever was touched. So a message in a busy chapter
  * channel costs no read of the shared list, nor the other way round.
  *
  * The inbox also reports the member's other chapters. A channel that a full
@@ -49,13 +50,13 @@ function chapterChannelIds(queryClient: QueryClient): Set<string> {
  */
 function createSummaryRefresh(
   queryClient: QueryClient,
-): (touched: ReadonlySet<string> | "all") => void {
+): (touched: ReadonlySet<string> | "all", requests: boolean) => void {
   let elsewhere = { among: "", ids: new Set<string>() };
   const updates = () =>
     [CHANNEL_UNREAD_COUNTS_KEY, SHARED_CONVERSATIONS_KEY].map(
       (key) => queryClient.getQueryState(key)?.dataUpdateCount ?? 0,
     );
-  return (touched) => {
+  return (touched, requests) => {
     if (touched === "all") {
       invalidateChannelSummaries(queryClient);
       return;
@@ -79,7 +80,7 @@ function createSummaryRefresh(
       if ([...touched].some((id) => chapter.has(id))) {
         invalidateChapterSummaries(queryClient);
       }
-      if ([...touched].some((id) => shared.has(id))) {
+      if (requests || [...touched].some((id) => shared.has(id))) {
         void invalidateSharedConversations(queryClient);
       }
       return;
@@ -248,6 +249,8 @@ export interface ChatActivityHandler {
  *   still, until the held stamp lands.
  * - A `changed` (an edit or delete, #4442) reads them again and stamps
  *   nothing: no new message arrived to be read.
+ * - A `requests` reads the conversations between chapters, whose list holds
+ *   the requests too.
  * - Anything else reads them again.
  * - A `resync` reads every summary again, and first re-stamps the channel being looked
  *   at: whatever arrived in it while the app was away, the member is now
@@ -294,7 +297,9 @@ export function createChatActivityHandler(
   const touch = (channelId: string) => {
     if (touched !== "all") touched.add(channelId);
   };
-  const isTouched = () => touched === "all" || touched.size > 0;
+  /** Whether a request between chapters changed, which no channel says. */
+  let requests = false;
+  const isTouched = () => touched === "all" || touched.size > 0 || requests;
   const refreshSummaries = createSummaryRefresh(options.queryClient);
   const stamps = new Set<string>();
   let disposed = false;
@@ -326,8 +331,9 @@ export function createChatActivityHandler(
     // The re-read waits for the held stamp's round, at most one window
     // (#5937), or for the stamp being dropped.
     if (heldStamps.size > 0) return;
-    refreshSummaries(touched);
+    refreshSummaries(touched, requests);
     touched = new Set();
+    requests = false;
   };
 
   const flush = () => {
@@ -497,6 +503,8 @@ export function createChatActivityHandler(
       // what arrived while away has to be read at once.
       const viewed = options.viewing();
       if (viewed) stampNow(viewed);
+    } else if (activity.type === "requests") {
+      requests = true;
     } else if (activity.type === "changed") {
       touch(activity.channelId);
     } else {
@@ -522,6 +530,7 @@ export function createChatActivityHandler(
     heldStamps.clear();
     stamps.clear();
     touched = new Set();
+    requests = false;
   };
 
   return { handle, flushStamps, dispose };

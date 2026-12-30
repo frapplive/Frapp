@@ -245,7 +245,9 @@ describe("a channel's members on the phone", () => {
       act(() => tree!.unmount());
       await between();
       await act(async () => pressed("Kai Brooks")[0]!.props.onPress());
-      expect(push).toHaveBeenLastCalledWith(otherPersonPath("kai", "b", "c1"));
+      expect(push).toHaveBeenLastCalledWith(
+        otherPersonPath("kai", "b", { openIn: "c1" }),
+      );
     });
 
     it("opens nobody at another chapter from a council's announcements", async () => {

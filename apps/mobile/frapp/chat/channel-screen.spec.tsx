@@ -592,7 +592,7 @@ vi.mock("@repo/hooks", async () => {
       enabled: boolean,
     ) => ({ data: enabled ? state.attachments[messageId] : undefined }),
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
-    useReportConversation: () => ({
+    useReportOutside: () => ({
       mutate: state.reportConversation,
       isPending: false,
     }),
@@ -866,6 +866,7 @@ import {
 } from "@repo/chat-core/first-message";
 import {
   backLabel,
+  REQUESTS_ALL,
   CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
@@ -4844,7 +4845,9 @@ describe("a channel on the phone", () => {
               name: "(tabs)",
               state: { index: 0, routes: [{ name: "chat" }] },
             },
-            ...(page ? [{ key: "page", name: page }] : []),
+            ...(page
+              ? [{ key: "page", name: page, params: { request: REQUESTS_ALL } }]
+              : []),
             { key: "here", name: "channel" },
           ],
         }),
@@ -4855,6 +4858,7 @@ describe("a channel on the phone", () => {
       for (const [page, to] of [
         [null, SHELL_WORDS.chat],
         ["messages", MESSAGES_PAGE_WORDS.title],
+        ["message-request", BETWEEN_WORDS.requests],
       ] as const) {
         await act(async () => {
           tree = create(
@@ -6001,7 +6005,7 @@ describe("a channel on the phone", () => {
       vi.mocked(push).mockClear();
       await act(async () => name.props.onPress());
       expect(push).toHaveBeenCalledExactlyOnceWith(
-        otherPersonPath("kai", "b", "ch1"),
+        otherPersonPath("kai", "b", { openIn: "ch1" }),
       );
     });
 
@@ -6014,7 +6018,7 @@ describe("a channel on the phone", () => {
       const door = row.find((node) => (node.type as unknown) === "Pressable");
       await act(async () => door.props.onPress());
       expect(expoRouter.useRouter().push).toHaveBeenLastCalledWith(
-        otherPersonPath("kai", "b", "ch1"),
+        otherPersonPath("kai", "b", { openIn: "ch1" }),
       );
     });
 
@@ -6220,7 +6224,7 @@ describe("a channel on the phone", () => {
       );
       await act(async () => line()!.props.onPress());
       expect(expoRouter.useRouter().push).toHaveBeenCalledExactlyOnceWith(
-        otherPersonPath("kai", "delta", "ch1"),
+        otherPersonPath("kai", "delta", { openIn: "ch1" }),
       );
     });
 
@@ -6281,7 +6285,7 @@ describe("a channel on the phone", () => {
       await press(REPORT_REASON_OPTIONS[0]!.label);
       await press(REPORT_SEND_LABEL);
       expect(state.reportConversation).toHaveBeenCalledWith(
-        expect.objectContaining({ channelId: "ch1" }),
+        expect.objectContaining({ of: { channelId: "ch1" } }),
         expect.anything(),
       );
     });

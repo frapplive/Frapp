@@ -6,7 +6,10 @@ import type {
 } from '@repo/validation';
 import type { BillingReminder } from '../utils/billing-reminders';
 import type { CouncilReviewFacts } from '../entities/council-review.entity';
-import type { ChatReportReason } from '../entities/chat-moderation.entity';
+import type {
+  ChatReportReason,
+  SharedReportAbout,
+} from '../entities/chat-moderation.entity';
 import type { ClaimedSuggestionMail } from '../entities/suggestion.entity';
 
 export const EMAIL_PROVIDER = 'EMAIL_PROVIDER';
@@ -153,9 +156,11 @@ export interface SendSuggestionEmailParams {
   url: string;
 }
 
-/** A message reported between chapters, to the team. Never what it said. */
+/** Something reported between chapters, to the team. Never what it said. */
 export interface SendSharedReportEmailParams {
   reason: ChatReportReason;
+  /** Null is a message or a conversation. */
+  about: SharedReportAbout | null;
   /** The team's page of reports. */
   url: string;
 }

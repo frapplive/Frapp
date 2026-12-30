@@ -15,6 +15,8 @@ import { ROUTE_WORDS } from "../shell/move-screen";
  * phone's twin: `apps/mobile/frapp/ui/quiet-name-coverage.spec.ts`.
  */
 const NOT_QUIET: Record<string, string> = {
+  "asked-to-join: decline":
+    "Who asked to join the chapter, on its members page.",
   "Copy link": "The same words as on any link.",
   "Copy sign-up link": "The form's own link, which names no one.",
   "Couldn't close the form": "The same words as on a chat's form.",

@@ -16,6 +16,7 @@ const report = (over: Partial<FrappReport> = {}): FrappReport => ({
   id: 'report-1',
   created_at: AT,
   status: 'open',
+  about: null,
   reason: 'harassment',
   note: 'Again',
   words: 'go away',
@@ -248,6 +249,81 @@ describe('TeamReportService', () => {
       ConflictError,
     );
     expect(handling.removeReportedMessage).not.toHaveBeenCalled();
+  });
+
+  it('shows a request as one, from no conversation and with nothing to remove', async () => {
+    const { service, handling } = setup(
+      report({
+        about: 'request',
+        words: 'Joint philanthropy?',
+        message_id: null,
+        channel_id: null,
+        channel_type: null,
+        council_id: null,
+        council_name: null,
+        job: null,
+        message_gone: true,
+      }),
+    );
+    const { reports } = await service.list(REVIEWER, {
+      view: 'open',
+      before: null,
+    });
+    expect(reports[0]).toMatchObject({
+      kind: 'request',
+      words: 'Joint philanthropy?',
+      messages: [],
+      message_gone: true,
+      where: { council_name: null, job: null, direct: false },
+      reported_by: { name: 'Sam Reyes', chapter_name: 'Gamma Delta' },
+    });
+    await expect(service.removeMessage(REVIEWER, 'report-1')).rejects.toThrow(
+      ConflictError,
+    );
+    expect(handling.removeReportedMessage).not.toHaveBeenCalled();
+  });
+
+  it('shows someone whose requests keep being declined, whom nobody reported and the team can stop', async () => {
+    const { service, shared, handling } = setup(
+      report({
+        about: 'declines',
+        reason: 'other',
+        note: null,
+        words: null,
+        message_id: null,
+        channel_id: null,
+        channel_type: null,
+        council_id: null,
+        council_name: null,
+        job: null,
+        message_gone: true,
+        reported_by_name: null,
+        reporter_chapter_id: null,
+        reported_by_chapter_name: null,
+      }),
+    );
+    const { reports } = await service.list(REVIEWER, {
+      view: 'open',
+      before: null,
+    });
+    expect(reports[0]).toMatchObject({
+      kind: 'declines',
+      words: null,
+      messages: [],
+      message_gone: true,
+      where: { council_name: null, job: null, direct: false },
+      person: { name: 'Jordan Ellis', chapter_name: 'Alpha Beta' },
+      reported_by: null,
+    });
+    await expect(service.removeMessage(REVIEWER, 'report-1')).rejects.toThrow(
+      ConflictError,
+    );
+    expect(handling.removeReportedMessage).not.toHaveBeenCalled();
+
+    await service.stop(REVIEWER, 'report-1', 'week');
+    await service.close(REVIEWER, 'report-1');
+    expect(shared.stop).toHaveBeenCalledTimes(1);
+    expect(handling.resolveReport).toHaveBeenCalledTimes(1);
   });
 
   it('stops who wrote it for seven days or with no end, and never closes it', async () => {

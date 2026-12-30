@@ -444,6 +444,10 @@ const HTTP_LEDGER: Record<string, Entry> = {
     status: 'no-foreign-content',
     why: 'Answers only whether the caller had already reported them.',
   },
+  ChatReportController_reportRequest_v1: {
+    status: 'no-foreign-content',
+    why: 'Answers only whether the caller had already reported it.',
+  },
   ChatReportController_listReports_v1: {
     status: 'not-hidden',
     why: 'The officer queue. "A `channels:manage` holder reviewing a report sees the content as filed."',
@@ -486,7 +490,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   SharedConversationController_list_v1: {
     status: 'open',
     issues: [9340],
-    why: 'The latest message: `shared_conversations` skips a sender the caller blocked in any chapter. Masked once the scenario that proves it is named here.',
+    why: 'The latest message: `shared_conversations` skips a sender the caller blocked in any chapter, and a request from one is left out. Masked once the scenario that proves it is named here.',
   },
   SharedConversationController_people_v1: {
     status: 'no-foreign-content',
@@ -496,6 +500,24 @@ const HTTP_LEDGER: Record<string, Entry> = {
     status: 'open',
     issues: [9340],
     why: 'The row the list answers, by the same read: `shared_dms` skips a sender the caller blocked in any chapter.',
+  },
+  SharedConversationController_sendRequest_v1: {
+    status: 'open',
+    issues: [9340],
+    why: 'The caller’s own words, or the conversation it turned out to be, by the same read as the list.',
+  },
+  SharedConversationController_openRequest_v1: {
+    status: 'no-foreign-content',
+    why: 'Returns nothing.',
+  },
+  SharedConversationController_acceptRequest_v1: {
+    status: 'open',
+    issues: [9340],
+    why: 'The row the list answers, by the same read. A request from someone the caller blocked answers 404.',
+  },
+  SharedConversationController_declineRequest_v1: {
+    status: 'no-foreign-content',
+    why: 'Returns nothing.',
   },
   OtherChaptersController_list_v1: {
     status: 'no-foreign-content',
@@ -1117,6 +1139,17 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   'application/services/service-entry.service.ts': {
     calls: 4,
     entries: [MEMBER_TEXT],
+  },
+  // A request to write to an officer elsewhere, and its yes. Neither quotes the
+  // words, and the asked person never meets one from somebody they blocked.
+  'application/services/shared-request.service.ts': {
+    calls: 2,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Says who asked, or who accepted, and from which chapter. The words of the request are never in it.',
+      },
+    ],
   },
   // Study hours set or changed (#8758), to each member who owes them: "3 hours
   // every week". The amount and the day, and nothing anyone wrote.

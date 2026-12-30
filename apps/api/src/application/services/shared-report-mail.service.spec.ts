@@ -12,6 +12,7 @@ const owed = (over: Partial<ClaimedReportMail> = {}): ClaimedReportMail => ({
   attempts: 1,
   reason: 'harassment',
   reporter_chapter_id: 'chapter-1',
+  about: null,
   ...over,
 });
 
@@ -19,6 +20,7 @@ function setup(claimed: ClaimedReportMail[]) {
   const repo = {
     claimMail: jest.fn().mockResolvedValue(claimed),
     markMailed: jest.fn().mockResolvedValue(undefined),
+    reportDeclinedRequests: jest.fn().mockResolvedValue(0),
   };
   const email = { sendSharedReportEmail: jest.fn().mockResolvedValue(true) };
   const analytics = { trackForChapter: jest.fn().mockResolvedValue(undefined) };
@@ -42,9 +44,12 @@ describe('SharedReportMailService', () => {
     expect(repo.claimMail).toHaveBeenCalledWith(1, 'report-1');
     expect(email.sendSharedReportEmail).toHaveBeenCalledWith({
       reason: 'harassment',
+      about: null,
       url: 'https://app.example.com/team/reports',
     });
     expect(repo.markMailed).toHaveBeenCalledWith('report-1');
+    // Only the sweep looks: a sender could time it after a decline.
+    expect(repo.reportDeclinedRequests).not.toHaveBeenCalled();
     expect(analytics.trackForChapter).toHaveBeenCalledWith(
       'reported-message-emailed',
       'chapter-1',
@@ -72,6 +77,27 @@ describe('SharedReportMailService', () => {
     await expect(service.sendDue()).resolves.toEqual({ sent: 1, failed: 0 });
     expect(repo.markMailed).toHaveBeenCalledWith('report-1');
     expect(analytics.trackForChapter).not.toHaveBeenCalled();
+  });
+
+  it('first reports whoever keeps being declined, then mails that too', async () => {
+    const { service, repo, email, analytics } = setup([
+      owed({ about: 'declines', reason: 'other', reporter_chapter_id: null }),
+    ]);
+    await expect(service.sendDue()).resolves.toEqual({ sent: 1, failed: 0 });
+    expect(
+      repo.reportDeclinedRequests.mock.invocationCallOrder[0],
+    ).toBeLessThan(repo.claimMail.mock.invocationCallOrder[0]);
+    expect(email.sendSharedReportEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ about: 'declines' }),
+    );
+    expect(analytics.trackForChapter).not.toHaveBeenCalled();
+  });
+
+  it('sends every other email when looking for them fails', async () => {
+    const { service, repo } = setup([owed()]);
+    repo.reportDeclinedRequests.mockRejectedValue(new Error('down'));
+    await expect(service.sendDue()).resolves.toEqual({ sent: 1, failed: 0 });
+    expect(repo.markMailed).toHaveBeenCalledWith('report-1');
   });
 
   it('leaves one that did not go owed', async () => {

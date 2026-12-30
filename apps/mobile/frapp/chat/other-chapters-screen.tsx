@@ -21,8 +21,8 @@ import { Screen } from "../ui/screen";
 import { OutsidePeople, usePickOutside } from "./other-chapters";
 
 /**
- * The other chapters someone can write to, pushed over New message: a press on
- * one opens its officers, and the bar's search finds a chapter or a person by
+ * The other chapters someone can write to or ask, pushed over New message: a
+ * press on one opens its officers, and the bar's search finds a chapter or a person by
  * name. What it holds is `useOtherChaptersList`'s, as on web.
  */
 export function OtherChaptersScreen() {

@@ -1006,6 +1006,9 @@ describe('Cross-tenant isolation (e2e)', () => {
     const DIRECT = '12121212-1212-4212-8212-121212121212';
     const DIRECT_MESSAGE = '34343434-3434-4434-8434-343434343434';
     const SECRET = 'Can we borrow the tent on Friday?';
+    /** A request sent to whoever has a place, in the chapter it is in. */
+    const REQUEST = '56565656-5656-4656-8656-565656565656';
+    const REQUEST_SECRET = 'Could you lend us your grill next week?';
     /** Whose places it has: the user, and the chapter they talk from. */
     type Place = [user: string, chapter: string];
     let asked: [name: string, args: Record<string, unknown>][];
@@ -1056,6 +1059,17 @@ describe('Cross-tenant isolation (e2e)', () => {
         },
       ];
       asked = [];
+      // What the database asks before it answers about a request.
+      const isAsked = ({
+        p_user_id,
+        p_chapter_id,
+        p_id = REQUEST,
+      }: Record<string, unknown>) =>
+        p_id === REQUEST &&
+        places.some(
+          ([user, chapter]) =>
+            user === USER_B && user === p_user_id && chapter === p_chapter_id,
+        );
       const record =
         (name: string, answer: (args: Record<string, unknown>) => unknown) =>
         (args: Record<string, unknown>) => {
@@ -1095,6 +1109,42 @@ describe('Cross-tenant isolation (e2e)', () => {
           () => [],
         ),
         find_chapters_between: record('find_chapters_between', () => []),
+        shared_requests_sent: record('shared_requests_sent', () => []),
+        shared_requests_received: record('shared_requests_received', (args) =>
+          isAsked(args)
+            ? [
+                {
+                  id: REQUEST,
+                  user_id: USER_A,
+                  chapter_id: CHAPTER_A,
+                  words: REQUEST_SECRET,
+                  sent_at: '2026-12-02T00:00:00.000Z',
+                  opened: false,
+                  name: 'Alice',
+                  avatar_url: null,
+                  title: null,
+                  chapter_name: 'Chapter A',
+                  chapter_kind: 'chapter',
+                  branding: null,
+                },
+              ]
+            : [],
+        ),
+        send_shared_request: record('send_shared_request', () => ({
+          refused: 'not_found',
+        })),
+        open_shared_request: record('open_shared_request', isAsked),
+        accept_shared_request: record('accept_shared_request', (args) =>
+          isAsked(args) ? { refused: 'stopped' } : null,
+        ),
+        decline_shared_request: record('decline_shared_request', isAsked),
+        report_shared_request: record(
+          'report_shared_request',
+          ({ p_reporter, ...args }) =>
+            isAsked({ ...args, p_user_id: p_reporter })
+              ? { id: TASK_A, created: false }
+              : null,
+        ),
       });
     }
 
@@ -1142,6 +1192,23 @@ describe('Cross-tenant isolation (e2e)', () => {
       ],
     ];
 
+    /** Every way to look at or answer a request to start one. */
+    const ANSWERS: typeof WAYS_IN = [
+      ['post', `/shared-conversations/requests/${REQUEST}/open`],
+      ['post', `/shared-conversations/requests/${REQUEST}/accept`],
+      ['post', `/shared-conversations/requests/${REQUEST}/decline`],
+      [
+        'post',
+        `/shared-conversations/requests/${REQUEST}/decline`,
+        { block: true },
+      ],
+      [
+        'post',
+        '/chat/reports/requests',
+        { request_id: REQUEST, reason: 'harassment' },
+      ],
+    ];
+
     const SEARCH: (typeof WAYS_IN)[number] = [
       'get',
       `/search?q=tent&fromUserId=${USER_A}`,
@@ -1163,6 +1230,14 @@ describe('Cross-tenant isolation (e2e)', () => {
       const read = await ask(WAYS_IN[0], CHAPTER_B);
       expect(read.status).toBe(200);
       expect(JSON.stringify(read.body)).toContain(SECRET);
+
+      const list = await ask(['get', '/shared-conversations'], CHAPTER_B);
+      expect(JSON.stringify(list.body)).toContain(REQUEST_SECRET);
+      const answers: number[] = [];
+      for (const answer of ANSWERS) {
+        answers.push((await ask(answer, CHAPTER_B)).status);
+      }
+      expect(answers).toEqual([204, 403, 204, 204, 201]);
     });
 
     it.each<[who: string, chapter: string, bobIn: string[], places: Place[]]>([
@@ -1193,13 +1268,16 @@ describe('Cross-tenant isolation (e2e)', () => {
       ['someone who has lost their place', CHAPTER_B, [CHAPTER_B], []],
     ])('gives nothing to %s', async (_, chapter, bobIn, places) => {
       await bootWith(bobIn, places);
-      for (const way of WAYS_IN) {
+      for (const way of [...WAYS_IN, ...ANSWERS]) {
         const res = await ask(way, chapter);
         expect([way[1], res.status]).toEqual([way[1], 404]);
         expect(JSON.stringify(res.body)).not.toMatch(
           new RegExp(`${SECRET.slice(0, 12)}|${USER_A}|${CHAPTER_A}`),
         );
       }
+      const list = await ask(['get', '/shared-conversations'], chapter);
+      expect(list.status).toBe(200);
+      expect(list.body.requests).toEqual({ received: [], sent: [] });
       // Nor does looking for its words.
       const found = await ask(SEARCH, chapter);
       expect(found.status).toBe(200);
@@ -1208,7 +1286,7 @@ describe('Cross-tenant isolation (e2e)', () => {
 
     it('is closed to someone removed from the chapter they talked from', async () => {
       await bootWith([CHAPTER_C], [[USER_B, CHAPTER_B]]);
-      for (const way of WAYS_IN) {
+      for (const way of [...WAYS_IN, ...ANSWERS]) {
         const res = await ask(way, CHAPTER_B);
         expect([way[1], res.status]).toEqual([way[1], 403]);
         expectDeniedBody(res.body, 'chapter.context.invalid');
@@ -1228,6 +1306,17 @@ describe('Cross-tenant isolation (e2e)', () => {
           '/shared-conversations',
           { user_id: USER_A, chapter_id: CHAPTER_A },
         ],
+        [
+          'post',
+          '/shared-conversations/requests',
+          {
+            user_id: USER_A,
+            chapter_id: CHAPTER_A,
+            content: 'Hi',
+            client_message_id: TASK_A,
+          },
+        ],
+        ...ANSWERS,
       ];
       for (const other of others) {
         asked = [];
@@ -1251,6 +1340,40 @@ describe('Cross-tenant isolation (e2e)', () => {
       expect(asked.length).toBe(before);
     });
 
+    it('sends on the words of a request as typed, and a block only when asked for', async () => {
+      await bootWith([CHAPTER_B], [[USER_B, CHAPTER_B]]);
+      const words =
+        'Swap weeks?\n\nSee https://Example.test/A%20b & <tell> me 👋';
+      await ask(
+        [
+          'post',
+          '/shared-conversations/requests',
+          {
+            user_id: USER_A,
+            chapter_id: CHAPTER_A,
+            content: words,
+            client_message_id: TASK_A,
+          },
+        ],
+        CHAPTER_B,
+      );
+      for (const body of [undefined, {}, { block: false }, { block: true }]) {
+        await ask(
+          ['post', `/shared-conversations/requests/${REQUEST}/decline`, body],
+          CHAPTER_B,
+        );
+      }
+      const given = (name: string, arg: string) =>
+        asked.flatMap(([fn, args]) => (fn === name ? [args[arg]] : []));
+      expect(given('send_shared_request', 'p_words')).toEqual([words]);
+      expect(given('decline_shared_request', 'p_block')).toEqual([
+        false,
+        false,
+        false,
+        true,
+      ]);
+    });
+
     it('says the same about a person at the wrong chapter as about nobody', async () => {
       await bootWith([CHAPTER_B], []);
       const bodies = new Set<string>();
@@ -1272,7 +1395,20 @@ describe('Cross-tenant isolation (e2e)', () => {
           ],
           CHAPTER_B,
         );
-        for (const res of [card, start]) {
+        const request = await ask(
+          [
+            'post',
+            '/shared-conversations/requests',
+            {
+              user_id: user,
+              chapter_id: chapter,
+              content: 'Hi',
+              client_message_id: TASK_A,
+            },
+          ],
+          CHAPTER_B,
+        );
+        for (const res of [card, start, request]) {
           expect(res.status).toBe(404);
           bodies.add(JSON.stringify({ ...res.body, requestId: null }));
         }

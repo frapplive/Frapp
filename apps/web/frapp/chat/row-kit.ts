@@ -159,6 +159,11 @@ export type RowKit = {
    * hosts it, and the card then offers neither.
    */
   openForm?: ((message: ChatMessage, view: FormPageView) => void) | null;
+  /**
+   * Nothing in the words opens: a request's links wait until it is accepted.
+   * Left out, they do.
+   */
+  links?: false;
 };
 
 /** The density a row draws in: Cozy where none is set. */

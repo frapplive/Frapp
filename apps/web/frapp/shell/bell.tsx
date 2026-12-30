@@ -37,6 +37,7 @@ import { errorToast } from "@repo/ui/web/toast";
 import { UnreadDot } from "@repo/ui/web/unread";
 import { countLabel } from "@repo/validation";
 import { moveScreenFor } from "./move-screen";
+import { requestAddress } from "./open-channel";
 import {
   CHAT_PATH,
   JOIN_REQUESTS_PATH,
@@ -94,6 +95,8 @@ function destinationAddress(opens: NotificationDestination): string {
     case "chat":
       // A direct conversation's address moves itself to Messages.
       return chatDeepLink(opens);
+    case "message-request":
+      return requestAddress(opens.requestId);
     case "reports":
       return REPORT_QUEUE_PATH;
     case "school-and-council":
@@ -145,6 +148,9 @@ function screensOf(opens: NotificationDestination): readonly string[] {
   switch (opens.to) {
     case "chat":
       return ["chat/channel", "messages/channel"];
+    case "message-request":
+      // One since accepted moves on to its conversation.
+      return ["messages/request", "messages/channel"];
     case "reports":
       return ["settings/chapter/chat"];
     case "school-and-council":

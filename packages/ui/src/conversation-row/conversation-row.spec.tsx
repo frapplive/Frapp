@@ -7,6 +7,9 @@ import { conversationRowLook } from "./conversation-row.look";
 import { ConversationRow as PhoneRow } from "./conversation-row.phone";
 import { conversationRowStates } from "./conversation-row.states";
 import { ConversationRow as WebRow } from "./conversation-row.web";
+import { CONVERSATION_ROW_TRACK } from "./conversation-row.model";
+import { pressAttributes } from "../press-name/press-name.web";
+import { pressTag } from "../press-name/press-name.phone";
 
 type Menu = ComponentProps<typeof PhoneRow>["menu"];
 
@@ -50,6 +53,11 @@ describe.each(Object.entries(conversationRowStates))("%s", (_, state) => {
     const chapter = face?.chapter?.name ?? "";
     expect(said(phone).endsWith(`${title}${line ?? ""}`)).toBe(true);
     expect(said(web)).toContain(`${title}${chapter}${unread ?? ""}`);
+    const { track = CONVERSATION_ROW_TRACK } = state;
+    expect(web.findByType("button").props).toMatchObject(
+      pressAttributes(track),
+    );
+    expect(phone.findByType(Pressable).props).toMatchObject(pressTag(track));
     act(() => {
       web.findByType("button").props.onClick();
       phone.findByType(Pressable).props.onPress();

@@ -28,15 +28,17 @@ import {
   SkeletonNameCard,
   SkeletonTicket,
 } from "@repo/ui/web/skeleton";
+import { tellAs } from "@repo/ui/web/toast";
 import { MEMBER_CARD_CLASS } from "../directory/member-card";
 import {
   chatAddress,
   NEW_MESSAGE_ADDRESS,
+  requestAddress,
   useGoToConversation,
 } from "../shell/open-channel";
 import { AskFirst, BlockDialog } from "./moderation-dialogs";
 import { OutsideFailed } from "./other-chapters";
-import { ReportConversationDialog } from "./report-dialog";
+import { ReportOutsideDialog } from "./report-dialog";
 
 /**
  * Someone at another chapter, in the popup a member's card floats in
@@ -46,12 +48,18 @@ import { ReportConversationDialog } from "./report-dialog";
 export function OutsideCard({
   of,
   onClose,
+  request,
 }: {
   of: OutsidePersonOf;
   onClose: () => void;
+  /**
+   * The request it was opened from, which a report or a block from here is
+   * about and so answers.
+   */
+  request?: { id: string; onAnswered: () => void };
 }) {
   const { loading, failed, empty, card, line, canMessage, actions } =
-    useOutsideCard(of);
+    useOutsideCard(of, { openInRequest: request?.id });
   return (
     <div className={MEMBER_CARD_CLASS}>
       {card ? (
@@ -61,6 +69,7 @@ export function OutsideCard({
           canMessage={canMessage}
           actions={actions}
           onClose={onClose}
+          onAnswered={request?.onAnswered}
         />
       ) : failed ? (
         <OutsideFailed {...failed} />
@@ -85,25 +94,32 @@ function Person({
   canMessage,
   actions,
   onClose,
+  onAnswered,
 }: {
   card: OutsidePersonCard;
   onClose: () => void;
+  onAnswered?: () => void;
 } & Pick<
   ReturnType<typeof useOutsideCard>,
   "line" | "canMessage" | "actions"
 >) {
-  const [asking, setAsking] = useState<OutsideAction["ask"] | null>(null);
+  const [asking, setAsking] = useState<OutsideAction | null>(null);
   const { src, tint } = useOutsideFace()(card);
   const go = useGoToConversation();
   const write = useWriteToOutside(useChatViewerId(), {
     openConversation: (channelId) => go(chatAddress(channelId, "direct")),
+    openRequest: (requestId) => go(requestAddress(requestId)),
     openNewMessage: () => go(NEW_MESSAGE_ADDRESS),
+    tell: tellAs("outside-card: already asked"),
   });
-  const { user_id: userId, name, chapter, channel_id: channelId } = card;
+  const { user_id: userId, name, chapter } = card;
   const target = { userId, name };
   const closeAsk = () => setAsking(null);
+  const answered = () => {
+    if (asking?.of && "requestId" in asking.of) onAnswered?.();
+  };
   const unblock = useUnblockAsk(
-    asking === "unblock" ? target : null,
+    asking?.ask === "unblock" ? target : null,
     "between",
   );
   return (
@@ -119,10 +135,13 @@ function Person({
           actions.length > 0 ? (
             <MoreMenu
               label={DIRECTORY_WORDS.memberActions(name)}
-              entries={actions.map(({ ask, ...row }) => ({
-                ...row,
+              entries={actions.map((action) => ({
+                label: action.label,
+                track: action.track,
+                icon: action.icon,
+                danger: action.danger,
                 movesFocus: true,
-                onSelect: () => setAsking(ask),
+                onSelect: () => setAsking(action),
               }))}
               size="small"
             />
@@ -149,17 +168,23 @@ function Person({
           }}
         />
       ) : null}
-      <ReportConversationDialog
-        channelId={asking === "report" ? channelId : null}
+      <ReportOutsideDialog
+        of={asking?.ask === "report" ? asking.of : null}
         onClose={closeAsk}
+        onSent={answered}
       />
       <BlockDialog
-        target={asking === "block" ? target : null}
-        sharedChannelId={channelId}
+        target={asking?.ask === "block" ? target : null}
+        met={asking?.of}
         onClose={closeAsk}
         onNotAMember={closeAsk}
+        onBlocked={answered}
       />
-      <AskFirst open={asking === "unblock"} onClose={closeAsk} {...unblock} />
+      <AskFirst
+        open={asking?.ask === "unblock"}
+        onClose={closeAsk}
+        {...unblock}
+      />
     </>
   );
 }

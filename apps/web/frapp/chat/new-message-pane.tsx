@@ -17,6 +17,7 @@ import {
 import type { OutsidePersonRow } from "@repo/hooks/other-chapters-view";
 import { useNewMessage } from "@repo/hooks/use-new-message";
 import {
+  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   NEW_MESSAGE_WORDS,
@@ -35,7 +36,7 @@ import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { errorToast } from "@repo/ui/web/toast";
+import { errorToast, tellAs } from "@repo/ui/web/toast";
 import { Composer } from "./composer";
 import { OtherChaptersRow, OutsideFailed } from "./other-chapters";
 import { LitWords } from "@repo/ui/web/lit";
@@ -69,6 +70,7 @@ export function NewMessagePane({
   conversations,
   previewOf,
   onOpen,
+  onOpenRequest,
   onOtherChapters,
   onClose,
   back,
@@ -79,6 +81,8 @@ export function NewMessagePane({
   previewOf: (channel: ChatChannel) => string;
   /** Opens a conversation in this pane's place. */
   onOpen: (channelId: string) => void;
+  /** Opens a request already waiting, or the one just sent, in its place. */
+  onOpenRequest: (requestId: string) => void;
   /** Opens the other chapters there are to write to. */
   onOtherChapters: () => void;
   onClose: () => void;
@@ -91,6 +95,8 @@ export function NewMessagePane({
     // The one known from the last visit until the live read answers.
     draftOwner: useChatViewerId(),
     openConversation: onOpen,
+    openRequest: onOpenRequest,
+    tell: tellAs("new-message-pane: already asked"),
     failed: (line) =>
       errorToast({ line, track: "new-message-pane: error copy" }),
   });
@@ -366,6 +372,13 @@ export function NewMessagePane({
           ) : null}
         </div>
       </div>
+      <div aria-live="polite" className={cn("fr:shrink-0", edgeClass)}>
+        {form.asRequest ? (
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {BETWEEN_WORDS.goesAsRequest}
+          </p>
+        ) : null}
+      </div>
       <Composer
         // No conversation yet to answer in (#7370).
         askElsewhere="new"
@@ -386,7 +399,7 @@ export function NewMessagePane({
         }}
         onSaveEdit={() => Promise.resolve()}
         hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
-        needs={form.toSomeone ? null : NEW_MESSAGE_WORDS.needsSomeone}
+        needs={form.needs}
         // Once nobody else can be added, the words are what is left.
         takesFocus={form.alone}
         busy={form.starting}

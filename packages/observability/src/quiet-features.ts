@@ -1,7 +1,7 @@
 import { asWord, type Row } from "./row";
 
 /**
- * The quiet features: bid votes; reports and blocks; event excuses; recruits,
+ * The quiet features: bid votes; reports, blocks and declined requests; event excuses; recruits,
  * rush and interest forms. No row about one says who, because it would show how
  * someone voted, whom they reported or why they were away. The API decides it
  * for every row, whatever a client sent; the apps ask too, so that such a row
@@ -26,6 +26,8 @@ export const QUIET_ROUTES = [
   // Between chapters: whom someone blocked, and what Frapp's team is sent.
   "/v1/blocks",
   "/v1/team/reports",
+  // Saying no to someone's request, which can block them too.
+  "/v1/shared-conversations/requests/:id/decline",
   "/v1/ai/reports",
   "/v1/suggestions/blocks",
   "/v1/suggestions/:id/reports",
@@ -70,7 +72,7 @@ export function isQuietRequest(path: string, body?: unknown): boolean {
 }
 
 const QUIET_EVENT =
-  /(?:^|-)(?:bid|ballot|rush|recruit|pnm|interest|excuse|reported|(?:un)?blocked|council-school)/;
+  /(?:^|-)(?:bid|ballot|rush|recruit|pnm|interest|excuse|reported|request-declined|(?:un)?blocked|council-school)/;
 const QUIET_VALUE = /^(?:excused|report)$/i;
 
 /**
@@ -92,7 +94,7 @@ export function isQuietEvent(
 
 /** Officers' exports ("reports") are not members' reports. */
 const QUIET_NAME =
-  /(?:^|[^a-z])(?:bid|ballot|excuse|rush|recruit|pnm|interest|prospect|candidate|moderation|report(?!s(?:$|[^a-z]))|(?:un)?block)/i;
+  /(?:^|[^a-z])(?:bid|ballot|excuse|rush|recruit|pnm|interest|prospect|candidate|moderation|report(?!s(?:$|[^a-z]))|(?:un)?block|decline[^a-z]+(?:the[^a-z]+)?request)/i;
 
 /**
  * Pages of theirs, and names on them, that don't say so. `team` is Frapp's own

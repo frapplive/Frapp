@@ -31,6 +31,9 @@ describe("a quiet feature's names", () => {
     "settings-page/chapter-chat/tab/view",
     "settings-page/chapter-chat/view",
     "team/reports",
+    "Decline request",
+    "Decline-request:failed",
+    "Couldn't decline the request",
   ])("knows %s", (name) => expect(isQuietName(name)).toBe(true));
 
   it.each([
@@ -46,6 +49,8 @@ describe("a quiet feature's names", () => {
     "form",
     "Copy link",
     "Pick your school",
+    "Accept request: failed",
+    "message-request",
   ])("leaves %s alone", (name) => {
     expect(isQuietName(name)).toBe(false);
   });
@@ -61,6 +66,13 @@ describe("a quiet feature's rows", () => {
     [{ kind: "screen", name: "bid-vote" }],
     [{ kind: "act", name: "POST /v1/events/{eventId}/excuses" }],
     [{ kind: "act", name: "PATCH /v1/notifications/{id}/read" }],
+    [
+      {
+        kind: "act",
+        name: "POST /v1/shared-conversations/requests/{id}/decline",
+      },
+    ],
+    [{ kind: "fact", name: "shared-request-declined" }],
     // Whatever is done on one of its screens.
     [{ kind: "act", name: "GET /v1/members", screen: "rush" }],
     [{ kind: "fact", name: "message-reported" }],

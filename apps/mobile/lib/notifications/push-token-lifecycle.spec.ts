@@ -1,3 +1,4 @@
+import { PHONE_OPENS } from "@repo/validation";
 import { describe, expect, it, vi } from "vitest";
 import {
   deregisterStoredPushToken,
@@ -69,6 +70,7 @@ describe("registerCurrentPushToken", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
     });
     expect(d.remove).not.toHaveBeenCalled();
   });
@@ -80,6 +82,7 @@ describe("registerCurrentPushToken", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
       device_name: "ios 26.1 · iPhone 16",
     });
   });
@@ -91,6 +94,7 @@ describe("registerCurrentPushToken", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
       notifications_enabled: false,
     });
     expect(lastReportedNotificationsEnabled()).toBe(false);
@@ -108,6 +112,7 @@ describe("registerCurrentPushToken", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
     });
   });
 
@@ -118,6 +123,7 @@ describe("registerCurrentPushToken", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
       draws_chat_pushes: true,
     });
 
@@ -127,6 +133,7 @@ describe("registerCurrentPushToken", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
     });
   });
 
@@ -145,6 +152,7 @@ describe("registerCurrentPushToken", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
     });
   });
 
@@ -155,6 +163,7 @@ describe("registerCurrentPushToken", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
     });
     expect(d.stored.current).toEqual({
       id: "row-ExponentPushToken[new]",
@@ -180,6 +189,7 @@ describe("registerCurrentPushToken", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
     });
     expect(d.remove).toHaveBeenCalledWith("row-old");
     expect(d.stored.current).toEqual({
@@ -274,6 +284,7 @@ describe("registerCurrentPushToken overlap", () => {
       token: "ExponentPushToken[new]",
       opens_shared_chats: true,
       opens_shared_direct: true,
+      opens: [...PHONE_OPENS],
     });
   });
 });

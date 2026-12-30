@@ -9,6 +9,7 @@ import {
   notificationChatTarget,
   notificationDestination,
   notificationItemTarget,
+  notificationSourceKey,
   notificationSymbol,
   isTileKind,
   NOTIFICATION_BADGE,
@@ -304,6 +305,18 @@ describe("unreadNonChatNotificationCount", () => {
         "not a row",
       ]),
     ).toBe(2);
+  });
+
+  it("leaves out a request from another chapter, which rings no badge until it is accepted", () => {
+    expect(
+      unreadNonChatNotificationCount([
+        {
+          id: "q",
+          read_at: null,
+          data: { target: { screen: "chat", requestId: "q1" } },
+        },
+      ]),
+    ).toBe(0);
   });
 
   it("is 0 for anything that isn't a list", () => {
@@ -636,6 +649,22 @@ describe("notificationDestination", () => {
   });
 });
 
+describe("a request from another chapter", () => {
+  it("opens the request, whatever channel it names beside it", () => {
+    const target = { screen: "chat", requestId: "q1" };
+    const request = { to: "message-request", requestId: "q1" };
+    for (const more of [{}, { channelId: "q1" }]) {
+      const data = { target: { ...target, ...more }, chatKind: "dm" };
+      expect(notificationDestination({ title: "Kai Reyes", data })).toEqual(
+        request,
+      );
+      // No conversation: nothing is read, muted or grouped by it.
+      expect(notificationSourceKey(data)).toBeNull();
+      expect(notificationChatTarget({ data })).toBeNull();
+    }
+  });
+});
+
 describe("what a notification promises", () => {
   /** Each kind the API sends today: its category, its data and what it opens. */
   const SENT: readonly [
@@ -649,6 +678,7 @@ describe("what a notification promises", () => {
     ["announcements", { screen: "chat", channelId: "c1" }, "chat"],
     ["billing", { screen: "billing" }, "billing"],
     ["chat", { screen: "chat", channelId: "c1", threadRootId: "m1" }, "chat"],
+    ["chat", { screen: "chat", requestId: "q1" }, "message-request"],
     ["council", { screen: "council_link" }, "school-and-council"],
     ["council", { screen: "council_chapters" }, "council-chapters"],
     ["council", { screen: "members" }, "place"],

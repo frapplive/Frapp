@@ -16,7 +16,10 @@ import {
   NotFoundError,
 } from '#domain/errors/domain-error';
 import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
-import { ChatFirstTextError } from '#domain/repositories/chat.repository.interface';
+import {
+  ChatFirstTextError,
+  ChatMessageDuplicateError,
+} from '#domain/repositories/chat.repository.interface';
 import { PollService } from './poll.service';
 
 /**
@@ -164,6 +167,11 @@ describe('a conversation between chapters', () => {
           size_bytes: 10,
         },
       ],
+    });
+
+    it('asks about a request only between two people', async () => {
+      await send();
+      expect(f.mockSharedRepo.acceptRequestByWriting).not.toHaveBeenCalled();
     });
 
     it('takes a file from the council’s folder and refuses one from the chapter’s', async () => {
@@ -642,6 +650,50 @@ describe('a conversation between chapters', () => {
         channel_id: 'job',
         from_chapter_id: CHAPTER,
       });
+    });
+
+    it('accepts what the other person had asked, once the message has landed', async () => {
+      f.mockSharedRepo.acceptRequestByWriting.mockResolvedValue(true);
+      await send();
+      expect(f.mockSharedRepo.acceptRequestByWriting.mock.calls).toEqual([
+        [ME, 'job'],
+      ]);
+      expect(
+        f.mockSharedRepo.acceptRequestByWriting.mock.invocationCallOrder[0],
+      ).toBeGreaterThan(f.mockMessageRepo.create.mock.invocationCallOrder[0]);
+      expect(f.mockAnalytics.trackForChapter).toHaveBeenCalledWith(
+        'shared-request-accepted',
+        CHAPTER,
+        { how: 'wrote' },
+      );
+    });
+
+    it('counts nothing when they had asked nothing', async () => {
+      await send();
+      expect(f.mockAnalytics.trackForChapter).not.toHaveBeenCalledWith(
+        'shared-request-accepted',
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    it('still sends when that fails, and a retry of the send tries it again', async () => {
+      f.mockSharedRepo.acceptRequestByWriting.mockRejectedValueOnce(
+        new Error('down'),
+      );
+      await expect(send()).resolves.toMatchObject({ deduplicated: false });
+
+      f.mockMessageRepo.create.mockRejectedValueOnce(
+        new ChatMessageDuplicateError('job', ME, 'client-1'),
+      );
+      f.mockMessageRepo.findByClientMessageId.mockResolvedValue({
+        ...baseMessage,
+        id: 'new',
+      });
+      await expect(
+        send({ client_message_id: 'client-1' }),
+      ).resolves.toMatchObject({ deduplicated: true });
+      expect(f.mockSharedRepo.acceptRequestByWriting).toHaveBeenCalledTimes(2);
     });
 
     it('keeps its files in a folder of its own, and refuses any other', async () => {

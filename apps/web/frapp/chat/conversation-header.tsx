@@ -80,17 +80,11 @@ export function ConversationHeader({
       title={heading}
       titleMark={
         onOpenPerson ? (
-          <button
-            type="button"
-            {...pressAttributes(PERSON_PRESS)}
-            onClick={(event) => onOpenPerson(event.currentTarget)}
-            className={cn(
-              "fr:block fr:max-w-full fr:cursor-pointer fr:truncate fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:hover:underline",
-              FOCUS_INSIDE_CLASS,
-            )}
-          >
-            <EmojiText text={heading} />
-          </button>
+          <PersonName
+            name={heading}
+            track={PERSON_PRESS}
+            onOpen={onOpenPerson}
+          />
         ) : undefined
       }
       lead={
@@ -98,7 +92,7 @@ export function ConversationHeader({
           <>
             {back ? <PaneBack {...back} /> : null}
             {face ? (
-              <PersonFace onOpen={onOpenPerson}>
+              <PersonFace track={PERSON_PRESS} onOpen={onOpenPerson}>
                 <Face
                   name={title}
                   {...face}
@@ -202,11 +196,38 @@ export function ConversationHeader({
 /** What a press on their name or face is recorded under. */
 const PERSON_PRESS = "conversation-header: person";
 
+/** A header's name that opens whose it is. */
+export function PersonName({
+  name,
+  track,
+  onOpen,
+}: {
+  name: string;
+  track: string;
+  onOpen: (anchor: HTMLElement) => void;
+}) {
+  return (
+    <button
+      type="button"
+      {...pressAttributes(track)}
+      onClick={(event) => onOpen(event.currentTarget)}
+      className={cn(
+        "fr:block fr:max-w-full fr:cursor-pointer fr:truncate fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:hover:underline",
+        FOCUS_INSIDE_CLASS,
+      )}
+    >
+      <EmojiText text={name} />
+    </button>
+  );
+}
+
 /** Their face is the same press as the name, which the keyboard stops at. */
-function PersonFace({
+export function PersonFace({
+  track,
   onOpen,
   children,
 }: {
+  track: string;
   onOpen?: (anchor: HTMLElement) => void;
   children: ReactNode;
 }) {
@@ -216,7 +237,7 @@ function PersonFace({
       type="button"
       tabIndex={-1}
       aria-hidden="true"
-      {...pressAttributes(PERSON_PRESS)}
+      {...pressAttributes(track)}
       onClick={(event) => onOpen(event.currentTarget)}
       className={cn(PART_PRESS_CLASS, "fr:rounded-full")}
     >

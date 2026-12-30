@@ -29,6 +29,14 @@ import {
 } from "@repo/hooks";
 import { useConversationFace } from "@repo/hooks/conversation-face";
 import { onFirstTry, useFirstHold } from "@repo/hooks/first-try";
+import {
+  messagesRows,
+  requestsNamed,
+  type SentRequest,
+  useRequestRows,
+  useRequests,
+  useRequestsRow,
+} from "@repo/hooks/message-requests";
 import { useChatTabCounts } from "@repo/hooks/tab-counts";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
@@ -37,6 +45,7 @@ import {
   isOneToOne,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
+  REQUESTS_ALL,
   SHELL_WORDS,
 } from "@repo/validation";
 import { useRouter } from "expo-router";
@@ -51,10 +60,16 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "@repo/ui/phone/toast";
-import { channelPath, channelPinnedPath, SHELL_PATHS } from "../shell/places";
+import {
+  channelPath,
+  channelPinnedPath,
+  requestPath,
+  SHELL_PATHS,
+} from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { useConversationActions } from "./conversation-menu";
+import { RequestsRow } from "./requests-screen";
 import { ThreadRows } from "./thread-rows";
 import { ViewWord } from "@repo/ui/phone/view-word";
 
@@ -132,6 +147,7 @@ export function MessagesScreen() {
         onClearSearch={() => setSearch("")}
         view={view}
         onOpen={(channelId) => open(channelPath(channelId))}
+        onRequest={(requestId) => open(requestPath(requestId))}
         onNew={startNew}
       />
     </Screen>
@@ -226,19 +242,28 @@ export function useListedConversations() {
  * line, Hide for a one-to-one or Leave for a group, each asked first
  * (`useConversationActions`). A hidden one's row only reopens it.
  *
- * With no conversation yet, the empty line offers New message (`onNew`).
+ * Requests from other chapters wait behind a row of their own over the list,
+ * and one the member sent stands among the conversations by its time. Neither
+ * is one, so neither has a menu or is in `useListedConversations`, which gives
+ * its rows' ids to what takes a channel. Under Unread the row stands while one
+ * of them hasn't been looked at.
+ *
+ * With nothing here yet, the empty line offers New message (`onNew`).
  */
 export function MessagesList({
   search,
   onClearSearch,
   view,
   onOpen,
+  onRequest,
   onNew,
 }: {
   search: string;
   onClearSearch: () => void;
   view: MessagesView;
   onOpen: (channelId: string) => void;
+  /** Opens a request, or the list of them (`REQUESTS_ALL`). */
+  onRequest: (requestId: string) => void;
   /** Starts a new message: the empty list's one action. */
   onNew?: () => void;
 }) {
@@ -247,6 +272,10 @@ export function MessagesList({
   const viewerId = useViewerUserId();
   const faceOf = useConversationFace();
   const unread = useAllUnread();
+  const { pinnedIds } = useSidebarPreferences();
+  const { received, sent } = useRequests();
+  const requestRowOf = useRequestRows();
+  const waiting = useRequestsRow(search);
   const threadsByChannel = useSidebarThreads();
   const [hiddenFolded, setHiddenFolded] = useState(true);
   const searching = search.trim().length > 0;
@@ -273,6 +302,16 @@ export function MessagesList({
     : onlyUnread
       ? ordered.filter((channel) => isUnread(channel.id))
       : ordered;
+  const rows = messagesRows(
+    matching,
+    onlyUnread ? [] : requestsNamed(sent, search),
+    {
+      latestAt: (channel) => latestById.get(channel.id)?.created_at,
+      pinned: (channel) => pinnedIds.has(channel.id),
+    },
+  );
+  const requests =
+    onlyUnread && received.every(({ opened }) => opened) ? null : waiting;
 
   const menus = useConversationMenus({ onOpen, titleOf, isUnread });
 
@@ -320,6 +359,22 @@ export function MessagesList({
     );
   };
 
+  const sentRow = (request: SentRequest) => {
+    const { id, title, face, line } = requestRowOf(request);
+    return (
+      <ConversationRow
+        key={id}
+        title={title}
+        face={face}
+        line={line}
+        status="sent"
+        unread={null}
+        track="Request row"
+        onPress={() => onRequest(id)}
+      />
+    );
+  };
+
   if (missing) {
     return missing.isError ? (
       <ErrorCard
@@ -339,7 +394,7 @@ export function MessagesList({
     );
   }
 
-  if (searching && matching.length === 0) {
+  if (searching && rows.length === 0 && !requests) {
     return (
       <NothingFound
         query={search}
@@ -348,14 +403,23 @@ export function MessagesList({
       />
     );
   }
-  if (ordered.length === 0 && hidden.length === 0)
+  if ([ordered, hidden, received, sent].every((each) => each.length === 0))
     return <EmptyPlace place="messages" onAdd={onNew} />;
 
   return (
     <View style={styles.list}>
-      {matching.length > 0 ? (
-        <Group>{matching.map((channel) => row(channel, false))}</Group>
-      ) : onlyUnread ? (
+      {requests ? (
+        <RequestsRow row={requests} onOpen={() => onRequest(REQUESTS_ALL)} />
+      ) : null}
+      {rows.length > 0 ? (
+        <Group>
+          {rows.map((each) =>
+            each.kind === "conversation"
+              ? row(each.conversation, false)
+              : sentRow(each.request),
+          )}
+        </Group>
+      ) : onlyUnread && !requests ? (
         <EmptyLine line={MESSAGES_PAGE_WORDS.noneUnread} />
       ) : null}
       {hidden.length > 0 && !searching && !onlyUnread ? (

@@ -37,6 +37,12 @@ import { withMentionsRead } from './chat-push-preview';
 import { tenantView, type CouncilEventTenant } from './council-event-views';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
 import { RbacService } from './rbac.service';
+import {
+  receivedRequestView,
+  sentRequestView,
+  type ReceivedRequestView,
+  type SentRequestView,
+} from './shared-request-views';
 
 interface SharedConversationView {
   id: string;
@@ -76,9 +82,17 @@ export interface SharedDirectView {
   texts_left: number | null;
   can_report: boolean;
   hidden: boolean;
+  /** The request it was, if it was one. */
+  request_id: string | null;
   unread: ReturnType<typeof unreadView>;
   latest: ReturnType<typeof latestView> | null;
   notification: ChannelNotificationView;
+}
+
+/** The one someone just started, or already had. */
+export interface StartedDirectView extends SharedDirectView {
+  /** Starting it accepted what the other person had asked. */
+  accepted: boolean;
 }
 
 type SharedStop = { until: string | null } | null;
@@ -87,6 +101,7 @@ export interface SharedConversationListView {
   stopped: SharedStop;
   finder: SharedFinderState;
   direct: SharedDirectView[];
+  requests: { received: ReceivedRequestView[]; sent: SentRequestView[] };
   councils: (CouncilEventTenant & { channels: SharedConversationView[] })[];
 }
 
@@ -118,15 +133,23 @@ export class SharedConversationService {
     chapterId: string,
     userId: string,
   ): Promise<SharedConversationListView> {
-    const [rows, directs, finder] = await Promise.all([
+    const [rows, directs, received, sent, finder] = await Promise.all([
       this.shared.findForPerson(chapterId, userId),
       this.shared.findDirects(chapterId, userId),
+      this.shared.findRequestsReceived(chapterId, userId),
+      this.shared.findRequestsSent(chapterId, userId),
       this.shared.finderState(chapterId, userId),
     ]);
     // Most members of most chapters: nothing more to read, and a stop has
     // nowhere to show.
-    if (rows.length === 0 && directs.length === 0) {
-      return { stopped: null, finder, direct: [], councils: [] };
+    if ([rows, directs, received, sent].every(({ length }) => length === 0)) {
+      return {
+        stopped: null,
+        finder,
+        direct: [],
+        requests: { received: [], sent: [] },
+        councils: [],
+      };
     }
 
     const [stopped, preferences, managesChannels] = await Promise.all([
@@ -194,16 +217,22 @@ export class SharedConversationService {
       council.channels.push(view(row));
       councils.set(row.council_id, council);
     }
+    const signed = <Row extends { user_id: string; avatar_url: string | null }>(
+      people: Row[],
+    ) => this.photos.signRows(people, ({ user_id }) => user_id);
+    const [direct, receivedFrom, sentTo] = await Promise.all([
+      this.directViews(directs, chapterId, stopped, preferences, now),
+      signed(received),
+      signed(sent),
+    ]);
     return {
       stopped,
       finder,
-      direct: await this.directViews(
-        directs,
-        chapterId,
-        stopped,
-        preferences,
-        now,
-      ),
+      direct,
+      requests: {
+        received: receivedFrom.map(receivedRequestView),
+        sent: sentTo.map(sentRequestView),
+      },
       councils: [...councils.values()]
         .map((council) => ({
           ...council,
@@ -217,46 +246,80 @@ export class SharedConversationService {
    * The conversation with this person, started when there is none. The first
    * message is an ordinary send after it, so nothing about sending has a
    * second home here; until it arrives, only the person who started it sees
-   * the conversation.
+   * the conversation. Starting one with someone who asked the caller accepts it.
    */
   async start(
     chapterId: string,
     userId: string,
     person: OutsidePersonRef,
-  ): Promise<SharedDirectView> {
+  ): Promise<StartedDirectView> {
     const started = await this.shared.startDirect(chapterId, userId, person, {
       perDay: SHARED_STARTS_PER_DAY,
       afterHours: SHARED_START_AFTER_HOURS,
     });
     if (started.refused) {
+      const reason = started.ask_first ? 'ask_first' : started.refused;
       void this.analytics.trackForChapter(
         'shared-conversation-refused',
         chapterId,
-        { reason: started.refused },
+        { reason },
       );
-      throw sharedChatRefusal(started.refused);
+      throw sharedChatRefusal(reason);
     }
+    return this.started(chapterId, userId, started);
+  }
+
+  /** The conversation the database started or found, as its row in the list. */
+  async started(
+    chapterId: string,
+    userId: string,
+    {
+      channel_id,
+      created,
+      accepted,
+    }: { channel_id: string; created: boolean; accepted: boolean },
+  ): Promise<StartedDirectView> {
     void this.analytics.trackForChapter(
       'shared-conversation-started',
       chapterId,
-      { created: started.created },
+      { created },
     );
+    if (accepted) {
+      void this.analytics.trackForChapter(
+        'shared-request-accepted',
+        chapterId,
+        { how: 'wrote' },
+      );
+    }
+    const view = await this.direct(
+      chapterId,
+      userId,
+      (row) => row.channel_id === channel_id,
+    );
+    // One of the two left between the start and this read.
+    if (!view) throw sharedChatRefusal('not_found');
+    return { ...view, accepted };
+  }
 
+  /** One of the caller's conversations with a person, or null. */
+  async direct(
+    chapterId: string,
+    userId: string,
+    is: (row: SharedDmRow) => boolean,
+  ): Promise<SharedDirectView | null> {
     const [directs, stopped, preferences] = await Promise.all([
       this.shared.findDirects(chapterId, userId),
       this.shared.findStop(userId),
       this.preferences.findPreferencesForUser(userId, chapterId),
     ]);
     const [view] = await this.directViews(
-      directs.filter(({ channel_id }) => channel_id === started.channel_id),
+      directs.filter(is),
       chapterId,
       stopped,
       preferences,
       Date.now(),
     );
-    // One of the two left between the start and this read.
-    if (!view) throw sharedChatRefusal('not_found');
-    return view;
+    return view ?? null;
   }
 
   private async directViews(
@@ -314,6 +377,7 @@ export class SharedConversationService {
         texts_left,
         can_report: row.they_wrote,
         hidden: row.hidden,
+        request_id: row.request_id,
         // A hidden conversation is off the list, so its count must be too.
         unread: unreadView(row.hidden ? { ...row, unread_count: 0 } : row),
         latest: row.latest && latestView(id, row.latest),

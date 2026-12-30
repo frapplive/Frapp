@@ -68,6 +68,11 @@ export interface PushToken {
    * a build later. Someone whose phones all lack it can't be found.
    */
   opens_shared_direct: boolean;
+  /**
+   * What else the phone's build has a screen for, by the names in its own
+   * `PHONE_OPENS`. A name this API doesn't know is a newer build's.
+   */
+  opens: string[];
 }
 
 export interface NotificationPreference {

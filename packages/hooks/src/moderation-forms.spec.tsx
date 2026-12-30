@@ -466,7 +466,7 @@ describe("useBlockForm", () => {
       useBlockForm({
         target: SAM,
         onClose: vi.fn(),
-        between: true,
+        met: { channelId: "s-1" },
         block: {
           isPending: false,
           mutate: (_id, opts) =>
@@ -481,6 +481,37 @@ describe("useBlockForm", () => {
       blockFailedTitle("Sam"),
       BETWEEN_WORDS.notHere,
     );
+  });
+
+  it("says a request is over, and tells once whoever sent one is blocked", () => {
+    const toasts = makeToasts();
+    const onBlocked = vi.fn();
+    let answer: { onSuccess?: () => void; onError?: (error: unknown) => void };
+    const { result } = renderHook(() =>
+      useBlockForm({
+        target: SAM,
+        onClose: vi.fn(),
+        met: { requestId: "q-1" },
+        onBlocked,
+        block: {
+          isPending: false,
+          mutate: (_id, opts) => {
+            answer = opts as typeof answer;
+          },
+        },
+        toasts,
+      }),
+    );
+
+    act(() => result.current.confirm());
+    answer!.onError?.({ status: 404 });
+    expect(toasts.sayFailed).toHaveBeenCalledWith(
+      blockFailedTitle("Sam"),
+      BETWEEN_WORDS.requestGone,
+    );
+    expect(onBlocked).not.toHaveBeenCalled();
+    answer!.onSuccess?.();
+    expect(onBlocked).toHaveBeenCalledOnce();
   });
 
   it("shows generic failure toast without calling onNotAMember on other errors", () => {

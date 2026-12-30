@@ -570,6 +570,12 @@ export class SupabaseChatMessageReportRepository implements IChatMessageReportRe
     );
     if (error) throw new SupabaseQueryError(error);
   }
+
+  async reportDeclinedRequests(): Promise<number> {
+    const { data, error } = await this.supabase.rpc('report_declined_requests');
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
 }
 
 /**

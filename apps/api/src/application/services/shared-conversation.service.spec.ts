@@ -1,4 +1,6 @@
 import type {
+  ReceivedSharedRequestRow,
+  SentSharedRequestRow,
   SharedConversationRow,
   SharedDmRow,
 } from '#domain/entities/shared-conversation.entity';
@@ -58,14 +60,40 @@ const direct = (over: Partial<SharedDmRow> = {}): SharedDmRow => ({
   last_read_at: null,
   first_unread_at: null,
   latest: null,
+  request_id: null,
+  ...over,
+});
+const sent = (
+  over: Partial<SentSharedRequestRow> = {},
+): SentSharedRequestRow => ({
+  id: 'request-1',
+  user_id: 'user-2',
+  name: 'Jordan Lee',
+  avatar_url: 'profiles/user-2/a.jpg',
+  title: 'Archon',
+  chapter_id: 'chapter-2',
+  chapter_name: 'Beta',
+  chapter_kind: 'chapter',
+  branding: { primary: '#112233', secret: 'raw branding' },
+  words: 'Joint philanthropy?',
+  sent_at: '2026-12-28T00:00:00Z',
   ...over,
 });
 const target = { user_id: 'user-2', chapter_id: 'chapter-2' };
 
-function setup(rows: SharedConversationRow[], directs: SharedDmRow[] = []) {
+function setup(
+  rows: SharedConversationRow[],
+  directs: SharedDmRow[] = [],
+  requests: {
+    received?: ReceivedSharedRequestRow[];
+    sent?: SentSharedRequestRow[];
+  } = {},
+) {
   const shared = {
     findForPerson: jest.fn().mockResolvedValue(rows),
     findDirects: jest.fn().mockResolvedValue(directs),
+    findRequestsReceived: jest.fn().mockResolvedValue(requests.received ?? []),
+    findRequestsSent: jest.fn().mockResolvedValue(requests.sent ?? []),
     finderState: jest.fn().mockResolvedValue('open'),
     findChaptersInReach: jest.fn(),
     startDirect: jest.fn(),
@@ -105,6 +133,7 @@ describe('SharedConversationService', () => {
         stopped: null,
         finder: 'open',
         direct: [],
+        requests: { received: [], sent: [] },
         councils: [],
       });
       expect(shared.findStop).not.toHaveBeenCalled();
@@ -303,6 +332,7 @@ describe('SharedConversationService', () => {
         texts_left: null,
         can_report: true,
         hidden: false,
+        request_id: null,
         unread: {
           channel_id: 'direct-1',
           unread_count: 2,
@@ -387,6 +417,69 @@ describe('SharedConversationService', () => {
     });
   });
 
+  describe('requests', () => {
+    // Someone with nothing else has these on their screen, and a stop greys
+    // Accept, so neither may be passed over.
+    it('are listed for someone with no conversation, with any stop on them', async () => {
+      const { service, shared } = setup([], [], {
+        received: [{ ...sent(), opened: false }],
+      });
+      shared.findStop.mockResolvedValue({ until: null });
+
+      const list = await service.list(CHAPTER, ME);
+      expect(shared.findRequestsReceived).toHaveBeenCalledWith(CHAPTER, ME);
+      expect(list.stopped).toEqual({ until: null });
+      expect(list.requests).toEqual({
+        received: [
+          {
+            id: 'request-1',
+            person: {
+              user_id: 'user-2',
+              name: 'Jordan Lee',
+              avatar_url: 'signed:user-2',
+              title: 'Archon',
+            },
+            chapter: {
+              id: 'chapter-2',
+              name: 'Beta',
+              mark_text: null,
+              color: expect.any(String) as string,
+            },
+            content: 'Joint philanthropy?',
+            sent_at: '2026-12-28T00:00:00Z',
+            opened: false,
+          },
+        ],
+        sent: [],
+      });
+    });
+
+    it('tell whoever sent one nothing more, even if the query began to', async () => {
+      const told = { state: 'declined', opened: true, decided_at: 'then' };
+      const { service, shared } = setup([], [], {
+        sent: [sent(), { ...sent({ id: 'request-2' }), ...told }],
+      });
+
+      const { requests } = await service.list(CHAPTER, ME);
+      expect(shared.findRequestsSent).toHaveBeenCalledWith(CHAPTER, ME);
+      const [waiting, declined] = requests.sent;
+      expect({ ...declined, id: waiting.id }).toEqual(waiting);
+      expect(Object.keys(waiting).sort()).toEqual([
+        'chapter',
+        'content',
+        'id',
+        'person',
+        'sent_at',
+      ]);
+    });
+
+    it('name the conversation one became', async () => {
+      const { service } = setup([], [direct({ request_id: 'request-1' })]);
+      const list = await service.list(CHAPTER, ME);
+      expect(list.direct[0].request_id).toBe('request-1');
+    });
+  });
+
   describe('start', () => {
     it('answers the row, and says whether it is new', async () => {
       const { service, shared, analytics } = setup(
@@ -396,12 +489,14 @@ describe('SharedConversationService', () => {
       shared.startDirect.mockResolvedValue({
         channel_id: 'direct-1',
         created: true,
+        accepted: false,
       });
 
       await expect(service.start(CHAPTER, ME, target)).resolves.toMatchObject({
         id: 'direct-1',
         texts_left: 3,
         can_post: true,
+        accepted: false,
       });
       expect(shared.startDirect).toHaveBeenCalledWith(CHAPTER, ME, target, {
         perDay: 20,
@@ -411,6 +506,41 @@ describe('SharedConversationService', () => {
         'shared-conversation-started',
         CHAPTER,
         { created: true },
+      );
+      expect(analytics.trackForChapter).toHaveBeenCalledTimes(1);
+    });
+
+    it('says when it accepted what they had asked', async () => {
+      const { service, shared, analytics } = setup([], [direct()]);
+      shared.startDirect.mockResolvedValue({
+        channel_id: 'direct-1',
+        created: false,
+        accepted: true,
+      });
+
+      const started = await service.start(CHAPTER, ME, target);
+      expect(started.accepted).toBe(true);
+      expect(analytics.trackForChapter).toHaveBeenCalledWith(
+        'shared-request-accepted',
+        CHAPTER,
+        { how: 'wrote' },
+      );
+    });
+
+    it('asks an app that knows no requests to update, for someone to ask', async () => {
+      const { service, shared, analytics } = setup([]);
+      shared.startDirect.mockResolvedValue({
+        refused: 'not_found',
+        ask_first: true,
+      });
+      await expect(service.start(CHAPTER, ME, target)).rejects.toMatchObject({
+        kind: 'not_allowed',
+        body: { code: 'chat.shared_ask_first' },
+      });
+      expect(analytics.trackForChapter).toHaveBeenCalledWith(
+        'shared-conversation-refused',
+        CHAPTER,
+        { reason: 'ask_first' },
       );
     });
 
@@ -437,7 +567,10 @@ describe('SharedConversationService', () => {
 
     it('says nothing about someone it may not reach', async () => {
       const { service, shared } = setup([]);
-      shared.startDirect.mockResolvedValue({ refused: 'not_found' });
+      shared.startDirect.mockResolvedValue({
+        refused: 'not_found',
+        ask_first: false,
+      });
       const refusal: unknown = await service
         .start(CHAPTER, ME, target)
         .catch((error: unknown) => error);
