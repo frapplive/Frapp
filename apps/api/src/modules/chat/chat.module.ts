@@ -200,7 +200,7 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     // member's own notification levels. Neither touches the send hot path's
     // ordering; `ChatSendService.sendMessage` calls into the first.
     ChatAttachmentService,
-    // The daily delete of conversations between chapters nobody can open.
+    // The daily delete of conversations between chapters with nobody left.
     EndedSharedConversationSweepService,
     ChatNotificationPreferenceService,
     // Link preview cards (#4806): the sender's remove and the image URLs,

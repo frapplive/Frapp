@@ -12,11 +12,10 @@ import { ReportedCron } from './reported-cron.decorator';
 export const ENDED_CONVERSATIONS_PER_RUN = 100;
 
 /**
- * Deletes the conversations between chapters that nobody could open for a year
- * (`spec/behavior/chat/between-chapters.md` § When someone leaves or changes).
- * The database decides which, and a replica running at the same moment deletes
- * nothing twice. A conversation whose files wouldn't delete is answered again
- * the next day, until they do.
+ * Deletes the conversations between chapters that have had nobody in them for a
+ * year (`spec/behavior/chat/between-chapters.md` § When someone leaves or
+ * changes). The database decides which, so two replicas at once are harmless. Each
+ * one is on its own: what fails is reported and tried again the next day.
  */
 @Injectable()
 export class EndedSharedConversationSweepService {
@@ -32,27 +31,28 @@ export class EndedSharedConversationSweepService {
 
   @ReportedCron(CronExpression.EVERY_DAY_AT_5AM)
   async handleEndedSharedConversationSweep(): Promise<void> {
-    const ended = await this.conversations.deleteEnded(
+    const ended = await this.conversations.findEnded(
       ENDED_CONVERSATIONS_PER_RUN,
     );
-    let finished = 0;
+    let deleted = 0;
     for (const id of ended) {
       try {
+        if (!(await this.conversations.deleteEnded(id))) continue;
         await this.attachments.deleteEndedConversationFiles(id);
         await this.conversations.forgetEnded(id);
-        finished += 1;
+        deleted += 1;
       } catch (error) {
         reportCaughtFailure(this.logger, {
           level: 'warning',
-          site: 'ended-shared-conversation-files',
-          message: `ended conversation sweep: the files of ${id} are still stored`,
+          site: 'ended-shared-conversation',
+          message: `ended conversation sweep: ${id} is not all deleted; trying again tomorrow`,
           error,
         });
       }
     }
     if (ended.length > 0) {
       this.logger.log(
-        `ended conversation sweep: deleted ${finished} of ${ended.length} conversations nobody could open`,
+        `ended conversation sweep: deleted ${deleted} of ${ended.length} conversations with nobody in them`,
       );
     }
   }

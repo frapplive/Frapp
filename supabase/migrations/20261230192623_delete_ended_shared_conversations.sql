@@ -1,17 +1,18 @@
--- A conversation between chapters that nobody can open is deleted a year later
+-- A conversation between chapters that nobody is left in is deleted a year later
 -- (spec/behavior/chat/between-chapters.md § When someone leaves or changes).
 --
--- It ends when no place in it is read (`chat_seat_reads`), whatever ended the
--- last one: leaving, losing a job, a deleted account or chapter. Nothing runs at
--- that moment, because a place ends in a dozen ways. A daily job looks instead, so
--- the year starts on the day it first finds nobody, and starts over if somebody
--- can read it again.
+-- It ends when no place in it belongs to somebody still in that chapter, whatever
+-- ended the last one: leaving, losing a job, a deleted account or chapter. Nothing
+-- runs at that moment, because a place ends in a dozen ways. A daily job looks
+-- instead, so the year starts at the first look that finds nobody, and a look that
+-- finds somebody again clears it.
 --
 -- Promotion: before the API that calls it. Deletes nothing by itself. Check:
---   select to_regproc('public.delete_ended_shared_conversations') is not null;  -- true
+--   select to_regproc('public.delete_ended_shared_conversation') is not null;  -- true
 --
--- Rollback: a forward migration that drops the four functions and the table, once
--- no deployed API calls them. What was deleted by then is only in the backups.
+-- Rollback: a forward migration that puts back `frapp_reports` from
+-- `20261230021227` and drops the five functions, the table and the column, once no
+-- deployed API calls them. What was deleted by then is only in the backups.
 
 set local lock_timeout = '5s';
 
@@ -23,74 +24,87 @@ create table public.ended_shared_conversations (
   deleted_at timestamptz
 );
 comment on table public.ended_shared_conversations is
-  'Conversations between chapters that nobody can open. Once `deleted_at` is set, only the files are left to delete.';
+  'Conversations between chapters with nobody left in them. Once `deleted_at` is set, only the files are left to delete.';
 comment on column public.ended_shared_conversations.ended_at is
-  'When the daily job first found nobody who could open it.';
+  'When the daily job first found nobody in it.';
 
 alter table public.ended_shared_conversations enable row level security;
 revoke all on table public.ended_shared_conversations from public, anon, authenticated;
 
-create function public.shared_conversation_is_read(p_channel_id uuid)
+-- A closed report still says what it was sent in.
+alter table public.chat_message_reports add column deleted_channel_type text;
+comment on column public.chat_message_reports.deleted_channel_type is
+  'The type of the conversation it was about, once that is deleted.';
+
+-- Not who reads it (`chat_channel_people`): somebody who blocked whoever started a
+-- group never sees it, and still counts. Were it deleted for that, the starter
+-- could start another, and so learn who blocked them.
+create function public.shared_conversation_has_people(p_channel_id uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
     select 1 from chat_channel_seats s
-     where s.channel_id = p_channel_id and chat_seat_reads(s));
+     where s.channel_id = p_channel_id and chat_seat_is_live(s.user_id, s.chapter_id));
 $$;
 
--- An open report still needs the words around what it quotes, and one that was
--- just closed can hold files that its own release is about to delete.
+-- An open report, or one on the request that started it, still needs the words
+-- around what it quotes. One just closed can hold files its own release is about
+-- to delete.
 create function public.shared_conversation_is_due(p_channel_id uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
            select 1 from ended_shared_conversations e
             where e.channel_id = p_channel_id and e.deleted_at is null
               and e.ended_at <= now() - interval '1 year')
-     and not shared_conversation_is_read(p_channel_id)
+     and not shared_conversation_has_people(p_channel_id)
      and not exists (
            select 1 from chat_message_reports r
             where r.channel_id = p_channel_id
               and (r.status = 'open'
-                   or (r.evidence_released_at is null and r.reported_attachments <> '[]')));
+                   or (r.evidence_released_at is null and r.reported_attachments <> '[]')))
+     and not exists (
+           select 1 from chat_message_requests q
+             join chat_message_reports r
+               on r.about = 'request' and r.status = 'open'
+              and r.reporter_user_id = q.to_user_id and r.reported_sender_id = q.from_user_id
+            where q.channel_id = p_channel_id);
 $$;
 
--- Answers every one whose files are still to be deleted, those an earlier run
--- couldn't finish included. What `p_limit` leaves waits for the next run.
-create function public.delete_ended_shared_conversations(p_limit integer)
+-- What the job has to do today: the ones to delete, and the ones already deleted
+-- whose files an earlier run couldn't. What `p_limit` leaves waits for the next run.
+create function public.find_ended_shared_conversations(p_limit integer)
 returns setof uuid language plpgsql security definer set search_path = public, pg_temp as $$
-declare
-  v_id uuid;
 begin
   delete from ended_shared_conversations e
-   where e.deleted_at is null and shared_conversation_is_read(e.channel_id);
+   where e.deleted_at is null and shared_conversation_has_people(e.channel_id);
   insert into ended_shared_conversations (channel_id)
   select c.id from chat_channels c
-   where c.type in ('SHARED_DM', 'SHARED_GROUP') and not shared_conversation_is_read(c.id)
+   where c.type in ('SHARED_DM', 'SHARED_GROUP') and not shared_conversation_has_people(c.id)
   on conflict do nothing;
-
-  for v_id in
-    select e.channel_id from ended_shared_conversations e
-     where e.deleted_at is null and e.ended_at <= now() - interval '1 year'
-       and shared_conversation_is_due(e.channel_id)
-     order by e.ended_at, e.channel_id
-     limit p_limit
-  loop
-    -- Held, then asked again: somebody may have got back in, and nobody can write
-    -- in it while it is held.
-    perform 1 from chat_channels c where c.id = v_id for update;
-    if not found or not shared_conversation_is_due(v_id) then
-      continue;
-    end if;
-    -- Two people have one request between them for good, so an accepted one with no
-    -- conversation left would keep them from ever asking again.
-    delete from chat_message_requests q where q.channel_id = v_id;
-    delete from chat_channels c where c.id = v_id;
-    update ended_shared_conversations e set deleted_at = now() where e.channel_id = v_id;
-  end loop;
-
   return query
     select e.channel_id from ended_shared_conversations e
-     where e.deleted_at is not null
-     order by e.deleted_at, e.channel_id;
+     where e.deleted_at is not null or shared_conversation_is_due(e.channel_id)
+     order by e.ended_at, e.channel_id
+     limit p_limit;
+end;
+$$;
+
+-- One at a time, so a long one can't take the others down with it at the API's 8
+-- second limit. True once it is gone, and its files are left to delete. The request
+-- that started it stays, because it is what lets the two write to each other.
+create function public.delete_ended_shared_conversation(p_channel_id uuid)
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  -- Held before it asks again: a report or somebody getting back in may be landing.
+  perform 1 from chat_channels c where c.id = p_channel_id for update;
+  if shared_conversation_is_due(p_channel_id) then
+    update chat_message_reports r set deleted_channel_type = c.type
+      from chat_channels c where c.id = p_channel_id and r.channel_id = c.id;
+    delete from chat_channels c where c.id = p_channel_id;
+    update ended_shared_conversations e set deleted_at = now() where e.channel_id = p_channel_id;
+  end if;
+  return exists (
+    select 1 from ended_shared_conversations e
+     where e.channel_id = p_channel_id and e.deleted_at is not null);
 end;
 $$;
 
@@ -100,13 +114,90 @@ returns void language sql security definer set search_path = public, pg_temp as 
   delete from ended_shared_conversations where channel_id = p_channel_id and deleted_at is not null;
 $$;
 
+-- As it was, but for `channel_type`.
+create or replace function public.frapp_reports(
+  p_reviewer uuid,
+  p_open boolean default true,
+  p_id uuid default null,
+  p_before timestamptz default null,
+  p_limit integer default 50
+)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce(jsonb_agg(to_jsonb(page) order by page.created_at desc, page.id desc), '[]')
+    from (
+      select r.id,
+             r.created_at,
+             r.status,
+             r.about,
+             r.reason,
+             r.details as note,
+             r.reported_content as words,
+             r.reported_attachments as attachments,
+             r.evidence_released_at,
+             r.resolved_at as closed_at,
+             r.message_id,
+             r.channel_id,
+             coalesce(m.is_deleted, true) as message_gone,
+             ch.chapter_id as council_id,
+             council.name as council_name,
+             ch.council_job as job,
+             coalesce(ch.type, r.deleted_channel_type) as channel_type,
+             r.reported_messages as messages,
+             r.reported_sender_id as person_id,
+             person.display_name as person_name,
+             person_chapter.name as person_chapter_name,
+             reporter.display_name as reported_by_name,
+             r.reporter_chapter_id,
+             reporter_chapter.name as reported_by_chapter_name,
+             case when stop.user_id is not null then
+               jsonb_build_object('until', stop.until)
+             end as stop,
+             person.id is not null and person.deleted_at is null as can_stop
+        from chat_message_reports r
+        left join users reporter on reporter.id = r.reporter_user_id
+        left join users person on person.id = r.reported_sender_id
+        left join chapters person_chapter on person_chapter.id = r.reported_chapter_id
+        left join chapters reporter_chapter on reporter_chapter.id = r.reporter_chapter_id
+        left join chat_channels ch on ch.id = r.channel_id
+        left join chapters council on council.id = ch.chapter_id
+        left join chat_messages m on m.id = r.message_id
+        left join chat_shared_stops stop
+          on stop.user_id = r.reported_sender_id
+         and (stop.until is null or stop.until > now())
+       where r.chapter_id is null
+         and p_reviewer is not null
+         and r.reported_sender_id is distinct from p_reviewer
+         and r.reporter_user_id is distinct from p_reviewer
+         and not exists (
+           select 1
+             from chat_message_reports own
+            where own.message_id = r.message_id
+              and own.reporter_user_id = p_reviewer
+         )
+         and case
+               when p_id is not null then r.id = p_id
+               else (r.status = 'open') = p_open
+                and (p_before is null or r.created_at < p_before)
+             end
+       order by r.created_at desc, r.id desc
+       limit greatest(p_limit, 0)
+    ) as page;
+$$;
+
 revoke all on function
-  public.shared_conversation_is_read(uuid),
+  public.shared_conversation_has_people(uuid),
   public.shared_conversation_is_due(uuid),
-  public.delete_ended_shared_conversations(integer),
+  public.find_ended_shared_conversations(integer),
+  public.delete_ended_shared_conversation(uuid),
   public.forget_ended_shared_conversation(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function
-  public.delete_ended_shared_conversations(integer),
+  public.find_ended_shared_conversations(integer),
+  public.delete_ended_shared_conversation(uuid),
   public.forget_ended_shared_conversation(uuid)
   to service_role;

@@ -33,7 +33,7 @@ A line marked *(untested)* is built but no test pins it.
 
 - Their asks to join a council are deleted.
 - Letting people at other chapters find them goes with each membership, so leaving a chapter clears it too ([between chapters](chat/between-chapters.md#who-can-write-to-whom)).
-- The requests they sent to people at other chapters, and those sent to them, are deleted. Until then a request is kept whatever its answer, because it is what stops a second one, unless the conversation it started is deleted ([between chapters](chat/between-chapters.md#requests)). An accepted one's words are kept only as a message, which stays, and a reported one's stay with the report.
+- The requests they sent to people at other chapters, and those sent to them, are deleted. Until then a request is kept whatever its answer, because it is what stops a second one ([between chapters](chat/between-chapters.md#requests)). An accepted one's words are kept only as a message, which goes when the conversation does, and a reported one's stay with the report.
 - These are deleted and no test would notice if they stopped being *(untested)*:
   - notifications and both notification-preference tables, read cursors, message bookmarks and message reminders
   - the AI apps they connected ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)), which go with the `members` row
@@ -57,7 +57,7 @@ A line marked *(untested)* is built but no test pins it.
 ### What stays, on purpose
 
 - History stays under "Deleted User": points, attendance and excuses, messages, service entries, poll votes, reactions, invoices, and suggestions with their comments. Only points, messages and suggestions are tested.
-- A conversation with people at other chapters keeps its messages and files while anyone in it can open it, and for a year after ([between chapters](chat/between-chapters.md#when-someone-leaves-or-changes)).
+- A conversation with people at other chapters keeps its messages and files while anyone is left in it, and for a year after ([between chapters](chat/between-chapters.md#when-someone-leaves-or-changes)).
 - Their rows on a council event's sign-in sheet stay under "Deleted User", so what their chapter sent still adds up. Being picked to go, and the council roles they filled, are deleted ([`council-events.md`](council-events.md#deleting)).
 - Moderation reports stay, both those the person filed and those about them, with the reported words. Otherwise anyone could clear a report by deleting their account. Reports of AI answers are different: those the person made or is quoted in are deleted.
 - Blocks other members placed on the person stay, and only the person's own block list goes. Their messages stay too, so dropping those blocks would show them again to the people who blocked them.

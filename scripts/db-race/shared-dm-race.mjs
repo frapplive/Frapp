@@ -22,6 +22,8 @@
 //   8. Letting people find you as your membership ends: nothing is left on.
 //   9. Groups: two starts, two first messages, and either as an account or a
 //      chapter is deleted or somebody leaves their chapter.
+//  10. A conversation nobody is left in, deleted as a report on it lands or as
+//      somebody gets back in: it stays.
 //
 // Run it against a database with every migration applied:
 //   npm run check:shared-dm-race                    local Supabase (default URL)
@@ -662,6 +664,54 @@ try {
       both("deleted", "deleted"),
       { places: 2, opened: 2, groups: 1 },
     );
+  }
+
+  for (const [what, keep] of [
+    [
+      "a report on it lands",
+      (c, [x, y], channel) =>
+        c.query(
+          `insert into chat_message_reports (channel_id, reporter_user_id, reported_sender_id, reason)
+           values ($1, $2, $3, 'spam')`,
+          [channel, x.user, y.user],
+        ),
+    ],
+    [
+      "somebody gets back in",
+      async (c, [x], channel) => {
+        // What writing in it holds, so the delete has something to wait on.
+        await c.query(`select 1 from chat_channels where id = $1 for key share`, [channel]);
+        await c.query(
+          `insert into members (user_id, chapter_id, role_ids)
+           select $1, $2, array[id] from roles where chapter_id = $2 and name = 'President'`,
+          [x.user, x.chapter],
+        );
+      },
+    ],
+  ]) {
+    const two = [await president(), await president()];
+    const { channel_id: channel } = await start(admin, two[0], two[1]);
+    for (const who of two) await leaveChapter(admin, who);
+    // Two years ago, so the job finds it whatever else is in this database.
+    await admin.query(
+      `insert into ended_shared_conversations (channel_id, ended_at) values ($1, now() - interval '2 years')`,
+      [channel],
+    );
+    await overlap(
+      `10. a conversation nobody is left in is deleted as ${what}: it stays`,
+      (h) => keep(h, two, channel),
+      [
+        async (o) =>
+          (await o.query(`select delete_ended_shared_conversation($1) as r`, [channel])).rows[0].r,
+      ],
+      async (_, [gone]) => {
+        const { rowCount } = await admin.query(`select 1 from chat_channels where id = $1`, [channel]);
+        return differs([gone, rowCount], [false, 1]);
+      },
+    );
+    await admin.query(`delete from ended_shared_conversations where channel_id = $1`, [channel]);
+    await admin.query(`delete from chat_message_reports where reporter_user_id = $1`, [two[0].user]);
+    await admin.query(`delete from chat_channels where id = $1`, [channel]);
   }
 } catch (e) {
   failures.push(String(e?.message ?? e));

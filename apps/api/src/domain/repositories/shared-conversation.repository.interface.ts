@@ -262,11 +262,12 @@ export interface ISharedConversationRepository {
   /** Nothing happens when there is no stop to lift. */
   liftStop(userId: string): Promise<void>;
   /**
-   * Notes which conversations nobody can open, and deletes up to `limit` that
-   * nobody could for a year. Answers the ids whose files are still stored, those
-   * an earlier call answered included, until {@link forgetEnded}.
+   * Notes which conversations have nobody left in them, and answers up to `limit`
+   * that had nobody for a year, or are deleted and still have files stored.
    */
-  deleteEnded(limit: number): Promise<string[]>;
-  /** The files of one {@link deleteEnded} answered are gone too. */
+  findEnded(limit: number): Promise<string[]>;
+  /** False when somebody got back in, or a report came, since {@link findEnded}. */
+  deleteEnded(channelId: string): Promise<boolean>;
+  /** The files of a deleted one are gone too. */
   forgetEnded(channelId: string): Promise<void>;
 }

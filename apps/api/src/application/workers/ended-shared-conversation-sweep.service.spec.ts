@@ -13,7 +13,11 @@ describe('EndedSharedConversationSweepService (#9443)', () => {
   const sweepOf = (ended: string[]) => {
     const done: string[] = [];
     const conversations = {
-      deleteEnded: jest.fn().mockResolvedValue(ended),
+      findEnded: jest.fn().mockResolvedValue(ended),
+      deleteEnded: jest.fn(async (id: string) => {
+        done.push(`words ${id}`);
+        return true;
+      }),
       forgetEnded: jest.fn(async (id: string) => void done.push(`row ${id}`)),
     };
     const attachments = {
@@ -30,22 +34,37 @@ describe('EndedSharedConversationSweepService (#9443)', () => {
 
   beforeEach(() => captureException.mockClear());
 
-  it('deletes the files of each one, then forgets it', async () => {
+  it('deletes each one, then its files, then forgets it', async () => {
     const { sweep, conversations, done } = sweepOf(['a', 'b']);
     await sweep.handleEndedSharedConversationSweep();
-    expect(conversations.deleteEnded).toHaveBeenCalledWith(
+    expect(conversations.findEnded).toHaveBeenCalledWith(
       ENDED_CONVERSATIONS_PER_RUN,
     );
-    expect(done).toEqual(['files a', 'row a', 'files b', 'row b']);
+    expect(done).toEqual(
+      ['a', 'b'].flatMap((id) => [`words ${id}`, `files ${id}`, `row ${id}`]),
+    );
   });
 
-  it('keeps one whose files are still stored, reports it, and goes on', async () => {
-    const { sweep, attachments, done } = sweepOf(['a', 'b']);
+  it('leaves the files of one the database kept after all', async () => {
+    const { sweep, conversations, done } = sweepOf(['a', 'b']);
+    conversations.deleteEnded.mockResolvedValueOnce(false);
+    await sweep.handleEndedSharedConversationSweep();
+    expect(done).toEqual(['words b', 'files b', 'row b']);
+    expect(captureException).not.toHaveBeenCalled();
+  });
+
+  it('reports one that failed, keeps it for the next day, and goes on', async () => {
+    const { sweep, conversations, attachments, done } = sweepOf([
+      'a',
+      'b',
+      'c',
+    ]);
+    conversations.deleteEnded.mockRejectedValueOnce(new Error('too long'));
     attachments.deleteEndedConversationFiles.mockRejectedValueOnce(
       new Error('storage is down'),
     );
     await sweep.handleEndedSharedConversationSweep();
-    expect(done).toEqual(['files b', 'row b']);
-    expect(captureException).toHaveBeenCalledTimes(1);
+    expect(done).toEqual(['words b', 'words c', 'files c', 'row c']);
+    expect(captureException).toHaveBeenCalled();
   });
 });

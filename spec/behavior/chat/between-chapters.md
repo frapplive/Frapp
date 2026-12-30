@@ -138,7 +138,7 @@ Counted by person, not by chapter, in the same step as the write.
 | A chapter is deleted | The other side keeps what was said, read only, under the chapter's old name. A request from or to it goes from both lists, and still stops a second. |
 | A council is deleted | Its job channels go with it. |
 | An account is deleted | Its messages stay under "Deleted User" with no chapter. Its places, requests and block list go. Reports and blocks against it stay. |
-| Nobody is left who can open a conversation | A year later it is deleted for good, with its messages, its files and the request that started it, so the two can ask again. Someone able to open it again in time keeps it, and the year starts over after them. An open report keeps it until the report is closed. |
+| Nobody is left in a conversation | A daily check finds it, and a year later it is deleted for good, with its messages and files. If a check finds somebody in it again first, it stays, and the year starts over once they go. An open report about it, or about the request that started it, keeps it until the report is closed. A group's member who never saw it because of a block still counts, or its going would tell whoever started it. |
 
 ## What doesn't work in one
 

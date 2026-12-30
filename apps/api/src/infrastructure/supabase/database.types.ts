@@ -1517,12 +1517,12 @@ export interface Database {
         Returns: boolean;
       };
       /**
-       * `20261230192623`. Deletes the conversations between chapters nobody could
-       * open for a year, and answers every one whose files are still stored.
+       * `20261230192623`. Deletes a conversation between chapters nobody has been
+       * in for a year. True once it is gone, and its files are left to delete.
        */
-      delete_ended_shared_conversations: {
-        Args: { p_limit: number };
-        Returns: string[];
+      delete_ended_shared_conversation: {
+        Args: { p_channel_id: string };
+        Returns: boolean;
       };
       /**
        * `20261229031225`. Deletes minutes with everything that goes with
@@ -1644,6 +1644,14 @@ export interface Database {
         Returns: OutsideChapterRow[];
       };
       /**
+       * `20261230192623`. Notes which conversations between chapters have nobody
+       * left in them, and answers those to delete, or whose files still are.
+       */
+      find_ended_shared_conversations: {
+        Args: { p_limit: number };
+        Returns: string[];
+      };
+      /**
        * `20261229214206` (#9341). Who someone may write to at other chapters: by a
        * name or a job, in one chapter, or both. Nothing without a chapter or a
        * word of two letters. 500 rows at most, whatever `p_limit` says.
@@ -1679,8 +1687,8 @@ export interface Database {
         Returns: boolean;
       };
       /**
-       * `20261230192623`. The files of one `delete_ended_shared_conversations`
-       * answered are gone, so it isn't answered again.
+       * `20261230192623`. The files of a deleted one are gone, so
+       * `find_ended_shared_conversations` stops answering it.
        */
       forget_ended_shared_conversation: {
         Args: { p_channel_id: string };
