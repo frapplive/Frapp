@@ -290,7 +290,6 @@ export * from "./notification-categories";
 // The inbox's first page, which the API bootstrap, the SDK batch and
 // `useNotifications` must agree on (#4962).
 export * from "./notification-inbox";
-export * from "./task-list";
 // Reports and Study zones in the settings-rows shape (#6031).
 export * from "./officer-tools-copy";
 // The "You" screen after joining, web and phone (#5627).
@@ -438,6 +437,7 @@ export * from "./task-due";
 // Asking for more time on a task (#6096).
 export * from "./task-extension";
 export * from "./task-follower";
+export * from "./task-list";
 // Mentioning a task in chat with `+` (#6485).
 export * from "./task-mention";
 // Nudging someone about a task (#8003).
