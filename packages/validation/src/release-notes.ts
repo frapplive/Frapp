@@ -77,6 +77,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     phone: [
       "Your profile's yes or no answers show when only some of the chapter sees them.",
+      "Directory, Resources and your other pages open faster on your phone.",
     ],
   },
   {
