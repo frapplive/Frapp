@@ -11,8 +11,8 @@ import type { ChatMessageKind, SharedChannelRow } from './chat.entity';
 /**
  * What the database answers about conversations between chapters
  * (`spec/behavior/chat/between-chapters.md`): a council's channels for its
- * chapters' officers, and two people writing to each other. Who may read one is
- * never stored: each of these works it out as it is asked.
+ * chapters' officers, two people writing to each other, and a group. Who may read
+ * one is never stored: each of these works it out as it is asked.
  */
 
 /** One place a person has, from `chat_shared_seats`. */
@@ -25,15 +25,16 @@ export interface ChatSharedSeatRow {
   /** Nobody is there to read it any more. Never true of a council's channel. */
   closed: boolean;
   /**
-   * How many more texts they may send before the other person writes. Null is no
-   * limit, and when it is closed.
+   * How many more texts they may send before the other person writes, or in a
+   * group before somebody of another chapter does. Null is no limit, and when it
+   * is closed.
    */
   texts_left: number | null;
 }
 
 /**
- * One person's place in a `SHARED_DM`, as stored. It counts only while they are
- * a member of that chapter who can see its members.
+ * One person's place in a `SHARED_DM` or a `SHARED_GROUP`, as stored. It counts
+ * only while they are a member of that chapter who can see its members.
  */
 export interface ChatChannelSeatRow {
   channel_id: string;
@@ -42,7 +43,10 @@ export interface ChatChannelSeatRow {
   chapter_id: string | null;
   chapter_name: string | null;
   joined_at: string;
-  /** When they opened it from the finder, if they did. */
+  /**
+   * When it was put in front of them. Null in a group is someone who never reads
+   * it, and no answer to anyone else may say so.
+   */
   opened_at: string | null;
   /** When they first wrote in it. */
   wrote_at: string | null;
@@ -90,6 +94,22 @@ export type StartSharedDmRead =
       refused: SharedDmRefusal;
       /** Only with `not_found`: they can be asked, or have been. */
       ask_first?: boolean;
+    };
+
+/** `start_shared_group`'s answer. Its `not_found` never says who. */
+export type StartSharedGroupRead =
+  | {
+      channel_id: string;
+      /** False for one they already made of these people. */
+      created: boolean;
+      refused?: undefined;
+    }
+  | {
+      /**
+       * `wait`: they sent their three texts to these people in groups they left,
+       * and nobody of another chapter had written back.
+       */
+      refused: SharedDmRefusal | 'wait';
     };
 
 /** Why a request wasn't sent, all of it about the sender. */
@@ -178,6 +198,8 @@ export interface OutsidePersonRow extends OutsideChapterColumns {
   jobs: string[] | null;
   chapter_id: string;
   reach: SharedReach;
+  /** The viewer can put them in a group. */
+  can_group: boolean;
 }
 
 /** `person_between_chapters`: one person's card. */
@@ -196,6 +218,8 @@ export interface OutsidePersonCardRow extends OutsideChapterColumns {
   blocked: boolean;
   /** `none` for someone in a conversation or a request who is out of reach. */
   reach: SharedReach | 'none';
+  /** The viewer can put them in a group. */
+  can_group: boolean;
 }
 
 /** One row of `find_chapters_between`: somewhere with someone to write to or ask. */
@@ -272,6 +296,31 @@ export interface SharedDmRow {
   request_id: string | null;
 }
 
+/** One row of `shared_groups`: a group with people of other chapters. */
+export interface SharedGroupRow {
+  channel_id: string;
+  started_at: string;
+  /** The server's own placeholder until somebody names it. */
+  name: string;
+  /** Everyone else in it, by name. Empty once nobody is left. */
+  people: {
+    user_id: string;
+    name: string;
+    avatar_url: string | null;
+    chapter_id: string;
+  }[];
+  /** Theirs and the reader's own. `branding` goes out through `tenantView`. */
+  chapters: OutsideTenantRow[];
+  closed: boolean;
+  /** Null is no limit. */
+  texts_left: number | null;
+  unread_count: number;
+  mention_count: number;
+  last_read_at: string | null;
+  first_unread_at: string | null;
+  latest: SharedDmRow['latest'];
+}
+
 /** One row of `shared_conversations`. */
 export interface SharedConversationRow {
   channel_id: string;
@@ -279,7 +328,7 @@ export interface SharedConversationRow {
   council_name: string;
   /** Goes out through `tenantView`, never raw. */
   council_branding: Record<string, unknown> | null;
-  type: BetweenChaptersType;
+  type: 'COUNCIL_JOB' | 'COUNCIL_ANNOUNCEMENTS';
   /** In lower case, as `council_jobs()` has it. Null on announcements. */
   council_job: string | null;
   name: string;
@@ -319,16 +368,19 @@ export interface SharedConversationPerson {
   bio: string | null;
 }
 
+/** A chapter or council that people in a conversation speak for. */
+interface OutsideTenantRow {
+  id: string;
+  name: string;
+  kind: 'chapter' | 'council';
+  branding: Record<string, unknown> | null;
+}
+
 /** `shared_conversation_people`'s answer. */
 export interface SharedConversationPeopleRead {
   people: SharedConversationPerson[];
   /** `branding` is what a mark is cut from, and never leaves the API. */
-  chapters: {
-    id: string;
-    name: string;
-    kind: 'chapter' | 'council';
-    branding: Record<string, unknown> | null;
-  }[];
+  chapters: OutsideTenantRow[];
 }
 
 /** `report_shared_person`'s answer. Null for a reporter without a seat. */
@@ -369,7 +421,7 @@ export interface FrappReport {
   messages: ReportedMessage[] | null;
   /**
    * Null once the council or its channel is deleted, as are the next two, and
-   * always in a `SHARED_DM`.
+   * always in a conversation no council owns.
    */
   council_id: string | null;
   council_name: string | null;

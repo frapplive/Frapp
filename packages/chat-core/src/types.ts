@@ -496,10 +496,11 @@ export interface ChatMessage {
   _status: MessageStatus;
   _error?: string;
   /**
-   * On a `failed` row only: the server refused it because its module is off,
-   * such as a `/poll` while the chapter has Polls off (#5448), so a resend
-   * fails until an officer turns it back on.
-   * Every failed-row renderer offers Discard and no Retry for it.
+   * On a `failed` row only: sending it again fails too. Its module is off,
+   * such as a `/poll` while the chapter has Polls off (#5448), Frapp has
+   * stopped the sender, or it was the first message to a group that can't
+   * start. Every failed-row renderer offers Discard and no Retry for it
+   * (`notSentOf`).
    */
   _final?: boolean;
   /**

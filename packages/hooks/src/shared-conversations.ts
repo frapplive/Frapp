@@ -2,21 +2,27 @@
 
 import { useCallback, useMemo } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { outsidePersonKey } from "@repo/chat-core/first-message";
 import {
   BETWEEN_WORDS,
   councilSectionKey,
+  isBetweenChapters,
   SHARED_CONVERSATIONS_KEY,
 } from "@repo/validation";
 import type { SidebarSectionInput } from "./channel-sidebar";
 import { useChapterScope } from "./chapter-scope";
+import { resolveDisplayName, type DisplayNameMap } from "./display-names";
 import { onFirstTry } from "./first-try";
+import { optionMatchesSearch } from "./fuzzy-match";
 import { markChannelBack } from "./gone-record";
 import {
   conversationsIn,
+  groupsIn,
   type SharedConversation,
   type SharedConversations,
   type SharedCouncil,
   type SharedDirect,
+  type SharedGroup,
 } from "./shared-conversations-cache";
 import {
   useChannelLatestMessages,
@@ -132,8 +138,22 @@ export type OutsideChannel = SharedDirect & {
   display_order: number;
 };
 
+/**
+ * A group between chapters as a row beside the chapter's own groups. `people`
+ * says who else is in it by the name they go by outside their chapter, so none
+ * is looked up on the roster.
+ */
+export type OutsideGroupChannel = Omit<SharedGroup, "name"> & {
+  /** Empty while it goes by its people. */
+  name: string;
+  /** Everyone's but the member's own. */
+  member_ids: string[];
+  display_order: number;
+};
+
 /** A conversation between chapters as a row beside the chapter's own. */
-export type SharedChannel = CouncilChannel | OutsideChannel;
+export type SharedChannel =
+  CouncilChannel | OutsideChannel | OutsideGroupChannel;
 
 type SharedRows = {
   channels: SharedChannel[];
@@ -166,6 +186,14 @@ function sharedRows(list: SharedConversations): SharedRows {
       ...direct,
       name,
       member_ids: userId ? [userId] : [],
+      display_order: 0,
+    });
+  }
+  for (const group of groupsIn(list)) {
+    rows.channels.push({
+      ...group,
+      name: group.name ?? "",
+      member_ids: group.people.map(({ user_id: userId }) => userId),
       display_order: 0,
     });
   }
@@ -206,6 +234,70 @@ export function isOutsideRow(channel: object): channel is OutsideChannel {
   return (
     "type" in channel && channel.type === "SHARED_DM" && "person" in channel
   );
+}
+
+/** Whether a row from `useAllChannels` is a group with people of other chapters. */
+export function isGroupRow(channel: object): channel is OutsideGroupChannel {
+  return (
+    "type" in channel && channel.type === "SHARED_GROUP" && "people" in channel
+  );
+}
+
+/** Under a group's name: "4 people, 2 chapters", the member included. */
+export const outsideGroupLine = ({
+  people,
+  chapters,
+}: Pick<SharedGroup, "people" | "chapters">): string =>
+  BETWEEN_WORDS.groupLine(people.length + 1, chapters);
+
+/**
+ * Whether Messages' search leaves a conversation in: by its title, and for a
+ * group between chapters by anyone in it, whom a given name or "+2" leaves out.
+ */
+export const conversationMatches = (
+  channel: object,
+  title: string,
+  search: string,
+): boolean =>
+  optionMatchesSearch(
+    {
+      label: title,
+      detail: isGroupRow(channel)
+        ? channel.people.map(({ name }) => name).join(" ")
+        : undefined,
+    },
+    search,
+  );
+
+/**
+ * Everyone else in a conversation, by the name they go by there and the key New
+ * message's To holds each under: a member of the viewer's own chapter by id,
+ * anyone else for their chapter, since they can be in both. A group between
+ * chapters says which each is there for.
+ */
+export function othersIn(
+  channel: { type: string; member_ids?: readonly string[] | null },
+  viewerId: string | null,
+  names: DisplayNameMap,
+): { key: string; name: string | null }[] {
+  if (isOutsideRow(channel)) {
+    const { person, chapter } = channel;
+    const key = outsidePersonKey({ user_id: person.user_id, chapter });
+    return [{ key, name: person.name }];
+  }
+  if (isGroupRow(channel)) {
+    return channel.people.map(({ user_id, name, chapter_id: id }) => ({
+      key:
+        id === channel.my_chapter_id
+          ? user_id
+          : outsidePersonKey({ user_id, chapter: { id } }),
+      name,
+    }));
+  }
+  if (viewerId === null || isBetweenChapters(channel)) return [];
+  return (channel.member_ids ?? [])
+    .filter((id) => id !== viewerId)
+    .map((id) => ({ key: id, name: resolveDisplayName(names, id) }));
 }
 
 /** The latest messages between chapters alone, shaped as the chapter's are. */

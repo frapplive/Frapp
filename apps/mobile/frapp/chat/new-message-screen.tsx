@@ -10,6 +10,7 @@ import {
 import { useRouter } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { memberTitle, NEW_MESSAGE_TITLE, useViewerUserId } from "@repo/hooks";
+import type { OutsidePerson } from "@repo/hooks/other-chapters";
 import { useNewMessage } from "@repo/hooks/use-new-message";
 import {
   BETWEEN_WORDS,
@@ -108,6 +109,11 @@ export function NewMessageScreen() {
     input.current?.focus();
   };
   const pick = (userId: string) => andType(() => form.pick(userId));
+  // Written to alone, the words box takes it instead; and nothing takes it
+  // behind what the press opened.
+  const pickOutside = (person: OutsidePerson) => {
+    if (form.pickOutside(person)) input.current?.focus();
+  };
   // The keyboard's return takes the first thing the name found.
   const takeFirst = () => {
     if (!searching) return;
@@ -116,7 +122,7 @@ export function NewMessageScreen() {
     const outside = outsidePeople[0];
     if (conversation) openConversation(conversation.id);
     else if (member) pick(member.user_id);
-    else if (outside) form.pickOutside(outside.person);
+    else if (outside) pickOutside(outside.person);
   };
 
   return (
@@ -224,7 +230,7 @@ export function NewMessageScreen() {
                 <OutsidePeople
                   title={form.outsideTitle}
                   people={outsidePeople}
-                  onPick={form.pickOutside}
+                  onPick={pickOutside}
                 />
               </View>
             ) : null}
@@ -247,7 +253,7 @@ export function NewMessageScreen() {
                 }
               />
             ) : form.full ? (
-              <EmptyLine line={NEW_MESSAGE_WORDS.full} />
+              <EmptyLine line={form.full} />
             ) : form.noMatch ? (
               <EmptyLine line={form.noMatch} />
             ) : null}
@@ -270,7 +276,7 @@ export function NewMessageScreen() {
             onDraft={form.setText}
             onSend={({ body }) => form.send(body)}
             canSend
-            takesFocus={form.alone}
+            takesFocus={form.wordsNext}
             error={null}
             mentions={null}
             hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}

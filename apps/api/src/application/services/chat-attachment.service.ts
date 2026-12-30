@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  allowsThreads,
   isAllowedUploadExtension,
   isAllowedUploadMime,
   isWithinUploadSizeLimit,
@@ -46,10 +47,7 @@ import {
   chatPreviewPathFor,
 } from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
-import {
-  channelAllowsThreads,
-  channelShows,
-} from '#domain/utils/channel-access';
+import { channelShows } from '#domain/utils/channel-access';
 import { MAX_ATTACHMENTS_PER_MESSAGE } from '#domain/constants/chat';
 import { AnalyticsService } from './analytics.service';
 import { ChannelAccessService } from './channel-access.service';
@@ -351,7 +349,7 @@ export class ChatAttachmentService {
       forThread ? 'thread' : 'post',
       { between: true },
     );
-    if (forThread && !channelAllowsThreads(channel)) {
+    if (forThread && !allowsThreads(channel)) {
       throw new InvalidInputError('This channel does not take threads');
     }
     if (channel.seat && channel.seat.texts_left !== null) {

@@ -11,22 +11,32 @@ import { isChannelGone, markChannelGone } from "./gone-record";
 import { useGoneAfterRecheck } from "./gone-after-recheck";
 import {
   directFixture,
+  outsidePersonFixture,
   sharedConversationFixture,
+  sharedGroupFixture,
   sharedListFixture,
 } from "./shared-conversation-fixtures";
 import {
+  conversationMatches,
   councilSections,
   isCouncilRow,
   isOutsideRow,
+  othersIn,
+  outsideGroupLine,
   useAllChannels,
   useAllLatest,
   useAllLevels,
   useAllUnread,
 } from "./shared-conversations";
 import {
+  dropGroupConversation,
+  groupsIn,
   isSharedChannel,
   patchSharedConversation,
   putDirectConversation,
+  putGroupConversation,
+  reachNow,
+  type SharedGroup,
   type SharedConversations,
 } from "./shared-conversations-cache";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
@@ -368,6 +378,108 @@ describe("the cached list", () => {
       ["d-new", 2],
       ["d-kai", null],
     ]);
+  });
+
+  it("holds a group as it does the rest: found, changed, put and left", () => {
+    const client = createTestQueryClient();
+    client.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([PRESIDENTS], { groups: [sharedGroupFixture("g-1")] }),
+    );
+    expect(isSharedChannel(client, "g-1")).toBe(true);
+    patchSharedConversation(client, "g-1", (row) => ({
+      ...row,
+      unread: { ...row.unread, unread_count: 3 },
+    }));
+    expect(read(client).groups[0]?.unread.unread_count).toBe(3);
+    putGroupConversation(client, sharedGroupFixture("g-2"));
+    putGroupConversation(client, sharedGroupFixture("g-1", { texts_left: 0 }));
+    const groups = () =>
+      read(client).groups.map(({ id, texts_left }) => [id, texts_left]);
+    expect(groups()).toEqual([
+      ["g-2", null],
+      ["g-1", 0],
+    ]);
+    dropGroupConversation(client, "g-1");
+    dropGroupConversation(client, "elsewhere");
+    expect(groups()).toEqual([["g-2", null]]);
+    expect(read(client).councils[0]?.channels[0]).toBe(PRESIDENTS);
+  });
+
+  it("reads an answer from before groups as none", () => {
+    const older = {
+      ...sharedListFixture([PRESIDENTS]),
+      groups: undefined,
+    };
+    const client = createTestQueryClient();
+    client.setQueryData(SHARED_CONVERSATIONS_KEY, older);
+    expect(groupsIn(read(client))).toEqual([]);
+    expect(isSharedChannel(client, PRESIDENTS.id)).toBe(true);
+    putGroupConversation(client, sharedGroupFixture("g-1"));
+    expect(isSharedChannel(client, "g-1")).toBe(true);
+  });
+
+  it("is no way to write to someone in it", () => {
+    const list = sharedListFixture([], { groups: [sharedGroupFixture("g-1")] });
+    expect(
+      reachNow({ ...outsidePersonFixture(), reach: "none" }, list),
+    ).toEqual({ to: "nobody" });
+    expect(reachNow(outsidePersonFixture(), list)).toEqual({
+      to: "new",
+      reach: "open",
+    });
+  });
+});
+
+describe("a group's row", () => {
+  const row = (over: Partial<SharedGroup> = {}) => ({
+    ...sharedGroupFixture("g-1", over),
+    name: over.name ?? "",
+    member_ids: ["kai", "reid"],
+    display_order: 0,
+  });
+
+  it("stands beside the chapter's own, by the names of who is in it", async () => {
+    const group = sharedGroupFixture("g-1");
+    const { wrapper } = setup(sharedListFixture([], { groups: [group] }));
+    const { result } = renderHook(() => useAllChannels(), { wrapper });
+    await waitFor(() => expect(result.current.data).toContainEqual(row()));
+  });
+
+  it("says how many are in it with the member, and of how many chapters", () => {
+    expect(outsideGroupLine(row())).toBe("3 people, 2 chapters");
+    const [own, delta] = row().chapters;
+    const council = { ...delta!, id: "ifc", kind: "council" as const };
+    expect(outsideGroupLine(row({ chapters: [own!, council] }))).toBe(
+      "3 people",
+    );
+    expect(
+      outsideGroupLine(row({ people: [], chapters: [own!], closed: "gone" })),
+    ).toBe("1 person");
+  });
+
+  it("is found by its name or anyone's in it", () => {
+    const named = row({ name: "Rush week" });
+    for (const [search, found] of [
+      ["rush", true],
+      ["reid", true],
+      ["zed", false],
+    ] as const) {
+      expect(conversationMatches(named, "Rush week", search)).toBe(found);
+    }
+    expect(
+      conversationMatches({ id: "c", type: "GROUP_DM" }, "Sam, Devin", "reid"),
+    ).toBe(false);
+  });
+
+  it("holds each by the chapter they are in it for", () => {
+    expect(othersIn(row(), "me", {})).toEqual([
+      { key: "kai:delta", name: "Kai Reyes" },
+      { key: "reid", name: "Reid Miller" },
+    ]);
+    const own = { type: "GROUP_DM", member_ids: ["me", "sam"] };
+    expect(othersIn(own, "me", {})).toEqual([{ key: "sam", name: null }]);
+    expect(othersIn(own, null, {})).toEqual([]);
   });
 });
 

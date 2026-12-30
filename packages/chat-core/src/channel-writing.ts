@@ -13,7 +13,7 @@ type WritableChannel = {
   is_read_only?: boolean | null;
   is_audit_log?: boolean | null;
   archived_at?: string | null;
-  /** Between two people at two chapters: `gone` once nobody is there to read it. */
+  /** Between people of several chapters: `gone` once nobody else is there. */
   closed?: "gone" | null;
   /** The same: how many more texts go before a reply. Null once they have replied. */
   texts_left?: number | null;
@@ -47,7 +47,8 @@ export type WritingHere = {
  *   channel: a stop that just ended would leave a line that isn't true until
  *   the list is read again.
  * - One between two people at two chapters closes for both once either can't
- *   read it. Until the other person writes back, it takes a few texts.
+ *   read it, and a group once one person is left. Until the other person
+ *   writes back, or in a group anyone of another chapter, it takes a few texts.
  */
 export function channelWriting({
   channel,
@@ -73,7 +74,7 @@ export function channelWriting({
       textOnly: typeof channel.texts_left === "number",
     };
   };
-  if (channel.type === "SHARED_DM") {
+  if (channel.type === "SHARED_DM" || channel.type === "SHARED_GROUP") {
     // Someone Frapp stopped reads that everywhere, so it comes before the line.
     const here = at(!gone || hold !== null);
     return { ...here, thread: here };

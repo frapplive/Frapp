@@ -84,6 +84,9 @@ export class TeamReportWhereDto {
       'A conversation between two people, which has no council and no job.',
   })
   direct: boolean;
+
+  @ApiProperty({ description: 'In a group with people of several chapters.' })
+  group: boolean;
 }
 
 export class TeamReportMessageDto {

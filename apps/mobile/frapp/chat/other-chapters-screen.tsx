@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { useOtherChaptersList } from "@repo/hooks/other-chapters-view";
 import { NEW_MESSAGE_TITLE } from "@repo/hooks";
 import { BETWEEN_WORDS as WORDS } from "@repo/validation";
-import { space } from "@repo/theme/phone";
 import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -18,6 +17,7 @@ import { otherChapterPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
+import { Sections } from "../ui/sections";
 import { OutsidePeople, usePickOutside } from "./other-chapters";
 
 /**
@@ -50,7 +50,7 @@ export function OtherChaptersScreen() {
     body = <EmptyLine line={list.empty} />;
   } else {
     body = (
-      <View style={styles.sections}>
+      <Sections>
         {list.chapters.length > 0 ? (
           <Group>
             {list.chapters.map((chapter) => (
@@ -85,7 +85,7 @@ export function OtherChaptersScreen() {
         {peopleFailed ? (
           <ErrorCard {...peopleFailed} onRetry={peopleFailed.retry} />
         ) : null}
-      </View>
+      </Sections>
     );
   }
 
@@ -104,7 +104,3 @@ export function OtherChaptersScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  sections: { gap: space[5] },
-});

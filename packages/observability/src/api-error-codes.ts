@@ -225,6 +225,7 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "chat.shared_unchecked",
   "chat.shared_too_new",
   "chat.shared_daily_limit",
+  "chat.shared_group_daily_limit",
   // Asking first: someone an older app can't ask, someone asked already, and
   // the sender's own counts.
   "chat.shared_ask_first",

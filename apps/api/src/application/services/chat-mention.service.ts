@@ -411,8 +411,10 @@ export class ChatMentionService {
   }
 
   /**
-   * Who `content` names among the people who read `channel` from `began`, and
-   * `pinged` when they are one of them. Null when that couldn't be read.
+   * Who `content` names among the people shown in `channel` from `began`, and
+   * `pinged` when they are one of them. Null when that couldn't be read. Shown
+   * and not reading: everyone sees which names became mentions, and one that
+   * never does would tell them that person never reads the group.
    */
   private async resolveShared(
     channel: SharedChannel,
@@ -424,13 +426,13 @@ export class ChatMentionService {
     const named = extractMentionTokens(content).length > 0;
     if (!named && !pinged) return [];
     try {
-      const [readers, from] = await Promise.all([
-        this.shared.findReaders(channel.id),
+      const [shown, from] = await Promise.all([
+        this.shared.findShownPeople(channel.id),
         began(),
       ]);
-      const ids = readers
-        .filter((reader) => !from || channelShows({ seat: reader }, from))
-        .map((reader) => reader.user_id);
+      const ids = shown
+        .filter((person) => !from || channelShows({ seat: person }, from))
+        .map((person) => person.user_id);
       const people = named
         ? await this.userRepo.findDisplayIdentitiesByIds(ids)
         : [];

@@ -33,6 +33,7 @@ import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import { isChannelGone, markChannelBack, markChannelGone } from "./gone-record";
 import {
   sharedConversationFixture,
+  sharedGroupFixture,
   sharedListFixture,
 } from "./shared-conversation-fixtures";
 import type { SharedConversations } from "./shared-conversations-cache";
@@ -547,6 +548,43 @@ describe("useLeaveChannel", () => {
 
   beforeEach(() => {
     queryClient = createTestQueryClient();
+  });
+
+  it("takes a group between chapters out of their list at once", async () => {
+    queryClient.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([], {
+        groups: [sharedGroupFixture("g-1"), sharedGroupFixture("g-2")],
+      }),
+    );
+    const { result } = renderHook(() => useLeaveChannel(), {
+      wrapper: createWrapper(queryClient, {
+        POST: vi.fn().mockResolvedValue({ data: { success: true } }),
+      }),
+    });
+    await result.current.mutateAsync("g-1");
+    expect(
+      queryClient
+        .getQueryData<SharedConversations>(SHARED_CONVERSATIONS_KEY)
+        ?.groups.map(({ id }) => id),
+    ).toEqual(["g-2"]);
+  });
+
+  it("doesn't wait for the lists once a group between chapters is out of its own", async () => {
+    queryClient.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([], { groups: [sharedGroupFixture("g-1")] }),
+    );
+    const invalidateSpy = vi
+      .spyOn(queryClient, "invalidateQueries")
+      .mockReturnValue(new Promise<void>(() => undefined));
+    const { result } = renderHook(() => useLeaveChannel(), {
+      wrapper: createWrapper(queryClient, {
+        POST: vi.fn().mockResolvedValue({ data: { success: true } }),
+      }),
+    });
+    await result.current.mutateAsync("g-1");
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["channels"] });
   });
 
   it("posts to the channel's leave endpoint and waits for the channel refetch", async () => {

@@ -23,6 +23,8 @@ type Staged = {
   onTaken?: () => void;
   by?: string | null;
   clientMessageId?: string;
+  /** Not to be sent: the conversation takes no words now. */
+  held?: true;
 };
 
 const staged = new Map<string, Staged>();
@@ -43,6 +45,19 @@ export function stageFirstMessage(
   staged.set(channelId, { text, onTaken, by, clientMessageId });
 }
 
+/**
+ * Leaves the words in a conversation that takes none until somebody writes
+ * back: they wait in its box, for the member to send.
+ */
+export function leaveFirstMessage(
+  channelId: string,
+  text: string,
+  onTaken: () => void,
+  by: string | null,
+): void {
+  staged.set(channelId, { text, onTaken, by, held: true });
+}
+
 /** The words handed to a conversation, and how it says they are queued. */
 export type FirstMessage = {
   text: string;
@@ -59,14 +74,16 @@ export type FirstMessage = {
  * The words staged for a conversation, handed over once. Words staged by
  * one member are never handed to another (`by`, on both sides): someone
  * else signed in since, so they are dropped, unsent. New message's kept
- * draft stays until the conversation calls `sent`.
+ * draft stays until the conversation calls `sent`. `held` takes those that
+ * only wait in its box ({@link leaveFirstMessage}).
  */
 export function takeFirstMessage(
   channelId: string,
   by?: string | null,
+  { held = false }: { held?: boolean } = {},
 ): FirstMessage | null {
   const entry = staged.get(channelId);
-  if (!entry) return null;
+  if (!entry || (entry.held ?? false) !== held) return null;
   staged.delete(channelId);
   if (entry.by != null && by != null && entry.by !== by) return null;
   let done = false;
@@ -132,6 +149,21 @@ export async function sendFirstMessage(
 /** Someone at another chapter, for the job they do there. */
 export type OutsidePerson = components["schemas"]["OutsidePersonDto"];
 
+/** What tells one of them from another: someone can be in two chapters. */
+export const outsidePersonKey = ({
+  user_id,
+  chapter,
+}: {
+  user_id: string | null;
+  chapter: { id: string | null };
+}) => `${user_id}:${chapter.id}`;
+
+/** Someone in To: a member of the writer's own chapter by id, or an outsider. */
+export type DraftPerson = string | OutsidePerson;
+
+export const draftKeyOf = (person: DraftPerson): string =>
+  typeof person === "string" ? person : outsidePersonKey(person);
+
 /**
  * A new message being written: who it is to and what it says. Closing New
  * message keeps it, so the pencil brings it back as it was left;
@@ -140,27 +172,34 @@ export type OutsidePerson = components["schemas"]["OutsidePersonDto"];
  */
 export type NewMessageDraft = {
   /** The people picked, in the order they were picked. */
-  to: readonly string[];
+  to: readonly DraftPerson[];
   text: string;
-  /** Someone at another chapter, who is written to alone: `to` is empty. */
-  outside?: OutsidePerson;
-  /** What was being written to somebody else before `outside`, to come back to. */
+  /** What was being written to others before these, to come back to. */
   aside?: NewMessageDraft;
+  /** They were put here by Message all, and nobody was added or taken out since. */
+  fromAll?: true;
   /**
-   * The id these words were sent to `outside` under as a request, kept until
-   * an answer comes back: pressing Send again asks once, not twice. It goes as
-   * soon as the words or who they are for change.
+   * The id these words were sent under as a request, kept until an answer
+   * comes back: pressing Send again asks once, not twice. It goes as soon as
+   * the words or who they are for change.
    */
   clientMessageId?: string;
 };
 
-const NO_DRAFT: NewMessageDraft = { to: [], text: "" };
+export const NO_DRAFT: NewMessageDraft = { to: [], text: "" };
 const drafts = new Map<string, NewMessageDraft>();
 const listeners = new Set<() => void>();
-countsAsUnsaved(() => drafts.size > 0 || staged.size > 0);
+countsAsUnsaved(
+  () => staged.size > 0 || [...drafts.values()].some(isWorthKeeping),
+);
 
 const draftKey = (viewerId: string | null, chapterId: string | null) =>
   `${viewerId ?? ""}:${chapterId ?? ""}`;
+
+/** Spaces alone are held for whoever is typing them, and count as nothing. */
+function isWorthKeeping({ to, text }: NewMessageDraft): boolean {
+  return to.length > 0 || text.trim() !== "";
+}
 
 export function readNewMessageDraft(
   viewerId: string | null,
@@ -175,31 +214,93 @@ export function keepNewMessageDraft(
   draft: NewMessageDraft,
 ): void {
   const key = draftKey(viewerId, chapterId);
-  if (!draft.outside && draft.to.length === 0 && draft.text.trim() === "") {
-    drafts.delete(key);
-  } else drafts.set(key, withItsId(draft, drafts.get(key)));
+  const empty = draft.to.length === 0 && draft.text === "";
+  const kept = empty ? draft.aside : draft;
+  if (kept) drafts.set(key, kept);
+  else drafts.delete(key);
   for (const listener of listeners) listener();
 }
 
-const isTo = (draft: NewMessageDraft, { user_id, chapter }: OutsidePerson) =>
-  draft.outside?.user_id === user_id && draft.outside.chapter.id === chapter.id;
+/** Whether both are to exactly the same people. */
+export function sameTo(
+  a: readonly DraftPerson[],
+  b: readonly DraftPerson[],
+): boolean {
+  const keys = new Set(a.map(draftKeyOf));
+  return (
+    keys.size === b.length && b.every((each) => keys.has(draftKeyOf(each)))
+  );
+}
 
-/** `draft`, under the id `was` had if it is still the same words to the same person. */
-function withItsId(
+/** Other words are another request. */
+export const withWords = (
   draft: NewMessageDraft,
-  was: NewMessageDraft | undefined,
+  text: string,
+): NewMessageDraft =>
+  text === draft.text ? draft : { ...draft, text, clientMessageId: undefined };
+
+/** To these people by hand, so the words were never sent to them. */
+const toPeople = (
+  draft: NewMessageDraft,
+  to: readonly DraftPerson[],
+): NewMessageDraft => ({
+  ...draft,
+  to,
+  fromAll: undefined,
+  clientMessageId: undefined,
+});
+
+/** `person` after the others, once, whichever chapter they were picked in. */
+export function withPerson(
+  draft: NewMessageDraft,
+  person: DraftPerson,
 ): NewMessageDraft {
-  const same =
-    was?.clientMessageId !== undefined &&
-    draft.outside !== undefined &&
-    isTo(was, draft.outside) &&
-    was.text === draft.text;
-  return same ? { clientMessageId: was.clientMessageId, ...draft } : draft;
+  const idOf = (each: DraftPerson) =>
+    typeof each === "string" ? each : each.user_id;
+  return draft.to.some((each) => idOf(each) === idOf(person))
+    ? draft
+    : toPeople(draft, [...draft.to, person]);
+}
+
+/** Both messages' words, one under the other. */
+const joined = (first: string, then: string) =>
+  [first, then].filter((each) => each.trim() !== "").join("\n");
+
+/**
+ * Without them. Once nobody is left, what was set aside for them comes back,
+ * with any words written since under its own.
+ */
+export function withoutPeople(
+  draft: NewMessageDraft,
+  keys: ReadonlySet<string>,
+): NewMessageDraft {
+  const to = draft.to.filter((each) => !keys.has(draftKeyOf(each)));
+  if (to.length === draft.to.length) return draft;
+  const { text, aside } = draft;
+  if (to.length > 0 || !aside) return toPeople(draft, to);
+  if (text.trim() === "") return aside;
+  return withWords(aside, joined(aside.text, text));
 }
 
 /**
- * The id the draft's words go to `outside` under: the one they were sent under
- * before, or a new one that the draft now keeps.
+ * Without people who can't be written to anymore, whom nobody took out. The
+ * words are then to nobody: joined to what was set aside, the next press on
+ * Send would give them to somebody else.
+ */
+export function withoutGone(
+  draft: NewMessageDraft,
+  keys: ReadonlySet<string>,
+): NewMessageDraft {
+  const wordsLeft =
+    draft.text.trim() !== "" &&
+    draft.to.length > 0 &&
+    draft.to.every((each) => keys.has(draftKeyOf(each)));
+  return wordsLeft ? toPeople(draft, []) : withoutPeople(draft, keys);
+}
+
+/**
+ * The id the draft's words go to someone under as a request: the one they were
+ * sent under before, or a new one that the draft now keeps.
  */
 export function requestIdOfDraft(
   viewerId: string | null,
@@ -213,63 +314,55 @@ export function requestIdOfDraft(
   return clientMessageId;
 }
 
-/** The message to `outside` out of those set aside, and the rest as they were. */
+/** The message to `people` out of those set aside, and the rest as they were. */
 function takeTheirs(
   draft: NewMessageDraft | undefined,
-  outside: OutsidePerson,
+  people: readonly OutsidePerson[],
 ): { theirs?: NewMessageDraft; rest?: NewMessageDraft } {
   if (!draft) return {};
-  if (isTo(draft, outside)) return { theirs: draft, rest: draft.aside };
-  const { theirs, rest } = takeTheirs(draft.aside, outside);
+  if (sameTo(draft.to, people)) return { theirs: draft, rest: draft.aside };
+  const { theirs, rest } = takeTheirs(draft.aside, people);
   return { theirs, rest: theirs ? { ...draft, aside: rest } : draft };
 }
 
 /**
- * Puts someone at another chapter in To, alone. Words written to nobody yet
- * are now for them. A message to somebody else is set aside whole, so its
+ * Whether a message to others waits behind the one now started: it has words,
+ * or picking who it is to was some work. One person at another chapter, or
+ * everyone Message all gave it, is a press away again.
+ */
+const isSetAside = ({ to, text, fromAll }: NewMessageDraft): boolean =>
+  to.length > 0 &&
+  (text.trim() !== "" ||
+    (to.length > 1 && !fromAll) ||
+    to.some((person) => typeof person === "string"));
+
+/**
+ * Puts these people at other chapters in To, and nobody else. Words written to
+ * nobody yet are now for them. A message to others is set aside whole, so its
  * words never change who they are for, and one to them that was set aside
  * comes back.
  */
 export function writeDraftToOutside(
   viewerId: string | null,
   chapterId: string | null,
-  outside: OutsidePerson,
+  people: readonly OutsidePerson[],
+  { all = false }: { /** Message all put them there. */ all?: boolean } = {},
 ): void {
   const now = readNewMessageDraft(viewerId, chapterId);
-  const toOthers =
-    now.to.length > 0 ||
-    (now.outside !== undefined &&
-      !isTo(now, outside) &&
-      now.text.trim() !== "");
-  const { theirs, rest } = takeTheirs(toOthers ? now : now.aside, outside);
-  keepNewMessageDraft(viewerId, chapterId, {
-    to: [],
-    text: theirs?.text ?? (toOthers ? "" : now.text),
-    outside,
-    ...(rest && { aside: rest }),
-    ...(theirs?.clientMessageId && {
-      clientMessageId: theirs.clientMessageId,
-    }),
-  });
-}
-
-/**
- * Takes them out of To again. What was set aside for them comes back, with
- * any words written since under its own.
- */
-export function takeOutsideFromDraft(
-  viewerId: string | null,
-  chapterId: string | null,
-): void {
-  const { text, aside } = readNewMessageDraft(viewerId, chapterId);
-  if (aside && text.trim() === "") {
-    return keepNewMessageDraft(viewerId, chapterId, aside);
+  if (people.length === 0) return;
+  if (sameTo(now.to, people)) {
+    // As they are known now: how they are reached can have changed since.
+    keepNewMessageDraft(viewerId, chapterId, { ...now, to: people });
+    return;
   }
-  const words = [aside?.text ?? "", text].filter((each) => each.trim() !== "");
+  const waits = isSetAside(now);
+  const { theirs, rest } = takeTheirs(waits ? now : now.aside, people);
+  const text = waits ? "" : now.text;
   keepNewMessageDraft(viewerId, chapterId, {
-    ...(aside ?? NO_DRAFT),
-    text: words.join("\n"),
-    clientMessageId: undefined,
+    ...(theirs ? withWords(theirs, joined(theirs.text, text)) : { text }),
+    to: people,
+    aside: rest,
+    fromAll: all || theirs?.fromAll ? true : undefined,
   });
 }
 
@@ -284,5 +377,5 @@ export function hasNewMessageDraft(
   viewerId: string | null,
   chapterId: string | null,
 ): boolean {
-  return drafts.has(draftKey(viewerId, chapterId));
+  return isWorthKeeping(readNewMessageDraft(viewerId, chapterId));
 }

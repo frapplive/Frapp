@@ -127,14 +127,18 @@ describe('SupabaseChatMessageAttachmentRepository — tenant scope', () => {
     ).toContainEqual(['chat_channels.chapter_id', CHAPTER_B]);
   });
 
-  it('reads files no chapter owns as those of two people, and never by an equality on nothing', async () => {
+  it('reads files no chapter owns as those of people at several, and never by an equality on nothing', async () => {
     await repo.findByMessage(MESSAGE_B, null);
     await repo.findByMessages(CHANNEL_B, [MESSAGE_B], null);
 
     for (const { filters } of harness.ops) {
       const asked = filters.map((f) => [f.op, f.column, f.value]);
       expect(asked).toContainEqual(['is', 'chat_channels.chapter_id', null]);
-      expect(asked).toContainEqual(['eq', 'chat_channels.type', 'SHARED_DM']);
+      expect(asked).toContainEqual([
+        'in',
+        'chat_channels.type',
+        ['SHARED_DM', 'SHARED_GROUP'],
+      ]);
     }
   });
 

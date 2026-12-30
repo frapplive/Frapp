@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback } from "react";
+import { isGroupConversation } from "@repo/validation";
 import type { MemberAvatarTint } from "./member-avatar-color";
 import { useMemberAvatarPaint } from "./member-avatar-paint";
 import { otherMemberId } from "./hide-conversation";
-import { isOutsideRow } from "./shared-conversations";
+import { isGroupRow, isOutsideRow } from "./shared-conversations";
 import { useMemberDisplayNames } from "./use-members";
 import { useViewerUserId } from "./use-user";
 
@@ -79,5 +80,49 @@ export function useConversationFace(): (channel: {
         : undefined;
     },
     [viewerId, avatarFor, avatarTintFor, outsideFace],
+  );
+}
+
+/** One of a group's faces, and the name its letters are of. */
+export type GroupFace = ConversationFace & { key: string; name: string | null };
+
+/**
+ * The first `count` faces of a group's others, for its header and Messages'
+ * strip; none for any other conversation. The title beside them names people,
+ * so nobody's wears their chapter's letters.
+ */
+export function useGroupFaces(): (
+  channel: {
+    id: string;
+    type: string;
+    member_ids?: readonly string[] | null;
+  },
+  count: number,
+) => GroupFace[] {
+  const viewerId = useViewerUserId();
+  const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const paint = useMemberAvatarPaint();
+  return useCallback(
+    (channel, count) => {
+      if (isGroupRow(channel)) {
+        return channel.people.slice(0, count).map((person) => ({
+          key: person.user_id,
+          name: person.name,
+          src: person.avatar_url,
+          tint: paint(person.user_id, null),
+        }));
+      }
+      if (!isGroupConversation(channel)) return [];
+      return (channel.member_ids ?? [])
+        .filter((id) => id !== viewerId)
+        .slice(0, count)
+        .map((id) => ({
+          key: id,
+          name: nameFor(id),
+          src: avatarFor(id),
+          tint: avatarTintFor(id),
+        }));
+    },
+    [viewerId, nameFor, avatarFor, avatarTintFor, paint],
   );
 }

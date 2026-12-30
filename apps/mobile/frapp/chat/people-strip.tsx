@@ -5,12 +5,11 @@ import {
   sidebarUnreadCounts,
   unreadAnnouncement,
   useAllUnread,
-  useMemberDisplayNames,
   useSidebarPreferences,
-  useViewerUserId,
 } from "@repo/hooks";
 import {
   useConversationFace,
+  useGroupFaces,
   type ConversationFace,
 } from "@repo/hooks/conversation-face";
 import { firstNameOf, isOneToOne, MESSAGES_PAGE_WORDS } from "@repo/validation";
@@ -99,22 +98,12 @@ type NamedFace = ConversationFace & { name: string | null };
 
 /** Whose faces one wears: the other person's, or a group's first two. */
 function useFaces(): (channel: ListedConversation) => readonly NamedFace[] {
-  const viewerId = useViewerUserId();
-  const names = useMemberDisplayNames();
   const faceOf = useConversationFace();
+  const groupFaces = useGroupFaces();
   return (channel) => {
     const one = faceOf(channel);
     // Named by the conversation, which is named for them.
-    if (one) return [{ ...one, name: null }];
-    if (isOneToOne(channel)) return [];
-    return (channel.member_ids ?? [])
-      .filter((id) => id !== viewerId)
-      .slice(0, 2)
-      .map((id) => ({
-        name: names.nameFor(id) ?? null,
-        src: names.avatarFor(id),
-        tint: names.avatarTintFor(id),
-      }));
+    return one ? [{ ...one, name: null }] : groupFaces(channel, 2);
   };
 }
 

@@ -46,6 +46,9 @@ export interface RowMenuChannel {
   photo_album_id?: string | null;
   /** Someone at another chapter has written in it. */
   can_report?: boolean;
+  /** Of one between chapters, whose group is named once somebody answered. */
+  texts_left?: number | null;
+  closed?: unknown;
 }
 
 /** A category heading's own rows (#7899), beside New channel there. */

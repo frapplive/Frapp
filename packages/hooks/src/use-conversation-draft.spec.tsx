@@ -2,6 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  leaveFirstMessage,
   stageFirstMessage,
   takeFirstMessage,
 } from "@repo/chat-core/first-message";
@@ -71,6 +72,18 @@ describe("useConversationDraft", () => {
       "Hey Maya",
       expect.objectContaining({ keepDraft: true }),
     );
+  });
+
+  it("leaves words for a conversation that takes none in its box, after what is there", async () => {
+    const taken = vi.fn();
+    leaveFirstMessage("c1", "Hey Maya", taken, "me");
+    const { rerender } = open({ canPost: false, wordsReady: false });
+    await settled();
+    expect(setDraft).not.toHaveBeenCalled();
+    rerender({ canPost: false, wordsReady: true, draft: "Rides?" });
+    expect(setDraft).toHaveBeenCalledExactlyOnceWith("Rides? Hey Maya");
+    expect(taken).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("never sends words someone else wrote on this device", async () => {

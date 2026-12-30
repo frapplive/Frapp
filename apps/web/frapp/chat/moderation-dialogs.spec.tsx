@@ -15,7 +15,12 @@ const page = vi.hoisted(() => ({
   member: undefined as Record<string, unknown> | undefined,
   timeOut: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   mute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
-  block: vi.fn(),
+  block: vi.fn<
+    (
+      id: string,
+      on?: { onSuccess?: () => void; onError?: () => void },
+    ) => Promise<unknown>
+  >(() => Promise.resolve()),
   /** The conversation between chapters the block was told of. */
   metIn: null as MetIn | null,
   toast: vi.fn(),
@@ -31,7 +36,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useBlockMember: (met: MetIn | null) => {
     page.metIn = met;
-    return { isPending: false, mutate: page.block };
+    return { isPending: false, mutateAsync: page.block };
   },
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
@@ -198,18 +203,15 @@ describe("Block", () => {
     await userEvent.click(
       screen.getByRole("button", { name: BLOCK_CONFIRM_LABEL }),
     );
-    const [, handlers] = page.block.mock.calls[0]!;
-    handlers.onError({ status: 500 });
+    const [, on] = page.block.mock.calls[0]!;
+    on?.onError?.();
     expect(onBlocked).not.toHaveBeenCalled();
-    handlers.onSuccess();
+    on?.onSuccess?.();
     expect(onBlocked).toHaveBeenCalledOnce();
   });
 
   it("stops offering Block for someone the API says has left", async () => {
-    page.block.mockImplementation(
-      (_id: string, opts: { onError: (error: unknown) => void }) =>
-        opts.onError({ status: 404, message: "Member not found" }),
-    );
+    page.block.mockRejectedValue({ status: 404, message: "Member not found" });
     const onNotAMember = vi.fn();
     render(
       <BlockDialog

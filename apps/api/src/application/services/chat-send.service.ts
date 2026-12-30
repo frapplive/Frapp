@@ -1,14 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  allowsThreads,
   isAnnouncementChannel,
   isModuleEnabled,
   mentionPicksIn,
   withoutObjectReplacement,
 } from '@repo/validation';
-import {
-  channelAllowsThreads,
-  channelShows,
-} from '#domain/utils/channel-access';
+import { channelShows } from '#domain/utils/channel-access';
 import { normalizeSignupCard } from '#domain/utils/signup-card-rules';
 import { normalizeFindTimeCard } from '#domain/utils/find-time-card-rules';
 import { normalizeFormCard } from '#domain/utils/form-card-rules';
@@ -771,7 +769,7 @@ export class ChatSendService {
     rootId: string,
     input: { reply_to_id?: string | null },
   ): Promise<ChatMessage> {
-    if (!channelAllowsThreads(channel)) {
+    if (!allowsThreads(channel)) {
       throw new InvalidInputError('This channel does not take threads');
     }
     if (input.reply_to_id) {

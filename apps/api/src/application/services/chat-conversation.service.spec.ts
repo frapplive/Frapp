@@ -404,7 +404,7 @@ describe('ChatConversationService', () => {
       );
 
       // The one rule every reader uses (`@repo/validation`).
-      expect(isUnnamedGroupDmName(result.name)).toBe(true);
+      expect(isUnnamedGroupDmName(result.name ?? '')).toBe(true);
     });
 
     it.each([

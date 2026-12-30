@@ -3,6 +3,7 @@ import {
   sendFirstMessage,
   takeFirstMessage,
 } from "@repo/chat-core/first-message";
+import { draftWithWords } from "@repo/chat-core/staged-words";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   COMPOSER_CARD_WORDS,
@@ -23,7 +24,8 @@ import { useStagedWords } from "./use-staged-words";
  *   this box, so a draft waiting in it is left alone. Taken once the member
  *   can send (`canSend`), and only by who wrote them. If they can't be queued
  *   they stay New message's kept draft, and go into this box too when it is
- *   empty (`sendFirstMessage`, #7064).
+ *   empty (`sendFirstMessage`, #7064). Where nobody has answered the texts
+ *   sent already, they go after what is written in the box, unsent.
  * - A link sent here from a Frapp Intelligence answer, after whatever is
  *   written (`useStagedWords`, #8555), once the saved draft is in the box and
  *   the conversation is the one on screen (`wordsReady`).
@@ -67,6 +69,14 @@ export function useConversationDraft(input: {
       toast: (line) => now.current.tellFirstMessage(line),
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
+
+  useEffect(() => {
+    if (!wordsReady) return;
+    const waits = takeFirstMessage(channelId, viewerId, { held: true });
+    if (!waits) return;
+    setDraft(draftWithWords(now.current.chat.draft, waits.text));
+    waits.sent();
+  }, [channelId, wordsReady, viewerId, setDraft]);
 
   useStagedWords(channelId, wordsReady, {
     canPost,

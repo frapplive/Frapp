@@ -1,10 +1,10 @@
 import type { ComponentProps } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_VIEW_WORDS, CONVERSATION_MENU_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import type { Face } from "@repo/ui/web/face";
-import { outsideRow } from "@/tests/outside-row";
+import { groupRow, outsideRow } from "@/tests/outside-row";
 import { ConversationHeader } from "./conversation-header";
 import type { ConversationPanes } from "./use-conversation-panes";
 
@@ -12,6 +12,7 @@ const faces = vi.hoisted(() => ({
   names: [] as string[],
   letters: [] as (string | null | undefined)[],
 }));
+const width = vi.hoisted(() => ({ current: 1000 }));
 const presence = vi.hoisted(() => ({ lineOf: vi.fn(), statusOf: vi.fn() }));
 vi.mock("@repo/ui/web/face", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/ui/web/face")>()),
@@ -28,17 +29,13 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-}));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useMemberDisplayNames: () => ({
     nameFor: (id: string) => `Person ${id}`,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+vi.mock("../ui/element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: width.current }),
 }));
 vi.mock("@/lib/providers/chapter-presence-provider", () => ({
   useChapterPresenceContext: () => ({
@@ -87,6 +84,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   faces.names = [];
   faces.letters = [];
+  width.current = 1000;
   presence.statusOf.mockReturnValue("online");
   presence.lineOf.mockImplementation((id: string) => `${id} is online`);
 });
@@ -131,6 +129,60 @@ describe("ConversationHeader", () => {
     const { person } = outsideRow("d1");
     draw(outsideRow("d1", { person: { ...person, title: null } }));
     expect(screen.getByText("Delta Nu Rho")).toBeTruthy();
+  });
+
+  it("shows a group between chapters by its people's own names, counting the member", () => {
+    draw(groupRow("g1"));
+    expect(faces.names).toEqual(["Kai Reyes", "Reid Miller"]);
+    // Everyone's message wears their chapter, so the header's faces don't.
+    expect(faces.letters).toEqual([undefined, undefined]);
+    expect(screen.getByText("3 people, 2 chapters")).toBeTruthy();
+    expect(presence.lineOf).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Pinned" })).toBeNull();
+  });
+
+  it("counts a group's people alone with a council in it, and the member alone once everyone has left", () => {
+    const { chapters } = groupRow("g1");
+    const { unmount } = draw(
+      groupRow("g1", {
+        chapters: chapters.map((chapter, index) =>
+          index === 0 ? chapter : { ...chapter, kind: "council" as const },
+        ),
+      }),
+    );
+    expect(screen.getByText("3 people")).toBeTruthy();
+    unmount();
+    faces.names = [];
+    draw(
+      groupRow("g1", {
+        people: [],
+        member_ids: [],
+        chapters: chapters.slice(0, 1),
+        closed: "gone",
+      }),
+    );
+    expect(faces.names).toEqual([]);
+    expect(screen.getByText("1 person")).toBeTruthy();
+  });
+
+  it("starts a group everyone has left on the edge, and names it as any other", () => {
+    const header = (over: Parameters<typeof groupRow>[1]) => {
+      const { container } = draw(groupRow("g1", over));
+      const [first] = container.querySelector("header")!.children;
+      const name = screen.getByRole("heading", { name: "general" });
+      cleanup();
+      return { startsOnName: first!.contains(name), look: name.className };
+    };
+    const full = header({});
+    const left = header({ people: [], member_ids: [], closed: "gone" });
+    expect(full.startsOnName).toBe(false);
+    expect(left).toEqual({ startsOnName: true, look: full.look });
+  });
+
+  it("keeps two of a group's faces where the name has little room", () => {
+    width.current = 380;
+    draw({ type: "GROUP_DM", member_ids: ["me", "u2", "u3", "u4"] });
+    expect(faces.names).toEqual(["Person u2", "Person u3"]);
   });
 
   it("opens their card from their name or their face, where one opens", () => {

@@ -688,6 +688,8 @@ export const size = {
    * before it scrolls: a long request stays readable as it is written.
    */
   fieldAreaTall: 188,
+  /** The most a box of picked chips grows to: three lines of a finger's. */
+  fieldChips: 122,
   /** A message written over the house: two lines, before it grows. */
   fieldMessage: 68,
   /** The picture on the card a link is sent as. */

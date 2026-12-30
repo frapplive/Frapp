@@ -67,6 +67,31 @@ describe('PersonBlockService', () => {
     expect(repo.blockPerson).toHaveBeenCalledWith(ME, THEM, 'chapter-2');
   });
 
+  it('answers the same for everyone a group shows, whether or not they read it', async () => {
+    const { service, repo, shared } = setup({
+      id: CHANNEL,
+      type: 'SHARED_GROUP',
+      seat: {},
+    });
+    const people = ['reads-it', 'never-does'].map((user_id) => ({
+      user_id,
+      chapter_id: 'chapter-2',
+      here: true,
+    }));
+    shared.findPeople.mockResolvedValue({ people, chapters: [] });
+    const answers = [];
+    for (const { user_id } of people) {
+      repo.listPeopleBlocked.mockResolvedValue([{ ...blocked, user_id }]);
+      const answer = await service.block(HOME, ME, {
+        userId: user_id,
+        channelId: CHANNEL,
+      });
+      answers.push(JSON.stringify(answer).replaceAll(user_id, 'them'));
+    }
+    expect(answers[1]).toBe(answers[0]);
+    expect(repo.blockPerson).toHaveBeenCalledTimes(2);
+  });
+
   it("answers 404 for anyone who isn't in it, and in a chapter's own channel", async () => {
     const outside = setup();
     await expect(outside.block('user-else')).rejects.toThrow(NotFoundError);

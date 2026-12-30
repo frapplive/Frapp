@@ -699,6 +699,7 @@ try {
       "chapter_kind",
       "branding",
       "reach",
+      "can_group",
     ],
   );
   const chapters = async (viewer, only = null) =>
@@ -767,6 +768,7 @@ try {
       channel_id: null,
       blocked: false,
       reach: "open",
+      can_group: true,
     },
   ]);
   check(

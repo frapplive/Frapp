@@ -1,18 +1,21 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import {
-  BETWEEN_CHAPTERS_TYPES,
   COUNCIL_JOBS,
+  MAX_SHARED_GROUP_PEOPLE,
   SHARED_REQUEST_MAX_CHARS,
   withoutObjectReplacement,
-  type BetweenChaptersType,
   type CouncilJob,
 } from '@repo/validation';
 import type { FindableView } from '../../application/services/findable-view';
@@ -50,6 +53,29 @@ export class StartSharedDirectDto {
   })
   @IsUUID()
   chapter_id: string;
+}
+
+export class StartSharedGroupDto {
+  @ApiProperty({
+    type: () => [StartSharedDirectDto],
+    minItems: 2,
+    maxItems: MAX_SHARED_GROUP_PEOPLE - 1,
+    description:
+      'Everyone but the caller, each once and with the chapter or council they speak for. At least one of another chapter than the caller’s.',
+  })
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(MAX_SHARED_GROUP_PEOPLE - 1)
+  @ValidateNested({ each: true })
+  @Type(() => StartSharedDirectDto)
+  people: StartSharedDirectDto[];
+
+  @ApiPropertyOptional({
+    description: 'The caller pressed Message all, for the count of starts.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  from_all?: boolean;
 }
 
 export class SendSharedRequestDto extends StartSharedDirectDto {
@@ -105,6 +131,17 @@ export class SharedLatestMessageDto extends ChannelLatestMessageDto {
   from_chapter_id: string | null;
 }
 
+/**
+ * What `BetweenChapters` has always listed. Installed apps read it, and refuse a
+ * value they don't know, so a new kind of conversation gets a list of its own
+ * beside `councils` instead of a value here.
+ */
+const LISTED_TYPES = [
+  'COUNCIL_JOB',
+  'COUNCIL_ANNOUNCEMENTS',
+  'SHARED_DM',
+] as const;
+
 export class SharedConversationDto {
   @ApiProperty({
     format: 'uuid',
@@ -112,8 +149,8 @@ export class SharedConversationDto {
   })
   id: string;
 
-  @ApiProperty({ enum: BETWEEN_CHAPTERS_TYPES, enumName: 'BetweenChapters' })
-  type: BetweenChaptersType;
+  @ApiProperty({ enum: LISTED_TYPES, enumName: 'BetweenChapters' })
+  type: (typeof LISTED_TYPES)[number];
 
   @ApiProperty({
     enum: COUNCIL_JOBS,
@@ -327,6 +364,123 @@ export class SharedDirectDto {
   notification: ChannelNotificationPreferenceDto;
 }
 
+export class SharedGroupPersonDto {
+  @ApiProperty({ format: 'uuid' })
+  user_id: string;
+
+  @ApiProperty({
+    description: 'Their own name, never the nickname their chapter gave them.',
+  })
+  name: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  avatar_url: string | null;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Which of `chapters` they speak for.',
+  })
+  chapter_id: string;
+}
+
+export class SharedGroupChapterDto extends CouncilEventTenantDto {
+  @ApiProperty({ enum: ['chapter', 'council'] })
+  kind: 'chapter' | 'council';
+}
+
+/** A group with people of several chapters. */
+export class SharedGroupDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The channel id every `/v1/channels/{id}` chat route takes.',
+  })
+  id: string;
+
+  @ApiProperty({ enum: ['SHARED_GROUP'] })
+  type: 'SHARED_GROUP';
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Null while it goes by its people. Set with `PUT /v1/channels/{id}/name` once `texts_left` is null.',
+  })
+  name: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+
+  @ApiProperty({
+    type: () => [SharedGroupPersonDto],
+    description: 'Everyone else in it, by name.',
+  })
+  people: SharedGroupPersonDto[];
+
+  @ApiProperty({
+    type: () => [SharedGroupChapterDto],
+    description: 'The ones `people` speak for, and the caller’s own.',
+  })
+  chapters: SharedGroupChapterDto[];
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Which of `chapters` the caller speaks for.',
+  })
+  my_chapter_id: string;
+
+  @ApiProperty({
+    type: String,
+    enum: ['gone'],
+    nullable: true,
+    description:
+      '`gone` when `people` is empty. Posting then answers 403 `chat.shared_closed`.',
+  })
+  closed: 'gone' | null;
+
+  @ApiProperty({
+    description:
+      'False while it is `closed`, while `stopped` is set, and at 0 `texts_left`.',
+  })
+  can_post: boolean;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description:
+      'How many messages the caller can send before somebody of another chapter writes, text only. Null is no limit, and when it is `closed`.',
+  })
+  texts_left: number | null;
+
+  @ApiProperty({ type: () => ChannelUnreadCountDto })
+  unread: ChannelUnreadCountDto;
+
+  @ApiProperty({
+    type: () => SharedLatestMessageDto,
+    nullable: true,
+    description:
+      'Its `read_status` is `read` once every one of them has read it.',
+  })
+  latest: SharedLatestMessageDto | null;
+
+  @ApiProperty({
+    type: () => ChannelNotificationPreferenceDto,
+    description: 'The caller’s own, for the chapter or council they are using.',
+  })
+  notification: ChannelNotificationPreferenceDto;
+}
+
+/** `POST /v1/shared-conversations/groups`. */
+export class StartedSharedGroupDto {
+  @ApiProperty({ type: () => SharedGroupDto })
+  conversation: SharedGroupDto;
+
+  @ApiProperty({
+    description:
+      'False when the caller had already made one of these people and nobody of another chapter has written in it, which is then that one.',
+  })
+  created: boolean;
+}
+
 /** `POST /v1/shared-conversations`. */
 export class StartedSharedDirectDto extends SharedDirectDto {
   @ApiProperty({
@@ -489,6 +643,12 @@ export class SharedConversationListDto {
     description: 'Conversations with one person each, newest first.',
   })
   direct: SharedDirectDto[];
+
+  @ApiProperty({
+    type: () => [SharedGroupDto],
+    description: 'Groups with people of other chapters, newest first.',
+  })
+  groups: SharedGroupDto[];
 
   @ApiProperty({
     type: () => SharedRequestsDto,

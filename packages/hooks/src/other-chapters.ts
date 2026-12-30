@@ -3,19 +3,26 @@
 import { useCallback, useMemo } from "react";
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { codeOf, statusOf, throwUnlessOk } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk/types";
 import { refreshHoldIfRefused } from "@repo/chat-core/chat-client";
 import {
+  draftKeyOf,
+  outsidePersonKey,
   writeDraftToOutside,
+  type DraftPerson,
   type OutsidePerson,
 } from "@repo/chat-core/first-message";
 import {
   BETWEEN_WORDS,
+  NEW_MESSAGE_WORDS,
+  NEW_SHARED_GROUP_REFUSED,
   SHARED_ASK_FIRST_CODE,
   SHARED_CONVERSATIONS_KEY,
   SHARED_NOT_FOUND_REFUSAL,
@@ -28,11 +35,16 @@ import { useSharedConversations } from "./shared-conversations";
 import {
   invalidateSharedConversations,
   putDirectConversation,
+  putGroupConversation,
   reachNow,
   type SharedDirect,
 } from "./shared-conversations-cache";
 import { useDebouncedValue } from "./use-debounced-value";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * Who someone can write to or ask at other chapters, and starting it
@@ -41,7 +53,7 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  * device, which can be used from another chapter next.
  */
 
-export type { OutsidePerson };
+export { outsidePersonKey, type OutsidePerson };
 export type OutsideTenant = components["schemas"]["OutsideTenantDto"];
 export type OtherChapters = components["schemas"]["OtherChaptersDto"];
 export type OtherChapter = components["schemas"]["OtherChapterDto"];
@@ -64,19 +76,12 @@ const otherChaptersKeys = {
       of?.chapterId ?? null,
       of?.userId ?? null,
     ] as const,
+  groupPeople: (from: string | null) =>
+    [...OTHER_CHAPTERS_KEY, from, "group-people"] as const,
 };
 
 /** Someone, for one chapter: they can be in two. */
 export type OutsidePersonOf = { userId: string; chapterId: string };
-
-/** What tells one row of people from another. */
-export const outsidePersonKey = ({
-  user_id,
-  chapter,
-}: {
-  user_id: string | null;
-  chapter: { id: string | null };
-}) => `${user_id}:${chapter.id}`;
 
 /** Who can be found rarely changes, and a refusal says so when it has. */
 const CHAPTERS_STALE_MS = 5 * 60_000;
@@ -118,7 +123,7 @@ export function useOtherChapter(chapterId: string | null) {
 
 const TYPING_SETTLES_MS = 200;
 /** The API answers nobody for less. */
-const SHORTEST_NAME = 2;
+export const SHORTEST_NAME = 2;
 
 const NOBODY: readonly OutsidePerson[] = [];
 
@@ -199,11 +204,12 @@ export function useOutsidePeople(
   };
 }
 
-/** One person's card. No read without someone to read. */
-export function useOutsidePerson(of: OutsidePersonOf | null) {
-  const client = useFrappClient();
-  const from = useActiveChapterId();
-  return useQuery({
+function outsidePersonQuery(
+  client: FrappClient,
+  from: string | null,
+  of: OutsidePersonOf | null,
+) {
+  return queryOptions({
     queryKey: otherChaptersKeys.person(from, of),
     queryFn: async ({ signal }) => {
       const result = await client.GET(
@@ -214,8 +220,99 @@ export function useOutsidePerson(of: OutsidePersonOf | null) {
       return result.data!;
     },
     staleTime: 60_000,
+  });
+}
+
+/** One person's card. No read without someone to read. */
+export function useOutsidePerson(of: OutsidePersonOf | null) {
+  const client = useFrappClient();
+  const from = useActiveChapterId();
+  return useQuery({
+    ...outsidePersonQuery(client, from, of),
     enabled: !!from && of !== null,
   });
+}
+
+function groupPeopleQuery(client: FrappClient, from: string | null) {
+  return queryOptions({
+    queryKey: otherChaptersKeys.groupPeople(from),
+    queryFn: async ({ signal }) => {
+      const result = await client.GET("/v1/other-chapters/group-people", {
+        signal,
+      });
+      throwUnlessOk(result);
+      return result.data!.user_ids;
+    },
+    staleTime: CHAPTERS_STALE_MS,
+  });
+}
+
+/**
+ * Who of the member's own chapter can be in a group with people of others. It
+ * tells who lets themselves be found, so it is read only while somebody of
+ * another chapter is in To or about to be offered, never ahead.
+ */
+export function useGroupPeople({ enabled }: { enabled: boolean }) {
+  const client = useFrappClient();
+  const from = useActiveChapterId();
+  return useQuery({
+    ...groupPeopleQuery(client, from),
+    enabled: enabled && !!from,
+  });
+}
+
+/**
+ * Who of these can't be in a group anymore, asked again: the API says that
+ * someone can't, never who. Someone whose answer doesn't come isn't in it.
+ */
+export function useAskWhoCantGroup(): (
+  to: readonly DraftPerson[],
+) => Promise<ReadonlySet<string>> {
+  const client = useFrappClient();
+  const from = useActiveChapterId();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (to) => {
+      const now = { staleTime: 0, retry: false } as const;
+      const own = to.some((person) => typeof person === "string")
+        ? await queryClient
+            .fetchQuery({ ...groupPeopleQuery(client, from), ...now })
+            .catch(() => null)
+        : null;
+      const cant = await Promise.all(
+        to.map(async (person) => {
+          if (typeof person === "string") {
+            return own !== null && !own.includes(person);
+          }
+          const of = { userId: person.user_id, chapterId: person.chapter.id };
+          return queryClient
+            .fetchQuery({ ...outsidePersonQuery(client, from, of), ...now })
+            .then(
+              (card) => !card.can_group,
+              (error: unknown) => statusOf(error) === 404,
+            );
+        }),
+      );
+      return new Set(to.filter((_, at) => cant[at]).map(draftKeyOf));
+    },
+    [client, from, queryClient],
+  );
+}
+
+/** Puts a row the API answered with in the list between chapters. */
+async function putInList(
+  queryClient: QueryClient,
+  id: string,
+  put: () => void,
+): Promise<void> {
+  markChannelBack(id);
+  // A read already out would put back the list without it.
+  await queryClient.cancelQueries({
+    queryKey: SHARED_CONVERSATIONS_KEY,
+    exact: true,
+  });
+  put();
+  void invalidateSharedConversations(queryClient);
 }
 
 /**
@@ -227,14 +324,9 @@ export function usePutDirect(): (row: SharedDirect) => Promise<void> {
   const queryClient = useQueryClient();
   return useCallback(
     async (row) => {
-      markChannelBack(row.id);
-      // A read already out would put back the list without it.
-      await queryClient.cancelQueries({
-        queryKey: SHARED_CONVERSATIONS_KEY,
-        exact: true,
-      });
-      putDirectConversation(queryClient, row);
-      void invalidateSharedConversations(queryClient);
+      await putInList(queryClient, row.id, () =>
+        putDirectConversation(queryClient, row),
+      );
       // Their card opens it from now on.
       void queryClient.invalidateQueries({
         queryKey: [...OTHER_CHAPTERS_KEY, from, "person"],
@@ -269,13 +361,55 @@ export function useStartDirect() {
       if (codeOf(error) === SHARED_ASK_FIRST_CODE) {
         queryClient.setQueryData<OutsidePersonCard>(
           otherChaptersKeys.person(from, { userId, chapterId }),
-          (card) => card && { ...card, reach: "request" },
+          (card) => card && { ...card, reach: "request", can_group: false },
         );
       } else if (statusOf(error) !== 404) return;
       void queryClient.invalidateQueries({ queryKey: OTHER_CHAPTERS_KEY });
     },
   });
 }
+
+/**
+ * Starts a group with people of several chapters. The same people again are the
+ * group the member started before, until somebody of another chapter has written
+ * in it: `created` is false then, and it can have no texts left. It is in the
+ * list before this answers, so it can be opened at once.
+ */
+export function useStartGroup() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["shared-conversations", "start-group"],
+    mutationFn: async (body: components["schemas"]["StartSharedGroupDto"]) => {
+      const result = await client.POST("/v1/shared-conversations/groups", {
+        body,
+      });
+      throwUnlessOk(result);
+      if (!result.data) throw new Error("No conversation came back");
+      return result.data;
+    },
+    onSuccess: ({ conversation }) =>
+      putInList(queryClient, conversation.id, () =>
+        putGroupConversation(queryClient, conversation),
+      ),
+    onError: (error) => {
+      refreshHoldIfRefused(queryClient, error);
+      const status = statusOf(error);
+      if (status === 404) {
+        void queryClient.invalidateQueries({ queryKey: OTHER_CHAPTERS_KEY });
+      } else if (status === undefined || status >= 500) {
+        // It can have been made all the same: the list finds it.
+        void invalidateSharedConversations(queryClient);
+      }
+    },
+  });
+}
+
+/** Why a group couldn't be started. It never says who can't be in it. */
+export const groupProblem = (error: unknown): string =>
+  statusOf(error) === 404
+    ? NEW_SHARED_GROUP_REFUSED
+    : outsideProblem(error, NEW_MESSAGE_WORDS.startFailed);
 
 /**
  * Why something about someone at another chapter didn't work: the API's own
@@ -301,7 +435,8 @@ export function outsideProblem(
  * What pressing someone at another chapter does, wherever they are found: opens
  * the conversation or the request there is, or New message with them in To.
  * Someone already asked, whose request isn't in this list (it was sent from
- * another chapter, or is an old one), is only said to have been.
+ * another chapter, or is an old one), is only said to have been. Answers
+ * whether New message is where they are now: nothing else was opened.
  */
 export function useWriteToOutside(
   draftOwner: string | null,
@@ -322,26 +457,53 @@ export function useWriteToOutside(
     /** Shows the sentence for someone who can't be written to. */
     tell: (line: string) => void;
   },
-): (person: OutsidePerson | OutsidePersonCard) => void {
+): (person: OutsidePerson | OutsidePersonCard) => boolean {
   const from = useActiveChapterId();
   const shared = useSharedConversations().data;
   return (person) => {
     const now = reachNow(person, shared);
-    if (now.to === "request") return openRequest(now.requestId);
-    if (now.to === "asked") return tell(BETWEEN_WORDS.alreadyAsked);
-    if (now.to === "nobody") return tell(SHARED_NOT_FOUND_REFUSAL);
+    if (now.to === "request") {
+      openRequest(now.requestId);
+      return false;
+    }
+    if (now.to === "asked" || now.to === "nobody") {
+      tell(
+        now.to === "asked"
+          ? BETWEEN_WORDS.alreadyAsked
+          : SHARED_NOT_FOUND_REFUSAL,
+      );
+      return true;
+    }
     if (now.to === "conversation" && openConversation) {
-      return openConversation(now.channelId);
+      openConversation(now.channelId);
+      return false;
     }
     const { user_id, name, avatar_url, title, chapter } = person;
-    writeDraftToOutside(draftOwner, from, {
-      user_id,
-      name,
-      avatar_url,
-      title,
-      chapter,
-      reach: now.to === "new" ? now.reach : "open",
-    });
+    const reach = now.to === "new" ? now.reach : "open";
+    writeDraftToOutside(draftOwner, from, [
+      {
+        user_id,
+        name,
+        avatar_url,
+        title,
+        chapter,
+        reach,
+        can_group: person.can_group ?? false,
+      },
+    ]);
+    openNewMessage();
+    return true;
+  };
+}
+
+/** Message all: New message with everyone given to it in To. */
+export function useMessageAll(
+  draftOwner: string | null,
+  openNewMessage: () => void,
+): (people: readonly OutsidePerson[]) => void {
+  const from = useActiveChapterId();
+  return (people) => {
+    writeDraftToOutside(draftOwner, from, people, { all: true });
     openNewMessage();
   };
 }

@@ -11,22 +11,24 @@ import { readCoveredRows } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 import { omitColumns } from '../supabase.utils';
 
+const OWNERLESS_TYPES = ['SHARED_DM', 'SHARED_GROUP'] as const;
+
 /**
  * Narrows a read to channels this chapter owns, or with null to conversations
- * between two people at different chapters, which nobody does. Asking for null
- * with `.eq` matches nothing and says nothing, so files would vanish.
+ * between people at different chapters, which nobody does. Asking for null with
+ * `.eq` matches nothing and says nothing, so files would vanish.
  */
 function ownedBy<
   Query extends {
     eq(column: 'chat_channels.chapter_id', value: string): Query;
-    eq(column: 'chat_channels.type', value: 'SHARED_DM'): Query;
+    in(column: 'chat_channels.type', values: typeof OWNERLESS_TYPES): Query;
     is(column: 'chat_channels.chapter_id', value: null): Query;
   },
 >(query: Query, owner: string | null): Query {
   return owner === null
     ? query
         .is('chat_channels.chapter_id', null)
-        .eq('chat_channels.type', 'SHARED_DM')
+        .in('chat_channels.type', OWNERLESS_TYPES)
     : query.eq('chat_channels.chapter_id', owner);
 }
 
