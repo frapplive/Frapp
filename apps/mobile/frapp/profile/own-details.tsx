@@ -54,9 +54,7 @@ export function useOwnDetailRows(): {
   const rows = details.fields.map(({ field, mark }) =>
     field.type === "boolean" ? (
       <View key={field.field_id} style={styles.switchRow}>
-        <Text style={styles.label} numberOfLines={2}>
-          {field.label}
-        </Text>
+        <Text style={styles.label}>{field.label}</Text>
         {mark ? <AboutMark word={mark.word} mark={mark.symbol} /> : null}
         <Switch
           track="own-details: field label"
@@ -275,6 +273,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[3],
     minHeight: size.row,
+    paddingVertical: space[1.5],
     paddingHorizontal: size.controlInset,
   },
   label: { ...text("label"), flex: 1, color: color.text },
