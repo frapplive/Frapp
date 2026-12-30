@@ -46,7 +46,7 @@ describe("stageListEdits", () => {
     expect(moved(0, 4)).toEqual({
       said: "a, 3 of 5",
       order: ["b", "c", "a", "m", "x"],
-      why: ["Moves only among New stages"],
+      why: ["New stages stay together"],
     });
   });
 
@@ -54,7 +54,7 @@ describe("stageListEdits", () => {
     expect(moved(3, 0)).toEqual({
       said: "m, 4 of 5",
       order: null,
-      why: ["Moves only among Met stages"],
+      why: ["Met stages stay together"],
     });
     expect(moved(9, 0)).toEqual({ said: "", order: null, why: [] });
   });

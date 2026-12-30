@@ -1,5 +1,6 @@
 import {
   CHAPTER_LOGS_PERMISSIONS,
+  INTEREST_FORM_SETTINGS_COPY,
   RUSH_SETTINGS_COPY,
   SEMESTER_ROLLOVER_PERMISSIONS,
   canAll,
@@ -1060,7 +1061,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   // (`interest-form.controller.ts`).
   {
     id: "interest-form",
-    label: "Sign-up form",
+    label: INTEREST_FORM_SETTINGS_COPY.title,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment", view: "interest-form" },
@@ -1165,7 +1166,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "follow-up-days",
-    label: "Needs follow-up after",
+    label: RUSH_SETTINGS_COPY.staleDays.label,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1177,7 +1178,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "joining-role",
-    label: "New member role",
+    label: RUSH_SETTINGS_COPY.joining.label,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1189,7 +1190,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "signup-contacts",
-    label: "Recruitment contacts",
+    label: RUSH_SETTINGS_COPY.signUps.contacts,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1201,7 +1202,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "card-channel",
-    label: "Card channel",
+    label: RUSH_SETTINGS_COPY.signUps.card,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },

@@ -398,7 +398,7 @@ export function SavedNumberRow({
       <Row
         setting={setting}
         size={step}
-        wrap
+        wrap="whole"
         title={title}
         meta={meta}
         trailing={
@@ -413,7 +413,7 @@ export function SavedNumberRow({
     <Row
       setting={setting}
       size={step}
-      wrap
+      wrap="whole"
       title={title}
       meta={saving.problem ?? meta}
       metaTone={saving.problem ? "bad" : "muted"}

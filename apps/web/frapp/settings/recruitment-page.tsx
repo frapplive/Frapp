@@ -57,7 +57,9 @@ import { settingId } from "@repo/hooks/settings-search";
  * their card goes),
  * Tools (the interest form, the stages and the tags, each a view in the
  * window: `?view=interest-form|stages|tags`, one question `&item=`), and
- * Who can, where reading notes is a permission like the rest.
+ * Who can, where reading notes is a permission like the rest. Each setting
+ * has one plain line under it saying what it does (#9448); that adds no
+ * setting.
  *
  * Every read needs `members:view` and `rush:view`, every change
  * `rush:manage`. The model is `@repo/hooks`' `recruitment-settings.ts`; the
@@ -173,15 +175,14 @@ function Rules() {
       {picks ? (
         <>
           <div className="fr:flex fr:flex-col fr:gap-1">
-            <SectionHeader
-              title={WORDS.joining.heading}
-              action={<AboutMark word={WORDS.joining.footnote} />}
-            />
+            <SectionHeader title={WORDS.joining.heading} />
             <Group>
               <PickRow
                 settingId="joining-role"
                 title={WORDS.joining.label}
-                meta={picks.role.noRole ? WORDS.joining.noRole : undefined}
+                meta={
+                  picks.role.noRole ? WORDS.joining.noRole : WORDS.joining.hint
+                }
                 value={picks.role.value}
                 options={picks.role.options}
                 placeholder={
@@ -251,11 +252,16 @@ function VotingOnBids() {
   const rolesFailed = roles.isError ? WORDS.joining.rolesFailed : undefined;
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
-      <SectionHeader title={words.heading} />
+      <SectionHeader
+        title={words.heading}
+        action={<AboutMark word={words.footnote} />}
+      />
       <Group>
         <Row
           setting={settingId("bid-vote-voters")}
           title={words.who}
+          meta={words.whoHint}
+          wrap="whole"
           trailing={
             locked ? (
               <LockedValue why={locked}>
@@ -286,7 +292,7 @@ function VotingOnBids() {
         <SavedNumberRow
           setting={settingId("bid-vote-quorum")}
           title={words.quorum}
-          meta={quorum.of ?? undefined}
+          meta={quorum.of ?? words.quorumHint}
           value={String(quorum.percent)}
           unit={words.percent}
           min={RUSH_BID_VOTE_QUORUM_MIN}
@@ -300,6 +306,7 @@ function VotingOnBids() {
         <SavedNumberRow
           setting={settingId("bid-vote-pass")}
           title={words.pass}
+          meta={words.passHint(pass.percent)}
           value={String(pass.percent)}
           unit={words.percent}
           min={RUSH_BID_VOTE_PASS_MIN}
@@ -313,6 +320,8 @@ function VotingOnBids() {
         <Row
           setting={settingId("bid-vote-abstain")}
           title={words.abstain}
+          meta={words.abstainHint}
+          wrap="whole"
           trailing={
             <Switch
               label={words.abstain}
@@ -327,6 +336,8 @@ function VotingOnBids() {
         <Row
           setting={settingId("bid-vote-names")}
           title={words.namesSeenBy}
+          meta={words.namesSeenByHint}
+          wrap="whole"
           trailing={
             locked ? (
               <LockedValue why={locked}>{namesSeenBy.label}</LockedValue>
@@ -381,7 +392,7 @@ function PickRow({
       setting={settingId}
       title={title}
       meta={meta}
-      wrap
+      wrap="whole"
       trailingFolds
       trailing={
         locked ? (
@@ -416,6 +427,7 @@ function Tools({ open }: { open: OpenFeatureView }) {
       <ToolRow
         settingId="interest-form"
         title={WORDS.form.title}
+        meta={WORDS.formHint}
         value={status}
         onOpen={() =>
           open({
@@ -428,6 +440,7 @@ function Tools({ open }: { open: OpenFeatureView }) {
       <ToolRow
         settingId="recruitment-stages"
         title={WORDS.stages.title}
+        meta={WORDS.stages.hint}
         value={pipeline ? shownStageCount(pipeline.stages) : null}
         onOpen={() =>
           open({
@@ -440,6 +453,7 @@ function Tools({ open }: { open: OpenFeatureView }) {
       <ToolRow
         settingId="recruitment-tags"
         title={WORDS.tags.title}
+        meta={WORDS.tags.hint}
         value={pipeline ? WORDS.tagCount(pipeline.tags.length) : null}
         onOpen={() =>
           open({ key: "tags", title: WORDS.tags.title, body: <TagsView /> })
@@ -452,16 +466,26 @@ function Tools({ open }: { open: OpenFeatureView }) {
 function ToolRow({
   settingId,
   title,
+  meta,
   value,
   onOpen,
 }: {
   /** The Settings entry the row draws (`settingMark`). */
   settingId: string;
   title: string;
+  /** What it is, in one line. */
+  meta: string;
   value: string | null;
   onOpen: () => void;
 }) {
   return (
-    <Row setting={settingId} title={title} onOpen={onOpen} value={value} />
+    <Row
+      setting={settingId}
+      title={title}
+      meta={meta}
+      wrap="whole"
+      onOpen={onOpen}
+      value={value}
+    />
   );
 }
