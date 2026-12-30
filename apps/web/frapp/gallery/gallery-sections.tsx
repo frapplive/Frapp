@@ -49,6 +49,10 @@ import { messageFrameStates } from "@repo/ui/states/message-frame";
 import { noteBarStates } from "@repo/ui/states/note-bar";
 import { foldLineStates } from "@repo/ui/states/fold-line";
 import { recapStates, type RecapState } from "@repo/ui/states/recap";
+import { ComposerClosed } from "../chat/composer-held";
+import { DeclineDialog } from "../chat/decline-dialog";
+import { RequestAnswer } from "../chat/request-pane";
+import { RequestsRow } from "../chat/requests-pane";
 import { SYSTEM_AVATAR_SRC } from "../chat/row-people";
 import { NoticeStrip } from "@repo/ui/web/notice-strip";
 import { ConversationRow } from "@repo/ui/web/conversation-row";
@@ -92,7 +96,7 @@ import { unreadPillStates } from "@repo/ui/states/unread-pill";
 import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
-import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { BETWEEN_WORDS, moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { addingStates } from "@repo/ui/states/adding";
 import { OnHouseProvider } from "@repo/ui/web/stands-on";
 import { buttonStates } from "@repo/ui/states/button";
@@ -3050,6 +3054,84 @@ function OnOffSwitches() {
   );
 }
 
+const ASKER = "Kai Reyes";
+
+function Requests() {
+  const [declining, setDeclining] = useState(false);
+  const close = () => setDeclining(false);
+  const asked: ComponentProps<typeof DeclineDialog> = {
+    open: declining,
+    title: BETWEEN_WORDS.declineRequest(ASKER),
+    line: BETWEEN_WORDS.declineLine(ASKER),
+    commit: BETWEEN_WORDS.decline,
+    pending: false,
+    confirm: close,
+    close,
+    rows: [
+      {
+        label: BETWEEN_WORDS.blockSender(ASKER),
+        track: "Decline: block",
+        icon: "block",
+        onPress: close,
+      },
+      {
+        label: BETWEEN_WORDS.report,
+        track: "Decline: report",
+        icon: "report",
+        onPress: close,
+      },
+    ],
+  };
+  const answers = (unmet: string | null, pending = false) => ({
+    accept: {
+      label: BETWEEN_WORDS.accept,
+      spoken: BETWEEN_WORDS.aboutRequest(BETWEEN_WORDS.accept, ASKER),
+      pending,
+      unmet,
+      press: noop,
+    },
+    decline: {
+      label: BETWEEN_WORDS.decline,
+      spoken: BETWEEN_WORDS.aboutRequest(BETWEEN_WORDS.decline, ASKER),
+      disabled: pending,
+      unmet: null,
+      press: () => setDeclining(true),
+    },
+  });
+  return (
+    <Samples>
+      <Sample label="over Messages, while any waits">
+        <RequestsRow
+          row={{
+            title: BETWEEN_WORDS.requests,
+            count: "2",
+            spoken: BETWEEN_WORDS.requestsCounted("2"),
+            faces: PEOPLE.slice(0, 2).map(({ name, tint }) => ({
+              id: name,
+              name,
+              face: { src: null, tint },
+            })),
+          }}
+          onOpen={noop}
+        />
+      </Sample>
+      <Sample label="under one they were sent, in the message box's place">
+        <RequestAnswer {...answers(null)} />
+      </Sample>
+      <Sample label="while Accept is on its way">
+        <RequestAnswer {...answers(null, true)} />
+      </Sample>
+      <Sample label="for someone Frapp stopped">
+        <RequestAnswer {...answers(BETWEEN_WORDS.stoppedShort)} />
+      </Sample>
+      <Sample label="under one they sent">
+        <ComposerClosed line={BETWEEN_WORDS.requestSent(ASKER)} />
+      </Sample>
+      <DeclineDialog {...asked} />
+    </Samples>
+  );
+}
+
 export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Window, Pane, Glass and Wash", body: <Surfaces /> },
   { name: "Header actions", body: <Headers /> },
@@ -3077,6 +3159,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Before the app", body: <Start /> },
   { name: "Photos", body: <Photos /> },
   { name: "In the message box", body: <MessageBoxParts /> },
+  { name: "A request between chapters", body: <Requests /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },
   { name: "A code to scan", body: <Codes /> },

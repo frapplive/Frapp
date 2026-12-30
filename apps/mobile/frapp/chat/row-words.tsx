@@ -6,7 +6,7 @@ import type { RowParts } from "./use-row-parts";
 
 /** A row's own words, or what is `said` for it, and what marks them. */
 export function RowWords({
-  parts: { parsed, said, onChip, own, marks },
+  parts: { parsed, said, onChip, own, marks, kit },
   sending,
   lead,
 }: {
@@ -24,6 +24,7 @@ export function RowWords({
           led={!!lead}
           trailed={marks.after.length > 0}
           onChip={onChip}
+          links={kit.links ?? true}
         />
       ) : (
         said && emojiText(said, "body")

@@ -24,16 +24,13 @@ vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: undefined }),
   useReportMessage: () => ({ mutate, isPending: false }),
-  useReportConversation: () => ({
+  useReportOutside: () => ({
     mutate: reportConversation,
     isPending: false,
   }),
 }));
 
-import {
-  ReportConversationSheet,
-  ReportSheet,
-} from "@/frapp/chat/report-sheet";
+import { ReportOutsideSheet, ReportSheet } from "@/frapp/chat/report-sheet";
 import { FrappUi } from "@/frapp/ui/provider";
 
 let tree: ReactTestRenderer | null = null;
@@ -76,7 +73,7 @@ it("reports a conversation to Frapp, and says what Frapp gets", async () => {
   await act(async () => {
     tree = create(
       <FrappUi>
-        <ReportConversationSheet channelId="sdm" onClose={onClose} />
+        <ReportOutsideSheet of={{ channelId: "sdm" }} onClose={onClose} />
       </FrappUi>,
     );
   });
@@ -86,7 +83,7 @@ it("reports a conversation to Frapp, and says what Frapp gets", async () => {
   await act(async () => pressable(REPORT_SEND_LABEL).props.onPress());
   const [input, handlers] = reportConversation.mock.calls[0]!;
   expect(input).toEqual({
-    channelId: "sdm",
+    of: { channelId: "sdm" },
     reason: first!.reason,
     details: "",
   });
@@ -105,4 +102,28 @@ it("reports a conversation to Frapp, and says what Frapp gets", async () => {
   expect(said.toast.mock.lastCall![0].line).toBe(
     toastLine(REPORT_ALREADY_TITLE, REPORT_CONVERSATION_ALREADY_BODY),
   );
+});
+
+it("reports a request with what goes with it, and says once it went", async () => {
+  const onSent = vi.fn();
+  reportConversation.mockReset();
+  await act(async () => {
+    tree = create(
+      <FrappUi>
+        <ReportOutsideSheet
+          of={{ requestId: "q-1" }}
+          onClose={vi.fn()}
+          onSent={onSent}
+        />
+      </FrappUi>,
+    );
+  });
+  expect(screenText(tree!)).toContain(BETWEEN_WORDS.reportRequestLine);
+  const [first] = REPORT_REASON_OPTIONS;
+  await act(async () => pressable(first!.label).props.onPress());
+  await act(async () => pressable(REPORT_SEND_LABEL).props.onPress());
+  const [input, handlers] = reportConversation.mock.calls[0]!;
+  expect(input).toMatchObject({ of: { requestId: "q-1" } });
+  await act(async () => handlers.onSuccess({ alreadyReported: false }));
+  expect(onSent).toHaveBeenCalledOnce();
 });

@@ -1,11 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ChatSharedStop } from '#domain/entities/chat-moderation.entity';
 import type {
+  AcceptSharedRequestRead,
   ChatChannelReader,
   OutsideChapterRow,
   OutsidePersonCardRow,
   OutsidePersonRow,
+  ReceivedSharedRequestRow,
   ReportSharedPersonRead,
+  ReportSharedRequestRead,
+  SendSharedRequestRead,
+  SentSharedRequestRow,
   SharedConversationPeopleRead,
   SharedConversationRow,
   SharedDmRow,
@@ -193,6 +198,127 @@ export class SupabaseSharedConversationRepository implements ISharedConversation
       p_target_chapter: person.chapter_id,
       p_daily_limit: limits.perDay,
       p_min_hours: limits.afterHours,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async findRequestsSent(
+    chapterId: string,
+    userId: string,
+    id?: string,
+  ): Promise<SentSharedRequestRow[]> {
+    const { data, error } = await this.supabase.rpc('shared_requests_sent', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+      ...(id && { p_id: id }),
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async findRequestsReceived(
+    chapterId: string,
+    userId: string,
+    id?: string,
+  ): Promise<ReceivedSharedRequestRow[]> {
+    const { data, error } = await this.supabase.rpc(
+      'shared_requests_received',
+      { p_chapter_id: chapterId, p_user_id: userId, ...(id && { p_id: id }) },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async sendRequest(
+    chapterId: string,
+    userId: string,
+    person: OutsidePersonRef,
+    message: { words: string; clientMessageId: string },
+    limits: Parameters<ISharedConversationRepository['sendRequest']>[4],
+  ): Promise<SendSharedRequestRead> {
+    const { data, error } = await this.supabase.rpc('send_shared_request', {
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+      p_target: person.user_id,
+      p_target_chapter: person.chapter_id,
+      p_words: message.words,
+      p_client_message_id: message.clientMessageId,
+      p_starts_per_day: limits.startsPerDay,
+      p_min_hours: limits.afterHours,
+      p_per_day: limits.perDay,
+      p_per_week: limits.perWeek,
+      p_per_chapter: limits.perChapter,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async openRequest(
+    chapterId: string,
+    userId: string,
+    id: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('open_shared_request', {
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+      p_id: id,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async acceptRequest(
+    chapterId: string,
+    userId: string,
+    id: string,
+  ): Promise<AcceptSharedRequestRead | null> {
+    const { data, error } = await this.supabase.rpc('accept_shared_request', {
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+      p_id: id,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async declineRequest(
+    chapterId: string,
+    userId: string,
+    id: string,
+    block: boolean,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('decline_shared_request', {
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+      p_id: id,
+      p_block: block,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async acceptRequestByWriting(
+    userId: string,
+    channelId: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc(
+      'accept_request_by_writing',
+      { p_user_id: userId, p_channel_id: channelId },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async reportRequest(
+    report: Parameters<ISharedConversationRepository['reportRequest']>[0],
+  ): Promise<ReportSharedRequestRead | null> {
+    const { data, error } = await this.supabase.rpc('report_shared_request', {
+      p_reporter: report.reporterId,
+      p_chapter_id: report.chapterId,
+      p_id: report.requestId,
+      p_reason: report.reason,
+      p_details: report.details,
     });
     if (error) throw new SupabaseQueryError(error);
     return data;

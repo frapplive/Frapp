@@ -1777,6 +1777,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chat/reports/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a request from someone at another chapter
+         * @description Goes to Frapp with a copy of its words, and declines it. 404 for one that isn’t in the caller’s list.
+         */
+        post: operations["ChatReportController_reportRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chat/reports/{id}": {
         parameters: {
             query?: never;
@@ -10977,7 +10997,7 @@ export interface paths {
         };
         /**
          * The caller’s conversations with other chapters
-         * @description With one person each in `direct`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.
+         * @description With one person each in `direct`, the requests to and from the caller in `requests`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.
          */
         get: operations["SharedConversationController_list_v1"];
         put?: never;
@@ -10986,6 +11006,86 @@ export interface paths {
          * @description Answers the one the two already have when there is one, so sending it again is safe. The first message is then an ordinary `POST /v1/channels/{id}/messages`.
          */
         post: operations["SharedConversationController_start_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared-conversations/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to write to someone at another chapter
+         * @description The first message to someone the caller can’t write to straight in, which waits until they accept it. Answers a conversation instead when they can, or when that person had asked the caller. The answer never says that a request was declined or that the caller is blocked.
+         */
+        post: operations["SharedConversationController_sendRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared-conversations/requests/{id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a request the caller was sent as looked at
+         * @description Clears its notification too. The sender is never told.
+         */
+        post: operations["SharedConversationController_openRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared-conversations/requests/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a request, which makes it a conversation
+         * @description Accepting it again answers the same conversation.
+         */
+        post: operations["SharedConversationController_acceptRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared-conversations/requests/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a request, and block who sent it with `block`
+         * @description The sender is never told of either. The caller can still write first, which accepts it.
+         */
+        post: operations["SharedConversationController_declineRequest_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11069,7 +11169,7 @@ export interface paths {
         };
         /**
          * One person at another chapter
-         * @description Answers for someone the caller can write to, and for the other person in a conversation they have.
+         * @description Answers for someone the caller can write to or ask, and for the other person in a conversation they have.
          */
         get: operations["OtherChaptersController_person_v1"];
         put?: never;
@@ -13001,8 +13101,22 @@ export interface components {
             channel_id: string;
         };
         ConversationReportDto: {
-            /** @description The caller’s earlier report on them here is still open. */
+            /** @description The caller already reported this conversation or request, and that report is still open. */
             already_reported: boolean;
+        };
+        CreateRequestReportDto: {
+            /**
+             * @description Mirrors the chat_message_reports_reason_check constraint.
+             * @enum {string}
+             */
+            reason: "spam" | "harassment" | "hate" | "violence" | "sexual" | "self_harm" | "other";
+            /** @description Optional free text from the reporter. */
+            details?: string;
+            /**
+             * Format: uuid
+             * @description A request the caller was sent.
+             */
+            request_id: string;
         };
         ResolveChatReportDto: {
             /**
@@ -13341,6 +13455,13 @@ export interface components {
             opens_shared_chats?: boolean;
             /** @description Whether this build can open a conversation with one person at another chapter. Only a token that says so is pushed about one, and someone whose phones all say no can not be found by other chapters. Omitted means no, and is stored as false. */
             opens_shared_direct?: boolean;
+            /**
+             * @description What else this build has a screen for, by its own names. Someone whose phones all lack `requests` can not be sent one, and only a token that has it is pushed about one. A name the API does not know is kept. Omitted means none.
+             * @example [
+             *       "requests"
+             *     ]
+             */
+            opens?: string[];
         };
         NotificationActionDto: {
             /**
@@ -23529,7 +23650,7 @@ export interface components {
             until: string | null;
         };
         /**
-         * @description Whether the caller can start a conversation with someone at another chapter. `unchecked` can once Frapp has checked their chapter.
+         * @description Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter.
          * @enum {string}
          */
         SharedFinderState: "none" | "unchecked" | "open";
@@ -23625,10 +23746,63 @@ export interface components {
             can_report: boolean;
             /** @description The caller hid it with `POST /v1/channels/{id}/leave`, and nothing new was said since. */
             hidden: boolean;
+            /**
+             * Format: uuid
+             * @description The request it was before it was accepted, for a client that still has that one open. Null when it never was one.
+             */
+            request_id: string | null;
             unread: components["schemas"]["ChannelUnreadCountDto"];
             latest: components["schemas"]["SharedLatestMessageDto"] | null;
             /** @description The caller’s own, for the chapter or council they are using. */
             notification: components["schemas"]["ChannelNotificationPreferenceDto"];
+        };
+        SharedRequestPersonDto: {
+            /**
+             * Format: uuid
+             * @description Null once their account is deleted.
+             */
+            user_id: string | null;
+            /** @description Their own name, never the nickname their chapter gave them. “Deleted User” once their account is deleted. */
+            name: string;
+            avatar_url: string | null;
+            /** @description Their role, in their chapter’s own words. Null once they do no job there. */
+            title: string | null;
+        };
+        ReceivedRequestDto: {
+            /**
+             * Format: uuid
+             * @description The message’s id too, once it is accepted. Until then no other chat route takes it.
+             */
+            id: string;
+            /** @description Who sent it. */
+            person: components["schemas"]["SharedRequestPersonDto"];
+            /** @description The chapter or council they sent it from. */
+            chapter: components["schemas"]["CouncilEventTenantDto"];
+            content: string;
+            /** Format: date-time */
+            sent_at: string;
+            /** @description The caller has looked at it. */
+            opened: boolean;
+        };
+        SentRequestDto: {
+            /**
+             * Format: uuid
+             * @description The message’s id too, once it is accepted. Until then no other chat route takes it.
+             */
+            id: string;
+            /** @description Who it was sent to. */
+            person: components["schemas"]["SharedRequestPersonDto"];
+            /** @description The chapter or council it was sent to them in. */
+            chapter: components["schemas"]["CouncilEventTenantDto"];
+            content: string;
+            /** Format: date-time */
+            sent_at: string;
+        };
+        SharedRequestsDto: {
+            /** @description Waiting for the caller in this chapter, newest first. */
+            received: components["schemas"]["ReceivedRequestDto"][];
+            /** @description Sent by the caller from this chapter and not accepted, newest first. Never says what became of one. */
+            sent: components["schemas"]["SentRequestDto"][];
         };
         /** @enum {string} */
         BetweenChapters: "COUNCIL_JOB" | "COUNCIL_ANNOUNCEMENTS" | "SHARED_DM";
@@ -23678,10 +23852,12 @@ export interface components {
         SharedConversationListDto: {
             /** @description Set while Frapp has stopped the caller from writing to other chapters. Posting, replying and reacting answer 403 `chat.shared_stopped`. */
             stopped: components["schemas"]["SharedConversationStopDto"] | null;
-            /** @description Whether the caller can start a conversation with someone at another chapter. `unchecked` can once Frapp has checked their chapter. */
+            /** @description Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter. */
             finder: components["schemas"]["SharedFinderState"];
             /** @description Conversations with one person each, newest first. */
             direct: components["schemas"]["SharedDirectDto"][];
+            /** @description Not conversations yet, so none is in an unread count, a search or a read receipt. */
+            requests: components["schemas"]["SharedRequestsDto"];
             councils: components["schemas"]["SharedConversationCouncilDto"][];
         };
         StartSharedDirectDto: {
@@ -23695,6 +23871,71 @@ export interface components {
              * @description The chapter or council they were found in.
              */
             chapter_id: string;
+        };
+        StartedSharedDirectDto: {
+            /**
+             * Format: uuid
+             * @description The channel id every `/v1/channels/{id}` chat route takes.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "SHARED_DM";
+            /** Format: date-time */
+            created_at: string;
+            person: components["schemas"]["SharedDirectPersonDto"];
+            chapter: components["schemas"]["SharedDirectChapterDto"];
+            /**
+             * @description `gone` when nobody is there to read it any more. Posting then answers 403 `chat.shared_closed`.
+             * @enum {string|null}
+             */
+            closed: "gone" | null;
+            /** @description False while it is `closed`, while `stopped` is set, and at 0 `texts_left`. */
+            can_post: boolean;
+            /** @description How many messages the caller can send before the other person writes, text only. Null is no limit, and when it is `closed`. */
+            texts_left: number | null;
+            /** @description The other person has written in it, so there is something to report with `POST /v1/chat/reports/conversations`. */
+            can_report: boolean;
+            /** @description The caller hid it with `POST /v1/channels/{id}/leave`, and nothing new was said since. */
+            hidden: boolean;
+            /**
+             * Format: uuid
+             * @description The request it was before it was accepted, for a client that still has that one open. Null when it never was one.
+             */
+            request_id: string | null;
+            unread: components["schemas"]["ChannelUnreadCountDto"];
+            latest: components["schemas"]["SharedLatestMessageDto"] | null;
+            /** @description The caller’s own, for the chapter or council they are using. */
+            notification: components["schemas"]["ChannelNotificationPreferenceDto"];
+            /** @description The other person had sent the caller a request, and this accepted it. */
+            accepted: boolean;
+        };
+        SendSharedRequestDto: {
+            /**
+             * Format: uuid
+             * @description Who to write to.
+             */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description The chapter or council they were found in.
+             */
+            chapter_id: string;
+            /** @description The first message. Text only. */
+            content: string;
+            /**
+             * Format: uuid
+             * @description Client-generated idempotency key, as on a message send: sending the same one again answers the same request. When the answer is a conversation, send the words there with it.
+             */
+            client_message_id: string;
+        };
+        SentSharedRequestDto: {
+            request: components["schemas"]["SentRequestDto"] | null;
+            /** @description Set when they can be written to straight in, or had asked the caller. The words aren’t in it yet: send them with `POST /v1/channels/{id}/messages` and the same `client_message_id`. */
+            conversation: components["schemas"]["StartedSharedDirectDto"] | null;
+        };
+        DeclineSharedRequestDto: {
+            /** @description Block who sent it too. Neither is told to them. */
+            block?: boolean;
         };
         SharedConversationPersonDto: {
             /** Format: uuid */
@@ -23748,7 +23989,7 @@ export interface components {
         OtherChaptersDto: {
             /** @description As on `GET /v1/shared-conversations`. */
             state: components["schemas"]["SharedFinderState"];
-            /** @description Only those with someone the caller can write to. Empty unless `state` is `open`. */
+            /** @description Only those with someone the caller can write to or ask. Empty unless `state` is `open`. */
             chapters: components["schemas"]["OutsideChapterDto"][];
         };
         OutsideTenantDto: {
@@ -23765,6 +24006,11 @@ export interface components {
             /** @enum {string} */
             kind: "chapter" | "council";
         };
+        /**
+         * @description `open` starts a conversation with `POST /v1/shared-conversations`. `request` asks first, with `POST /v1/shared-conversations/requests`. `sent` is already asked, and can’t be again.
+         * @enum {string}
+         */
+        SharedReach: "open" | "request" | "sent";
         OutsidePersonDto: {
             /** Format: uuid */
             user_id: string;
@@ -23774,6 +24020,8 @@ export interface components {
             /** @description Their role there, in that chapter’s own words. */
             title: string | null;
             chapter: components["schemas"]["OutsideTenantDto"];
+            /** @description `open` starts a conversation with `POST /v1/shared-conversations`. `request` asks first, with `POST /v1/shared-conversations/requests`. `sent` is already asked, and can’t be again. */
+            reach: components["schemas"]["SharedReach"];
         };
         OutsidePeopleDto: {
             /** @description At most 20. */
@@ -23788,6 +24036,11 @@ export interface components {
             /** @description Everyone who isn’t in `exec`. */
             officers: components["schemas"]["OutsidePersonDto"][];
         };
+        /**
+         * @description As on a person in a list, and `none` for someone in a conversation or a request with the caller who can’t be written to anew.
+         * @enum {string}
+         */
+        SharedCardReach: "open" | "request" | "sent" | "none";
         OutsidePersonCardDto: {
             /** Format: uuid */
             user_id: string;
@@ -23797,6 +24050,8 @@ export interface components {
             /** @description Their role there, in that chapter’s own words. */
             title: string | null;
             chapter: components["schemas"]["OutsideTenantDto"];
+            /** @description As on a person in a list, and `none` for someone in a conversation or a request with the caller who can’t be written to anew. */
+            reach: components["schemas"]["SharedCardReach"];
             class_year: number | null;
             bio: string | null;
             /**
@@ -23818,7 +24073,7 @@ export interface components {
             kinds: string[];
         };
         TeamReportWhereDto: {
-            /** @description Null once the council is deleted, and with `direct`. */
+            /** @description Null once the council is deleted, with `direct`, and for `request` and `declines`. */
             council_name: string | null;
             /**
              * @description Null for the council’s announcements.
@@ -23859,20 +24114,21 @@ export interface components {
             /** @description What the person who reported it added. */
             note: string | null;
             /**
-             * @description `conversation` is about the other person in a conversation of two, and has no message to remove.
+             * @description Only a `message` can be removed. `conversation` is about the other person in a conversation of two, `request` about one someone was sent, and `declines` about someone who had 5 of their last 10 requests declined or blocked, which nobody reported.
              * @enum {string}
              */
-            kind: "message" | "conversation";
-            /** @description The message as it read when it was reported. Null for a conversation. */
+            kind: "message" | "conversation" | "request" | "declines";
+            /** @description The message or request as it read when it was reported. Null for a conversation and for `declines`. */
             words: string | null;
             /** @description For a conversation, the last that person wrote in it, oldest first, as it read when it was reported. */
             messages: components["schemas"]["TeamReportMessageDto"][];
             attachments: components["schemas"]["TeamReportAttachmentsDto"];
-            /** @description The message is deleted. */
+            /** @description The message is deleted. True for `request` and `declines`, which have none. */
             message_gone: boolean;
             where: components["schemas"]["TeamReportWhereDto"];
             /** @description Who wrote it; null once their account is deleted. */
             person: components["schemas"]["TeamReportPersonDto"] | null;
+            /** @description Null for `declines`. */
             reported_by: components["schemas"]["TeamReportPersonDto"] | null;
             /** @description Set while who wrote it can’t write to other chapters. */
             stop: components["schemas"]["TeamReportStopDto"] | null;
@@ -27692,6 +27948,38 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateConversationReportDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationReportDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatReportController_reportRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRequestReportDto"];
             };
         };
         responses: {
@@ -47334,10 +47622,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharedDirectDto"];
+                    "application/json": components["schemas"]["StartedSharedDirectDto"];
                 };
             };
-            /** @description `chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller. */
+            /** @description `chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller. `chat.shared_ask_first` when they can only be asked, or have been: use `POST /v1/shared-conversations/requests`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -47353,6 +47641,184 @@ export interface operations {
             };
             /** @description `chat.shared_daily_limit`. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SharedConversationController_sendRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendSharedRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentSharedRequestDto"];
+                };
+            };
+            /** @description `chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller can’t ask them. The same answer whatever the reason. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chat.shared_already_asked`: one request for each pair of people. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chat.shared_request_daily_limit`, `chat.shared_request_weekly_limit` or `chat.shared_request_chapter_limit`. `chat.shared_daily_limit` when it would have started a conversation. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SharedConversationController_openRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It isn’t in the caller’s list. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SharedConversationController_acceptRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDirectDto"];
+                };
+            };
+            /** @description `chat.shared_stopped`, about the caller. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It isn’t in the caller’s list. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SharedConversationController_declineRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineSharedRequestDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It isn’t in the caller’s list. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47477,7 +47943,7 @@ export interface operations {
                     "application/json": components["schemas"]["OtherChapterDto"];
                 };
             };
-            /** @description There is nobody there the caller can write to. The same answer whatever the reason. */
+            /** @description There is nobody there the caller can write to or ask. The same answer whatever the reason. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -47515,7 +47981,7 @@ export interface operations {
                     "application/json": components["schemas"]["OutsidePersonCardDto"];
                 };
             };
-            /** @description There is nobody there the caller can write to. The same answer whatever the reason. */
+            /** @description There is nobody there the caller can write to or ask. The same answer whatever the reason. */
             404: {
                 headers: {
                     [name: string]: unknown;

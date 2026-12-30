@@ -7,10 +7,16 @@ import {
   readNewMessageDraft,
 } from "@repo/chat-core/first-message";
 import { createFrappClient } from "@repo/api-sdk";
-import { dmSearchNoMatches, FrappClientProvider } from "@repo/hooks";
+import {
+  dmSearchNoMatches,
+  FrappClientProvider,
+  useChannels,
+} from "@repo/hooks";
 import type { OtherChapter, OtherChapters } from "@repo/hooks/other-chapters";
 import {
   outsidePersonFixture,
+  receivedRequestFixture,
+  sentRequestFixture,
   sharedListFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 import {
@@ -33,6 +39,12 @@ vi.mock(
     useDebouncedValue: <T,>(value: T) => value,
   }),
 );
+
+const toasts = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toasts.toast),
+}));
 
 const KAI = outsidePersonFixture();
 const DEE = outsidePersonFixture({
@@ -67,10 +79,14 @@ const PATHS = {
   delta: "/v1/other-chapters/delta",
 };
 
-const on = { picked: vi.fn(), back: vi.fn() };
+const on = { picked: vi.fn(), request: vi.fn(), back: vi.fn() };
 
-/** The panes with the address they are drawn for. */
+/**
+ * The panes with the address they are drawn for, in a shell that reads the
+ * channels: the list between chapters follows them.
+ */
 function Panes({ start }: { start: string }) {
+  useChannels();
   const [at, setAt] = useState(start);
   return (
     <OtherChaptersPane
@@ -78,6 +94,7 @@ function Panes({ start }: { start: string }) {
       onChapter={setAt}
       onList={() => setAt(OTHER_CHAPTERS_ALL)}
       onPicked={on.picked}
+      onOpenRequest={on.request}
       onBack={on.back}
     />
   );
@@ -107,6 +124,8 @@ const outside = () => readNewMessageDraft("me", "chapter").outside;
 
 beforeEach(() => {
   on.picked.mockReset();
+  on.request.mockReset();
+  toasts.toast.mockReset();
   on.back.mockReset();
   api.answers = {
     [PATHS.list]: LIST,
@@ -250,6 +269,37 @@ describe("one other chapter", () => {
     );
     expect(outside()?.user_id).toBe("dee");
     expect(on.picked).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["they sent", { received: [receivedRequestFixture("q-1")], sent: [] }],
+    ["sent to them", { received: [], sent: [sentRequestFixture("q-1")] }],
+  ])(
+    "opens the request %s that waits rather than another",
+    async (_whose, requests) => {
+      api.answers["/v1/shared-conversations"] = sharedListFixture([], {
+        requests,
+      });
+      open("delta");
+      await vi.waitFor(async () => {
+        await userEvent.click(await chapter("Kai Reyes"));
+        expect(on.request).toHaveBeenCalledWith("q-1");
+      });
+    },
+  );
+
+  it("says so for someone already asked from another device, and picks nobody", async () => {
+    api.answers[PATHS.delta] = {
+      ...DELTA,
+      exec: [{ ...KAI, reach: "sent" }],
+    };
+    open("delta");
+    await userEvent.click(await chapter("Kai Reyes"));
+    expect(toasts.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: WORDS.alreadyAsked }),
+    );
+    expect(on.picked).not.toHaveBeenCalled();
+    expect(outside()).toBeUndefined();
   });
 
   it("goes back to the list on Escape", async () => {

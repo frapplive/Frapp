@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +35,9 @@ const state = vi.hoisted(() => ({
   /** The row that opens the other chapters, and who a name finds there. */
   chaptersRow: null as unknown,
   outside: [] as unknown[],
+  /** What the member has between chapters. */
+  shared: undefined as unknown,
+  ask: vi.fn(),
   outsideFailed: false,
   startDirect: vi.fn(),
   startDm: vi.fn(),
@@ -157,6 +161,15 @@ vi.mock("@repo/hooks/other-chapters", async (importOriginal) => {
     useStartDirect: () => ({ mutateAsync: state.startDirect }),
   };
 });
+vi.mock("@repo/hooks/message-requests", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/shared-conversation-fixtures")).noRequests(),
+  useSendRequest: () => ({ mutateAsync: state.ask }),
+}));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSharedConversations: () => ({ data: state.shared }),
+}));
 vi.mock("@repo/hooks/other-chapters-view", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useFinderState: () => (state.chaptersRow ? "open" : "none"),
@@ -189,6 +202,7 @@ vi.mock("@repo/ui/phone/toast", async () => ({
   )),
   errorToast: (message: { line: string }) => state.toasts.push(message.line),
   toast: (message: { line: string }) => state.toasts.push(message.line),
+  tellAs: () => (line: string) => state.toasts.push(line),
 }));
 
 import { AccessibilityInfo } from "react-native";
@@ -210,6 +224,8 @@ import {
 import {
   directFixture,
   outsidePersonFixture,
+  sentRequestFixture,
+  sharedListFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 import {
   BETWEEN_WORDS,
@@ -217,8 +233,9 @@ import {
   COMPOSER_WORDS,
   ERROR_CARD_WORDS,
   NEW_MESSAGE_WORDS,
+  SHARED_REQUEST_MAX_CHARS,
 } from "@repo/validation";
-import { channelPath, SHELL_PATHS } from "@/frapp/shell/places";
+import { channelPath, requestPath, SHELL_PATHS } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 import { NewMessageScreen } from "./new-message-screen";
@@ -271,6 +288,8 @@ describe("a new message on the phone", () => {
     state.council = false;
     state.chaptersRow = null;
     state.outside = [];
+    state.shared = undefined;
+    state.ask = vi.fn();
     state.outsideFailed = false;
     state.startDirect = vi.fn(async () => ({ id: "made-direct" }));
     state.startDm = vi.fn(async () => ({ id: "made-dm" }));
@@ -283,12 +302,15 @@ describe("a new message on the phone", () => {
     tree = undefined;
   });
 
+  const queries = new QueryClient();
   const draw = async () => {
     await act(async () => {
       tree = create(
-        <FrappUi>
-          <NewMessageScreen />
-        </FrappUi>,
+        <QueryClientProvider client={queries}>
+          <FrappUi>
+            <NewMessageScreen />
+          </FrappUi>
+        </QueryClientProvider>,
       );
     });
     return tree!;
@@ -474,6 +496,7 @@ describe("a new message on the phone", () => {
 
     it("offers the conversation there is, by its chapter too", async () => {
       state.channels = [{ ...directFixture("sdm"), name: "Kai Reyes" }];
+      state.shared = sharedListFixture([], { direct: [directFixture("sdm")] });
       act(() => writeDraftToOutside("me", "chapter", KAI));
       await draw();
       expect(rows()[0]).toMatch(/^Kai Reyes, Delta Nu Rho/);
@@ -481,6 +504,76 @@ describe("a new message on the phone", () => {
       await act(async () => sendButton().props.onPress());
       expect(state.startDirect).not.toHaveBeenCalled();
       expect(router.replace).toHaveBeenCalledWith(channelPath("sdm"));
+    });
+  });
+
+  describe("an officer with a different job at another chapter", () => {
+    const KAI = outsidePersonFixture({ reach: "request" });
+    const note = () => screenText(tree!).includes(BETWEEN_WORDS.goesAsRequest);
+    beforeEach(() => {
+      state.chaptersRow = {
+        title: BETWEEN_WORDS.otherChapters,
+        line: null,
+        chapters: [],
+        coming: false,
+      };
+      state.outside = [KAI];
+    });
+
+    it("is said to be asked as they are picked, and the first message opens as a request", async () => {
+      state.ask.mockResolvedValue({
+        request: sentRequestFixture("q1"),
+        conversation: null,
+      });
+      await draw();
+      expect(note()).toBe(false);
+      await type("kai");
+      await press("Kai Reyes");
+      expect(note()).toBe(true);
+      expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+        BETWEEN_WORDS.goesAsRequest,
+      );
+      await write("Can we split the bus?");
+      await act(async () => sendButton().props.onPress());
+      expect(state.ask).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          user_id: "kai",
+          content: "Can we split the bus?",
+        }),
+      );
+      expect(state.startDirect).not.toHaveBeenCalled();
+      expect(router.replace).toHaveBeenCalledWith(requestPath("q1"));
+    });
+
+    it("can't be sent more than a request holds, and nobody else is told of one", async () => {
+      act(() => writeDraftToOutside("me", "chapter", KAI));
+      await draw();
+      await write("a".repeat(SHARED_REQUEST_MAX_CHARS + 1));
+      await act(async () => sendButton().props.onPress());
+      expect(state.ask).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain(BETWEEN_WORDS.requestTooLong);
+      act(() => tree!.unmount());
+      act(() => writeDraftToOutside("me", "chapter", outsidePersonFixture()));
+      await draw();
+      expect(note()).toBe(false);
+    });
+
+    it("who was asked already is said to be, or their request opens, and is never put in To", async () => {
+      state.outside = [outsidePersonFixture({ reach: "sent" })];
+      await draw();
+      await type("kai");
+      await press("Kai Reyes");
+      expect(state.toasts).toEqual([BETWEEN_WORDS.alreadyAsked]);
+      expect(chips()).toEqual([]);
+      act(() => tree!.unmount());
+      state.shared = sharedListFixture([], {
+        requests: { received: [], sent: [sentRequestFixture("q1")] },
+      });
+      await draw();
+      await type("kai");
+      await press("Kai Reyes");
+      expect(router.replace).toHaveBeenCalledWith(requestPath("q1"));
+      expect(chips()).toEqual([]);
     });
   });
 
@@ -846,9 +939,11 @@ describe("a new message on the phone", () => {
       state.viewerId = "me";
       await act(async () => {
         tree!.update(
-          <FrappUi>
-            <NewMessageScreen />
-          </FrappUi>,
+          <QueryClientProvider client={queries}>
+            <FrappUi>
+              <NewMessageScreen />
+            </FrappUi>
+          </QueryClientProvider>,
         );
       });
       expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Ava Stone")]);

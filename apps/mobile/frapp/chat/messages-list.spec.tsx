@@ -37,6 +37,8 @@ const state = vi.hoisted(() => ({
   menuOmits: [] as { id: string; omit?: readonly string[] }[],
   /** `GET /v1/threads`, for the rows under each group (#5300). */
   threads: [] as unknown[],
+  /** What the list between chapters holds beside the conversations. */
+  requests: { received: [] as object[], sent: [] as object[] },
 }));
 
 const memberDisplayNames = vi.hoisted(() => () => ({
@@ -139,6 +141,12 @@ vi.mock("@repo/hooks/other-chapters", async (importOriginal) => ({
     await import("@repo/hooks/shared-conversation-fixtures")
   ).noOtherChapters(),
 }));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSharedConversations: () => ({
+    data: { direct: [], councils: [], requests: state.requests },
+  }),
+}));
 // What the page's word counts, from the unread rows (its own spec).
 vi.mock("@repo/hooks/tab-counts", () => ({
   useChatTabCounts: () => ({ pings: 0, conversations: state.unread.length }),
@@ -182,16 +190,22 @@ vi.mock("@repo/ui/phone/toast", async () => ({
 }));
 
 import { CONVERSATION_READ_STATUS_LABEL } from "@repo/chat-core/channel-preview";
-import { directFixture } from "@repo/hooks/shared-conversation-fixtures";
+import {
+  directFixture,
+  receivedRequestFixture,
+  sentRequestFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import { unreadAnnouncement } from "@repo/hooks/channel-badge";
 import { HIDDEN_CONVERSATIONS_LABEL } from "@repo/hooks/hide-conversation";
 import {
+  BETWEEN_WORDS,
   CONVERSATION_MENU_WORDS,
   ERROR_CARD_WORDS,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
   EMPTY_PLACES,
   NEW_ACTION_LABELS,
+  REQUESTS_ALL,
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
@@ -228,8 +242,10 @@ const dm = (id: string, other: string, extra: Partial<Conversation> = {}) => ({
 describe("the phone's Messages", () => {
   let tree: ReactTestRenderer | undefined;
   const onOpen = vi.fn();
+  const onRequest = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
+    state.requests = { received: [], sent: [] };
     state.threads = [];
     state.channels = [
       dm("old", "u1"),
@@ -275,6 +291,7 @@ describe("the phone's Messages", () => {
             onClearSearch={clearSearch}
             view={view}
             onOpen={onOpen}
+            onRequest={onRequest}
           />
         </FrappUi>,
       );
@@ -434,6 +451,119 @@ describe("the phone's Messages", () => {
       [channelPath("new")],
       [channelPinnedPath("new")],
     ]);
+  });
+
+  describe("requests between chapters", () => {
+    const REID = { user_id: "reid", name: "Reid Quintero", avatar_url: null };
+    const fromKai = receivedRequestFixture("q1");
+    const fromReid = receivedRequestFixture("q2", {
+      person: { ...REID, title: "Social chair" },
+    });
+    const toKai = sentRequestFixture("q3", {
+      content: "Can we split the bus?",
+      sent_at: "2026-12-02T10:00:00Z",
+    });
+
+    it("stand behind one row over the list, counted, with who sent the newest", async () => {
+      state.requests = { received: [fromKai, fromReid], sent: [] };
+      await draw();
+      expect(rows()[0]).toBe(BETWEEN_WORDS.requestsCounted("2"));
+      const lines = screenText(tree!).split("\n");
+      expect(lines.indexOf(BETWEEN_WORDS.requests)).toBeLessThan(
+        lines.indexOf("Ava Stone"),
+      );
+      expect(lines).toContain("2");
+      // Too small to wear a chapter's letters.
+      expect(lines).not.toContain("ΔΝΡ");
+      // Nor what they wrote, before they are looked at.
+      expect(lines).not.toContain(fromKai.content);
+      await press(BETWEEN_WORDS.requests);
+      expect(onRequest).toHaveBeenCalledWith(REQUESTS_ALL);
+      expect(pressNames(tree!.root)).toContain("Requests");
+    });
+
+    it("have no row when none waits", async () => {
+      await draw();
+      expect(screenText(tree!)).not.toContain(BETWEEN_WORDS.requests);
+    });
+
+    it("stand under Unread while one hasn't been looked at, and count them all", async () => {
+      const opened = { ...fromKai, id: "q2", opened: true };
+      state.requests = { received: [opened, fromKai], sent: [toKai] };
+      state.unread = [];
+      await draw("", "unread");
+      expect(rows()).toEqual([BETWEEN_WORDS.requestsCounted("2")]);
+      expect(screenText(tree!)).not.toContain(MESSAGES_PAGE_WORDS.noneUnread);
+      act(() => tree?.unmount());
+      state.requests = { received: [opened], sent: [toKai] };
+      await draw("", "unread");
+      expect(rows()).toEqual([]);
+      expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.noneUnread);
+    });
+
+    it("keep the row in a search only for someone of that name", async () => {
+      state.requests = { received: [fromKai], sent: [] };
+      await draw("kai");
+      expect(rows()).toEqual([BETWEEN_WORDS.requestsCounted("1")]);
+      expect(screenText(tree!)).not.toContain(MESSAGES_PAGE_WORDS.noMatch);
+      act(() => tree?.unmount());
+      await draw("ava");
+      expect(rows().map((label) => label.split(",")[0])).toEqual(["Ava Stone"]);
+    });
+
+    it("the member sent stand among the conversations by time, checked, with no menu", async () => {
+      state.requests = { received: [], sent: [toKai] };
+      await draw();
+      expect(rows().map((label) => label.split(",")[0])).toEqual([
+        "Ava Stone",
+        "Kai Reyes",
+        "Jordan Ellis",
+      ]);
+      const label = rows()[1]!;
+      expect(label).toContain("Delta Nu Rho");
+      expect(label).toContain("Can we split the bus?");
+      expect(label).toContain(CONVERSATION_READ_STATUS_LABEL.sent);
+      const node = tree!.root.find(
+        (each) =>
+          (each.type as unknown) === "Pressable" &&
+          each.props.accessibilityLabel === label,
+      );
+      expect(node.props.onLongPress).toBeUndefined();
+      expect(node.props.accessibilityActions ?? []).toEqual([]);
+      expect(pressNames(tree!.root)).toContain("Request row");
+      await press("Kai Reyes");
+      expect(onRequest).toHaveBeenCalledWith("q3");
+      expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it("the member sent are found by name, and stand under what is pinned", async () => {
+      state.pinnedIds = new Set(["old"]);
+      state.requests = {
+        received: [],
+        sent: [sentRequestFixture("q3", { sent_at: "2026-12-04T10:00:00Z" })],
+      };
+      await draw();
+      expect(rows().map((label) => label.split(",")[0])).toEqual([
+        "Jordan Ellis",
+        "Kai Reyes",
+        "Ava Stone",
+      ]);
+      act(() => tree?.unmount());
+      await draw("reyes");
+      expect(rows().map((label) => label.split(",")[0])).toEqual(["Kai Reyes"]);
+    });
+
+    it("are not nothing: the empty line waits until there are none either", async () => {
+      state.channels = [];
+      state.requests = { received: [fromKai], sent: [] };
+      await draw();
+      expect(screenText(tree!)).not.toContain(EMPTY_PLACES.messages.line);
+      act(() => tree?.unmount());
+      state.requests = { received: [], sent: [toKai] };
+      await draw();
+      expect(screenText(tree!)).not.toContain(EMPTY_PLACES.messages.line);
+      expect(screenText(tree!)).toContain("Kai Reyes");
+    });
   });
 
   it("says when there are none yet", async () => {

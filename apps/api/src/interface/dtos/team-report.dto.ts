@@ -2,10 +2,12 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   COUNCIL_JOBS,
   SHARED_STOP_LENGTHS,
+  TEAM_REPORT_KINDS,
   TEAM_REPORT_STATUSES,
   TEAM_REPORT_VIEWS,
   type CouncilJob,
   type SharedStopLength,
+  type TeamReportKind,
   type TeamReportStatus,
   type TeamReportViewName,
 } from '@repo/validation';
@@ -65,7 +67,8 @@ export class TeamReportWhereDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Null once the council is deleted, and with `direct`.',
+    description:
+      'Null once the council is deleted, with `direct`, and for `request` and `declines`.',
   })
   council_name: string | null;
 
@@ -135,17 +138,17 @@ export class TeamReportDto implements TeamReportView {
   note: string | null;
 
   @ApiProperty({
-    enum: ['message', 'conversation'],
+    enum: TEAM_REPORT_KINDS,
     description:
-      '`conversation` is about the other person in a conversation of two, and has no message to remove.',
+      'Only a `message` can be removed. `conversation` is about the other person in a conversation of two, `request` about one someone was sent, and `declines` about someone who had 5 of their last 10 requests declined or blocked, which nobody reported.',
   })
-  kind: 'message' | 'conversation';
+  kind: TeamReportKind;
 
   @ApiProperty({
     type: String,
     nullable: true,
     description:
-      'The message as it read when it was reported. Null for a conversation.',
+      'The message or request as it read when it was reported. Null for a conversation and for `declines`.',
   })
   words: string | null;
 
@@ -160,7 +163,10 @@ export class TeamReportDto implements TeamReportView {
   @ApiProperty({ type: TeamReportAttachmentsDto })
   attachments: TeamReportAttachmentsDto;
 
-  @ApiProperty({ description: 'The message is deleted.' })
+  @ApiProperty({
+    description:
+      'The message is deleted. True for `request` and `declines`, which have none.',
+  })
   message_gone: boolean;
 
   @ApiProperty({ type: TeamReportWhereDto })
@@ -173,7 +179,11 @@ export class TeamReportDto implements TeamReportView {
   })
   person: TeamReportPersonDto | null;
 
-  @ApiProperty({ type: TeamReportPersonDto, nullable: true })
+  @ApiProperty({
+    type: TeamReportPersonDto,
+    nullable: true,
+    description: 'Null for `declines`.',
+  })
   reported_by: TeamReportPersonDto | null;
 
   @ApiProperty({

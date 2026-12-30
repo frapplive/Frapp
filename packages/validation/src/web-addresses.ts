@@ -34,6 +34,8 @@ import { isOnOneOfOrigins } from "./native-app";
 
 /** `/messages?new=1&others=all`: every other chapter, and not one of them. */
 export const OTHER_CHAPTERS_ALL = "all";
+/** `/messages?request=all`: every request waiting, and none of them open. */
+export const REQUESTS_ALL = "all";
 
 /** The query parameters each page owns, by page. */
 export const WEB_ADDRESS_PARAMS = {
@@ -51,6 +53,11 @@ export const WEB_ADDRESS_PARAMS = {
      * ({@link OTHER_CHAPTERS_ALL}) or one of them, by its id.
      */
     others: "others",
+    /**
+     * The requests someone was sent ({@link REQUESTS_ALL}), or one they were
+     * sent or sent themselves, by its id.
+     */
+    request: "request",
   },
   documents: {
     folder: "folder",
@@ -400,6 +407,13 @@ const COUNCIL_EVENT_SCREENS: readonly FrappAddress[] = [
   },
 ];
 
+/** Requests, or one of them, which the phone draws on one screen. */
+const REQUEST_SCREEN: FrappAddress = {
+  when: [P.messages.request],
+  pathname: "/message-request",
+  params: { [P.messages.request]: "request" },
+};
+
 /**
  * A conversation's new-look screens (#6851, #6979), for `/chat` and
  * `/messages` alike: a thread pushed on its own, or the conversation, going
@@ -472,13 +486,15 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.messages.thread,
       P.messages.message,
       P.messages.others,
+      P.messages.request,
     ],
-    frapp: conversationScreens(P.messages),
+    frapp: [REQUEST_SCREEN, ...conversationScreens(P.messages)],
     frappMissing: {
       [P.messages.others]:
         "It stands over New message, which no link opens on the phone: a link here opens Messages.",
     },
     phone: [
+      REQUEST_SCREEN,
       {
         when: [P.messages.channel],
         pathname: "/chat-thread",

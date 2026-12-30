@@ -11,6 +11,7 @@ import {
   BID_VOTE_COUNT_EVENT,
   CHANGE_EVENT,
   CHANGE_TOPIC_BUILDERS,
+  CHAT_REQUESTS_EVENT,
   bidVoteCountTopic,
   bidVoteTopic,
   changeTopic,
@@ -739,6 +740,25 @@ describe("change-ping topic contract", () => {
 
     test("a bid vote tells its own topic how many have voted, and never how", () =>
       rolledBack(db, () => checkBidVoteSignals(db)));
+
+    test("a changed request tells each inbox its list is out of date, and nothing else", () =>
+      rolledBack(db, async () => {
+        const [one, other] = [randomUUID(), randomUUID()].sort();
+        await db.exec("delete from realtime.sent");
+        await db.query("select public.signal_shared_requests($1)", [
+          [one, other],
+        ]);
+        expect(
+          (await db.query("select * from realtime.sent order by topic")).rows,
+        ).toEqual(
+          [one!, other!].map((id) => ({
+            payload: {},
+            event: CHAT_REQUESTS_EVENT,
+            topic: inboxTopic(id),
+            private: true,
+          })),
+        );
+      }));
 
     test("chat and the audit log are published, and chat rows stay RLS-gated", () =>
       rolledBack(db, () => checkPublication(db)));

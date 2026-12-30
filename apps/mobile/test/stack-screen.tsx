@@ -10,6 +10,8 @@ type FakeNavigation = {
   goBack: ReturnType<typeof vi.fn>;
   setOptions: ReturnType<typeof vi.fn>;
   getState: () => { type: string; routes: StackRoute[] };
+  isFocused: () => boolean;
+  addListener: () => () => void;
 };
 
 /**
@@ -34,6 +36,8 @@ export function stackScreen(
     goBack: vi.fn(),
     setOptions: vi.fn(),
     getState: () => ({ type, routes }),
+    isFocused: () => true,
+    addListener: () => () => undefined,
   };
   const element = (
     <NavigationContext.Provider value={navigation as never}>

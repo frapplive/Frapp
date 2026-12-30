@@ -64,15 +64,14 @@ export class NotificationController {
     @CurrentUser('id') userId: string,
     @Body() dto: RegisterPushTokenDto,
   ) {
-    return this.notificationService.registerPushToken(
-      userId,
-      dto.token,
-      dto.device_name,
-      dto.notifications_enabled,
-      dto.draws_chat_pushes,
-      dto.opens_shared_chats,
-      dto.opens_shared_direct,
-    );
+    return this.notificationService.registerPushToken(userId, dto.token, {
+      deviceName: dto.device_name,
+      notificationsEnabled: dto.notifications_enabled,
+      drawsChatPushes: dto.draws_chat_pushes,
+      opensSharedChats: dto.opens_shared_chats,
+      opensSharedDirect: dto.opens_shared_direct,
+      opens: dto.opens,
+    });
   }
 
   @Delete('push-tokens/:id')

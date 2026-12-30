@@ -27,6 +27,7 @@
  * cleared storage. The POST is idempotent, so it runs on every register.
  */
 
+import { PHONE_OPENS } from "@repo/validation";
 import { narrowPushTokenRow, type PushTokenRow } from "./push-registration";
 
 /** The `POST /v1/push-tokens` body. */
@@ -52,6 +53,11 @@ export type RegisterPushTokenBody = {
   opens_shared_chats: true;
   /** The same for one between two people, which came to the phone later. */
   opens_shared_direct: true;
+  /**
+   * What else this build has a screen for (`PHONE_OPENS`). A build that doesn't
+   * name one is never sent it, and says it can't be reached that way.
+   */
+  opens: string[];
 };
 
 /**
@@ -175,6 +181,7 @@ export async function registerCurrentPushToken(deps: {
         token,
         opens_shared_chats: true,
         opens_shared_direct: true,
+        opens: [...PHONE_OPENS],
       };
       if (deviceName) body.device_name = deviceName;
       if (notificationsEnabled !== undefined) {

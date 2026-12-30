@@ -201,7 +201,7 @@ export function useMessageExtras(input: {
           target={blocking}
           onClose={() => setBlocking(null)}
           onNotAMember={onNotAMember}
-          sharedChannelId={between ? channel.id : null}
+          met={between ? { channelId: channel.id } : null}
         />
       </>
     ),

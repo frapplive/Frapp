@@ -3,6 +3,7 @@ import {
   councilJobOf,
   type CouncilJob,
   type SharedStopLength,
+  type TeamReportKind,
   type TeamReportStatus,
   type TeamReportViewName,
 } from '@repo/validation';
@@ -40,9 +41,12 @@ export interface TeamReportView {
   closed_at: string | null;
   reason: ChatReportReason;
   note: string | null;
-  /** One message, or the person in a conversation of two. */
-  kind: 'message' | 'conversation';
-  /** The message as it read when it was reported. */
+  /**
+   * One message, the person in a conversation of two, a request, or someone
+   * whose requests keep being declined.
+   */
+  kind: TeamReportKind;
+  /** The message or request as it read when it was reported. */
   words: string | null;
   /** The last that person wrote, oldest first. Empty for one message. */
   messages: { words: string; created_at: string }[];
@@ -55,6 +59,7 @@ export interface TeamReportView {
     direct: boolean;
   };
   person: TeamReportPersonView | null;
+  /** Null for `declines`, which nobody reported. */
   reported_by: TeamReportPersonView | null;
   stop: { until: string | null } | null;
   can_stop: boolean;
@@ -125,8 +130,8 @@ export class TeamReportService {
     reportId: string,
   ): Promise<TeamReportView> {
     const report = await this.load(reviewerId, reportId);
-    if (report.messages) {
-      throw new ConflictError('This report is about more than one message');
+    if (kindOf(report) !== 'message') {
+      throw new ConflictError('This report has no message to remove');
     }
     const removal = await this.handling.removeReportedMessage(
       reportId,
@@ -200,8 +205,13 @@ export class TeamReportService {
   }
 }
 
+function kindOf({ about, messages }: FrappReport): TeamReportKind {
+  return about ?? (messages ? 'conversation' : 'message');
+}
+
 /** Built field by field: the row also has ids and where its files are kept. */
 function reportView(report: FrappReport): TeamReportView {
+  const kind = kindOf(report);
   return {
     id: report.id,
     created_at: report.created_at,
@@ -209,7 +219,7 @@ function reportView(report: FrappReport): TeamReportView {
     closed_at: report.closed_at,
     reason: report.reason,
     note: report.note,
-    kind: report.messages ? 'conversation' : 'message',
+    kind,
     words: report.words,
     messages: (report.messages ?? []).map(({ content, created_at }) => ({
       words: content,
@@ -223,8 +233,9 @@ function reportView(report: FrappReport): TeamReportView {
         ),
       ],
     },
-    // A report on a conversation holds copies, so it has no message to lose.
-    message_gone: report.messages === null && report.message_gone,
+    // A conversation is copies, with no message to lose. A request and `declines`
+    // stay gone, or a web build that doesn't know them offers to remove one.
+    message_gone: kind !== 'conversation' && report.message_gone,
     where: {
       council_name: report.council_name,
       job: councilJobOf(report.job),
@@ -234,10 +245,12 @@ function reportView(report: FrappReport): TeamReportView {
       report.can_stop && report.person_name
         ? { name: report.person_name, chapter_name: report.person_chapter_name }
         : null,
-    reported_by: {
-      name: report.reported_by_name,
-      chapter_name: report.reported_by_chapter_name,
-    },
+    reported_by: report.reported_by_name
+      ? {
+          name: report.reported_by_name,
+          chapter_name: report.reported_by_chapter_name,
+        }
+      : null,
     stop: report.stop,
     can_stop: report.can_stop,
   };

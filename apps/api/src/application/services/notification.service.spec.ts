@@ -69,6 +69,7 @@ describe('NotificationService', () => {
   /** Everyone the caller blocked in any chapter, which counts between them. */
   let blockedIn: jest.Mock;
   let findSeats: jest.Mock;
+  let findRequestsReceived: jest.Mock;
 
   beforeEach(async () => {
     captureException.mockClear();
@@ -80,6 +81,7 @@ describe('NotificationService', () => {
       update: jest.fn(),
       markRead: jest.fn(),
       markChatChannelRead: jest.fn(),
+      markRequestRead: jest.fn(),
       markAllRead: jest.fn(),
       deleteMany: jest.fn(),
       deleteConversation: jest.fn(),
@@ -147,6 +149,7 @@ describe('NotificationService', () => {
     listBlockedUserIds = jest.fn().mockResolvedValue([]);
     blockedIn = jest.fn().mockResolvedValue([]);
     findSeats = jest.fn().mockResolvedValue([]);
+    findRequestsReceived = jest.fn().mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -168,7 +171,10 @@ describe('NotificationService', () => {
           provide: ChatBlockService,
           useValue: { listBlockedUserIds, blockedIn },
         },
-        { provide: SHARED_CONVERSATION_REPOSITORY, useValue: { findSeats } },
+        {
+          provide: SHARED_CONVERSATION_REPOSITORY,
+          useValue: { findSeats, findRequestsReceived },
+        },
       ],
     }).compile();
 
@@ -197,6 +203,7 @@ describe('NotificationService', () => {
     draws_chat_pushes: false,
     opens_shared_chats: false,
     opens_shared_direct: false,
+    opens: [],
   };
   /** What `basePushToken` goes to the provider as. */
   const basePushTarget = {
@@ -2022,7 +2029,7 @@ describe('NotificationService', () => {
       const result = await service.registerPushToken(
         'u-1',
         'ExponentPushToken[xxx]',
-        'iPhone',
+        { deviceName: 'iPhone' },
       );
 
       expect(mockPushTokenRepo.create).toHaveBeenCalledWith({
@@ -2033,6 +2040,7 @@ describe('NotificationService', () => {
         draws_chat_pushes: false,
         opens_shared_chats: false,
         opens_shared_direct: false,
+        opens: [],
       });
       expect(result).toEqual(basePushToken);
     });
@@ -2042,12 +2050,10 @@ describe('NotificationService', () => {
       mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
       mockPushTokenRepo.create.mockResolvedValue(basePushToken);
 
-      await service.registerPushToken(
-        'u-1',
-        'ExponentPushToken[xxx]',
-        'ios 26.1 · iPhone',
-        false,
-      );
+      await service.registerPushToken('u-1', 'ExponentPushToken[xxx]', {
+        deviceName: 'ios 26.1 · iPhone',
+        notificationsEnabled: false,
+      });
 
       expect(mockPushTokenRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ notifications_enabled: false }),
@@ -2058,54 +2064,53 @@ describe('NotificationService', () => {
       mockPushTokenRepo.findByToken.mockResolvedValue(basePushToken);
       mockPushTokenRepo.markRegistered.mockResolvedValue(basePushToken);
 
-      await service.registerPushToken(
-        'u-1',
-        'ExponentPushToken[xxx]',
-        undefined,
-        true,
-      );
+      await service.registerPushToken('u-1', 'ExponentPushToken[xxx]', {
+        notificationsEnabled: true,
+      });
       await service.registerPushToken('u-1', 'ExponentPushToken[xxx]');
 
-      expect(mockPushTokenRepo.markRegistered.mock.calls[0][4]).toBe(true);
-      expect(mockPushTokenRepo.markRegistered.mock.calls[1][4]).toBeUndefined();
+      const [answered, silent] = mockPushTokenRepo.markRegistered.mock.calls;
+      expect(answered[2].notifications_enabled).toBe(true);
+      expect(silent[2]).not.toHaveProperty('notifications_enabled');
     });
 
-    it('stores whether the build can open a conversation between chapters, and silence as no', async () => {
-      const register = (opens?: boolean, opensDirect?: boolean) =>
-        service.registerPushToken(
-          'u-1',
-          'ExponentPushToken[xxx]',
-          undefined,
-          undefined,
-          undefined,
-          opens,
-          opensDirect,
-        );
+    it('stores what the build can open between chapters, and silence as nothing', async () => {
+      const register = (
+        phone?: Parameters<typeof service.registerPushToken>[2],
+      ) => service.registerPushToken('u-1', 'ExponentPushToken[xxx]', phone);
+      const everything = {
+        opensSharedChats: true,
+        opensSharedDirect: true,
+        opens: ['requests', 'a_newer_screen'],
+      };
       mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
       mockPushTokenRepo.create.mockResolvedValue(basePushToken);
       mockPushTokenRepo.markRegistered.mockResolvedValue(basePushToken);
 
       mockPushTokenRepo.findByToken.mockResolvedValueOnce(null);
-      await register(true, true);
+      await register(everything);
       expect(mockPushTokenRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
           opens_shared_chats: true,
           opens_shared_direct: true,
+          opens: ['requests', 'a_newer_screen'],
         }),
       );
 
       mockPushTokenRepo.findByToken.mockResolvedValue(basePushToken);
-      await register(true, true);
-      await register(true);
+      await register(everything);
+      await register({ opensSharedChats: true });
       await register();
       expect(
-        mockPushTokenRepo.markRegistered.mock.calls.map((call) =>
-          call.slice(6),
-        ),
+        mockPushTokenRepo.markRegistered.mock.calls.map(([, , phone]) => [
+          phone.opens_shared_chats,
+          phone.opens_shared_direct,
+          phone.opens,
+        ]),
       ).toEqual([
-        [true, true],
-        [true, false],
-        [false, false],
+        [true, true, ['requests', 'a_newer_screen']],
+        [true, false, []],
+        [false, false, []],
       ]);
     });
 
@@ -2113,13 +2118,11 @@ describe('NotificationService', () => {
       mockPushTokenRepo.findByToken.mockResolvedValueOnce(null);
       mockPushTokenRepo.findByUser.mockResolvedValue([basePushToken]);
       mockPushTokenRepo.create.mockResolvedValue(basePushToken);
-      await service.registerPushToken(
-        'u-1',
-        'ExponentPushToken[xxx]',
-        'android 15 · Pixel 9',
-        true,
-        true,
-      );
+      await service.registerPushToken('u-1', 'ExponentPushToken[xxx]', {
+        deviceName: 'android 15 · Pixel 9',
+        notificationsEnabled: true,
+        drawsChatPushes: true,
+      });
       expect(mockPushTokenRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ draws_chat_pushes: true }),
       );
@@ -2128,16 +2131,13 @@ describe('NotificationService', () => {
       // must not outlive it into a build that can't show data-only pushes.
       mockPushTokenRepo.findByToken.mockResolvedValue(basePushToken);
       mockPushTokenRepo.markRegistered.mockResolvedValue(basePushToken);
-      await service.registerPushToken(
-        'u-1',
-        'ExponentPushToken[xxx]',
-        undefined,
-        undefined,
-        true,
-      );
+      await service.registerPushToken('u-1', 'ExponentPushToken[xxx]', {
+        drawsChatPushes: true,
+      });
       await service.registerPushToken('u-1', 'ExponentPushToken[xxx]');
-      expect(mockPushTokenRepo.markRegistered.mock.calls[0][5]).toBe(true);
-      expect(mockPushTokenRepo.markRegistered.mock.calls[1][5]).toBe(false);
+      const [draws, silent] = mockPushTokenRepo.markRegistered.mock.calls;
+      expect(draws[2].draws_chat_pushes).toBe(true);
+      expect(silent[2].draws_chat_pushes).toBe(false);
     });
 
     it('sends each device the shape its build can draw (#6035)', async () => {
@@ -2257,14 +2257,16 @@ describe('NotificationService', () => {
       expect(mockPushTokenRepo.markRegistered).toHaveBeenCalledWith(
         basePushToken.id,
         'u-1',
-        expect.any(String),
-        undefined,
-        undefined,
-        false,
-        false,
-        false,
+        {
+          last_registered_at: expect.any(String),
+          draws_chat_pushes: false,
+          opens_shared_chats: false,
+          opens_shared_direct: false,
+          opens: [],
+        },
       );
-      const now = mockPushTokenRepo.markRegistered.mock.calls[0][2];
+      const [, , { last_registered_at: now }] =
+        mockPushTokenRepo.markRegistered.mock.calls[0];
       expect(Number.isNaN(Date.parse(now))).toBe(false);
       expect(result).toEqual(stamped);
     });
@@ -2278,18 +2280,20 @@ describe('NotificationService', () => {
       const result = await service.registerPushToken(
         'u-1',
         'ExponentPushToken[xxx]',
-        'ios 26.1 · iPhone',
+        { deviceName: 'ios 26.1 · iPhone' },
       );
 
       expect(mockPushTokenRepo.markRegistered).toHaveBeenCalledWith(
         basePushToken.id,
         'u-1',
-        expect.any(String),
-        'ios 26.1 · iPhone',
-        undefined,
-        false,
-        false,
-        false,
+        {
+          last_registered_at: expect.any(String),
+          device_name: 'ios 26.1 · iPhone',
+          draws_chat_pushes: false,
+          opens_shared_chats: false,
+          opens_shared_direct: false,
+          opens: [],
+        },
       );
       expect(mockPushTokenRepo.create).not.toHaveBeenCalled();
       expect(result).toEqual(labelled);
@@ -2304,18 +2308,20 @@ describe('NotificationService', () => {
       const result = await service.registerPushToken(
         'u-1',
         'ExponentPushToken[xxx]',
-        'ios 26.2 · iPhone',
+        { deviceName: 'ios 26.2 · iPhone' },
       );
 
       expect(mockPushTokenRepo.markRegistered).toHaveBeenCalledWith(
         basePushToken.id,
         'u-1',
-        expect.any(String),
-        'ios 26.2 · iPhone',
-        undefined,
-        false,
-        false,
-        false,
+        {
+          last_registered_at: expect.any(String),
+          device_name: 'ios 26.2 · iPhone',
+          draws_chat_pushes: false,
+          opens_shared_chats: false,
+          opens_shared_direct: false,
+          opens: [],
+        },
       );
       expect(result).toEqual(after);
     });
@@ -2328,7 +2334,7 @@ describe('NotificationService', () => {
       const result = await service.registerPushToken(
         'u-1',
         'ExponentPushToken[xxx]',
-        'ios 26.1 · iPhone',
+        { deviceName: 'ios 26.1 · iPhone' },
       );
 
       expect(result).toEqual(unlabelled);
@@ -2341,18 +2347,19 @@ describe('NotificationService', () => {
       const result = await service.registerPushToken(
         'u-1',
         'ExponentPushToken[xxx]',
-        basePushToken.device_name ?? undefined,
+        { deviceName: basePushToken.device_name ?? undefined },
       );
 
       expect(mockPushTokenRepo.markRegistered).toHaveBeenCalledWith(
         basePushToken.id,
         'u-1',
-        expect.any(String),
-        undefined,
-        undefined,
-        false,
-        false,
-        false,
+        {
+          last_registered_at: expect.any(String),
+          draws_chat_pushes: false,
+          opens_shared_chats: false,
+          opens_shared_direct: false,
+          opens: [],
+        },
       );
       expect(result).toEqual(basePushToken);
     });
@@ -3431,6 +3438,7 @@ describe('NotificationService', () => {
     it('fills the page from behind the rows it left out, by the same rule', async () => {
       findSeats.mockResolvedValue([seatIn('presidents')]);
       blockedIn.mockResolvedValue(['theo']);
+      findRequestsReceived.mockResolvedValue([{ id: 'request-1' }]);
       const mine = [1, 2].map((n) =>
         notice(`mine ${n}`, 'dm', { data: { between: undefined } }),
       );
@@ -3449,10 +3457,76 @@ describe('NotificationService', () => {
           limit: 2,
           between: {
             places: [{ channelId: 'presidents', since: SINCE }],
+            requests: ['request-1'],
             withholdFrom: ['theo'],
           },
         },
       );
+    });
+
+    const asked = (id: string, requestId: string) =>
+      notice(id, 'none', {
+        data: { target: { screen: 'chat', requestId }, direct: true },
+      });
+
+    // Answered, or sent by someone blocked since, it is no longer in the list
+    // the database gives, and its row would open nothing.
+    it('shows a request while it waits for its reader, though they have a place nowhere', async () => {
+      findRequestsReceived.mockResolvedValue([{ id: 'waits' }]);
+      mockNotificationRepo.findByUser.mockResolvedValue([
+        asked('kept', 'waits'),
+        asked('answered', 'accepted'),
+      ]);
+
+      expect(await listed()).toEqual(['kept']);
+      expect(findRequestsReceived).toHaveBeenCalledWith('ch-1', 'u-1');
+    });
+
+    it('marks an answered request read without its words', async () => {
+      const row = { ...asked('n-1', 'accepted'), user_id: 'u-1' };
+      mockNotificationRepo.findById.mockResolvedValue(row);
+      mockNotificationRepo.markRead.mockResolvedValue(row);
+
+      expect(
+        await service.markNotificationRead('n-1', 'u-1', 'ch-1'),
+      ).toMatchObject({ title: '', body: '' });
+    });
+
+    it('clears the row of a request that was opened, and never fails that', async () => {
+      await service.markRequestNotificationRead('u-1', 'ch-1', 'request-1');
+      expect(mockNotificationRepo.markRequestRead).toHaveBeenCalledWith(
+        'u-1',
+        'ch-1',
+        'request-1',
+      );
+
+      mockNotificationRepo.markRequestRead.mockRejectedValue(new Error('down'));
+      await expect(
+        service.markRequestNotificationRead('u-1', 'ch-1', 'request-1'),
+      ).resolves.toBeUndefined();
+    });
+
+    it('pushes a request only to a phone that says it has the screen', async () => {
+      const older = {
+        ...basePushToken,
+        opens_shared_chats: true,
+        opens_shared_direct: true,
+      };
+      mockPushTokenRepo.findByUser.mockResolvedValue([
+        { ...older, token: 'before requests' },
+        { ...older, token: 'has it', opens: ['groups', 'requests'] },
+      ]);
+      const row = asked('n-1', 'request-1');
+      mockNotificationRepo.create.mockResolvedValue(row);
+
+      await service.notifyUser('u-1', 'ch-1', {
+        title: 'Theo Grant, Kappa Tau',
+        body: 'Sent you a request',
+        data: row.data,
+      });
+      expect(
+        mockPushProvider.sendToUser.mock.calls[0][0].map(({ token }) => token),
+      ).toEqual(['has it']);
     });
 
     it('fails rather than show a row it could not check', async () => {

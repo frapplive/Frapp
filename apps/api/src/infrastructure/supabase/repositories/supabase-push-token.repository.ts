@@ -5,7 +5,10 @@ import type {
   TablesInsert,
   TablesUpdate,
 } from '../database.types';
-import type { IPushTokenRepository } from '#domain/repositories/notification.repository.interface';
+import type {
+  IPushTokenRepository,
+  PushTokenRegistration,
+} from '#domain/repositories/notification.repository.interface';
 import type { PushToken } from '#domain/entities/notification.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { fetchAllPages } from '../supabase.utils';
@@ -35,6 +38,7 @@ export class SupabasePushTokenRepository implements IPushTokenRepository {
       draws_chat_pushes: data.draws_chat_pushes ?? false,
       opens_shared_chats: data.opens_shared_chats ?? false,
       opens_shared_direct: data.opens_shared_direct ?? false,
+      opens: data.opens ?? [],
     };
     const { data: created, error } = await this.supabase
       .from('push_tokens')
@@ -101,23 +105,9 @@ export class SupabasePushTokenRepository implements IPushTokenRepository {
   async markRegistered(
     id: string,
     userId: string,
-    now: string,
-    deviceName?: string,
-    notificationsEnabled?: boolean,
-    drawsChatPushes = false,
-    opensSharedChats = false,
-    opensSharedDirect = false,
+    phone: PushTokenRegistration,
   ): Promise<PushToken | null> {
-    const patch: TablesUpdate<'push_tokens'> = {
-      last_registered_at: now,
-      draws_chat_pushes: drawsChatPushes,
-      opens_shared_chats: opensSharedChats,
-      opens_shared_direct: opensSharedDirect,
-    };
-    if (deviceName) patch.device_name = deviceName;
-    if (notificationsEnabled !== undefined) {
-      patch.notifications_enabled = notificationsEnabled;
-    }
+    const patch: TablesUpdate<'push_tokens'> = phone;
     // `maybeSingle`: the row can be deleted between the caller's read and
     // this write (a sign-out, a DeviceNotRegistered prune, another account
     // taking the token over), and that is not a server error.

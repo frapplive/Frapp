@@ -129,6 +129,23 @@ describe("createChatActivityHandler (#3698)", () => {
     expect(invalidatedKeys()).toEqual([SHARED_CONVERSATIONS_KEY]);
   });
 
+  test("a changed request between chapters re-reads only that list, and stamps nothing", async () => {
+    viewing = "s1";
+    const { handle } = handler();
+    handle({ type: "requests" });
+    handle({ type: "requests" });
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(invalidatedKeys()).toEqual([SHARED_CONVERSATIONS_KEY]);
+    expect(markRead).not.toHaveBeenCalled();
+    // With a message in it at the same time it is still one read.
+    invalidate.mockClear();
+    handle({ type: "requests" });
+    handle(message("c1", OTHER));
+    await vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS);
+    expect(invalidatedKeys()).toHaveLength(3);
+    expect(invalidatedKeys()).toContainEqual(SHARED_CONVERSATIONS_KEY);
+  });
+
   test("a message in the conversation between chapters being viewed is read, then re-read", async () => {
     viewing = "s1";
     const { handle } = handler();

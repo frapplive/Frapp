@@ -49,10 +49,12 @@ import type {
 import type {
   FileChatReportInput,
   FileConversationReportInput,
+  FileRequestReportInput,
 } from '../../application/services/chat-report.service';
 import type {
   CreateChatReportDto,
   CreateConversationReportDto,
+  CreateRequestReportDto,
 } from './chat-moderation.dto';
 
 /**
@@ -80,6 +82,7 @@ export const dtoKeysAreCoveredByServiceInputs: {
     CreateConversationReportDto,
     FileConversationReportInput
   >;
+  fileRequestReport: Covers<CreateRequestReportDto, FileRequestReportInput>;
 } = {
   patchChapterConfig: true,
   branding: true,
@@ -90,4 +93,5 @@ export const dtoKeysAreCoveredByServiceInputs: {
   updateCustomField: true,
   fileChatReport: true,
   fileConversationReport: true,
+  fileRequestReport: true,
 };

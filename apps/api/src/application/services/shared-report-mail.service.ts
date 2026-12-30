@@ -11,6 +11,7 @@ import {
   type IChatMessageReportRepository,
 } from '#domain/repositories/chat-moderation.repository.interface';
 import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AnalyticsService } from './analytics.service';
 import {
   sendDueTeamMail,
@@ -21,29 +22,32 @@ import {
 const EMAILED = 'reported-message-emailed';
 
 /**
- * Tells Frapp's team that something was reported in a conversation between
- * chapters (`spec/behavior/chat/between-chapters.md`). The email says only why
+ * Tells Frapp's team that something was reported between chapters
+ * (`spec/behavior/chat/between-chapters.md`). The email says only why
  * and links to the page: an inbox checks nobody, and the page does.
  */
 @Injectable()
 export class SharedReportMailService {
+  private readonly logger = new Logger(SharedReportMailService.name);
   private readonly owed: OwedTeamMail<ClaimedReportMail>;
 
   constructor(
     @Inject(CHAT_MESSAGE_REPORT_REPOSITORY)
-    reports: IChatMessageReportRepository,
+    private readonly reports: IChatMessageReportRepository,
     @Inject(EMAIL_PROVIDER) email: IEmailProvider,
     private readonly analytics: AnalyticsService,
     config: ConfigService,
   ) {
     const url = `${resolveAppOrigin(config)}${TEAM_REPORTS_PATH}`;
     this.owed = {
-      logger: new Logger(SharedReportMailService.name),
+      logger: this.logger,
       site: 'shared-report',
       claim: (limit, id) => reports.claimMail(limit, id),
-      send: ({ reason }) => email.sendSharedReportEmail({ reason, url }),
+      send: ({ reason, about }) =>
+        email.sendSharedReportEmail({ reason, about, url }),
       markSent: ({ id }) => reports.markMailed(id),
-      // An event needs a chapter, and a deleted one has none to send it for.
+      // An event needs a chapter: a deleted one has none to send it for, and
+      // nobody reported someone whose requests keep being declined.
       record: async ({ reporter_chapter_id }, tried) => {
         if (!reporter_chapter_id) return;
         await analytics.trackForChapter(EMAILED, reporter_chapter_id, tried);
@@ -60,8 +64,21 @@ export class SharedReportMailService {
     });
   }
 
-  /** The sweep: every email that is due. */
-  sendDue(): Promise<{ sent: number; failed: number }> {
+  /**
+   * The sweep: every email that is due. It first reports whoever's requests keep
+   * being declined, and a failure there holds up no other email.
+   */
+  async sendDue(): Promise<{ sent: number; failed: number }> {
+    try {
+      await this.reports.reportDeclinedRequests();
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'declined-requests-sweep',
+        message: 'Could not look for people whose requests keep being declined',
+        error,
+      });
+    }
     return sendDueTeamMail(this.owed);
   }
 }

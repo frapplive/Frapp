@@ -424,6 +424,24 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'ChatReportController.reportRequest': {
+    'shared-request-reported': [
+      [
+        'a first report, without the note',
+        {
+          body: { request_id: 'r-1', reason: 'spam', details: 'Every night' },
+          result: { already_reported: false },
+        },
+        { reason: 'spam', again: false },
+      ],
+    ],
+  },
+  'SharedConversationController.declineRequest': {
+    'shared-request-declined': [
+      ['declined alone, with no body', { body: {} }, { block: false }],
+      ['declined and blocked', { body: { block: true } }, { block: true }],
+    ],
+  },
   'OtherChaptersController.search': {
     'outside-people-searched': [
       [

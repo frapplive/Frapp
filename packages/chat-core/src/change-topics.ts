@@ -100,6 +100,13 @@ export const CHAT_MESSAGE_EVENT = "message";
 /** A reaction or vote was added, changed or taken back: {@link ChatActionSignal}. */
 export const CHAT_ACTION_EVENT = "action";
 
+/**
+ * On the inbox: a request the member was sent or sent has changed, and so has
+ * the list it is in (`GET /v1/shared-conversations`). It carries nothing, and
+ * the person who asked is never sent one about a request that was declined.
+ */
+export const CHAT_REQUESTS_EVENT = "requests";
+
 /** What a message signal says of one message. Ids and times, never its text. */
 export interface SignalledMessage {
   id: string;

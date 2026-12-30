@@ -10,7 +10,7 @@ import type { RowParts } from "./use-row-parts";
 
 /** A row's own words, or what is `said` for it, in either layout. */
 export function RowWords({
-  parts: { message, note, said, chips, onChip, own, marks },
+  parts: { message, kit, note, said, chips, onChip, own, marks },
   sending,
   lead,
 }: {
@@ -28,6 +28,7 @@ export function RowWords({
           content={note ?? message.content}
           chips={chips}
           onChip={onChip}
+          links={kit.links}
         />
       )}
       <MessageMarks marks={marks.after} />

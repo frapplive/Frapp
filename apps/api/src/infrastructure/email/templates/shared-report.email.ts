@@ -2,14 +2,18 @@ import type { SendSharedReportEmailParams } from '#domain/adapters/email.interfa
 import { emailFooter, type EmailContent } from '../layout/email-layout';
 
 /**
- * A message was reported in a conversation between chapters. No words, names
- * or chapters: the team page is where someone is allowed to read them.
+ * Something was reported between chapters. No words, names or chapters: the team
+ * page is where someone is allowed to read them.
  */
 export function sharedReportEmail({
   reason,
+  about,
   url,
 }: SendSharedReportEmailParams): EmailContent {
-  const title = `Reported message: ${reason.replace(/_/g, ' ')}`;
+  const title =
+    about === 'declines'
+      ? "5 of someone's last 10 requests were declined or blocked"
+      : `Reported ${about ?? 'message'}: ${reason.replace(/_/g, ' ')}`;
   return {
     subject: title,
     heading: title,

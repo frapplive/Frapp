@@ -18,6 +18,7 @@ import {
   memberPath,
   profilePath,
   prospectPath,
+  requestPath,
   serviceReviewPath,
   settingsPageRoute,
   suggestionScreenPath,
@@ -60,6 +61,8 @@ export function notificationPath(
             opens.threadRootId ?? opens.messageId ?? undefined,
           )
         : null;
+    case "message-request":
+      return requestPath(opens.requestId);
     case "reports":
       return REPORT_QUEUE_PATH;
     case "school-and-council":
@@ -114,6 +117,9 @@ export function screensOf(opens: NotificationDestination): readonly string[] {
   switch (opens.to) {
     case "chat":
       return ["channel", "thread"];
+    case "message-request":
+      // One since accepted moves on to its conversation.
+      return ["message-request", "channel"];
     case "reports":
       return ["settings-page/chapter-chat"];
     case "school-and-council":

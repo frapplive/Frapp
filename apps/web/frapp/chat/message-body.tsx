@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import {
   MESSAGE_EMOJI_ELEMENT,
@@ -142,10 +142,14 @@ function Anchor({ href, children }: { href?: string; children?: ReactNode }) {
   );
 }
 
+/** A link's words, where nothing opens. */
+const LinkWords = ({ children }: { children?: ReactNode }) => <>{children}</>;
+
 export const MessageBody = memo(function MessageBody({
   content,
   chips,
   onChip,
+  links = true,
 }: {
   content: string;
   /** Which `@` words pinged someone (`useMentionChips`). */
@@ -155,16 +159,21 @@ export const MessageBody = memo(function MessageBody({
    * one that names no one (a role, someone who left).
    */
   onChip?: OpensMention;
+  /** Whether what it links opens, a record's pill included. */
+  links?: boolean;
 }) {
   const flatten = skipsMarkdownParse(content);
+  // This dashboard's own address counts as well as production's, so a link
+  // copied here draws as its record (#7609).
+  const records: NonNullable<Options["remarkPlugins"]> = links
+    ? [[remarkRecordMentions, { origins: ownOrigins() }]]
+    : [];
   return (
     <ReactMarkdown
       remarkPlugins={[
         [remarkDepthCap, { content, flatten }],
         [remarkMessageTitles, { content }],
-        // This dashboard's own address counts as well as production's, so a
-        // link copied here draws as its record (#7609).
-        [remarkRecordMentions, { origins: ownOrigins() }],
+        ...records,
         [remarkBareUrls, { content }],
         remarkBreaks,
         [remarkMentionChips, { content, chips }],
@@ -181,7 +190,7 @@ export const MessageBody = memo(function MessageBody({
         h1: ({ children }) => <MessageTitle level={1}>{children}</MessageTitle>,
         h2: ({ children }) => <MessageTitle level={2}>{children}</MessageTitle>,
         h3: ({ children }) => <MessageTitle level={3}>{children}</MessageTitle>,
-        a: Anchor,
+        a: links ? Anchor : LinkWords,
         mark: ({ node, children }) => (
           <Mention node={node} onChip={onChip}>
             {children}

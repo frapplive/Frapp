@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { statusOf } from "@repo/api-sdk";
 import {
   BLOCK_FAILURE_BODY,
   BLOCK_NOT_A_MEMBER_BODY,
@@ -18,9 +19,14 @@ import {
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
 import {
-  conversationReportFailureBody,
+  outsideReportFailureBody,
+  REPORT_ALREADY_TITLE,
+  REPORT_CONVERSATION_ALREADY_BODY,
   REPORT_FAILED_TITLE,
+  REPORT_REQUEST_ALREADY_BODY,
+  REPORT_SENT_TITLE,
   reportFailureBody,
+  reportSentBody,
 } from "@repo/chat-core/report-copy";
 import {
   BETWEEN_WORDS,
@@ -30,6 +36,7 @@ import {
 } from "@repo/validation";
 import { formWrite } from "./ask-first";
 import { errorCopy, failureLine } from "./error-copy";
+import type { MetIn } from "./shared-conversations-cache";
 import type { ActionFailure } from "./use-failure-line";
 import type {
   useLiftChatTimeout,
@@ -78,9 +85,31 @@ export function messageReportProblem(error: unknown): string {
   return reportProblem(error, reportFailureBody(error));
 }
 
-/** The same for a conversation reported whole. */
-export function conversationReportProblem(error: unknown): string {
-  return reportProblem(error, conversationReportFailureBody(error));
+/**
+ * What the form says that reports someone at another chapter to Frapp: a
+ * conversation with them whole, or the request they sent.
+ */
+export function outsideReportWords(of: MetIn | null) {
+  const request = of !== null && "requestId" in of;
+  const already = request
+    ? REPORT_REQUEST_ALREADY_BODY
+    : REPORT_CONVERSATION_ALREADY_BODY;
+  return {
+    /** The form's title, and what it is recorded under. */
+    title: request
+      ? BETWEEN_WORDS.reportRequest
+      : BETWEEN_WORDS.reportConversation,
+    line: request ? BETWEEN_WORDS.reportRequestLine : BETWEEN_WORDS.reportLine,
+    sent: (alreadyReported: boolean) =>
+      alreadyReported
+        ? toastLine(REPORT_ALREADY_TITLE, already)
+        : toastLine(REPORT_SENT_TITLE, reportSentBody("frapp")),
+    problem: (error: unknown) =>
+      reportProblem(
+        error,
+        outsideReportFailureBody(error, request ? "request" : "conversation"),
+      ),
+  };
 }
 
 function reportProblem(error: unknown, refused: string | null): string {
@@ -346,8 +375,9 @@ export function useBlockForm({
   target,
   onClose,
   onNotAMember,
+  onBlocked,
   block,
-  between = false,
+  met = null,
   toasts,
 }: {
   target: ModerationTarget | null;
@@ -357,10 +387,12 @@ export function useBlockForm({
    * they left: the caller stops offering Block for them.
    */
   onNotAMember?: (userId: string) => void;
-  /** `useBlockMember`, told the conversation between chapters they are in. */
+  /** They are blocked: whatever they wrote is hidden from now on. */
+  onBlocked?: () => void;
+  /** `useBlockMember`, told where someone at another chapter was met. */
   block: BlockMutation;
-  /** The conversation is between chapters. */
-  between?: boolean;
+  /** Where that was. */
+  met?: MetIn | null;
   toasts: ModerationToasts;
 }) {
   const name = target?.name ?? "";
@@ -376,21 +408,28 @@ export function useBlockForm({
         onSuccess: () => {
           onClose();
           toasts.say(blockedLine(name));
+          onBlocked?.();
         },
         onError: (error) => {
           onClose();
-          const gone = isMemberNotFound(error);
+          const gone =
+            isMemberNotFound(error) ||
+            (met !== null && "requestId" in met && statusOf(error) === 404);
           if (gone) onNotAMember?.(target.userId);
           toasts.sayFailed(
             blockFailedTitle(name),
-            gone
-              ? between
-                ? BETWEEN_WORDS.notHere
-                : BLOCK_NOT_A_MEMBER_BODY
-              : errorCopy(error, BLOCK_FAILURE_BODY),
+            gone ? notThere(met) : errorCopy(error, BLOCK_FAILURE_BODY),
           );
         },
       });
     },
   };
 }
+
+/** Why someone can't be blocked who isn't where they were met anymore. */
+const notThere = (met: MetIn | null) =>
+  met === null
+    ? BLOCK_NOT_A_MEMBER_BODY
+    : "requestId" in met
+      ? BETWEEN_WORDS.requestGone
+      : BETWEEN_WORDS.notHere;

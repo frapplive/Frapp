@@ -156,7 +156,7 @@ export const MessageRow = memo(function MessageRow({
     ...(menu.open ? [messageActionsAction(menu.open)] : []),
     ...(openQuote ? [goToOriginalAction(openQuote)] : []),
     ...(openAuthor ? [openProfileAction(openAuthor)] : []),
-    ...linkActions(parts.parsed?.links ?? []),
+    ...(kit.links === false ? [] : linkActions(parts.parsed?.links ?? [])),
     ...files.actions,
     ...(replies
       ? [openThreadAction(replies.count, () => kit.openThread?.(message))]

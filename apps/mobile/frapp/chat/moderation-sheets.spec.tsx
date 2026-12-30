@@ -8,6 +8,7 @@ import {
 } from "@repo/chat-core/block-copy";
 import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
+import type { MetIn } from "@repo/hooks/shared-conversations-cache";
 
 const state = vi.hoisted(() => ({
   member: undefined as Record<string, unknown> | undefined,
@@ -16,8 +17,8 @@ const state = vi.hoisted(() => ({
   mute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   unmute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   block: vi.fn(),
-  /** The conversation between chapters the block was told of. */
-  metIn: null as string | null,
+  /** Where the block was told they were met. */
+  metIn: null as MetIn | null,
   toast: vi.fn(),
 }));
 
@@ -38,8 +39,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useLiftChatTimeout: () => ({ isPending: false, mutateAsync: state.lift }),
   useMuteMember: () => ({ isPending: false, mutateAsync: state.mute }),
   useUnmuteMember: () => ({ isPending: false, mutateAsync: state.unmute }),
-  useBlockMember: (sharedChannelId: string | null) => {
-    state.metIn = sharedChannelId;
+  useBlockMember: (met: MetIn | null) => {
+    state.metIn = met;
     return { isPending: false, mutate: state.block };
   },
 }));
@@ -310,10 +311,10 @@ describe("BlockDialog", () => {
       <BlockDialog
         target={SAM}
         onClose={vi.fn()}
-        sharedChannelId="s-presidents"
+        met={{ channelId: "s-presidents" }}
       />,
     );
-    expect(state.metIn).toBe("s-presidents");
+    expect(state.metIn).toEqual({ channelId: "s-presidents" });
   });
 
   it("handles not-a-member with and without onNotAMember and shows generic failure on other errors", async () => {

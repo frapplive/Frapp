@@ -1,8 +1,19 @@
 "use client";
 
-import { createContext, createElement, useContext, useMemo } from "react";
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useMemo,
+} from "react";
 import type { ReactNode } from "react";
-import { queryOptions, useQuery, type QueryKey } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk/types";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
@@ -54,6 +65,19 @@ export function useSharedPeople(channelId: string | null) {
     ...sharedPeopleQuery(client, channelId ?? ""),
     enabled: channelId !== null,
   });
+}
+
+/** Reads them ahead of the conversation that is about to open. */
+export function usePrefetchSharedPeople(): (
+  channelId: string,
+) => Promise<void> {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  return useCallback(
+    (channelId) =>
+      queryClient.prefetchQuery(sharedPeopleQuery(client, channelId)),
+    [client, queryClient],
+  );
 }
 
 /**

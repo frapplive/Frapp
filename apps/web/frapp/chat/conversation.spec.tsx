@@ -823,8 +823,8 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
 }));
 vi.mock("./report-dialog", () => ({
   ReportDialog: () => null,
-  ReportConversationDialog: ({ channelId }: { channelId: string | null }) =>
-    channelId ? <div role="dialog" aria-label={`report ${channelId}`} /> : null,
+  ReportOutsideDialog: ({ of }: { of: { channelId: string } | null }) =>
+    of ? <div role="dialog" aria-label={`report ${of.channelId}`} /> : null,
 }));
 // What the card of someone at another chapter holds is its own spec's.
 vi.mock("./outside-card", () => ({

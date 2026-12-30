@@ -13,26 +13,34 @@
  * opens (its list couldn't be read again), or an outbox that refuses them,
  * leaves them under the pencil (#7064).
  */
+import { randomClientId } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk/types";
 import { FIRST_MESSAGE_WORDS } from "@repo/validation";
 import { countsAsUnsaved } from "./unsaved-work";
 
-const staged = new Map<
-  string,
-  { text: string; onTaken?: () => void; by?: string | null }
->();
+type Staged = {
+  text: string;
+  onTaken?: () => void;
+  by?: string | null;
+  clientMessageId?: string;
+};
+
+const staged = new Map<string, Staged>();
 
 /**
  * `by` is who wrote the words, where the caller knows: only that member's
  * conversation takes them, since the app can outlive a sign-out.
+ * `clientMessageId` is the id the words were already sent under as a request
+ * whose answer was lost: they go under the same one, so they arrive once.
  */
 export function stageFirstMessage(
   channelId: string,
   text: string,
   onTaken?: () => void,
   by?: string | null,
+  clientMessageId?: string,
 ): void {
-  staged.set(channelId, { text, onTaken, by });
+  staged.set(channelId, { text, onTaken, by, clientMessageId });
 }
 
 /** The words handed to a conversation, and how it says they are queued. */
@@ -43,6 +51,8 @@ export type FirstMessage = {
    * once, however often it is called.
    */
   sent: () => void;
+  /** The id they go under, when they have one already. */
+  clientMessageId?: string;
 };
 
 /**
@@ -60,8 +70,10 @@ export function takeFirstMessage(
   staged.delete(channelId);
   if (entry.by != null && by != null && entry.by !== by) return null;
   let done = false;
+  const { text, clientMessageId } = entry;
   return {
-    text: entry.text,
+    text,
+    ...(clientMessageId && { clientMessageId }),
     sent: () => {
       if (done) return;
       done = true;
@@ -89,15 +101,24 @@ export async function sendFirstMessage(
   how: {
     send: (
       text: string,
-      opts: { keepDraft: true; onQueued: () => void },
+      opts: {
+        keepDraft: true;
+        onQueued: () => void;
+        clientMessageId?: string;
+      },
     ) => Promise<unknown>;
     composerEmpty: () => boolean;
     putInComposer: (text: string) => void;
     toast: (line: string) => void;
   },
 ): Promise<void> {
+  const { text, sent, clientMessageId } = first;
   try {
-    await how.send(first.text, { keepDraft: true, onQueued: first.sent });
+    await how.send(text, {
+      keepDraft: true,
+      onQueued: sent,
+      ...(clientMessageId && { clientMessageId }),
+    });
   } catch {
     if (how.composerEmpty()) {
       how.putInComposer(first.text);
@@ -125,6 +146,12 @@ export type NewMessageDraft = {
   outside?: OutsidePerson;
   /** What was being written to somebody else before `outside`, to come back to. */
   aside?: NewMessageDraft;
+  /**
+   * The id these words were sent to `outside` under as a request, kept until
+   * an answer comes back: pressing Send again asks once, not twice. It goes as
+   * soon as the words or who they are for change.
+   */
+  clientMessageId?: string;
 };
 
 const NO_DRAFT: NewMessageDraft = { to: [], text: "" };
@@ -150,12 +177,41 @@ export function keepNewMessageDraft(
   const key = draftKey(viewerId, chapterId);
   if (!draft.outside && draft.to.length === 0 && draft.text.trim() === "") {
     drafts.delete(key);
-  } else drafts.set(key, draft);
+  } else drafts.set(key, withItsId(draft, drafts.get(key)));
   for (const listener of listeners) listener();
 }
 
 const isTo = (draft: NewMessageDraft, { user_id, chapter }: OutsidePerson) =>
   draft.outside?.user_id === user_id && draft.outside.chapter.id === chapter.id;
+
+/** `draft`, under the id `was` had if it is still the same words to the same person. */
+function withItsId(
+  draft: NewMessageDraft,
+  was: NewMessageDraft | undefined,
+): NewMessageDraft {
+  const same =
+    was?.clientMessageId !== undefined &&
+    draft.outside !== undefined &&
+    isTo(was, draft.outside) &&
+    was.text === draft.text;
+  return same ? { clientMessageId: was.clientMessageId, ...draft } : draft;
+}
+
+/**
+ * The id the draft's words go to `outside` under: the one they were sent under
+ * before, or a new one that the draft now keeps.
+ */
+export function requestIdOfDraft(
+  viewerId: string | null,
+  chapterId: string | null,
+): string {
+  const draft = readNewMessageDraft(viewerId, chapterId);
+  const clientMessageId = draft.clientMessageId ?? randomClientId();
+  if (!draft.clientMessageId) {
+    keepNewMessageDraft(viewerId, chapterId, { ...draft, clientMessageId });
+  }
+  return clientMessageId;
+}
 
 /** The message to `outside` out of those set aside, and the rest as they were. */
 function takeTheirs(
@@ -191,6 +247,9 @@ export function writeDraftToOutside(
     text: theirs?.text ?? (toOthers ? "" : now.text),
     outside,
     ...(rest && { aside: rest }),
+    ...(theirs?.clientMessageId && {
+      clientMessageId: theirs.clientMessageId,
+    }),
   });
 }
 
@@ -203,10 +262,14 @@ export function takeOutsideFromDraft(
   chapterId: string | null,
 ): void {
   const { text, aside } = readNewMessageDraft(viewerId, chapterId);
+  if (aside && text.trim() === "") {
+    return keepNewMessageDraft(viewerId, chapterId, aside);
+  }
   const words = [aside?.text ?? "", text].filter((each) => each.trim() !== "");
   keepNewMessageDraft(viewerId, chapterId, {
     ...(aside ?? NO_DRAFT),
     text: words.join("\n"),
+    clientMessageId: undefined,
   });
 }
 

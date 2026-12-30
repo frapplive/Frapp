@@ -18,6 +18,12 @@ import {
 import { needsYouKeys } from "./needs-you";
 import { rosterQueryKey } from "./use-members";
 import { notificationKeys } from "./use-notifications";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
+import {
+  receivedRequestFixture,
+  sharedListFixture,
+} from "./shared-conversation-fixtures";
+import type { SharedConversations } from "./shared-conversations-cache";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const CHAPTER = "chapter-1";
@@ -494,6 +500,8 @@ describe("blocks between chapters", () => {
     first: { chapter?: string[]; between?: string[]; roster?: string[] } = {},
     /** Who the server finds in the chapter. */
     members: string[] = [ALICE],
+    /** The request the block names isn't waiting anymore. */
+    gone = false,
   ) {
     const server = {
       chapter: new Set(first.chapter),
@@ -511,7 +519,17 @@ describe("blocks between chapters", () => {
           : blockList([...server.chapter]),
       ),
       POST: vi.fn(
-        async (path: string, { body }: { body: { user_id: string } }) => {
+        async (
+          path: string,
+          { body }: { body: { user_id: string } | { block: true } },
+        ) => {
+          // The request says who: the server blocks whoever sent it.
+          if ("block" in body) {
+            if (gone) return failed(404, { message: "Not found" });
+            server.between.add(ALICE);
+            if (members.includes(ALICE)) server.chapter.add(ALICE);
+            return ok(undefined);
+          }
           const own = path === "/v1/chat/blocks";
           if (own && !members.includes(body.user_id)) {
             return failed(404, { message: "Member not found" });
@@ -548,7 +566,8 @@ describe("blocks between chapters", () => {
         between: useBlockedUserIds("between"),
         block: useBlockMember(),
         unblock: useUnblockMember(),
-        blockHere: useBlockMember("s-1"),
+        blockHere: useBlockMember({ channelId: "s-1" }),
+        blockSender: useBlockMember({ requestId: "q-1" }),
         unblockEverywhere: useUnblockEverywhere(),
       }),
       { wrapper: createWrapper(queryClient, client) },
@@ -563,7 +582,7 @@ describe("blocks between chapters", () => {
         expect(result.current.between.isRetrying).toBe(false);
         expect(result.current.between.status).toBe("ready");
       });
-    return { client, result, blocked, settled };
+    return { client, queryClient, result, blocked, settled };
   }
 
   it("masks someone blocked in the chapter in both places", async () => {
@@ -598,6 +617,53 @@ describe("blocks between chapters", () => {
     await waitFor(() => expect(blocked()).toEqual([false, true]));
     await settled();
     expect(blocked()).toEqual([false, true]);
+  });
+
+  const withRequest = (queryClient: QueryClient) =>
+    queryClient.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([], {
+        requests: { received: [receivedRequestFixture("q-1")], sent: [] },
+      }),
+    );
+  const waiting = (queryClient: QueryClient) =>
+    queryClient.getQueryData<SharedConversations>(SHARED_CONVERSATIONS_KEY)
+      ?.requests.received;
+
+  it.each([
+    ["in another chapter", [], [false, true]],
+    ["in the member's own too", [ALICE], [true, true]],
+  ])(
+    "blocks whoever sent a request by that request alone, which it answers: %s",
+    async (_, members, on) => {
+      const { client, queryClient, result, blocked, settled } = setup(
+        { roster: members },
+        members,
+      );
+      await settled();
+      withRequest(queryClient);
+      await act(() => result.current.blockSender.mutateAsync(ALICE));
+      expect(client.POST.mock.calls).toEqual([
+        [
+          "/v1/shared-conversations/requests/{id}/decline",
+          { params: { path: { id: "q-1" } }, body: { block: true } },
+        ],
+      ]);
+      expect(waiting(queryClient)).toEqual([]);
+      await settled();
+      await waitFor(() => expect(blocked()).toEqual(on));
+    },
+  );
+
+  it("blocks nobody by a request that is over", async () => {
+    const { queryClient, result, blocked, settled } = setup({}, [], true);
+    await settled();
+    withRequest(queryClient);
+    await act(() =>
+      result.current.blockSender.mutateAsync(ALICE).catch(() => undefined),
+    );
+    await settled();
+    expect(blocked()).toEqual([false, false]);
   });
 
   it.each([

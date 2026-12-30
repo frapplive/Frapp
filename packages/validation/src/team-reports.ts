@@ -17,6 +17,15 @@ export type TeamReportViewName = (typeof TEAM_REPORT_VIEWS)[number];
 export const TEAM_REPORT_STATUSES = ["open", "reviewed", "actioned"] as const;
 export type TeamReportStatus = (typeof TEAM_REPORT_STATUSES)[number];
 
+/** What one is about. `declines` is the count, which nobody reported. */
+export const TEAM_REPORT_KINDS = [
+  "message",
+  "conversation",
+  "request",
+  "declines",
+] as const;
+export type TeamReportKind = (typeof TEAM_REPORT_KINDS)[number];
+
 const CANT_WRITE = "They can't write to other chapters.";
 
 export const TEAM_REPORT_WORDS = {
@@ -53,21 +62,32 @@ export const TEAM_REPORT_WORDS = {
       body: CANT_WRITE,
     }),
   },
-  /** "Presidents, State IFC". The council's name goes when it is deleted. */
-  where: ({
-    council_name,
-    job,
-    direct,
-  }: {
-    council_name: string | null;
-    job: CouncilJob | null;
-    /** Two people's own conversation, which no council has. */
-    direct: boolean;
-  }) =>
-    direct
-      ? "A direct conversation"
-      : council_name &&
-        `${job ? councilJobPlural(job) : "Announcements"}, ${council_name}`,
+  /**
+   * "Presidents, State IFC". The council's name goes when it is deleted. A
+   * request was sent in no conversation, and `declines` is about several.
+   */
+  where: (
+    kind: TeamReportKind,
+    {
+      council_name,
+      job,
+      direct,
+    }: {
+      council_name: string | null;
+      job: CouncilJob | null;
+      /** Two people's own conversation, which no council has. */
+      direct: boolean;
+    },
+  ) => {
+    if (kind === "request") return "A request";
+    if (direct) return "A direct conversation";
+    return (
+      council_name &&
+      `${job ? councilJobPlural(job) : "Announcements"}, ${council_name}`
+    );
+  },
+  /** In place of words, for someone nobody reported. */
+  declines: "5 of their last 10 requests were declined or blocked",
   /** On a closed one. `day` is written out: "December 21". */
   closedOn: (status: TeamReportStatus, day: string) =>
     `${status === "actioned" ? "Message removed" : "Closed"} ${day}`,

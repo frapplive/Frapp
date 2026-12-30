@@ -30,6 +30,13 @@ const NOT_QUIET_ROUTES: Record<string, string> = {
   'ReportController.points': 'An officer exports the points.',
   'ReportController.roster': 'An officer exports the roster.',
   'ReportController.service': 'An officer exports the service hours.',
+  'SharedConversationController.acceptRequest':
+    'Both people see it was accepted.',
+  'SharedConversationController.list': 'Reading the whole list.',
+  'SharedConversationController.openRequest': 'Reading a request.',
+  'SharedConversationController.people': 'Reading who is in a conversation.',
+  'SharedConversationController.sendRequest': 'Asking, never answering.',
+  'SharedConversationController.start': 'Writing to someone.',
   'SuggestionController.list': 'Reading the board.',
   'SuggestionController.matches': 'Reading the board.',
   'SuggestionController.read': 'Reading the board.',

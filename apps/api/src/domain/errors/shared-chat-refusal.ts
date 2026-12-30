@@ -1,9 +1,19 @@
 import {
+  SHARED_ALREADY_ASKED_CODE,
+  SHARED_ALREADY_ASKED_REFUSAL,
+  SHARED_ASK_FIRST_CODE,
+  SHARED_ASK_FIRST_REFUSAL,
   SHARED_CLOSED_CODE,
   SHARED_CLOSED_REFUSAL,
   SHARED_DAILY_LIMIT_CODE,
   SHARED_DAILY_LIMIT_REFUSAL,
   SHARED_NOT_FOUND_REFUSAL,
+  SHARED_REQUEST_CHAPTER_LIMIT_CODE,
+  SHARED_REQUEST_CHAPTER_LIMIT_REFUSAL,
+  SHARED_REQUEST_DAILY_LIMIT_CODE,
+  SHARED_REQUEST_DAILY_LIMIT_REFUSAL,
+  SHARED_REQUEST_WEEKLY_LIMIT_CODE,
+  SHARED_REQUEST_WEEKLY_LIMIT_REFUSAL,
   SHARED_STOPPED_CODE,
   SHARED_STOPPED_REFUSAL,
   SHARED_TEXT_ONLY_CODE,
@@ -15,7 +25,9 @@ import {
   SHARED_WAIT_CODE,
   SHARED_WAIT_REFUSAL,
 } from '@repo/validation';
+import type { SharedRequestRefusal } from '../entities/shared-conversation.entity';
 import {
+  ConflictError,
   NotAllowedError,
   NotFoundError,
   RateLimitedError,
@@ -24,14 +36,7 @@ import {
 
 /** Why someone can't write, or can't start writing, to another chapter. */
 export type SharedChatRefusal =
-  | 'stopped'
-  | 'closed'
-  | 'text_only'
-  | 'wait'
-  | 'unchecked'
-  | 'too_new'
-  | 'daily_limit'
-  | 'not_found';
+  SharedRequestRefusal | 'ask_first' | 'closed' | 'text_only' | 'wait';
 
 /**
  * The refusal each reason answers with
@@ -75,6 +80,31 @@ export function sharedChatRefusal(reason: SharedChatRefusal): DomainError {
       return new RateLimitedError({
         code: SHARED_DAILY_LIMIT_CODE,
         message: SHARED_DAILY_LIMIT_REFUSAL,
+      });
+    case 'ask_first':
+      return new NotAllowedError({
+        code: SHARED_ASK_FIRST_CODE,
+        message: SHARED_ASK_FIRST_REFUSAL,
+      });
+    case 'already_asked':
+      return new ConflictError({
+        code: SHARED_ALREADY_ASKED_CODE,
+        message: SHARED_ALREADY_ASKED_REFUSAL,
+      });
+    case 'request_daily_limit':
+      return new RateLimitedError({
+        code: SHARED_REQUEST_DAILY_LIMIT_CODE,
+        message: SHARED_REQUEST_DAILY_LIMIT_REFUSAL,
+      });
+    case 'request_weekly_limit':
+      return new RateLimitedError({
+        code: SHARED_REQUEST_WEEKLY_LIMIT_CODE,
+        message: SHARED_REQUEST_WEEKLY_LIMIT_REFUSAL,
+      });
+    case 'request_chapter_limit':
+      return new RateLimitedError({
+        code: SHARED_REQUEST_CHAPTER_LIMIT_CODE,
+        message: SHARED_REQUEST_CHAPTER_LIMIT_REFUSAL,
       });
     case 'not_found':
       return new NotFoundError(SHARED_NOT_FOUND_REFUSAL);

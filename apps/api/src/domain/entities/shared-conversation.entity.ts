@@ -4,6 +4,7 @@ import type {
   ChatReportStatus,
   ReportedAttachment,
   ReportedMessage,
+  SharedReportAbout,
 } from './chat-moderation.entity';
 import type { ChatMessageKind, SharedChannelRow } from './chat.entity';
 
@@ -54,10 +55,61 @@ export type SharedFinderState = 'none' | 'unchecked' | 'open';
 export type SharedDmRefusal =
   'stopped' | 'not_found' | 'unchecked' | 'too_new' | 'daily_limit';
 
+/** A conversation to write in, from `start_shared_dm`. */
+interface StartedSharedDm {
+  channel_id: string;
+  created: boolean;
+  /** This call accepted what the other person had asked. */
+  accepted: boolean;
+  request_id?: undefined;
+  refused?: undefined;
+}
+
 /** `start_shared_dm`'s answer. */
 export type StartSharedDmRead =
-  | { channel_id: string; created: boolean; refused?: undefined }
-  | { refused: SharedDmRefusal };
+  | StartedSharedDm
+  | {
+      refused: SharedDmRefusal;
+      /** Only with `not_found`: they can be asked, or have been. */
+      ask_first?: boolean;
+    };
+
+/** Why a request wasn't sent, all of it about the sender. */
+export type SharedRequestRefusal =
+  | SharedDmRefusal
+  | 'already_asked'
+  | 'request_daily_limit'
+  | 'request_weekly_limit'
+  | 'request_chapter_limit';
+
+/**
+ * `send_shared_request`'s answer: the request, or the conversation to send the
+ * words in instead. Nothing here may say what became of a request.
+ */
+export type SendSharedRequestRead =
+  | {
+      request_id: string;
+      created: boolean;
+      channel_id?: undefined;
+      refused?: undefined;
+    }
+  | StartedSharedDm
+  | { refused: SharedRequestRefusal; ask_first?: boolean };
+
+/**
+ * `accept_shared_request`'s answer. Null for one that isn't there. `accepted` is
+ * whether this call did it, and only then is the sender named.
+ */
+export type AcceptSharedRequestRead =
+  | {
+      channel_id: string;
+      accepted: true;
+      from_user_id: string;
+      from_chapter_id: string;
+      refused?: undefined;
+    }
+  | { channel_id: string; accepted: false; refused?: undefined }
+  | { refused: 'stopped' };
 
 /** A chapter or council as another tenant. Goes out through `tenantView`. */
 interface OutsideChapterColumns {
@@ -65,6 +117,34 @@ interface OutsideChapterColumns {
   chapter_kind: 'chapter' | 'council';
   branding: Record<string, unknown> | null;
 }
+
+/**
+ * One row of `shared_requests_sent`: a request that isn't a conversation, and the
+ * person it was sent to. It has nothing about what they did with it, and must
+ * not gain it.
+ */
+export interface SentSharedRequestRow extends OutsideChapterColumns {
+  /** The message's id too, once it is accepted. */
+  id: string;
+  user_id: string;
+  name: string;
+  avatar_url: string | null;
+  title: string | null;
+  chapter_id: string;
+  words: string;
+  sent_at: string;
+}
+
+/** One row of `shared_requests_received`: one that waits, and who sent it. */
+export interface ReceivedSharedRequestRow extends SentSharedRequestRow {
+  opened: boolean;
+}
+
+/**
+ * How someone is written to: straight in, by asking, or not again because they
+ * have been asked.
+ */
+export type SharedReach = 'open' | 'request' | 'sent';
 
 /** One row of `find_people_between_chapters`: once for each chapter they are in. */
 export interface OutsidePersonRow extends OutsideChapterColumns {
@@ -76,6 +156,7 @@ export interface OutsidePersonRow extends OutsideChapterColumns {
   /** In lower case, as `council_jobs()` has them. Null for a council's officer. */
   jobs: string[] | null;
   chapter_id: string;
+  reach: SharedReach;
 }
 
 /** `person_between_chapters`: one person's card. */
@@ -92,9 +173,11 @@ export interface OutsidePersonCardRow extends OutsideChapterColumns {
   channel_id: string | null;
   /** The viewer blocked them. */
   blocked: boolean;
+  /** `none` for someone in a conversation or a request who is out of reach. */
+  reach: SharedReach | 'none';
 }
 
-/** One row of `find_chapters_between`: somewhere with someone to write to. */
+/** One row of `find_chapters_between`: somewhere with someone to write to or ask. */
 export interface OutsideChapterRow {
   chapter_id: string;
   name: string;
@@ -164,6 +247,8 @@ export interface SharedDmRow {
         read_status: 'sent' | 'read' | null;
       })
     | null;
+  /** The request it was, if it was one. */
+  request_id: string | null;
 }
 
 /** One row of `shared_conversations`. */
@@ -230,11 +315,19 @@ export type ReportSharedPersonRead =
   | { id: string; created: boolean; refused?: undefined }
   | { refused: 'nothing_said' };
 
+/** `report_shared_request`'s answer. Null for one that isn't there. */
+export interface ReportSharedRequestRead {
+  id: string;
+  /** False for one already open. */
+  created: boolean;
+}
+
 /** One report to Frapp, as `frapp_reports` answers it to the team. */
 export interface FrappReport {
   id: string;
   created_at: string;
   status: ChatReportStatus;
+  about: SharedReportAbout | null;
   reason: ChatReportReason;
   note: string | null;
   words: string | null;
@@ -264,7 +357,8 @@ export interface FrappReport {
   person_id: string | null;
   person_name: string | null;
   person_chapter_name: string | null;
-  reported_by_name: string;
+  /** Null when `about` is `declines`, as are the next two: nobody reported it. */
+  reported_by_name: string | null;
   reporter_chapter_id: string | null;
   reported_by_chapter_name: string | null;
   /** The stop in force now, if any. `until` null is until lifted. */

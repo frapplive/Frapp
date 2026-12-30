@@ -182,6 +182,16 @@ export function useConversationRoom(): ConversationRoom {
   return useContext(RoomContext);
 }
 
+/**
+ * How tall the last header was, alone and with a line under its name: the next
+ * conversation starts at that height, so nothing in it moves once its own is
+ * measured.
+ */
+const lastHeader: { alone: number | null; lined: number | null } = {
+  alone: null,
+  lined: null,
+};
+
 /** Between the header and the messages. */
 const HEADER_BELOW = space[2];
 /**
@@ -210,6 +220,7 @@ export function ConversationFrame({
   header,
   backTo,
   elsewhere,
+  lined = false,
   behind = <Wash />,
   children,
 }: {
@@ -219,6 +230,8 @@ export function ConversationFrame({
   backTo?: string;
   /** What is new where Back goes, beside it: the other chats. */
   elsewhere?: WayBack["count"];
+  /** Its name has a line under it from the start. */
+  lined?: boolean;
   /** The light the page is in: the wash, but for Frapp Intelligence's own. */
   behind?: ReactNode;
   children: ReactNode;
@@ -226,8 +239,10 @@ export function ConversationFrame({
   const wayBack = useWayBack({ backTo });
   const insets = useSafeAreaInsets();
   const target = useBlurTarget();
-  // The header's height is measured; until it is, a one-line header's.
-  const [headerHeight, setHeaderHeight] = useState<number | null>(null);
+  const kind = lined ? "lined" : "alone";
+  // The header's height is measured; until it is, the last one's like it, or a
+  // one-line header's.
+  const [headerHeight, setHeaderHeight] = useState(() => lastHeader[kind]);
   const top = (headerHeight ?? insets.top + BACK_LINE) + HEADER_BELOW;
   const room = useMemo(() => ({ top, bottom: 0 }), [top]);
   return (
@@ -245,9 +260,11 @@ export function ConversationFrame({
               <View
                 pointerEvents="box-none"
                 style={[styles.head, { paddingTop: insets.top + BACK_TOP }]}
-                onLayout={(event: LayoutChangeEvent) =>
-                  setHeaderHeight(Math.ceil(event.nativeEvent.layout.height))
-                }
+                onLayout={(event: LayoutChangeEvent) => {
+                  const height = Math.ceil(event.nativeEvent.layout.height);
+                  lastHeader[kind] = height;
+                  setHeaderHeight(height);
+                }}
                 testID="conversation-header"
               >
                 {header ?? <BackRow />}

@@ -42,6 +42,7 @@ import {
   ConversationReportDto,
   CreateChatReportDto,
   CreateConversationReportDto,
+  CreateRequestReportDto,
   ListChatReportsQueryDto,
   ResolveChatReportDto,
 } from '../dtos/chat-moderation.dto';
@@ -159,6 +160,36 @@ export class ChatReportController {
   ): Promise<ConversationReportDto> {
     return this.reportService.reportConversation(chapterId, userId, {
       channel_id: dto.channel_id,
+      reason: dto.reason,
+      details: dto.details,
+    });
+  }
+
+  @Post('requests')
+  @ApiOperation({
+    summary: 'Report a request from someone at another chapter',
+    description:
+      'Goes to Frapp with a copy of its words, and declines it. 404 for one that isn’t in the caller’s list.',
+  })
+  @ThrottleFanOutWrite()
+  @ApiCreatedResponse({ type: ConversationReportDto })
+  @FeatureEvent(
+    'shared-request-reported',
+    ({
+      body,
+      result,
+    }: FeatureEventInput<CreateRequestReportDto, ConversationReportDto>) => ({
+      reason: body.reason,
+      again: result.already_reported,
+    }),
+  )
+  async reportRequest(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateRequestReportDto,
+  ): Promise<ConversationReportDto> {
+    return this.reportService.reportRequest(chapterId, userId, {
+      request_id: dto.request_id,
       reason: dto.reason,
       details: dto.details,
     });

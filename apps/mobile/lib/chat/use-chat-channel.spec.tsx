@@ -622,6 +622,7 @@ describe("send() with keepDraft: words written elsewhere (#6989)", () => {
     await act(async () => {
       queued = await result.current.send(" Rides at six? ", {
         keepDraft: true,
+        clientMessageId: "sent-before",
       });
     });
 
@@ -630,6 +631,8 @@ describe("send() with keepDraft: words written elsewhere (#6989)", () => {
     expect(mocks.sendMessage.mock.calls[0]![1]).toMatchObject({
       content: "Rides at six?",
       keepDraft: true,
+      // Already sent under it as a request: they arrive once.
+      clientMessageId: "sent-before",
     });
     expect(result.current.draft).toBe("Half a thought");
     expect(result.current.sendError).toBeNull();

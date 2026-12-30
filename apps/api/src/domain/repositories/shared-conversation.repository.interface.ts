@@ -4,11 +4,16 @@ import type {
 } from '../entities/chat-moderation.entity';
 import type { SharedChannel } from '../entities/chat.entity';
 import type {
+  AcceptSharedRequestRead,
   ChatChannelReader,
   OutsideChapterRow,
   OutsidePersonCardRow,
   OutsidePersonRow,
+  ReceivedSharedRequestRow,
   ReportSharedPersonRead,
+  ReportSharedRequestRead,
+  SendSharedRequestRead,
+  SentSharedRequestRow,
   SharedConversationPeopleRead,
   SharedConversationRow,
   SharedDmRow,
@@ -76,7 +81,7 @@ export interface ISharedConversationRepository {
   findDirects(chapterId: string, userId: string): Promise<SharedDmRow[]>;
   /** What New message offers them, from their own standing alone. */
   finderState(chapterId: string, userId: string): Promise<SharedFinderState>;
-  /** The chapters and councils that have someone they may write to. */
+  /** The chapters and councils that have someone they may write to or ask. */
   findChaptersInReach(
     chapterId: string,
     userId: string,
@@ -88,7 +93,7 @@ export interface ISharedConversationRepository {
     targetChapterId: string,
   ): Promise<OutsideChapterRow | null>;
   /**
-   * The people they may write to, one row for each chapter someone is in,
+   * The people they may write to or ask, one row for each chapter someone is in,
    * matching `query` or in `targetChapterId`.
    */
   findPeopleInReach(
@@ -99,8 +104,8 @@ export interface ISharedConversationRepository {
       | { targetChapterId: string; limit: number },
   ): Promise<OutsidePersonRow[]>;
   /**
-   * One person's card: someone they may write to, or have a conversation with.
-   * Null for anyone else, which never says why.
+   * One person's card: someone they may write to or ask, or have a conversation
+   * or a request with. Null for anyone else, which never says why.
    */
   findPersonCard(
     chapterId: string,
@@ -117,6 +122,68 @@ export interface ISharedConversationRepository {
     person: OutsidePersonRef,
     limits: { perDay: number; afterHours: number },
   ): Promise<StartSharedDmRead>;
+  /**
+   * The requests they sent from `chapterId` that aren't conversations, newest
+   * first, or only the one named. Nothing in an answer may say what became of
+   * one, so a sender's route reads requests here and nowhere else.
+   */
+  findRequestsSent(
+    chapterId: string,
+    userId: string,
+    id?: string,
+  ): Promise<SentSharedRequestRow[]>;
+  /** The ones that wait for them in `chapterId`, newest first, or the one named. */
+  findRequestsReceived(
+    chapterId: string,
+    userId: string,
+    id?: string,
+  ): Promise<ReceivedSharedRequestRow[]>;
+  /**
+   * Ask this person, or answer the conversation the words go in instead. The
+   * same `clientMessageId` again answers the request it made.
+   */
+  sendRequest(
+    chapterId: string,
+    userId: string,
+    person: OutsidePersonRef,
+    message: { words: string; clientMessageId: string },
+    limits: {
+      startsPerDay: number;
+      afterHours: number;
+      perDay: number;
+      perWeek: number;
+      perChapter: number;
+    },
+  ): Promise<SendSharedRequestRead>;
+  /**
+   * What the person asked does with one. False, or null, is one 404: not
+   * theirs, not in this chapter, or not shown to them any more.
+   */
+  openRequest(chapterId: string, userId: string, id: string): Promise<boolean>;
+  acceptRequest(
+    chapterId: string,
+    userId: string,
+    id: string,
+  ): Promise<AcceptSharedRequestRead | null>;
+  declineRequest(
+    chapterId: string,
+    userId: string,
+    id: string,
+    block: boolean,
+  ): Promise<boolean>;
+  /**
+   * Accept what the other person in this conversation asked, once the caller
+   * has written there. Whether this call did it, so it is safe to repeat.
+   */
+  acceptRequestByWriting(userId: string, channelId: string): Promise<boolean>;
+  /** Report one to Frapp with a copy of its words, which declines it too. */
+  reportRequest(report: {
+    reporterId: string;
+    chapterId: string;
+    requestId: string;
+    reason: ChatReportReason;
+    details: string | null;
+  }): Promise<ReportSharedRequestRead | null>;
   /**
    * Report the other person in a `SHARED_DM` to Frapp, with a copy of the last
    * they wrote. Null for a reporter with no place in it.

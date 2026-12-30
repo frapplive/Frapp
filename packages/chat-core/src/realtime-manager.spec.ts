@@ -2894,7 +2894,15 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
     expect(bound).toEqual([
       ["broadcast", "message"],
       ["broadcast", "action"],
+      ["broadcast", "requests"],
     ]);
+  });
+
+  test("a request between chapters that changed is reported, and nothing else is", () => {
+    inbox().trigger("SUBSCRIBED");
+    activity.mockClear();
+    inbox().emitBroadcast("requests", {});
+    expect(activity.mock.calls).toEqual([[{ type: "requests" }]]);
   });
 
   test("a bulk change too big to name is a resync, and spoils every witness", () => {

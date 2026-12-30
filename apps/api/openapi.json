@@ -5616,6 +5616,54 @@
         ]
       }
     },
+    "/v1/chat/reports/requests": {
+      "post": {
+        "description": "Goes to Frapp with a copy of its words, and declines it. 404 for one that isn’t in the caller’s list.",
+        "operationId": "ChatReportController_reportRequest_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequestReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationReportDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Report a request from someone at another chapter",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/chat/reports/{id}": {
       "patch": {
         "operationId": "ChatReportController_resolveReport_v1",
@@ -34747,7 +34795,7 @@
     },
     "/v1/shared-conversations": {
       "get": {
-        "description": "With one person each in `direct`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.",
+        "description": "With one person each in `direct`, the requests to and from the caller in `requests`, and by council in `councils`. A job’s channel appears once two chapters have someone in it, or something was said there the caller may read. A conversation nobody has written in yet appears only to who started it.",
         "operationId": "SharedConversationController_list_v1",
         "parameters": [],
         "responses": {
@@ -34802,13 +34850,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SharedDirectDto"
+                  "$ref": "#/components/schemas/StartedSharedDirectDto"
                 }
               }
             }
           },
           "403": {
-            "description": "`chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller."
+            "description": "`chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller. `chat.shared_ask_first` when they can only be asked, or have been: use `POST /v1/shared-conversations/requests`."
           },
           "404": {
             "description": "The caller can’t write to them. The same answer whatever the reason."
@@ -34833,6 +34881,215 @@
           }
         ],
         "summary": "Start a conversation with one person at another chapter",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/shared-conversations/requests": {
+      "post": {
+        "description": "The first message to someone the caller can’t write to straight in, which waits until they accept it. Answers a conversation instead when they can, or when that person had asked the caller. The answer never says that a request was declined or that the caller is blocked.",
+        "operationId": "SharedConversationController_sendRequest_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendSharedRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentSharedRequestDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`chat.shared_stopped`, `chat.shared_unchecked` or `chat.shared_too_new`, each about the caller."
+          },
+          "404": {
+            "description": "The caller can’t ask them. The same answer whatever the reason."
+          },
+          "409": {
+            "description": "`chat.shared_already_asked`: one request for each pair of people."
+          },
+          "429": {
+            "description": "`chat.shared_request_daily_limit`, `chat.shared_request_weekly_limit` or `chat.shared_request_chapter_limit`. `chat.shared_daily_limit` when it would have started a conversation."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask to write to someone at another chapter",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/shared-conversations/requests/{id}/open": {
+      "post": {
+        "description": "Clears its notification too. The sender is never told.",
+        "operationId": "SharedConversationController_openRequest_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "It isn’t in the caller’s list."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark a request the caller was sent as looked at",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/shared-conversations/requests/{id}/accept": {
+      "post": {
+        "description": "Accepting it again answers the same conversation.",
+        "operationId": "SharedConversationController_acceptRequest_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedDirectDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`chat.shared_stopped`, about the caller."
+          },
+          "404": {
+            "description": "It isn’t in the caller’s list."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Accept a request, which makes it a conversation",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/shared-conversations/requests/{id}/decline": {
+      "post": {
+        "description": "The sender is never told of either. The caller can still write first, which accepts it.",
+        "operationId": "SharedConversationController_declineRequest_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineSharedRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "It isn’t in the caller’s list."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Decline a request, and block who sent it with `block`",
         "tags": [
           "Chat"
         ]
@@ -34995,7 +35252,7 @@
             }
           },
           "404": {
-            "description": "There is nobody there the caller can write to. The same answer whatever the reason."
+            "description": "There is nobody there the caller can write to or ask. The same answer whatever the reason."
           },
           "default": {
             "description": "Error",
@@ -35021,7 +35278,7 @@
     },
     "/v1/other-chapters/{chapterId}/people/{userId}": {
       "get": {
-        "description": "Answers for someone the caller can write to, and for the other person in a conversation they have.",
+        "description": "Answers for someone the caller can write to or ask, and for the other person in a conversation they have.",
         "operationId": "OtherChaptersController_person_v1",
         "parameters": [
           {
@@ -35053,7 +35310,7 @@
             }
           },
           "404": {
-            "description": "There is nobody there the caller can write to. The same answer whatever the reason."
+            "description": "There is nobody there the caller can write to or ask. The same answer whatever the reason."
           },
           "default": {
             "description": "Error",
@@ -40270,11 +40527,43 @@
         "properties": {
           "already_reported": {
             "type": "boolean",
-            "description": "The caller’s earlier report on them here is still open."
+            "description": "The caller already reported this conversation or request, and that report is still open."
           }
         },
         "required": [
           "already_reported"
+        ]
+      },
+      "CreateRequestReportDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spam",
+              "harassment",
+              "hate",
+              "violence",
+              "sexual",
+              "self_harm",
+              "other"
+            ],
+            "description": "Mirrors the chat_message_reports_reason_check constraint."
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Optional free text from the reporter."
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A request the caller was sent."
+          }
+        },
+        "required": [
+          "reason",
+          "request_id"
         ]
       },
       "ResolveChatReportDto": {
@@ -41271,6 +41560,17 @@
           "opens_shared_direct": {
             "type": "boolean",
             "description": "Whether this build can open a conversation with one person at another chapter. Only a token that says so is pushed about one, and someone whose phones all say no can not be found by other chapters. Omitted means no, and is stored as false."
+          },
+          "opens": {
+            "maxItems": 20,
+            "example": [
+              "requests"
+            ],
+            "description": "What else this build has a screen for, by its own names. Someone whose phones all lack `requests` can not be sent one, and only a token that has it is pushed about one. A name the API does not know is kept. Omitted means none.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -69180,7 +69480,7 @@
           "unchecked",
           "open"
         ],
-        "description": "Whether the caller can start a conversation with someone at another chapter. `unchecked` can once Frapp has checked their chapter."
+        "description": "Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter."
       },
       "SharedDirectPersonDto": {
         "type": "object",
@@ -69388,6 +69688,12 @@
             "type": "boolean",
             "description": "The caller hid it with `POST /v1/channels/{id}/leave`, and nothing new was said since."
           },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The request it was before it was accepted, for a client that still has that one open. Null when it never was one."
+          },
           "unread": {
             "$ref": "#/components/schemas/ChannelUnreadCountDto"
           },
@@ -69420,9 +69726,150 @@
           "texts_left",
           "can_report",
           "hidden",
+          "request_id",
           "unread",
           "latest",
           "notification"
+        ]
+      },
+      "SharedRequestPersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null once their account is deleted."
+          },
+          "name": {
+            "type": "string",
+            "description": "Their own name, never the nickname their chapter gave them. “Deleted User” once their account is deleted."
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "Their role, in their chapter’s own words. Null once they do no job there."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "avatar_url",
+          "title"
+        ]
+      },
+      "ReceivedRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The message’s id too, once it is accepted. Until then no other chat route takes it."
+          },
+          "person": {
+            "description": "Who sent it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedRequestPersonDto"
+              }
+            ]
+          },
+          "chapter": {
+            "description": "The chapter or council they sent it from.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilEventTenantDto"
+              }
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "The caller has looked at it."
+          }
+        },
+        "required": [
+          "id",
+          "person",
+          "chapter",
+          "content",
+          "sent_at",
+          "opened"
+        ]
+      },
+      "SentRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The message’s id too, once it is accepted. Until then no other chat route takes it."
+          },
+          "person": {
+            "description": "Who it was sent to.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedRequestPersonDto"
+              }
+            ]
+          },
+          "chapter": {
+            "description": "The chapter or council it was sent to them in.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilEventTenantDto"
+              }
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "person",
+          "chapter",
+          "content",
+          "sent_at"
+        ]
+      },
+      "SharedRequestsDto": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "description": "Waiting for the caller in this chapter, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivedRequestDto"
+            }
+          },
+          "sent": {
+            "description": "Sent by the caller from this chapter and not accepted, newest first. Never says what became of one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentRequestDto"
+            }
+          }
+        },
+        "required": [
+          "received",
+          "sent"
         ]
       },
       "BetweenChapters": {
@@ -69576,7 +70023,7 @@
             ]
           },
           "finder": {
-            "description": "Whether the caller can start a conversation with someone at another chapter. `unchecked` can once Frapp has checked their chapter.",
+            "description": "Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SharedFinderState"
@@ -69590,6 +70037,14 @@
               "$ref": "#/components/schemas/SharedDirectDto"
             }
           },
+          "requests": {
+            "description": "Not conversations yet, so none is in an unread count, a search or a read receipt.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedRequestsDto"
+              }
+            ]
+          },
           "councils": {
             "type": "array",
             "items": {
@@ -69601,6 +70056,7 @@
           "stopped",
           "finder",
           "direct",
+          "requests",
           "councils"
         ]
       },
@@ -69622,6 +70078,173 @@
           "user_id",
           "chapter_id"
         ]
+      },
+      "StartedSharedDirectDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The channel id every `/v1/channels/{id}` chat route takes."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SHARED_DM"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "person": {
+            "$ref": "#/components/schemas/SharedDirectPersonDto"
+          },
+          "chapter": {
+            "$ref": "#/components/schemas/SharedDirectChapterDto"
+          },
+          "closed": {
+            "type": "string",
+            "enum": [
+              "gone"
+            ],
+            "nullable": true,
+            "description": "`gone` when nobody is there to read it any more. Posting then answers 403 `chat.shared_closed`."
+          },
+          "can_post": {
+            "type": "boolean",
+            "description": "False while it is `closed`, while `stopped` is set, and at 0 `texts_left`."
+          },
+          "texts_left": {
+            "type": "integer",
+            "nullable": true,
+            "description": "How many messages the caller can send before the other person writes, text only. Null is no limit, and when it is `closed`."
+          },
+          "can_report": {
+            "type": "boolean",
+            "description": "The other person has written in it, so there is something to report with `POST /v1/chat/reports/conversations`."
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "The caller hid it with `POST /v1/channels/{id}/leave`, and nothing new was said since."
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The request it was before it was accepted, for a client that still has that one open. Null when it never was one."
+          },
+          "unread": {
+            "$ref": "#/components/schemas/ChannelUnreadCountDto"
+          },
+          "latest": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedLatestMessageDto"
+              }
+            ]
+          },
+          "notification": {
+            "description": "The caller’s own, for the chapter or council they are using.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChannelNotificationPreferenceDto"
+              }
+            ]
+          },
+          "accepted": {
+            "type": "boolean",
+            "description": "The other person had sent the caller a request, and this accepted it."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "created_at",
+          "person",
+          "chapter",
+          "closed",
+          "can_post",
+          "texts_left",
+          "can_report",
+          "hidden",
+          "request_id",
+          "unread",
+          "latest",
+          "notification",
+          "accepted"
+        ]
+      },
+      "SendSharedRequestDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Who to write to."
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chapter or council they were found in."
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "The first message. Text only."
+          },
+          "client_message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client-generated idempotency key, as on a message send: sending the same one again answers the same request. When the answer is a conversation, send the words there with it."
+          }
+        },
+        "required": [
+          "user_id",
+          "chapter_id",
+          "content",
+          "client_message_id"
+        ]
+      },
+      "SentSharedRequestDto": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SentRequestDto"
+              }
+            ]
+          },
+          "conversation": {
+            "nullable": true,
+            "description": "Set when they can be written to straight in, or had asked the caller. The words aren’t in it yet: send them with `POST /v1/channels/{id}/messages` and the same `client_message_id`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartedSharedDirectDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "request",
+          "conversation"
+        ]
+      },
+      "DeclineSharedRequestDto": {
+        "type": "object",
+        "properties": {
+          "block": {
+            "type": "boolean",
+            "description": "Block who sent it too. Neither is told to them."
+          }
+        }
       },
       "SharedConversationPersonDto": {
         "type": "object",
@@ -69777,7 +70400,7 @@
             ]
           },
           "chapters": {
-            "description": "Only those with someone the caller can write to. Empty unless `state` is `open`.",
+            "description": "Only those with someone the caller can write to or ask. Empty unless `state` is `open`.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OutsideChapterDto"
@@ -69825,6 +70448,15 @@
           "kind"
         ]
       },
+      "SharedReach": {
+        "type": "string",
+        "enum": [
+          "open",
+          "request",
+          "sent"
+        ],
+        "description": "`open` starts a conversation with `POST /v1/shared-conversations`. `request` asks first, with `POST /v1/shared-conversations/requests`. `sent` is already asked, and can’t be again."
+      },
       "OutsidePersonDto": {
         "type": "object",
         "properties": {
@@ -69847,6 +70479,14 @@
           },
           "chapter": {
             "$ref": "#/components/schemas/OutsideTenantDto"
+          },
+          "reach": {
+            "description": "`open` starts a conversation with `POST /v1/shared-conversations`. `request` asks first, with `POST /v1/shared-conversations/requests`. `sent` is already asked, and can’t be again.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedReach"
+              }
+            ]
           }
         },
         "required": [
@@ -69854,7 +70494,8 @@
           "name",
           "avatar_url",
           "title",
-          "chapter"
+          "chapter",
+          "reach"
         ]
       },
       "OutsidePeopleDto": {
@@ -69909,6 +70550,16 @@
           "officers"
         ]
       },
+      "SharedCardReach": {
+        "type": "string",
+        "enum": [
+          "open",
+          "request",
+          "sent",
+          "none"
+        ],
+        "description": "As on a person in a list, and `none` for someone in a conversation or a request with the caller who can’t be written to anew."
+      },
       "OutsidePersonCardDto": {
         "type": "object",
         "properties": {
@@ -69931,6 +70582,14 @@
           },
           "chapter": {
             "$ref": "#/components/schemas/OutsideTenantDto"
+          },
+          "reach": {
+            "description": "As on a person in a list, and `none` for someone in a conversation or a request with the caller who can’t be written to anew.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedCardReach"
+              }
+            ]
           },
           "class_year": {
             "type": "number",
@@ -69957,6 +70616,7 @@
           "avatar_url",
           "title",
           "chapter",
+          "reach",
           "class_year",
           "bio",
           "channel_id",
@@ -70004,7 +70664,7 @@
           "council_name": {
             "type": "string",
             "nullable": true,
-            "description": "Null once the council is deleted, and with `direct`."
+            "description": "Null once the council is deleted, with `direct`, and for `request` and `declines`."
           },
           "job": {
             "type": "string",
@@ -70112,14 +70772,16 @@
             "type": "string",
             "enum": [
               "message",
-              "conversation"
+              "conversation",
+              "request",
+              "declines"
             ],
-            "description": "`conversation` is about the other person in a conversation of two, and has no message to remove."
+            "description": "Only a `message` can be removed. `conversation` is about the other person in a conversation of two, `request` about one someone was sent, and `declines` about someone who had 5 of their last 10 requests declined or blocked, which nobody reported."
           },
           "words": {
             "type": "string",
             "nullable": true,
-            "description": "The message as it read when it was reported. Null for a conversation."
+            "description": "The message or request as it read when it was reported. Null for a conversation and for `declines`."
           },
           "messages": {
             "maxItems": 10,
@@ -70134,7 +70796,7 @@
           },
           "message_gone": {
             "type": "boolean",
-            "description": "The message is deleted."
+            "description": "The message is deleted. True for `request` and `declines`, which have none."
           },
           "where": {
             "$ref": "#/components/schemas/TeamReportWhereDto"
@@ -70151,6 +70813,7 @@
           },
           "reported_by": {
             "nullable": true,
+            "description": "Null for `declines`.",
             "type": "object",
             "allOf": [
               {

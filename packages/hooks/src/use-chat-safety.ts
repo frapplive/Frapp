@@ -24,7 +24,11 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { needsYouKeys } from "./needs-you";
-import { invalidateSharedConversations } from "./shared-conversations-cache";
+import {
+  dropReceivedRequest,
+  invalidateSharedConversations,
+  type MetIn,
+} from "./shared-conversations-cache";
 import { suggestionKeys } from "./suggestions-board";
 import { rosterQueryKey } from "./use-members";
 import { OTHER_CHAPTERS_KEY } from "./other-chapters";
@@ -493,15 +497,16 @@ function rereadChapterAfterBlock(
  *
  * Someone of the active chapter or council gets that chapter's block, met in a
  * conversation between chapters or not: it counts there too, and only it hides
- * what they write in the chapter's own channels. `sharedChannelId` is the
- * conversation someone from another chapter was met in, whose block is on the
- * person. While the roster can't say which they are, the server does.
+ * what they write in the chapter's own channels. `met` is where someone from
+ * another chapter was met, whose block is on the person. While the roster can't
+ * say which they are, the server does. Someone who only sent a request is
+ * blocked by declining it, which makes whichever block is right.
  *
  * A 404 means they aren't a member of this chapter, nor, with
- * `sharedChannelId`, in that conversation (the API's `Member not found`); read
+ * `met`, in that conversation (the API's `Member not found`); read
  * it with `statusOf` rather than showing a connection error.
  */
-export function useBlockMember(sharedChannelId: string | null = null) {
+export function useBlockMember(met: MetIn | null = null) {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
@@ -521,31 +526,45 @@ export function useBlockMember(sharedChannelId: string | null = null) {
   };
   return useMutation({
     mutationKey: ["chat-blocks", "block-member"],
-    mutationFn: async (userId: string): Promise<BlockScope> => {
-      if (sharedChannelId === null) return blockInChapter(userId);
+    mutationFn: async (userId: string): Promise<BlockScope | "either"> => {
+      if (met === null) return blockInChapter(userId);
+      if ("requestId" in met) {
+        await declineRequest(client, met.requestId, { block: true });
+        return "either";
+      }
+      const { channelId } = met;
       const roster = queryClient.getQueryData<{ user_id: string }[]>(
         rosterQueryKey(chapterId),
       );
       if (roster && !roster.some((member) => member.user_id === userId)) {
-        return blockPerson(userId, sharedChannelId);
+        return blockPerson(userId, channelId);
       }
       try {
         return await blockInChapter(userId);
       } catch (error) {
         if (statusOf(error) !== 404) throw error;
-        return blockPerson(userId, sharedChannelId);
+        return blockPerson(userId, channelId);
       }
     },
     onSuccess: async (made, userId) => {
-      if (made === "between") {
+      if (met && "requestId" in met) {
+        await dropReceivedRequest(queryClient, met.requestId);
+      }
+      if (made !== "chapter") {
         await applyConfirmedSharedBlockChange(
           queryClient,
           chapterId,
           userId,
           true,
         );
-      } else if (chapterId) {
+      }
+      if (made !== "between" && chapterId) {
         await applyConfirmedBlockChange(queryClient, chapterId, userId, true);
+      }
+    },
+    onError: (error) => {
+      if (met && "requestId" in met && statusOf(error) === 404) {
+        void invalidateSharedConversations(queryClient);
       }
     },
   });
@@ -688,37 +707,69 @@ export function useReportMessage() {
   });
 }
 
-export interface ReportConversationInput {
-  channelId: string;
+export interface ReportOutsideInput {
+  /** The conversation, or the request they sent. */
+  of: MetIn;
   reason: ChatReportReason;
   details?: string;
 }
 
 /**
- * Reports a conversation with someone at another chapter to Frapp's team, who
- * get the last of what they wrote there. One report of it is open at a time:
- * `alreadyReported` says the first still is, and nothing new was sent.
+ * Reports someone at another chapter to Frapp's team: a conversation with them,
+ * whose last messages of theirs go with it, or a request of theirs, which it
+ * declines too. One report of either is open at a time: `alreadyReported` says
+ * the first still is, and nothing new was sent.
  */
-export function useReportConversation() {
+export function useReportOutside() {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: ["chat-reports", "report-conversation"],
+    mutationKey: ["chat-reports", "report-outside"],
     mutationFn: async ({
-      channelId,
+      of,
       reason,
       details,
-    }: ReportConversationInput): Promise<{ alreadyReported: boolean }> => {
+    }: ReportOutsideInput): Promise<{ alreadyReported: boolean }> => {
       const trimmed = details?.trim();
-      const result = await client.POST("/v1/chat/reports/conversations", {
-        body: {
-          channel_id: channelId,
-          reason,
-          ...(trimmed ? { details: trimmed } : {}),
-        },
-      });
+      const body = { reason, ...(trimmed ? { details: trimmed } : {}) };
+      const result =
+        "requestId" in of
+          ? await client.POST("/v1/chat/reports/requests", {
+              body: { request_id: of.requestId, ...body },
+            })
+          : await client.POST("/v1/chat/reports/conversations", {
+              body: { channel_id: of.channelId, ...body },
+            });
       throwUnlessOk(result);
       if (!result.data) throw new Error("The report response had no body");
       return { alreadyReported: result.data.already_reported };
     },
+    onSuccess: async (_sent, { of }) => {
+      if ("requestId" in of) {
+        await dropReceivedRequest(queryClient, of.requestId);
+      }
+    },
+    onError: (error, { of }) => {
+      if ("requestId" in of && statusOf(error) === 404) {
+        void invalidateSharedConversations(queryClient);
+      }
+    },
   });
+}
+
+/**
+ * Says no to a request, and with `block` to whoever sent it from then on. They
+ * are told of neither.
+ */
+export async function declineRequest(
+  client: FrappClient,
+  id: string,
+  body: { block?: boolean } = {},
+): Promise<void> {
+  throwUnlessOk(
+    await client.POST("/v1/shared-conversations/requests/{id}/decline", {
+      params: { path: { id } },
+      body,
+    }),
+  );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useRef, useState } from "react";
 import {
   useDirectory,
   useMemberDisplayNames,
@@ -64,6 +64,7 @@ export function MemberPopout({
   onLeave = onClose,
   dir,
   within,
+  request,
 }: {
   target: MemberPopoutTarget | null;
   /** Its X, Escape, or a pick that is done with it. */
@@ -80,6 +81,8 @@ export function MemberPopout({
    * for that row to replace, rather than closing it under the press.
    */
   within?: HTMLElement | null;
+  /** The request from them that it was opened from (`OutsideCard`). */
+  request?: ComponentProps<typeof OutsideCard>["request"];
 }) {
   const { nameFor } = useMemberDisplayNames();
   // Whether a press outside closed it, which leaves focus where it landed.
@@ -149,6 +152,7 @@ export function MemberPopout({
           key={userId}
           of={{ userId, chapterId }}
           onClose={onClose}
+          request={request}
         />
       ) : dir ? (
         <MemberCard

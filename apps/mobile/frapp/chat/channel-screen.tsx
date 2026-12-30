@@ -2,7 +2,6 @@ import { failureLine } from "@repo/hooks/error-copy";
 import {
   type ReactNode,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -10,10 +9,6 @@ import {
 } from "react";
 import { AppState, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused, useRouter } from "expo-router";
-import {
-  NavigationContext,
-  NavigationRouteContext,
-} from "expo-router/react-navigation";
 import { channelWriting } from "@repo/chat-core/channel-writing";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { olderFillsIn } from "@repo/chat-core/history";
@@ -67,8 +62,6 @@ import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useReceipt } from "@repo/hooks/conversation-receipt";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
-import { useShellLook } from "@repo/hooks/shell-look";
-import { useChatTabCounts } from "@repo/hooks/tab-counts";
 import {
   BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
@@ -77,16 +70,12 @@ import {
   channelTakesCardAnswers,
   isBetweenChapters,
   isDirectChannel,
-  MESSAGES_PAGE_WORDS,
-  SHELL_WORDS,
-  TAB_COUNT_WORDS,
   SIDE_PANE_WORDS,
   type MentionPick,
   type MentionRolePick,
   MESSAGE_MENU_WORDS,
   NO_DRAFT_PICKS,
 } from "@repo/validation";
-import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { useKeepLastChannel } from "@/lib/chat/last-channel";
 import { PickReactionContext } from "@/lib/chat/pick-reaction";
@@ -108,17 +97,15 @@ import {
   resourceFilePath,
   taskPath,
   threadPath,
-  TAB_KEYS,
-  tabLabel,
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
-import type { WayBack } from "@repo/ui/phone/way-back";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { TopName } from "@repo/ui/phone/top-name";
 import type { MenuEntry } from "@repo/ui/phone/menu";
+import { useBackTo, useElsewhere } from "./back-to";
 import { AskCardForms } from "../ask/ask-card-forms";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
@@ -287,35 +274,31 @@ export function ChannelScreen({
   const meetingLine = meeting ? channelMeetingTitleLine(meeting, clock) : null;
   // Between chapters, who is in it instead.
   const peopleLine = channel ? whoLine(channel) : null;
+  const line =
+    meeting && meetingLine
+      ? {
+          words: meetingLine,
+          label: CHANNEL_MEETING_WORDS.opens(meeting.name),
+          track: "Channel: its meeting",
+          onPress: () => router.push(eventPath(meeting.id)),
+        }
+      : peopleLine
+        ? {
+            words: peopleLine.words,
+            track: "Channel: its people",
+            onPress: peopleLine.opens
+              ? () => router.push(peopleLine.opens!)
+              : undefined,
+          }
+        : null;
   return (
     <AskCardForms>
       <ConversationFrame
         backTo={backTo}
         elsewhere={elsewhere}
+        lined={line !== null}
         header={
-          <TopName
-            name={name}
-            lead={titleIcon}
-            entries={more}
-            line={
-              meeting && meetingLine
-                ? {
-                    words: meetingLine,
-                    label: CHANNEL_MEETING_WORDS.opens(meeting.name),
-                    track: "Channel: its meeting",
-                    onPress: () => router.push(eventPath(meeting.id)),
-                  }
-                : peopleLine
-                  ? {
-                      words: peopleLine.words,
-                      track: "Channel: its people",
-                      onPress: peopleLine.opens
-                        ? () => router.push(peopleLine.opens!)
-                        : undefined,
-                    }
-                  : null
-            }
-          />
+          <TopName name={name} lead={titleIcon} entries={more} line={line} />
         }
       >
         {menu.node}
@@ -362,42 +345,9 @@ function whoLine(
     words: BETWEEN_WORDS.personLine(person.title, chapter.name),
     opens:
       !closed && person.user_id && chapter.id
-        ? otherPersonPath(person.user_id, chapter.id, channel.id)
+        ? otherPersonPath(person.user_id, chapter.id, { openIn: channel.id })
         : null,
   };
-}
-
-/**
- * What the way back names: Messages, or the tab under this screen, read off
- * the stack. Any other screen under it is plain "Back". With no stack to read
- * (a spec), Chat.
- */
-function useBackTo(): string | undefined {
-  const navigation = useContext(NavigationContext);
-  const route = useContext(NavigationRouteContext);
-  const council = useShellLook().access.kind === "council";
-  const fromKind = SHELL_WORDS.chat;
-  if (!navigation || !route) return fromKind;
-  const state = navigation.getState() as
-    { type?: string; routes: readonly StackRoute[] } | undefined;
-  if (!state || state.type !== "stack") return fromKind;
-  const below = screenBelowName(state.routes, route.key);
-  if (below === "messages") return MESSAGES_PAGE_WORDS.title;
-  // The tabs' route names are their keys in `places.ts`.
-  const tab = TAB_KEYS.find((key) => key === below);
-  return tab && tabLabel(tab, council);
-}
-
-/** The other chats with something new, where Back goes to them. */
-function useElsewhere(
-  channelId: string,
-  backTo: string | undefined,
-): WayBack["count"] {
-  const { pings, conversations } = useChatTabCounts(channelId);
-  const value = pings + conversations;
-  return backTo === SHELL_WORDS.chat || backTo === MESSAGES_PAGE_WORDS.title
-    ? { value, spoken: TAB_COUNT_WORDS.new(value) }
-    : undefined;
 }
 
 function Conversation({

@@ -172,12 +172,14 @@ export const SHELL_PATHS = {
   channelCreate: "/channel-create",
   /** A new message, pushed from the bar (#6989). */
   newMessage: "/new-message",
-  /** The other chapters someone can write to, pushed over New message. */
+  /** The other chapters someone can write to or ask, pushed over New message. */
   otherChapters: "/other-chapters",
   /** One of them, pushed over that list: `otherChapterPath`. */
   otherChapter: "/other-chapter",
   /** Someone at another chapter, pushed over what named them: `otherPersonPath`. */
   otherPerson: "/other-person",
+  /** The requests waiting, or one of them: `requestPath`. */
+  messageRequest: "/message-request",
   ask: "/ask",
   /** Every thread, pushed over a thread by its header's button (#7369). */
   askThreads: "/ask-threads",
@@ -459,7 +461,7 @@ export function councilChapterPath(chapterId: string): string {
   return `${SHELL_PATHS.councilChapter}?${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
 }
 
-/** One other chapter someone can write to. */
+/** One other chapter. */
 export const OTHER_CHAPTER_PARAM = "chapter";
 export function otherChapterPath(chapterId: string): string {
   return `${SHELL_PATHS.otherChapter}?${OTHER_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
@@ -467,19 +469,35 @@ export function otherChapterPath(chapterId: string): string {
 
 /**
  * Someone at another chapter. They can hold office in two, so the path says
- * for which; `openIn` is the conversation they were opened from, whose card
- * has no Message.
+ * for which. `openIn` is the conversation they were opened from, and
+ * `openInRequest` the request, whose card has no Message.
  */
 export const OTHER_PERSON_PARAM = "person";
 export function otherPersonPath(
   userId: string,
   chapterId: string,
-  openIn?: string | null,
+  {
+    openIn = null,
+    openInRequest = null,
+  }: { openIn?: string | null; openInRequest?: string | null } = {},
 ): string {
   const path = `${SHELL_PATHS.otherPerson}?${OTHER_PERSON_PARAM}=${encodeURIComponent(userId)}&${OTHER_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
-  return openIn
-    ? `${path}&${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(openIn)}`
-    : path;
+  return [
+    path,
+    openIn && `${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(openIn)}`,
+    openInRequest && `${REQUEST_PARAM}=${encodeURIComponent(openInRequest)}`,
+  ]
+    .filter(Boolean)
+    .join("&");
+}
+
+/**
+ * A request between chapters, as web's `?request=`, or every one waiting
+ * (`REQUESTS_ALL`).
+ */
+export const REQUEST_PARAM = WEB_ADDRESS_PARAMS.messages.request;
+export function requestPath(requestId: string): string {
+  return `${SHELL_PATHS.messageRequest}?${REQUEST_PARAM}=${encodeURIComponent(requestId)}`;
 }
 
 /** One event on a council's calendar (#8909), as web's `?council-event=`. */

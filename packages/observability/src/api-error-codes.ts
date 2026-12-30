@@ -225,6 +225,13 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "chat.shared_unchecked",
   "chat.shared_too_new",
   "chat.shared_daily_limit",
+  // Asking first: someone an older app can't ask, someone asked already, and
+  // the sender's own counts.
+  "chat.shared_ask_first",
+  "chat.shared_already_asked",
+  "chat.shared_request_daily_limit",
+  "chat.shared_request_weekly_limit",
+  "chat.shared_request_chapter_limit",
   // An AI route on a server with no AI provider configured (#4310, and
   // `AiEnabledGuard`). A state the deployment is in, and how a
   // client learns to hide its AI entry points.

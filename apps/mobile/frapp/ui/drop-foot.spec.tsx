@@ -8,8 +8,9 @@ import { Text } from "react-native";
 import { composerAnatomy, size } from "@repo/theme/phone";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
+import { Button } from "@repo/ui/phone/button";
 import { BAR_EDGE } from "@repo/ui/phone/stands-on";
-import { DropFoot } from "./drop-foot";
+import { DropAnswers, DropFoot } from "./drop-foot";
 import { DropWords } from "./drop-words";
 import { FrappUi } from "./provider";
 
@@ -141,5 +142,37 @@ describe("the bar where a page is for writing (#9140)", () => {
         Number(well.minHeight) +
         Number(drop.paddingBottom),
     ).toBe(size.barRow);
+  });
+
+  it("holds two answers in halves, as tall as the box that takes their place", () => {
+    draw(
+      <DropFoot>
+        <Words />
+      </DropFoot>,
+    );
+    const edges = (row: string) => {
+      const drop = flatStyle(byId("drop")[0]!.props.style);
+      const { paddingTop } = flatStyle(byId(row)[0]!.props.style);
+      return [paddingTop, drop.paddingBottom, drop.paddingHorizontal];
+    };
+    const box = edges("drop-row");
+    draw(
+      <DropAnswers>
+        <Button wide label="Decline" onPress={() => undefined} />
+        <Button wide label="Accept" variant="main" onPress={() => undefined} />
+      </DropAnswers>,
+    );
+    expect(edges("drop-answers")).toEqual(box);
+    const answers = byId("drop-answers")[0]!.children;
+    expect(answers).toHaveLength(2);
+    for (const label of ["Decline", "Accept"]) {
+      const button = tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === label,
+      );
+      const style = button.props.style({ pressed: false });
+      expect(flatStyle(style).height).toBe(size.barControl);
+    }
   });
 });

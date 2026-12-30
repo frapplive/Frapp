@@ -21,6 +21,7 @@ const EACH: { [T in To]: Named<T>[] } = {
       inShell: true,
     },
   ],
+  "message-request": [{ to: "message-request", requestId: "q1" }],
   reports: [{ to: "reports" }],
   "school-and-council": [{ to: "school-and-council" }],
   "council-chapters": [{ to: "council-chapters" }],
@@ -68,6 +69,10 @@ export const PUSHES: [string, unknown][] = [
   [
     "a thread reply",
     { target: { screen: "chat", channelId: "c-1", threadRootId: "r-1" } },
+  ],
+  [
+    "a request from another chapter",
+    { target: { screen: "chat", requestId: "q-1" } },
   ],
   ["an event", { target: { screen: "events", eventId: "e-1" } }],
   ["events", { target: { screen: "events" } }],

@@ -1,14 +1,15 @@
 "use client";
 
 import {
-  conversationReportProblem,
   messageReportProblem,
+  outsideReportWords,
 } from "@repo/hooks/moderation-forms";
+import type { MetIn } from "@repo/hooks/shared-conversations-cache";
 import { useState } from "react";
+import { useHeld } from "@repo/hooks/ask-first";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
-  REPORT_CONVERSATION_ALREADY_BODY,
   REPORT_DETAILS_LABEL,
   REPORT_FORM_PROMPT,
   REPORT_FORM_TITLE,
@@ -19,8 +20,8 @@ import {
   REPORT_SENT_TITLE,
   reportSentBody,
 } from "@repo/chat-core/report-copy";
-import { useReportConversation, useReportMessage } from "@repo/hooks";
-import { BETWEEN_WORDS, REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
+import { useReportMessage, useReportOutside } from "@repo/hooks";
+import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
@@ -63,8 +64,13 @@ export function ReportDialog({
           {
             onSuccess: (result) => {
               tellSent(
-                result.alreadyReported ? REPORT_ALREADY_BODY : null,
-                reportSentBody(result.report.to),
+                result.alreadyReported,
+                result.alreadyReported
+                  ? toastLine(REPORT_ALREADY_TITLE, REPORT_ALREADY_BODY)
+                  : toastLine(
+                      REPORT_SENT_TITLE,
+                      reportSentBody(result.report.to),
+                    ),
               );
               close();
             },
@@ -81,52 +87,53 @@ export function ReportDialog({
 }
 
 /** What it says once a report is in, or that the first one still is. */
-function tellSent(already: string | null, sent: string) {
+function tellSent(already: boolean, line: string) {
   toast({
-    line: already
-      ? toastLine(REPORT_ALREADY_TITLE, already)
-      : toastLine(REPORT_SENT_TITLE, sent),
+    line,
     track: already ? "report-dialog: already reported" : "report-dialog: sent",
   });
 }
 
 /**
- * Report a conversation with someone at another chapter, whole. Frapp reads
- * it, and the form says what goes with it before it is sent.
+ * Report someone at another chapter: a conversation with them whole, or the
+ * request they sent. Frapp reads it, and the form says what goes with it before
+ * it is sent.
  */
-export function ReportConversationDialog({
-  channelId,
+export function ReportOutsideDialog({
+  of,
   onClose,
+  onSent,
 }: {
-  /** The conversation being reported, or `null` while the dialog is shut. */
-  channelId: string | null;
+  /** What is being reported, or `null` while the dialog is shut. */
+  of: MetIn | null;
   onClose: () => void;
+  /** It went, which answers a request. */
+  onSent?: () => void;
 }) {
-  const report = useReportConversation();
+  const report = useReportOutside();
+  const words = outsideReportWords(useHeld(of));
   return (
     <ReportForm
-      open={channelId !== null}
-      title={BETWEEN_WORDS.reportConversation}
-      line={BETWEEN_WORDS.reportLine}
-      track="Report conversation"
+      open={of !== null}
+      title={words.title}
+      line={words.line}
+      track={words.title}
       pending={report.isPending}
       onClose={onClose}
       onSend={(reason, details, close) => {
-        if (!channelId) return;
+        if (!of) return;
         report.mutate(
-          { channelId, reason, details },
+          { of, reason, details },
           {
             onSuccess: ({ alreadyReported }) => {
-              tellSent(
-                alreadyReported ? REPORT_CONVERSATION_ALREADY_BODY : null,
-                reportSentBody("frapp"),
-              );
+              tellSent(alreadyReported, words.sent(alreadyReported));
               close();
+              onSent?.();
             },
             onError: (error) =>
               errorToast({
-                line: conversationReportProblem(error),
-                track: "report-dialog: conversation toast line",
+                line: words.problem(error),
+                track: "report-dialog: outside toast line",
               }),
           },
         );

@@ -36,8 +36,24 @@ export function isBetweenNotice(notice: Pick<Notification, 'data'>): boolean {
 export function noticeChannelId(
   notice: Pick<Notification, 'data'>,
 ): string | null {
-  const target = notice.data?.target as { channelId?: unknown } | undefined;
-  return typeof target?.channelId === 'string' ? target.channelId : null;
+  return targetId(notice, 'channelId');
+}
+
+/** The request it opens, which is no conversation yet, or null. */
+export function noticeRequestId(
+  notice: Pick<Notification, 'data'>,
+): string | null {
+  return targetId(notice, 'requestId');
+}
+
+function targetId(
+  notice: Pick<Notification, 'data'>,
+  key: 'channelId' | 'requestId',
+): string | null {
+  const id = (notice.data?.target as Record<string, unknown> | undefined)?.[
+    key
+  ];
+  return typeof id === 'string' ? id : null;
 }
 
 /**

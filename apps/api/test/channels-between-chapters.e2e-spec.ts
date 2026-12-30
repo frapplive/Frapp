@@ -23,6 +23,9 @@ import {
  *
  * A conversation between two people belongs to no chapter at all, so a route
  * that finds a channel by its tenant must miss it from both of theirs.
+ *
+ * A request to start one is neither a channel nor a message, so every one of
+ * these routes must miss its id, for the person it was sent to as well.
  */
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
@@ -42,6 +45,8 @@ const SECOND_MESSAGE = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 /** A conversation between two people at two chapters. */
 const DIRECT = '12121212-1212-4212-8212-121212121212';
 const DIRECT_MESSAGE = '34343434-3434-4434-8434-343434343434';
+/** A request the caller was sent. */
+const REQUEST = '56565656-5656-4656-8656-565656565656';
 const SOME_ID = '99999999-9999-4999-8999-999999999999';
 
 /** What a request names: a channel, a message in it, and that chapter's member. */
@@ -296,6 +301,20 @@ function seed(): SeededTables {
       message(SECOND_MESSAGE, SECOND_CHANNEL),
       message(DIRECT_MESSAGE, DIRECT),
     ],
+    chat_message_requests: [
+      {
+        id: REQUEST,
+        from_user_id: OTHER,
+        from_chapter_id: SECOND,
+        to_user_id: ME,
+        to_chapter_id: CHAPTER,
+        words: 'Hello',
+        client_message_id: SOME_ID,
+        state: 'waiting',
+        channel_id: null,
+        sent_at: '2026-01-02T00:00:00.000Z',
+      },
+    ],
   };
 }
 
@@ -510,6 +529,35 @@ describe('channels between chapters (e2e)', () => {
         return;
       }
       await expectNotFound(route, tenant, direct(tenant));
+    });
+  });
+
+  describe('miss a request someone was sent, by', () => {
+    beforeAll(boot);
+    afterAll(() => app.close());
+
+    it.each([...SERVED, ...REFUSED])('%s %s', async (...route) => {
+      const member = memberOf(CHAPTER);
+      await expectNotFound(route, CHAPTER, {
+        channel: REQUEST,
+        message: REQUEST,
+        member,
+      });
+      if (!route[1].includes('{message}')) return;
+      // Named as a message in a conversation they have, it is one nobody wrote.
+      const answer = async (message: string) => {
+        const res = await call(route, CHAPTER, {
+          channel: DIRECT,
+          message,
+          member,
+        });
+        expect(tables.chat_message_requests).toEqual(
+          seed().chat_message_requests,
+        );
+        const said = { ...res.body, requestId: null };
+        return [res.status, JSON.stringify(said).replaceAll(message, 'its id')];
+      };
+      expect(await answer(REQUEST)).toEqual(await answer(SOME_ID));
     });
   });
 

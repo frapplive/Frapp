@@ -21,6 +21,7 @@ import {
   type ModerationToasts,
   type MuteTarget,
 } from "@repo/hooks/moderation-forms";
+import type { MetIn } from "@repo/hooks/shared-conversations-cache";
 import { CONTROL_WORDS, toastLine } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
@@ -215,12 +216,15 @@ export function BlockDialog({
   target,
   onClose,
   onNotAMember,
-  sharedChannelId = null,
+  onBlocked,
+  met = null,
 }: {
   target: ModerationTarget | null;
   onClose: () => void;
-  /** The conversation between chapters they are in (`useBlockMember`). */
-  sharedChannelId?: string | null;
+  /** Where someone at another chapter was met (`useBlockMember`). */
+  met?: MetIn | null;
+  /** They are blocked, which answers a request they sent. */
+  onBlocked?: () => void;
   /**
    * The API answered "not a member" (`isMemberNotFound`), the one sure sign
    * they left: the caller stops offering Block for them, as today's does.
@@ -231,8 +235,9 @@ export function BlockDialog({
     target,
     onClose,
     onNotAMember,
-    block: useBlockMember(sharedChannelId),
-    between: sharedChannelId !== null,
+    onBlocked,
+    block: useBlockMember(met),
+    met,
     toasts: BLOCK_TOASTS,
   });
 
