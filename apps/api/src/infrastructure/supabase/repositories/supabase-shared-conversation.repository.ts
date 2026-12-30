@@ -480,4 +480,30 @@ export class SupabaseSharedConversationRepository implements ISharedConversation
       .eq('user_id', userId);
     if (error) throw new SupabaseQueryError(error);
   }
+
+  async findEnded(limit: number): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc(
+      'find_ended_shared_conversations',
+      { p_limit: limit },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async deleteEnded(channelId: string): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc(
+      'delete_ended_shared_conversation',
+      { p_channel_id: channelId },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data === true;
+  }
+
+  async forgetEnded(channelId: string): Promise<void> {
+    const { error } = await this.supabase.rpc(
+      'forget_ended_shared_conversation',
+      { p_channel_id: channelId },
+    );
+    if (error) throw new SupabaseQueryError(error);
+  }
 }

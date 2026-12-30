@@ -33,7 +33,7 @@ A line marked *(untested)* is built but no test pins it.
 
 - Their asks to join a council are deleted.
 - Letting people at other chapters find them goes with each membership, so leaving a chapter clears it too ([between chapters](chat/between-chapters.md#who-can-write-to-whom)).
-- The requests they sent to people at other chapters, and those sent to them, are deleted. Until then a request is kept whatever its answer, because it is what stops a second one ([between chapters](chat/between-chapters.md#requests)). An accepted one's words are kept only as a message, which stays, and a reported one's stay with the report.
+- The requests they sent to people at other chapters, and those sent to them, are deleted. Until then a request is kept whatever its answer, because it is what stops a second one ([between chapters](chat/between-chapters.md#requests)). An accepted one's words are kept only as a message, which goes when the conversation does, and a reported one's stay with the report.
 - These are deleted and no test would notice if they stopped being *(untested)*:
   - notifications and both notification-preference tables, read cursors, message bookmarks and message reminders
   - the AI apps they connected ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)), which go with the `members` row
@@ -57,14 +57,14 @@ A line marked *(untested)* is built but no test pins it.
 ### What stays, on purpose
 
 - History stays under "Deleted User": points, attendance and excuses, messages, service entries, poll votes, reactions, invoices, and suggestions with their comments. Only points, messages and suggestions are tested.
-- A group between chapters that everyone has left, by deleting their account or otherwise, keeps its messages with nobody able to read them.
+- A conversation with people at other chapters keeps its messages and files while anyone is left in it, and for a year after ([between chapters](chat/between-chapters.md#when-someone-leaves-or-changes)).
 - Their rows on a council event's sign-in sheet stay under "Deleted User", so what their chapter sent still adds up. Being picked to go, and the council roles they filled, are deleted ([`council-events.md`](council-events.md#deleting)).
 - Moderation reports stay, both those the person filed and those about them, with the reported words. Otherwise anyone could clear a report by deleting their account. Reports of AI answers are different: those the person made or is quoted in are deleted.
 - Blocks other members placed on the person stay, and only the person's own block list goes. Their messages stay too, so dropping those blocks would show them again to the people who blocked them.
 - A reported message's files are kept, even after the sender deletes the message, until every report on it resolves.
 - Text that members typed is never rewritten, even when it names the person. Only names Frapp itself wrote are: system cards, the sender name on forwarded messages, and the cards copied into reports.
 - A report whose message was hard-deleted keeps its old text, because its card can no longer be read again *(untested)*.
-- Chat attachments are not deleted *(untested)*.
+- Chat attachments are not deleted *(untested)*, except with a whole conversation between chapters, above.
 - Service-hour proof files are not deleted, though one can show a face or a name *(untested)*. Whether they should be is open in #3425.
 - The meeting's once-a-day limit on asking for minutes outlives the asker's row, so deleting an account can't be used to send another reminder.
 - Three short-lived rows are left to run out. Where an officer's phone was while it showed a check-in code goes within 10 minutes of that check-in closing. The row saying who is recording a meeting holds an id and times, and goes when the recording stops or the meeting is recorded again. Minutes just deleted are held for Undo for two minutes, and the next sweep empties them; deleting the account of anyone they name empties them at once.

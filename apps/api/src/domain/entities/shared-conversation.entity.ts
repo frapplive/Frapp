@@ -411,7 +411,7 @@ export interface FrappReport {
   message_id: string | null;
   channel_id: string | null;
   message_gone: boolean;
-  /** Null once the channel is deleted. */
+  /** Null once a council's channel is deleted. */
   channel_type: BetweenChaptersType | null;
   /**
    * What a report on a whole `SHARED_DM` holds: that person's last 10 messages
