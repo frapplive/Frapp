@@ -5,7 +5,9 @@ import type {
   SharedConversationRow,
   SharedDmRow,
   SharedFinderState,
+  SharedGroupRow,
 } from '#domain/entities/shared-conversation.entity';
+import { unnamedGroupDmName } from '@repo/validation';
 import { NotFoundError } from '#domain/errors/domain-error';
 import {
   SharedConversationService,
@@ -68,6 +70,38 @@ const direct = (over: Partial<SharedDmRow> = {}): SharedDmRow => ({
   request_id: null,
   ...over,
 });
+const inGroup = (user_id: string, name: string, chapter_id: string) => ({
+  user_id,
+  name,
+  avatar_url: `profiles/${user_id}/a.jpg`,
+  chapter_id,
+});
+const groupRow = (over: Partial<SharedGroupRow> = {}): SharedGroupRow => ({
+  channel_id: 'group-1',
+  started_at: '2026-12-20T00:00:00Z',
+  name: 'Formal',
+  people: [
+    inGroup('user-2', 'Jordan Lee', 'chapter-2'),
+    inGroup('user-3', 'Sam Ortiz', CHAPTER),
+  ],
+  chapters: [
+    {
+      id: CHAPTER,
+      name: 'Alpha',
+      kind: 'chapter',
+      branding: { primary: '#112233', secret: 'raw branding' },
+    },
+    { id: 'chapter-2', name: 'Beta', kind: 'chapter', branding: null },
+  ],
+  closed: false,
+  texts_left: null,
+  unread_count: 2,
+  mention_count: 1,
+  last_read_at: null,
+  first_unread_at: null,
+  latest: null,
+  ...over,
+});
 const sent = (
   over: Partial<SentSharedRequestRow> = {},
 ): SentSharedRequestRow => ({
@@ -107,10 +141,13 @@ function setup(
     received?: ReceivedSharedRequestRow[];
     sent?: SentSharedRequestRow[];
   } = {},
+  groups: SharedGroupRow[] = [],
 ) {
   const shared = {
     findForPerson: jest.fn().mockResolvedValue(rows),
     findDirects: jest.fn().mockResolvedValue(directs),
+    findGroups: jest.fn().mockResolvedValue(groups),
+    startGroup: jest.fn(),
     findRequestsReceived: jest.fn().mockResolvedValue(requests.received ?? []),
     findRequestsSent: jest.fn().mockResolvedValue(requests.sent ?? []),
     finderState: jest.fn().mockResolvedValue('open'),
@@ -155,6 +192,7 @@ describe('SharedConversationService', () => {
         finds_people: true,
         findable: null,
         direct: [],
+        groups: [],
         requests: { received: [], sent: [] },
         councils: [],
       });
@@ -478,6 +516,182 @@ describe('SharedConversationService', () => {
     });
   });
 
+  describe('groups', () => {
+    const only = async (over: Partial<SharedGroupRow> = {}) => {
+      const { service, shared, photos } = setup([], [], {}, [groupRow(over)]);
+      const list = await service.list(CHAPTER, ME);
+      expect(shared.findGroups).toHaveBeenCalledWith(CHAPTER, ME);
+      expect(list.groups).toHaveLength(1);
+      return { list, row: list.groups[0], photos };
+    };
+
+    it('are listed for someone with nothing else, by what the screen needs', async () => {
+      const { list, row } = await only();
+      expect(list.direct).toEqual([]);
+      expect(JSON.stringify(list)).not.toContain('raw branding');
+      expect(row).toEqual({
+        id: 'group-1',
+        type: 'SHARED_GROUP',
+        name: 'Formal',
+        created_at: '2026-12-20T00:00:00Z',
+        people: [
+          {
+            user_id: 'user-2',
+            name: 'Jordan Lee',
+            avatar_url: 'signed:user-2',
+            chapter_id: 'chapter-2',
+          },
+          {
+            user_id: 'user-3',
+            name: 'Sam Ortiz',
+            avatar_url: 'signed:user-3',
+            chapter_id: CHAPTER,
+          },
+        ],
+        chapters: [
+          {
+            id: CHAPTER,
+            name: 'Alpha',
+            mark_text: null,
+            color: expect.any(String) as string,
+            kind: 'chapter',
+          },
+          {
+            id: 'chapter-2',
+            name: 'Beta',
+            mark_text: null,
+            color: expect.any(String) as string,
+            kind: 'chapter',
+          },
+        ],
+        my_chapter_id: CHAPTER,
+        closed: null,
+        can_post: true,
+        texts_left: null,
+        unread: {
+          channel_id: 'group-1',
+          unread_count: 2,
+          mention_count: 1,
+          last_read_at: null,
+          first_unread_at: null,
+        },
+        latest: null,
+        notification: expect.objectContaining({
+          channel_id: 'group-1',
+          level: 'all',
+        }) as object,
+      });
+    });
+
+    it('have no name until somebody gives them one', async () => {
+      expect((await only({ name: unnamedGroupDmName() })).row.name).toBeNull();
+    });
+
+    it('take no more at the last text, or with nobody left', async () => {
+      expect((await only({ texts_left: 1 })).row.can_post).toBe(true);
+      expect((await only({ texts_left: 0 })).row).toMatchObject({
+        can_post: false,
+        closed: null,
+      });
+      expect((await only({ people: [], closed: true })).row).toMatchObject({
+        can_post: false,
+        closed: 'gone',
+        people: [],
+      });
+    });
+
+    it('sign a photo once for someone in many of them', async () => {
+      const { service, photos } = setup([], [], {}, [
+        groupRow(),
+        groupRow({ channel_id: 'group-2' }),
+      ]);
+      const { groups } = await service.list(CHAPTER, ME);
+      const signed = photos.signRows.mock.calls.flatMap(([rows]) => rows);
+      expect(signed).toHaveLength(2);
+      expect(groups[1].people).toEqual(groups[0].people);
+    });
+  });
+
+  describe('starting a group', () => {
+    const people = [target, { user_id: 'user-3', chapter_id: CHAPTER }];
+    const start = (service: SharedConversationService) =>
+      service.startGroup(CHAPTER, ME, people, true);
+
+    it('answers the row, and counts it with whoever made it', async () => {
+      const { service, shared, analytics } = setup([], [], {}, [
+        groupRow({ channel_id: 'other' }),
+        groupRow({ texts_left: 3 }),
+      ]);
+      shared.startGroup.mockResolvedValue({
+        channel_id: 'group-1',
+        created: true,
+      });
+
+      await expect(start(service)).resolves.toMatchObject({
+        conversation: { id: 'group-1', texts_left: 3, can_post: true },
+        created: true,
+      });
+      expect(shared.startGroup).toHaveBeenCalledWith(CHAPTER, ME, people, {
+        name: expect.stringMatching(/^group-dm-/) as string,
+        most: 19,
+        perDay: 5,
+        afterHours: 24,
+      });
+      expect(analytics.trackForChapter.mock.calls).toEqual([
+        [
+          'shared-group-started',
+          CHAPTER,
+          { people: 3, chapters: 2, from_all: true },
+        ],
+      ]);
+    });
+
+    it('counts nothing for one they already had', async () => {
+      const { service, shared, analytics } = setup([], [], {}, [groupRow()]);
+      shared.startGroup.mockResolvedValue({
+        channel_id: 'group-1',
+        created: false,
+      });
+      expect((await start(service)).created).toBe(false);
+      expect(analytics.trackForChapter).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['stopped', 'not_allowed', 'chat.shared_stopped'],
+      ['unchecked', 'not_allowed', 'chat.shared_unchecked'],
+      ['too_new', 'not_allowed', 'chat.shared_too_new'],
+      ['daily_limit', 'rate_limited', 'chat.shared_group_daily_limit'],
+      ['wait', 'not_allowed', 'chat.shared_wait'],
+    ])('refuses %s with its own code', async (refused, kind, code) => {
+      const { service, shared, analytics } = setup([]);
+      shared.startGroup.mockResolvedValue({ refused });
+      await expect(start(service)).rejects.toMatchObject({
+        kind,
+        body: { code },
+      });
+      expect(analytics.trackForChapter).toHaveBeenCalledWith(
+        'shared-conversation-refused',
+        CHAPTER,
+        { reason: refused, group: true },
+      );
+    });
+
+    it('says somebody can’t be added, and never who or why', async () => {
+      const { service, shared } = setup([]);
+      shared.startGroup.mockResolvedValue({ refused: 'not_found' });
+      const refusal: unknown = await start(service).catch(
+        (error: unknown) => error,
+      );
+      expect(refusal).toBeInstanceOf(NotFoundError);
+      expect(refusal).toMatchObject({
+        message: "Someone you picked can't be added.",
+      });
+      expect(JSON.stringify((refusal as NotFoundError).body)).not.toMatch(
+        /code|user-|chapter-/,
+      );
+    });
+  });
+
   describe('requests', () => {
     // Someone with nothing else has these on their screen, and a stop greys
     // Accept, so neither may be passed over.
@@ -652,13 +866,24 @@ describe('SharedConversationService', () => {
       here: true,
       council: false,
       title: 'President',
+      chapter_name: 'Beta',
+    };
+    // Who wrote and is gone, from a chapter that was deleted.
+    const past = {
+      ...person,
+      user_id: 'user-3',
+      name: 'Sam Ortiz',
+      chapter_id: null,
+      here: false,
+      title: null,
+      chapter_name: 'Gamma',
     };
 
-    it('answers them with signed photos, and their chapters without the raw branding', async () => {
+    it('answers them with signed photos, their chapter’s last name, and their chapters without the raw branding', async () => {
       const { service, shared, access } = setup([]);
       access.assertChannelAccess.mockResolvedValue({ seat: {} });
       shared.findPeople.mockResolvedValue({
-        people: [person],
+        people: [person, past],
         chapters: [
           {
             id: 'chapter-2',
@@ -677,7 +902,10 @@ describe('SharedConversationService', () => {
         { between: true },
       );
       expect(shared.findPeople).toHaveBeenCalledWith('presidents', ME);
-      expect(view.people).toEqual([{ ...person, avatar_url: 'signed:user-2' }]);
+      expect(view.people).toEqual([
+        { ...person, avatar_url: 'signed:user-2' },
+        { ...past, avatar_url: 'signed:user-3' },
+      ]);
       expect(Object.keys(view.chapters[0]).sort()).toEqual([
         'color',
         'id',

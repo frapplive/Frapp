@@ -127,7 +127,11 @@ function open(start: string = OTHER_CHAPTERS_ALL) {
 }
 const chapter = (name: string) => screen.findByRole("button", { name });
 const search = () => screen.findByRole("searchbox", { name: WORDS.search });
-const outside = () => readNewMessageDraft("me", "chapter").outside;
+/** Who is in New message, by their ids. */
+const inTo = () =>
+  readNewMessageDraft("me", "chapter").to.map((person) =>
+    typeof person === "string" ? person : person.user_id,
+  );
 
 beforeEach(() => {
   on.picked.mockReset();
@@ -189,9 +193,8 @@ describe("the other chapters", () => {
     await userEvent.click(await chapter("Kai Reyes"));
     expect(on.picked).toHaveBeenCalledOnce();
     expect(readNewMessageDraft("me", "chapter")).toMatchObject({
-      to: [],
+      to: [{ user_id: "kai", chapter: { id: "delta" } }],
       text: "hello there",
-      outside: { user_id: "kai", chapter: { id: "delta" } },
     });
   });
 
@@ -218,7 +221,7 @@ describe("the other chapters", () => {
     open();
     await userEvent.type(await search(), "zzz");
     expect(
-      await screen.findByText(dmSearchNoMatches("zzz", true)),
+      await screen.findByText(dmSearchNoMatches("zzz", "everywhere")),
     ).toBeInTheDocument();
     api.answers[PATHS.people] = 500;
     await userEvent.clear(await search());
@@ -274,8 +277,44 @@ describe("one other chapter", () => {
     await userEvent.click(
       within(officers).getByRole("button", { name: "Dee Alvarez" }),
     );
-    expect(outside()?.user_id).toBe("dee");
+    expect(inTo()).toEqual(["dee"]);
     expect(on.picked).toHaveBeenCalledOnce();
+  });
+
+  describe("Message all", () => {
+    const board = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        outsidePersonFixture({ user_id: `p${index}`, name: `Person ${index}` }),
+      );
+    const all = () => screen.queryByRole("button", { name: WORDS.messageAll });
+
+    it("puts the whole exec board in To, with the words kept", async () => {
+      api.answers[PATHS.delta] = { ...DELTA, exec: board(2) };
+      open("delta");
+      await screen.findByText("Person 0");
+      expect(screen.getAllByText(WORDS.messageAll)).toHaveLength(1);
+      expect(all()!.closest("section")).toHaveTextContent(WORDS.execBoard);
+      await userEvent.click(all()!);
+      expect(inTo()).toEqual(["p0", "p1"]);
+      expect(readNewMessageDraft("me", "chapter").text).toBe("hello there");
+      expect(on.picked).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["isn't there for one person", board(1), false],
+      ["is there for as many as a group holds", board(19), true],
+      ["isn't there for one more than that", board(20), false],
+      [
+        "isn't there with someone who can't be in a group",
+        [...board(2), outsidePersonFixture({ user_id: "x", can_group: false })],
+        false,
+      ],
+    ])("%s", async (_what, exec, offered) => {
+      api.answers[PATHS.delta] = { ...DELTA, exec };
+      open("delta");
+      await screen.findByText(WORDS.execBoard);
+      expect(all() !== null).toBe(offered);
+    });
   });
 
   it("lists members who can be found last, by name alone", async () => {
@@ -287,7 +326,7 @@ describe("one other chapter", () => {
       /^Ana Flores$/,
     );
     await userEvent.click(row);
-    expect(outside()?.user_id).toBe("ana");
+    expect(inTo()).toEqual(["ana"]);
   });
 
   it.each([
@@ -318,7 +357,7 @@ describe("one other chapter", () => {
       expect.objectContaining({ line: WORDS.alreadyAsked }),
     );
     expect(on.picked).not.toHaveBeenCalled();
-    expect(outside()).toBeUndefined();
+    expect(inTo()).toEqual([]);
   });
 
   it("goes back to the list on Escape", async () => {

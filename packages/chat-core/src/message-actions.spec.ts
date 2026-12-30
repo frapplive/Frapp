@@ -1,8 +1,7 @@
 import { SYSTEM_SENDER_ID } from "@repo/validation";
-import { describe, expect, it, test } from "vitest";
+import { describe, expect, it, test, vi } from "vitest";
 import {
   channelAllowsThreadReplies,
-  channelAllowsThreads,
   messageCanStartThread,
   canActOnMessage,
   canChangeMessagePin,
@@ -14,7 +13,9 @@ import {
   isOwnPostedAnswer,
   isCardMessage,
   messageGifToFavorite,
+  notSentOf,
 } from "./message-actions";
+import type { ChatMessage } from "./types";
 
 const VIEWER = "user-1";
 
@@ -237,16 +238,63 @@ describe("copyableText", () => {
   });
 });
 
-describe("message-thread access (#3785)", () => {
-  test("threads are offered in channels and group DMs, not 1:1 DMs or the audit log", () => {
-    expect(channelAllowsThreads({ type: "PUBLIC" })).toBe(true);
-    expect(channelAllowsThreads({ type: "GROUP_DM" })).toBe(true);
-    expect(channelAllowsThreads({ type: "DM" })).toBe(false);
-    expect(channelAllowsThreads({ type: "PUBLIC", is_audit_log: true })).toBe(
-      false,
+describe("notSentOf", () => {
+  const drawn = (over: Partial<ChatMessage>) => {
+    const does = { retry: vi.fn(), copy: vi.fn(), discard: vi.fn() };
+    const { says, actions } = notSentOf(
+      {
+        content: "Hi all",
+        kind: "text",
+        is_deleted: false,
+        ...over,
+      } as ChatMessage,
+      does,
     );
+    for (const { onPress } of actions) onPress();
+    return {
+      does,
+      says,
+      offers: actions.map(({ label, track, danger = false }) => ({
+        label,
+        track,
+        danger,
+      })),
+    };
+  };
+  const DELETE = { label: "Delete", track: "Delete", danger: true };
+
+  it("offers another try, then to throw it away", () => {
+    const { says, offers, does } = drawn({ _error: "Offline" });
+    expect(says).toBe("Not sent");
+    expect(offers).toEqual([
+      { label: "Retry", track: "Retry", danger: false },
+      DELETE,
+    ]);
+    expect(does.retry).toHaveBeenCalledOnce();
+    expect(does.copy).not.toHaveBeenCalled();
+    expect(does.discard).toHaveBeenCalledOnce();
   });
 
+  it("offers the words of one that never can be, recorded apart from the menu's Copy", () => {
+    const { says, offers, does } = drawn({ _final: true, _error: "No." });
+    expect(says).toBe("No.");
+    expect(offers).toEqual([
+      { label: "Copy text", track: "Copy unsent text", danger: false },
+      DELETE,
+    ]);
+    expect(does.copy).toHaveBeenCalledExactlyOnceWith(
+      "Hi all",
+      "Copy unsent text",
+    );
+    expect(does.retry).not.toHaveBeenCalled();
+  });
+
+  it("only throws away one with no words to copy", () => {
+    expect(drawn({ _final: true, content: " " }).offers).toEqual([DELETE]);
+  });
+});
+
+describe("message-thread access (#3785)", () => {
   test("Start thread is offered on a plain message, card included, and nowhere else", () => {
     const base = {
       thread_root_id: null,

@@ -37,6 +37,7 @@ It has three parts: one person writing to another, groups, and a channel for eac
   - A council's officers find officers and never a member with no job, because the switch says it is for people at other chapters.
   - Settings has the switch only for someone it would let people find, and for as long as it is on, so it can always be turned off. When nobody can find them, as in a chapter that isn't checked, it says so.
   - Leaving the chapter turns it off. Nothing else does: it stays on for someone who becomes an alum, and they are found again if they become a member again. It also counts at a second school once their chapter is checked there. The switch names each school.
+  - People in your chapter can tell, because they can add you to a group.
 - New members and alumni are left out by a positive test: you hold `MEMBER` or do a job, and hold neither `NEW_MEMBER` nor `ALUMNI`. A custom "Pledge" role with no base role would pass a test for only the last two.
 - One rule decides all of this for the finder, a first message, a request and a group.
 - Reach is asked only to start. Once two people have a conversation, a lost job or a switch turned off ends nothing.
@@ -44,7 +45,7 @@ It has three parts: one person writing to another, groups, and a channel for eac
 
 ## What crosses
 
-- Name, photo, class year, chapter, role and bio. The role is only one that makes them an officer here, so a member with no job is on a tag by their chapter alone. Never email, phone or birthday, and never the nickname from their own chapter.
+- Name, photo, class year, chapter, role and bio. A group shows everyone in it to everyone in it, but never their class year or bio, because two of them may not be able to find each other. The role is only one that makes them an officer here, so a member with no job is on a tag by their chapter alone. Never email, phone or birthday, and never the nickname from their own chapter.
 - Never whether someone is online, or has the conversation open, so no typing dots either. Read receipts work as they do in a chapter.
 - Nobody from another chapter joins the member list, the Directory or a picker of your own chapter's people.
 - A chapter's letters on its color, never its logo.
@@ -77,17 +78,31 @@ Counted by person, not by chapter, in the same step as the write.
 | New conversations straight in | 20 a day |
 | New groups between chapters | 5 a day |
 | Starting any of them | 24 hours after joining the chapter you write from |
-| Before the other person's first reply | Text only, and 3 messages |
+| Before the other person's first reply, or in a group before anyone of another chapter writes | Text only, and 3 messages |
 
 - A refusal talks only about the sender's own count or age, never about what someone else did.
+- In a group, only words that still name another chapter count as its answer. So a deleted account or chapter can bring the limit back, and never lifts it.
 - The last row is there because straight in has no accept step, so without it the closest path would be the least protected.
+- A group can be named only once somebody of another chapter has written in it, because its name is on every push.
+- Starting a group with the same people goes into the one you already made until another chapter has written in it, because a new one would bring three more messages to people who never answered. Once you have sent three in ones you left, you can't start another with those people until one is answered.
 
 ## Groups
 
 - You can add an officer or a member who can be found, if you could write to them straight in or already have a conversation with just the two of you. Being in a group together gives nobody a way to reach anyone.
 - From your own chapter you can add the same two kinds of people and nobody else, because a group shows its members to strangers. New members and alumni can never be added.
-- Adding someone who blocked you looks like it worked, and they never see the group. Refusing would tell you about the block. Between two other people in a group, a block hides words as it does in a chapter.
+- Adding someone who blocked you looks like it worked, and they never see the group. Refusing would tell you about the block, and so would anything else that treats them differently: they are listed, counted and mentioned like anyone else. Between two other people in a group, a block hides words as it does in a chapter.
+- Everyone is added or nobody is, and a refusal never says who couldn't be. One school has to have checked every chapter in it, because two of them could otherwise be strangers from two schools.
 - A group between chapters holds up to 20 people, because writing to a whole exec board takes more than the 10 a chapter's own groups allow.
+- Message all on an exec board shows only when it has 2 to 19 people and every one of them can be in a group with you, because writing to part of a board under that name would mislead.
+- Who is in it is fixed when it starts. Nobody can be added later, because they would read what was said before to someone who didn't know they'd see it.
+- The others see it once its first message is sent, and that is also when a block on whoever made it counts. If someone still in it can't be in one by then, the message isn't sent.
+- Anyone in it can name it, clear its name or leave. What someone who left had said stays under their name.
+- It takes messages while anyone else has a place in it, someone who never sees it included, because closing it would show that they don't. The last one left keeps it, read only.
+- It has no threads, like a direct conversation.
+- Three ways to reach someone stay open:
+  - Two people who can't write to each other can when a third puts them in a group. That includes someone whose request the other declined. The remedy is blocking or leaving.
+  - Leaving doesn't stop whoever made it from starting another with you. Blocking them does, silently.
+  - Someone who lifts a block on whoever made it still never sees that group, and a later message to the same people goes into it. Whoever made it can't be told.
 
 ## A council's job channels
 
@@ -116,10 +131,10 @@ Counted by person, not by chapter, in the same step as the write.
 
 | What happens | What it does |
 | --- | --- |
-| Someone leaves or is removed from their chapter | They lose the conversation at once. The other person keeps it and can't write in it. It comes back if they do. |
+| Someone leaves or is removed from their chapter | They lose the conversation at once. The other person keeps it and can't write in it. It comes back if they do. They leave its groups for good. |
 | Someone becomes an alum | They keep their conversations and can reply. They can't start one. A request still waiting stays, and can be accepted. |
 | Someone gains or loses a job | The role on their tag changes, and so do the job channels they are in. Their conversations stay. |
-| A chapter leaves the council or is suspended | Its people leave the job channels. Direct conversations stay. |
+| A chapter leaves the council or is suspended | Its people leave the job channels. Direct conversations and groups stay. |
 | A chapter is deleted | The other side keeps what was said, read only, under the chapter's old name. A request from or to it goes from both lists, and still stops a second. |
 | A council is deleted | Its job channels go with it. |
 | An account is deleted | Its messages stay under "Deleted User" with no chapter. Its places, requests and block list go. Reports and blocks against it stay. |
@@ -132,4 +147,4 @@ Counted by person, not by chapter, in the same step as the write.
 ## Reaching people whose app has it
 
 - Until this is promoted, only people on [beta](../release-rings.md) can be reached or are in a job channel. A message would otherwise land on an app with nowhere to show it while the sender is told it was sent.
-- Someone whose phones all have an app too old to open a direct conversation can't be found or written to until one of them is updated. Someone who only uses the web can.
+- Someone whose phones all have an app too old to open a direct conversation can't be found or written to until one of them is updated, and the same goes for groups. Someone who only uses the web can.

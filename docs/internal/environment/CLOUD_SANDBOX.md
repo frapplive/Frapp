@@ -26,7 +26,7 @@ app.infisical.com
 ```
 
 - The first two are where `supabase start` pulls most of its images. The default list alone is not enough, and the pull fails with `403 Forbidden` / `Host not in allowlist`.
-- `app.infisical.com` lets a session read secret names. The boundary there is the service token (`dev` and `staging`, read-only, never `prod`), not the network.
+- `app.infisical.com` lets a session read secret names. The boundary there is the service token (`dev`, read-only, never `prod`), not the network.
 - `nodejs.org` (Node 24) and `registry.npmjs.org` need no line. They come with the default list.
 - Never choose **Full**, though it also fixes image pulls: it opens production.
 - Don't add `vercel.com` back. Paul dropped it on 2026-09-30, because providers are reached through MCP connectors.

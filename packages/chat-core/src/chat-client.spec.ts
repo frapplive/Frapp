@@ -3,7 +3,11 @@ import {
   CHAT_MUTED_REFUSAL,
   CHAT_TIMED_OUT_REFUSAL,
   MemberFacingError,
+  MESSAGE_WORDS,
+  NEW_SHARED_GROUP_REFUSED,
   OFFLINE_COPY,
+  SHARED_CLOSED_CODE,
+  SHARED_CONVERSATIONS_KEY,
 } from "@repo/validation";
 import { QueryClient } from "@tanstack/react-query";
 import {
@@ -46,6 +50,7 @@ import {
   moduleDisabledMessage,
   SERVER_BUSY_COPY,
 } from "@repo/validation";
+import { notSentOf } from "./message-actions";
 import { memberFacingRefusal, POLLS_OFF_COPY } from "./polls";
 import {
   chatMessagesKey,
@@ -1299,6 +1304,38 @@ describe("outbox analytics", () => {
     // No Retry: Polls stays off whatever the member resends (#5448).
     expect(selectMessages(cache!).map((m) => m._final)).toEqual([true]);
   });
+
+  it.each([
+    ["the first words to a group", { latest: null, closed: null }, true],
+    ["a later one", { latest: { message_id: "m" }, closed: null }, false],
+    ["one everybody left", { latest: null, closed: "gone" }, false],
+  ])(
+    "says nobody can be added when somebody no longer can be: %s",
+    async (_, row, final) => {
+      const ctx = buildCtx({
+        apiClient: {
+          POST: vi.fn().mockResolvedValue({
+            data: null,
+            error: { code: SHARED_CLOSED_CODE, message: "no" },
+            response: { status: 403 },
+          }),
+        } as unknown as ChatActionContext["apiClient"],
+        outbox: stubOutbox(),
+      });
+      ctx.queryClient.setQueryData(SHARED_CONVERSATIONS_KEY, {
+        councils: [],
+        groups: [{ id: "chan-1", ...row }],
+      });
+      await sendMessage(ctx, { channelId: "chan-1", content: "Hi all" });
+      const [message] = selectMessages(
+        ctx.queryClient.getQueryData<ChannelCache>(chatMessagesKey("chan-1"))!,
+      );
+      const does = { retry: vi.fn(), copy: vi.fn(), discard: vi.fn() };
+      expect(notSentOf(message!, does).says).toBe(
+        final ? NEW_SHARED_GROUP_REFUSED : MESSAGE_WORDS.notSent,
+      );
+    },
+  );
 
   it.each([
     ["the throttler's sentence", RATE_LIMITED_COPY],

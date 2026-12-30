@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { OutsidePerson } from "@repo/chat-core/first-message";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
 import {
   dmChannelIdOf,
   NEW_GROUP_NOT_MEMBERS,
-  NEW_MESSAGE_MAX_PEOPLE,
   newGroupFailedBody,
   memberTitle,
   messageableMembers,
@@ -11,6 +11,13 @@ import {
   searchNewMessage,
   type DmSearchConversation,
 } from "./dm-search";
+import {
+  directFixture,
+  outsidePersonFixture,
+  sharedGroupFixture,
+} from "./shared-conversation-fixtures";
+import { othersIn } from "./shared-conversations";
+import type { SharedGroup } from "./shared-conversations-cache";
 
 const VIEWER = "viewer";
 const names = {
@@ -103,10 +110,6 @@ describe("New message (#6190)", () => {
       NEW_GROUP_NOT_MEMBERS,
     );
   });
-
-  it("stops at a group DM's size, the creator included", () => {
-    expect(NEW_MESSAGE_MAX_PEOPLE).toBe(9);
-  });
 });
 
 describe("searchNewMessage (#6450)", () => {
@@ -126,17 +129,16 @@ describe("searchNewMessage (#6450)", () => {
   );
   const find = (
     query: string,
-    pickedIds: string[] = [],
-    viewerId: string | null = VIEWER,
+    to: (string | OutsidePerson)[] = [],
+    among: Row[] = conversations,
   ) =>
     searchNewMessage<Row>({
       query,
-      pickedIds,
-      conversations,
+      to,
+      conversations: among,
       titleOf: (row) => row.title,
+      othersOf: (row) => othersIn(row, VIEWER, names),
       people,
-      names,
-      viewerId,
     });
   const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
   const userIds = (rows: { user_id: string }[]) =>
@@ -181,27 +183,10 @@ describe("searchNewMessage (#6450)", () => {
       member_ids: [VIEWER, "paul"],
       title: "Paul Carlson",
     };
-    const result = searchNewMessage<Row>({
-      query: "",
-      pickedIds: ["paul"],
-      conversations: [leftover, dm("dm-paul", "paul")],
-      titleOf: (row) => row.title,
-      people,
-      names,
-      viewerId: VIEWER,
-    });
-    expect(result.exact?.id).toBe("dm-paul");
     expect(
-      searchNewMessage<Row>({
-        query: "",
-        pickedIds: ["paul"],
-        conversations: [leftover],
-        titleOf: (row) => row.title,
-        people,
-        names,
-        viewerId: VIEWER,
-      }).exact,
-    ).toBeNull();
+      find("", ["paul"], [leftover, dm("dm-paul", "paul")]).exact?.id,
+    ).toBe("dm-paul");
+    expect(find("", ["paul"], [leftover]).exact).toBeNull();
   });
 
   it("with people picked, finds the groups that hold them and the name typed", () => {
@@ -214,26 +199,71 @@ describe("searchNewMessage (#6450)", () => {
     expect(ids(find("pauline", ["pauline"]).conversations)).toEqual([]);
   });
 
-  it("leaves the people picked out of the list", () => {
-    expect(userIds(find("pau", ["paul"]).people)).toEqual([
-      "pauline",
-      "hidden",
-    ]);
-  });
+  describe("with people of other chapters", () => {
+    const KAI = outsidePersonFixture();
+    const EVAN = {
+      user_id: "evan",
+      name: "Evan Ruiz",
+      avatar_url: null,
+      chapter_id: "chapter-1",
+    };
+    const kai = {
+      user_id: "kai",
+      name: "Kai Reyes",
+      avatar_url: null,
+      chapter_id: "delta",
+    };
+    const shared = (id: string, over: Partial<SharedGroup> = {}): Row => ({
+      ...sharedGroupFixture(id, { people: [EVAN, kai], ...over }),
+      member_ids: [],
+      title: over.name ?? "Evan Ruiz, Kai Reyes",
+    });
+    const direct: Row = {
+      ...directFixture("d-kai"),
+      member_ids: ["kai"],
+      title: "Kai Reyes",
+    };
 
-  it("offers nobody once To is full", () => {
-    const many = Array.from(
-      { length: NEW_MESSAGE_MAX_PEOPLE },
-      (_, i) => `m${i}`,
-    );
-    const result = find("", many);
-    expect(result.full).toBe(true);
-    expect(result.people).toEqual([]);
-  });
+    it("names the group with exactly them, for the chapter each is in it for", () => {
+      const both = shared("both", { name: "Rush week" });
+      expect(find("", ["evan", KAI], [both]).exact?.id).toBe("both");
+      expect(find("", [KAI], [both, direct]).exact?.id).toBe("d-kai");
+      const sigma = { ...KAI, chapter: { ...KAI.chapter, id: "sigma" } };
+      expect(find("", ["evan", sigma], [both]).exact).toBeNull();
+      // Here as a member, and not as someone of the other chapter.
+      expect(find("", ["evan", "kai"], [both]).exact).toBeNull();
+    });
 
-  it("matches no conversation by its members until the viewer is known", () => {
-    const result = find("", ["paul"], null);
-    expect(result.exact).toBeNull();
+    it("goes by who is in it now, and never by one everyone left", () => {
+      const three = shared("three", {
+        people: [EVAN, kai, { ...kai, user_id: "lee", name: "Lee Park" }],
+      });
+      expect(find("", ["evan", KAI], [three]).exact).toBeNull();
+      const gone = shared("gone", { people: [], closed: "gone" });
+      expect(find("", ["evan", KAI], [gone]).exact).toBeNull();
+    });
+
+    it("never takes one for the chapter's own group of the same people", () => {
+      const own = shared("own", {
+        people: [EVAN, { ...EVAN, user_id: "pauline" }],
+      });
+      expect(find("", ["evan", "pauline"], [own]).exact).toBeNull();
+      expect(find("", ["evan", "pauline"], [own, group]).exact?.id).toBe(
+        "group",
+      );
+    });
+
+    it("finds them by the name of anyone in them, among those holding everyone picked", () => {
+      const both = shared("both", { name: "Rush week" });
+      expect(ids(find("kai", [], [both, direct]).conversations)).toEqual([
+        "d-kai",
+        "both",
+      ]);
+      expect(ids(find("evan", [KAI], [both, direct]).conversations)).toEqual([
+        "both",
+      ]);
+      expect(ids(find("rush", [], [both]).conversations)).toEqual(["both"]);
+    });
   });
 });
 

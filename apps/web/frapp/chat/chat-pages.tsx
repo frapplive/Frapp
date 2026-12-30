@@ -29,7 +29,6 @@ import {
   useSidebarThreads,
 } from "@repo/hooks";
 import { onFirstTry, useFirstHold } from "@repo/hooks/first-try";
-import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { useKeptView } from "@repo/hooks/kept-view";
@@ -41,6 +40,7 @@ import {
   useRequestsRow,
 } from "@repo/hooks/message-requests";
 import {
+  conversationMatches,
   isOutsideRow,
   useAllChannels,
   useAllLatest,
@@ -245,7 +245,7 @@ export function MessagesPage() {
   );
   const shown = search.trim()
     ? ordered.filter((channel) =>
-        optionMatchesSearch({ label: titleOf(channel) }, search),
+        conversationMatches(channel, titleOf(channel), search),
       )
     : ordered;
   const shared = useSharedConversations().data;
@@ -311,13 +311,7 @@ export function MessagesPage() {
       go(chatAddress(channel.id, "direct"));
       askPane(channel.id, "pinned");
     },
-    conversations: {
-      titleOf: (channel) => titleOf(channel as ChatChannel),
-      // The open one left the list: Messages shows the list again.
-      onLeft: (channelId) => {
-        if (open?.id === channelId) go(CONVERSATION_PATHS.direct, "replace");
-      },
-    },
+    conversations: { titleOf: (channel) => titleOf(channel as ChatChannel) },
   });
 
   const previewOf = (channel: ChatChannel) => {

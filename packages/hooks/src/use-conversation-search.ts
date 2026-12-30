@@ -52,6 +52,7 @@ type SearchedChannel = {
   name: string;
   type: string;
   member_ids?: string[] | null;
+  people?: readonly { name: string }[];
 };
 
 /** A message a search found, as its row draws it. */

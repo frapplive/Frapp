@@ -146,13 +146,10 @@ type AsyncMutation<TVariables> = {
 
 type BlockMutation = {
   isPending: boolean;
-  mutate: (
+  mutateAsync: (
     userId: string,
-    options?: {
-      onSuccess?: () => void;
-      onError?: (error: unknown) => void;
-    },
-  ) => void;
+    options?: { onSuccess?: () => void; onError?: () => void },
+  ) => Promise<unknown>;
 };
 
 /**
@@ -404,24 +401,30 @@ export function useBlockForm({
     pending: block.isPending,
     confirm: () => {
       if (!target) return;
-      block.mutate(target.userId, {
-        onSuccess: () => {
-          onClose();
-          toasts.say(blockedLine(name));
-          onBlocked?.();
-        },
-        onError: (error) => {
-          onClose();
-          const gone =
-            isMemberNotFound(error) ||
-            (met !== null && "requestId" in met && statusOf(error) === 404);
-          if (gone) onNotAMember?.(target.userId);
-          toasts.sayFailed(
-            blockFailedTitle(name),
-            gone ? notThere(met) : errorCopy(error, BLOCK_FAILURE_BODY),
-          );
-        },
-      });
+      // The card this is asked from can close while it is sent, which drops the
+      // two callbacks: there is nothing to close or leave then. What came of it
+      // is said all the same, so that goes by the promise.
+      block
+        .mutateAsync(target.userId, {
+          onSuccess: () => {
+            onClose();
+            onBlocked?.();
+          },
+          onError: onClose,
+        })
+        .then(
+          () => toasts.say(blockedLine(name)),
+          (error: unknown) => {
+            const gone =
+              isMemberNotFound(error) ||
+              (met !== null && "requestId" in met && statusOf(error) === 404);
+            if (gone) onNotAMember?.(target.userId);
+            toasts.sayFailed(
+              blockFailedTitle(name),
+              gone ? notThere(met) : errorCopy(error, BLOCK_FAILURE_BODY),
+            );
+          },
+        );
     },
   };
 }

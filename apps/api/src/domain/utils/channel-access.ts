@@ -1,7 +1,6 @@
 import {
   channelAccessEntry,
   channelListEntry,
-  isOneToOne,
   type ChatMessageChange,
 } from '@repo/validation';
 import { SystemPermissions } from '../constants/permissions';
@@ -246,18 +245,6 @@ export function listsNameGroups(
   const named = (list: readonly string[] | null) =>
     (list ?? []).some((entry) => entry.startsWith('group:'));
   return named(channel.who_can_see) || named(channel.who_can_post);
-}
-
-/**
- * Whether a channel takes message threads (#3785). Channels and group DMs do,
- * read-only ones included; two people's own conversation does not in slice 1,
- * and the audit log (system-write only) never does. `canAccessChannel` with `operation:
- * 'thread'` still decides whether this caller may write in one.
- */
-export function channelAllowsThreads(
-  channel: Pick<ChannelAccessRecord, 'type' | 'is_audit_log'>,
-): boolean {
-  return !isOneToOne(channel) && channel.is_audit_log !== true;
 }
 
 /**

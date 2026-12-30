@@ -63,6 +63,18 @@ describe("naming a group conversation", () => {
     expect(
       nameGroupConversationFailure({ statusCode: 400 }, "group-dm-9"),
     ).toBe(CONVERSATION_MENU_WORDS.nameReserved);
+    // Between chapters.
+    expect(nameGroupConversationFailure({ statusCode: 404 }, "Crew")).toBe(
+      CONVERSATION_MENU_WORDS.nameLeft,
+    );
+    const refused = (code: string, message: string) =>
+      nameGroupConversationFailure({ statusCode: 403, code, message }, "Crew");
+    expect(refused("chat.shared_closed", "You can't write here now.")).toBe(
+      CONVERSATION_MENU_WORDS.nameArchived,
+    );
+    expect(refused("chat.shared_stopped", "Stopped for a week.")).toBe(
+      "Stopped for a week.",
+    );
     const other = nameGroupConversationFailure({ statusCode: 500 }, "Crew");
     expect(other).not.toMatch(/500|Internal/);
     expect(other.length).toBeGreaterThan(0);

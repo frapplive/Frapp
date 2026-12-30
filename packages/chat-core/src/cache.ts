@@ -562,8 +562,7 @@ export function locateRow(
 
 /**
  * Marks an optimistic message as failed (4xx) so the UI can offer retry, or,
- * with `final`, only Discard: the server refused it because its module is
- * off (#5448).
+ * with `final`, only Discard: sending it again fails too (`_final`).
  */
 export function markFailed(
   cache: ChannelCache,

@@ -42,6 +42,9 @@ const state = vi.hoisted(() => ({
   startDirect: vi.fn(),
   startDm: vi.fn(),
   startGroup: vi.fn(),
+  /** Who of the member's own chapter can be in a group with another. */
+  groupIds: undefined as string[] | undefined,
+  startShared: vi.fn(),
   toasts: [] as string[],
 }));
 
@@ -159,6 +162,8 @@ vi.mock("@repo/hooks/other-chapters", async (importOriginal) => {
       };
     },
     useStartDirect: () => ({ mutateAsync: state.startDirect }),
+    useGroupPeople: () => ({ data: state.groupIds, isError: false }),
+    useStartGroup: () => ({ mutateAsync: state.startShared }),
   };
 });
 vi.mock("@repo/hooks/message-requests", async (importOriginal) => ({
@@ -218,7 +223,6 @@ import {
 import {
   DM_SEARCH_CHECKING_BLOCK_LIST,
   dmSearchNoMatches,
-  NEW_MESSAGE_MAX_PEOPLE,
   NEW_MESSAGE_MEMBERS_FAILED,
   NEW_MESSAGE_TITLE,
 } from "@repo/hooks/dm-search";
@@ -226,6 +230,7 @@ import {
   directFixture,
   outsidePersonFixture,
   sentRequestFixture,
+  sharedGroupFixture,
   sharedListFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 import {
@@ -295,6 +300,11 @@ describe("a new message on the phone", () => {
     state.startDirect = vi.fn(async () => ({ id: "made-direct" }));
     state.startDm = vi.fn(async () => ({ id: "made-dm" }));
     state.startGroup = vi.fn(async () => ({ id: "made-group" }));
+    state.groupIds = undefined;
+    state.startShared = vi.fn(async () => ({
+      conversation: sharedGroupFixture("made-shared", { texts_left: 3 }),
+      created: true,
+    }));
     state.toasts = [];
     keepNewMessageDraft("me", "chapter", { to: [], text: "" });
   });
@@ -304,7 +314,19 @@ describe("a new message on the phone", () => {
   });
 
   const queries = new QueryClient();
+  /** The boxes given the keyboard, in order, by what each was called at first. */
+  const focused: string[] = [];
+  const createNodeMock = ({ props }: { props: unknown }) => {
+    const { accessibilityLabel = "" } = props as {
+      accessibilityLabel?: string;
+    };
+    return {
+      focus: () => focused.push(accessibilityLabel),
+      scrollToEnd: () => undefined,
+    };
+  };
   const draw = async () => {
+    focused.length = 0;
     await act(async () => {
       tree = create(
         <QueryClientProvider client={queries}>
@@ -312,6 +334,7 @@ describe("a new message on the phone", () => {
             <NewMessageScreen />
           </FrappUi>
         </QueryClientProvider>,
+        { createNodeMock },
       );
     });
     return tree!;
@@ -367,6 +390,9 @@ describe("a new message on the phone", () => {
 
   describe("someone at another chapter", () => {
     const KAI = outsidePersonFixture();
+    const LEE = outsidePersonFixture({ user_id: "lee", name: "Lee Marsh" });
+    /** Someone nobody else can be put beside. */
+    const ALONE = outsidePersonFixture({ can_group: false });
     const CHAPTERS_ROW = {
       title: BETWEEN_WORDS.otherChapters,
       line: "Westfield University",
@@ -456,14 +482,15 @@ describe("a new message on the phone", () => {
       expect(lines).not.toContain(BETWEEN_WORDS.otherChapters);
     });
 
-    it("says nothing of a list of people that didn't load, once they are in To", async () => {
+    it("says nothing of a list of people that didn't load, to someone written to alone", async () => {
       state.roster = { ...state.roster, data: undefined, isError: true };
-      act(() => writeDraftToOutside("me", "chapter", KAI));
+      act(() => writeDraftToOutside("me", "chapter", [ALONE]));
       await draw();
       expect(screenText(tree!)).not.toContain(NEW_MESSAGE_MEMBERS_FAILED);
     });
 
     it("is written to alone, and starts the conversation with what was typed", async () => {
+      state.outside = [ALONE];
       await draw();
       await write("Mixer on Friday?");
       await type("kai");
@@ -487,7 +514,7 @@ describe("a new message on the phone", () => {
     it("shows who was picked on a screen over it, with the words kept", async () => {
       await draw();
       await write("Mixer on Friday?");
-      act(() => writeDraftToOutside("me", "chapter", KAI));
+      act(() => writeDraftToOutside("me", "chapter", [KAI]));
       expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Kai Reyes")]);
       expect(box().props.value).toBe("Mixer on Friday?");
       await press(NEW_MESSAGE_WORDS.remove("Kai Reyes"));
@@ -495,10 +522,165 @@ describe("a new message on the phone", () => {
       expect(rows()).toContain("Maya Chen");
     });
 
+    it("takes several, with only those of the chapter's own who can be beside them, and starts one group", async () => {
+      state.outside = [KAI, ALONE];
+      state.groupIds = ["u4"];
+      await draw();
+      await type("kai");
+      await press("Kai Reyes, President");
+      expect(rows()).toEqual(["Maya Chen"]);
+      await press("Maya Chen");
+      expect(chips()).toEqual([
+        NEW_MESSAGE_WORDS.remove("Kai Reyes"),
+        NEW_MESSAGE_WORDS.remove("Maya Chen"),
+      ]);
+      expect(box().props.accessibilityLabel).toBe(
+        COMPOSER_WORDS.personPlaceholder("Kai Reyes, Maya Chen"),
+      );
+      await write("Mixer on the 16th?");
+      await press(COMPOSER_WORDS.send);
+      expect(state.startShared).toHaveBeenCalledExactlyOnceWith({
+        people: [
+          { user_id: "kai", chapter_id: "delta" },
+          { user_id: "u4", chapter_id: "chapter" },
+        ],
+      });
+      expect(router.replace).toHaveBeenCalledWith(channelPath("made-shared"));
+      expect(takeFirstMessage("made-shared")?.text).toBe("Mixer on the 16th?");
+    });
+
+    it("keeps the keyboard in To after each one picked, by a press or by return", async () => {
+      state.outside = [KAI, LEE];
+      state.groupIds = [];
+      await draw();
+      await type("kai");
+      await press("Kai Reyes, President");
+      expect(focused).toEqual([NEW_MESSAGE_WORDS.to]);
+      await type("lee");
+      await act(async () => to().props.onSubmitEditing());
+      expect(chips()).toHaveLength(2);
+      expect(focused).toEqual([NEW_MESSAGE_WORDS.to, NEW_MESSAGE_WORDS.to]);
+    });
+
+    it("gives the keyboard to the words once nobody can be beside who was picked", async () => {
+      state.outside = [ALONE];
+      await draw();
+      await type("kai");
+      await press("Kai Reyes, President");
+      expect(to()).toBeUndefined();
+      expect(focused).toEqual([NEW_MESSAGE_WORDS.placeholder]);
+    });
+
+    it.each([
+      ["Message all", [KAI, LEE], { all: true }],
+      ["Message on somebody's card", [KAI], {}],
+    ])(
+      "gives the message box the keyboard after %s",
+      async (_, people, how) => {
+        // Pressed on a screen over New message, then with none under it.
+        await draw();
+        act(() => writeDraftToOutside("me", "chapter", people, how));
+        expect(focused).toEqual([NEW_MESSAGE_WORDS.placeholder]);
+        // There is still a box to type another name in.
+        expect(to()).toBeDefined();
+        act(() => tree!.unmount());
+        await draw();
+        expect(focused).toEqual([
+          COMPOSER_WORDS.personPlaceholder(
+            people.map(({ name }) => name).join(", "),
+          ),
+        ]);
+      },
+    );
+
+    it("focuses nothing behind the request a press opens, and keeps the keyboard where nothing opened", async () => {
+      state.outside = [outsidePersonFixture({ reach: "sent" })];
+      await draw();
+      await type("kai");
+      await press("Kai Reyes");
+      expect(state.toasts).toEqual([BETWEEN_WORDS.alreadyAsked]);
+      expect(focused).toEqual([NEW_MESSAGE_WORDS.to]);
+      act(() => tree!.unmount());
+      state.shared = sharedListFixture([], {
+        requests: { received: [], sent: [sentRequestFixture("q1")] },
+      });
+      await draw();
+      await type("kai");
+      await press("Kai Reyes");
+      expect(router.replace).toHaveBeenCalledWith(requestPath("q1"));
+      expect(focused).toEqual([]);
+    });
+
+    it("focuses nothing behind a conversation a press opens", async () => {
+      state.channels = [{ ...directFixture("sdm"), name: "Kai Reyes" }];
+      await draw();
+      await type("kai");
+      await press("Kai Reyes, Delta Nu Rho");
+      expect(router.replace).toHaveBeenCalledWith(channelPath("sdm"));
+      expect(focused).toEqual([]);
+    });
+
+    it("holds the people's place until who can be beside them is known", async () => {
+      act(() =>
+        writeDraftToOutside("me", "chapter", [
+          KAI,
+          outsidePersonFixture({ user_id: "andre", name: "Andre Hargrove" }),
+        ]),
+      );
+      await draw();
+      expect(rows()).toEqual([]);
+      expect(
+        tree!.root.findAll(
+          (node) => node.props.accessibilityLabel === NEW_MESSAGE_WORDS.loading,
+        ).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it("says To is full at 20 with another chapter in it", async () => {
+      state.groupIds = ["u4"];
+      act(() =>
+        writeDraftToOutside(
+          "me",
+          "chapter",
+          Array.from({ length: 19 }, (_, at) =>
+            outsidePersonFixture({ user_id: `p${at}`, name: `Person ${at}` }),
+          ),
+        ),
+      );
+      await draw();
+      expect(chips()).toHaveLength(19);
+      expect(rows()).toEqual([]);
+      expect(screenText(tree!)).toContain(NEW_MESSAGE_WORDS.full(20));
+    });
+
+    it("writes into the group these people already have", async () => {
+      const row = sharedGroupFixture("g1", {
+        people: [
+          { ...KAI, chapter_id: "delta" },
+          {
+            user_id: "u4",
+            name: "Maya Chen",
+            avatar_url: null,
+            chapter_id: "chapter",
+          },
+        ],
+        my_chapter_id: "chapter",
+      });
+      state.groupIds = ["u4"];
+      state.channels = [{ ...row, name: "", member_ids: ["kai", "u4"] }];
+      state.shared = sharedListFixture([], { groups: [row] });
+      keepNewMessageDraft("me", "chapter", { to: [KAI, "u4"], text: "Hi" });
+      await draw();
+      expect(rows()[0]).toMatch(/^Kai Reyes, Maya Chen/);
+      await press(COMPOSER_WORDS.send);
+      expect(state.startShared).not.toHaveBeenCalled();
+      expect(router.replace).toHaveBeenCalledWith(channelPath("g1"));
+    });
+
     it("offers the conversation there is, by its chapter too", async () => {
       state.channels = [{ ...directFixture("sdm"), name: "Kai Reyes" }];
       state.shared = sharedListFixture([], { direct: [directFixture("sdm")] });
-      act(() => writeDraftToOutside("me", "chapter", KAI));
+      act(() => writeDraftToOutside("me", "chapter", [KAI]));
       await draw();
       expect(rows()[0]).toMatch(/^Kai Reyes, Delta Nu Rho/);
       await write("Hi");
@@ -509,7 +691,10 @@ describe("a new message on the phone", () => {
   });
 
   describe("an officer with a different job at another chapter", () => {
-    const KAI = outsidePersonFixture({ reach: "request" });
+    const KAI = outsidePersonFixture({
+      reach: "request",
+      can_group: false,
+    });
     const note = () => screenText(tree!).includes(BETWEEN_WORDS.goesAsRequest);
     beforeEach(() => {
       state.chaptersRow = {
@@ -547,14 +732,14 @@ describe("a new message on the phone", () => {
     });
 
     it("can't be sent more than a request holds, and nobody else is told of one", async () => {
-      act(() => writeDraftToOutside("me", "chapter", KAI));
+      act(() => writeDraftToOutside("me", "chapter", [KAI]));
       await draw();
       await write("a".repeat(SHARED_REQUEST_MAX_CHARS + 1));
       await act(async () => sendButton().props.onPress());
       expect(state.ask).not.toHaveBeenCalled();
       expect(screenText(tree!)).toContain(BETWEEN_WORDS.requestTooLong);
       act(() => tree!.unmount());
-      act(() => writeDraftToOutside("me", "chapter", outsidePersonFixture()));
+      act(() => writeDraftToOutside("me", "chapter", [outsidePersonFixture()]));
       await draw();
       expect(note()).toBe(false);
     });
@@ -701,18 +886,25 @@ describe("a new message on the phone", () => {
       ).toBeGreaterThan(0);
     });
 
-    it("says To is full at the most a group may hold", async () => {
-      const many = Array.from(
-        { length: NEW_MESSAGE_MAX_PEOPLE },
-        (_, i) => `p${i}`,
-      );
+    it.each([
+      ["says To is full at the most a group may hold", null, false],
+      [
+        "says that of the chapter's own to somebody who finds others elsewhere",
+        { title: "", line: null, chapters: [], coming: false },
+        true,
+      ],
+    ])("%s", async (_, chaptersRow, inChapter) => {
+      state.chaptersRow = chaptersRow;
+      const many = Array.from({ length: 9 }, (_, i) => `p${i}`);
       state.roster.data = many.map((user_id) => ({
         user_id,
         display_name: `Person ${user_id}`,
       }));
       keepNewMessageDraft("me", "chapter", { to: many, text: "" });
       await draw();
-      expect(screenText(tree!)).toContain(NEW_MESSAGE_WORDS.full);
+      expect(screenText(tree!)).toContain(
+        NEW_MESSAGE_WORDS.full(10, inChapter),
+      );
     });
 
     it("says nobody matches in one line", async () => {

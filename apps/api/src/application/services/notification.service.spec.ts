@@ -3529,6 +3529,30 @@ describe('NotificationService', () => {
       ).toEqual(['has it']);
     });
 
+    it('pushes one about a group only to a phone that says it opens them', async () => {
+      const older = {
+        ...basePushToken,
+        opens_shared_chats: true,
+        opens_shared_direct: true,
+      };
+      mockPushTokenRepo.findByUser.mockResolvedValue([
+        { ...older, token: 'job channels only', opens_shared_direct: false },
+        { ...older, token: 'before groups', opens: ['requests'] },
+        { ...older, token: 'has them', opens: ['requests', 'groups'] },
+      ]);
+      const row = notice('n-1', 'formal', { data: { group: true } });
+      mockNotificationRepo.create.mockResolvedValue(row);
+
+      await service.notifyUser('u-1', 'ch-1', {
+        title: 'Formal',
+        body: 'Theo Grant: Friday?',
+        data: row.data,
+      });
+      expect(
+        mockPushProvider.sendToUser.mock.calls[0][0].map(({ token }) => token),
+      ).toEqual(['has them']);
+    });
+
     it('fails rather than show a row it could not check', async () => {
       findSeats.mockRejectedValue(new Error('seats unreadable'));
       mockNotificationRepo.findByUser.mockResolvedValue([

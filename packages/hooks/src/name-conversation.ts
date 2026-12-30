@@ -7,12 +7,13 @@
  * for its people.
  */
 import { useState } from "react";
-import { responseStatusOf, statusOf } from "@repo/api-sdk";
+import { codeOf, responseStatusOf, statusOf } from "@repo/api-sdk";
 import {
   CONVERSATION_MENU_WORDS,
   isUnnamedGroupDmName,
+  SHARED_CLOSED_CODE,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { errorCopy, sentRefusalOf } from "./error-copy";
 import { useNameGroupConversation } from "./use-chat";
 import { useFieldFailure } from "./use-failure-line";
 
@@ -63,16 +64,21 @@ export function groupNameCheck(
  * A refused rename, as a sentence. The API answers 400 for a name that reads
  * as its own `group-dm-…` and for a group everyone else left (archived), so
  * the name sent tells the two apart: {@link groupNameCheck} keeps the first
- * from being sent, leaving the second. 403 means the viewer left on another
- * device. Everything else (offline, busy, a 5xx) goes through the shared map
+ * from being sent, leaving the second. Between chapters that one has a code.
+ * 403, or 404 there, means the viewer left on another device. Everything else (offline, busy, a 5xx) goes through the shared map
  * ({@link errorCopy}).
  */
 export function nameGroupConversationFailure(
   error: unknown,
   sent: string | null,
 ): string {
+  if (codeOf(error) === SHARED_CLOSED_CODE) {
+    return CONVERSATION_MENU_WORDS.nameArchived;
+  }
+  const refused = sentRefusalOf(error, "chat.shared_");
+  if (refused) return refused;
   const status = statusOf(error) ?? responseStatusOf(error);
-  if (status === 403) return CONVERSATION_MENU_WORDS.nameLeft;
+  if (status === 403 || status === 404) return CONVERSATION_MENU_WORDS.nameLeft;
   if (status === 400) {
     return sent !== null && isUnnamedGroupDmName(sent)
       ? CONVERSATION_MENU_WORDS.nameReserved

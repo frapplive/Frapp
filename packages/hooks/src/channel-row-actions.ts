@@ -3,6 +3,7 @@ import {
   canCreateChannel,
   isBetweenChapters,
   isDirectChannel,
+  isGroupConversation,
   isOneToOne,
 } from "@repo/validation";
 import { isSystemChannel } from "./channel-start";
@@ -82,6 +83,10 @@ export interface ChannelRowActionInput {
     photo_album_id?: string | null;
     /** Someone at another chapter has written in it. */
     can_report?: boolean;
+    /** How many texts are left before anyone answers, `null` once they have. */
+    texts_left?: number | null;
+    /** Everyone else has left it. */
+    closed?: unknown;
   };
   /** The row is unread by the server's counts. Unknown counts are `false`. */
   unread: boolean;
@@ -154,8 +159,13 @@ export function channelRowActions({
     if (unread) own.push("mark-read");
     own.push("notifications");
     const outside = isOneToOne(channel);
+    const group = surface.group === true && isGroupConversation(channel);
+    // A name reaches people who never answered, so it waits for one who has.
+    if (group && !channel.closed && typeof channel.texts_left !== "number")
+      own.push("name");
     if (surface.people && !outside) own.push("people");
     if (surface.copyLink) own.push("copy-link");
+    if (group) own.push("leave");
     if (canHideConversation(channel) && !channel.hidden) own.push("hide");
     if (surface.report && outside && channel.can_report) own.push("report");
     return { member: own, officer: [] };

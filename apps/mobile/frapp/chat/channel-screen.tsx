@@ -18,7 +18,6 @@ import {
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
-import { channelAllowsThreads } from "@repo/chat-core/message-actions";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
@@ -33,6 +32,7 @@ import {
   ConversationPeopleProvider,
   conversationTitle,
   isCouncilRow,
+  isGroupRow,
   isOutsideRow,
   useAskPostStage,
   useConversationPeople,
@@ -49,6 +49,7 @@ import {
   useIsCouncil,
 } from "@repo/hooks";
 import { useConversationFace } from "@repo/hooks/conversation-face";
+import { outsideGroupLine } from "@repo/hooks/shared-conversations";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { gifComposerCard } from "@repo/chat-core/composer-card";
 import * as Sentry from "@sentry/react-native";
@@ -63,6 +64,7 @@ import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useReceipt } from "@repo/hooks/conversation-receipt";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
+  allowsThreads,
   BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -323,7 +325,7 @@ export function ChannelScreen({
 
 /**
  * Who a conversation between chapters is with, and what a press on that opens:
- * a council's people, or the card of the one other person. Theirs opens
+ * its people, or the card of the one other person. Theirs opens
  * nothing once either of you can't read it any more.
  */
 function whoLine(
@@ -336,6 +338,12 @@ function whoLine(
         channel.officers,
         channel.council_officers,
       ),
+      opens: membersPath(channel.id),
+    };
+  }
+  if (isGroupRow(channel)) {
+    return {
+      words: outsideGroupLine(channel),
       opens: membersPath(channel.id),
     };
   }
@@ -470,7 +478,7 @@ function Conversation({
   // so coming back finds the list where it was (#6979). Web's rule for where
   // threads are offered: not a direct conversation, not the audit log. The
   // press-and-hold menu's "Reply in a thread" (#6978) pushes the same.
-  const threads = channelAllowsThreads(channel);
+  const threads = allowsThreads(channel);
   const channelId = channel.id;
   const openThread = useCallback(
     (message: ChatMessage) => router.push(threadPath(channelId, message.id)),

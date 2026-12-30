@@ -1,10 +1,13 @@
 import { createElement, type ReactNode } from "react";
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useConversationFace } from "./conversation-face";
+import { useConversationFace, useGroupFaces } from "./conversation-face";
 import { memberAvatarPaintByHue } from "./member-avatar-color";
 import { MemberAvatarPaintContext } from "./member-avatar-paint";
-import { directFixture } from "./shared-conversation-fixtures";
+import {
+  directFixture,
+  sharedGroupFixture,
+} from "./shared-conversation-fixtures";
 import { createHookWrapper } from "./test-utils";
 
 const paint = memberAvatarPaintByHue((hue) => ({ fill: hue, text: "ink" }));
@@ -72,5 +75,36 @@ describe("useConversationFace", () => {
         }),
       ),
     ).toEqual({ src: null, tint: null });
+  });
+
+  it("is a group's first few others, by the names they go by there", async () => {
+    const { result } = renderHook(useGroupFaces, { wrapper });
+    const own = { id: "g", type: "GROUP_DM", member_ids: ["me", "kai", "b"] };
+    await waitFor(() =>
+      expect(result.current(own, 1)).toEqual([
+        {
+          key: "kai",
+          name: "Kai",
+          src: "https://cdn.test/here.png",
+          tint: paint("kai", "#ff0000"),
+        },
+      ]),
+    );
+    // On the roster here too, and there for another chapter.
+    expect(result.current(sharedGroupFixture("g-1"), 3)).toEqual([
+      {
+        key: "kai",
+        name: "Kai Reyes",
+        src: "https://cdn.test/kai.png",
+        tint: paint("kai", null),
+      },
+      {
+        key: "reid",
+        name: "Reid Miller",
+        src: null,
+        tint: paint("reid", null),
+      },
+    ]);
+    expect(result.current(directFixture("d2"), 3)).toEqual([]);
   });
 });

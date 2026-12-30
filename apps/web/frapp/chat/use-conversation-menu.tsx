@@ -43,7 +43,7 @@ export function useConversationMenu(input: {
   between: boolean;
   /** The conversation takes answers to its cards (`channelTakesCardAnswers`). */
   takesAnswers: boolean;
-  /** It offers threads (`channelAllowsThreads`). */
+  /** It offers threads (`allowsThreads`). */
   threads: boolean;
   chat: Pick<
     ReturnType<typeof useChatChannel>,

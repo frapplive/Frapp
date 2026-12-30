@@ -37,6 +37,7 @@ const NOT_QUIET_ROUTES: Record<string, string> = {
   'SharedConversationController.people': 'Reading who is in a conversation.',
   'SharedConversationController.sendRequest': 'Asking, never answering.',
   'SharedConversationController.start': 'Writing to someone.',
+  'SharedConversationController.startGroup': 'Writing to people.',
   'SuggestionController.list': 'Reading the board.',
   'SuggestionController.matches': 'Reading the board.',
   'SuggestionController.read': 'Reading the board.',

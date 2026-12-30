@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
+import { notSentOf } from "@repo/chat-core/message-actions";
 import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import type { ChatHintState } from "@repo/hooks/chat-hints";
 import type { ThreadReplies } from "@repo/hooks/thread-replies";
-import { MESSAGE_WORDS } from "@repo/validation";
+import { MESSAGE_MENU_WORDS } from "@repo/validation";
+import { copyText } from "@repo/ui/phone/copy";
 import { MessageLine } from "@repo/ui/phone/message-line";
 import { MessageMarks } from "@repo/ui/phone/message-words";
 import { ReadLine } from "@repo/ui/phone/read-mark";
@@ -130,10 +132,7 @@ function ForwardedCopy({ parts }: { parts: RowParts }): ReactNode {
   );
 }
 
-/**
- * A send that failed: why, Retry and Discard. One refused because its module
- * is off has only Discard (#5448).
- */
+/** A message that couldn't be sent: why, and what can be done about it. */
 function NotSentLine({
   message,
   kit,
@@ -143,21 +142,11 @@ function NotSentLine({
   kit: RowKit;
   own: boolean;
 }) {
-  const discard = {
-    label: MESSAGE_WORDS.discard,
-    danger: true,
-    onPress: () => kit.discard(message),
-  };
-  const retry = {
-    label: MESSAGE_WORDS.retry,
-    onPress: () => kit.retry(message),
-  };
-  return (
-    <MessageLine
-      ink="bad"
-      says={(message._final && message._error) || MESSAGE_WORDS.notSent}
-      actions={message._final ? [discard] : [retry, discard]}
-      own={own}
-    />
-  );
+  const line = notSentOf(message, {
+    retry: () => kit.retry(message),
+    copy: (words, target) =>
+      void copyText(words, MESSAGE_MENU_WORDS.copied, target),
+    discard: () => kit.discard(message),
+  });
+  return <MessageLine ink="bad" {...line} own={own} />;
 }

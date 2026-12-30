@@ -25,6 +25,7 @@
 
 import {
   displayNameOrNull,
+  isGroupConversation,
   isUnnamedGroupDmName,
   memberFallbackLabel,
   memberLabel,
@@ -86,6 +87,12 @@ export interface DirectChannelNameInput {
   name: string;
   type: string;
   member_ids: string[];
+  /**
+   * Everyone else in a group between chapters, by the name they go by outside
+   * their chapter. Named from here, never the roster: a nickname there is their
+   * chapter's own.
+   */
+  people?: readonly { name: string }[] | null;
 }
 
 const DM_PLACEHOLDER = "Direct message";
@@ -112,8 +119,7 @@ export function directChannelDisplayName(
   names: DisplayNameMap,
 ): string {
   const isDm = channel.type === "DM";
-  const isGroupDm = channel.type === "GROUP_DM";
-  if (!isDm && !isGroupDm) return channel.name;
+  if (!isDm && !isGroupConversation(channel)) return channel.name;
 
   // A blank stored name counts as "no title", not as a title. `CreateGroupDmDto`
   // accepts `name: ""` (optional, no non-empty check), and on web the resolved
@@ -129,6 +135,10 @@ export function directChannelDisplayName(
   if (!isGenerated) return channel.name;
 
   const placeholder = isDm ? DM_PLACEHOLDER : GROUP_DM_PLACEHOLDER;
+  if (channel.type === "SHARED_GROUP") {
+    const everyone = (channel.people ?? []).map(({ name }) => name);
+    return peopleTitle(everyone, everyone.length) ?? placeholder;
+  }
   if (!viewerId) return placeholder;
 
   const otherIds = channel.member_ids.filter((id) => id !== viewerId);
@@ -136,17 +146,20 @@ export function directChannelDisplayName(
     .map((id) => resolveDisplayName(names, id))
     .filter((name): name is string => name !== null);
 
-  const [first] = others;
-  if (first === undefined) return placeholder;
-  if (isDm) return first;
+  if (isDm) return others[0] ?? placeholder;
+  return peopleTitle(others, otherIds.length) ?? placeholder;
+}
 
-  const shown = others.slice(0, GROUP_DM_NAMES_SHOWN).join(", ");
+/** The first of `names`, and how many of `count` people they leave out. */
+function peopleTitle(names: readonly string[], count: number): string | null {
+  if (names.length === 0) return null;
+  const shown = names.slice(0, GROUP_DM_NAMES_SHOWN).join(", ");
   // Counted against every other participant, not just the named ones. Counting
   // resolved names would understate the thread — a twelve-person group DM where
   // only four members have set a name would read as a four-person conversation,
   // and two different groups sharing three named members would render the same
   // title.
-  const remaining = otherIds.length - GROUP_DM_NAMES_SHOWN;
+  const remaining = count - GROUP_DM_NAMES_SHOWN;
   return remaining > 0 ? `${shown} +${remaining}` : shown;
 }
 
@@ -272,7 +285,9 @@ export function resolveAuthorLabel(
  * phone, so one conversation never reads two ways. A channel keeps its name.
  */
 export function conversationTitle(
-  channel: { name: string; type: string; member_ids?: string[] | null },
+  channel: Omit<DirectChannelNameInput, "member_ids"> & {
+    member_ids?: string[] | null;
+  },
   viewerId: string | null,
   names: DisplayNameMap,
 ): string {
@@ -281,6 +296,7 @@ export function conversationTitle(
       name: channel.name,
       type: channel.type,
       member_ids: channel.member_ids ?? [],
+      people: channel.people,
     },
     viewerId,
     names,

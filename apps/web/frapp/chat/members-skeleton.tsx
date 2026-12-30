@@ -26,10 +26,13 @@ const WIDTHS = [
 /** Who can read a conversation, while it loads: its search, then the list's own rows. */
 export function MembersSkeleton({
   searchable = false,
+  held = [WIDTHS.length],
   className,
 }: {
   /** The list will carry its search. */
   searchable?: boolean;
+  /** How many rows stand under each heading. */
+  held?: readonly number[];
   className?: string;
 }) {
   return (
@@ -41,17 +44,19 @@ export function MembersSkeleton({
       )}
     >
       {searchable ? <SkeletonControl size="base" /> : null}
-      <div aria-hidden="true" className="fr:-mx-2">
-        <div className="fr:px-2">
-          <SkeletonHeading />
-        </div>
-        {WIDTHS.map((width, index) => (
-          <div key={index} className={MEMBER_ROW_CLASS}>
-            <SkeletonFace />
-            <SkeletonLine width={width} />
+      {held.map((rows, heading) => (
+        <div key={heading} aria-hidden="true" className="fr:-mx-2 fr:shrink-0">
+          <div className="fr:px-2">
+            <SkeletonHeading />
           </div>
-        ))}
-      </div>
+          {Array.from({ length: rows }, (_, index) => (
+            <div key={index} className={MEMBER_ROW_CLASS}>
+              <SkeletonFace />
+              <SkeletonLine width={WIDTHS[index % WIDTHS.length]} />
+            </div>
+          ))}
+        </div>
+      ))}
     </Skeleton>
   );
 }

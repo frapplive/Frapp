@@ -171,6 +171,42 @@ describe("channelRowActions", () => {
     }
   });
 
+  it("offers a group between chapters its people and Leave, and Name once somebody answered", () => {
+    const offered = (over: { texts_left?: number | null; closed?: string }) =>
+      channelRowActions(
+        input({
+          channel: {
+            type: "SHARED_GROUP",
+            name: "",
+            texts_left: null,
+            ...over,
+          },
+          permissions: ["*"],
+          unread: true,
+          pinned: false,
+          surface: {
+            ...MOBILE,
+            copyLink: true,
+            people: true,
+            group: true,
+            report: true,
+          },
+        }),
+      );
+    const rest = ["notifications", "people", "copy-link", "leave"];
+    expect(offered({})).toEqual({
+      member: ["mark-read", "notifications", "name", ...rest.slice(1)],
+      officer: [],
+    });
+    for (const over of [
+      { texts_left: 3 },
+      { texts_left: 0 },
+      { closed: "gone" },
+    ]) {
+      expect(offered(over).member).toEqual(["mark-read", ...rest]);
+    }
+  });
+
   it("offers a conversation with someone at another chapter only what is the member's own, then Report", () => {
     const offered = (over: { hidden?: boolean; can_report?: boolean } = {}) =>
       channelRowActions(

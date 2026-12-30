@@ -1,4 +1,5 @@
 import { db, miss } from "../harness.mjs";
+import { at, call, callable, check, one, q, rows, schoolOf, undone } from "../school-people.mjs";
 
 // ─── Functional: a member chooses to be found by other chapters ─────────────
 // (members_can_be_found.sql)
@@ -18,33 +19,6 @@ console.log("\n=== Functional: members who choose to be found ===");
 
 const id = (end) => `c9343000-0000-4000-8000-${String(end).padStart(12, "0")}`;
 
-const check = (name, got, want) => {
-  const [a, b] = [JSON.stringify(got), JSON.stringify(want)];
-  if (a === b) {
-    console.log(`OK    ${name}`);
-  } else {
-    miss();
-    console.log(`MISS  ${name}\n        ↳ got ${a}, want ${b}`);
-  }
-};
-const q = async (sql, params = []) => (await db.query(sql, params)).rows;
-const one = async (sql, params) => (await q(sql, params))[0];
-/** What one call of a function answers. */
-const call = async (fn, ...args) =>
-  (await one(`select ${fn}(${args.map((_, i) => `$${i + 1}`).join(", ")}) as r`, args)).r;
-/** The rows of one. */
-const rows = (fn, ...args) =>
-  q(`select * from ${fn}(${args.map((_, i) => `$${i + 1}`).join(", ")})`, args);
-/** Runs `fn` and takes back everything it wrote. */
-const undone = async (fn) => {
-  await db.exec("savepoint undone");
-  try {
-    return await fn();
-  } finally {
-    await db.exec("rollback to savepoint undone; release savepoint undone");
-  }
-};
-
 try {
   await db.exec("begin");
   await db.exec(`
@@ -56,79 +30,7 @@ try {
 
   // ── The school ────────────────────────────────────────────────────────────
 
-  let made = 100;
-  const next = () => id((made += 1));
-  const school = async (name, short) => {
-    const s = next();
-    await q(`insert into schools (id, name, short_name, status) values ($1, $2, $3, 'verified')`, [s, name, short]);
-    return s;
-  };
-  const link = (s, c, primary = true) =>
-    q(`insert into school_chapters (school_id, chapter_id, status, is_primary) values ($1, $2, 'active', $3)`, [
-      s,
-      c,
-      primary,
-    ]);
-  const vouch = async (s, c) => {
-    const { name } = await one(`select name from chapters where id = $1`, [c]);
-    await q(`select * from check_school_chapter($1, $2, $3, null, null)`, [s, c, name]);
-  };
-  const chapter = async (name, s, checked = true) => {
-    const c = next();
-    await q(`insert into chapters (id, name, university) values ($1, $2, 'TT')`, [c, name]);
-    // The one a trigger gives every member, as in a real chapter.
-    await role(c, "Everyone");
-    await link(s, c);
-    if (checked) await vouch(s, c);
-    return c;
-  };
-  const SYSTEM = {
-    President: "PRESIDENT",
-    Member: "MEMBER",
-    "New Member": "NEW_MEMBER",
-    Alumni: "ALUMNI",
-    Everyone: "EVERYONE",
-  };
-  const ALLOWS = {
-    President: ["*"],
-    Delegate: ["members:view", "council:chapters_manage"],
-  };
-  const role = async (c, name) => {
-    await q(
-      `insert into roles (chapter_id, name, system_key, permissions) values ($1, $2, $3, $4)
-       on conflict (chapter_id, name) do nothing`,
-      [c, name, SYSTEM[name] ?? null, ALLOWS[name] ?? ["members:view"]],
-    );
-    return (await one(`select id from roles where chapter_id = $1 and name = $2`, [c, name])).id;
-  };
-  const give = async (who, ...names) =>
-    q(`update members set role_ids = $3 where user_id = $1 and chapter_id = $2`, [
-      who.user,
-      who.c,
-      await Promise.all(names.map((name) => role(who.c, name))),
-    ]);
-  const join = async (who, ...names) => {
-    await q(`insert into members (user_id, chapter_id, created_at) values ($1, $2, '2026-01-01')`, [who.user, who.c]);
-    await give(who, ...names);
-    return who;
-  };
-  const ring = (who, name) =>
-    q(
-      `insert into user_release_rings (user_id, ring) values ($1, $2)
-       on conflict (user_id) do update set ring = excluded.ring`,
-      [who.user, name],
-    );
-  const person = async (name, c, ...names) => {
-    const who = { user: next(), c, name };
-    await q(`insert into users (id, supabase_auth_id, email, display_name) values ($1, $1, $2, $3)`, [
-      who.user,
-      `${who.user}@found.test`,
-      name,
-    ]);
-    await ring(who, "beta");
-    return join(who, ...names);
-  };
-  const at = (who, c) => ({ ...who, c });
+  const { next, school, link, vouch, chapter, council, role, give, join, leave, ring, person, stop } = schoolOf(id);
 
   const TECH = await school("Test Tech", "TT");
   const OTHER = await school("Other State", "OS");
@@ -139,13 +41,7 @@ try {
   ];
   const UNCHECKED = await chapter("Upsilon", TECH, false);
   const FAR = await chapter("Far", OTHER);
-  const COUNCIL = next();
-  await q(
-    `insert into chapters (id, name, university, kind, council_type, recruitment_model,
-                           council_school_id, org_archetype, council_verified_at)
-     values ($1, 'IFC', 'TT', 'council', 'ifc', 'open_bidding', $2, 'council', now())`,
-    [COUNCIL, TECH],
-  );
+  const COUNCIL = await council("IFC", TECH);
 
   // Alpha looks, and Beta is looked at.
   const ann = await person("Ann Reyes", A, "Social chair", "Member");
@@ -187,9 +83,6 @@ try {
        values ($1, $2, $3, 'hi', clock_timestamp()) returning id`,
       [channel, who.user, who.c],
     );
-  const stop = (who) => q(`insert into chat_shared_stops (user_id) values ($1)`, [who.user]);
-  const leave = (who) =>
-    q(`delete from members where user_id = $1 and chapter_id = $2`, [who.user, who.c]);
   const isOn = async (who) =>
     (await q(`select 1 from chat_findable_members where user_id = $1 and chapter_id = $2`, [who.user, who.c]))
       .length === 1;
@@ -824,15 +717,6 @@ try {
     "members_who_may_be_found",
     "officer_job_roles",
   ];
-  const callable = async (who) =>
-    (
-      await q(
-        `select proname from pg_proc
-          where pronamespace = 'public'::regnamespace and proname = any ($2)
-            and has_function_privilege($1, oid, 'execute') order by proname collate "C"`,
-        [who, [...CALLED, ...INSIDE]],
-      )
-    ).map((r) => r.proname);
   check(
     "the API calls the setting's two and nothing else here, and no client calls any",
     [
@@ -842,9 +726,9 @@ try {
           [[...CALLED, ...INSIDE]],
         )
       ).n,
-      await callable("service_role"),
-      await callable("authenticated"),
-      await callable("anon"),
+      await callable("service_role", [...CALLED, ...INSIDE]),
+      await callable("authenticated", [...CALLED, ...INSIDE]),
+      await callable("anon", [...CALLED, ...INSIDE]),
     ],
     [CALLED.length + INSIDE.length, CALLED, [], []],
   );

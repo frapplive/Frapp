@@ -124,8 +124,7 @@ function Line({ line }: { line: TopLine }) {
       accessibilityRole="button"
       accessibilityLabel={line.label ?? line.words}
       onPress={line.onPress}
-      // Not up: the name over it is a door of its own.
-      hitSlop={{ ...SMALL_SYMBOL_REACH, top: 0 }}
+      hitSlop={LINE_REACH}
       style={({ pressed }) => pressed && styles.pressed}
     >
       {words}
@@ -180,6 +179,12 @@ export function TopPlace({
 
 /** The name answers a touch across 44, up from the line under it. */
 const NAME_REACH = { top: size.touch - size.controlSmall };
+/** The line does too, all of it down: the name over it is a door of its own. */
+const LINE_REACH = {
+  ...SMALL_SYMBOL_REACH,
+  top: 0,
+  bottom: size.touch - (text("meta").lineHeight ?? 0),
+};
 
 const styles = StyleSheet.create({
   row: {

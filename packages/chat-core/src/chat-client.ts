@@ -24,6 +24,7 @@ import {
   CHAT_TIMED_OUT_CODE,
   CHAT_TIMED_OUT_REFUSAL,
   SHARED_CONVERSATIONS_KEY,
+  NEW_SHARED_GROUP_REFUSED,
   SHARED_CLOSED_CODE,
   SHARED_CLOSED_REFUSAL,
   SHARED_STOPPED_CODE,
@@ -528,6 +529,25 @@ export function refreshHoldIfRefused(
 }
 
 /**
+ * Whether these were the first words to a group between chapters, and somebody
+ * in it can't be anymore: the group never starts, so sending them again fails
+ * every time. The list still says it is open, and says of one everybody left
+ * that it isn't.
+ */
+function firstWordsRefused(
+  queryClient: QueryClient,
+  channelId: string,
+  error: unknown,
+): boolean {
+  if (codeOf(error) !== SHARED_CLOSED_CODE) return false;
+  const groups = queryClient.getQueryData<{
+    groups?: { id: string; latest: unknown; closed: unknown }[];
+  }>(SHARED_CONVERSATIONS_KEY)?.groups;
+  const group = groups?.find(({ id }) => id === channelId);
+  return group !== undefined && group.latest === null && group.closed === null;
+}
+
+/**
  * Re-reads Needs you after the member answered a card, or closed one, so its
  * row leaves the section at once rather than at the next poll (#8301).
  */
@@ -854,13 +874,22 @@ async function queueAndPost(
   } catch (err) {
     refreshHoldIfRefused(ctx.queryClient, err);
     const classified = classifyChatError(err);
-    const { terminal, status, final } = classified;
+    const { terminal, status } = classified;
+    const firstRefused = firstWordsRefused(
+      ctx.queryClient,
+      args.channelId,
+      err,
+    );
+    const final = classified.final || firstRefused;
     // A 429 reads as the one-minute sentence, unless it is a busy server's,
     // which `classifyChatError` words as busy. The row's Retry is the remedy
     // either way.
     const throttled = status === 429;
-    const message =
-      throttled && !classified.busy ? RATE_LIMITED_COPY : classified.message;
+    const message = firstRefused
+      ? NEW_SHARED_GROUP_REFUSED
+      : throttled && !classified.busy
+        ? RATE_LIMITED_COPY
+        : classified.message;
     if (terminal || unsaved) {
       patchCache(ctx.queryClient, args.channelId, (cache) =>
         markFailed(cache, clientId, message, { final }),

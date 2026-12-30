@@ -51,7 +51,12 @@ const report = (over: Partial<TeamReport> = {}): TeamReport => ({
   messages: [],
   attachments: { count: 0, kinds: [] },
   message_gone: false,
-  where: { council_name: "State IFC", job: "Social chair", direct: false },
+  where: {
+    council_name: "State IFC",
+    job: "Social chair",
+    direct: false,
+    group: false,
+  },
   person: { name: "Jordan Ellis", chapter_name: "Delta Nu Rho" },
   reported_by: { name: "Avery Lin", chapter_name: "Beta Theta Omega" },
   stop: null,
@@ -60,7 +65,7 @@ const report = (over: Partial<TeamReport> = {}): TeamReport => ({
 });
 
 /** What a request and `declines` answer, which were in no conversation. */
-const NOWHERE = { council_name: null, job: null, direct: false };
+const NOWHERE = { council_name: null, job: null, direct: false, group: false };
 
 const ok = (data: unknown) => ({
   data,
@@ -135,7 +140,7 @@ describe("Frapp's own reports", () => {
           words,
           created_at: ago(said.length - index),
         })),
-        where: { council_name: null, job: null, direct: true },
+        where: { ...NOWHERE, direct: true },
       }),
     );
     open();
@@ -145,8 +150,7 @@ describe("Frapp's own reports", () => {
     expect(
       screen.getByText(
         WORDS.where("conversation", {
-          council_name: null,
-          job: null,
+          ...NOWHERE,
           direct: true,
         })!,
       ),
@@ -202,6 +206,13 @@ describe("Frapp's own reports", () => {
     expect(
       screen.queryByRole("menuitem", { name: WORDS.removeMessage }),
     ).toBeNull();
+  });
+
+  it("says a message was sent in a group, which no council has", async () => {
+    shows(report({ where: { ...NOWHERE, group: true } }));
+    open();
+    const card = await screen.findByRole("listitem");
+    expect(within(card).getByText("A group conversation")).toBeInTheDocument();
   });
 
   it("shows someone nobody reported as the count that filed it, and no more", async () => {

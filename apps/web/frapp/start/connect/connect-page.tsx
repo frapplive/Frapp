@@ -186,7 +186,7 @@ function Words({ title, connect }: { title: string; connect: Connect }) {
           <Says title={title} />
           <Chapter connect={connect} />
           <Account connect={connect} />
-          <Reads />
+          <Reads recruitment={connect.recruitment} />
           <Button
             label={START_WORDS.connect}
             variant="main"
@@ -283,7 +283,7 @@ function Chapter({
 }
 
 /** What the app can read of the chapter, and what it never can. */
-function Reads() {
+function Reads({ recruitment }: { recruitment: string }) {
   return (
     <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1.5 fr:px-1 fr:py-0 fr:text-body">
       {START_WORDS.connectReads.map((line) => (
@@ -294,11 +294,11 @@ function Reads() {
           <span className="fr:text-text">{line}</span>
         </li>
       ))}
-      <li className="fr:flex fr:items-center fr:gap-2.5 fr:text-text-muted">
-        <span className="fr:flex fr:text-text-faint">
+      <li className="fr:flex fr:items-start fr:gap-2.5 fr:text-text-muted">
+        <span className="fr:flex fr:shrink-0 fr:text-text-faint">
           <Symbol name="minus" size="regular" />
         </span>
-        {START_WORDS.connectNever}
+        {START_WORDS.connectNever(recruitment)}
       </li>
     </ul>
   );

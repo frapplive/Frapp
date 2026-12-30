@@ -9,6 +9,7 @@ import {
 import {
   BETWEEN_WORDS as WORDS,
   joinNames,
+  MAX_SHARED_GROUP_PEOPLE,
   SHARED_NOT_FOUND_REFUSAL,
 } from "@repo/validation";
 import {
@@ -32,9 +33,15 @@ import {
   type OutsideTenant,
 } from "./other-chapters";
 import { useAllChannels, useSharedConversations } from "./shared-conversations";
-import { reachNow, requestsIn, type MetIn } from "./shared-conversations-cache";
+import {
+  groupsIn,
+  reachNow,
+  requestsIn,
+  type MetIn,
+} from "./shared-conversations-cache";
 import { useIsCouncil } from "./tenant-kind";
 import { useBlockedUserIds } from "./use-chat-safety";
+import { useViewerUserId } from "./use-user";
 
 /**
  * What the screens that find someone at another chapter say, worked out once
@@ -203,7 +210,7 @@ export function useOtherChaptersList(query: string): {
             ? WORDS.noPeople
             : WORDS.noChapters
           : nothing && typed && !found.coming && !found.failed
-            ? dmSearchNoMatches(typed, true)
+            ? dmSearchNoMatches(typed, "everywhere")
             : null,
     searchable,
     chapters,
@@ -211,6 +218,19 @@ export function useOtherChaptersList(query: string): {
     peopleComing: found.coming && people.length === 0,
     peopleFailed: peopleFailure(found),
   };
+}
+
+/** An exec board one message can go to: every one of them, or nobody. */
+function messageAll(
+  exec: readonly OutsidePerson[] | undefined,
+  viewerId: string | null,
+): OutsidePerson[] | null {
+  if (!exec || exec.length < 2 || exec.length >= MAX_SHARED_GROUP_PEOPLE) {
+    return null;
+  }
+  return exec.every((each) => each.can_group && each.user_id !== viewerId)
+    ? [...exec]
+    : null;
 }
 
 /** One other chapter's page: its plate, then who can be written to. */
@@ -221,29 +241,40 @@ export function useOtherChapterPage(chapterId: string | null): {
   chapter: OutsideTenant | null;
   school: string | null;
   /** The rows say what each does, and leave the chapter to the page. */
-  sections: { title: string; people: OutsidePersonRow[] }[];
+  sections: {
+    title: string;
+    people: OutsidePersonRow[];
+    /** Whom Message all writes to, on the exec board alone; `null` for none. */
+    all: OutsidePerson[] | null;
+  }[];
 } {
   const read = useOtherChapter(chapterId);
   // Whoever was read before can't be written to anymore.
   const gone = statusOf(read.error) === 404;
   const data = gone ? undefined : read.data;
+  const viewerId = useViewerUserId();
   const sections = useMemo(
     () =>
       [
-        { title: WORDS.execBoard, people: data?.exec ?? [] },
-        { title: WORDS.officers, people: data?.officers ?? [] },
-        { title: WORDS.members, people: data?.members ?? [] },
+        {
+          title: WORDS.execBoard,
+          people: data?.exec ?? [],
+          all: messageAll(data?.exec, viewerId),
+        },
+        { title: WORDS.officers, people: data?.officers ?? [], all: null },
+        { title: WORDS.members, people: data?.members ?? [], all: null },
       ]
         .filter(({ people }) => people.length > 0)
-        .map(({ title, people }) => ({
+        .map(({ title, people, all }) => ({
           title,
+          all,
           people: people.map((person) => ({
             key: outsidePersonKey(person),
             person,
             line: person.title ?? "",
           })),
         })),
-    [data],
+    [data, viewerId],
   );
   return {
     loading: !data && !read.isError && chapterId !== null,
@@ -299,7 +330,8 @@ export const blockAction = (name: string, of: MetIn): OutsideAction => ({
 /**
  * Someone at another chapter, as their card shows them. Report and Block act on
  * what they wrote, so both wait for a conversation with them or a request from
- * them; someone who was only sent one has neither. Message is left off for
+ * them; someone who was only sent one has neither. In a group with them Block
+ * needs no words of theirs. Message is left off for
  * someone they blocked, for whoever they are reading already (`openIn`,
  * `openInRequest` or the conversation around the card), and where there is
  * nothing it could open.
@@ -359,7 +391,17 @@ export function useOutsideCard(
     actions.push(reportAction(reportable));
   }
   // Their request first, since a block answers it too.
-  const blockable = theirRequest ?? (channelId ? { channelId } : null);
+  const group = groupsIn(list).find(
+    ({ id, people }) =>
+      id === around &&
+      people.some(
+        (person) =>
+          person.user_id === card?.user_id &&
+          person.chapter_id === card.chapter.id,
+      ),
+  );
+  const metIn = channelId ?? group?.id;
+  const blockable = theirRequest ?? (metIn ? { channelId: metIn } : null);
   if (card && blockable && !card.blocked) {
     actions.push(blockAction(card.name, blockable));
   }
@@ -431,6 +473,7 @@ function useSeatCard(
             bio: null,
             channel_id: null,
             reach: "none",
+            can_group: false,
             blocked: ids.has(person.user_id),
           }
         : null,
