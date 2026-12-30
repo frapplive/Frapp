@@ -279,7 +279,9 @@ export const START_WORDS = {
   /* Connecting the reader's own Claude or ChatGPT (`AI_APPS`). */
   connectTitle: (app: string) => `Connect ${app}`,
   connectReads: ["Reads tasks, events and minutes", "Reads names and roles"],
-  connectNever: "Not messages, recruitment or contact info",
+  /** The page goes by the chapter's own word, such as Rush. */
+  connectNever: (recruitment: string) =>
+    `Not messages, the ${recruitment} page or contact info`,
   connect: "Connect",
   connectTerms: {
     lead: (app: string) => `${app}'s `,
