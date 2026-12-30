@@ -428,6 +428,24 @@ export const record: RecordFact = (name, facts) => {
   }
 };
 
+/**
+ * What the apps send without anybody pressing for it, by `METHOD route`: read
+ * marks, this phone's push token, and questions too long for an address.
+ * Nobody waits on one, so it counts as the reads around it do.
+ */
+export const SENT_BY_ITSELF: ReadonlySet<string> = new Set([
+  "POST /v1/channels/{id}/read",
+  "POST /v1/channels/{id}/threads/{rootId}/read",
+  "POST /v1/channels/{id}/important/seen",
+  "PATCH /v1/notifications/{id}/read",
+  "PUT /v1/users/me/whats-new",
+  "POST /v1/push-tokens",
+  "POST /v1/analytics/events",
+  "POST /v1/channels/messages/deleted",
+  "POST /v1/channels/{id}/messages/avatars",
+  "POST /v1/frapp-links/resolve",
+]);
+
 /** A call got no answer, and none has been answered since: `request-failed` said so. */
 let dropped = false;
 
@@ -437,9 +455,11 @@ let dropped = false;
  * failed. The route is the contract's pattern, which holds no ids.
  *
  * The recorder has a row for each. PostHog's event is what the failures of a
- * day are counted by, so of the reads that got no answer it hears only what
- * somebody could have seen: none that ran while the app was away, and one for
- * a connection that dropped, not one for each thing the screen was reading.
+ * day are counted by, so of the reads that got no answer, and of what the app
+ * sends by itself ({@link SENT_BY_ITSELF}), it hears only what somebody could
+ * have seen: none that ran while the app was away, and one for a connection
+ * that dropped, not one for each thing the screen was asking for. A write
+ * somebody made always counts.
  */
 export function recordCall(
   call: StartedCall & {
@@ -476,7 +496,9 @@ export function recordCall(
         }),
       );
     };
-    if (status !== null || !call.read) return tell();
+    const unasked =
+      call.read || SENT_BY_ITSELF.has(`${call.method} ${call.route}`);
+    if (status !== null || !unasked) return tell();
     // A browser fails a closing page's reads just before the page hears that
     // it is going, so whether anybody could see it is known a moment later.
     setTimeout(() => {

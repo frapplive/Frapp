@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindPostHogAdapterForTests,
@@ -6,6 +8,7 @@ import {
   record,
   recordCall,
   applyAnalyticsOptOut,
+  SENT_BY_ITSELF,
 } from "./posthog-adapter";
 import { setRecorder, type Recorder } from "./recorder";
 import {
@@ -273,13 +276,38 @@ describe("captureUiEvent", () => {
       expect(ends("tasks", none)).toEqual(["tasks"]);
     });
 
-    it("never hide a write that was lost", () => {
+    it("count as one with what the app sent by itself, and none of either while it was away", () => {
+      const mark = { method: "POST", read: false };
+      const sent = "channels/{id}/read";
+      expect(ends(sent, { ...none, error: away }, mark)).toEqual([]);
+      expect(ends(sent, none, mark)).toEqual([sent]);
+      expect(ends("events", none)).toEqual([]);
+      expect(ends(sent, none, mark)).toEqual([]);
+      const refused = { outcome: "refused", status: 403, code: null } as const;
+      expect(ends(sent, refused, mark)).toEqual([sent]);
+    });
+
+    it("never hide a write somebody made", () => {
       const write = { method: "POST", read: false };
       expect(ends("events", none)).toEqual(["events"]);
       expect(ends("tasks", none, write)).toEqual(["tasks"]);
       expect(ends("tasks", { ...none, error: away }, write)).toEqual(["tasks"]);
       expect(ends("events", none)).toEqual([]);
     });
+  });
+
+  it("names only calls the contract has as sent by the app itself", () => {
+    const { paths } = JSON.parse(
+      readFileSync(
+        resolve(__dirname, "../../../apps/api/openapi.json"),
+        "utf8",
+      ),
+    ) as { paths: Record<string, object> };
+    const missing = [...SENT_BY_ITSELF].filter((call) => {
+      const [method, route] = call.split(" ") as [string, string];
+      return !(method.toLowerCase() in (paths[route] ?? {}));
+    });
+    expect(missing).toEqual([]);
   });
 
   it("drops a sheet name built from data", () => {
