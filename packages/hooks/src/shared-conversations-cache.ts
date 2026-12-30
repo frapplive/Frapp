@@ -15,9 +15,9 @@ export type SharedConversations =
 export type SharedCouncil = SharedConversations["councils"][number];
 /** One conversation in it. */
 export type SharedConversation = SharedCouncil["channels"][number];
-/** Two officers at two chapters writing to each other. */
+/** Two people at two chapters writing to each other. */
 export type SharedDirect = SharedConversations["direct"][number];
-/** A first message that waits for the officer it was sent to. */
+/** A first message that waits for whoever it was sent to. */
 export type SentRequest = components["schemas"]["SentRequestDto"];
 /** One that waits for the caller. */
 export type ReceivedRequest = components["schemas"]["ReceivedRequestDto"];

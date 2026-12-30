@@ -20,6 +20,7 @@ import {
   voteQuorumProblem,
   voterRolesAfter,
 } from "./recruitment-settings";
+import { RUSH_SETTINGS_COPY } from "@repo/validation";
 import { createHookWrapper } from "./test-utils";
 import type { InterestFormQuestion } from "./use-interest-form";
 import type { RushSettings, RushStage, RushTag } from "./use-rush-pipeline";
@@ -202,7 +203,7 @@ describe("bidVoteSettings", () => {
   it("says how many people quorum comes to, from the server's count", () => {
     expect(draw({ vote_member_count: 47 }).quorum).toEqual({
       percent: 50,
-      of: "24 of 47",
+      of: "At least 24 of 47 voters have to answer for a name to get a result.",
     });
     expect(draw({ vote_member_count: 0 }).quorum.of).toBeNull();
   });
@@ -211,7 +212,9 @@ describe("bidVoteSettings", () => {
     const saving = { vote_role_ids: ["actives", "exec"] };
     const picked = draw({ vote_member_count: 47 }, { saving });
     expect(picked.who.value).toBe("2 roles");
-    expect(picked.quorum.of).toBe("3 of 5");
+    expect(picked.quorum.of).toBe(
+      "At least 3 of 5 voters have to answer for a name to get a result.",
+    );
     expect(
       draw({ vote_member_count: 47 }, { saving, members: undefined }).quorum.of,
     ).toBeNull();
@@ -219,7 +222,10 @@ describe("bidVoteSettings", () => {
     expect(
       draw({ vote_member_count: 47 }, { saving: { vote_quorum_percent: 100 } })
         .quorum,
-    ).toEqual({ percent: 100, of: "47 of 47" });
+    ).toEqual({
+      percent: 100,
+      of: "At least 47 of 47 voters have to answer for a name to get a result.",
+    });
   });
 
   it("reads the other three", () => {
@@ -518,5 +524,31 @@ describe("questions", () => {
     ).toEqual(["Minor", "Hometown"]);
     expect(questionsWith(list, question({ id: "q3" })).length).toBe(3);
     expect(questionsWithout(list, "q1").map((q) => q.id)).toEqual(["q2"]);
+  });
+});
+
+describe("Quorum, in words (#9448)", () => {
+  it("says one voter as one", () => {
+    expect(RUSH_SETTINGS_COPY.voting.quorumOf(1, 1)).toBe(
+      "The one voter has to answer for a name to get a result.",
+    );
+  });
+});
+
+describe("Yes votes to pass, in words (#9448)", () => {
+  const line = RUSH_SETTINGS_COPY.voting.passHint;
+  it("says the share as the database counts it", () => {
+    expect(line(50)).toBe(
+      "More than half of the yes and no votes on a name have to be yes.",
+    );
+    expect(line(67)).toBe(
+      "At least two thirds of the yes and no votes on a name have to be yes.",
+    );
+    expect(line(75)).toBe(
+      "At least 75% of the yes and no votes on a name have to be yes.",
+    );
+    expect(line(100)).toBe(
+      "All of the yes and no votes on a name have to be yes.",
+    );
   });
 });

@@ -16,6 +16,8 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { INBOX_FIRST_PAGE_SIZE, isJoinRequestNotice } from "@repo/validation";
+import { failureLine } from "./error-copy";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Query keys for this module.
@@ -903,37 +905,64 @@ export function useUpdateUserSettings() {
 /** The settings that are one on-or-off switch, each `true` by default. */
 type UserSettingSwitch = "read_receipts" | "autoplay_gifs";
 
+/** What the row of a {@link SettingSwitch} says. */
+export type SettingSwitchCopy = {
+  label: string;
+  description: string;
+};
+
+/** A switch a Settings row draws, which saves as it is pressed. */
+export type SettingSwitch = {
+  enabled: boolean;
+  /** Its value is known. */
+  ready: boolean;
+  /** Its value is being read for the first time. */
+  loading: boolean;
+  setEnabled: (next: boolean) => void;
+  /** A save is on its way. */
+  pending: boolean;
+};
+
 /**
  * One on-or-off switch from the member's settings, for a Settings row: its
  * value (`true`, the server's default, until the read answers), whether the
  * read has answered, and how to flip it. A change is optimistic
- * (`useUpdateUserSettings`), and a failure rolls back and shows in `failed`.
+ * (`useUpdateUserSettings`), and a failure rolls back and goes to `tell`, the
+ * app's `tellAs`.
  *
- * `afterSave` runs once the save settles either way. It rides the promise,
+ * `afterSave` runs once the save settles either way. Both ride the promise,
  * not a per-call `onSettled`, which TanStack skips once the calling screen
  * unmounts, and a member often leaves Settings before the save answers.
  */
 export function useUserSettingSwitch(
   field: UserSettingSwitch,
-  afterSave?: () => void,
-) {
+  {
+    saveFailed,
+    tell,
+    afterSave,
+  }: {
+    /** What a save that failed opens with. */
+    saveFailed: string;
+    tell: Tell;
+    afterSave?: () => void;
+  },
+): SettingSwitch {
   const settings = useUserSettings();
   const update = useUpdateUserSettings();
   const { mutateAsync } = update;
   const setEnabled = useCallback(
     (next: boolean) => {
       void mutateAsync({ [field]: next })
-        .catch(() => undefined)
+        .catch((error) => tell(failureLine(error, saveFailed), "failed"))
         .finally(() => afterSave?.());
     },
-    [mutateAsync, field, afterSave],
+    [mutateAsync, field, saveFailed, tell, afterSave],
   );
   return {
     enabled: settings.data?.[field] ?? true,
     ready: settings.data !== undefined,
+    loading: settings.isLoading,
     setEnabled,
     pending: update.isPending,
-    /** What refused the last change, or null. */
-    failed: update.isError ? update.error : null,
   };
 }

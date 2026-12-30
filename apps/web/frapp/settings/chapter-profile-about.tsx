@@ -36,6 +36,7 @@ import {
   ReadOnlyLine,
   SkeletonField,
 } from "./chapter-profile-field";
+import { Footnote } from "./footnote";
 import { SavedField } from "./saved-field";
 import { SkeletonSection } from "./skeleton-section";
 
@@ -276,9 +277,7 @@ export function VocabularyView({
           })}
         </Fields>
       </div>
-      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-        {CHAPTER_TAB_COPY.vocabularyHint(settings.archetype)}
-      </p>
+      <Footnote>{CHAPTER_TAB_COPY.vocabularyHint(settings.archetype)}</Footnote>
     </ConfigGate>
   );
 }

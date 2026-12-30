@@ -133,6 +133,9 @@ export function sharedListFixture(
   return {
     stopped: null,
     finder: "none",
+    // As the API answers an officer. A member who can be found says so in `over`.
+    finds_people: over.finder === "open",
+    findable: null,
     direct: [],
     requests: { received: [], sent: [] },
     councils: [
@@ -183,6 +186,7 @@ type ChatReads = Record<
 export function nothingShared(chat: ChatReads) {
   return {
     useSharedConversations: () => ({ data: undefined }),
+    useFindableOffered: () => false,
     useSharedLatest: () => ({ data: undefined }),
     useAllChannels: chat.useChannels,
     useAllUnread: chat.useChannelUnreadCounts,
@@ -198,6 +202,7 @@ export function nothingShared(chat: ChatReads) {
 export function noOtherChapters() {
   return {
     useFinderState: () => "none" as const,
+    useFindsPeople: () => false,
     useOtherChaptersRow: () => null,
     useOutsidePeople: () => ({
       people: [],

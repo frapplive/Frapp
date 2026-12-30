@@ -54,7 +54,7 @@ import { useQueryOnline } from "./use-query-online";
 import { useViewerUserId } from "./use-user";
 
 /**
- * The first message to an officer who can only be asked
+ * The first message to someone who can only be asked
  * (`spec/behavior/chat/between-chapters.md`): the ones a member sent, the ones
  * they were sent, and one of them open. A request is no conversation until it is
  * accepted. It has no channel, so it is never among them, and nothing here gives

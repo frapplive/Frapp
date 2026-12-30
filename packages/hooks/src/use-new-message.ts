@@ -58,6 +58,7 @@ import {
   outsideRows,
   peopleFailure,
   useFinderState,
+  useFindsPeople,
   useOtherChaptersRow,
 } from "./other-chapters-view";
 import { isOutsideRow, useSharedConversations } from "./shared-conversations";
@@ -111,7 +112,7 @@ const CONVERSATIONS_SHOWN = 3;
  * draft. Leaving keeps the people and the words for the pencil to bring
  * back, and a start that answers after it closed sends nothing.
  *
- * To an officer who can only be asked, the words go as a request
+ * To someone who can only be asked, the words go as a request
  * (`asRequest`), which isn't a conversation yet: it opens in New message's
  * place, on its own. Someone already asked is never put in To.
  */
@@ -157,6 +158,7 @@ export function useNewMessage<C extends NewMessageConversation>({
   const faceOf = useConversationFace();
   const outsideFace = useOutsideFace();
   const finder = useFinderState();
+  const findsPeople = useFindsPeople();
   const chaptersRow = useOtherChaptersRow();
   const isCouncil = useIsCouncil();
 
@@ -289,10 +291,8 @@ export function useNewMessage<C extends NewMessageConversation>({
   );
   const elsewhere = useOutsidePeople(query, {
     enabled:
-      finder === "open" &&
-      draftOwner !== null &&
-      !outside &&
-      picked.length === 0,
+      findsPeople && draftOwner !== null && !outside && picked.length === 0,
+    namesOnly: finder !== "open",
   });
   // Written to alone, so someone whose conversation is already listed over
   // them would be the same press twice. One that takes no words anymore isn't.

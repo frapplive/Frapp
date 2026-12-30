@@ -32,6 +32,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "@repo/ui/web/toast";
+import { Footnote } from "./footnote";
 import {
   downloadLink,
   exportReportRows,
@@ -66,9 +67,7 @@ export function ReportView({
       <div className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={WORDS.kinds[kind]} />
         <Filters report={report} />
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {WORDS.holds[kind]}
-        </p>
+        <Footnote>{WORDS.holds[kind]}</Footnote>
       </div>
       <div>
         <Button

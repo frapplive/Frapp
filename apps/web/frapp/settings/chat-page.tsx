@@ -1,7 +1,6 @@
 "use client";
 
-import { failureLine } from "@repo/hooks/error-copy";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   BLOCKED_MEMBERS_ERROR_TITLE,
   BLOCKED_MEMBERS_OFFLINE_BODY,
@@ -22,8 +21,8 @@ import {
   useReadReceiptsSetting,
   useUserSettings,
   type SettingsPageView,
-  type useUserSettingSwitch,
 } from "@repo/hooks";
+import { useFindable } from "@repo/hooks/findable";
 import { settingMark } from "@repo/hooks/settings-search";
 import {
   useBlockedPeople,
@@ -31,7 +30,6 @@ import {
   type BlockedPerson,
 } from "@repo/hooks/use-blocked-people";
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
-import { useNetwork } from "@/lib/providers/network-provider";
 import { AskFirst } from "../chat/moderation-dialogs";
 import { TwoColumns } from "../ui/two-columns";
 import { Button } from "@repo/ui/web/button";
@@ -44,15 +42,21 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Switch } from "@repo/ui/web/switch";
-import { errorToast } from "@repo/ui/web/toast";
 import { Face } from "@repo/ui/web/face";
+import { FindableSection } from "./findable-section";
+import { Footnote } from "./footnote";
+import { SwitchRow } from "./switch-row";
+import { tellAs } from "@repo/ui/web/toast";
+
+/** Says a switch that couldn't be saved. */
+const tellSave = tellAs("chat-page: save failed");
 
 /**
  * Settings › Chat in the new Frapp (3F2, #7444; R12You): how the thread
  * draws on this browser, whether GIFs play on their own, read receipts on
- * direct messages, and Blocked members, a row with a count that opens the
- * list with Unblock inside the window. Every row saves at once.
+ * direct messages, Blocked members, a row with a count that opens the list
+ * with Unblock inside the window, and whether people at other chapters can
+ * find you. Every row saves at once.
  *
  * The phone's page is `apps/mobile/frapp/settings/chat-screen.tsx`: the
  * same rows in the same order and words.
@@ -63,8 +67,8 @@ export function ChatPage({ view: opened }: { view?: SettingsPageView }) {
     opened === "blocked" ? "blocked" : "page",
   );
   const settings = useUserSettings();
-  const gifs = useAutoplayGifsSetting();
-  const receipts = useReadReceiptsSetting();
+  const gifs = useAutoplayGifsSetting(tellSave);
+  const receipts = useReadReceiptsSetting(tellSave);
   return view === "blocked" ? (
     <BlockedMembers onBack={() => setView("page")} />
   ) : (
@@ -78,9 +82,7 @@ export function ChatPage({ view: opened }: { view?: SettingsPageView }) {
           <Group>
             <DensityRow />
           </Group>
-          <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-            {CHAT_PAGE_WORDS.densityLine.web}
-          </p>
+          <Footnote>{CHAT_PAGE_WORDS.densityLine.web}</Footnote>
         </section>
       }
       side={
@@ -107,6 +109,7 @@ export function ChatPage({ view: opened }: { view?: SettingsPageView }) {
           ) : null}
         </>
       }
+      rest={<OtherChapters />}
     />
   );
 }
@@ -138,49 +141,10 @@ function DensityRow() {
   );
 }
 
-/**
- * One account switch (`useUserSettingSwitch`): drawn once settings have
- * answered, so it never shows on and then flips off; held while a save is
- * in flight or offline, and a failed save is said in a toast.
- */
-function SwitchRow({
-  settingId,
-  copy,
-  setting,
-}: {
-  /** The Settings entry the row draws (`settingMark`). */
-  settingId: string;
-  copy: { label: string; description: string; saveFailed: string };
-  setting: ReturnType<typeof useUserSettingSwitch>;
-}) {
-  const { isOffline } = useNetwork();
-  // A failed save is said once, when it fails.
-  const failed = setting.failed;
-  useEffect(() => {
-    if (failed)
-      errorToast({
-        line: failureLine(failed, copy.saveFailed),
-        track: "chat-page: save failed",
-      });
-  }, [failed, copy.saveFailed]);
-  if (!setting.ready) return <SkeletonRow lead="none" size="compact" />;
-  return (
-    <Row
-      setting={settingId}
-      title={copy.label}
-      meta={copy.description}
-      wrap="whole"
-      trailing={
-        <Switch
-          track="chat-page: copy label"
-          label={copy.label}
-          checked={setting.enabled}
-          disabled={isOffline || setting.pending}
-          onCheckedChange={setting.setEnabled}
-        />
-      }
-    />
-  );
+/** Reads the switch apart from the page, which needn't draw again with the list it rides on. */
+function OtherChapters() {
+  const findable = useFindable(tellSave);
+  return findable && <FindableSection {...findable} />;
 }
 
 function BlockedRow({ onOpen }: { onOpen: () => void }) {
@@ -281,9 +245,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
           ))}
         </Group>
       )}
-      {note ? (
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{note}</p>
-      ) : null}
+      {note ? <Footnote>{note}</Footnote> : null}
       <AskFirst
         open={asking !== null}
         onClose={() => setAsking(null)}

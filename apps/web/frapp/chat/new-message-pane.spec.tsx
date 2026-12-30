@@ -152,6 +152,7 @@ vi.mock("@repo/hooks/other-chapters-view", async (importOriginal) => ({
     await import("@repo/hooks/shared-conversation-fixtures")
   ).noOtherChapters(),
   useFinderState: () => (page.chaptersRow ? "open" : "none"),
+  useFindsPeople: () => page.chaptersRow !== null,
   useOtherChaptersRow: () => page.chaptersRow,
 }));
 // An edit's `+` links read as the label a pick writes (#6990).

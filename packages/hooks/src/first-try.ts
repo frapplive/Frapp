@@ -26,6 +26,28 @@ export function onFirstTry(
 }
 
 /**
+ * Why a read has nothing to show, and the way to ask again. `null` while it has
+ * something, or hasn't failed. A read with nothing to show forgets its failure
+ * as it is tried again, which would take the card, and its Try again, from under
+ * the press, so this keeps it until the read answers.
+ */
+export function useFailedRead(
+  read: Pick<
+    UseQueryResult,
+    "data" | "error" | "errorUpdateCount" | "isFetching" | "refetch"
+  >,
+): { error: unknown; retry: () => void; retrying: boolean } | null {
+  const [said, setSaid] = useState<unknown>(null);
+  if (read.error && read.error !== said) setSaid(read.error);
+  if (read.data !== undefined || !read.errorUpdateCount) return null;
+  return {
+    error: read.error ?? said,
+    retry: () => void read.refetch(),
+    retrying: read.isFetching,
+  };
+}
+
+/**
  * Where a part of a screen stands with the reads it draws from: `coming`
  * while one is out for the first time, `in` once every one answered, and
  * `missing` when one failed or isn't being read (offline).

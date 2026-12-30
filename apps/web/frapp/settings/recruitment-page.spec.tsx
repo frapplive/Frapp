@@ -1,6 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { RUSH_SETTINGS_COPY } from "@repo/validation";
 
 const MANAGE = ["members:view", "rush:view", "rush:manage"];
 
@@ -573,8 +574,28 @@ describe("Settings › Chapter › Recruitment", () => {
       expect(pill()).toHaveAccessibleName("Who votes, Member");
       expect(screen.getByLabelText("Quorum (%)")).toHaveValue("50");
       // How many of the three voters that comes to.
-      expect(screen.getByText("2 of 3")).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "At least 2 of 3 voters have to answer for a name to get a result.",
+        ),
+      ).toBeInTheDocument();
       expect(screen.getByLabelText("Yes votes to pass (%)")).toHaveValue("67");
+      // Each rule says what it does, in a line under it (#9448).
+      for (const line of [
+        RUSH_SETTINGS_COPY.voting.whoHint,
+        RUSH_SETTINGS_COPY.voting.passHint(67),
+        RUSH_SETTINGS_COPY.voting.abstainHint,
+        RUSH_SETTINGS_COPY.voting.namesSeenByHint,
+        RUSH_SETTINGS_COPY.staleDays.hint,
+        RUSH_SETTINGS_COPY.joining.hint,
+        RUSH_SETTINGS_COPY.signUps.contactsHint,
+        RUSH_SETTINGS_COPY.signUps.cardHint,
+        RUSH_SETTINGS_COPY.formHint,
+        RUSH_SETTINGS_COPY.stages.hint,
+        RUSH_SETTINGS_COPY.tags.hint,
+      ]) {
+        expect(screen.getByText(line)).toBeInTheDocument();
+      }
       expect(
         screen.getByRole("switch", { name: "Members can abstain" }),
       ).toBeChecked();

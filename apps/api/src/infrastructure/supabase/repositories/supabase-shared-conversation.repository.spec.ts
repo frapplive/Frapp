@@ -124,6 +124,18 @@ describe('SupabaseSharedConversationRepository — who is asking, and about whom
       { p_chapter_id: CHAPTER_A, p_user_id: USER_A },
     ],
     [
+      'findFindableSetting',
+      'chat_findable_setting',
+      (r) => r.findFindableSetting(CHAPTER_A, USER_A),
+      { p_chapter_id: CHAPTER_A, p_user_id: USER_A },
+    ],
+    [
+      'setFindable',
+      'set_chat_findable',
+      (r) => r.setFindable(CHAPTER_A, USER_A, true),
+      { p_chapter_id: CHAPTER_A, p_user_id: USER_A, p_findable: true },
+    ],
+    [
       'findChaptersInReach',
       'find_chapters_between',
       (r) => r.findChaptersInReach(CHAPTER_A, USER_A),
@@ -147,9 +159,9 @@ describe('SupabaseSharedConversationRepository — who is asking, and about whom
       (r) =>
         r.findPeopleInReach(CHAPTER_A, USER_A, {
           targetChapterId: them.chapter_id,
-          limit: 100,
+          limit: 500,
         }),
-      { ...viewer, p_chapter: them.chapter_id, p_limit: 100 },
+      { ...viewer, p_chapter: them.chapter_id, p_limit: 500 },
     ],
     [
       'findPersonCard',

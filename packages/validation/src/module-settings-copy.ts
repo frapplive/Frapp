@@ -109,21 +109,22 @@ export function readBoundedNumber(
   return { value };
 }
 
-/** "1 day", "7 days". */
-function daysWord(days: number): string {
-  return `${days} ${days === 1 ? "day" : "days"}`;
-}
-
 /**
  * Recruitment's module page (#5924, #5934, #6030, #7674), on web and the
  * phone: its rules for voting on bids, its follow-up days, its Joining and
- * Sign-ups picks, and its Stages and Tags pages.
+ * Sign-ups picks, and its Stages and Tags pages. Every setting carries one
+ * plain line under it saying what it does, for a rush chair seeing the page
+ * for the first time (Winston, 2026-12-30, #9448).
  */
 export const RUSH_SETTINGS_COPY = {
   roleCantChange: "Your role can't change this.",
   voting: {
     heading: "Voting on bids",
+    /** Beside the heading, behind the i. */
+    footnote:
+      "Each name is voted on by these rules as they stand when it opens. A result doesn't give the bid: you mark that on the prospect.",
     who: "Who votes",
+    whoHint: "Members with any of these roles vote on each name.",
     /** Read with a role in Who votes: "Actives, 47 people". */
     whoSpoken: (role: string, people: number) =>
       `${role}, ${people === 1 ? "1 person" : `${people} people`}`,
@@ -134,13 +135,35 @@ export const RUSH_SETTINGS_COPY = {
     whoFull: (max: number) => `Up to ${max} roles`,
     quorum: "Quorum",
     /** Under Quorum: how many people it comes to. */
-    quorumOf: (needed: number, voters: number) => `${needed} of ${voters}`,
+    quorumOf: (needed: number, voters: number) =>
+      voters === 1
+        ? "The one voter has to answer for a name to get a result."
+        : `At least ${needed} of ${voters} voters have to answer for a name to get a result.`,
+    /** Under Quorum while the voters aren't counted yet. */
+    quorumHint: "How many voters have to answer for a name to get a result.",
     pass: "Yes votes to pass",
+    /**
+     * Under Yes votes to pass, as the database counts it
+     * (`20261223155246_bid_votes.sql`): 67 is exactly two thirds, 50 is
+     * more than half, so a tie fails.
+     */
+    passHint: (percent: number) =>
+      `${
+        percent === 50
+          ? "More than half"
+          : percent === 67
+            ? "At least two thirds"
+            : percent >= 100
+              ? "All"
+              : `At least ${percent}%`
+      } of the yes and no votes on a name have to be yes.`,
     percent: "%",
     percentRange: (min: number, max: number) =>
       `Pick from ${min} to ${max} percent.`,
     abstain: "Members can abstain",
+    abstainHint: "An abstain counts toward quorum, not for or against.",
     namesSeenBy: "Who can see who voted",
+    namesSeenByHint: "Who sees each member's answer once a name is settled.",
     namesSeenByOptions: {
       nobody: "Nobody",
       runner: "Whoever runs the vote",
@@ -156,9 +179,7 @@ export const RUSH_SETTINGS_COPY = {
   },
   staleDays: {
     label: "Needs follow-up after",
-    hint: "Days without a logged contact",
-    readOnly: (days: number) =>
-      `Needs follow-up after ${daysWord(days)} without a logged contact`,
+    hint: "A prospect with no logged contact for this long is flagged, and their owner is told.",
     failed: "Couldn't save the follow-up days",
   },
   daysSuffix: "days",
@@ -167,8 +188,8 @@ export const RUSH_SETTINGS_COPY = {
   daysRange: (min: number, max: number) => `Pick from ${min} to ${max} days.`,
   joining: {
     heading: "Joining",
-    footnote: "The role picked when you invite someone from their prospect.",
     label: "New member role",
+    hint: "Filled in when you invite someone to Frapp from their prospect.",
     noRole: "Your New members tier has no role. Pick one.",
     defaultSuffix: " (default)",
     pick: "Pick a role",
@@ -179,19 +200,27 @@ export const RUSH_SETTINGS_COPY = {
     footnote:
       "Used once your sign-up form is open. The card shows each person's name, class and who referred them, never contact details.",
     contacts: "Recruitment contacts",
-    contactsHint: "Told about each sign-up, with recruitment's managers",
+    contactsHint: "Members with this role are told about each new sign-up.",
     noContacts: "No role",
     pickContacts: "Pick a role",
     card: "Card channel",
-    cardHint: "Only a channel everyone in it can open recruitment",
+    cardHint: "Each day's new sign-ups are posted here as one card.",
     noCard: "No card",
     pickChannel: "Pick a channel",
   },
+  /**
+   * Under the Sign-up form row. The three Tools lines stay short enough to
+   * keep one line beside their value in a 375 px pane, so the row doesn't
+   * grow when the value lands (`holds-still.spec.ts`).
+   */
+  formHint: "The page people sign up on.",
   stages: {
     title: "Stages",
+    /** Under the Stages row. */
+    hint: "The steps on your board.",
     newStage: "New stage",
-    /** A stage dropped past its kind: "Moves only among Met stages". */
-    among: (kind: string) => `Moves only among ${kind} stages`,
+    /** A stage dropped past its kind: "Met stages stay together". */
+    among: (kind: string) => `${kind} stages stay together`,
     goesAfter: "Goes after",
     hidden: "Hidden",
     show: (label: string) => `Show ${label} on the board`,
@@ -200,6 +229,8 @@ export const RUSH_SETTINGS_COPY = {
   },
   tags: {
     title: "Tags",
+    /** Under the Tags row. */
+    hint: "Labels for prospects.",
     add: "Add a tag",
     full: (max: number) => `A chapter can have up to ${max} tags.`,
     deleteTitle: (label: string) => `Delete ${label}?`,

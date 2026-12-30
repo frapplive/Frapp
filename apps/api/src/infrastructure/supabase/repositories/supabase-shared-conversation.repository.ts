@@ -3,6 +3,7 @@ import type { ChatSharedStop } from '#domain/entities/chat-moderation.entity';
 import type {
   AcceptSharedRequestRead,
   ChatChannelReader,
+  ChatFindableSetting,
   OutsideChapterRow,
   OutsidePersonCardRow,
   OutsidePersonRow,
@@ -120,6 +121,32 @@ export class SupabaseSharedConversationRepository implements ISharedConversation
     });
     if (error) throw new SupabaseQueryError(error);
     return data ?? 'none';
+  }
+
+  async findFindableSetting(
+    chapterId: string,
+    userId: string,
+  ): Promise<ChatFindableSetting | null> {
+    const { data, error } = await this.supabase.rpc('chat_findable_setting', {
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data?.[0] ?? null;
+  }
+
+  async setFindable(
+    chapterId: string,
+    userId: string,
+    findable: boolean,
+  ): Promise<ChatFindableSetting | null> {
+    const { data, error } = await this.supabase.rpc('set_chat_findable', {
+      p_user_id: userId,
+      p_chapter_id: chapterId,
+      p_findable: findable,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data?.[0] ?? null;
   }
 
   async findChaptersInReach(
