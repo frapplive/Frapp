@@ -66,6 +66,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Officers can now send a message request to an officer with a different job at another chapter.",
+      "Recruitment settings now say what each one does.",
     ],
   },
   {
