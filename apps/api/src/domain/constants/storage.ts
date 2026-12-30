@@ -194,8 +194,22 @@ export function storedFilename(storagePath: string): string {
 }
 
 /**
+ * The folder a channel's uploads go in: its chapter's (a council's, for one of
+ * its channels). Two people at different chapters have a folder outside every
+ * chapter's, so a chapter that is deleted takes none of the other one's files.
+ */
+export function chatFolder(channel: {
+  id: string;
+  chapter_id: string | null;
+}): string {
+  return channel.chapter_id === null
+    ? `shared/${channel.id}/`
+    : `chapters/${channel.chapter_id}/chat/${channel.id}/`;
+}
+
+/**
  * Where a chat photo's preview copy lives: `preview/preview.jpg` inside the
- * folder the original's upload URL minted (`chapters/…/chat/<channel>/<id>/`).
+ * folder the original's upload URL minted ({@link chatFolder} and an id).
  * Photos' album uploads (#6263) keep theirs at the same place in their own
  * folder, so one client preview step serves both.
  *

@@ -16,15 +16,7 @@ import type {
   ChatReportStatus,
 } from '#domain/entities/chat-moderation.entity';
 
-export class CreateChatReportDto {
-  @ApiProperty({
-    format: 'uuid',
-    description:
-      'The message being reported. Must be one the caller can already read — reporting authorizes as a read of the message’s channel.',
-  })
-  @IsUUID()
-  message_id: string;
-
+class ReportReasonDto {
   @ApiProperty({
     enum: CHAT_REPORT_REASONS,
     description: 'Mirrors the chat_message_reports_reason_check constraint.',
@@ -40,6 +32,33 @@ export class CreateChatReportDto {
   @IsString()
   @MaxLength(REPORT_DETAILS_MAX_LENGTH)
   details?: string;
+}
+
+export class CreateChatReportDto extends ReportReasonDto {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'The message being reported. Must be one the caller can already read — reporting authorizes as a read of the message’s channel.',
+  })
+  @IsUUID()
+  message_id: string;
+}
+
+export class CreateConversationReportDto extends ReportReasonDto {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'A conversation with one person at another chapter, which is who the report is about.',
+  })
+  @IsUUID()
+  channel_id: string;
+}
+
+export class ConversationReportDto {
+  @ApiProperty({
+    description: 'The caller’s earlier report on them here is still open.',
+  })
+  already_reported: boolean;
 }
 
 export class ResolveChatReportDto {

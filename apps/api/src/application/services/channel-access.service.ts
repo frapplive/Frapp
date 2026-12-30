@@ -272,7 +272,8 @@ export interface ChannelMemberEntry {
 export class ReportedMessageGrant {
   private constructor(
     readonly reportId: string,
-    readonly chapterId: string,
+    /** Null when no chapter owns the channel: two people at different ones. */
+    readonly chapterId: string | null,
     readonly messageId: string,
     /** For Frapp's team, who are in none of the chapters. */
     readonly fromFrapp: boolean,
@@ -292,11 +293,11 @@ export class ReportedMessageGrant {
    *
    * `tenant` is the chapter whose channel the message is in. That is the
    * report's own chapter, except on a report to Frapp, which has none: there it
-   * is the council, and the grant is Frapp's.
+   * is the council, or null between two people, and the grant is Frapp's.
    */
   static fromOpenReport(
     report: ChatMessageReportView,
-    tenant: string,
+    tenant: string | null,
   ): ReportedMessageGrant {
     if (report.status !== 'open') {
       throw new ConflictError('This report is no longer open');
@@ -330,7 +331,7 @@ export class ReportedMessageGrant {
 function assertGrantNames(
   grant: ReportedMessageGrant,
   messageId: string,
-  chapterId: string,
+  chapterId: string | null,
   operation: MessageOperation,
 ): void {
   if (operation !== 'read' && operation !== 'delete') {
@@ -727,11 +728,25 @@ export class ChannelAccessService {
    * still run (Frapp's team has no membership to check:
    * {@link assertGrantedMessageBetween}); what is replaced is only the
    * per-channel visibility rule, and
-   * only for the single message the grant's report names.
+   * only for the single message the grant's report names. Only a grant can come
+   * without a chapter, for a message in a channel that none owns.
    */
-  async assertMessageAccess(
+  assertMessageAccess(
     messageId: string,
     chapterId: string,
+    userId: string,
+    operation?: MessageOperation,
+  ): Promise<ChatMessage>;
+  assertMessageAccess(
+    messageId: string,
+    chapterId: string | null,
+    userId: string,
+    operation: MessageOperation,
+    grant: ReportedMessageGrant,
+  ): Promise<ChatMessage>;
+  async assertMessageAccess(
+    messageId: string,
+    chapterId: string | null,
     userId: string,
     operation: MessageOperation = 'read',
     grant?: ReportedMessageGrant,
@@ -748,6 +763,7 @@ export class ChannelAccessService {
       assertAuditLogTakes(channel, message, operation);
       return message;
     }
+    if (chapterId === null) throw new NotFoundError('Message not found');
     const { message } = await this.messageAndChannel(
       messageId,
       chapterId,
@@ -825,13 +841,12 @@ export class ChannelAccessService {
    */
   private async assertGrantedMessageInChapter(
     message: ChatMessage,
-    chapterId: string,
+    chapterId: string | null,
     userId: string,
   ): Promise<ChatChannel> {
-    const channel = await this.channelRepo.findById(
-      message.channel_id,
-      chapterId,
-    );
+    const channel =
+      chapterId &&
+      (await this.channelRepo.findById(message.channel_id, chapterId));
     if (!channel) throw new NotFoundError('Message not found');
     const member = await this.memberRepo.findByUserAndChapter(
       userId,
@@ -850,10 +865,10 @@ export class ChannelAccessService {
    */
   private async assertGrantedMessageBetween(
     message: ChatMessage,
-    councilId: string,
+    tenant: string | null,
   ): Promise<SharedChannelRow> {
     const channel = await this.channelRepo.findSharedById(message.channel_id);
-    if (channel?.chapter_id !== councilId) {
+    if (!channel || channel.chapter_id !== tenant) {
       throw new NotFoundError('Message not found');
     }
     return channel;

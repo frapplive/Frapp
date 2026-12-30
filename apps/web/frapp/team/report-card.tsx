@@ -48,6 +48,8 @@ const CARD_CLASS =
 const HEAD_CLASS = "fr:flex fr:items-center fr:gap-3";
 const WORDS_CLASS =
   "fr:flex fr:flex-col fr:gap-2 fr:rounded-control fr:bg-fill-control fr:p-3";
+const SAID_CLASS =
+  "fr:m-0 fr:text-body fr:wrap-anywhere fr:whitespace-pre-wrap fr:text-text";
 const FACTS_CLASS = "fr:m-0 fr:flex fr:flex-col fr:gap-1.5";
 const FACT_CLASS = "fr:flex fr:gap-5 fr:text-meta";
 const LABEL_CLASS = "fr:w-fact-label-small fr:shrink-0 fr:text-text-muted";
@@ -89,7 +91,9 @@ export function ReportCard({ report, now }: { report: TeamReport; now: Date }) {
       })),
     );
   }
-  if (open && !report.message_gone) {
+  // A conversation is reported whole: none of its messages is the one to remove.
+  const whole = report.kind === "conversation";
+  if (open && !whole && !report.message_gone) {
     entries.push({
       label: WORDS.removeMessage,
       icon: "delete",
@@ -121,13 +125,23 @@ export function ReportCard({ report, now }: { report: TeamReport; now: Date }) {
         </time>
       </div>
       <div className={WORDS_CLASS}>
-        <p className="fr:m-0 fr:text-body fr:wrap-anywhere fr:whitespace-pre-wrap fr:text-text">
-          <ReportedWords words={report.words} />
-        </p>
+        {whole ? (
+          <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
+            {report.messages.map((message, index) => (
+              <li key={index} className={SAID_CLASS}>
+                <ReportedWords words={message.words} />
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className={SAID_CLASS}>
+            <ReportedWords words={report.words} />
+          </p>
+        )}
         {report.attachments.count > 0 ? (
           <CardAttachments report={report} open={open} name={name} />
         ) : null}
-        {report.message_gone && report.status !== "actioned" ? (
+        {!whole && report.message_gone && report.status !== "actioned" ? (
           <span className="fr:text-meta fr:text-text-faint">
             {WORDS.messageGone}
           </span>

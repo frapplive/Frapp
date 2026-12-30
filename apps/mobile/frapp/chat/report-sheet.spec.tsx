@@ -1,13 +1,21 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { BETWEEN_WORDS, toastLine } from "@repo/validation";
+import { screenText } from "@/test/screen-text";
 import {
+  REPORT_ALREADY_TITLE,
+  REPORT_CONVERSATION_ALREADY_BODY,
   REPORT_DETAILS_LABEL,
   REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
+  REPORT_SENT_TITLE,
 } from "@repo/chat-core/report-copy";
 
 /** Report a message: one reason, and the box that says what it is (#8887). */
 const mutate = vi.hoisted(() => vi.fn());
+const reportConversation = vi.hoisted(() => vi.fn());
+const said = vi.hoisted(() => ({ toast: vi.fn(), errorToast: vi.fn() }));
+vi.mock("@repo/ui/phone/toast", () => said);
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
@@ -16,13 +24,20 @@ vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: undefined }),
   useReportMessage: () => ({ mutate, isPending: false }),
+  useReportConversation: () => ({
+    mutate: reportConversation,
+    isPending: false,
+  }),
 }));
 
-import { ReportSheet } from "@/frapp/chat/report-sheet";
+import {
+  ReportConversationSheet,
+  ReportSheet,
+} from "@/frapp/chat/report-sheet";
 import { FrappUi } from "@/frapp/ui/provider";
 
 let tree: ReactTestRenderer | null = null;
-beforeEach(() => mutate.mockReset());
+beforeEach(() => vi.clearAllMocks());
 afterEach(() => act(() => tree?.unmount()));
 
 const pressable = (label: string) =>
@@ -53,5 +68,41 @@ it("sends the reason picked and what was typed in the named box", async () => {
   expect(mutate).toHaveBeenCalledWith(
     { messageId: "m1", reason: first!.reason, details: "Spam link" },
     expect.anything(),
+  );
+});
+
+it("reports a conversation to Frapp, and says what Frapp gets", async () => {
+  const onClose = vi.fn();
+  await act(async () => {
+    tree = create(
+      <FrappUi>
+        <ReportConversationSheet channelId="sdm" onClose={onClose} />
+      </FrappUi>,
+    );
+  });
+  expect(screenText(tree!)).toContain(BETWEEN_WORDS.reportLine);
+  const [first] = REPORT_REASON_OPTIONS;
+  await act(async () => pressable(first!.label).props.onPress());
+  await act(async () => pressable(REPORT_SEND_LABEL).props.onPress());
+  const [input, handlers] = reportConversation.mock.calls[0]!;
+  expect(input).toEqual({
+    channelId: "sdm",
+    reason: first!.reason,
+    details: "",
+  });
+
+  await act(async () => handlers.onError(new Error("down")));
+  expect(said.errorToast).toHaveBeenCalledOnce();
+  // What was picked is still there to send again.
+  expect(onClose).not.toHaveBeenCalled();
+
+  await act(async () => handlers.onSuccess({ alreadyReported: false }));
+  expect(said.toast.mock.lastCall![0].line).toBe(
+    toastLine(REPORT_SENT_TITLE, BETWEEN_WORDS.reportSent),
+  );
+  expect(onClose).toHaveBeenCalledOnce();
+  await act(async () => handlers.onSuccess({ alreadyReported: true }));
+  expect(said.toast.mock.lastCall![0].line).toBe(
+    toastLine(REPORT_ALREADY_TITLE, REPORT_CONVERSATION_ALREADY_BODY),
   );
 });

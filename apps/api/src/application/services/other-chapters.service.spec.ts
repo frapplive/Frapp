@@ -1,0 +1,197 @@
+import type {
+  OutsideChapterRow,
+  OutsidePersonCardRow,
+  OutsidePersonRow,
+} from '#domain/entities/shared-conversation.entity';
+import { OtherChaptersService } from './other-chapters.service';
+
+const CHAPTER = 'chapter-1';
+const ME = 'user-1';
+
+const chapter = (over: Partial<OutsideChapterRow> = {}): OutsideChapterRow => ({
+  chapter_id: 'chapter-2',
+  name: 'Beta',
+  kind: 'chapter',
+  branding: { primary: '#112233', secret: 'raw branding' },
+  school_name: 'Northern State',
+  ...over,
+});
+
+/** Columns no other chapter may see, as if a query had begun to answer them. */
+const PRIVATE = {
+  email: 'jordan@example.com',
+  phone: '555-0100',
+  birthday: '2004-02-01',
+  nickname: 'Sparky',
+  last_active_at: '2026-12-21T00:00:00Z',
+};
+
+const person = (over: Partial<OutsidePersonRow> = {}): OutsidePersonRow => ({
+  user_id: 'user-2',
+  name: 'Jordan Lee',
+  avatar_url: 'profiles/user-2/a.jpg',
+  title: 'Archon',
+  jobs: ['president'],
+  chapter_id: 'chapter-2',
+  chapter_name: 'Beta',
+  chapter_kind: 'chapter',
+  branding: { primary: '#112233', secret: 'raw branding' },
+  ...PRIVATE,
+  ...over,
+});
+
+const card = (
+  over: Partial<OutsidePersonCardRow> = {},
+): OutsidePersonCardRow => ({
+  user_id: 'user-2',
+  name: 'Jordan Lee',
+  avatar_url: null,
+  class_year: 2027,
+  bio: 'Ask me about formal.',
+  title: 'Archon',
+  chapter_id: 'chapter-2',
+  chapter_name: 'Beta',
+  chapter_kind: 'chapter',
+  branding: { primary: '#112233', secret: 'raw branding' },
+  channel_id: null,
+  blocked: false,
+  ...PRIVATE,
+  ...over,
+});
+
+function setup() {
+  const shared = {
+    finderState: jest.fn().mockResolvedValue('open'),
+    findChaptersInReach: jest.fn().mockResolvedValue([chapter()]),
+    findChapterInReach: jest.fn().mockResolvedValue(chapter()),
+    findPeopleInReach: jest.fn().mockResolvedValue([person()]),
+    findPersonCard: jest.fn().mockResolvedValue(card()),
+  };
+  const photos = {
+    signRows: jest.fn((rows: object[], ownerOf: (row: object) => string) =>
+      Promise.resolve(
+        rows.map((row) => ({ ...row, avatar_url: `signed:${ownerOf(row)}` })),
+      ),
+    ),
+    signRow: jest.fn((row: object) =>
+      Promise.resolve({ ...row, avatar_url: 'signed' }),
+    ),
+  };
+  return {
+    shared,
+    service: new OtherChaptersService(shared as never, photos as never),
+  };
+}
+
+const TENANT_KEYS = ['color', 'id', 'kind', 'mark_text', 'name'];
+const PERSON_KEYS = ['avatar_url', 'chapter', 'name', 'title', 'user_id'];
+
+const refusalOf = async (answer: Promise<unknown>) => {
+  const error = await answer.then(
+    () => {
+      throw new Error('It answered');
+    },
+    (caught: unknown) => caught as { kind: string; body: unknown },
+  );
+  return JSON.stringify([error.kind, error.body]);
+};
+
+describe('OtherChaptersService', () => {
+  it('lists the chapters with the school they share', async () => {
+    const { service } = setup();
+    const { state, chapters } = await service.list(CHAPTER, ME);
+    expect(state).toBe('open');
+    expect(chapters).toEqual([
+      expect.objectContaining({
+        id: 'chapter-2',
+        name: 'Beta',
+        kind: 'chapter',
+        school: { name: 'Northern State' },
+      }),
+    ]);
+    expect(Object.keys(chapters[0]).sort()).toEqual([...TENANT_KEYS, 'school']);
+  });
+
+  it.each(['none', 'unchecked'])(
+    'looks for nobody when the finder is %s',
+    async (state) => {
+      const { service, shared } = setup();
+      shared.finderState.mockResolvedValue(state);
+      await expect(service.list(CHAPTER, ME)).resolves.toEqual({
+        state,
+        chapters: [],
+      });
+      expect(shared.findChaptersInReach).not.toHaveBeenCalled();
+    },
+  );
+
+  it('finds at most 20 people, as another chapter may see them', async () => {
+    const { service, shared } = setup();
+    const { people } = await service.search(CHAPTER, ME, '100%');
+    expect(shared.findPeopleInReach).toHaveBeenCalledWith(CHAPTER, ME, {
+      query: '100%',
+      limit: 20,
+    });
+    expect(Object.keys(people[0]).sort()).toEqual(PERSON_KEYS);
+    expect(Object.keys(people[0].chapter).sort()).toEqual(TENANT_KEYS);
+    expect(people[0].avatar_url).toBe('signed:user-2');
+  });
+
+  it("puts each person in one of a chapter's two lists", async () => {
+    const { service, shared } = setup();
+    shared.findPeopleInReach.mockResolvedValue([
+      person({ user_id: 'president', jobs: ['president', 'social chair'] }),
+      person({ user_id: 'exec', jobs: ['exec board'] }),
+      person({ user_id: 'social', jobs: ['social chair'] }),
+    ]);
+    const answer = await service.chapter(CHAPTER, ME, 'chapter-2');
+    expect(answer.exec.map((p) => p.user_id)).toEqual(['president', 'exec']);
+    expect(answer.officers.map((p) => p.user_id)).toEqual(['social']);
+    expect(answer.school).toEqual({ name: 'Northern State' });
+    expect(Object.keys(answer.chapter).sort()).toEqual(TENANT_KEYS);
+    // More than the database gives when nothing is asked for.
+    expect(shared.findPeopleInReach).toHaveBeenCalledWith(CHAPTER, ME, {
+      targetChapterId: 'chapter-2',
+      limit: 100,
+    });
+  });
+
+  it("lists a council's people as officers", async () => {
+    const { service, shared } = setup();
+    shared.findPeopleInReach.mockResolvedValue([
+      person({ jobs: null, chapter_kind: 'council' }),
+    ]);
+    const answer = await service.chapter(CHAPTER, ME, 'council-1');
+    expect(answer.exec).toEqual([]);
+    expect(answer.officers).toHaveLength(1);
+  });
+
+  it("answers a card with these keys and no others, whatever the query's row holds", async () => {
+    const { service } = setup();
+    const view = await service.person(CHAPTER, ME, {
+      user_id: 'user-2',
+      chapter_id: 'chapter-2',
+    });
+    expect(Object.keys(view).sort()).toEqual(
+      [...PERSON_KEYS, 'bio', 'blocked', 'channel_id', 'class_year'].sort(),
+    );
+    const sent = JSON.stringify(view);
+    for (const secret of [...Object.values(PRIVATE), 'raw branding']) {
+      expect(sent).not.toContain(secret);
+    }
+  });
+
+  it('gives one answer for a chapter and a person it finds nobody for', async () => {
+    const { service, shared } = setup();
+    shared.findPersonCard.mockResolvedValue(null);
+    shared.findPeopleInReach.mockResolvedValue([]);
+    const empty = await refusalOf(service.chapter(CHAPTER, ME, 'chapter-2'));
+    shared.findChapterInReach.mockResolvedValue(null);
+    const unknown = await refusalOf(service.chapter(CHAPTER, ME, 'nowhere'));
+    const nobody = await refusalOf(
+      service.person(CHAPTER, ME, { user_id: 'x', chapter_id: 'y' }),
+    );
+    expect(new Set([empty, unknown, nobody]).size).toBe(1);
+    expect(empty).toContain("They can't be found.");
+  });
+});

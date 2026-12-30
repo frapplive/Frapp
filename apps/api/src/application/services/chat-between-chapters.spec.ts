@@ -16,6 +16,7 @@ import {
   NotFoundError,
 } from '#domain/errors/domain-error';
 import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
+import { ChatFirstTextError } from '#domain/repositories/chat.repository.interface';
 import { PollService } from './poll.service';
 
 /**
@@ -49,7 +50,14 @@ describe('a conversation between chapters', () => {
       type: 'COUNCIL_JOB',
       council_job: 'president',
       ...channel,
-      seat: { chapter_id: CHAPTER, since: null, council: false, ...seat },
+      seat: {
+        chapter_id: CHAPTER,
+        since: null,
+        council: false,
+        closed: false,
+        texts_left: null,
+        ...seat,
+      },
     } as SharedChannel;
     f.mockSharedRepo.findSeats.mockResolvedValue([
       { channel: shared, stopped },
@@ -593,5 +601,215 @@ describe('a conversation between chapters', () => {
       poll(ME);
       await expect(close(false)).resolves.toBeDefined();
     });
+  });
+
+  describe('of two people', () => {
+    const FOLDER = 'shared/job';
+    const file = (folder: string) => ({
+      attachments: [
+        {
+          storage_path: `${folder}/00000000-0000-4000-8000-000000000001/notes.pdf`,
+          filename: 'notes.pdf',
+          content_type: 'application/pdf',
+          size_bytes: 10,
+        },
+      ],
+    });
+    /** A conversation no chapter owns, which is what makes it theirs. */
+    const direct = (seat: Partial<ChannelSeat> = {}, stopped = false) =>
+      seated(
+        seat,
+        { chapter_id: null, type: 'SHARED_DM', council_job: null },
+        stopped,
+      );
+    const refusal = (code: string) => ({
+      kind: 'not_allowed',
+      body: { code },
+    });
+
+    beforeEach(() => {
+      direct();
+      f.mockStorageProvider.getSignedUploadUrl.mockResolvedValue({
+        signedUrl: 'https://files.test/up',
+        token: 't',
+        path: 'p',
+      } as never);
+    });
+
+    it('takes a message, under the chapter its sender speaks for', async () => {
+      await expect(send()).resolves.toMatchObject({ direct: true });
+      expect(written()).toMatchObject({
+        channel_id: 'job',
+        from_chapter_id: CHAPTER,
+      });
+    });
+
+    it('keeps its files in a folder of its own, and refuses any other', async () => {
+      await f.attachments.requestChatUploadUrls('job', CHAPTER, ME, [
+        { filename: 'a.pdf', contentType: 'application/pdf', sizeBytes: 10 },
+      ]);
+      expect(
+        f.mockStorageProvider.getSignedUploadUrl.mock.calls[0]?.[1],
+      ).toMatch(/^shared\/job\//);
+
+      await expect(send(file(FOLDER))).resolves.toBeDefined();
+      for (const elsewhere of [
+        'shared/another',
+        `chapters/${CHAPTER}/chat/job`,
+        `chapters/${OTHER}/chat/job`,
+        'chapters/null/chat/job',
+      ]) {
+        await expect(send(file(elsewhere))).rejects.toThrow(InvalidInputError);
+      }
+    });
+
+    it('reads, lists and deletes them as nobody’s, never as a chapter’s', async () => {
+      store({ id: 'one' });
+      await f.attachments.listMessageAttachments('job', CHAPTER, ME, 'one');
+      expect(f.mockAttachmentRepo.findByMessage).toHaveBeenLastCalledWith(
+        'one',
+        null,
+      );
+      await f.attachments.listAttachmentsForMessages('job', CHAPTER, ME, [
+        'one',
+      ]);
+      expect(f.mockAttachmentRepo.findByMessages).toHaveBeenCalledWith(
+        'job',
+        ['one'],
+        null,
+      );
+
+      store({ id: 'mine', sender_id: ME });
+      f.mockAttachmentRepo.findByMessage.mockResolvedValue([
+        {
+          bucket: 'chat',
+          storage_path: `${FOLDER}/00000000-0000-4000-8000-000000000001/notes.pdf`,
+        } as never,
+      ]);
+      await f.chatEdits.deleteMessage('mine', CHAPTER, ME, false);
+      expect(f.mockAttachmentRepo.findByMessage).toHaveBeenLastCalledWith(
+        'mine',
+        null,
+      );
+    });
+
+    it('lets nobody remove the other’s words, whatever they manage', async () => {
+      store({ id: 'theirs' });
+      for (const council of [false, null as unknown as boolean]) {
+        direct({ council });
+        await expect(
+          f.chatEdits.deleteMessage('theirs', CHAPTER, ME, true),
+        ).rejects.toThrow(NotAllowedError);
+      }
+    });
+
+    describe('before the other person has written', () => {
+      beforeEach(() => direct({ texts_left: 2 }));
+
+      it('takes text', async () => {
+        await expect(send()).resolves.toBeDefined();
+      });
+
+      it.each([
+        ['a file', file(FOLDER)],
+        ['a GIF', { gif: { id: 'g', url: 'https://gifs.test/g.gif' } }],
+        [
+          'a poll',
+          {
+            kind: 'poll',
+            payload: { question: 'Friday?', options: [{ id: 'a' }] },
+          },
+        ],
+      ])(
+        'refuses %s before it reads or stores anything',
+        async (_label, over) => {
+          await expect(send(over)).rejects.toMatchObject(
+            refusal('chat.shared_text_only'),
+          );
+          expect(f.mockMessageRepo.create).not.toHaveBeenCalled();
+          expect(f.mockAnalytics.trackForChapter).toHaveBeenCalledWith(
+            'message-refused-before-reply',
+            CHAPTER,
+            { reason: 'text_only' },
+          );
+        },
+      );
+
+      it('signs no upload', async () => {
+        await expect(
+          f.attachments.requestChatUploadUrls('job', CHAPTER, ME, [
+            { filename: 'a.pdf', contentType: 'application/pdf' },
+          ]),
+        ).rejects.toMatchObject(refusal('chat.shared_text_only'));
+        expect(f.mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+      });
+
+      // The third one, sent again because its answer was lost: only the
+      // database can tell it from a fourth.
+      it('sends a text on with none left, and says what the database said', async () => {
+        direct({ texts_left: 0 });
+        for (const [reason, code] of [
+          ['wait', 'chat.shared_wait'],
+          ['text_only', 'chat.shared_text_only'],
+          ['closed', 'chat.shared_closed'],
+        ] as const) {
+          f.mockMessageRepo.create.mockRejectedValueOnce(
+            new ChatFirstTextError(reason),
+          );
+          await expect(send()).rejects.toMatchObject(refusal(code));
+        }
+        expect(f.mockMessageRepo.create).toHaveBeenCalledTimes(3);
+        // Closed is no limit, so it isn't counted as one.
+        expect(f.mockAnalytics.trackForChapter).toHaveBeenCalledTimes(2);
+      });
+
+      it('still lets them fix one of their own', async () => {
+        direct({ texts_left: 0 });
+        store({ id: 'mine', sender_id: ME });
+        await expect(
+          f.chatEdits.editMessage('mine', CHAPTER, ME, 'Fixed'),
+        ).resolves.toBeDefined();
+      });
+    });
+
+    it('with nobody there, takes nothing and can still be read', async () => {
+      direct({ closed: true });
+      store({ id: 'mine', sender_id: ME });
+      const closed = refusal('chat.shared_closed');
+      await expect(send()).rejects.toMatchObject(closed);
+      await expect(
+        f.chatEdits.editMessage('mine', CHAPTER, ME, 'Hi'),
+      ).rejects.toMatchObject(closed);
+      f.mockMessageRepo.findByChannel.mockResolvedValue([store({ id: 'one' })]);
+      await expect(
+        f.chatMessageReads.getMessages('job', CHAPTER, ME),
+      ).resolves.toHaveLength(1);
+      await expect(
+        f.chatEdits.deleteMessage('mine', CHAPTER, ME, false),
+      ).resolves.toBeDefined();
+    });
+
+    it('is hidden for the caller, under the chapter they read it for', async () => {
+      f.mockReadReceiptRepo.hideDirectMessage.mockResolvedValue({
+        last_read_at: LATER,
+      } as never);
+      await f.chatConversations.leaveChannel('job', CHAPTER, ME);
+      expect(f.mockReadReceiptRepo.hideDirectMessage).toHaveBeenCalledWith(
+        'job',
+        CHAPTER,
+        ME,
+      );
+      expect(
+        f.mockNotificationService.markChatChannelNotificationsRead,
+      ).toHaveBeenCalled();
+    });
+  });
+
+  it('a council’s channel can’t be left', async () => {
+    await expect(
+      f.chatConversations.leaveChannel('job', CHAPTER, ME),
+    ).rejects.toThrow('Channel not found');
+    expect(f.mockReadReceiptRepo.hideDirectMessage).not.toHaveBeenCalled();
+    expect(f.mockChannelRepo.leaveGroupDm).not.toHaveBeenCalled();
   });
 });

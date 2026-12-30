@@ -85,6 +85,7 @@ import { SupabaseStorageService } from '../../infrastructure/storage/supabase-st
 import { NotificationModule } from '../notification/notification.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { AnalyticsModule } from '../analytics/analytics.module';
 import { ActivationModule } from '../activation/activation.module';
 import { ChapterModule } from '../chapter/chapter.module';
 import { SupabaseChatNotificationPreferenceRepository } from '../../infrastructure/supabase/repositories/supabase-chat-notification-preference.repository';
@@ -120,6 +121,7 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
   imports: [
     // The every-minute jobs' shared "anything due?" read (#6061).
     ScheduledWorkModule,
+    AnalyticsModule,
     NotificationModule,
     ChannelAccessModule,
     RbacModule,

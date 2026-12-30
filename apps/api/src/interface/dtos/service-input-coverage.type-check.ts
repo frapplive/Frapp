@@ -46,8 +46,14 @@ import type {
   CreateCustomFieldDto,
   UpdateCustomFieldDto,
 } from './custom-field.dto';
-import type { FileChatReportInput } from '../../application/services/chat-report.service';
-import type { CreateChatReportDto } from './chat-moderation.dto';
+import type {
+  FileChatReportInput,
+  FileConversationReportInput,
+} from '../../application/services/chat-report.service';
+import type {
+  CreateChatReportDto,
+  CreateConversationReportDto,
+} from './chat-moderation.dto';
 
 /**
  * `never` unless every key of `Dto` also exists on `Input`. Assigning it to
@@ -70,6 +76,10 @@ export const dtoKeysAreCoveredByServiceInputs: {
   createCustomField: Covers<CreateCustomFieldDto, CreateCustomFieldInput>;
   updateCustomField: Covers<UpdateCustomFieldDto, UpdateCustomFieldInput>;
   fileChatReport: Covers<CreateChatReportDto, FileChatReportInput>;
+  fileConversationReport: Covers<
+    CreateConversationReportDto,
+    FileConversationReportInput
+  >;
 } = {
   patchChapterConfig: true,
   branding: true,
@@ -79,4 +89,5 @@ export const dtoKeysAreCoveredByServiceInputs: {
   createCustomField: true,
   updateCustomField: true,
   fileChatReport: true,
+  fileConversationReport: true,
 };

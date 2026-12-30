@@ -141,6 +141,7 @@ const CHAT_CONTROLLERS = [
   'ChatBlockController',
   'BlockController',
   'SharedConversationController',
+  'OtherChaptersController',
   'TeamReportController',
   'ChatImportantController',
   'PollController',
@@ -439,6 +440,10 @@ const HTTP_LEDGER: Record<string, Entry> = {
     status: 'not-hidden',
     why: "Returns the caller's own report, whose evidence is a message they were authorized to read and chose to report.",
   },
+  ChatReportController_reportConversation_v1: {
+    status: 'no-foreign-content',
+    why: 'Answers only whether the caller had already reported them.',
+  },
   ChatReportController_listReports_v1: {
     status: 'not-hidden',
     why: 'The officer queue. "A `channels:manage` holder reviewing a report sees the content as filed."',
@@ -486,6 +491,27 @@ const HTTP_LEDGER: Record<string, Entry> = {
   SharedConversationController_people_v1: {
     status: 'no-foreign-content',
     why: 'Names, photos and roles. A block does not hide that someone is in a conversation.',
+  },
+  SharedConversationController_start_v1: {
+    status: 'open',
+    issues: [9340],
+    why: 'The row the list answers, by the same read: `shared_dms` skips a sender the caller blocked in any chapter.',
+  },
+  OtherChaptersController_list_v1: {
+    status: 'no-foreign-content',
+    why: 'Names and marks of chapters.',
+  },
+  OtherChaptersController_search_v1: {
+    status: 'no-foreign-content',
+    why: 'Names, photos and roles. Someone the caller blocked is left out.',
+  },
+  OtherChaptersController_chapter_v1: {
+    status: 'no-foreign-content',
+    why: 'Names, photos and roles. Someone the caller blocked is left out.',
+  },
+  OtherChaptersController_person_v1: {
+    status: 'no-foreign-content',
+    why: 'A profile: name, photo, class year, role and bio. No message.',
   },
   TeamReportController_list_v1: FRAPP_MODERATION,
   TeamReportController_attachments_v1: FRAPP_MODERATION,

@@ -51,28 +51,15 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import pg from "pg";
 
 import {
   AUTH_STUBS_SQL,
   DEFAULT_PRIVILEGES_SQL,
   SUPABASE_ROLES_SQL,
 } from "../pglite/bootstrap.mjs";
+import { connect, pidOf, waitsOn } from "./connections.mjs";
 
-const DATABASE_URL =
-  process.env.DATABASE_URL ??
-  "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const APPLY = process.argv.includes("--apply-migrations");
-// How long a call has to show up as waiting on the held transaction.
-const BLOCK_WAIT_MS = 5_000;
-
-const connect = async () => {
-  const c = new pg.Client({ connectionString: DATABASE_URL });
-  await c.connect();
-  // A lock wait this long is a hang, not a slow machine.
-  await c.query(`set lock_timeout = '10s'; set statement_timeout = '20s'`);
-  return c;
-};
 
 const admin = await connect();
 const failures = [];
@@ -152,33 +139,6 @@ const roleIdsOf = async (member) =>
 const roleExists = async (id) =>
   (await admin.query(`select 1 from roles where id = $1`, [id])).rowCount > 0;
 
-const pidOf = async (c) =>
-  (await c.query(`select pg_backend_pid() as pid`)).rows[0].pid;
-
-/**
- * Resolves true once `waiterPid` is blocked by `holderPid`, false if `call`
- * settles first (it didn't wait) or the wait never shows within
- * BLOCK_WAIT_MS.
- */
-async function waitsOn(waiterPid, holderPid, call) {
-  let settled = false;
-  call.then(
-    () => (settled = true),
-    () => (settled = true),
-  );
-  const deadline = Date.now() + BLOCK_WAIT_MS;
-  while (Date.now() < deadline) {
-    const { rows } = await admin.query(
-      `select $2::int = any(pg_blocking_pids($1)) as blocked`,
-      [waiterPid, holderPid],
-    );
-    if (rows[0].blocked) return true;
-    if (settled) return false;
-    await new Promise((r) => setTimeout(r, 25));
-  }
-  return false;
-}
-
 const save = (c, fn, s, expected, next) =>
   c.query(
     `select id::text, role_ids::text[] as ids from ${fn}($1, $2, $3::text[], $4::text[])`,
@@ -214,7 +174,7 @@ async function overlap(
       (r) => ({ r }),
       (e) => ({ e }),
     );
-    if (!(await waitsOn(waiterPid, holderPid, call))) {
+    if (!(await waitsOn(admin, waiterPid, [holderPid], call))) {
       problems.push(DID_NOT_WAIT);
     }
     await holder.query("commit");

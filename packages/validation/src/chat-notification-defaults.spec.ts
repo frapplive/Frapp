@@ -81,10 +81,14 @@ describe("isAnnouncementChannel", () => {
 });
 
 describe("isDirectChannel", () => {
-  it("is true only for DM and GROUP_DM", () => {
-    expect(isDirectChannel({ type: "DM" })).toBe(true);
-    expect(isDirectChannel({ type: "GROUP_DM" })).toBe(true);
-    expect(isDirectChannel({ type: "PUBLIC" })).toBe(false);
+  it("is true only for a DM, a group and a DM between chapters", () => {
+    for (const type of ["DM", "GROUP_DM", "SHARED_DM"]) {
+      expect(isDirectChannel({ type })).toBe(true);
+      expect(builtInChannelDefault(ch("shared-dm", { type }))).toBe("all");
+    }
+    for (const type of ["PUBLIC", "COUNCIL_JOB", "COUNCIL_ANNOUNCEMENTS"]) {
+      expect(isDirectChannel({ type })).toBe(false);
+    }
   });
 });
 

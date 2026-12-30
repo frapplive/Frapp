@@ -72,6 +72,8 @@ export const COUNCIL_OFFICERS_WORDS = {
   /** The page Needs you opens. */
   matchPage: "Match roles",
   matchTitle: "Officers your council can email",
+  /** The same list for a chapter in no council. */
+  matchTitleAlone: "Officers other chapters can message",
   choose: "Choose a role",
   dontHave: "We don't have this",
   /** Why the last role ticked stays: another answer takes its place. */
@@ -80,7 +82,6 @@ export const COUNCIL_OFFICERS_WORDS = {
   matchFailed: "Couldn't save that.",
   matchLoadFailed: "Couldn't load your officers",
   matchLoading: "Loading your officers",
-  noCouncil: "Not in a council yet",
 
   // Needs you.
   match: (left: number) =>

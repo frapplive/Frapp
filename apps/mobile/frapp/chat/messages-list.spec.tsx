@@ -12,6 +12,7 @@ type Conversation = {
 const state = vi.hoisted(() => ({
   channels: undefined as Conversation[] | undefined,
   channelsError: false,
+  coming: false,
   latest: [] as {
     channel_id: string;
     created_at: string;
@@ -36,6 +37,14 @@ const state = vi.hoisted(() => ({
   menuOmits: [] as { id: string; omit?: readonly string[] }[],
   /** `GET /v1/threads`, for the rows under each group (#5300). */
   threads: [] as unknown[],
+}));
+
+const memberDisplayNames = vi.hoisted(() => () => ({
+  byId: { me: "Sam Rivera", u1: "Jordan Ellis", u2: "Ava Stone" },
+  nameFor: (id: string) =>
+    ({ me: "Sam Rivera", u1: "Jordan Ellis", u2: "Ava Stone" })[id] ?? null,
+  avatarFor: () => null,
+  avatarTintFor: () => null,
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -88,23 +97,18 @@ vi.mock("@repo/hooks", async () => {
     useChapterAccent: () => null,
     useViewerUserId: () => "me",
     useActiveChapterId: () => "chapter",
-    useChannels: () => ({
+    useAllChannels: () => ({
       data: state.channels,
       isError: state.channelsError,
+      coming: state.coming,
       isFetching: false,
       // A server answer worth trying again (`canTryAgain`).
       error: Object.assign(new Error("down"), { status: 503 }),
       refetch: state.refetch,
     }),
-    useMemberDisplayNames: () => ({
-      byId: { me: "Sam Rivera", u1: "Jordan Ellis", u2: "Ava Stone" },
-      nameFor: (id: string) =>
-        ({ me: "Sam Rivera", u1: "Jordan Ellis", u2: "Ava Stone" })[id] ?? null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-    }),
-    useChannelLatestMessages: () => ({ data: state.latest }),
-    useChannelUnreadCounts: () => ({
+    useMemberDisplayNames: memberDisplayNames,
+    useAllLatest: () => ({ data: state.latest }),
+    useAllUnread: () => ({
       data: state.unread,
       isError: state.unreadError,
       refetch: state.readUnread,
@@ -114,10 +118,26 @@ vi.mock("@repo/hooks", async () => {
     useReopenConversation: reopen.useReopenConversation,
   };
 });
+// What `useConversationFace` reads, mocked where each one lives.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useViewerUserId: () => "me",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMemberDisplayNames: memberDisplayNames,
+}));
 // `useReopenConversation` reads it inside `@repo/hooks`, so it is mocked
 // where it imports it from.
 vi.mock("@repo/hooks/use-chat", () => ({
   useGetOrCreateDm: () => ({ mutateAsync: state.reopen, isPending: false }),
+}));
+// Nobody at another chapter to message (`noOtherChapters`).
+vi.mock("@repo/hooks/other-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(
+    await import("@repo/hooks/shared-conversation-fixtures")
+  ).noOtherChapters(),
 }));
 // What the page's word counts, from the unread rows (its own spec).
 vi.mock("@repo/hooks/tab-counts", () => ({
@@ -149,6 +169,7 @@ vi.mock("@/frapp/chat/conversation-menu", () => ({
   useConversationActions: () => ({
     name: () => {},
     leave: () => {},
+    report: () => {},
     node: null,
   }),
 }));
@@ -161,6 +182,7 @@ vi.mock("@repo/ui/phone/toast", async () => ({
 }));
 
 import { CONVERSATION_READ_STATUS_LABEL } from "@repo/chat-core/channel-preview";
+import { directFixture } from "@repo/hooks/shared-conversation-fixtures";
 import { unreadAnnouncement } from "@repo/hooks/channel-badge";
 import { HIDDEN_CONVERSATIONS_LABEL } from "@repo/hooks/hide-conversation";
 import {
@@ -215,6 +237,7 @@ describe("the phone's Messages", () => {
       { id: "general", name: "general", type: "TEXT", member_ids: [] },
     ];
     state.channelsError = false;
+    state.coming = false;
     state.latest = [
       {
         channel_id: "old",
@@ -307,6 +330,36 @@ describe("the phone's Messages", () => {
     expect(rows().find((label) => label.startsWith("Jordan Ellis"))).toContain(
       CONVERSATION_READ_STATUS_LABEL.read,
     );
+  });
+
+  it("lists someone at another chapter among them by time, with their letters", async () => {
+    const latest = {
+      channel_id: "sdm",
+      created_at: "2026-12-02T10:00:00Z",
+      sender_id: "kai",
+      content: "Dates by Friday",
+    };
+    state.channels = [
+      ...state.channels!,
+      { ...directFixture("sdm"), name: "Kai Reyes" } as never,
+    ];
+    state.latest.push(latest);
+    state.unread = [{ channel_id: "sdm", unread_count: 1, mention_count: 0 }];
+    await draw();
+    const text = screenText(tree!);
+    expect(text.indexOf("Ava Stone")).toBeLessThan(text.indexOf("Kai Reyes"));
+    expect(text.indexOf("Kai Reyes")).toBeLessThan(
+      text.indexOf("Jordan Ellis"),
+    );
+    // As from one person: their words, with no name before them.
+    expect(text.split("\n")).toEqual(
+      expect.arrayContaining(["ΔΝΡ", "Dates by Friday"]),
+    );
+    expect(rows().find((label) => label.startsWith("Kai Reyes"))).toContain(
+      "Delta Nu Rho",
+    );
+    await press("Kai Reyes");
+    expect(onOpen).toHaveBeenCalledWith("sdm");
   });
 
   it("marks one with something new with a dot, and says so", async () => {
@@ -406,6 +459,21 @@ describe("the phone's Messages", () => {
         (node) => node.props.accessibilityLabel === MESSAGES_PAGE_WORDS.loading,
       ).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("draws nobody until all that decides the order is in", async () => {
+    state.coming = true;
+    await draw();
+    expect(screenText(tree!)).not.toContain("Jordan Ellis");
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === MESSAGES_PAGE_WORDS.loading,
+      ).length,
+    ).toBeGreaterThan(0);
+    act(() => tree!.unmount());
+    state.coming = false;
+    await draw();
+    expect(screenText(tree!)).toContain("Jordan Ellis");
   });
 
   it("shows only a hidden conversation's name: no last line, check or dot", async () => {

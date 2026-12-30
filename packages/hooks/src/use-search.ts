@@ -2,8 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
-import { isRateLimited, waitOutRateLimit } from "./rate-limit-waits";
-import { searchPaceOf } from "./search-pace";
+import { searchAtPace } from "./search-pace";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 // Spec default: global search ignores queries shorter than 3 characters
@@ -130,7 +129,6 @@ export function isSearchRunnable(
  */
 export function useSearch(query: string, filters?: SearchFilters) {
   const client = useFrappClient();
-  const pace = searchPaceOf(client);
   const chapterId = useActiveChapterId();
   const channelId = filters?.channelId;
   const fromUserId = filters?.fromUserId;
@@ -151,33 +149,20 @@ export function useSearch(query: string, filters?: SearchFilters) {
       has,
     ],
     queryFn: async ({ signal }): Promise<SearchResponse<unknown>> => {
-      const { data, response } = await waitOutRateLimit(
-        async () => {
-          const answer = await client.GET("/v1/search", {
-            signal,
-            params: {
-              query: {
-                q: query,
-                ...(channelId ? { channelId } : {}),
-                ...(fromUserId ? { fromUserId } : {}),
-                ...(after ? { after } : {}),
-                ...(before ? { before } : {}),
-                ...(has ? { has } : {}),
-              },
-            },
-          });
-          if (!answer.error) return answer;
-          if (isRateLimited(answer.error)) {
-            pace.hold(answer.response.headers.get("retry-after"));
-          }
-          throw answer.error;
-        },
-        // The pace waits as long as the API said to, before the next try.
-        {
-          beforeEach: () => pace.turn(signal),
-          sleep: () => Promise.resolve(),
+      const { data, response } = await searchAtPace(client, signal, () =>
+        client.GET("/v1/search", {
           signal,
-        },
+          params: {
+            query: {
+              q: query,
+              ...(channelId ? { channelId } : {}),
+              ...(fromUserId ? { fromUserId } : {}),
+              ...(after ? { after } : {}),
+              ...(before ? { before } : {}),
+              ...(has ? { has } : {}),
+            },
+          },
+        }),
       );
       const timedOut = response.headers.get("x-search-timeout") === "1";
       const timedOutSources = (

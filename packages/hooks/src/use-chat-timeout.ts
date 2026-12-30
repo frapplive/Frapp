@@ -64,16 +64,14 @@ function moderationPollMs(
 /**
  * What holds the composer in `channel` (`composerHold`): the caller's own
  * timeout, counted down on this device's clock, or a mute there, or between
- * chapters Frapp's stop. `null` when they can post, and in a DM. The box goes
+ * chapters Frapp's stop or the wait for a reply. `null` when they can post,
+ * and in a DM. The box goes
  * the moment one ends, not at the next tick, so the composer comes back on
  * time, and a stop's end reads its list again, which holds what they may post
  * in.
  */
 export function useComposerHold(
-  channel:
-    | { id?: string | null; name?: string | null; type?: string | null }
-    | null
-    | undefined,
+  channel: Parameters<typeof composerHold>[0]["channel"],
 ): ComposerHold | null {
   const mine = useMyChatTimeout();
   const between = Boolean(channel && isBetweenChapters(channel));

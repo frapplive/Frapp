@@ -13,6 +13,7 @@
  * opens (its list couldn't be read again), or an outbox that refuses them,
  * leaves them under the pencil (#7064).
  */
+import type { components } from "@repo/api-sdk/types";
 import { FIRST_MESSAGE_WORDS } from "@repo/validation";
 import { countsAsUnsaved } from "./unsaved-work";
 
@@ -107,6 +108,9 @@ export async function sendFirstMessage(
   }
 }
 
+/** Someone at another chapter, for the job they do there. */
+export type OutsidePerson = components["schemas"]["OutsidePersonDto"];
+
 /**
  * A new message being written: who it is to and what it says. Closing New
  * message keeps it, so the pencil brings it back as it was left;
@@ -117,6 +121,10 @@ export type NewMessageDraft = {
   /** The people picked, in the order they were picked. */
   to: readonly string[];
   text: string;
+  /** Someone at another chapter, who is written to alone: `to` is empty. */
+  outside?: OutsidePerson;
+  /** What was being written to somebody else before `outside`, to come back to. */
+  aside?: NewMessageDraft;
 };
 
 const NO_DRAFT: NewMessageDraft = { to: [], text: "" };
@@ -140,9 +148,66 @@ export function keepNewMessageDraft(
   draft: NewMessageDraft,
 ): void {
   const key = draftKey(viewerId, chapterId);
-  if (draft.to.length === 0 && draft.text.trim() === "") drafts.delete(key);
-  else drafts.set(key, draft);
+  if (!draft.outside && draft.to.length === 0 && draft.text.trim() === "") {
+    drafts.delete(key);
+  } else drafts.set(key, draft);
   for (const listener of listeners) listener();
+}
+
+const isTo = (draft: NewMessageDraft, { user_id, chapter }: OutsidePerson) =>
+  draft.outside?.user_id === user_id && draft.outside.chapter.id === chapter.id;
+
+/** The message to `outside` out of those set aside, and the rest as they were. */
+function takeTheirs(
+  draft: NewMessageDraft | undefined,
+  outside: OutsidePerson,
+): { theirs?: NewMessageDraft; rest?: NewMessageDraft } {
+  if (!draft) return {};
+  if (isTo(draft, outside)) return { theirs: draft, rest: draft.aside };
+  const { theirs, rest } = takeTheirs(draft.aside, outside);
+  return { theirs, rest: theirs ? { ...draft, aside: rest } : draft };
+}
+
+/**
+ * Puts someone at another chapter in To, alone. Words written to nobody yet
+ * are now for them. A message to somebody else is set aside whole, so its
+ * words never change who they are for, and one to them that was set aside
+ * comes back.
+ */
+export function writeDraftToOutside(
+  viewerId: string | null,
+  chapterId: string | null,
+  outside: OutsidePerson,
+): void {
+  const now = readNewMessageDraft(viewerId, chapterId);
+  const toOthers =
+    now.to.length > 0 ||
+    (now.outside !== undefined &&
+      !isTo(now, outside) &&
+      now.text.trim() !== "");
+  const { theirs, rest } = takeTheirs(toOthers ? now : now.aside, outside);
+  keepNewMessageDraft(viewerId, chapterId, {
+    to: [],
+    text: theirs?.text ?? (toOthers ? "" : now.text),
+    outside,
+    ...(rest && { aside: rest }),
+  });
+}
+
+/**
+ * Takes them out of To again. What was set aside for them comes back, with
+ * any words written since under its own.
+ */
+export function takeOutsideFromDraft(
+  viewerId: string | null,
+  chapterId: string | null,
+): void {
+  const { text, aside } = readNewMessageDraft(viewerId, chapterId);
+  const words = [aside?.text ?? "", text].filter((each) => each.trim() !== "");
+  keepNewMessageDraft(viewerId, chapterId, {
+    ...(aside ?? NO_DRAFT),
+    text: words.join("\n"),
+  });
 }
 
 /** For `useSyncExternalStore`: told when any draft is kept or let go. */

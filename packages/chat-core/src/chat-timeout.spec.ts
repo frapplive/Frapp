@@ -130,6 +130,27 @@ describe("a send refused by a stop on writing to other chapters", () => {
     );
   });
 
+  it.each([
+    ["chat.shared_closed", "You can't write here now."],
+    ["chat.shared_wait", "You can send 3 messages before a reply."],
+    ["chat.shared_text_only", "Only text goes through before a reply."],
+  ])("%s says why, and can be sent again later", (code, message) => {
+    const refused = { ...body, code };
+    expect(classifyChatError(refused)).toEqual({
+      terminal: true,
+      status: 403,
+      message,
+      busy: false,
+      final: false,
+    });
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["channels", "shared"], { councils: [] });
+    refreshHoldIfRefused(queryClient, refused);
+    expect(
+      queryClient.getQueryState(["channels", "shared"])?.isInvalidated,
+    ).toBe(true);
+  });
+
   it("re-reads the conversations the stop comes with, and nothing else", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(["channels", "shared"], { councils: [] });

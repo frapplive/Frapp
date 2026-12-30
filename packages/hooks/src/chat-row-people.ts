@@ -71,7 +71,7 @@ export interface ChatRowPeopleInput<Src> {
   systemAvatar: () => Src;
   /** The sender's chapter and role, in a conversation between chapters. */
   tagFor?: (message: ChatMessage) => SenderTag | null;
-  /** Whether someone who can be named here has a profile to open (`useHasPage`). */
+  /** Whether someone who can be named here has a profile to open (`usePageOf`). */
   opens?: (userId: string) => boolean;
 }
 

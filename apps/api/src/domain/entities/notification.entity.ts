@@ -63,6 +63,11 @@ export interface PushToken {
    * for anything that hasn't said.
    */
   opens_shared_chats: boolean;
+  /**
+   * The same for a conversation with one person at another chapter, which came
+   * a build later. Someone whose phones all lack it can't be found.
+   */
+  opens_shared_direct: boolean;
 }
 
 export interface NotificationPreference {

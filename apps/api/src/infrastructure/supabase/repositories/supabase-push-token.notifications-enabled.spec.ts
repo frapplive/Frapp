@@ -48,6 +48,7 @@ describe('SupabasePushTokenRepository notifications answer', () => {
       notifications_enabled: false,
       draws_chat_pushes: false,
       opens_shared_chats: false,
+      opens_shared_direct: false,
     });
     expect(writes[1].row).not.toHaveProperty('notifications_enabled');
   });

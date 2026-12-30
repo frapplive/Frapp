@@ -12,16 +12,19 @@ import { MemberCard, type MemberCardStepBack } from "../directory/member-card";
 import { FLOAT_ROOM_CLASS } from "@repo/ui/web/float";
 import { Popover } from "@repo/ui/web/popover";
 import { useChapterModules } from "./chapter-modules";
+import { OutsideCard } from "./outside-card";
 
 /** Who a member's card is for, what it floats from, and on which side. */
 export type MemberPopoutTarget = {
   userId: string;
+  /** The chapter they speak for, where that isn't this one. */
+  chapterId?: string;
   anchor: HTMLElement;
   /**
    * The member list opens it to its left, over the conversation; a name in
    * the conversation opens it to its right (Paul, 2026-12-17); someone in the
    * Directory under themselves, a row that spans its pane at its end and an
-   * officer's face from its start.
+   * officer's face from its start; a conversation's title under itself.
    */
   side: "left" | "right" | "bottom";
 };
@@ -52,7 +55,8 @@ export function useMemberPopout() {
  * (`dir`) so an alumnus it lists reads as one. The conversation or list and
  * its side pane stay where they were, as Discord's member card leaves its
  * list. It stays inside the window while what opened it scrolls
- * (`@repo/ui`).
+ * (`@repo/ui`). Someone at another chapter has a card of their own in it
+ * (`outside-card.tsx`).
  */
 export function MemberPopout({
   target,
@@ -84,9 +88,10 @@ export function MemberPopout({
   const left = useRef(false);
   const stepBackRef: MemberCardStepBack = useRef(null);
   if (!target) return null;
+  const { userId, chapterId } = target;
   return (
     <Popover
-      track="member-popout: name for"
+      track={chapterId ? "member-popout: outside" : "member-popout: name for"}
       open
       onOpenChange={(open) => {
         if (open) return;
@@ -99,7 +104,7 @@ export function MemberPopout({
       {...placeOf(target)}
       width="wide"
       padded={false}
-      label={nameFor(target.userId) || undefined}
+      label={nameFor(userId) || undefined}
       className={FLOAT_ROOM_CLASS}
       onInteractOutside={(event) => {
         // A press on the name that opened it is that name's own toggle
@@ -139,18 +144,24 @@ export function MemberPopout({
           focusable(target.anchor)?.focus({ preventScroll: true });
       }}
     >
-      {dir ? (
+      {chapterId ? (
+        <OutsideCard
+          key={userId}
+          of={{ userId, chapterId }}
+          onClose={onClose}
+        />
+      ) : dir ? (
         <MemberCard
-          key={target.userId}
-          userId={target.userId}
+          key={userId}
+          userId={userId}
           dir={dir}
           onClose={onClose}
           stepBackRef={stepBackRef}
         />
       ) : (
         <ChatMemberCard
-          key={target.userId}
-          userId={target.userId}
+          key={userId}
+          userId={userId}
           onClose={onClose}
           stepBackRef={stepBackRef}
         />

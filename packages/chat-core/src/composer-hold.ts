@@ -2,9 +2,9 @@
  * The box in the composer's place while a member can't post where they are
  * (#8299; `spec/behavior/chat/README.md` § Timeouts and § Mutes): timed out
  * of the chapter's channels, with how long is left, muted in this channel or
- * all of them, or stopped by Frapp from writing to other chapters. Web and
- * the phone draw it from this, so the two say the same. A DM, which none of
- * them reaches, holds nothing.
+ * all of them, stopped by Frapp from writing to other chapters, or waiting for
+ * someone at one to write back. Web and the phone draw it from this, so the two
+ * say the same. A DM, which none of them reaches, holds nothing.
  */
 
 import {
@@ -25,8 +25,11 @@ import {
 export type SharedStop = { until: string | null };
 
 export type ComposerHold = {
-  /** `stop`: Frapp stopped them from writing to other chapters. */
-  kind: "timeout" | "mute" | "stop";
+  /**
+   * `stop`: Frapp stopped them from writing to other chapters. `texts`: they
+   * sent all that goes before a reply.
+   */
+  kind: "timeout" | "mute" | "stop" | "texts";
   /** `"Timed out"`, `"Muted in #general"`, `"Muted in all channels"`. */
   title: string;
   /**
@@ -56,7 +59,13 @@ export function composerHold({
   mutes: readonly ChatMuteEntry[] | null | undefined;
   stopped?: SharedStop | null;
   channel:
-    | { id?: string | null; name?: string | null; type?: string | null }
+    | {
+        id?: string | null;
+        name?: string | null;
+        type?: string | null;
+        closed?: "gone" | null;
+        texts_left?: number | null;
+      }
     | null
     | undefined;
   now: Date;
@@ -64,7 +73,9 @@ export function composerHold({
   if (!channel) return null;
   // A chapter's own timeouts and mutes never reach a conversation between
   // chapters, nor a stop anywhere else.
-  if (isBetweenChapters(channel)) return stopHold(stopped, now);
+  if (isBetweenChapters(channel)) {
+    return stopHold(stopped, now) ?? textsHold(channel);
+  }
   const rest =
     timeout?.until && chatTimeoutApplies(channel)
       ? timeLeftWords(timeout.until, now)
@@ -111,4 +122,17 @@ function stopHold(
     label: `${title}, ${detail.toLowerCase()}`,
     endsAt: Date.parse(until),
   };
+}
+
+/** A closed one says so instead: no reply is coming. */
+function textsHold({
+  closed,
+  texts_left,
+}: {
+  closed?: "gone" | null;
+  texts_left?: number | null;
+}): ComposerHold | null {
+  if (closed || texts_left !== 0) return null;
+  const title = BETWEEN_WORDS.textsUsed;
+  return { kind: "texts", title, detail: null, label: title, endsAt: null };
 }

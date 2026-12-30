@@ -12,13 +12,20 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  * What a notification about a conversation between chapters
  * (`spec/behavior/chat/between-chapters.md`) carries in its `data`. `between`
  * keeps the push off a phone that can't open one, and makes the bell ask, each
- * time it is read, whether its reader still has a place there. The list knows
- * people by their own chapter's roster, so the sender's name goes with it.
+ * time it is read, whether its reader still has a place there. `direct` does
+ * the first of those for a conversation of two people, which an app that opens
+ * a council's channels may not know. The list knows people by their own
+ * chapter's roster, so the sender's name goes with it.
  */
 export function betweenNotice(
+  channel: { type: string },
   senderName: string | null | undefined,
 ): Record<string, unknown> {
-  return { between: true, ...(senderName ? { senderName } : {}) };
+  return {
+    between: true,
+    ...(channel.type === 'SHARED_DM' ? { direct: true } : {}),
+    ...(senderName ? { senderName } : {}),
+  };
 }
 
 export function isBetweenNotice(notice: Pick<Notification, 'data'>): boolean {

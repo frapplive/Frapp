@@ -1,0 +1,384 @@
+"use client";
+
+import { useMemo } from "react";
+import { statusOf } from "@repo/api-sdk";
+import {
+  blockActionLabel,
+  unblockActionLabel,
+} from "@repo/chat-core/block-copy";
+import {
+  BETWEEN_WORDS as WORDS,
+  joinNames,
+  SHARED_NOT_FOUND_REFUSAL,
+} from "@repo/validation";
+import {
+  onePerPerson,
+  useConversationPeople,
+  useSharedPeople,
+} from "./conversation-people";
+import { dmSearchNoMatches } from "./dm-search";
+import { optionMatchesSearch } from "./fuzzy-match";
+import { nameCardLine } from "./name-card";
+import {
+  outsidePersonKey,
+  useOtherChapter,
+  useOtherChapters,
+  useOutsidePeople,
+  useOutsidePerson,
+  type OtherChapters,
+  type OutsidePerson,
+  type OutsidePersonCard,
+  type OutsidePersonOf,
+  type OutsideTenant,
+} from "./other-chapters";
+import { useAllChannels, useSharedConversations } from "./shared-conversations";
+import { useIsCouncil } from "./tenant-kind";
+import { useBlockedUserIds } from "./use-chat-safety";
+
+/**
+ * What the screens that find someone at another chapter say, worked out once
+ * for web and the phone: the row in New message, the list of chapters, one
+ * chapter's page, and a person's card.
+ */
+
+/**
+ * Whether the member can write to other chapters: `unchecked` when they could
+ * but for Frapp's check of their chapter. It rides on a list both apps read
+ * already, and is `coming` while that is out for the first time.
+ */
+export function useFinderState(): "coming" | "none" | "unchecked" | "open" {
+  const { coming } = useAllChannels();
+  const finder = useSharedConversations().data?.finder;
+  return finder ?? (coming ? "coming" : "none");
+}
+
+/** The page's name, and its row's: a council's chapters are no one else's. */
+export const otherChaptersTitle = (isCouncil: boolean) =>
+  isCouncil ? WORDS.chapters : WORDS.otherChapters;
+
+/** The row in New message that opens the other chapters. */
+export type OtherChaptersRow = {
+  title: string;
+  /** The school's name, or for a council how many chapters. */
+  line: string | null;
+  /** Whose marks stand before it. */
+  chapters: OtherChapters["chapters"];
+  /** Not read yet: hold its place. */
+  coming: boolean;
+};
+
+const NONE: OtherChapters["chapters"] = [];
+
+/** `null` for whoever has no row: they can't write to another chapter. */
+export function useOtherChaptersRow(): OtherChaptersRow | null {
+  const finder = useFinderState();
+  const isCouncil = useIsCouncil();
+  const { data, isPending } = useOtherChapters({ enabled: finder === "open" });
+  if (finder === "none" || finder === "coming") return null;
+  const chapters = data?.chapters ?? NONE;
+  return {
+    title: otherChaptersTitle(isCouncil),
+    line: rowLine(chapters, isCouncil),
+    chapters,
+    coming: finder === "open" && isPending,
+  };
+}
+
+function rowLine(
+  chapters: OtherChapters["chapters"],
+  isCouncil: boolean,
+): string | null {
+  if (isCouncil) {
+    const count = chapters.filter(({ kind }) => kind === "chapter").length;
+    return count > 0 ? WORDS.chapterCount(count) : null;
+  }
+  const schools = [...new Set(chapters.map(({ school }) => school.name))];
+  return schools.length > 0 ? joinNames(schools) : null;
+}
+
+/** What failed and how to ask again, for an `ErrorCard`. */
+type Failed = {
+  title: string;
+  error: unknown;
+  retry: () => void;
+  retrying: boolean;
+};
+
+/** People at other chapters couldn't be looked for. */
+export const peopleFailure = ({
+  failed,
+  error,
+  retry,
+  retrying,
+}: Pick<
+  ReturnType<typeof useOutsidePeople>,
+  "failed" | "error" | "retry" | "retrying"
+>): Failed | null =>
+  failed ? { title: WORDS.peopleFailed, error, retry, retrying } : null;
+
+/** Someone's row in a list: who they are, and under it what they do. */
+export type OutsidePersonRow = {
+  key: string;
+  person: OutsidePerson;
+  line: string;
+};
+
+/** People found by name, who each say their chapter. */
+export const outsideRows = (
+  people: readonly OutsidePerson[],
+): OutsidePersonRow[] =>
+  people.map((person) => ({
+    key: outsidePersonKey(person),
+    person,
+    line: WORDS.personLine(person.title, person.chapter.name),
+  }));
+
+/**
+ * The list of other chapters, and what a name typed over it finds: chapters
+ * from the list itself, people from the API.
+ */
+export function useOtherChaptersList(query: string): {
+  title: string;
+  loading: boolean;
+  failed: Failed | null;
+  /** The one line in place of the list: not checked, nobody there, no match. */
+  empty: string | null;
+  /** Whether there is a list to search. */
+  searchable: boolean;
+  chapters: OtherChapters["chapters"];
+  people: OutsidePersonRow[];
+  /** People are being looked for, and none are shown yet. */
+  peopleComing: boolean;
+  /** People couldn't be looked for; the chapters found still stand. */
+  peopleFailed: Failed | null;
+} {
+  const isCouncil = useIsCouncil();
+  const list = useOtherChapters();
+  const state = list.data?.state;
+  const all = list.data?.chapters ?? NONE;
+  const searchable = state === "open" && all.length > 0;
+  const found = useOutsidePeople(query, { enabled: searchable });
+  const typed = query.trim();
+  const chapters = useMemo(() => {
+    if (!typed) return all;
+    const matching = all.filter(({ name, mark_text: letters }) =>
+      optionMatchesSearch({ label: name, detail: letters ?? undefined }, typed),
+    );
+    // One letter looks for no people, so it can't say that nobody matches.
+    return matching.length > 0 || found.asked ? matching : all;
+  }, [all, typed, found.asked]);
+  const people = useMemo(() => outsideRows(found.people), [found.people]);
+  const answered = list.data !== undefined;
+  const nothing = chapters.length === 0 && people.length === 0;
+  return {
+    title: otherChaptersTitle(isCouncil),
+    loading: !answered && !list.isError,
+    failed:
+      !answered && list.isError
+        ? {
+            title: WORDS.chaptersFailed,
+            error: list.error,
+            retry: () => void list.refetch(),
+            retrying: list.isFetching,
+          }
+        : null,
+    empty: !answered
+      ? null
+      : state === "unchecked"
+        ? WORDS.unchecked
+        : !searchable
+          ? WORDS.noChapters
+          : nothing && typed && !found.coming && !found.failed
+            ? dmSearchNoMatches(typed, true)
+            : null,
+    searchable,
+    chapters,
+    people,
+    peopleComing: found.coming && people.length === 0,
+    peopleFailed: peopleFailure(found),
+  };
+}
+
+/** One other chapter's page: its plate, then its officers. */
+export function useOtherChapterPage(chapterId: string | null): {
+  loading: boolean;
+  failed: Failed | null;
+  empty: string | null;
+  chapter: OutsideTenant | null;
+  school: string | null;
+  /** The rows say what each does, and leave the chapter to the page. */
+  sections: { title: string; people: OutsidePersonRow[] }[];
+} {
+  const read = useOtherChapter(chapterId);
+  const { data } = read;
+  const gone = !data && statusOf(read.error) === 404;
+  const sections = useMemo(
+    () =>
+      [
+        { title: WORDS.execBoard, people: data?.exec ?? [] },
+        { title: WORDS.officers, people: data?.officers ?? [] },
+      ]
+        .filter(({ people }) => people.length > 0)
+        .map(({ title, people }) => ({
+          title,
+          people: people.map((person) => ({
+            key: outsidePersonKey(person),
+            person,
+            line: person.title ?? "",
+          })),
+        })),
+    [data],
+  );
+  return {
+    loading: !data && !read.isError && chapterId !== null,
+    failed:
+      !data && read.isError && !gone
+        ? {
+            title: WORDS.chapterFailed,
+            error: read.error,
+            retry: () => void read.refetch(),
+            retrying: read.isFetching,
+          }
+        : null,
+    empty:
+      gone || chapterId === null || (data && sections.length === 0)
+        ? WORDS.noPeople
+        : null,
+    chapter: data?.chapter ?? null,
+    school: data?.school.name ?? null,
+    sections,
+  };
+}
+
+/** What a card's ⋯ asks about, and its row there. */
+export type OutsideAction = {
+  ask: "report" | "block" | "unblock";
+  label: string;
+  /** What the press is called when it is counted: the label names someone. */
+  track: string;
+  icon: "report" | "block";
+  danger: boolean;
+};
+
+/**
+ * Someone at another chapter, as their card shows them. Report and Block act on
+ * a conversation, so both wait for one, and Report until they have written in
+ * it. Message is left off for someone they blocked, and for whoever they are
+ * reading already (`openIn`, or the conversation around the card).
+ *
+ * Someone in a council's channel whom the viewer can't write to has no card on
+ * the server. Theirs says what the channel already does: who they are, their
+ * chapter and their job there.
+ */
+export function useOutsideCard(
+  of: OutsidePersonOf | null,
+  { openIn }: { openIn?: string | null } = {},
+): {
+  loading: boolean;
+  failed: Failed | null;
+  empty: string | null;
+  card: OutsidePersonCard | null;
+  /** "Class of 2027". */
+  line: string | null;
+  canMessage: boolean;
+  /** The rows of its ⋯, none for no ⋯. */
+  actions: OutsideAction[];
+} {
+  const read = useOutsidePerson(of);
+  const around = useConversationPeople()?.channelId ?? openIn ?? null;
+  const gone = !read.data && statusOf(read.error) === 404;
+  const seat = useSeatCard(gone ? of : null, around);
+  const card = read.data ?? seat.card;
+  const has = card?.channel_id != null;
+  const direct = useSharedConversations().data?.direct.find(
+    ({ id }) => has && id === card.channel_id,
+  );
+  const actions: OutsideAction[] = [];
+  if (direct?.can_report) {
+    actions.push({
+      ask: "report",
+      label: WORDS.report,
+      track: WORDS.report,
+      icon: "report",
+      danger: true,
+    });
+  }
+  if (card && has && !card.blocked) {
+    actions.push({
+      ask: "block",
+      label: blockActionLabel(card.name),
+      track: "Block",
+      icon: "block",
+      danger: true,
+    });
+  }
+  if (card?.blocked) {
+    actions.push({
+      ask: "unblock",
+      label: unblockActionLabel(card.name),
+      track: "Unblock",
+      icon: "block",
+      danger: false,
+    });
+  }
+  return {
+    loading: !card && of !== null && (gone ? seat.coming : !read.isError),
+    failed:
+      !card && read.isError && !gone
+        ? {
+            title: WORDS.personFailed,
+            error: read.error,
+            retry: () => void read.refetch(),
+            retrying: read.isFetching,
+          }
+        : null,
+    empty:
+      of === null || (gone && !card && !seat.coming)
+        ? SHARED_NOT_FOUND_REFUSAL
+        : null,
+    card,
+    line: card && nameCardLine({ year: card.class_year }),
+    canMessage:
+      read.data !== undefined &&
+      !read.data.blocked &&
+      (!has || read.data.channel_id !== around),
+    actions,
+  };
+}
+
+/** Someone as the conversation around their card shows them, or nobody. */
+function useSeatCard(
+  of: OutsidePersonOf | null,
+  channelId: string | null,
+): { card: OutsidePersonCard | null; coming: boolean } {
+  const inside = of !== null && channelId !== null;
+  const read = useSharedPeople(inside ? channelId : null);
+  // A conversation between chapters has read everyone the viewer blocked
+  // already; elsewhere the chapter's own list is the one that is read.
+  const { ids } = useBlockedUserIds(channelId ? "between" : "chapter");
+  const people = read.data && onePerPerson(read.data.people);
+  const person = people?.find(
+    ({ user_id: userId, here }) => here && userId === of?.userId,
+  );
+  const chapter = read.data?.chapters.find(({ id }) => id === of?.chapterId);
+  return {
+    card:
+      inside && person && chapter && person.chapter_id === chapter.id
+        ? {
+            user_id: person.user_id,
+            name: person.name,
+            avatar_url: person.avatar_url,
+            title: person.title,
+            chapter: {
+              ...chapter,
+              kind: person.council ? "council" : "chapter",
+            },
+            class_year: null,
+            bio: null,
+            channel_id: null,
+            blocked: ids.has(person.user_id),
+          }
+        : null,
+    coming: inside && read.isPending,
+  };
+}

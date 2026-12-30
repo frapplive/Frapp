@@ -9,11 +9,14 @@ import {
 } from "@repo/validation";
 import type { SidebarSectionInput } from "./channel-sidebar";
 import { useChapterScope } from "./chapter-scope";
+import { onFirstTry } from "./first-try";
 import { markChannelBack } from "./gone-record";
-import type {
-  SharedConversation,
-  SharedConversations,
-  SharedCouncil,
+import {
+  conversationsIn,
+  type SharedConversation,
+  type SharedConversations,
+  type SharedCouncil,
+  type SharedDirect,
 } from "./shared-conversations-cache";
 import {
   useChannelLatestMessages,
@@ -45,9 +48,7 @@ function sharedConversationsQuery(client: FrappClient) {
       });
       if (error || !data) throw error ?? new Error("No conversations returned");
       // A job given back brings its channel back, so read stamps go again.
-      for (const { channels } of data.councils) {
-        for (const { id } of channels) markChannelBack(id);
-      }
+      for (const { id } of conversationsIn(data)) markChannelBack(id);
       return data;
     },
     // Sooner than the channel list's 60 s for the unread counts it carries,
@@ -56,13 +57,19 @@ function sharedConversationsQuery(client: FrappClient) {
   });
 }
 
+type SharedReadOptions = {
+  enabled?: boolean;
+  /** How often to read it again, by what was last read; never by default. */
+  againIn?: (list: SharedConversations | undefined) => number | false;
+};
+
 /**
  * Waits for the chapter's own channels to answer, or to fail: this list is
  * drawn under them, so it never holds them up.
  */
 function useSharedBeside(
   channels: Pick<ReturnType<typeof useChannels>, "data" | "isError">,
-  enabled: boolean,
+  { enabled = true, againIn }: SharedReadOptions = {},
 ) {
   const client = useFrappClient();
   const scope = useChapterScope({ enabled });
@@ -73,7 +80,8 @@ function useSharedBeside(
       scope === "chapter" &&
       (channels.data !== undefined || channels.isError),
     refetchInterval: ({ state }) =>
-      state.data?.stopped ? STOPPED_REREAD_MS : false,
+      againIn?.(state.data) ||
+      (state.data?.stopped ? STOPPED_REREAD_MS : false),
   });
 }
 
@@ -82,19 +90,31 @@ function useSharedBeside(
  * the chapter's channels, which whoever draws them asks for: a page that holds
  * them back behind its first read isn't made to ask early by this one.
  */
-export function useSharedConversations(options?: { enabled?: boolean }) {
-  return useSharedBeside(
-    useChannels({ enabled: false }),
-    options?.enabled ?? true,
-  );
+export function useSharedConversations(options?: SharedReadOptions) {
+  return useSharedBeside(useChannels({ enabled: false }), options);
 }
 
-/** A conversation between chapters as a row beside the chapter's own. */
-export type SharedChannel = SharedConversation & {
+/** A council's conversation as a row beside the chapter's own channels. */
+export type CouncilChannel = SharedConversation & {
   council: Omit<SharedCouncil, "channels">;
   /** The server's order, which a chapter's channels say the same way. */
   display_order: number;
 };
+
+/**
+ * A conversation with someone at another chapter, as a row beside the chapter's
+ * direct ones: named for them, with their id where a DM has its other member.
+ * That id is never looked up on the roster or in who is online: they can be in
+ * both chapters, and here they speak for the other one.
+ */
+export type OutsideChannel = SharedDirect & {
+  name: string;
+  member_ids: string[];
+  display_order: number;
+};
+
+/** A conversation between chapters as a row beside the chapter's own. */
+export type SharedChannel = CouncilChannel | OutsideChannel;
 
 type SharedRows = {
   channels: SharedChannel[];
@@ -110,18 +130,29 @@ function sharedRows(list: SharedConversations): SharedRows {
   const known = rowsOf.get(list);
   if (known) return known;
   const rows: SharedRows = { channels: [], unread: [], latest: [], levels: [] };
+  for (const { unread, notification, latest } of conversationsIn(list)) {
+    rows.unread.push(unread);
+    rows.levels.push(notification);
+    if (!latest) continue;
+    // A sender in another chapter is on no roster here, so the row's own name
+    // for them is what a preview falls back to.
+    rows.latest.push({
+      ...latest,
+      author_name: latest.author_name ?? latest.sender_name,
+    });
+  }
+  for (const direct of list.direct ?? []) {
+    const { name, user_id: userId } = direct.person;
+    rows.channels.push({
+      ...direct,
+      name,
+      member_ids: userId ? [userId] : [],
+      display_order: 0,
+    });
+  }
   for (const { channels, ...council } of list.councils) {
     channels.forEach((channel, index) => {
       rows.channels.push({ ...channel, council, display_order: index });
-      rows.unread.push(channel.unread);
-      rows.levels.push(channel.notification);
-      if (!channel.latest) return;
-      // A sender in another chapter is on no roster here, so the row's own
-      // name for them is what a preview falls back to.
-      rows.latest.push({
-        ...channel.latest,
-        author_name: channel.latest.author_name ?? channel.latest.sender_name,
-      });
     });
   }
   rowsOf.set(list, rows);
@@ -136,9 +167,9 @@ function sharedRows(list: SharedConversations): SharedRows {
 export function councilSections(
   list: SharedConversations | undefined,
   isCouncil: boolean,
-): SidebarSectionInput<SharedChannel>[] {
+): SidebarSectionInput<CouncilChannel>[] {
   if (!list) return [];
-  const { channels } = sharedRows(list);
+  const channels = sharedRows(list).channels.filter(isCouncilRow);
   return list.councils.map((council) => ({
     key: councilSectionKey(council.id),
     label: isCouncil ? BETWEEN_WORDS.withChapters : council.name,
@@ -146,9 +177,31 @@ export function councilSections(
   }));
 }
 
-/** Whether a row from `useAllChannels` is a conversation between chapters. */
-export function isSharedRow(channel: object): channel is SharedChannel {
+/** Whether a row from `useAllChannels` is a council's conversation. */
+export function isCouncilRow(channel: object): channel is CouncilChannel {
   return "council" in channel && "council_officers" in channel;
+}
+
+/** Whether a row from `useAllChannels` is with someone at another chapter. */
+export function isOutsideRow(channel: object): channel is OutsideChannel {
+  return (
+    "type" in channel && channel.type === "SHARED_DM" && "person" in channel
+  );
+}
+
+/** The latest messages between chapters alone, shaped as the chapter's are. */
+export function useSharedLatest({
+  enabled,
+  againIn,
+}: {
+  enabled: boolean;
+  againIn: (latest: unknown) => number | false;
+}) {
+  const { data } = useSharedConversations({
+    enabled,
+    againIn: (list) => againIn(list && sharedRows(list).latest),
+  });
+  return data && sharedRows(data).latest;
 }
 
 type OwnRead<Row> = {
@@ -216,16 +269,19 @@ const levelsIn = (rows: SharedRows) => rows.levels;
  * Every conversation the member can open, the chapter's first: where one is
  * looked up by its id. An id in neither list is only missing once both have
  * answered, so this counts as fetching, paused or failed while either is.
+ * `coming` while either is out for the first time: a list in order of what is
+ * newest waits for both, or the second would push the first down.
  */
 export function useAllChannels(options?: {
   enabled?: boolean;
-}): OwnRead<unknown> {
+}): OwnRead<unknown> & { coming: boolean } {
   const own = useChannels(options);
-  const shared = useSharedBeside(own, options?.enabled ?? true);
+  const shared = useSharedBeside(own, options);
   const all = useWithShared<unknown, unknown>(own, shared, channelsIn);
   const sharedMissing = shared.isError && shared.data === undefined;
   return {
     ...all,
+    coming: onFirstTry(own) || onFirstTry(shared),
     error: own.error ?? (sharedMissing ? shared.error : null),
     isError: own.isError || sharedMissing,
     isFetching: own.isFetching || shared.isFetching,

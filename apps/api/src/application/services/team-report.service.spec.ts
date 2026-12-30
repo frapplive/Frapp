@@ -24,6 +24,8 @@ const report = (over: Partial<FrappReport> = {}): FrappReport => ({
   closed_at: null,
   message_id: 'message-1',
   channel_id: 'channel-1',
+  channel_type: 'COUNCIL_JOB',
+  messages: null,
   message_gone: false,
   council_id: 'council-1',
   council_name: 'State IFC',
@@ -105,7 +107,9 @@ describe('TeamReportService', () => {
     });
     expect(reports[0]).toMatchObject({
       attachments: { count: 3, kinds: ['image/png'] },
-      where: { council_name: 'State IFC', job: 'President' },
+      kind: 'message',
+      messages: [],
+      where: { council_name: 'State IFC', job: 'President', direct: false },
       person: { name: 'Jordan Ellis', chapter_name: 'Alpha Beta' },
       reported_by: { name: 'Sam Reyes', chapter_name: 'Gamma Delta' },
     });
@@ -176,7 +180,7 @@ describe('TeamReportService', () => {
     );
   });
 
-  it("removes the message from the council's channel, or says it went with the council", async () => {
+  it("removes the message from the council's channel, or from two people's own", async () => {
     const { service, repo, handling } = setup(report());
     await service.removeMessage(REVIEWER, 'report-1');
     expect(handling.removeReportedMessage).toHaveBeenCalledWith(
@@ -186,11 +190,64 @@ describe('TeamReportService', () => {
       'council-1',
     );
 
-    repo.findFrappReport.mockResolvedValue(report({ council_id: null }));
+    repo.findFrappReport.mockResolvedValue(
+      report({
+        council_id: null,
+        council_name: null,
+        channel_type: 'SHARED_DM',
+        job: null,
+      }),
+    );
+    const view = await service.removeMessage(REVIEWER, 'report-1');
+    expect(view.where).toEqual({ council_name: null, job: null, direct: true });
+    // Null and never left out, which would stand for a chapter's own queue.
+    expect(handling.removeReportedMessage).toHaveBeenLastCalledWith(
+      'report-1',
+      FRAPP_QUEUE,
+      REVIEWER,
+      null,
+    );
+  });
+
+  it('shows what was said in a reported conversation, which has no message to remove', async () => {
+    const said = (id: string, content: string) => ({
+      id,
+      content,
+      kind: 'text' as const,
+      created_at: AT,
+    });
+    const { service, handling } = setup(
+      report({
+        words: null,
+        message_id: null,
+        message_gone: true,
+        messages: [said('message-1', 'hey'), said('message-2', 'answer me')],
+        channel_type: 'SHARED_DM',
+        council_id: null,
+        council_name: null,
+        job: null,
+      }),
+    );
+    const { reports } = await service.list(REVIEWER, {
+      view: 'open',
+      before: null,
+    });
+    expect(reports[0]).toMatchObject({
+      kind: 'conversation',
+      words: null,
+      message_gone: false,
+      messages: [
+        { words: 'hey', created_at: AT },
+        { words: 'answer me', created_at: AT },
+      ],
+      where: { council_name: null, job: null, direct: true },
+    });
+    expect(JSON.stringify(reports[0])).not.toMatch(/user-|channel-|message-1/);
+
     await expect(service.removeMessage(REVIEWER, 'report-1')).rejects.toThrow(
       ConflictError,
     );
-    expect(handling.removeReportedMessage).toHaveBeenCalledTimes(1);
+    expect(handling.removeReportedMessage).not.toHaveBeenCalled();
   });
 
   it('stops who wrote it for seven days or with no end, and never closes it', async () => {

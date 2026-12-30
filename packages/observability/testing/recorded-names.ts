@@ -65,7 +65,8 @@ const OPEN_SCREENS: ReadonlySet<string> = new Set(
   kind linked-apps list logs meeting meetings member member-points members
   message messages
   minutes minutes-new minutes-part missing module needs-you new new-message notes
-  notifications open page pane panel part photo-album photos points
+  notifications open other-chapter other-chapters other-person others page pane
+  panel part photo-album photos points
   points-and-hours posting profile reports resource-access resource-file
   resource-upload resources review role roles search season section semester
   service-entry setting settings settings-page setup sign-in sort

@@ -37,7 +37,12 @@
  */
 import { failureLine } from "./error-copy";
 import { responseStatusOf, statusOf } from "@repo/api-sdk";
-import { MAX_GROUP_DM_MEMBERS, SYSTEM_SENDER_ID } from "@repo/validation";
+import {
+  isBetweenChapters,
+  isOneToOne,
+  MAX_GROUP_DM_MEMBERS,
+  SYSTEM_SENDER_ID,
+} from "@repo/validation";
 import { foldForSearch, NAME_SEPARATORS } from "./channel-members";
 import { resolveDisplayName, type DisplayNameMap } from "./display-names";
 
@@ -131,7 +136,7 @@ function conversationsInOrder<C extends DmSearchConversation>(
   ranked: RankedConversation<C>[],
 ): C[] {
   const groupRank = (row: RankedConversation<C>) =>
-    row.conversation.type === "DM" ? 0 : 1;
+    isOneToOne(row.conversation) ? 0 : 1;
   return ranked
     .sort(
       (a, b) =>
@@ -151,8 +156,9 @@ function membersInOrder(ranked: RankedMember[]): DmSearchMember[] {
     .map((row) => row.member);
 }
 
-export function dmSearchNoMatches(query: string): string {
-  return `No one in your chapter matches “${query.trim()}”.`;
+/** `everywhere`: other chapters' officers were searched too. */
+export function dmSearchNoMatches(query: string, everywhere = false): string {
+  return `No one ${everywhere ? "" : "in your chapter "}matches “${query.trim()}”.`;
 }
 
 /** Under the conversations while members are held. */
@@ -340,8 +346,10 @@ export function searchNewMessage<C extends DmSearchConversation>({
 }: NewMessageSearchInput<C>): NewMessageSearchResult<C> {
   const needle = normalizeDmSearchText(query);
   const picked = new Set(pickedIds);
+  // Someone at another chapter is found by the name of their conversation,
+  // never as a member here: they can be in both, and write for one at a time.
   const othersOf = (conversation: C) =>
-    viewerId === null
+    viewerId === null || isBetweenChapters(conversation)
       ? []
       : (conversation.member_ids ?? []).filter((id) => id !== viewerId);
 

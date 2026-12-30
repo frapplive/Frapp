@@ -113,6 +113,7 @@ describeIntegration('Safety between chapters against live PostgREST', () => {
       access,
       unused,
       { findPathsInUse: async () => [] } as never,
+      unused,
     );
     reports = new ChatReportService(
       reportRepo,
@@ -131,6 +132,7 @@ describeIntegration('Safety between chapters against live PostgREST', () => {
       unused,
       unused,
       { sendNew: async () => undefined } as never,
+      shared,
     );
     team = new TeamReportService(reportRepo, shared, reports, {
       trackForChapter: async () => undefined,

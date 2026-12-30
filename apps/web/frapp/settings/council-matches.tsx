@@ -1,7 +1,10 @@
 "use client";
 
 import { useCouncilMatches } from "@repo/hooks/use-council-officers";
-import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
+import {
+  CHAPTER_AFFILIATIONS_COPY,
+  COUNCIL_OFFICERS_WORDS as WORDS,
+} from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { ViewOnly } from "@repo/ui/web/locked";
 import { MultiPicker } from "@repo/ui/web/picker";
@@ -26,7 +29,7 @@ export function CouncilMatches({
   /** On a page of its own (Needs you opens it), never left blank. */
   alone?: boolean;
 }) {
-  const { query, answers, jobs, read, toggle } = useCouncilMatches(
+  const { query, answers, jobs, read, title, toggle } = useCouncilMatches(
     tellAs("council-matches: line"),
   );
   const { isOffline } = useNetwork();
@@ -41,13 +44,12 @@ export function CouncilMatches({
     );
   }
   if (query.data && !read)
-    return alone ? <EmptyLine line={WORDS.noCouncil} /> : null;
+    return alone ? (
+      <EmptyLine line={CHAPTER_AFFILIATIONS_COPY.confirmSchoolFirst} />
+    ) : null;
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
-      <SectionHeader
-        title={WORDS.matchTitle}
-        action={answers ? null : <ViewOnly />}
-      />
+      <SectionHeader title={title} action={answers ? null : <ViewOnly />} />
       {query.data ? (
         <Group>
           {jobs.map((row) => (

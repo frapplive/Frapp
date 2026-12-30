@@ -482,6 +482,9 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
             withCount ? { count: 'exact' } : undefined,
           )
           .eq('type', 'POLL')
+          // The notice goes out under the channel's chapter, and a conversation
+          // between two people at different chapters has none.
+          .not('chat_channels.chapter_id', 'is', null)
           .eq('is_deleted', false)
           .is('metadata->>closed_at', null)
           .gte('metadata->>expires_at', expiredAfter.toISOString())

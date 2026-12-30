@@ -46,9 +46,10 @@ describe.each(Object.entries(conversationRowStates))("%s", (_, state) => {
       { by: "touch" },
     );
     expect(onWeb).toEqual(onPhone);
-    const { title, line, unread } = state;
+    const { title, face, line, unread } = state;
+    const chapter = face?.chapter?.name ?? "";
     expect(said(phone).endsWith(`${title}${line ?? ""}`)).toBe(true);
-    expect(said(web)).toContain(`${title}${unread ?? ""}`);
+    expect(said(web)).toContain(`${title}${chapter}${unread ?? ""}`);
     act(() => {
       web.findByType("button").props.onClick();
       phone.findByType(Pressable).props.onPress();
@@ -67,6 +68,9 @@ it("says what is new in it, whether it was read, and its last line", () => {
     "Maya Kim, 2 unread direct messages, See you at the house at 7",
   );
   expect(spoken("your last message read")).toBe("Ravi Shah, Read, You: done");
+  expect(spoken("someone at another chapter")).toBe(
+    "Kai Reyes, Delta Nu Rho, 1 unread direct message, Can we split the bus?",
+  );
   expect(spoken("a hidden one")).toBe("Formal ride");
 });
 

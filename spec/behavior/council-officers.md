@@ -6,6 +6,7 @@ What someone changing who a council can write to in its chapters has to know and
 
 - A council and its chapters use different names for the same officer, so a chapter matches its own roles to the council's jobs. The match is to the role, never to a person: an election changes who the council sees with nothing to update.
 - There is one match per chapter, and [council events](council-events.md#in-a-chapter) read the same one. A second one would let the event and the list name different people for the same job.
+- A chapter with a confirmed school is asked for its match with no council too, because officers at other chapters find its officers by the same jobs ([`chat/between-chapters.md`](chat/between-chapters.md)). The heading then says other chapters, not a council.
 - Until a chapter answers, a job fills itself in from the officer role every chapter has, a role of the same name, or, for the exec board, every role in the top tier.
 - "We don't have this" and "not answered yet" are different answers, and the council sees which. Only the second one asks for anything: it shows in Needs you for whoever can answer (`chapter-config:manage`, with `chapter-config:view` to open the page).
 - A person already picked for an event still goes when the chapter says it has nobody for the job. Matching never takes a role from someone who checked in: it says nothing about who came.

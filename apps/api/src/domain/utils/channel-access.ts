@@ -1,8 +1,7 @@
 import {
   channelAccessEntry,
   channelListEntry,
-  SHARED_STOPPED_CODE,
-  SHARED_STOPPED_REFUSAL,
+  isOneToOne,
   type ChatMessageChange,
 } from '@repo/validation';
 import { SystemPermissions } from '../constants/permissions';
@@ -18,6 +17,7 @@ import {
   NotFoundError,
   type DomainError,
 } from '../errors/domain-error';
+import { sharedChatRefusal } from '../errors/shared-chat-refusal';
 
 /**
  * The chat channel-access predicate, shared by every chat and search path in
@@ -250,14 +250,14 @@ export function listsNameGroups(
 
 /**
  * Whether a channel takes message threads (#3785). Channels and group DMs do,
- * read-only ones included; a 1:1 DM does not in slice 1, and the audit log
- * (system-write only) never does. `canAccessChannel` with `operation:
+ * read-only ones included; two people's own conversation does not in slice 1,
+ * and the audit log (system-write only) never does. `canAccessChannel` with `operation:
  * 'thread'` still decides whether this caller may write in one.
  */
 export function channelAllowsThreads(
   channel: Pick<ChannelAccessRecord, 'type' | 'is_audit_log'>,
 ): boolean {
-  return channel.type !== 'DM' && channel.is_audit_log !== true;
+  return !isOneToOne(channel) && channel.is_audit_log !== true;
 }
 
 /**
@@ -385,6 +385,9 @@ export const TIMEOUT_REFUSES: ReadonlySet<string> =
  * Changes to a message are named rather than a bare `modify`, because only a
  * delete exists here. Any other answers as if the channel weren't there, so
  * code nobody taught about these conversations refuses.
+ *
+ * `texts_left` isn't asked: an edit is a `post` too, and a text sent again after
+ * a lost answer has to reach the message it already became.
  */
 export function sharedChannelRefusal(
   channel: Pick<SharedChannel, 'type' | 'seat'>,
@@ -394,19 +397,16 @@ export function sharedChannelRefusal(
   switch (operation) {
     case 'read':
     case 'delete':
+      return null;
     case 'vote':
     case 'answer':
     case 'close':
-      return null;
+      return channel.seat.closed ? sharedChatRefusal('closed') : null;
     case 'post':
     case 'thread':
     case 'react':
-      if (stopped) {
-        return new NotAllowedError({
-          code: SHARED_STOPPED_CODE,
-          message: SHARED_STOPPED_REFUSAL,
-        });
-      }
+      if (stopped) return sharedChatRefusal('stopped');
+      if (channel.seat.closed) return sharedChatRefusal('closed');
       return operation !== 'react' &&
         channel.type === 'COUNCIL_ANNOUNCEMENTS' &&
         !channel.seat.council
@@ -421,12 +421,12 @@ export function sharedChannelRefusal(
  * Whether a permission the caller holds in the chapter they speak for counts
  * in this channel. Between chapters it counts only for the council that owns
  * the channel: a chapter's President holds `*`, and could otherwise remove
- * every other chapter's messages.
+ * every other chapter's messages. Two people's own has no owner, so nobody.
  */
 export function chapterRunsChannel(
   channel: Pick<OpenedChannel, 'seat'>,
 ): boolean {
-  return channel.seat?.council ?? true;
+  return channel.seat ? channel.seat.council === true : true;
 }
 
 /**

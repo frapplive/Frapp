@@ -95,6 +95,7 @@ const matches = (
   role_ids: string[] = [],
 ): ChapterCouncilMatches => ({
   councils: [{ id: "c", name: "Interfraternity Council" }],
+  school: { name: "RPI" },
   jobs: [{ job: "Recruitment chair", state, role_ids }],
   roles: [
     { id: "r1", name: "Rush Chair", people: ["Jordan Ellis"] },

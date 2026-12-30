@@ -55,11 +55,14 @@ export function ConversationRow({
         PRESS_CLASS,
       )}
     >
-      <Face name={title} src={face?.src} tint={face?.tint} size="medium" />
+      <Face name={title} {...face} size="medium" />
       <span className={uiClass("main", {}, "fr:relative")}>
         <span className={uiClass("title", { is }, "fr:truncate")}>
           <EmojiText text={title} />
         </span>
+        {face?.chapter ? (
+          <span className="fr:sr-only">{face.chapter.name}</span>
+        ) : null}
         {unread ? <span className="fr:sr-only">{unread}</span> : null}
         {line === null ? null : (
           <span className={uiClass("line")}>

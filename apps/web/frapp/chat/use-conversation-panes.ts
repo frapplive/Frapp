@@ -10,6 +10,7 @@ import { useMakeFindTimeEvent } from "@repo/hooks/use-find-time-schedule";
 import {
   CHAT_DETAILS_PANE,
   isBetweenChapters,
+  isOneToOne,
   ONE_SHOT_ADDRESS_PARAMS,
 } from "@repo/validation";
 import {
@@ -111,7 +112,7 @@ export function useConversationPanes({
   const openSide = sidePaneFor({
     threadId: params.get(CHAT_THREAD_PARAM),
     threads,
-    hasMembers: channel.type !== "DM",
+    hasMembers: !isOneToOne(channel),
     membersShown: remembers ? membersShown : membersHere,
     asked,
     form,

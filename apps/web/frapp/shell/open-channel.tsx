@@ -13,6 +13,7 @@ import {
   chatDeepLink,
   type ChatView,
 } from "@/lib/chat/chat-links";
+import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
 import { useRouter } from "@repo/ui/web/page-move";
 
@@ -129,6 +130,9 @@ export const CONVERSATION_PATHS: Record<ChatView, string> = {
   channels: CHAT_PATH,
   direct: PLACE_PATHS.messages,
 };
+
+/** New message, on Messages. */
+export const NEW_MESSAGE_ADDRESS = `${CONVERSATION_PATHS.direct}?${ONE_SHOT_ADDRESS_PARAMS.new}=1`;
 
 /**
  * A conversation's address: today's `/chat?channel=<id>` link

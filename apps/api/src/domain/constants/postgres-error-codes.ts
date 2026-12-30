@@ -57,6 +57,15 @@ export const PG_INSUFFICIENT_PRIVILEGE = '42501';
 export const PG_OPEN_TASK_CONFLICT = 'FR409';
 
 /**
+ * Frapp's own SQLSTATEs for a message between two chapters, from the trigger
+ * `chat_messages_first_texts`: nobody is there to read it, it isn't plain text
+ * before the other person has written, or it is one text too many before then.
+ */
+export const PG_SHARED_CLOSED = 'FR404';
+export const PG_SHARED_TEXT_ONLY = 'FR001';
+export const PG_SHARED_WAIT = 'FR002';
+
+/**
  * Whether an unknown throwable is a Postgres unique violation.
  *
  * Use this where the caught value is untyped — a rejected repository promise,

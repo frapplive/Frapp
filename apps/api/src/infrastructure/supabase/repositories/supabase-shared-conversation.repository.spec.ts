@@ -35,6 +35,8 @@ describe('SupabaseSharedConversationRepository — tenant scope', () => {
             channel: { id: CHANNEL, council_id: COUNCIL, type: 'COUNCIL_JOB' },
             since: '2026-12-01T00:00:00Z',
             council: false,
+            closed: false,
+            texts_left: 2,
             stopped: true,
           },
         ],
@@ -55,6 +57,8 @@ describe('SupabaseSharedConversationRepository — tenant scope', () => {
             chapter_id: CHAPTER_A,
             since: '2026-12-01T00:00:00Z',
             council: false,
+            closed: false,
+            texts_left: 2,
           },
         },
         stopped: true,
@@ -82,6 +86,119 @@ describe('SupabaseSharedConversationRepository — tenant scope', () => {
       repo.findForPerson(CHAPTER_A, USER_A),
     );
     expect(harness.rpcCalls[0].args.p_user_id).toBe(USER_A);
+  });
+});
+
+/**
+ * The finder names two chapters: the caller's own and somebody else's. Which
+ * argument is which is what decides whose reach is asked.
+ */
+describe('SupabaseSharedConversationRepository — who is asking, and about whom', () => {
+  const them = { user_id: 'them', chapter_id: 'their-chapter' };
+  const viewer = { p_viewer: USER_A, p_viewer_chapter: CHAPTER_A };
+
+  it.each<
+    [
+      string,
+      string,
+      (repo: SupabaseSharedConversationRepository) => Promise<unknown>,
+      Record<string, unknown>,
+    ]
+  >([
+    [
+      'findDirects',
+      'shared_dms',
+      (r) => r.findDirects(CHAPTER_A, USER_A),
+      { p_chapter_id: CHAPTER_A, p_user_id: USER_A },
+    ],
+    [
+      'finderState',
+      'shared_finder_state',
+      (r) => r.finderState(CHAPTER_A, USER_A),
+      { p_chapter_id: CHAPTER_A, p_user_id: USER_A },
+    ],
+    [
+      'findChaptersInReach',
+      'find_chapters_between',
+      (r) => r.findChaptersInReach(CHAPTER_A, USER_A),
+      viewer,
+    ],
+    [
+      'findChapterInReach',
+      'find_chapters_between',
+      (r) => r.findChapterInReach(CHAPTER_A, USER_A, them.chapter_id),
+      { ...viewer, p_chapter: them.chapter_id },
+    ],
+    [
+      'findPeopleInReach, by name',
+      'find_people_between_chapters',
+      (r) => r.findPeopleInReach(CHAPTER_A, USER_A, { query: 'jo', limit: 20 }),
+      { ...viewer, p_query: 'jo', p_limit: 20 },
+    ],
+    [
+      'findPeopleInReach, in a chapter',
+      'find_people_between_chapters',
+      (r) =>
+        r.findPeopleInReach(CHAPTER_A, USER_A, {
+          targetChapterId: them.chapter_id,
+          limit: 100,
+        }),
+      { ...viewer, p_chapter: them.chapter_id, p_limit: 100 },
+    ],
+    [
+      'findPersonCard',
+      'person_between_chapters',
+      (r) => r.findPersonCard(CHAPTER_A, USER_A, them),
+      { ...viewer, p_person: them.user_id, p_chapter: them.chapter_id },
+    ],
+    [
+      'startDirect',
+      'start_shared_dm',
+      (r) =>
+        r.startDirect(CHAPTER_A, USER_A, them, { perDay: 20, afterHours: 24 }),
+      {
+        p_user_id: USER_A,
+        p_chapter_id: CHAPTER_A,
+        p_target: them.user_id,
+        p_target_chapter: them.chapter_id,
+        p_daily_limit: 20,
+        p_min_hours: 24,
+      },
+    ],
+    [
+      'reportPerson',
+      'report_shared_person',
+      (r) =>
+        r.reportPerson({
+          reporterId: USER_A,
+          chapterId: CHAPTER_A,
+          channelId: CHANNEL,
+          personId: them.user_id,
+          reason: 'spam',
+          details: null,
+        }),
+      {
+        p_reporter: USER_A,
+        p_chapter_id: CHAPTER_A,
+        p_channel_id: CHANNEL,
+        p_person: them.user_id,
+        p_reason: 'spam',
+        p_details: null,
+      },
+    ],
+  ])('%s', async (_name, fn, call, args) => {
+    const asked = setup({ [fn]: { data: null } });
+    await call(asked.repo);
+    expect(asked.harness.rpcCalls).toEqual([
+      expect.objectContaining({ fn, args }),
+    ]);
+
+    // A failed read is never "nobody", nor a start or a report that didn't
+    // happen.
+    const failing = setup({
+      [fn]: { data: null, error: { message: 'down', code: '57014' } },
+    });
+    await expect(call(failing.repo)).rejects.toThrow();
   });
 });
 
