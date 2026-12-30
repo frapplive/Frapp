@@ -134,6 +134,14 @@ beforeEach(() => {
             title: "Social chair",
           }),
         ],
+        members: [
+          outsidePersonFixture({
+            user_id: "ana",
+            name: "Ana Flores",
+            title: null,
+            reach: "request",
+          }),
+        ],
       },
     },
   };
@@ -224,7 +232,7 @@ describe("the other chapters", () => {
 });
 
 describe("another chapter", () => {
-  it("shows its officers under its name and school, and puts one in To", async () => {
+  it("shows its people under its name and school, and puts one in To", async () => {
     await draw(<OtherChapterScreen chapterId="delta" />);
     const lines = said();
     expect(lines).toEqual(
@@ -239,6 +247,11 @@ describe("another chapter", () => {
         "Social chair",
       ]),
     );
+    // Whoever does no job is last, by their name alone.
+    expect(lines.slice(lines.indexOf(BETWEEN_WORDS.members), -1)).toEqual([
+      BETWEEN_WORDS.members,
+      "Ana Flores",
+    ]);
     // Its letters are on its own card, and not again on every face.
     expect(lines.filter((line) => line === "ΔΝΡ")).toHaveLength(1);
     await press("Reid Quintero");

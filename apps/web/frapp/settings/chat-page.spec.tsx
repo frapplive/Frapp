@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_PLACES } from "@repo/validation";
+import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
+import { BETWEEN_WORDS, EMPTY_PLACES } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   blocked: new Set<string>(),
@@ -16,8 +17,8 @@ const state = vi.hoisted(() => ({
   others: [] as { id: string; created_at: string }[],
   unblockOther: vi.fn(),
   status: "ready" as "ready" | "loading" | "unavailable",
-  gifs: { enabled: true, ready: true, pending: false, failed: false },
-  receipts: { enabled: false, ready: true, pending: false, failed: false },
+  gifs: { enabled: true, ready: true, loading: false, pending: false },
+  receipts: { enabled: false, ready: true, loading: false, pending: false },
   setGifs: vi.fn(),
   setReceipts: vi.fn(),
   unblock: vi.fn(),
@@ -25,6 +26,20 @@ const state = vi.hoisted(() => ({
   paused: false,
   settingsFailed: false,
   refetchSettings: vi.fn(),
+}));
+/** The switch to be found, `null` while it isn't offered. */
+const found = vi.hoisted(() => ({
+  findable: null as import("@repo/hooks/findable").Findable | null,
+  offline: false,
+  /** What says a save of each switch that failed. */
+  tells: [] as import("@repo/hooks/use-failure-line").Tell[],
+}));
+vi.mock("@repo/hooks/findable", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useFindable: (tell: (typeof found.tells)[number]) => {
+    found.tells.push(tell);
+    return found.findable;
+  },
 }));
 const toast = vi.hoisted(() => vi.fn());
 const refreshMaskedCopies = vi.hoisted(() => vi.fn());
@@ -81,21 +96,21 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 vi.mock("@/lib/providers/network-provider", () => ({
-  useNetwork: () => ({ isOffline: false }),
+  useNetwork: () => ({ isOffline: found.offline }),
 }));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
   return {
     ...actual,
-    useAutoplayGifsSetting: () => ({
-      ...state.gifs,
-      setEnabled: state.setGifs,
-    }),
-    useReadReceiptsSetting: () => ({
-      ...state.receipts,
-      setEnabled: state.setReceipts,
-    }),
+    useAutoplayGifsSetting: (tell: (typeof found.tells)[number]) => {
+      found.tells.push(tell);
+      return { ...state.gifs, setEnabled: state.setGifs };
+    },
+    useReadReceiptsSetting: (tell: (typeof found.tells)[number]) => {
+      found.tells.push(tell);
+      return { ...state.receipts, setEnabled: state.setReceipts };
+    },
     useUserSettings: () => ({
       data: state.settingsFailed ? undefined : {},
       isError: state.settingsFailed,
@@ -112,6 +127,9 @@ vi.mock("@repo/hooks", async () => {
 
 import { CHAT_DENSITY_STORAGE_KEY } from "@repo/chat-core/density";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
+import type { FindableSwitch } from "@repo/hooks/findable";
+import { findableStates, findableSwitches } from "@repo/hooks/findable-states";
+import { CHAT_PAGE_WORDS } from "@repo/hooks/settings-notifications";
 import { ChatPage } from "./chat-page";
 
 /** Settings › Chat in the new look (3F2, #7444; R12You). */
@@ -123,12 +141,20 @@ describe("Chat", () => {
     state.status = "ready";
     state.paused = false;
     state.settingsFailed = false;
-    state.gifs = { enabled: true, ready: true, pending: false, failed: false };
+    found.findable = null;
+    found.offline = false;
+    found.tells = [];
+    state.gifs = {
+      enabled: true,
+      ready: true,
+      loading: false,
+      pending: false,
+    };
     state.receipts = {
       enabled: false,
       ready: true,
+      loading: false,
       pending: false,
-      failed: false,
     };
     for (const fn of [
       state.setGifs,
@@ -181,22 +207,134 @@ describe("Chat", () => {
     );
   });
 
-  it("draws no switch until settings answer", () => {
-    state.gifs = { ...state.gifs, ready: false };
+  /** The rows that hold a place while they load. */
+  const bars = () =>
+    document.querySelectorAll('[role="listitem"][aria-hidden="true"]');
+
+  it("draws bars and no switch until settings answer", () => {
+    state.gifs = { ...state.gifs, ready: false, loading: true };
     render(<ChatPage />);
     expect(
       screen.queryByRole("switch", { name: "Play GIFs automatically" }),
     ).toBeNull();
+    expect(bars()).toHaveLength(1);
   });
 
-  it("says a failed save", () => {
-    state.receipts = { ...state.receipts, failed: true };
+  it("draws the card alone in their place when settings didn't load", () => {
+    state.settingsFailed = true;
+    state.gifs = { ...state.gifs, ready: false };
+    state.receipts = { ...state.receipts, ready: false };
     render(<ChatPage />);
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        line: "Couldn't change read receipts.",
-      }),
+    expect(screen.queryAllByRole("switch")).toHaveLength(0);
+    expect(bars()).toHaveLength(0);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      CHAT_PAGE_WORDS.settingsLoadFailed,
     );
+  });
+
+  it("says a failed save of any of the three in a toast", () => {
+    render(<ChatPage />);
+    expect(found.tells).toHaveLength(3);
+    for (const tell of found.tells) {
+      toast.mockClear();
+      tell("Couldn't change read receipts.", "failed");
+      expect(toast).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          line: "Couldn't change read receipts.",
+          tone: "error",
+        }),
+      );
+    }
+  });
+
+  describe("the switch to be found", () => {
+    const LABEL = "Let people at Westfield find me";
+    const offer = (
+      state: keyof typeof findableSwitches,
+      setting: Partial<FindableSwitch["setting"]> = {},
+    ) => {
+      const findable = findableSwitches[state]!;
+      found.findable = {
+        ...findable,
+        setting: { ...findable.setting, ...setting },
+      };
+    };
+    const toggle = (name = LABEL) => screen.getByRole("switch", { name });
+
+    it("is nothing for someone not offered it, its heading neither", () => {
+      render(<ChatPage />);
+      expect(screen.queryByText(BETWEEN_WORDS.otherChapters)).toBeNull();
+      expect(document.querySelector('[data-setting="findable"]')).toBeNull();
+    });
+
+    it("says what a member with no job shows, and saves at once", async () => {
+      const setEnabled = vi.fn();
+      offer("Off, for a member with no job", { setEnabled });
+      render(<ChatPage />);
+      expect(
+        screen.getByRole("heading", { name: BETWEEN_WORDS.otherChapters }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("They see your name, photo, class and bio."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Officers can already/)).toBeNull();
+      expect(toggle()).toHaveAttribute("aria-checked", "false");
+      expect(toggle()).toHaveAttribute(
+        WEB_PRESS_NAME_ATTRIBUTE,
+        "chat-page: findable",
+      );
+      await userEvent.click(toggle());
+      expect(setEnabled).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it("says an officer's role crosses, and that officers find them already", () => {
+      offer("On, for an officer");
+      render(<ChatPage />);
+      expect(toggle()).toHaveAttribute("aria-checked", "true");
+      expect(
+        screen.getByText("They see your name, photo, class, role and bio."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Officers can already find you."),
+      ).toBeInTheDocument();
+    });
+
+    it("says when nobody can find them, and can still be turned off", () => {
+      offer("On, while nobody can find them");
+      render(<ChatPage />);
+      expect(
+        screen.getByText("Nobody can find you right now."),
+      ).toBeInTheDocument();
+      expect(toggle("Let people at other chapters find me")).toBeEnabled();
+    });
+
+    it("is held while it saves, and offline", () => {
+      offer("While it saves");
+      const { unmount } = render(<ChatPage />);
+      expect(toggle()).toHaveAttribute("aria-checked", "true");
+      expect(toggle()).toBeDisabled();
+      unmount();
+      offer("On, for an officer");
+      found.offline = true;
+      render(<ChatPage />);
+      expect(toggle()).toBeDisabled();
+    });
+
+    it("says that it couldn't be read, under its heading, with Try again", async () => {
+      const retry = vi.fn();
+      const unread = findableStates["When it couldn't be read"]!;
+      found.findable =
+        "failed" in unread ? { failed: { ...unread.failed, retry } } : null;
+      render(<ChatPage />);
+      expect(
+        screen.getByRole("heading", { name: BETWEEN_WORDS.otherChapters }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Couldn't load who can find you",
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(retry).toHaveBeenCalledOnce();
+    });
   });
 
   it("lists blocked members by name inside the window, and unblocks after asking", async () => {

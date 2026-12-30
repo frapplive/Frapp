@@ -51,7 +51,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { Footnote } from "./recruitment-lists";
+import { Footnote } from "./footnote";
 import { SavedField } from "./saved-field";
 import { SkeletonSection } from "./skeleton-section";
 import { CopyButton } from "@repo/ui/web/copy-button";

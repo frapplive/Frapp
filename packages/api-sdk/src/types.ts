@@ -11116,7 +11116,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The chapters and councils that have someone to write to */
+        /**
+         * The chapters and councils that have someone to write to
+         * @description Only an officer is told of any.
+         */
         get: operations["OtherChaptersController_list_v1"];
         put?: never;
         post?: never;
@@ -11133,9 +11136,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Find someone at another chapter to write to */
+        /**
+         * Find someone at another chapter to write to
+         * @description For a caller whose `finds_people` is true on `GET /v1/shared-conversations`. An officer finds officers, by a job too, and members who let people find them. Anyone else finds only people who let others find them, or who asked the caller, and by name.
+         */
         get: operations["OtherChaptersController_search_v1"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/other-chapters/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Let people at other chapters find the caller, or stop
+         * @description For the chapter the caller is using. Turning it off always works, ends no conversation and takes back no request.
+         */
+        put: operations["OtherChaptersController_setFindable_v1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11150,7 +11176,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The officers of one other chapter or council */
+        /**
+         * The people of one other chapter or council
+         * @description For an officer. Anyone else gets the 404.
+         */
         get: operations["OtherChaptersController_chapter_v1"];
         put?: never;
         post?: never;
@@ -23650,10 +23679,18 @@ export interface components {
             until: string | null;
         };
         /**
-         * @description Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter.
+         * @description Whether the caller finds other chapters and their people, as an officer does. `unchecked` can once Frapp has checked their chapter.
          * @enum {string}
          */
         SharedFinderState: "none" | "unchecked" | "open";
+        FindableDto: {
+            /** @description The caller lets people at other chapters find them. */
+            on: boolean;
+            /** @description Short names of the schools they can be found at. Empty when nobody can find them. A phone too old for requests also keeps them hidden. */
+            schools: string[];
+            /** @description Officers can find them whether it is on or not, and their role is shown. */
+            officer: boolean;
+        };
         SharedDirectPersonDto: {
             /**
              * Format: uuid
@@ -23852,8 +23889,12 @@ export interface components {
         SharedConversationListDto: {
             /** @description Set while Frapp has stopped the caller from writing to other chapters. Posting, replying and reacting answer 403 `chat.shared_stopped`. */
             stopped: components["schemas"]["SharedConversationStopDto"] | null;
-            /** @description Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter. */
+            /** @description Whether the caller finds other chapters and their people, as an officer does. `unchecked` can once Frapp has checked their chapter. */
             finder: components["schemas"]["SharedFinderState"];
+            /** @description Whether the caller can look for people with `GET /v1/other-chapters/people`. True for an officer whose `finder` is `open`, and for a member who can be found themselves. */
+            finds_people: boolean;
+            /** @description Whether people at other chapters can find the caller, changed with `PUT /v1/other-chapters/me`. Null for someone it isn’t offered to. */
+            findable: components["schemas"]["FindableDto"] | null;
             /** @description Conversations with one person each, newest first. */
             direct: components["schemas"]["SharedDirectDto"][];
             /** @description Not conversations yet, so none is in an unread count, a search or a read receipt. */
@@ -24017,7 +24058,7 @@ export interface components {
             /** @description Their own name, never the nickname their chapter gave them. */
             name: string;
             avatar_url: string | null;
-            /** @description Their role there, in that chapter’s own words. */
+            /** @description Their role there, in that chapter’s own words. Null for someone who does no job. */
             title: string | null;
             chapter: components["schemas"]["OutsideTenantDto"];
             /** @description `open` starts a conversation with `POST /v1/shared-conversations`. `request` asks first, with `POST /v1/shared-conversations/requests`. `sent` is already asked, and can’t be again. */
@@ -24027,14 +24068,23 @@ export interface components {
             /** @description At most 20. */
             people: components["schemas"]["OutsidePersonDto"][];
         };
+        SetFindableDto: {
+            on: boolean;
+        };
+        FindableSettingDto: {
+            /** @description As on `GET /v1/shared-conversations`. */
+            findable: components["schemas"]["FindableDto"] | null;
+        };
         OtherChapterDto: {
             chapter: components["schemas"]["OutsideTenantDto"];
             /** @description The school it shares with the caller’s chapter or council. */
             school: components["schemas"]["OutsideSchoolDto"];
             /** @description Empty for a council, whose people are all in `officers`. */
             exec: components["schemas"]["OutsidePersonDto"][];
-            /** @description Everyone who isn’t in `exec`. */
+            /** @description Everyone else who does a job. */
             officers: components["schemas"]["OutsidePersonDto"][];
+            /** @description People who do no job and let others find them. Empty for a council. */
+            members: components["schemas"]["OutsidePersonDto"][];
         };
         /**
          * @description As on a person in a list, and `none` for someone in a conversation or a request with the caller who can’t be written to anew.
@@ -24047,7 +24097,7 @@ export interface components {
             /** @description Their own name, never the nickname their chapter gave them. */
             name: string;
             avatar_url: string | null;
-            /** @description Their role there, in that chapter’s own words. */
+            /** @description Their role there, in that chapter’s own words. Null for someone who does no job. */
             title: string | null;
             chapter: components["schemas"]["OutsideTenantDto"];
             /** @description As on a person in a list, and `none` for someone in a conversation or a request with the caller who can’t be written to anew. */
@@ -47896,7 +47946,7 @@ export interface operations {
     OtherChaptersController_search_v1: {
         parameters: {
             query: {
-                /** @description The start of words in a name, a role or a job. */
+                /** @description The start of words in a name, a role or a job. For a caller who isn’t an officer, only in a name, and two letters are a whole word of it. */
                 q: string;
             };
             header?: never;
@@ -47912,6 +47962,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OutsidePeopleDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    OtherChaptersController_setFindable_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFindableDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindableSettingDto"];
+                };
+            };
+            /** @description The caller can’t turn it on. The same answer whatever the reason. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

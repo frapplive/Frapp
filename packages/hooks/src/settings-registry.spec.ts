@@ -174,6 +174,7 @@ const EVERYONE = {
   newSettings: true,
   permissions: ["*"],
   aiAvailable: true,
+  findable: true,
   isModuleEnabled: () => true,
 };
 

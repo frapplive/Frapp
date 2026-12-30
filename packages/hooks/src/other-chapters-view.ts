@@ -43,14 +43,25 @@ import { useBlockedUserIds } from "./use-chat-safety";
  */
 
 /**
- * Whether the member can write to other chapters: `unchecked` when they could
- * but for Frapp's check of their chapter. It rides on a list both apps read
- * already, and is `coming` while that is out for the first time.
+ * Whether the member has the row and the other chapters behind it, which are an
+ * officer's: `unchecked` when they would but for Frapp's check of their chapter.
+ * It rides on a list both apps read already, and is `coming` while that is out
+ * for the first time. Who searches by name alone is `useFindsPeople`.
  */
 export function useFinderState(): "coming" | "none" | "unchecked" | "open" {
   const { coming } = useAllChannels();
   const finder = useSharedConversations().data?.finder;
   return finder ?? (coming ? "coming" : "none");
+}
+
+/**
+ * Whether a name finds people at other chapters: an officer's does, and that of
+ * a member who can be found. An API from before those members answers only for
+ * officers.
+ */
+export function useFindsPeople(): boolean {
+  const list = useSharedConversations().data;
+  return list?.finds_people ?? list?.finder === "open";
 }
 
 /** The page's name, and its row's: a council's chapters are no one else's. */
@@ -70,7 +81,7 @@ export type OtherChaptersRow = {
 
 const NONE: OtherChapters["chapters"] = [];
 
-/** `null` for whoever has no row: they can't write to another chapter. */
+/** `null` for whoever has no row: they aren't shown which chapters are here. */
 export function useOtherChaptersRow(): OtherChaptersRow | null {
   const finder = useFinderState();
   const isCouncil = useIsCouncil();
@@ -98,7 +109,7 @@ function rowLine(
 }
 
 /** What failed and how to ask again, for an `ErrorCard`. */
-type Failed = {
+export type Failed = {
   title: string;
   error: unknown;
   retry: () => void;
@@ -188,7 +199,9 @@ export function useOtherChaptersList(query: string): {
       : state === "unchecked"
         ? WORDS.unchecked
         : !searchable
-          ? WORDS.noChapters
+          ? state === "none"
+            ? WORDS.noPeople
+            : WORDS.noChapters
           : nothing && typed && !found.coming && !found.failed
             ? dmSearchNoMatches(typed, true)
             : null,
@@ -200,7 +213,7 @@ export function useOtherChaptersList(query: string): {
   };
 }
 
-/** One other chapter's page: its plate, then its officers. */
+/** One other chapter's page: its plate, then who can be written to. */
 export function useOtherChapterPage(chapterId: string | null): {
   loading: boolean;
   failed: Failed | null;
@@ -211,13 +224,15 @@ export function useOtherChapterPage(chapterId: string | null): {
   sections: { title: string; people: OutsidePersonRow[] }[];
 } {
   const read = useOtherChapter(chapterId);
-  const { data } = read;
-  const gone = !data && statusOf(read.error) === 404;
+  // Whoever was read before can't be written to anymore.
+  const gone = statusOf(read.error) === 404;
+  const data = gone ? undefined : read.data;
   const sections = useMemo(
     () =>
       [
         { title: WORDS.execBoard, people: data?.exec ?? [] },
         { title: WORDS.officers, people: data?.officers ?? [] },
+        { title: WORDS.members, people: data?.members ?? [] },
       ]
         .filter(({ people }) => people.length > 0)
         .map(({ title, people }) => ({
@@ -316,9 +331,10 @@ export function useOutsideCard(
 } {
   const read = useOutsidePerson(of);
   const around = useConversationPeople()?.channelId ?? openIn ?? null;
-  const gone = !read.data && statusOf(read.error) === 404;
+  const gone = statusOf(read.error) === 404;
+  const found = gone ? undefined : read.data;
   const seat = useSeatCard(gone ? of : null, around);
-  const card = read.data ?? seat.card;
+  const card = found ?? seat.card;
   const list = useSharedConversations().data;
   const channelId = card?.channel_id ?? null;
   const conversation = list?.direct?.find(({ id }) => id === channelId);
@@ -375,8 +391,8 @@ export function useOutsideCard(
     card,
     line: card && nameCardLine({ year: card.class_year }),
     canMessage:
-      read.data !== undefined &&
-      !read.data.blocked &&
+      found !== undefined &&
+      !found.blocked &&
       !readingIt &&
       now?.to !== "asked" &&
       now?.to !== "nobody",

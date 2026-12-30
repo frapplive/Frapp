@@ -1,8 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
 import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
+import { sharedListFixture } from "./shared-conversation-fixtures";
 import { useSettingsPages } from "./use-settings-pages";
-import { createHookWrapper } from "./test-utils";
+import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 /**
  * A grants read that gave up leaves `ready` false for good, so the hook says
@@ -155,6 +157,38 @@ describe("useSettingsPages while an answer is out", () => {
     await act(async () => answer({ data: { permissions: ["members:view"] } }));
     await waitFor(() => expect(result.current.ready).toBe(true));
     expect(ids(result.current.list)).not.toContain("roles");
+  });
+
+  it("offers the switch to be found in search once the list says so, asking for no list", async () => {
+    const queryClient = createTestQueryClient();
+    const asked: string[] = [];
+    const { result } = renderHook(() => useSettingsPages("web"), {
+      wrapper: createHookWrapper({
+        client: {
+          GET: async (path: string) => {
+            asked.push(path);
+            return { data: {} };
+          },
+        },
+        queryClient,
+        chapterId: "chapter-1",
+      }),
+    });
+    await waitFor(() => expect(asked).toContain("/v1/users/me/permissions"));
+    expect(result.current.context.findable).toBe(false);
+    act(() =>
+      queryClient.setQueryData(
+        SHARED_CONVERSATIONS_KEY,
+        sharedListFixture([], {
+          findable: { on: false, schools: ["Westfield"], officer: false },
+        }),
+      ),
+    );
+    await waitFor(() => {
+      expect(result.current.context.findable).toBe(true);
+      expect(result.current.list.context.findable).toBe(true);
+    });
+    expect(asked).not.toContain("/v1/shared-conversations");
   });
 
   it("is ready without the AI answer, and lists its page until told there is none", async () => {

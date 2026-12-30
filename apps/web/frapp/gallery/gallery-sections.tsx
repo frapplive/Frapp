@@ -54,6 +54,7 @@ import { DeclineDialog } from "../chat/decline-dialog";
 import { RequestAnswer } from "../chat/request-pane";
 import { RequestsRow } from "../chat/requests-pane";
 import { SYSTEM_AVATAR_SRC } from "../chat/row-people";
+import { FindableSection } from "../settings/findable-section";
 import { NoticeStrip } from "@repo/ui/web/notice-strip";
 import { ConversationRow } from "@repo/ui/web/conversation-row";
 import { conversationRowStates } from "@repo/ui/states/conversation-row";
@@ -96,6 +97,7 @@ import { unreadPillStates } from "@repo/ui/states/unread-pill";
 import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
+import { findableStates } from "@repo/hooks/findable-states";
 import { BETWEEN_WORDS, moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { addingStates } from "@repo/ui/states/adding";
 import { OnHouseProvider } from "@repo/ui/web/stands-on";
@@ -3054,6 +3056,18 @@ function OnOffSwitches() {
   );
 }
 
+function LetPeopleFindMe() {
+  return (
+    <Samples>
+      {Object.entries(findableStates).map(([state, findable]) => (
+        <Sample key={state} label={state}>
+          <FindableSection {...findable} />
+        </Sample>
+      ))}
+    </Samples>
+  );
+}
+
 const ASKER = "Kai Reyes";
 
 function Requests() {
@@ -3160,6 +3174,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Photos", body: <Photos /> },
   { name: "In the message box", body: <MessageBoxParts /> },
   { name: "A request between chapters", body: <Requests /> },
+  { name: "Let people find me", body: <LetPeopleFindMe /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },
   { name: "A code to scan", body: <Codes /> },

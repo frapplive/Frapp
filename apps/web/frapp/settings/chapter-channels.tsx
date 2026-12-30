@@ -28,6 +28,7 @@ import { tellAs } from "@repo/ui/web/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
 import { TwoColumns } from "../ui/two-columns";
+import { Footnote } from "./footnote";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
@@ -108,9 +109,7 @@ export function ChannelsView({
         }
         side={
           tree.sections.length === 0 ? (
-            <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-              {CHAPTER_CHAT_WORDS.noChannels}
-            </p>
+            <Footnote>{CHAPTER_CHAT_WORDS.noChannels}</Footnote>
           ) : (
             tree.sections.map((section) => (
               <section
@@ -122,9 +121,7 @@ export function ChannelsView({
                   count={section.channels.length}
                 />
                 {section.channels.length === 0 ? (
-                  <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-                    {CHAPTER_CHAT_WORDS.noChannels}
-                  </p>
+                  <Footnote>{CHAPTER_CHAT_WORDS.noChannels}</Footnote>
                 ) : (
                   <Group>
                     {section.channels.map((channel) => (

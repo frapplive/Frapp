@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
@@ -68,11 +67,4 @@ export function useRefuseOffline(): () => boolean {
     if (isOffline) errorToast({ line: MEMBERS_PAGE_WORDS.offline });
     return isOffline;
   };
-}
-
-/** A view's muted line under its group. */
-export function Footnote({ children }: { children: ReactNode }) {
-  return (
-    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>
-  );
 }

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useReadReceiptsSetting } from "./read-receipts";
 import { CHANNEL_LATEST_MESSAGES_KEY } from "./use-chat";
 import { userSettingsKey } from "./use-notifications";
@@ -18,6 +18,10 @@ const SETTINGS = {
   read_receipts: true,
 };
 
+/** The app's toast. */
+const tell = vi.fn();
+beforeEach(() => tell.mockClear());
+
 function setup(client: Record<string, unknown>) {
   const queryClient = createTestQueryClient();
   const wrapper = createHookWrapper({
@@ -28,7 +32,7 @@ function setup(client: Record<string, unknown>) {
   });
   return {
     queryClient,
-    ...renderHook(() => useReadReceiptsSetting(), { wrapper }),
+    ...renderHook(() => useReadReceiptsSetting(tell), { wrapper }),
   };
 }
 
@@ -39,7 +43,7 @@ describe("useReadReceiptsSetting", () => {
     const get = vi.fn(() => new Promise((resolve) => (answer = resolve)));
     const { result } = setup({ GET: get });
     expect(result.current.enabled).toBe(true);
-    expect(result.current.ready).toBe(false);
+    expect(result.current).toMatchObject({ ready: false, loading: true });
 
     act(() =>
       answer({ data: { ...SETTINGS, read_receipts: false }, error: undefined }),
@@ -113,8 +117,35 @@ describe("useReadReceiptsSetting", () => {
     await waitFor(() => expect(result.current.ready).toBe(true));
 
     act(() => result.current.setEnabled(false));
-    await waitFor(() => expect(result.current.failed).toBeInstanceOf(Error));
+    const said = ["Couldn't change read receipts.", "failed"];
+    await waitFor(() => expect(tell).toHaveBeenCalledExactlyOnceWith(...said));
     // Rolled back to what the server last said.
     expect(result.current.enabled).toBe(true);
+  });
+
+  it("reports one that failed after the page was left", async () => {
+    let answer!: (value: unknown) => void;
+    const get = vi.fn().mockResolvedValue({ data: SETTINGS, error: undefined });
+    const patch = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    const { result, unmount } = setup({ GET: get, PATCH: patch });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    act(() => result.current.setEnabled(false));
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    unmount();
+    await act(async () =>
+      answer({ data: undefined, error: new Error("down") }),
+    );
+    await waitFor(() => expect(tell).toHaveBeenCalledOnce());
+  });
+
+  it("isn't loading anymore once settings couldn't be read", async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValue({ data: undefined, error: new Error("down") });
+    const { result } = setup({ GET: get });
+    expect(result.current.loading).toBe(true);
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ ready: false, loading: false }),
+    );
   });
 });

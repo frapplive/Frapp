@@ -15,6 +15,7 @@ import {
   type BetweenChaptersType,
   type CouncilJob,
 } from '@repo/validation';
+import type { FindableView } from '../../application/services/findable-view';
 import type { SharedConversationPeopleView } from '../../application/services/shared-conversation.service';
 import type {
   ReceivedRequestView,
@@ -431,6 +432,26 @@ export class SentSharedRequestDto {
   conversation: StartedSharedDirectDto | null;
 }
 
+export class FindableDto implements FindableView {
+  @ApiProperty({
+    description: 'The caller lets people at other chapters find them.',
+  })
+  on: boolean;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Short names of the schools they can be found at. Empty when nobody can find them. A phone too old for requests also keeps them hidden.',
+  })
+  schools: string[];
+
+  @ApiProperty({
+    description:
+      'Officers can find them whether it is on or not, and their role is shown.',
+  })
+  officer: boolean;
+}
+
 /** `GET /v1/shared-conversations`. */
 export class SharedConversationListDto {
   @ApiProperty({
@@ -445,9 +466,23 @@ export class SharedConversationListDto {
     enum: SHARED_FINDER_STATES,
     enumName: 'SharedFinderState',
     description:
-      'Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter.',
+      'Whether the caller finds other chapters and their people, as an officer does. `unchecked` can once Frapp has checked their chapter.',
   })
   finder: SharedFinderState;
+
+  @ApiProperty({
+    description:
+      'Whether the caller can look for people with `GET /v1/other-chapters/people`. True for an officer whose `finder` is `open`, and for a member who can be found themselves.',
+  })
+  finds_people: boolean;
+
+  @ApiProperty({
+    type: () => FindableDto,
+    nullable: true,
+    description:
+      'Whether people at other chapters can find the caller, changed with `PUT /v1/other-chapters/me`. Null for someone it isn’t offered to.',
+  })
+  findable: FindableDto | null;
 
   @ApiProperty({
     type: () => [SharedDirectDto],

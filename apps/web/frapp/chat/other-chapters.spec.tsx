@@ -52,6 +52,12 @@ const DEE = outsidePersonFixture({
   name: "Dee Alvarez",
   title: null,
 });
+const ANA = outsidePersonFixture({
+  user_id: "ana",
+  name: "Ana Flores",
+  title: null,
+  reach: "request",
+});
 const chapterOf = (id: string, name: string, mark_text: string) => ({
   id,
   name,
@@ -72,6 +78,7 @@ const DELTA: OtherChapter = {
   school: { name: "Westfield University" },
   exec: [KAI],
   officers: [DEE],
+  members: [ANA],
 };
 const PATHS = {
   list: "/v1/other-chapters",
@@ -269,6 +276,18 @@ describe("one other chapter", () => {
     );
     expect(outside()?.user_id).toBe("dee");
     expect(on.picked).toHaveBeenCalledOnce();
+  });
+
+  it("lists members who can be found last, by name alone", async () => {
+    open("delta");
+    const row = await chapter("Ana Flores");
+    const members = screen.getByText(WORDS.members).closest("section")!;
+    expect(within(members).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(members).getByRole("listitem")).toHaveTextContent(
+      /^Ana Flores$/,
+    );
+    await userEvent.click(row);
+    expect(outside()?.user_id).toBe("ana");
   });
 
   it.each([

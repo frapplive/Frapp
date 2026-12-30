@@ -32,6 +32,10 @@ export const chapterTagStates: Record<string, State> = {
     },
     draws: WITH_ROLE,
   },
+  "someone with no job": {
+    props: { chapter: delta },
+    draws: ["frame", "stub", "letters"],
+  },
   "no color, and no role any more": {
     props: { chapter: { ...delta, color: null } },
     draws: ["frame", "stub", "letters"],

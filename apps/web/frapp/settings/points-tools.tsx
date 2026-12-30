@@ -1,7 +1,7 @@
 "use client";
 
 import { exportFileName, rowsToCsv } from "@repo/formatting";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   ADJUST_WORDS,
   LEDGER_SHOW_OPTIONS,
@@ -50,6 +50,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { tellAs } from "@repo/ui/web/toast";
+import { Footnote } from "./footnote";
 
 /**
  * Two tools of Settings › Chapter › Points and hours (3F9, #7451): the
@@ -63,12 +64,6 @@ import { tellAs } from "@repo/ui/web/toast";
  */
 
 const tell = tellAs("points-tools: line");
-
-function Line({ children }: { children: ReactNode }) {
-  return (
-    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>
-  );
-}
 
 function Loading() {
   return (
@@ -105,11 +100,11 @@ export function PointsLedgerView() {
   const { words, query } = ledger;
 
   if (!ledger.canView)
-    return <Line>{POINTS_LEDGER_WORDS.cantView(words)}</Line>;
+    return <Footnote>{POINTS_LEDGER_WORDS.cantView(words)}</Footnote>;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      {ledger.policyLine ? <Line>{ledger.policyLine}</Line> : null}
+      {ledger.policyLine ? <Footnote>{ledger.policyLine}</Footnote> : null}
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
         <Picker<PointCategory | "ALL">
           size="base"
@@ -351,7 +346,8 @@ export function ServiceHistoryView() {
   const history = useServiceHistory({ openUrl: openInNewTab, tell });
   const { query, words } = history;
 
-  if (!history.canView) return <Line>{SERVICE_HISTORY_WORDS.cantView}</Line>;
+  if (!history.canView)
+    return <Footnote>{SERVICE_HISTORY_WORDS.cantView}</Footnote>;
   if (query.isPending) return <Loading />;
   if (query.isError && query.data === undefined) {
     return (
@@ -480,7 +476,8 @@ export function ServiceReviewView() {
   const [approving, setApproving] = useState<string | null>(null);
   const { query } = queue;
 
-  if (!queue.canReview) return <Line>{SERVICE_HISTORY_WORDS.cantView}</Line>;
+  if (!queue.canReview)
+    return <Footnote>{SERVICE_HISTORY_WORDS.cantView}</Footnote>;
   if (query.isError && query.data === undefined) {
     return (
       <ErrorCard

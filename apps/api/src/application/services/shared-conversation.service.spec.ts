@@ -1,11 +1,16 @@
 import type {
+  ChatFindableSetting,
   ReceivedSharedRequestRow,
   SentSharedRequestRow,
   SharedConversationRow,
   SharedDmRow,
+  SharedFinderState,
 } from '#domain/entities/shared-conversation.entity';
 import { NotFoundError } from '#domain/errors/domain-error';
-import { SharedConversationService } from './shared-conversation.service';
+import {
+  SharedConversationService,
+  type SharedConversationListView,
+} from './shared-conversation.service';
 
 const CHAPTER = 'chapter-1';
 const COUNCIL = 'council-1';
@@ -80,6 +85,20 @@ const sent = (
   ...over,
 });
 const target = { user_id: 'user-2', chapter_id: 'chapter-2' };
+const OFFERED: ChatFindableSetting = {
+  offered: true,
+  findable: false,
+  schools: ['NS'],
+  officer: true,
+};
+const NOT_OFFERED: ChatFindableSetting = {
+  offered: false,
+  findable: false,
+  schools: [],
+  officer: false,
+};
+const OFF = { on: false, schools: ['NS'], officer: true };
+const ON = { ...OFF, on: true };
 
 function setup(
   rows: SharedConversationRow[],
@@ -95,6 +114,7 @@ function setup(
     findRequestsReceived: jest.fn().mockResolvedValue(requests.received ?? []),
     findRequestsSent: jest.fn().mockResolvedValue(requests.sent ?? []),
     finderState: jest.fn().mockResolvedValue('open'),
+    findFindableSetting: jest.fn().mockResolvedValue(NOT_OFFERED),
     findChaptersInReach: jest.fn(),
     startDirect: jest.fn(),
     findStop: jest.fn().mockResolvedValue(null),
@@ -132,6 +152,8 @@ describe('SharedConversationService', () => {
       await expect(service.list(CHAPTER, ME)).resolves.toEqual({
         stopped: null,
         finder: 'open',
+        finds_people: true,
+        findable: null,
         direct: [],
         requests: { received: [], sent: [] },
         councils: [],
@@ -351,6 +373,45 @@ describe('SharedConversationService', () => {
         }) as object,
       });
     });
+
+    it.each<
+      [
+        what: string,
+        finder: SharedFinderState,
+        setting: Partial<ChatFindableSetting>,
+        finds: boolean,
+        findable: SharedConversationListView['findable'],
+      ]
+    >([
+      ['an officer with it off', 'open', {}, true, OFF],
+      ['an officer with it on', 'open', { findable: true }, true, ON],
+      ['an officer who waits', 'unchecked', { offered: false }, false, null],
+      ['a member who is on', 'none', { findable: true }, true, ON],
+      ['a member who is off', 'none', {}, false, OFF],
+      [
+        "a member who is on and can't be found",
+        'none',
+        { findable: true, schools: [] },
+        false,
+        { ...ON, schools: [] },
+      ],
+      ["someone it isn't for", 'none', { offered: false }, false, null],
+    ])(
+      'say who finds people, and who can be found, to %s',
+      async (_, finder, over, finds, findable) => {
+        // With nothing in the list, and with something.
+        for (const directs of [[], [direct()]]) {
+          const { service, shared } = setup([], directs);
+          shared.finderState.mockResolvedValue(finder);
+          shared.findFindableSetting.mockResolvedValue({ ...OFFERED, ...over });
+          const list = await service.list(CHAPTER, ME);
+          expect(list.finder).toBe(finder);
+          expect(list.finds_people).toBe(finds);
+          expect(list.findable).toEqual(findable);
+          expect(shared.findFindableSetting).toHaveBeenCalledWith(CHAPTER, ME);
+        }
+      },
+    );
 
     // The finder's own list is the slow read, and this one is asked for again
     // on every message.

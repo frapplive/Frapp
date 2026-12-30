@@ -311,8 +311,12 @@ export function Row({
   const targetClass = `${titleClass} ${ROW_TARGET_CLASS}`;
   const recorded = pressAttributes(track ?? setting);
   const pressable = Boolean(onOpen ?? href);
-  // Cut to two lines by a box of its own: a button never clamps its own words.
-  const words = wrap ? <span className={LINES_CLASS}>{title}</span> : title;
+  // Lines of its own, in a box of its own: a button never clamps its own words.
+  const words = wrap ? (
+    <span className={linesClass(wrap)}>{title}</span>
+  ) : (
+    title
+  );
   return (
     <RowFrame
       {...around}

@@ -89,6 +89,18 @@ describe("Search settings, as members type it", () => {
     expect(drawn(search(query))).toContain(expected);
   });
 
+  it("finds the switch to be found only for someone who is offered it", () => {
+    for (const query of ["find me", "other chapters", "let people"]) {
+      expect(drawn(search(query, { ...PHONE, findable: true }))).toContain(
+        "findable",
+      );
+      expect(drawn(search(query))).not.toContain("findable");
+    }
+    expect(drawn(search("dues", { ...PHONE, findable: true }))).toEqual(
+      drawn(search("dues")),
+    );
+  });
+
   it("finds the phone's own rows only where they are drawn", () => {
     expect(drawn(searchSettingsPages("what's new", PHONE))).toEqual([]);
   });

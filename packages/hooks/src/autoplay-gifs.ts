@@ -1,3 +1,4 @@
+import type { Tell } from "./use-failure-line";
 import { useUserSettingSwitch, useUserSettings } from "./use-notifications";
 
 /**
@@ -26,6 +27,9 @@ export function useAutoplayGifs(): boolean {
 }
 
 /** The switch and how to flip it, for Settings (`useUserSettingSwitch`). */
-export function useAutoplayGifsSetting() {
-  return useUserSettingSwitch("autoplay_gifs");
+export function useAutoplayGifsSetting(tell: Tell) {
+  return useUserSettingSwitch("autoplay_gifs", {
+    saveFailed: AUTOPLAY_GIFS_COPY.saveFailed,
+    tell,
+  });
 }

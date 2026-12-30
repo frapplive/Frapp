@@ -23,8 +23,8 @@ import { Screen } from "../ui/screen";
 import { OutsidePeople, usePickOutside } from "./other-chapters";
 
 /**
- * One other chapter and its officers, pushed over the list of them. A press on
- * someone starts the message to them.
+ * One other chapter and who can be written to there, pushed over the list of
+ * them. A press on someone starts the message to them.
  */
 export function OtherChapterScreen({ chapterId }: { chapterId: string }) {
   const page = useOtherChapterPage(chapterId);
@@ -55,7 +55,7 @@ export function OtherChapterScreen({ chapterId }: { chapterId: string }) {
     );
   } else {
     body = (
-      <Officers
+      <ChapterPeople
         chapter={chapter}
         school={page.school}
         sections={page.sections}
@@ -66,7 +66,7 @@ export function OtherChapterScreen({ chapterId }: { chapterId: string }) {
   return <Screen refreshable>{body}</Screen>;
 }
 
-function Officers({
+function ChapterPeople({
   chapter,
   school,
   sections,

@@ -77,6 +77,7 @@ import {
   type OpenFeatureView,
 } from "./feature-page";
 import { ChannelsView } from "./chapter-channels";
+import { Footnote } from "./footnote";
 
 /**
  * Settings › Chapter › Chat (3F7, #7449; R12Chapter, R12Map): three tabs,
@@ -609,9 +610,7 @@ function BirthdayPosts() {
           />
         )}
       </Group>
-      {line ? (
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{line}</p>
-      ) : null}
+      {line ? <Footnote>{line}</Footnote> : null}
     </section>
   );
 }

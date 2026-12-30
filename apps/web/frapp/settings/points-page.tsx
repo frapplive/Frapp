@@ -41,7 +41,8 @@ import {
   type FeatureView,
   type OpenFeatureView,
 } from "./feature-page";
-import { GoalView, Line } from "./goal-view";
+import { Footnote } from "./footnote";
+import { GoalView } from "./goal-view";
 import {
   PointsLedgerRow,
   PointsLedgerView,
@@ -292,7 +293,7 @@ function PointsRulesGroup() {
           onSave={(value) => rules.saveLimit("flag", value)}
         />
       </Group>
-      <Line>{WORDS.pointsLead(rules.term)}</Line>
+      <Footnote>{WORDS.pointsLead(rules.term)}</Footnote>
     </div>
   );
 }
@@ -345,7 +346,7 @@ function ServiceRulesGroup() {
           />
         )}
       </Group>
-      <Line>{WORDS.rateLine(rules.rules.rate, rules.term)}</Line>
+      <Footnote>{WORDS.rateLine(rules.rules.rate, rules.term)}</Footnote>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
 } from "@repo/validation";
 import { outsideReportWords } from "./moderation-forms";
 import {
+  OTHER_CHAPTERS_KEY,
   outsideProblem,
   useOutsidePeople,
   useStartDirect,
@@ -23,6 +24,7 @@ import {
 } from "./other-chapters";
 import {
   useFinderState,
+  useFindsPeople,
   useOtherChapterPage,
   useOtherChaptersList,
   useOtherChaptersRow,
@@ -45,7 +47,7 @@ vi.mock("./use-debounced-value", () => ({
   useDebouncedValue: <T,>(value: T) => value,
 }));
 
-/** Officers at other chapters: finding them, their card, and starting (between-chapters.md). */
+/** People at other chapters: finding them, their card, and starting (between-chapters.md). */
 
 const KAI = outsidePersonFixture();
 const chapterOf = (id: string, name: string, kind = "chapter") => ({
@@ -75,6 +77,8 @@ const CARD: OutsidePersonCard = {
 type Answer = { data?: unknown; status?: number; error?: unknown };
 const api = {
   finder: "open" as SharedConversations["finder"],
+  /** What the list answers over the fixture, `undefined` for a field it lacks. */
+  over: {} as Partial<SharedConversations>,
   direct: [directFixture("d-kai")] as SharedConversations["direct"],
   requests: { received: [], sent: [] } as SharedConversations["requests"],
   around: { data: { people: [], chapters: [] } } as Answer,
@@ -108,6 +112,7 @@ const client = {
             finder: api.finder,
             direct: api.direct,
             requests: api.requests,
+            ...api.over,
           }),
         });
       case "/v1/shared-conversations/{id}/people":
@@ -211,7 +216,74 @@ describe("the row in New message", () => {
   });
 });
 
+describe("a member with no job who can be found", () => {
+  beforeEach(() => {
+    api.finder = "none";
+    api.over = { finds_people: true };
+  });
+
+  it("finds people, with no row and no read of the chapters", async () => {
+    const { result } = render(() => ({
+      finds: useFindsPeople(),
+      row: useOtherChaptersRow(),
+    }));
+    expect(result.current.finds).toBe(false);
+    await waitFor(() => expect(result.current.finds).toBe(true));
+    expect(result.current.row).toBeNull();
+    expect(reads).not.toContain("/v1/other-chapters");
+  });
+
+  it("is told nothing of the chapters at their address", async () => {
+    api.list = { data: { state: "none", chapters: [] } };
+    const { result } = render(() => useOtherChaptersList("kai"));
+    await waitFor(() =>
+      expect(result.current.empty).toBe("Nobody to message here"),
+    );
+    expect(result.current).toMatchObject({ searchable: false, chapters: [] });
+    expect(reads).not.toContain("/v1/other-chapters/people");
+  });
+
+  it("is only an officer to an API from before them", async () => {
+    api.over = { finds_people: undefined };
+    const member = render(useFindsPeople).result;
+    await waitFor(() => expect(reads).toContain("/v1/shared-conversations"));
+    expect(member.current).toBe(false);
+    api.finder = "open";
+    const officer = render(useFindsPeople).result;
+    await waitFor(() => expect(officer.current).toBe(true));
+  });
+});
+
 describe("people found by name", () => {
+  it("aren't kept by what they do for someone who finds by name alone", async () => {
+    api.people = { data: { people: [KAI] } };
+    const { result, rerender } = render(
+      ({ typed }: { typed: string }) =>
+        useOutsidePeople(typed, { namesOnly: true }),
+      { typed: "kai" },
+    );
+    await waitFor(() => expect(result.current.people).toEqual([KAI]));
+    rerender({ typed: "president" });
+    expect(result.current.people).toEqual([]);
+  });
+
+  it("were all looked for by the start of a name, but for two letters by name alone", async () => {
+    const asked = (typed: string, namesOnly: boolean) =>
+      render(() => useOutsidePeople(typed, { namesOnly })).result.current.asked;
+    expect(
+      ["k", "ka", "ka re", "ka rey", "kai"].map((typed) => [
+        asked(typed, false),
+        asked(typed, true),
+      ]),
+    ).toEqual([
+      [false, false],
+      [true, false],
+      [true, false],
+      [true, true],
+      [true, true],
+    ]);
+  });
+
   it("never stand under a name typed since, while the answer to it is out", async () => {
     const sam = outsidePersonFixture({ user_id: "sam", name: "Sam Lee" });
     api.people = { data: { people: [KAI, sam] } };
@@ -302,7 +374,7 @@ describe("the list of chapters", () => {
 });
 
 describe("a chapter's page", () => {
-  it("lists its exec board, then its officers, by what they do", async () => {
+  it("lists its exec board, its officers by what they do, then members by name", async () => {
     const lee = outsidePersonFixture({ user_id: "lee", title: "Social chair" });
     api.chapter = {
       data: {
@@ -310,6 +382,7 @@ describe("a chapter's page", () => {
         school: { name: "Westfield University" },
         exec: [KAI],
         officers: [lee],
+        members: [outsidePersonFixture({ user_id: "ana", title: null })],
       } satisfies OtherChapter,
     };
     const { result } = render(() => useOtherChapterPage("delta"));
@@ -322,6 +395,7 @@ describe("a chapter's page", () => {
       ).toEqual([
         ["Exec board", "President"],
         ["Officers", "Social chair"],
+        ["Members", ""],
       ]),
     );
     expect(result.current.school).toBe("Westfield University");
@@ -339,6 +413,57 @@ describe("a chapter's page", () => {
     const down = render(() => useOtherChapterPage("delta")).result;
     await waitFor(() => expect(down.current.failed).not.toBeNull());
     expect(down.current.empty).toBeNull();
+  });
+});
+
+describe("whoever can't be found anymore", () => {
+  const again = (queryClient: ReturnType<typeof createTestQueryClient>) =>
+    act(async () => {
+      await queryClient.invalidateQueries({ queryKey: OTHER_CHAPTERS_KEY });
+      // TanStack tells its hooks on the next tick.
+      await new Promise((told) => setTimeout(told));
+    });
+
+  it("is gone from their chapter's page, which a read that failed leaves", async () => {
+    api.chapter = {
+      data: {
+        chapter: KAI.chapter,
+        school: { name: "Westfield University" },
+        exec: [],
+        officers: [],
+        members: [KAI],
+      } satisfies OtherChapter,
+    };
+    const { result, queryClient } = render(() => useOtherChapterPage("delta"));
+    await waitFor(() => expect(result.current.sections).toHaveLength(1));
+
+    api.chapter = { status: 500 };
+    await again(queryClient);
+    expect(result.current).toMatchObject({ empty: null, failed: null });
+    expect(result.current.sections).toHaveLength(1);
+
+    api.chapter = { status: 404 };
+    await again(queryClient);
+    expect(result.current).toMatchObject({
+      sections: [],
+      empty: "Nobody to message here",
+      failed: null,
+    });
+  });
+
+  it("has no card anymore", async () => {
+    api.person = { data: CARD };
+    const { result, queryClient } = render(() =>
+      useOutsideCard({ userId: "kai", chapterId: "delta" }),
+    );
+    await waitFor(() => expect(result.current.canMessage).toBe(true));
+    api.person = { status: 404 };
+    await again(queryClient);
+    expect(result.current).toMatchObject({
+      card: null,
+      canMessage: false,
+      empty: "They can't be found.",
+    });
   });
 });
 

@@ -20,6 +20,7 @@ import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
+import { Footnote } from "./footnote";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
@@ -73,9 +74,7 @@ export function WhoCanGroup({
           ))}
         </Group>
       )}
-      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-        {WHO_CAN_FOOTNOTE}
-      </p>
+      <Footnote>{WHO_CAN_FOOTNOTE}</Footnote>
     </section>
   );
 }
@@ -136,9 +135,7 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
                 />
               ))}
             </Group>
-            <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-              {WHO_CAN_FOOTNOTE}
-            </p>
+            <Footnote>{WHO_CAN_FOOTNOTE}</Footnote>
           </section>
         }
         side={
@@ -190,9 +187,7 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
                   ))}
                 </Group>
               ) : null}
-              <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-                {WHO_CAN_ROLES_FOOTNOTE}
-              </p>
+              <Footnote>{WHO_CAN_ROLES_FOOTNOTE}</Footnote>
             </section>
           ) : null
         }

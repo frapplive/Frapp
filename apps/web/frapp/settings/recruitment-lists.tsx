@@ -41,6 +41,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
+import { Footnote } from "./footnote";
 import { ReadOnlyLine } from "./chapter-profile-field";
 
 /**
@@ -53,13 +54,6 @@ import { ReadOnlyLine } from "./chapter-profile-field";
  * `apps/mobile/frapp/settings/recruitment-lists.tsx`.
  */
 const tell = tellAs("recruitment-lists: line");
-
-/** A section's footnote, under its group. */
-export function Footnote({ children }: { children: ReactNode }) {
-  return (
-    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>
-  );
-}
 
 function Loading() {
   return (

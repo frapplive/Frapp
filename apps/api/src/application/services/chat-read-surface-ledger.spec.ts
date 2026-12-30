@@ -527,6 +527,10 @@ const HTTP_LEDGER: Record<string, Entry> = {
     status: 'no-foreign-content',
     why: 'Names, photos and roles. Someone the caller blocked is left out.',
   },
+  OtherChaptersController_setFindable_v1: {
+    status: 'no-foreign-content',
+    why: 'The caller’s own setting.',
+  },
   OtherChaptersController_chapter_v1: {
     status: 'no-foreign-content',
     why: 'Names, photos and roles. Someone the caller blocked is left out.',

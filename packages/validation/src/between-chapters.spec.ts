@@ -170,3 +170,34 @@ describe("the words for a job", () => {
     expect(words.requestsCounted("2")).toBe("Requests, 2");
   });
 });
+
+describe("the switch to be found", () => {
+  it("names each school, and none when there is none", () => {
+    expect(BETWEEN_WORDS.letFind([])).toBe(
+      "Let people at other chapters find me",
+    );
+    expect(BETWEEN_WORDS.letFind(["Westfield"])).toBe(
+      "Let people at Westfield find me",
+    );
+    expect(BETWEEN_WORDS.letFind(["Northgate", "Westfield"])).toBe(
+      "Let people at Northgate and Westfield find me",
+    );
+  });
+
+  it("says what they see, a role only for an officer", () => {
+    expect(BETWEEN_WORDS.theySee(["Westfield"], false)).toBe(
+      "They see your name, photo, class and bio.",
+    );
+    expect(BETWEEN_WORDS.theySee(["Westfield"], true)).toBe(
+      "They see your name, photo, class, role and bio.",
+    );
+  });
+
+  it("never says they are seen while nobody can find them", () => {
+    for (const officer of [false, true]) {
+      expect(BETWEEN_WORDS.theySee([], officer)).toBe(
+        "Nobody can find you right now.",
+      );
+    }
+  });
+});
