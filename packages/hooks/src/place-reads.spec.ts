@@ -51,6 +51,20 @@ describe("PLACE_READS", () => {
     );
   });
 
+  it("starts what Tasks waits on, and suggestions for who may decide them", () => {
+    const own = ["/v1/open-tasks", "/v1/tasks"];
+    expect(warm("tasks").paths()).toEqual(own);
+    for (const holds of ["tasks:manage", "events:update"]) {
+      const permissions = [holds];
+      expect(warm("tasks", { permissions }).paths()).toEqual([
+        "/v1/ai/suggestions",
+        ...own,
+      ]);
+      const access = { permissions, enabledModules: null, chatOnly: true };
+      expect(warm("tasks", { permissions, access }).paths()).toEqual(own);
+    }
+  });
+
   it("starts a council's own events for its Calendar", () => {
     const access = {
       permissions: [],
@@ -139,10 +153,13 @@ describe("PLACE_READS", () => {
     const resources = warm("resources");
     resources.start();
     await vi.waitFor(() =>
-      expect(resources.paths()).toEqual(["/v1/documents/summary"]),
+      expect(resources.paths()).toEqual([
+        "/v1/documents/stars",
+        "/v1/documents/summary",
+      ]),
     );
     resources.start();
-    expect(resources.paths()).toHaveLength(1);
+    expect(resources.paths()).toHaveLength(2);
   });
 
   it("asks for no documents where Resources is only Backwork", () => {

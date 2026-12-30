@@ -203,7 +203,6 @@ import { validateEnv } from './config/env.validation';
     MeetingMinutesRequestModule,
     MeetingNoMinutesModule,
     MeetingDateReminderModule,
-    BootstrapModule,
     // Last, so its routes append to the exported contract (#5974).
     AffiliationModule,
     CouncilModule,
@@ -211,6 +210,9 @@ import { validateEnv } from './config/env.validation';
     ChapterSetupModule,
     SharedConversationModule,
     TeamReportModule,
+    // After every module whose routes it stands in for, so their routes keep
+    // their place in the exported contract.
+    BootstrapModule,
   ],
   providers: [
     {

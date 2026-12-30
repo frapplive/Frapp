@@ -19,14 +19,17 @@ const NOTIFIED: SettingsPage["id"] = "notifications";
 /** Your own settings, on your Profile under your card (#9149): web's User pages, in web's order. */
 export function OwnSettings() {
   const open = useShellNav();
-  const { pages, context } = useSettingsPages("phone");
+  // The list as this phone last had it until the live answers land (#9459).
+  // Whole, not `still`: Sign out stands under it, and a row that comes late
+  // would push it down.
+  const { list, context } = useSettingsPages("phone");
   // Each page's reads start as a finger lands on its row, as on web (#7605).
   const warm = useWarmSettingsPages(context);
   return (
     <View>
       <SectionHeader title={SHELL_WORDS.settings} />
       <Group>
-        {pages
+        {list.pages
           .filter(({ area, id }) => area === "personal" && id !== NOTIFIED)
           .map((page) => (
             <SettingsRow

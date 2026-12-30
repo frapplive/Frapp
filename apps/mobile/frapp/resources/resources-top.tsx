@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import {
@@ -10,11 +9,11 @@ import {
   backworkClassLine,
   isResourcesDayOne,
   recentClasses,
-  resourcesTop,
   useBackworkClasses,
-  useDocumentStars,
   useLastMeeting,
+  useLastMeetingPlace,
   useNowDate,
+  useResourcesTop,
   type BackworkLibrary,
   type ResourcesData,
   type ResourcesIndex,
@@ -24,11 +23,12 @@ import { useKeptView } from "@repo/hooks/kept-view";
 import { EMPTY_PLACES } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { asRoute } from "@/lib/href";
+import { useKeepLastMeeting } from "@/lib/launch/kept-shell-provider";
 import { backworkPath } from "../shell/places";
 import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
-import { SkeletonClassCards } from "@repo/ui/phone/skeleton";
+import { SkeletonClassCards, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { BackworkFailed } from "./backwork-failed";
 import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
@@ -39,7 +39,7 @@ import {
   ResourceFolderRow,
   openPlace,
 } from "./resource-rows";
-import { ResourcesBars } from "./resources-bars";
+import { ResourcesBars, fileBars } from "./resources-bars";
 import { ResourcesEmpty } from "./resources-empty";
 import { Section } from "./section";
 import { MeetingStack } from "@repo/ui/phone/day-ticket";
@@ -64,14 +64,16 @@ export function ResourcesTopView({
   backwork: BackworkLibrary | null;
 }) {
   const now = useNowDate();
-  const last = useLastMeeting(index, now);
-  // How tall its ticket is depends on what was said at it, so nothing stands
-  // under it until it is here.
-  if (last.waiting) return <ResourcesBars />;
-  const { row: meeting, all } = last;
+  const last = useLastMeetingPlace(
+    useLastMeeting(index, now, { still: !data.index }),
+    useKeepLastMeeting(),
+    data.stuck,
+  );
+  const { row: meeting, all, place, tell } = last;
+  if (last.holds) return <ResourcesBars />;
   return (
     <View style={styles.page}>
-      {meeting ? (
+      {last.shown ? (
         <Section
           title={MINUTES_LIST_WORDS.lastMeeting}
           action={
@@ -84,9 +86,15 @@ export function ResourcesTopView({
             ) : undefined
           }
         >
-          <MeetingStack>
-            <MeetingTicket row={meeting} index={index} menu={menu} />
-          </MeetingStack>
+          {meeting ? (
+            <View onLayout={(event) => tell(event.nativeEvent.layout.height)}>
+              <MeetingStack>
+                <MeetingTicket row={meeting} index={index} menu={menu} />
+              </MeetingStack>
+            </View>
+          ) : (
+            <SkeletonTicket meeting height={place ?? undefined} />
+          )}
         </Section>
       ) : null}
       {backwork ? <TopBackwork backwork={backwork} /> : null}
@@ -97,7 +105,7 @@ export function ResourcesTopView({
           index={index}
           data={data}
           menu={menu}
-          meetingsApart={!!meeting}
+          meetingsApart={last.shown}
         />
       )}
     </View>
@@ -158,11 +166,7 @@ function Files({
   /** The last meeting is on the page, with the way to all of them. */
   meetingsApart: boolean;
 }) {
-  const stars = useDocumentStars().data;
-  const top = useMemo(
-    () => resourcesTop(index, stars, { meetingsApart }),
-    [index, stars, meetingsApart],
-  );
+  const top = useResourcesTop(index, { still: !data.index, meetingsApart });
   const [allFirst, setAllFirst] = useKeptView("resources:first", false);
   const [allGroups, setAllGroups] = useKeptView("resources:folders", false);
   const first = allFirst ? top.first : top.first.slice(0, FIRST_FILES_SHOWN);
@@ -187,7 +191,8 @@ function Files({
         onOpen={() => menu.openFile(row.doc)}
       />
     );
-  if (first.length + top.starred.length + groups.length === 0) return null;
+  const starred = top.starred.length + top.starredComing;
+  if (first.length + starred + groups.length === 0) return null;
   // With nothing pinned or loose the first folder is right under the word.
   return (
     <View style={styles.files}>
@@ -208,9 +213,12 @@ function Files({
           ) : null}
         </Section>
       ) : null}
-      {top.starred.length > 0 ? (
-        <Section title={WORDS.starred} count={top.starred.length}>
-          <Group>{top.starred.map(rowOf)}</Group>
+      {starred > 0 ? (
+        <Section title={WORDS.starred} count={starred}>
+          <Group>
+            {top.starred.map(rowOf)}
+            {fileBars(top.starredComing)}
+          </Group>
         </Section>
       ) : null}
       {groups.map(({ place, pinned, files, all }) => (

@@ -72,7 +72,8 @@ vi.mock("./use-user", () => ({
 }));
 
 import { useCalendarTaskView, useDueTaskCount } from "./calendar-task-view";
-import { TASK_PAGE_SIZE, taskKeys, useUpdateTaskStatus } from "./use-tasks";
+import { TASK_LIST_PAGE_SIZE } from "@repo/validation";
+import { taskKeys, useUpdateTaskStatus } from "./use-tasks";
 
 const SUGGESTION = {
   id: "s1",
@@ -233,7 +234,7 @@ describe("useDueTaskCount (#8448)", () => {
     expect(GET).toHaveBeenCalledWith(
       "/v1/tasks",
       expect.objectContaining({
-        params: { query: { scope: "mine_open", limit: TASK_PAGE_SIZE } },
+        params: { query: { scope: "mine_open", limit: TASK_LIST_PAGE_SIZE } },
       }),
     );
     expect(result.current).toBe(0);

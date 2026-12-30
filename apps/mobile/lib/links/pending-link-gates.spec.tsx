@@ -57,6 +57,7 @@ vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
 vi.mock("@/frapp/shell/whats-new-host", () => ({
   WhatsNewHost: "WhatsNewHost",
 }));
+vi.mock("@/frapp/shell/pages-ahead", () => ({ PagesAhead: "PagesAhead" }));
 vi.mock("@/frapp/root/frapp-error", () => ({
   FrappLayoutError: "FrappLayoutError",
   frappStackScreenLayout: () => null,

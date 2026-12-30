@@ -58,6 +58,10 @@ const WEB_PLUMBING_MODULES = [
   "chat/kept-chat-backgrounds",
   "shell-cache/frame-copy",
   "shell-cache/shell-cache",
+  // What keeps each fetched answer, loaded once someone is signed in, and the
+  // cache listener it shares with the sync that waits for it.
+  "shell-cache/keep-shell-answers",
+  "shell-cache/fetched-answers",
   "shell-cache/shell-cache-clear",
   "shell-cache/shell-cache-sync",
   "shell-cache/use-kept-copy",

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { timing } from "@repo/theme/tokens";
 import { PLACE_READS } from "@repo/hooks/place-reads";
+import { tasksWebHref } from "@repo/validation";
 import { SHELL_PAGES } from "./pages";
 import { WarmAhead, warmTargetOf } from "./warm-ahead";
 import { warmsAddress } from "./warms-address";
@@ -104,7 +105,10 @@ describe("WarmAhead", () => {
 
   // A list whose page doesn't name it would only ever load at the press.
   it("knows the page of every list it reads", () => {
-    const named = SHELL_PAGES.map((shown) => shown.reads);
+    const named = [
+      ...SHELL_PAGES.map((shown) => shown.reads),
+      warmTargetOf(tasksWebHref("mine"))?.place,
+    ];
     expect(named).toEqual(expect.arrayContaining(Object.keys(PLACE_READS)));
   });
 

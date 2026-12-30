@@ -136,7 +136,9 @@ function boundaryFor(
       kind={kind}
       navigation={navigation}
     >
-      <UntilChecked route={route.name}>{children}</UntilChecked>
+      <UntilChecked route={route.name} params={route.params}>
+        {children}
+      </UntilChecked>
     </FrappScreenBoundary>
   );
 }

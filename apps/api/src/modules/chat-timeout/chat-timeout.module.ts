@@ -46,5 +46,7 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
     },
     { provide: USER_REPOSITORY, useClass: SupabaseUserRepository },
   ],
+  // The bootstrap's section.
+  exports: [ChatTimeoutService, ChatMuteService],
 })
 export class ChatTimeoutModule {}

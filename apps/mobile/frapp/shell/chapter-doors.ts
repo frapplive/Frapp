@@ -53,7 +53,7 @@ export function useChapterDoors(): {
   // As this phone last saw them until the live answers land (#8691): the bar
   // opens over the shell before the gate has them.
   const { places, access } = useShellLook();
-  const settings = chapterSettingsPages(useSettingsPages("phone").pages);
+  const settings = chapterSettingsPages(useSettingsPages("phone").list.pages);
   return {
     places: [
       ...(hasCouncilChapters(access)

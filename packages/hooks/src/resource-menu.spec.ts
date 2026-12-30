@@ -139,6 +139,21 @@ describe("fileMenu, as R4Menus draws each one", () => {
       labels(folderMenu(folder, { starred: false, readOnly: true })),
     ).toEqual(["Open", "Copy link"]);
   });
+
+  it("offers a kept name only what reads it, until the live answer says more", () => {
+    const viewer = { ...MEMBER, manages: true, uploads: true, still: true };
+    const folder = folderRow("Rush", { my_level: "view" });
+    const on = (doc: ReturnType<typeof documentRow>) =>
+      labels(fileMenu(doc, { folder, folders: null, viewer, starred: false }));
+    expect(on(documentRow("Flyer", { folder: "Rush" }))).toEqual([
+      "Open",
+      "Download",
+      "Copy link",
+    ]);
+    expect(labels(folderMenu(folder, { starred: false, still: true }))).toEqual(
+      ["Open", "Copy link"],
+    );
+  });
 });
 
 describe("fileMenu, by level (R4Levels)", () => {

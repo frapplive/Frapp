@@ -327,6 +327,9 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatCategoryService,
     ChatNotificationPreferenceService,
     ChatSidebarService,
+    // The bootstrap's threads and scheduled messages sections.
+    ChatThreadService,
+    ChatScheduledMessageService,
     ChatMentionService,
     GifService,
     ChatBackgroundService,

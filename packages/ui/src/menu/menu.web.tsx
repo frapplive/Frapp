@@ -424,7 +424,12 @@ export function ContextMenu({
   const { stepBackRef, keys } = useStepBack();
   return (
     <RadixContext.Root>
-      <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
+      <RadixContext.Trigger
+        asChild
+        disabled={Array.isArray(entries) && entries.length === 0}
+      >
+        {children}
+      </RadixContext.Trigger>
       <RadixContext.Portal container={host}>
         <ContextContent
           aria-label={label}

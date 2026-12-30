@@ -7,7 +7,12 @@ import { GateOpenProvider } from "@repo/hooks/kept-gate";
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useStillPlaceName: (folder: string | null) =>
+    folder === "house-id" ? "House" : undefined,
+}));
 
 import {
   frappStackScreenLayout,
@@ -28,12 +33,13 @@ describe("a screen while the access check is out", () => {
     layout: typeof frappStackScreenLayout,
     name: string,
     open: boolean,
+    params?: object,
   ) => {
     const ui = (
       <GateOpenProvider value={open}>
         <FrappUi>
           {layout({
-            route: { name },
+            route: { name, params },
             navigation: { addListener: () => () => {} },
             children: <Text>the screen</Text>,
           })}
@@ -52,6 +58,9 @@ describe("a screen while the access check is out", () => {
     ["Chat", frappTabScreenLayout, "chat"],
     ["the Calendar", frappTabScreenLayout, "calendar"],
     ["a channel", frappStackScreenLayout, "channel"],
+    ["Chapter settings", frappStackScreenLayout, "chapter-settings"],
+    // It holds its own shape, under its name (`settings-list.spec.tsx`).
+    ["a page of Settings", frappStackScreenLayout, "settings-page"],
   ])("draws %s", (_, layout, name) => {
     expect(draw(layout, name, false)).toContain("the screen");
   });
@@ -60,10 +69,30 @@ describe("a screen while the access check is out", () => {
     ["Messages", frappTabScreenLayout, "messages"],
     ["Profile", frappTabScreenLayout, "profile"],
     ["an event", frappStackScreenLayout, "event"],
-    ["Settings", frappStackScreenLayout, "settings"],
+    ["Suggestions", frappStackScreenLayout, "suggestions"],
   ])("holds %s to its still shape, then draws it", (_, layout, name) => {
     expect(draw(layout, name, false)).not.toContain("the screen");
     expect(draw(layout, name, true)).toContain("the screen");
+  });
+
+  it("draws the first page of Resources and Photos, and nothing an address opens in them", () => {
+    for (const name of ["resources", "photos"]) {
+      expect(draw(frappStackScreenLayout, name, false)).toContain("the screen");
+      expect(
+        draw(frappStackScreenLayout, name, false, { folder: undefined }),
+      ).toContain("the screen");
+      expect(
+        draw(frappStackScreenLayout, name, false, { folder: "House" }),
+      ).not.toContain("the screen");
+    }
+  });
+
+  it("opens a kept folder's row under the folder's own name", () => {
+    const title = (folder: string) =>
+      draw(frappStackScreenLayout, "resources", false, { folder });
+    expect(title("house-id")).toContain("House");
+    expect(title("house-id")).not.toContain("Resources");
+    expect(title("not-kept")).toContain("Resources");
   });
 
   it("keeps the way back on a pushed screen, and none on a tab", () => {

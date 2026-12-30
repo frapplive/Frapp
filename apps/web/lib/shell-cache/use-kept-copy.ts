@@ -3,7 +3,11 @@
 import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { HomeHeights } from "@repo/hooks/home-places";
-import { KEPT_HOME_PART, KEPT_OPEN_PART } from "@repo/hooks/kept-shell";
+import {
+  KEPT_HOME_PART,
+  KEPT_LAST_MEETING_PART,
+  KEPT_OPEN_PART,
+} from "@repo/hooks/kept-shell";
 import { signingOutHere } from "@/lib/auth/session";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { clearKeptChatBackgrounds } from "@/lib/chat/kept-chat-backgrounds";
@@ -48,15 +52,24 @@ export function useKeptCopy(): {
   );
 }
 
-/** Keeps how tall the sections over the channels were, for the next visit. */
-export function useKeepHomeHeights(): (heights: HomeHeights) => void {
+/** Keeps a height for the next visit, under its own row. */
+function useKeepRow<T>(
+  part: typeof KEPT_HOME_PART | typeof KEPT_LAST_MEETING_PART,
+): (value: T) => void {
   const authUserId = useAuthUserId();
   const chapterId = useChapterStore((s) => s.activeChapterId);
   return useCallback(
-    (heights) => {
+    (value) => {
       if (!authUserId || !chapterId) return;
-      writeShellRow({ authUserId, chapterId }, KEPT_HOME_PART, heights);
+      writeShellRow({ authUserId, chapterId }, part, value);
     },
-    [authUserId, chapterId],
+    [authUserId, chapterId, part],
   );
 }
+
+/** Keeps how tall the sections over the channels were, for the next visit. */
+export const useKeepHomeHeights = () => useKeepRow<HomeHeights>(KEPT_HOME_PART);
+
+/** Keeps how tall Resources' last meeting was, for the next visit. */
+export const useKeepLastMeeting = () =>
+  useKeepRow<number>(KEPT_LAST_MEETING_PART);

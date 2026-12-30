@@ -10,6 +10,7 @@ import type { ChatChannel } from '#domain/entities/chat.entity';
 import type { ChatMute } from '#domain/entities/chat-mute.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { ChannelAccessService } from './channel-access.service';
+import type { ChatTimeoutService } from './chat-timeout.service';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
@@ -353,4 +354,21 @@ function entriesOf(rows: readonly ChatMute[]): ChatMuteEntry[] {
     channel_id: row.channel_id,
     reason: null,
   }));
+}
+
+/**
+ * The caller's own chat moderation in one chapter, their timeout and their
+ * mutes: `GET /v1/chat/timeout`, and the bootstrap's `chat_timeout` section.
+ */
+export async function readMyChatModeration(
+  timeouts: ChatTimeoutService,
+  mutes: ChatMuteService,
+  chapterId: string,
+  userId: string,
+) {
+  const [timeout, mine] = await Promise.all([
+    timeouts.mine(chapterId, userId),
+    mutes.mine(chapterId, userId),
+  ]);
+  return { ...timeout, mutes: mine };
 }

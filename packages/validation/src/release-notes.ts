@@ -71,12 +71,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Messages can include people from several chapters.",
       "Your profile says why a nickname or a detail couldn't be saved.",
       "Chat messages still send when your phone or browser is out of storage.",
+      "Resources and Photos open with their folders, files and albums already there.",
     ],
     web: [
       "Calendar, Resources, Directory and your other pages open faster.",
     ],
     phone: [
       "Your profile's yes or no answers show when only some of the chapter sees them.",
+      "Directory, Resources and your other pages open faster on your phone.",
     ],
   },
   {

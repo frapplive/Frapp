@@ -17,9 +17,11 @@ import {
   usePlaceFiles,
   useResourceSearchLibrary,
   useResourcesData,
+  useStillPlaceName,
   type MinutesListFilter,
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   minutesFilterRows,
   resourcesHeaderActions,
@@ -38,6 +40,7 @@ import { Header } from "../ui/header";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "@repo/ui/phone/link-button";
+import { actionFailure, useFailureToast } from "@repo/ui/phone/failure-toast";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { ViewWord } from "@repo/ui/phone/view-word";
@@ -46,7 +49,7 @@ import { BackworkScreen } from "./backwork-screen";
 import { DriveStatusButton } from "./drive-status";
 import { useResourceMenu } from "./resource-menu";
 import { openPlace } from "./resource-rows";
-import { ResourcesBars } from "./resources-bars";
+import { ResourcesBars, ResourcesFoundBars } from "./resources-bars";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
@@ -72,8 +75,9 @@ export function ResourcesScreen({
   backwork?: boolean;
   classKey?: string | null;
 }) {
-  const { access } = useShellAccess();
-  const views = resourcesViews(access);
+  // Which parts the page has, from the kept copy until the live answers are
+  // in, so none lands over the files later.
+  const views = resourcesViews(useShellLook().access);
   const only = !views.includes("documents");
   if (views.includes("backwork") && (backwork || only)) {
     return (
@@ -118,6 +122,13 @@ function LibraryScreen({
   const atTop = data.index
     ? place === undefined
     : folder === null && type === null;
+  // Until the library is here, its own page draws the names this phone kept.
+  const index = data.index ?? (atTop ? data.still : null);
+  const unread = atTop ? data.unread : null;
+  useFailureToast(
+    unread ? actionFailure(unread.error, RESOURCES_WORDS.cantLoad) : null,
+    { track: "resources: read failed", retry: unread?.retry },
+  );
   const backwork = useBackworkLibrary(hasBackwork && atTop);
   const backworkMenu = useBackworkMenu(
     backworkViewer(access.permissions),
@@ -157,9 +168,11 @@ function LibraryScreen({
   );
   const meetings = !!place && isMinutesPlace(place);
 
+  const stillName = useStillPlaceName(data.index ? null : folder);
+
   let body;
   let search: BarSearch | null = null;
-  if (data.failed) {
+  if (data.failed && !index) {
     body = (
       <>
         <ErrorCard
@@ -171,7 +184,7 @@ function LibraryScreen({
         {hasBackwork && atTop ? <TopBackwork backwork={backwork} /> : null}
       </>
     );
-  } else if (!data.index) {
+  } else if (!index) {
     body = <ResourcesBars folder={!atTop} />;
   } else if (place === null) {
     body = (
@@ -205,7 +218,7 @@ function LibraryScreen({
             <ResourcesMinutes
               place={place}
               list={minutes.list}
-              index={data.index}
+              index={index}
               data={data}
               menu={menu}
               narrowed={narrowedTo(minutesFilter, query)}
@@ -217,9 +230,21 @@ function LibraryScreen({
               }}
             />
           </>
+        ) : query.trim() && !data.index && !selecting ? (
+          data.unread ? (
+            <ErrorCard
+              title={RESOURCES_WORDS.cantLoad}
+              error={data.error}
+              retrying={data.retrying}
+              onRetry={data.retry}
+            />
+          ) : (
+            // The kept names say too little of where a file is to search by.
+            <ResourcesFoundBars />
+          )
         ) : query.trim() && !selecting ? (
           <ResourcesSearch
-            index={data.index}
+            index={index}
             library={library}
             place={place ?? null}
             query={query}
@@ -242,7 +267,7 @@ function LibraryScreen({
           />
         ) : (
           <ResourcesTopView
-            index={data.index}
+            index={index}
             data={data}
             menu={menu}
             backwork={hasBackwork ? backwork : null}
@@ -268,7 +293,7 @@ function LibraryScreen({
   } else {
     more = resourcesHeaderEntries(
       resourcesHeaderActions({
-        manages: data.viewer.manages && !chatOnly,
+        manages: data.buttonsFor.manages && !chatOnly,
         atTop: true,
         inMinutes: false,
         mayStartMinutes: false,
@@ -286,7 +311,7 @@ function LibraryScreen({
       refreshable
       keep={`resources:${placeAddress}`}
       bar={{
-        main: mayUploadDocuments(data.viewer)
+        main: mayUploadDocuments(data.buttonsFor)
           ? {
               label: RESOURCES_WORDS.upload,
               symbol: "upload",
@@ -300,7 +325,11 @@ function LibraryScreen({
       }}
       header={
         <Header
-          title={place ? minutesPlaceName(place) : SHELL_PLACE_NAMES.resources}
+          title={
+            place
+              ? minutesPlaceName(place)
+              : (stillName ?? SHELL_PLACE_NAMES.resources)
+          }
           picture={atTop ? "library" : undefined}
           more={more}
           aside={<DriveStatusButton enabled={data.viewer.manages} />}
