@@ -68,6 +68,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Officers can now send a message request to an officer with a different job at another chapter.",
       "Recruitment settings now say what each one does.",
       "Chat settings can let people at other chapters find you and send a message request.",
+      "Messages can include people from several chapters.",
     ],
   },
   {
