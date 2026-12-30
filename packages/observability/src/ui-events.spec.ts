@@ -287,7 +287,7 @@ describe("captureUiEvent", () => {
       expect(ends(sent, refused, mark)).toEqual([sent]);
     });
 
-    it("never hide a write somebody made", () => {
+    it("never hide any other write", () => {
       const write = { method: "POST", read: false };
       expect(ends("events", none)).toEqual(["events"]);
       expect(ends("tasks", none, write)).toEqual(["tasks"]);

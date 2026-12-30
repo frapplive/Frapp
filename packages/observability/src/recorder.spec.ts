@@ -170,6 +170,11 @@ describe("the calls an app makes", () => {
       "POST /v1/waitlist",
     ]) {
       recorder.call(call(name))({ outcome: "failed" });
+      // Nor one still going as the app leaves the front, or that failed with it.
+      const ended = recorder.call(call(name));
+      recorder.away();
+      ended({ outcome: "failed", error: new TypeError("Failed to fetch") });
+      recorder.back();
     }
     await after(LATER);
     expect(post).not.toHaveBeenCalled();
@@ -305,9 +310,13 @@ describe("still waiting", () => {
     const { recorder, connect } = device();
     connect("a");
     /** Whether the app was away for a read that fails after `meanwhile`. */
-    const away = async (meanwhile: () => void, then?: () => void) => {
+    const away = async (
+      meanwhile: () => void,
+      then?: () => void,
+      name = READ,
+    ) => {
       const error = new TypeError("Failed to fetch");
-      const ended = recorder.call(call(READ));
+      const ended = recorder.call(call(name));
       await after(1);
       meanwhile();
       ended({ outcome: "failed", error });
@@ -326,6 +335,10 @@ describe("still waiting", () => {
       }),
     ).toBe(true);
     expect(await away(nothing, recorder.away)).toBe(true);
+    // One that leaves no row is known too.
+    const EVENT = "POST /v1/analytics/events";
+    expect(await away(nothing, undefined, EVENT)).toBe(false);
+    expect(await away(recorder.away, undefined, EVENT)).toBe(true);
     recorder.away();
     expect(await away(recorder.back)).toBe(true);
     expect(recorder.wasAway(undefined)).toBe(false);
