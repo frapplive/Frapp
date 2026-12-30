@@ -29,9 +29,11 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         newSettings: true,
         isModuleEnabled: () => true,
       };
+      const all = real.settingsPagesFor(context);
       return {
-        pages: real.settingsPagesFor(context),
+        pages: all,
         context,
+        list: { pages: all, still: all, context },
         ready: state.permissions !== undefined,
         failed: state.failed,
       };

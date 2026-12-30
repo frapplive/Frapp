@@ -6,6 +6,8 @@ import { Text } from "react-native";
 
 const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[] | undefined,
+  /** What this phone kept of them, drawn while the live answer is out. */
+  kept: undefined as string[] | undefined,
   council: false,
   aiKnown: true,
   failed: undefined as unknown,
@@ -56,15 +58,21 @@ vi.mock("@repo/hooks", async () => {
     useWarmSettingsOnOpen: warming.useWarmSettingsOnOpen,
     useSettingsPages: () => {
       const context = {
-        permissions: state.permissions,
+        permissions: state.permissions as string[] | undefined,
         platform: "phone" as const,
         aiAvailable: true,
         council: state.council,
         isModuleEnabled: () => true,
       };
+      const drawnBy = {
+        ...context,
+        permissions: state.permissions ?? state.kept,
+      };
+      const drawn = pages.settingsPagesFor(drawnBy);
       return {
         pages: pages.settingsPagesFor(context),
         context,
+        list: { pages: drawn, still: drawn, context: drawnBy },
         ready: state.permissions !== undefined && state.aiKnown,
         failed: state.failed,
         retry: state.retry,
@@ -157,6 +165,7 @@ describe("Chapter settings on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.permissions = ["members:view"];
+    state.kept = undefined;
     state.council = false;
     state.chatOnly = false;
     state.chapterRead = true;
@@ -208,6 +217,29 @@ describe("Chapter settings on the phone", () => {
       "semester",
       "billing",
     ]);
+  });
+
+  // #9459: as web's window, from what this phone kept.
+  it("draws its list as this phone last had it, and goes nowhere by it", async () => {
+    state.permissions = undefined;
+    state.kept = ["*"];
+    await draw(<ChapterSettingsScreen />);
+    expect(screenText(tree!)).toContain("Reports and data");
+    expect(state.warm).not.toHaveBeenCalled();
+    act(() => tree!.unmount());
+
+    // One page is a list of one until the live answer says it is the only one.
+    state.kept = ["members:view", "channels:manage"];
+    await draw(<ChapterSettingsScreen />);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps that list up when the check failed", async () => {
+    state.permissions = undefined;
+    state.kept = ["*"];
+    state.failed = new Error("offline");
+    await draw(<ChapterSettingsScreen />);
+    expect(screenText(tree!)).toContain("Reports and data");
   });
 
   it("starts a row's reads as a finger lands on it", async () => {

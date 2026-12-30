@@ -26,6 +26,7 @@ import {
   LANDING_THEN_PARAM,
   RESOURCES_FOLDER_PARAM,
 } from "@/frapp/shell/places";
+import { PagesAhead } from "@/frapp/shell/pages-ahead";
 import { RatingHost } from "@/frapp/shell/rating-host";
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import {
@@ -75,7 +76,8 @@ function resourcesScreenId({ params }: { params?: Record<string, unknown> }) {
  * until the account may see it (`resolveAppGate`, the rule web's gate reads
  * too). What's new opens by itself inside the gate (`WhatsNewHost`, #6697),
  * so it decides nothing while the gate is still deciding, and the store's
- * rating prompt waits for its moment there too (`RatingHost`, #9409). A name pressed on
+ * rating prompt waits for its moment there too (`RatingHost`, #9409), and every
+ * page's list loads ahead of its tap (`PagesAhead`, #9459). A name pressed on
  * any screen opens that member's page (`useOpenMember`).
  */
 export default function AppLayout() {
@@ -136,6 +138,7 @@ export default function AppLayout() {
             </Stack>
             <WhatsNewHost />
             <RatingHost />
+            <PagesAhead />
           </AppGate>
         </FrappShell>
         {/* Frapp's own dialog for questions (#7947), over every screen. */}

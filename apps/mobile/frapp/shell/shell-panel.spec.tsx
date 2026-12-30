@@ -99,6 +99,7 @@ vi.mock("@repo/hooks/use-settings-pages", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-settings-pages")>()),
   useSettingsPages: () => ({
     pages: [],
+    list: { pages: [] },
     ready: true,
     context: {
       platform: "phone",

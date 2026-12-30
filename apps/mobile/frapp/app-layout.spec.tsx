@@ -55,6 +55,7 @@ vi.mock("@/frapp/shell/whats-new-host", () => ({
   WhatsNewHost: "WhatsNewHost",
 }));
 vi.mock("@/frapp/shell/rating-host", () => ({ RatingHost: "RatingHost" }));
+vi.mock("@/frapp/shell/pages-ahead", () => ({ PagesAhead: "PagesAhead" }));
 
 import { Stack, Tabs } from "expo-router";
 import {
@@ -126,6 +127,8 @@ describe("the phone's app layout", () => {
     // The store's rating prompt waits inside it too (#9409).
     expect(appGate.findAllByType("RatingHost" as never)).toHaveLength(1);
     expect(drawn.root.findAllByType("RatingHost" as never)).toHaveLength(1);
+    // And every page's list, loaded ahead of its tap (#9459).
+    expect(appGate.findAllByType("PagesAhead" as never)).toHaveLength(1);
   });
 
   it("draws the new look's error in place of the layout when it throws (3H, #7693)", () => {

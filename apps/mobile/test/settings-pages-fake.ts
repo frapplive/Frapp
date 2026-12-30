@@ -19,7 +19,9 @@ export async function settingsPagesHooks(permissions: () => string[]) {
         aiAvailable: true,
         isModuleEnabled: () => true,
       };
-      return { pages: pages.settingsPagesFor(context), context, ready: true };
+      const all = pages.settingsPagesFor(context);
+      const list = { pages: all, still: all, context };
+      return { pages: all, context, list, ready: true };
     },
   };
 }

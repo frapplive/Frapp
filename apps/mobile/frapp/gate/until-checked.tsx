@@ -16,14 +16,16 @@ import { SkeletonRecord } from "@repo/ui/phone/skeleton";
 /**
  * The routes that draw themselves from what the phone kept while the access
  * check is still out (#8691): the Chat and Calendar tabs and a channel, whose
- * rows are kept (web's `drawsBeforeCheck`), and the tabs' own route, which
- * holds two of them.
+ * rows are kept, Chapter settings, whose list comes from the kept permissions
+ * (web's `drawsBeforeCheck`), and the tabs' own route, which holds two of
+ * them.
  */
 const DRAWS_BEFORE_CHECK: ReadonlySet<string> = new Set([
   "(tabs)",
   "chat",
   "calendar",
   "channel",
+  "chapter-settings",
 ]);
 
 /**

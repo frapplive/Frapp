@@ -139,10 +139,13 @@ function SettingRow({
 export function ChapterSettingsScreen() {
   const router = useRouter();
   const open = useShellNav();
-  const { pages, context, ready, failed, retry, retrying } =
+  const { pages, context, list, ready, failed, retry, retrying } =
     useSettingsPages("phone");
   const [typed, setTyped] = useState("");
   const inArea = chapterSettingsPages(pages);
+  // Drawn as this phone last had it until the live answers land (#9459), as
+  // web's window draws its own. What a row opens waits for the check.
+  const drawn = chapterSettingsPages(list.still);
   // A chair's one area, once the list is known: their door goes there.
   // Keyed by the page's id, so it replaces this list once.
   const onlyPageId = ready && inArea.length === 1 ? inArea[0]!.id : null;
@@ -162,12 +165,12 @@ export function ChapterSettingsScreen() {
   const found = useMemo(
     () =>
       typed
-        ? searchSettingsPages(typed, context, {
+        ? searchSettingsPages(typed, list.context, {
             // They are rows of Your settings.
             links: phoneLinks(),
           })
         : null,
-    [typed, context],
+    [typed, list.context],
   );
   // No count line, but a screen reader still hears how many it found, as
   // the line it replaced said (and only when the number changes).
@@ -188,8 +191,8 @@ export function ChapterSettingsScreen() {
     send: useLatestTrack(),
   });
   // The chapter itself is a card over the rows, not one of them.
-  const profile = inArea.find((page) => page.id === "chapter-profile");
-  const listed = inArea.filter((page) => page !== profile);
+  const profile = drawn.find((page) => page.id === "chapter-profile");
+  const listed = drawn.filter((page) => page !== profile);
   const clusters = listed.reduce<SettingsPage[][]>((out, page, index) => {
     if (index === 0 || page.cluster !== listed[index - 1]!.cluster) {
       out.push([]);
@@ -220,9 +223,10 @@ export function ChapterSettingsScreen() {
             onPage={(page) => open(settingsPageRoute(page))}
             go={open}
           />
-        ) : failed !== undefined ? (
+        ) : failed !== undefined && drawn.length === 0 ? (
           // The Chapter pages come from the permissions read; when it failed
-          // the list says so instead of drawing no rows (#7838).
+          // the list says so instead of drawing no rows (#7838). The kept
+          // list stays while the check is asked again.
           <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
         ) : (
           <>
@@ -292,7 +296,7 @@ function ProfileCard({
       </Group>
     ) : (
       <Skeleton label={title}>
-        <SkeletonTicket small />
+        <SkeletonTicket plate />
       </Skeleton>
     );
   }
