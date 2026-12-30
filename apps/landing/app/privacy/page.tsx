@@ -37,7 +37,7 @@ const sections = [
       },
       {
         lead: "Other chapters at your school.",
-        text: "If you're an officer, officers of other chapters and councils at your school can see your name, photo, class, bio, chapter and role, and message you. If you're not, people at other chapters can do that only if you let them find you. No officer can open a conversation with another chapter that they aren't in.",
+        text: "If you're an officer, officers of other chapters and councils at your school can see your name, photo, class, bio, chapter and role, and message you. If you're not, people at other chapters can do that only if you let them find you. In a conversation with other chapters, everyone in it can see your name, photo, chapter and role. No officer can open a conversation with another chapter that they aren't in.",
       },
       {
         lead: "Suggestions for Frapp.",

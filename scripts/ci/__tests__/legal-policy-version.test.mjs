@@ -151,6 +151,10 @@
 //   #9371), is the owner's material change too, picked on his decision card
 //   the same day ("Yes, and everyone agrees again"). It joined the change
 //   above before either was live, so one 2026-12.2 asks for both.
+//   Saying that everyone in a conversation with other chapters sees a member's
+//   name, photo, chapter and role (2026-12-30, #9344), was ruled non-material
+//   by the owner on his decision card ("Add it, without asking again"), so it
+//   moved only the Privacy pin.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -202,7 +206,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "86ed314a7fd22b69",
+    fingerprint: "db020bb87429f7a6",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",
