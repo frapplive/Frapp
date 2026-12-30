@@ -154,7 +154,7 @@ const sections = [
     paragraphs: [
       {
         lead: "Deleting your account.",
-        text: "You can delete your account in Settings, under Account, or by emailing team@frapp.live. That removes your profile, contact details and sign-in. What you added to your chapter and your conversations, such as messages, direct messages, files, photos and reasons for being excused, stays without your name on it, and so do your points and attendance. If someone typed your name or posted a photo of you, that stays too.",
+        text: "You can delete your account in Settings, under Account, or by emailing team@frapp.live. That removes your profile, contact details and sign-in. What you added to your chapter and your conversations, such as messages, direct messages, files, photos and reasons for being excused, stays without your name on it, and so do your points and attendance. If someone typed your name or posted a photo of you, that stays too. We delete a conversation with other chapters a year after everyone in it has left.",
       },
       {
         lead: "If your chapter stops paying.",
