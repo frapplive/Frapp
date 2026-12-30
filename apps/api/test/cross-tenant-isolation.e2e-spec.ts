@@ -1002,9 +1002,12 @@ describe('Cross-tenant isolation (e2e)', () => {
     });
   });
 
-  describe('a conversation between two people at two chapters', () => {
+  describe('conversations between chapters', () => {
     const DIRECT = '12121212-1212-4212-8212-121212121212';
     const DIRECT_MESSAGE = '34343434-3434-4434-8434-343434343434';
+    /** The same people and more, in a group. */
+    const GROUP = '13131313-1313-4313-8313-131313131313';
+    const GROUP_MESSAGE = '35353535-3535-4535-8535-353535353535';
     const SECRET = 'Can we borrow the tent on Friday?';
     /** A request sent to whoever has a place, in the chapter it is in. */
     const REQUEST = '56565656-5656-4656-8656-565656565656';
@@ -1037,35 +1040,39 @@ describe('Cross-tenant isolation (e2e)', () => {
         name: 'President',
         permissions: ['*'],
       }));
-      const channel = {
-        id: DIRECT,
+      const channels = [
+        [DIRECT, 'SHARED_DM'],
+        [GROUP, 'SHARED_GROUP'],
+      ].map(([id, type]) => ({
+        id,
         chapter_id: null,
         name: 'direct',
-        type: 'SHARED_DM',
+        type,
         council_job: null,
         member_ids: null,
         is_read_only: false,
         archived_at: null,
-      };
-      tables.chat_channels = [channel];
+      }));
+      tables.chat_channels = channels;
       tables.chat_messages = [
-        {
-          id: DIRECT_MESSAGE,
-          channel_id: DIRECT,
-          sender_id: USER_A,
-          from_chapter_id: CHAPTER_A,
-          content: SECRET,
-          type: 'TEXT',
-          kind: 'text',
-          payload: {},
-          metadata: {},
-          mentions: [],
-          reply_to_id: null,
-          thread_root_id: null,
-          is_deleted: false,
-          created_at: '2026-12-02T00:00:00.000Z',
-        },
-      ];
+        [DIRECT_MESSAGE, DIRECT],
+        [GROUP_MESSAGE, GROUP],
+      ].map(([id, channel_id]) => ({
+        id,
+        channel_id,
+        sender_id: USER_A,
+        from_chapter_id: CHAPTER_A,
+        content: SECRET,
+        type: 'TEXT',
+        kind: 'text',
+        payload: {},
+        metadata: {},
+        mentions: [],
+        reply_to_id: null,
+        thread_root_id: null,
+        is_deleted: false,
+        created_at: '2026-12-02T00:00:00.000Z',
+      }));
       asked = [];
       finder = 'open';
       // What the database asks before it answers about a request.
@@ -1092,18 +1099,17 @@ describe('Cross-tenant isolation (e2e)', () => {
             places.some(
               ([user, chapter]) =>
                 user === p_user_id && chapter === p_chapter_id,
-            ) &&
-            (!ids || (ids as string[]).includes(DIRECT))
-              ? [
-                  {
+            )
+              ? channels
+                  .filter(({ id }) => !ids || (ids as string[]).includes(id))
+                  .map((channel) => ({
                     channel,
                     since: null,
                     council: null,
                     stopped: false,
                     closed: false,
                     texts_left: null,
-                  },
-                ]
+                  }))
               : [],
         ),
         shared_finder_state: record('shared_finder_state', () => finder),
@@ -1112,6 +1118,17 @@ describe('Cross-tenant isolation (e2e)', () => {
           p_findable ? [] : [SETTING],
         ),
         shared_dms: record('shared_dms', () => []),
+        shared_groups: record('shared_groups', () => []),
+        shared_group_own_people: record(
+          'shared_group_own_people',
+          ({ p_chapter_id }) =>
+            p_chapter_id === CHAPTER_B ? [{ user_id: USER_B }] : [],
+        ),
+        start_shared_group: record('start_shared_group', () => ({
+          refused: 'not_found',
+        })),
+        name_shared_group: record('name_shared_group', () => false),
+        leave_shared_group: record('leave_shared_group', () => false),
         shared_conversations: record('shared_conversations', () => []),
         start_shared_dm: record('start_shared_dm', () => ({
           refused: 'not_found',
@@ -1205,6 +1222,19 @@ describe('Cross-tenant isolation (e2e)', () => {
       ],
     ];
 
+    /** The same into a group, which has a name to change as well. */
+    const INTO_GROUP: typeof WAYS_IN = [
+      ...WAYS_IN.map(([method, path, body]): (typeof WAYS_IN)[number] => {
+        const [there, said] = JSON.parse(
+          JSON.stringify([path, body ?? null])
+            .replaceAll(DIRECT_MESSAGE, GROUP_MESSAGE)
+            .replaceAll(DIRECT, GROUP),
+        ) as [string, object | null];
+        return [method, there, said ?? undefined];
+      }),
+      ['put', `/channels/${GROUP}/name`, { name: 'Mine' }],
+    ];
+
     /** Every way to look at or answer a request to start one. */
     const ANSWERS: typeof WAYS_IN = [
       ['post', `/shared-conversations/requests/${REQUEST}/open`],
@@ -1240,9 +1270,11 @@ describe('Cross-tenant isolation (e2e)', () => {
 
     it('opens for someone in it, under the chapter they talk from (positive control)', async () => {
       await bootWith([CHAPTER_B], [[USER_B, CHAPTER_B]]);
-      const read = await ask(WAYS_IN[0], CHAPTER_B);
-      expect(read.status).toBe(200);
-      expect(JSON.stringify(read.body)).toContain(SECRET);
+      for (const [way] of [WAYS_IN, INTO_GROUP]) {
+        const read = await ask(way, CHAPTER_B);
+        expect(read.status).toBe(200);
+        expect(JSON.stringify(read.body)).toContain(SECRET);
+      }
 
       const list = await ask(['get', '/shared-conversations'], CHAPTER_B);
       expect(JSON.stringify(list.body)).toContain(REQUEST_SECRET);
@@ -1281,7 +1313,7 @@ describe('Cross-tenant isolation (e2e)', () => {
       ['someone who has lost their place', CHAPTER_B, [CHAPTER_B], []],
     ])('gives nothing to %s', async (_, chapter, bobIn, places) => {
       await bootWith(bobIn, places);
-      for (const way of [...WAYS_IN, ...ANSWERS]) {
+      for (const way of [...WAYS_IN, ...INTO_GROUP, ...ANSWERS]) {
         const res = await ask(way, chapter);
         expect([way[1], res.status]).toEqual([way[1], 404]);
         expect(JSON.stringify(res.body)).not.toMatch(
@@ -1291,6 +1323,7 @@ describe('Cross-tenant isolation (e2e)', () => {
       const list = await ask(['get', '/shared-conversations'], chapter);
       expect(list.status).toBe(200);
       expect(list.body.requests).toEqual({ received: [], sent: [] });
+      expect(list.body.groups).toEqual([]);
       // Nor does looking for its words.
       const found = await ask(SEARCH, chapter);
       expect(found.status).toBe(200);
@@ -1299,7 +1332,7 @@ describe('Cross-tenant isolation (e2e)', () => {
 
     it('is closed to someone removed from the chapter they talked from', async () => {
       await bootWith([CHAPTER_C], [[USER_B, CHAPTER_B]]);
-      for (const way of [...WAYS_IN, ...ANSWERS]) {
+      for (const way of [...WAYS_IN, ...INTO_GROUP, ...ANSWERS]) {
         const res = await ask(way, CHAPTER_B);
         expect([way[1], res.status]).toEqual([way[1], 403]);
         expectDeniedBody(res.body, 'chapter.context.invalid');
@@ -1312,6 +1345,7 @@ describe('Cross-tenant isolation (e2e)', () => {
         ['get', '/shared-conversations'],
         ['get', '/other-chapters'],
         ['get', '/other-chapters/people?q=al'],
+        ['get', '/other-chapters/group-people'],
         ['get', `/other-chapters/${CHAPTER_A}`],
         ['get', `/other-chapters/${CHAPTER_A}/people/${USER_A}`],
         ['put', '/other-chapters/me', { on: true }],
@@ -1332,6 +1366,16 @@ describe('Cross-tenant isolation (e2e)', () => {
           },
         ],
         ...ANSWERS,
+        [
+          'post',
+          '/shared-conversations/groups',
+          {
+            people: [
+              { user_id: USER_A, chapter_id: CHAPTER_A },
+              { user_id: TASK_A, chapter_id: CHAPTER_C },
+            ],
+          },
+        ],
       ];
       for (const other of others) {
         asked = [];
@@ -1350,7 +1394,7 @@ describe('Cross-tenant isolation (e2e)', () => {
       }
 
       const before = asked.length;
-      for (const other of [others[4], others[5]]) {
+      for (const other of [others[5], others[6]]) {
         const stranger = await ask(other, CHAPTER_C);
         expect(stranger.status).toBe(403);
         expectDeniedBody(stranger.body, 'chapter.context.invalid');
@@ -1436,6 +1480,55 @@ describe('Cross-tenant isolation (e2e)', () => {
         false,
         true,
       ]);
+    });
+
+    const alice = { user_id: USER_A, chapter_id: CHAPTER_A };
+    const startGroup = (body: object) =>
+      ask(['post', '/shared-conversations/groups', body], CHAPTER_B);
+
+    it("names only the caller's own chapter's people for a group", async () => {
+      await bootWith([CHAPTER_B, CHAPTER_C], []);
+      const own = ['get', '/other-chapters/group-people'] as const;
+      expect((await ask([...own], CHAPTER_B)).body).toEqual({
+        user_ids: [USER_B],
+      });
+      expect((await ask([...own], CHAPTER_C)).body).toEqual({ user_ids: [] });
+      const stranger = await ask([...own], CHAPTER_A);
+      expect(stranger.status).toBe(403);
+      expectDeniedBody(stranger.body, 'chapter.context.invalid');
+    });
+
+    it('says the same whoever can’t be in a group', async () => {
+      await bootWith([CHAPTER_B], []);
+      const bodies = new Set<string>();
+      for (const other of [
+        // A stranger, nobody at all, and someone of the caller's own chapter.
+        { user_id: MEMBER_A, chapter_id: CHAPTER_C },
+        { user_id: TASK_A, chapter_id: TASK_B },
+        { user_id: MEMBER_A, chapter_id: CHAPTER_B },
+      ]) {
+        const res = await startGroup({ people: [alice, other] });
+        expect(res.status).toBe(404);
+        bodies.add(JSON.stringify({ ...res.body, requestId: null }));
+      }
+      expect([...bodies]).toHaveLength(1);
+    });
+
+    it('starts a group only from a list that could be one', async () => {
+      await bootWith([CHAPTER_B], []);
+      for (const body of [
+        {},
+        { people: null },
+        { people: [alice] },
+        { people: Array.from({ length: 20 }, () => alice) },
+        { people: [alice, 'nobody'] },
+        { people: [alice, { user_id: USER_A }] },
+        { people: [alice, alice], from_all: 'yes' },
+        { people: [alice, alice], created_by: USER_A },
+      ]) {
+        expect([body, (await startGroup(body)).status]).toEqual([body, 400]);
+      }
+      expect(asked).toEqual([]);
     });
 
     it('says the same about a person at the wrong chapter as about nobody', async () => {

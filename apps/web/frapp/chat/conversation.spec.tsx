@@ -123,7 +123,7 @@ import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
 import { emptyPollDraft } from "@repo/chat-core/poll-draft";
-import { outsideRow } from "@/tests/outside-row";
+import { groupRow, outsideRow } from "@/tests/outside-row";
 import { Conversation } from "./conversation";
 import { OpenChannelProvider, useOpenChannelDesk } from "../shell/open-channel";
 import {
@@ -177,7 +177,7 @@ const page = vi.hoisted(() => ({
   linkFindTime: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
   /** The New event a Schedule opened, as the conversation drew it. */
   eventPane: null as null | Record<string, unknown>,
-  leave: vi.fn(),
+  leave: vi.fn<(id: string) => Promise<unknown>>(() => Promise.resolve()),
   rename: vi.fn(),
   setLevel: vi.fn(),
   pinToTop: vi.fn(),
@@ -649,7 +649,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useSidebarPreferences: () => ({ pinnedIds: page.pinnedIds }),
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: page.pinToTop }),
-    useLeaveChannel: () => ({ mutate: page.leave }),
+    useLeaveChannel: () => ({ mutateAsync: page.leave }),
     // Today's rows the new menu gained (#7590): the GIF star's reads and the
     // three moderation forms' hooks, which a closed form still calls.
     useGifAvailability: () => ({ available: true, provider: "Klipy" }),
@@ -660,7 +660,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
-    useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
+    useBlockMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
   };
 });
 vi.mock("@/lib/providers/network-provider", async (importOriginal) => ({
@@ -1160,7 +1160,7 @@ beforeEach(() => {
     async () => undefined,
   );
   page.toast = vi.fn();
-  page.leave = vi.fn();
+  page.leave.mockReset();
   page.rename = vi.fn();
   page.setLevel = vi.fn();
   page.pinToTop = vi.fn();
@@ -1620,6 +1620,115 @@ describe("a conversation with someone at another chapter", () => {
   });
 });
 
+describe("a group between chapters", () => {
+  const group = (over: Parameters<typeof groupRow>[1] = {}) =>
+    groupRow("sg", over) as ChatChannel;
+  const more = async () => {
+    await press(CONVERSATION_MENU_WORDS.more);
+    return menuEntries();
+  };
+
+  it("is called by its name, or by its people's own", () => {
+    const { rerender } = render(<Conversation channel={group()} />);
+    expect(
+      screen.getByRole("heading", { name: "Kai Reyes, Reid Miller" }),
+    ).toBeInTheDocument();
+    rerender(<Conversation channel={group({ name: "Mixer plan" })} />);
+    expect(
+      screen.getByRole("heading", { name: "Mixer plan" }),
+    ).toBeInTheDocument();
+    expect(page.composer).toMatchObject({
+      placeholder: COMPOSER_WORDS.personPlaceholder("Mixer plan"),
+      ask: null,
+      slash: null,
+      sendLater: null,
+    });
+    // It opens on its messages, and has no threads.
+    expect(pane()).toBeNull();
+    expect((page.kit as RowKit).openThread).toBeNull();
+  });
+
+  it("lists its name, people, notifications and link, then Leave, and opens its people", async () => {
+    render(<Conversation channel={group()} />);
+    expect(await more()).toEqual([
+      CONVERSATION_MENU_WORDS.name,
+      CONVERSATION_MENU_WORDS.people,
+      CHANNEL_NOTIFICATIONS_LABEL,
+      COPY_CHANNEL_LINK_LABEL,
+      "—",
+      CONVERSATION_MENU_WORDS.leave,
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: CONVERSATION_MENU_WORDS.people }),
+    );
+    expect(pane()).toBe("people");
+  });
+
+  it("takes text alone, and no name, until another chapter writes", async () => {
+    render(<Conversation channel={group({ texts_left: 3 })} />);
+    expect(page.composer).toMatchObject({
+      uploadTo: null,
+      dropZone: undefined,
+      onSendGif: undefined,
+      create: undefined,
+    });
+    expect(await more()).not.toContain(CONVERSATION_MENU_WORDS.name);
+  });
+
+  it("can be read and left once everyone else has", async () => {
+    render(
+      <Conversation
+        channel={group({
+          people: [],
+          member_ids: [],
+          closed: "gone",
+          can_post: false,
+        })}
+      />,
+    );
+    expect(page.composer).toBeNull();
+    expect(page.closedLine).toBe(BETWEEN_WORDS.closed);
+    const rows = await more();
+    expect(rows).not.toContain(CONVERSATION_MENU_WORDS.name);
+    expect(rows.at(-1)).toBe(CONVERSATION_MENU_WORDS.leave);
+  });
+
+  it("asks before it is left, as nobody can be added back", async () => {
+    page.leave.mockRejectedValue({ statusCode: 500 });
+    render(<Conversation channel={group()} />);
+    await more();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: CONVERSATION_MENU_WORDS.leave }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: CONVERSATION_MENU_WORDS.leaveTitle,
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: CONVERSATION_MENU_WORDS.leave,
+      }),
+    );
+    expect(page.leave).toHaveBeenCalledExactlyOnceWith("sg");
+    expect(page.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: CONVERSATION_MENU_WORDS.leaveFailed }),
+    );
+  });
+
+  it.each([
+    ["a group", group()],
+    ["a direct conversation", outsideRow("d-kai") as ChatChannel],
+  ])(
+    "offers whoever manages their own chapter's channels no Delete on another's message in %s",
+    (_what, channel) => {
+      page.permissions = ["*"];
+      render(<Conversation channel={channel} />);
+      expect(
+        JSON.stringify((page.kit as RowKit).menuOf(message("m1"))),
+      ).not.toContain(MESSAGE_MENU_WORDS.delete);
+    },
+  );
+});
+
 describe("a channel's three dots (#7899)", () => {
   const open = async () => {
     await press(moreLabel("# general"));
@@ -2041,6 +2150,7 @@ describe("a direct conversation's three dots (R15Messages)", () => {
   });
 
   it("asks before leaving a group, then leaves and shows Messages' list", async () => {
+    window.history.replaceState(null, "", "/messages?channel=g1");
     render(<Conversation channel={GROUP} />);
     await userEvent.click(
       within(await open()).getByRole("menuitem", {
@@ -2056,13 +2166,12 @@ describe("a direct conversation's three dots (R15Messages)", () => {
         name: CONVERSATION_MENU_WORDS.leave,
       }),
     );
-    expect(page.leave).toHaveBeenCalledWith("g1", expect.anything());
-    const done = page.leave.mock.calls[0]![1] as { onSuccess: () => void };
-    done.onSuccess();
+    expect(page.leave).toHaveBeenCalledExactlyOnceWith("g1");
     expect(page.replace).toHaveBeenCalledWith("/messages");
   });
 
   it("says in its own words when a group couldn't be left or a one-to-one hidden", async () => {
+    page.leave.mockRejectedValue(new Error("no"));
     render(<Conversation channel={GROUP} />);
     await userEvent.click(
       within(await open()).getByRole("menuitem", {
@@ -2074,10 +2183,6 @@ describe("a direct conversation's three dots (R15Messages)", () => {
         name: CONVERSATION_MENU_WORDS.leave,
       }),
     );
-    const failGroup = page.leave.mock.calls[0]![1] as {
-      onError: (error: unknown) => void;
-    };
-    failGroup.onError(new Error("no"));
     expect(page.toast).toHaveBeenLastCalledWith(
       expect.objectContaining({
         tone: "error",
@@ -2085,7 +2190,6 @@ describe("a direct conversation's three dots (R15Messages)", () => {
       }),
     );
     cleanup();
-    page.leave = vi.fn();
     render(<Conversation channel={DIRECT} />);
     await userEvent.click(
       within(await open()).getByRole("menuitem", {
@@ -2095,10 +2199,6 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Hide" }),
     );
-    const failHide = page.leave.mock.calls[0]![1] as {
-      onError: (error: unknown) => void;
-    };
-    failHide.onError(new Error("no"));
     expect(page.toast).toHaveBeenLastCalledWith(
       expect.objectContaining({
         tone: "error",
@@ -2124,7 +2224,7 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Hide" }),
     );
-    expect(page.leave).toHaveBeenCalledWith("d1", expect.anything());
+    expect(page.leave).toHaveBeenCalledExactlyOnceWith("d1");
   });
 
   it("doesn't offer to hide a conversation that is already hidden", async () => {

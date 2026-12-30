@@ -15,12 +15,13 @@ export async function betweenChaptersHooks(chat: {
   const people = await vi.importActual<
     typeof import("@repo/hooks/conversation-people")
   >("@repo/hooks/conversation-people");
-  const { isCouncilRow, isOutsideRow } = await vi.importActual<
+  const { isCouncilRow, isGroupRow, isOutsideRow } = await vi.importActual<
     typeof import("@repo/hooks/shared-conversations")
   >("@repo/hooks/shared-conversations");
   const { ConversationPeopleProvider: Around } = people;
   return {
     isCouncilRow,
+    isGroupRow,
     isOutsideRow,
     useAllChannels: chat.useChannels,
     useAllUnread: chat.useChannelUnreadCounts,

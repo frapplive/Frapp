@@ -1,15 +1,25 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { otherMemberId, useMemberDisplayNames } from "@repo/hooks";
+import { otherMemberId } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
-import { useConversationFace } from "@repo/hooks/conversation-face";
-import { isCouncilRow, isOutsideRow } from "@repo/hooks/shared-conversations";
+import {
+  useConversationFace,
+  useGroupFaces,
+  type GroupFace,
+} from "@repo/hooks/conversation-face";
+import {
+  isCouncilRow,
+  isGroupRow,
+  isOutsideRow,
+  outsideGroupLine,
+} from "@repo/hooks/shared-conversations";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import {
   BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   CONVERSATION_MENU_WORDS,
+  isGroupConversation,
   moreLabel,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
@@ -19,6 +29,7 @@ import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { usePaneHeaderFold } from "@repo/ui/web/pane-fold";
 import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { pressAttributes } from "@repo/ui/web/press-name";
@@ -30,6 +41,8 @@ import type { ConversationPanes } from "./use-conversation-panes";
 
 /** How many faces stand before a group conversation's name (R15Messages). */
 const GROUP_FACES_SHOWN = 3;
+/** And where the name has little room: enough to read as a group. */
+const GROUP_FACES_TIGHT = 2;
 
 /**
  * A conversation's header (R6Chat, R6DMs): who or what it is, who is in it
@@ -64,10 +77,10 @@ export function ConversationHeader({
   /** Opens the card of the one other person, at another chapter. */
   onOpenPerson?: (anchor: HTMLElement) => void;
 }) {
-  const names = useMemberDisplayNames();
   const face = useConversationFace()(channel);
+  const groupFaces = useGroupFaces()(channel, GROUP_FACES_SHOWN);
   const presence = useChapterPresenceContext();
-  const group = channel.type === "GROUP_DM";
+  const group = isGroupConversation(channel);
   const shared = isCouncilRow(channel) ? channel : null;
   const outside = isOutsideRow(channel) ? channel : null;
   // Only a member here is looked up in who is online: someone at another
@@ -88,7 +101,7 @@ export function ConversationHeader({
         ) : undefined
       }
       lead={
-        back || face || group ? (
+        back || face || groupFaces.length > 0 ? (
           <>
             {back ? <PaneBack {...back} /> : null}
             {face ? (
@@ -101,29 +114,12 @@ export function ConversationHeader({
                 />
               </PersonFace>
             ) : null}
-            {group ? (
-              // A group's first faces, overlapping (R15Messages): the
-              // title beside them already names the people.
-              <span aria-hidden="true">
-                <FaceStack ringed>
-                  {(channel.member_ids ?? [])
-                    .filter((id) => id !== viewerId)
-                    .slice(0, GROUP_FACES_SHOWN)
-                    .map((id) => (
-                      <Face
-                        key={id}
-                        name={names.nameFor(id)}
-                        src={names.avatarFor(id)}
-                        tint={names.avatarTintFor(id)}
-                        size="medium"
-                      />
-                    ))}
-                </FaceStack>
-              </span>
-            ) : null}
+            {groupFaces.length > 0 ? <GroupFaces faces={groupFaces} /> : null}
           </>
         ) : undefined
       }
+      // A group everyone else left has no face, and is still named as one.
+      stacked={group}
       meta={
         other
           ? (otherLine ?? undefined)
@@ -132,19 +128,21 @@ export function ConversationHeader({
                 outside.person.title,
                 outside.chapter.name,
               )
-            : group
-              ? CONVERSATION_MENU_WORDS.peopleCount(
-                  (channel.member_ids ?? []).length,
-                )
-              : shared
-                ? BETWEEN_WORDS.headerLine(
-                    shared.job,
-                    shared.officers,
-                    shared.council_officers,
+            : isGroupRow(channel)
+              ? outsideGroupLine(channel)
+              : group
+                ? CONVERSATION_MENU_WORDS.peopleCount(
+                    (channel.member_ids ?? []).length,
                   )
-                : memberCount !== null
-                  ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
-                  : undefined
+                : shared
+                  ? BETWEEN_WORDS.headerLine(
+                      shared.job,
+                      shared.officers,
+                      shared.council_officers,
+                    )
+                  : memberCount !== null
+                    ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
+                    : undefined
       }
       // R6Chat's order: Search, Pinned, Members, then the three dots.
       // A direct conversation has Search and the three dots (R6DMs),
@@ -190,6 +188,25 @@ export function ConversationHeader({
         </>
       }
     />
+  );
+}
+
+/**
+ * A group's first faces, overlapping (R15Messages): the title beside them
+ * already names the people.
+ */
+function GroupFaces({ faces }: { faces: readonly GroupFace[] }) {
+  const tight = usePaneHeaderFold() === "tight";
+  return (
+    <span aria-hidden="true">
+      <FaceStack ringed>
+        {faces
+          .slice(0, tight ? GROUP_FACES_TIGHT : GROUP_FACES_SHOWN)
+          .map(({ key, name, src, tint }) => (
+            <Face key={key} name={name} src={src} tint={tint} size="medium" />
+          ))}
+      </FaceStack>
+    </span>
   );
 }
 

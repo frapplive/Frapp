@@ -8,7 +8,6 @@
  * roles post in). Chat lines are the members' own words; these are Frapp's.
  */
 
-import { MAX_GROUP_DM_MEMBERS } from "./chat-message";
 import { OFFLINE_WORD, moreLabel } from "./component-words";
 
 /** What can be done about who sent a message, beside reporting it. */
@@ -725,8 +724,12 @@ export const NEW_MESSAGE_WORDS = {
   haveAlready: "A conversation you already have",
   people: "People",
   loading: "Loading your chapter's members",
-  /** In place of the people once the field holds a full group. */
-  full: `A group holds up to ${MAX_GROUP_DM_MEMBERS} people, you included.`,
+  /**
+   * In place of the people once the field holds a full group. `inChapter` for
+   * someone whose group holds more with people of other chapters in it.
+   */
+  full: (max: number, inChapter = false) =>
+    `A group ${inChapter ? "in your chapter " : ""}holds up to ${max} people, you included.`,
   /** The message box with nobody picked yet, and why Send does nothing. */
   placeholder: "Write a message",
   needsSomeone: "Add someone first",

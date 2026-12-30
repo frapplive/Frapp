@@ -222,6 +222,29 @@ describe("directChannelDisplayName", () => {
     ).toBe("Alice Chen, Bob Ortiz, Carol Diaz +3");
   });
 
+  it("names a group between chapters from who came with it, never the roster", () => {
+    const named = (name: string, ...people: string[]) =>
+      directChannelDisplayName(
+        {
+          name,
+          type: "SHARED_GROUP",
+          member_ids: ["user-a", "user-b"],
+          people: people.map((each) => ({ name: each })),
+        },
+        VIEWER,
+        names,
+      );
+    expect(named("", "Kai Reyes", "Reid Miller")).toBe(
+      "Kai Reyes, Reid Miller",
+    );
+    expect(named("", "Kai", "Reid", "Lee", "Mia", "Noa")).toBe(
+      "Kai, Reid, Lee +2",
+    );
+    expect(named("Rush week", "Kai Reyes")).toBe("Rush week");
+    // Everyone else has left.
+    expect(named("")).toBe("Group message");
+  });
+
   it("falls back for a group DM with nobody resolvable", () => {
     expect(
       directChannelDisplayName(

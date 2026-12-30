@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DM_SEARCH_CHECKING_BLOCK_LIST,
   dmSearchNoMatches,
-  NEW_MESSAGE_MAX_PEOPLE,
   NEW_MESSAGE_MEMBERS_FAILED,
 } from "@repo/hooks/dm-search";
 import type { OutsidePerson } from "@repo/hooks/other-chapters";
@@ -14,6 +13,7 @@ import type { OtherChaptersRow } from "@repo/hooks/other-chapters-view";
 import {
   directFixture,
   outsidePersonFixture,
+  sharedGroupFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 import {
   BETWEEN_WORDS,
@@ -27,6 +27,7 @@ import {
   keepNewMessageDraft,
   readNewMessageDraft,
   takeFirstMessage,
+  writeDraftToOutside,
 } from "@repo/chat-core/first-message";
 import { NewMessagePane } from "./new-message-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -56,6 +57,9 @@ const page = vi.hoisted(() => ({
   startDm: vi.fn(),
   startGroup: vi.fn(),
   startDirect: vi.fn(),
+  startShared: vi.fn(),
+  /** Who of the member's own chapter can be in a group with another. */
+  groupIds: undefined as string[] | undefined,
   /** The row that opens the other chapters; without one, nobody is there. */
   chaptersRow: null as OtherChaptersRow | null,
   /** What a name finds at other chapters. */
@@ -136,6 +140,8 @@ vi.mock("@repo/hooks/other-chapters", async (importOriginal) => {
         ? { ...none.useOutsidePeople(), asked: true, ...page.elsewhere }
         : none.useOutsidePeople(),
     useStartDirect: () => ({ mutateAsync: page.startDirect }),
+    useGroupPeople: () => ({ data: page.groupIds, isError: false }),
+    useStartGroup: () => ({ mutateAsync: page.startShared }),
   };
 });
 vi.mock("@repo/hooks/message-requests", async (importOriginal) => ({
@@ -256,6 +262,11 @@ beforeEach(() => {
   page.startDm = vi.fn(async () => ({ id: "dm-new" }));
   page.startGroup = vi.fn(async () => ({ id: "group-new" }));
   page.startDirect = vi.fn(async () => ({ id: "d-kai" }));
+  page.startShared = vi.fn(async () => ({
+    conversation: sharedGroupFixture("g-new", { texts_left: 3 }),
+    created: true,
+  }));
+  page.groupIds = undefined;
   page.chaptersRow = null;
   page.elsewhere = {};
   onOtherChapters.mockReset();
@@ -445,18 +456,25 @@ describe("who a new message is to", () => {
     ).toBeInTheDocument();
   });
 
-  it("says To is full at the most a group may hold", () => {
-    const many = Array.from(
-      { length: NEW_MESSAGE_MAX_PEOPLE },
-      (_, i) => `p${i}`,
-    );
+  it.each([
+    ["says To is full at the most a group may hold", null, false],
+    [
+      "says that of the chapter's own to somebody who finds others elsewhere",
+      { title: "", line: null, chapters: [], coming: false },
+      true,
+    ],
+  ])("%s", (_, chaptersRow, inChapter) => {
+    page.chaptersRow = chaptersRow;
+    const many = Array.from({ length: 9 }, (_, i) => `p${i}`);
     page.roster.data = many.map((user_id) => ({
       user_id,
       display_name: `Person ${user_id}`,
     }));
     keepNewMessageDraft("me", "chapter", { to: many, text: "" });
     open([]);
-    expect(screen.getByText(NEW_MESSAGE_WORDS.full)).toBeInTheDocument();
+    expect(
+      screen.getByText(NEW_MESSAGE_WORDS.full(10, inChapter)),
+    ).toBeInTheDocument();
   });
 
   it("offers nobody until the block list is read, and says so", async () => {
@@ -486,6 +504,9 @@ describe("who a new message is to", () => {
 
 describe("someone at another chapter", () => {
   const KAI = outsidePersonFixture();
+  const LEE = outsidePersonFixture({ user_id: "lee", name: "Lee Marsh" });
+  /** Someone nobody else can be put beside. */
+  const ALONE = outsidePersonFixture({ can_group: false });
   const ROW: OtherChaptersRow = {
     title: BETWEEN_WORDS.otherChapters,
     line: "Westfield University",
@@ -536,7 +557,7 @@ describe("someone at another chapter", () => {
   });
 
   it("is found by name after the chapter's own, and picked with the arrows and Enter, alone", async () => {
-    page.elsewhere = { people: [KAI] };
+    page.elsewhere = { people: [ALONE] };
     open([]);
     await userEvent.type(to(), "a");
     const rows = options();
@@ -565,6 +586,58 @@ describe("someone at another chapter", () => {
     expect(options().length).toBeGreaterThan(1);
   });
 
+  it("keeps the caret in To after one is pressed whom others can be beside", async () => {
+    page.elsewhere = { people: [KAI] };
+    open([]);
+    await userEvent.type(to(), "kai");
+    await userEvent.click(screen.getByRole("option", { name: /Kai Reyes/ }));
+    expect(
+      screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Kai Reyes"),
+      }),
+    ).toBeInTheDocument();
+    expect(to()).toHaveValue("");
+    expect(to()).toHaveFocus();
+  });
+
+  it.each([
+    ["Message all", [KAI, LEE], { all: true }],
+    ["Message on somebody's card", [KAI], {}],
+  ])("gives the message box the caret after %s", (_, people, how) => {
+    writeDraftToOutside("me", "chapter", people, how);
+    open([]);
+    // There is still a box to type another name in.
+    expect(to()).toHaveValue("");
+    expect(box()).toHaveFocus();
+  });
+
+  it("goes in a group with one of the chapter's own and another, picked by name", async () => {
+    page.groupIds = ["ravi"];
+    page.elsewhere = { people: [KAI, LEE] };
+    open([]);
+    await userEvent.type(to(), "ravi{Enter}");
+    for (const name of ["Kai Reyes", "Lee Marsh"]) {
+      await userEvent.type(to(), name.slice(0, 3));
+      await userEvent.click(
+        screen.getByRole("option", { name: new RegExp(name) }),
+      );
+      expect(
+        screen.getByRole("button", { name: NEW_MESSAGE_WORDS.remove(name) }),
+      ).toBeInTheDocument();
+    }
+    await userEvent.type(box(), "mixer on the 16th?{Enter}");
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith("g-new"));
+    expect(page.startShared).toHaveBeenCalledExactlyOnceWith({
+      people: [
+        { user_id: "ravi", chapter_id: "chapter" },
+        { user_id: "kai", chapter_id: "delta" },
+        { user_id: "lee", chapter_id: "delta" },
+      ],
+    });
+    expect(page.startGroup).not.toHaveBeenCalled();
+    expect(takeFirstMessage("g-new", "me")?.text).toBe("mixer on the 16th?");
+  });
+
   it("says which chapter they are from in a conversation already started", async () => {
     // As `useAllChannels` lists it.
     open([
@@ -586,9 +659,9 @@ describe("someone at another chapter", () => {
     ).toHaveTextContent("Kai Reyes");
   });
 
-  it("says nothing of a list of people that didn't load, once they are in To", () => {
+  it("says nothing of a list of people that didn't load, to someone written to alone", () => {
     page.roster = { data: undefined, isError: true, isFetching: false };
-    keepNewMessageDraft("me", "chapter", { to: [], text: "", outside: KAI });
+    keepNewMessageDraft("me", "chapter", { to: [ALONE], text: "" });
     open([]);
     expect(screen.queryByText(NEW_MESSAGE_MEMBERS_FAILED)).toBeNull();
     expect(box()).toHaveFocus();
@@ -614,7 +687,7 @@ describe("someone at another chapter", () => {
     page.elsewhere = { coming: true };
     const { rerender } = open([]);
     await userEvent.type(to(), "zzz");
-    const nobody = dmSearchNoMatches("zzz", true);
+    const nobody = dmSearchNoMatches("zzz", "everywhere");
     expect(screen.queryByText(nobody)).toBeNull();
     page.elsewhere = {};
     rerender(
@@ -633,14 +706,13 @@ describe("someone at another chapter", () => {
 
   it("says a first message goes as a request to someone who can only be asked, and holds one too long", async () => {
     const said = () => screen.queryByText(BETWEEN_WORDS.goesAsRequest);
-    keepNewMessageDraft("me", "chapter", { to: [], text: "", outside: KAI });
+    keepNewMessageDraft("me", "chapter", { to: [KAI], text: "" });
     open([]);
     expect(said()).toBeNull();
     cleanup();
     keepNewMessageDraft("me", "chapter", {
-      to: [],
+      to: [{ ...KAI, reach: "request", can_group: false }],
       text: "a".repeat(SHARED_REQUEST_MAX_CHARS),
-      outside: { ...KAI, reach: "request" },
     });
     open([]);
     // Heard as they are picked, too.
@@ -658,7 +730,7 @@ describe("someone at another chapter", () => {
   });
 
   it("is written to at the chapter they were found in", async () => {
-    keepNewMessageDraft("me", "chapter", { to: [], text: "", outside: KAI });
+    keepNewMessageDraft("me", "chapter", { to: [KAI], text: "" });
     open([]);
     expect(box()).toHaveAttribute(
       "placeholder",

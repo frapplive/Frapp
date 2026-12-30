@@ -128,8 +128,11 @@ describe("writing between chapters", () => {
   });
 });
 
-describe("two people at two chapters writing to each other", () => {
-  const direct = { type: "SHARED_DM", closed: null, texts_left: null };
+describe.each([
+  ["two people at two chapters", "SHARED_DM"],
+  ["a group between chapters", "SHARED_GROUP"],
+])("%s writing to each other", (_, type) => {
+  const direct = { type, closed: null, texts_left: null };
   const waiting: ComposerHold = { ...HOLD, kind: "texts" };
   const both = (here: ReturnType<typeof writing>["here"]) => ({
     here,

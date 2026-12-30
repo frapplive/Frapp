@@ -155,9 +155,8 @@ describe("someone at another chapter", () => {
     expect(message()!.label).toBe(DIRECTORY_WORDS.message);
     await act(async () => message()!.onPress());
     expect(readNewMessageDraft("me", "chapter-1")).toEqual({
-      to: [],
+      to: [KAI],
       text: "",
-      outside: KAI,
       // Not theirs to read: it waits for whoever it was for.
       aside: { to: ["u1"], text: "Hi" },
     });

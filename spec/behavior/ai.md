@@ -335,7 +335,7 @@ Who may connect one:
 What an app may read:
 
 - The app reads as the member who connected it, checked on each question: a tool answers only what their roles and the chapter's modules let them see. It can't change anything.
-- It reads tasks, events, posted minutes, names and roles. Minutes, tasks and agendas about recruitment are read like any other, so they can name someone being recruited. It never reads messages, the recruitment list with its notes and forms, votes, dues, or anyone's phone, email or address.
+- It reads tasks, events, posted minutes, names and roles. Minutes, tasks and agendas about recruitment are read like any other, so they can name someone being recruited. It never reads messages, anything on the Recruitment page, votes, dues, or anyone's phone, email or address.
 - An answer names what it leaves out, and the other meetings that fit as well, because an app repeats a partial answer as the whole one.
 - Tasks answer as the Tasks board does: everyone's for a member who manages tasks, and for anyone else their own and the ones their groups follow. The answer says that others may have more.
 - Searching the minutes matches words and asks no model, so it works where Frapp Intelligence is off. It covers every posted set the member can open, and any one of them can then be read whole.

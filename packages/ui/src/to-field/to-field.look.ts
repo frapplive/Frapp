@@ -16,17 +16,25 @@ export const toFieldLook = look({
     frame: {
       base: {
         ...FILLED,
+        minHeight: "controlLarge",
+        // Past this its lines scroll inside it, so a long To never pushes the
+        // rest of a small screen away.
+        maxHeight: "fieldChips",
+        borderRadius: "fieldGrows",
+      },
+      when: FILLED_WHEN,
+    },
+    lines: {
+      base: {
+        flexGrow: 1,
         flexDirection: "row",
         flexWrap: "wrap",
         alignItems: "center",
         gap: 1.5,
-        minHeight: "controlLarge",
         paddingVertical: 1.5,
         paddingLeft: "controlInset",
         paddingRight: "controlInset",
-        borderRadius: "fieldGrows",
       },
-      when: FILLED_WHEN,
     },
     label: { base: { text: "label", color: "textMuted", paddingRight: 1 } },
     // As tall as its chips, so a line holds both.

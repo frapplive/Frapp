@@ -12,10 +12,7 @@ import {
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
 import type { ForwardTarget } from "@repo/chat-core/forward";
-import {
-  channelAllowsThreads,
-  copyableText,
-} from "@repo/chat-core/message-actions";
+import { copyableText } from "@repo/chat-core/message-actions";
 import { stageForward } from "@repo/chat-core/staged-forward";
 import { chatMessagesKey, type ChatMessage } from "@repo/chat-core/types";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
@@ -62,6 +59,7 @@ import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useWaitingForward } from "@repo/hooks/use-waiting-forward";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
+  allowsThreads,
   can,
   channelTakesCardAnswers,
   isDirectChannel,
@@ -81,11 +79,7 @@ import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
-import {
-  chatAddress,
-  CONVERSATION_PATHS,
-  useGoToConversation,
-} from "../shell/open-channel";
+import { chatAddress, useGoToConversation } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { albumAddress } from "../shell/pages";
 import { ConversationSkeleton } from "@repo/ui/web/conversation-skeleton";
@@ -250,8 +244,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const permissionsRead = useMyPermissions();
   const permissions = permissionsRead.data?.permissions as
     readonly string[] | undefined;
-  const canManage = shared
-    ? shared.can_remove
+  // Managing the member's own chapter's channels says nothing between chapters.
+  const canManage = between
+    ? shared?.can_remove === true
     : can("channels:manage", permissions);
   const isAuditLog = channel.is_audit_log === true;
   const takesAnswers = channelTakesCardAnswers(channel);
@@ -269,7 +264,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
     hold: useComposerHold(channel),
     isCouncil: useIsCouncil(),
   });
-  const threads = channelAllowsThreads(channel);
+  const threads = allowsThreads(channel);
 
   const router = useRouter();
   const go = useGoToConversation();
@@ -481,11 +476,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
       side?.kind === "pinned" ? undefined : panes.toggle("pinned"),
     // A group's people, as its header has no Members symbol.
     onPeople: panes.showMembers,
-    conversations: {
-      titleOf: () => title,
-      // It has left the member's list: Messages shows the list again.
-      onLeft: () => go(CONVERSATION_PATHS.direct, "replace"),
-    },
+    conversations: { titleOf: () => title },
     // New channel in its category belongs to the list, not one channel.
     omit: direct
       ? ["new-channel"]

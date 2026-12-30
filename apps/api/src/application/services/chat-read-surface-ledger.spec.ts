@@ -198,7 +198,8 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_createGroupDm_v1: CHANNEL_METADATA,
   ChatController_leaveGroupDm_v1: CHANNEL_METADATA,
   // Naming a group DM (#6449). Returns the channel as a channel read does, to
-  // a member of it; no message content.
+  // a member of it, or its id and name for one between chapters; no message
+  // content.
   ChatController_nameGroupConversation_v1: CHANNEL_METADATA,
   // PRIVATE membership (#1302). Returns the channel row, whose `member_ids` a
   // `channels:manage` holder is managing; no message content.
@@ -501,6 +502,11 @@ const HTTP_LEDGER: Record<string, Entry> = {
     issues: [9340],
     why: 'The row the list answers, by the same read: `shared_dms` skips a sender the caller blocked in any chapter.',
   },
+  SharedConversationController_startGroup_v1: {
+    status: 'open',
+    issues: [9340],
+    why: 'The row the list answers, by the same read: `shared_groups` skips a sender the caller blocked in any chapter.',
+  },
   SharedConversationController_sendRequest_v1: {
     status: 'open',
     issues: [9340],
@@ -526,6 +532,10 @@ const HTTP_LEDGER: Record<string, Entry> = {
   OtherChaptersController_search_v1: {
     status: 'no-foreign-content',
     why: 'Names, photos and roles. Someone the caller blocked is left out.',
+  },
+  OtherChaptersController_groupPeople_v1: {
+    status: 'no-foreign-content',
+    why: 'Ids of members of the caller’s own chapter.',
   },
   OtherChaptersController_setFindable_v1: {
     status: 'no-foreign-content',

@@ -3804,17 +3804,18 @@ describe("ChatRealtimeManager — a channel the member can't read (#5765)", () =
   });
 
   test.each([
-    ["a council's channel", false],
-    ["two people's conversation", true],
+    ["a council's channel", null],
+    ["two people's conversation", "direct"],
+    ["a group", "groups"],
   ])(
     "%s between chapters is listed by the list of its own",
-    async (_, direct) => {
+    async (_, under) => {
       const rows = (ids: string[]) => ids.map((id) => ({ id }));
       const listShared = (...ids: string[]) =>
         queryClient.setQueryData(SHARED_CONVERSATIONS_KEY, {
           stopped: null,
-          ...(direct
-            ? { councils: [], direct: rows(ids) }
+          ...(under
+            ? { councils: [], [under]: rows(ids) }
             : { councils: [{ id: "c1", channels: rows(ids) }] }),
         });
       listShared("gone");

@@ -151,6 +151,15 @@
 //   #9371), is the owner's material change too, picked on his decision card
 //   the same day ("Yes, and everyone agrees again"). It joined the change
 //   above before either was live, so one 2026-12.2 asks for both.
+//   Saying that everyone in a conversation with other chapters sees a member's
+//   name, photo, chapter and role (2026-12-30, #9344), was ruled non-material
+//   by the owner on his decision card ("Add it, without asking again"), so it
+//   moved only the Privacy pin.
+//   Correcting what those apps get about recruitment (2026-12-30, #9456): nothing
+//   on the Recruitment page, though minutes, tasks and events can mention it.
+//   It is the owner's material change, picked on his decision card ("Yes, use
+//   this wording", which said everyone agrees once more). The constant takes
+//   2026-12.3 once the page is live.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -187,7 +196,7 @@ export const PINNED_POLICY_VERSION = "2026-12.2";
  * change moves `LEGAL_POLICY_VERSION` and `PINNED_POLICY_VERSION` to it and
  * sets this back to null, which asks every member to accept again.
  */
-export const VERSION_DUE_ONCE_LIVE = null;
+export const VERSION_DUE_ONCE_LIVE = "2026-12.3";
 
 /**
  * Each legal page's served date and text fingerprint. Update a row only
@@ -202,7 +211,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "86ed314a7fd22b69",
+    fingerprint: "ba6bbd1542e2278f",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

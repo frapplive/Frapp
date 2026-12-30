@@ -2,10 +2,10 @@
 
 // Starting, asking and writing between chapters, under real concurrency (#9341).
 //
-// The PGlite tiers (`shared-direct-messages.mjs` and `message-requests.mjs` in
-// `scripts/pglite/tiers/`) are one connection, so they can't see two people
-// pressing at the same moment. Here one
-// call runs inside an open transaction, the others are made meanwhile and must
+// The PGlite tiers (`shared-direct-messages.mjs`, `message-requests.mjs` and
+// `shared-groups.mjs` in `scripts/pglite/tiers/`) are one connection, so they
+// can't see two people pressing at the same moment. Here one call runs inside an
+// open transaction, the others are made meanwhile and must
 // wait on it (seen in `pg_blocking_pids`, not guessed from a sleep), and once it
 // commits, what each was answered is checked:
 //
@@ -20,6 +20,8 @@
 //   6. A start as the other account or chapter is deleted: refused, no seat left.
 //   7. Two messages at once to someone who asked: one accepts it.
 //   8. Letting people find you as your membership ends: nothing is left on.
+//   9. Groups: two starts, two first messages, and either as an account or a
+//      chapter is deleted or somebody leaves their chapter.
 //
 // Run it against a database with every migration applied:
 //   npm run check:shared-dm-race                    local Supabase (default URL)
@@ -102,6 +104,20 @@ const start = async (c, from, to, limit = 20) =>
       to.chapter,
       limit,
     ])
+  ).rows[0].r;
+
+const startGroup = async (c, from, people, limit = 20) =>
+  (
+    await c.query(
+      `select start_shared_group($1, $2, $3, $4, 'Group', 19, $5, 24) as r`,
+      [
+        from.user,
+        from.chapter,
+        people.map((p) => p.user),
+        people.map((p) => p.chapter),
+        limit,
+      ],
+    )
   ).rows[0].r;
 
 const send = (c, channel, by, clientId = null) =>
@@ -192,6 +208,24 @@ const deleteChapter = async (c, who) => {
   await c.query(`delete from chapters where id = $1`, [who.chapter]);
   return "deleted";
 };
+const leaveChapter = async (c, who) =>
+  (
+    await c.query(`delete from members where user_id = $1 and chapter_id = $2`, [
+      who.user,
+      who.chapter,
+    ])
+  ).rowCount;
+/** How many of these have a place in a group, and how many of those opened. */
+const placesOf = async (people) =>
+  (
+    await admin.query(
+      `select count(*)::int as places, count(s.opened_at)::int as opened,
+              (select count(distinct s2.channel_id)::int from chat_channel_seats s2
+                where s2.user_id = any ($1)) as groups
+         from chat_channel_seats s where s.user_id = any ($1)`,
+      [people.map((p) => p.user)],
+    )
+  ).rows[0];
 /** What two people are left with: the request, whose seats, and the words. */
 const between = async (a, b) => {
   const pair = [[a.user, b.user]];
@@ -492,13 +526,6 @@ try {
           who.chapter,
         ])
       ).rows.map((r) => r.findable);
-    const leave = async (c, who) =>
-      (
-        await c.query(
-          `delete from members where user_id = $1 and chapter_id = $2`,
-          [who.user, who.chapter],
-        )
-      ).rowCount;
     const left = async (who) =>
       (
         await admin.query(
@@ -509,7 +536,7 @@ try {
     const x = await president();
     await overlap(
       "8. let people find them as they leave: no such setting, and nothing is on",
-      (h) => leave(h, x),
+      (h) => leaveChapter(h, x),
       [(o) => turnOn(o, x)],
       async (one, [two]) => differs([one, two, await left(x)], [1, [], 0]),
     );
@@ -517,8 +544,123 @@ try {
     await overlap(
       "8. left as they let people find them: it goes with them",
       (h) => turnOn(h, y),
-      [(o) => leave(o, y)],
+      [(o) => leaveChapter(o, y)],
       async (one, [two]) => differs([one, two, await left(y)], [[true], 1, 0]),
+    );
+  }
+
+  /**
+   * One race over a group of three, one of whom starts it. `ready` makes it
+   * first and hands over its channel; `end` reads what both were told, and
+   * `left` is the places the three have after.
+   */
+  const inGroup = async (name, ready, first, second, end, left) => {
+    const three = [await president(), await president(), await president()];
+    const channel = ready
+      ? (await startGroup(admin, three[0], three.slice(1))).channel_id
+      : null;
+    await overlap(
+      `9. ${name}`,
+      (h) => first(h, three, channel),
+      [(o) => second(o, three, channel)],
+      async (one, [two]) =>
+        differs([...end(one, two), await placesOf(three)], [...end.want, left]),
+    );
+  };
+  const make = (c, [x, y, z]) => startGroup(c, x, [y, z]);
+  const say = async (c, [x], channel) => {
+    await send(c, channel, x);
+    return "sent";
+  };
+  const both = (...want) => told((one, two) => [one, two], want);
+  const NO_GROUP = { places: 0, opened: 0, groups: 0 };
+  const UNSAID = { places: 3, opened: 1, groups: 1 };
+
+  await inGroup(
+    "the same people twice are one group",
+    false,
+    make,
+    (o, [x, y, z]) => startGroup(o, x, [z, y]),
+    told(
+      (one, two) => [one.created, two.created, one.channel_id === two.channel_id],
+      [true, false, true],
+    ),
+    UNSAID,
+  );
+  await inGroup(
+    "one a day, started twice at once: the second is refused",
+    false,
+    (h, [x, y, z]) => startGroup(h, x, [y, z], 1),
+    (o, [x, y]) => startGroup(o, x, [y, a], 1),
+    told((one, two) => [one.created, two.refused], [true, "daily_limit"]),
+    UNSAID,
+  );
+  await inGroup(
+    "the first message sent twice at once: both land, and it opens once",
+    true,
+    say,
+    say,
+    both("sent", "sent"),
+    { places: 3, opened: 3, groups: 1 },
+  );
+  // A place goes with an account or a membership. A deleted chapter's stays under
+  // its name with nobody in it. Either way what is left is still two chapters,
+  // and the first words go to them.
+  for (const [what, remove, answer, places] of [
+    ["account", deleteAccount, "deleted", 2],
+    ["chapter", deleteChapter, "deleted", 3],
+    ["membership", leaveChapter, 1, 2],
+  ]) {
+    const unsaid = { places, opened: 1, groups: 1 };
+    await inGroup(
+      `started as somebody's ${what} is deleted: refused, and no place is left`,
+      false,
+      (h, [, y]) => remove(h, y),
+      make,
+      told((one, two) => [one, two.refused], [answer, "not_found"]),
+      NO_GROUP,
+    );
+    await inGroup(
+      `somebody's ${what} is deleted as it is started: ${places} places are left`,
+      false,
+      make,
+      (o, [, y]) => remove(o, y),
+      told((one, two) => [one.created, two], [true, answer]),
+      unsaid,
+    );
+    await inGroup(
+      `the first message as somebody's ${what} is deleted`,
+      true,
+      (h, [, y]) => remove(h, y),
+      say,
+      both(answer, "sent"),
+      { places, opened: 2, groups: 1 },
+    );
+    await inGroup(
+      `somebody's ${what} is deleted as the first message lands`,
+      true,
+      say,
+      (o, [, y]) => remove(o, y),
+      both("sent", answer),
+      { places, opened: places, groups: 1 },
+    );
+  }
+  for (const [first, second, removals] of [
+    ["account", "old chapter", [deleteAccount, deleteChapter]],
+    ["old chapter", "account", [deleteChapter, deleteAccount]],
+  ]) {
+    await inGroup(
+      `somebody wrote and left, and their ${first} then their ${second} is deleted: no place comes back`,
+      true,
+      async (h, three, channel) => {
+        await send(admin, channel, three[0]);
+        await send(admin, channel, three[1]);
+        await leaveChapter(admin, three[1]);
+        return removals[0](h, three[1]);
+      },
+      (o, [, y]) => removals[1](o, y),
+      both("deleted", "deleted"),
+      { places: 2, opened: 2, groups: 1 },
     );
   }
 } catch (e) {
@@ -529,7 +671,7 @@ try {
     // By seat as well: nobody started one that came of a request, and a deleted
     // account has no seat.
     [
-      `delete from chat_channels c where c.type = 'SHARED_DM'
+      `delete from chat_channels c where c.type in ('SHARED_DM', 'SHARED_GROUP')
           and (c.created_by = any ($1)
             or exists (select 1 from chat_messages m where m.channel_id = c.id and m.sender_id = any ($1))
             or exists (select 1 from chat_channel_seats s where s.channel_id = c.id and s.user_id = any ($1)))`,

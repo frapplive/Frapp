@@ -81,8 +81,8 @@ describe("isAnnouncementChannel", () => {
 });
 
 describe("isDirectChannel", () => {
-  it("is true only for a DM, a group and a DM between chapters", () => {
-    for (const type of ["DM", "GROUP_DM", "SHARED_DM"]) {
+  it("is true only for two people or a group, in one chapter or between several", () => {
+    for (const type of ["DM", "GROUP_DM", "SHARED_DM", "SHARED_GROUP"]) {
       expect(isDirectChannel({ type })).toBe(true);
       expect(builtInChannelDefault(ch("shared-dm", { type }))).toBe("all");
     }

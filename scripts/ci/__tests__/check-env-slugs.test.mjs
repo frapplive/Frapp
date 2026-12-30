@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {
   INFISICAL_ENV_SLUGS,
   canonicalSection,
+  envSlugRe,
   infisicalConfigSlugs,
   lineOf,
   packageJsonEnvRe,
@@ -23,15 +24,15 @@ import {
 // Pinned deliberately. If someone "fixes" a failure by widening this list instead of
 // fixing the reference, this test is what objects.
 
-test("mirrors the three real Infisical environments", () => {
-  assert.deepEqual(INFISICAL_ENV_SLUGS, ["dev", "staging", "prod"]);
+test("mirrors the two real Infisical environments", () => {
+  assert.deepEqual(INFISICAL_ENV_SLUGS, ["dev", "prod"]);
 });
 
-test("does not contain the slugs that never existed", () => {
-  for (const bogus of ["local", "production", "development"]) {
+test("does not contain a slug that never existed, or staging, deleted 2026-12-24 (#7643)", () => {
+  for (const bogus of ["local", "production", "development", "staging"]) {
     assert.ok(
       !INFISICAL_ENV_SLUGS.includes(bogus),
-      `"${bogus}" is a UI name or a guess, not a slug — it must never be accepted`,
+      `"${bogus}" is not an environment Infisical has — it must never be accepted`,
     );
   }
 });
@@ -81,12 +82,14 @@ test("reports the line number the reader has to open", () => {
   assert.deepEqual(unknownSlugsIn(text, ENV_RE()), [{ line: 3, found: "nope" }]);
 });
 
-test("matches the workflow env-slug form in both quote styles", () => {
-  const re = /env-slug:\s*["']([A-Za-z0-9_-]+)["']/g;
-  assert.deepEqual(unknownSlugsIn(`env-slug: "production"`, re), [
-    { line: 1, found: "production" },
-  ]);
-  assert.deepEqual(unknownSlugsIn(`env-slug: 'prod'`, re), []);
+test("matches the workflow env-slug form, quoted or not", () => {
+  for (const slug of [`"staging"`, `'staging'`, "staging"]) {
+    assert.deepEqual(unknownSlugsIn(`env-slug: ${slug}`, envSlugRe()), [{ line: 1, found: "staging" }], slug);
+  }
+  assert.deepEqual(unknownSlugsIn(`env-slug: 'prod'`, envSlugRe()), []);
+  assert.deepEqual(unknownSlugsIn("env-slug: ${{ inputs.env-slug }}", envSlugRe()), []);
+  // An action's own input definition has nothing on the line.
+  assert.deepEqual(unknownSlugsIn("  env-slug:\n    description: x", envSlugRe()), []);
 });
 
 test("an empty or slug-free document is not a violation", () => {
@@ -100,11 +103,11 @@ test("collects defaultEnvironment and every branch mapping", () => {
   assert.deepEqual(
     infisicalConfigSlugs({
       defaultEnvironment: "dev",
-      gitBranchToEnvironmentMapping: { main: "staging", production: "prod" },
+      gitBranchToEnvironmentMapping: { main: "dev", production: "prod" },
     }),
     [
       ["defaultEnvironment", "dev"],
-      ["gitBranchToEnvironmentMapping.main", "staging"],
+      ["gitBranchToEnvironmentMapping.main", "dev"],
       ["gitBranchToEnvironmentMapping.production", "prod"],
     ],
   );
@@ -113,7 +116,7 @@ test("collects defaultEnvironment and every branch mapping", () => {
 test("surfaces the real .infisical.json bug — branch `production` mapped to slug `production`", () => {
   const claims = infisicalConfigSlugs({
     defaultEnvironment: "local",
-    gitBranchToEnvironmentMapping: { main: "staging", production: "production" },
+    gitBranchToEnvironmentMapping: { main: "dev", production: "production" },
   });
   const bad = claims.filter(([, slug]) => !INFISICAL_ENV_SLUGS.includes(slug));
   assert.deepEqual(bad, [

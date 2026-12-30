@@ -1,7 +1,14 @@
-import { Pressable, TextInput } from "react-native";
+import { size } from "@repo/theme/phone";
+import { Pressable, ScrollView, TextInput } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
-import { draw, drawnAlike, partsOnWeb, words } from "../../testing/parts";
+import {
+  draw,
+  drawnAlike,
+  partsOnWeb,
+  styleOnPhone,
+  words,
+} from "../../testing/parts";
 import { Chip as PhoneChip } from "../chip/chip.phone";
 import { Chip as WebChip } from "../chip/chip.web";
 import { toFieldLook } from "./to-field.look";
@@ -30,9 +37,12 @@ describe.each(Object.entries(toFieldStates))("%s", (_, state) => {
   it("is its word, what is picked and what is typed", () => {
     const web = onWeb(state);
     const phone = onPhone(state);
-    expect(partsOnWeb(toFieldLook, web)).toEqual(
-      state.closed ? ["frame", "label"] : ["frame", "label", "query"],
-    );
+    expect(partsOnWeb(toFieldLook, web)).toEqual([
+      "frame",
+      "lines",
+      "label",
+      ...(state.closed ? [] : ["query"]),
+    ]);
     expect(words(web)).toEqual(["To", ...state.picked]);
     expect(words(phone)).toEqual(["To", ...state.picked]);
     // Its box is as tall as the chips beside it, and a finger's are taller.
@@ -58,7 +68,7 @@ it("is edged in the chapter's color while it is typed in", () => {
 
 it("isn't drawn as typed in once the box it was typed in has gone", () => {
   const look = (tree: ReactTestRenderer) =>
-    JSON.stringify(tree.root.findAllByType(Pressable)[0]!.props.style);
+    JSON.stringify(styleOnPhone(toFieldLook, tree.root, "frame"));
   const at = (closed: boolean) => (
     <PhoneTo {...said} chips={null} value="" closed={closed} />
   );
@@ -89,4 +99,72 @@ it("takes the last one back from an empty box, and only then", () => {
 it("leaves the frame out of what a screen reader stops on", () => {
   const phone = onPhone(toFieldStates.empty!);
   expect(phone.findAllByType(Pressable)[0]!.props.accessible).toBe(false);
+});
+
+it("stops growing at three lines of a finger's chips", () => {
+  const phone = onPhone(toFieldStates["Many people"]!);
+  const part = (name: string) => styleOnPhone(toFieldLook, phone, name);
+  const { paddingVertical, gap } = part("lines");
+  const { borderWidth, maxHeight } = part("frame");
+  expect(maxHeight).toBe(
+    3 * size.controlSmall +
+      2 * Number(gap) +
+      2 * Number(paddingVertical) +
+      2 * Number(borderWidth),
+  );
+});
+
+describe("the line being typed", () => {
+  const chipsOf = (count: number) =>
+    Array.from({ length: count }, (_, at) => <span key={at} />);
+
+  it("is scrolled to on web as somebody is added, and left as one is taken out", () => {
+    const frame = { scrollTop: 0, scrollHeight: 300 };
+    const at = (count: number) => (
+      <WebTo {...said} chips={chipsOf(count)} value="" onChange={onChange} />
+    );
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(at(9), {
+        createNodeMock: ({ type }) => (type === "div" ? frame : null),
+      });
+    });
+    expect(frame.scrollTop).toBe(300);
+    frame.scrollTop = 0;
+    act(() => tree.update(at(8)));
+    expect(frame.scrollTop).toBe(0);
+    act(() => tree.update(at(9)));
+    expect(frame.scrollTop).toBe(300);
+  });
+
+  it("is scrolled to on the phone as it is typed in or wraps, and left as one is taken out", () => {
+    const frame = { scrollTop: 0, scrollHeight: 300 };
+    const at = (count: number, value = "") => (
+      <PhoneTo {...said} chips={chipsOf(count)} value={value} />
+    );
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(at(9), {
+        createNodeMock: ({ props }) =>
+          (props as { "data-testid"?: string })["data-testid"] ===
+          "to-field.frame"
+            ? frame
+            : null,
+      });
+    });
+    const laidOut = (tall: number) =>
+      act(() =>
+        tree.root.findByType(ScrollView).props.onContentSizeChange(300, tall),
+      );
+    laidOut(200);
+    frame.scrollTop = 0;
+    act(() => tree.update(at(8)));
+    laidOut(160);
+    expect(frame.scrollTop).toBe(0);
+    act(() => tree.update(at(8, "Mar")));
+    expect(frame.scrollTop).toBe(300);
+    frame.scrollTop = 0;
+    laidOut(200);
+    expect(frame.scrollTop).toBe(300);
+  });
 });

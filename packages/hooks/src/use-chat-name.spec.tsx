@@ -1,5 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SHARED_CONVERSATIONS_KEY } from "@repo/validation";
+import {
+  sharedGroupFixture,
+  sharedListFixture,
+} from "./shared-conversation-fixtures";
+import type { SharedConversations } from "./shared-conversations-cache";
 import { useNameGroupConversation } from "./use-chat";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -42,6 +48,27 @@ describe("useNameGroupConversation", () => {
       { id: "g1", name: "Formal crew", type: "GROUP_DM", unread: 2 },
       { id: "g2", name: "Other", type: "GROUP_DM" },
     ]);
+  });
+
+  it("writes one between chapters into their list, and none as none", async () => {
+    const qc = createTestQueryClient();
+    qc.setQueryData(["channels"], []);
+    qc.setQueryData(
+      SHARED_CONVERSATIONS_KEY,
+      sharedListFixture([], { groups: [sharedGroupFixture("g1")] }),
+    );
+    const { result } = renderHook(() => useNameGroupConversation(), {
+      wrapper: createHookWrapper({ client: { PUT: mockPut }, queryClient: qc }),
+    });
+    for (const name of ["Rush week", null]) {
+      mockPut.mockResolvedValueOnce({ data: { id: "g1", name } });
+      await act(() => result.current.mutateAsync({ id: "g1", name }));
+      expect(
+        qc.getQueryData<SharedConversations>(SHARED_CONVERSATIONS_KEY)
+          ?.groups[0]?.name,
+      ).toBe(name);
+    }
+    expect(qc.getQueryData(["channels"])).toEqual([]);
   });
 
   it("sends null to take the name off, and leaves the caches on a refusal", async () => {

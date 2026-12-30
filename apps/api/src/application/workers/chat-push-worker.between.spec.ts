@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { unnamedGroupDmName } from '@repo/validation';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { CHAT_MEMBER_BLOCK_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
@@ -421,9 +422,51 @@ describe('ChatPushWorkerService, between chapters', () => {
     });
   });
 
-  it('is not marked direct in a council’s channel', async () => {
+  describe('in a group', () => {
+    const group = (name: string) => {
+      worker.__setChannelForTest({
+        ...PRESIDENTS,
+        chapter_id: null,
+        type: 'SHARED_GROUP',
+        name,
+      });
+      findReaders.mockResolvedValue([
+        seat('theo', KAPPA),
+        seat('kim', KAPPA),
+        seat('ana', ALPHA),
+      ]);
+    };
+
+    it('is from whoever wrote, in the group once it has a name', async () => {
+      group(unnamedGroupDmName());
+      await say();
+      expect(told()).toEqual({ [KAPPA]: ['kim'], [ALPHA]: ['ana'] });
+      const [, , unnamed] = sent();
+      expect(unnamed).toMatchObject({
+        title: 'Theo Grant, Kappa Tau',
+        data: { between: true, group: true, senderName: 'Theo Grant' },
+      });
+      expect(unnamed.data).not.toHaveProperty('direct');
+      // The name it is stored under stands for none.
+      expect(JSON.stringify(unnamed)).not.toContain('group-dm-');
+
+      notifyMembers.mockClear();
+      group('Formal');
+      await say();
+      expect(sent()[2].title).toBe('Theo Grant, Kappa Tau, in Formal');
+    });
+
+    it('pushes nobody it mentions who doesn’t read it', async () => {
+      group('Formal');
+      await say({ mentions: ['ana', 'nobody-tells'] });
+      expect(Object.values(told()).flat().sort()).toEqual(['ana', 'kim']);
+    });
+  });
+
+  it('is marked neither direct nor a group in a council’s channel', async () => {
     await say();
     expect(sent()[2].data).not.toHaveProperty('direct');
+    expect(sent()[2].data).not.toHaveProperty('group');
   });
 
   it('tells the other chapters when one of them fails', async () => {

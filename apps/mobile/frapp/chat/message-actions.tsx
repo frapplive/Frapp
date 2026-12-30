@@ -125,7 +125,7 @@ export type MessageActionsInput = {
   markUnread: ((messageId: string) => void) | null;
   /**
    * Pushes a message's thread (#6979), or `null` where threads aren't
-   * offered (`channelAllowsThreads`): the menu's "Reply in a thread".
+   * offered (`allowsThreads`): the menu's "Reply in a thread".
    */
   openThread?: ((message: ChatMessage) => void) | null;
   /**

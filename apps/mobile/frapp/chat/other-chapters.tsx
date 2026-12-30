@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useViewerUserId } from "@repo/hooks";
 import { useOutsideFace } from "@repo/hooks/conversation-face";
 import {
+  useMessageAll,
   useWriteToOutside,
   type OutsidePerson,
 } from "@repo/hooks/other-chapters";
@@ -12,6 +13,7 @@ import type {
 import { BETWEEN_WORDS } from "@repo/validation";
 import { Face } from "@repo/ui/phone/face";
 import { Group } from "@repo/ui/phone/group";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { MarkRow } from "@repo/ui/phone/mark-row";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
@@ -65,16 +67,26 @@ export function OutsidePeople({
   people,
   atTheirs = false,
   onPick,
+  onAll,
 }: {
   title: string;
   people: readonly OutsidePersonRow[];
   atTheirs?: boolean;
   onPick: (person: OutsidePerson) => void;
+  /** One new message to all of them, where there can be one. */
+  onAll?: () => void;
 }) {
   const faceOf = useOutsideFace();
   return (
     <>
-      <SectionHeader title={title} />
+      <SectionHeader
+        title={title}
+        action={
+          onAll && (
+            <LinkButton label={BETWEEN_WORDS.messageAll} onPress={onAll} />
+          )
+        }
+      />
       <Group>
         {people.map(({ key, person, line }) => {
           const { chapter, ...face } = faceOf(person);
@@ -102,6 +114,16 @@ export function OutsidePeople({
   );
 }
 
+/** Back to New message, under the screens where someone is picked. */
+function useToNewMessage(): () => void {
+  const router = useRouter();
+  return () => router.dismissTo(asRoute(SHELL_PATHS.newMessage));
+}
+
+/** Message all: New message with everyone given to it in its To. */
+export const useMessageAllOutside = () =>
+  useMessageAll(useViewerUserId(), useToNewMessage());
+
 /**
  * Picks someone on a screen over New message, as picking them there does: they
  * are in its To when it is back in front. A request there is with them opens in
@@ -109,7 +131,7 @@ export function OutsidePeople({
  */
 export function usePickOutside(): (person: OutsidePerson) => void {
   const router = useRouter();
-  const toNewMessage = () => router.dismissTo(asRoute(SHELL_PATHS.newMessage));
+  const toNewMessage = useToNewMessage();
   return useWriteToOutside(useViewerUserId(), {
     openRequest: (requestId) => {
       toNewMessage();

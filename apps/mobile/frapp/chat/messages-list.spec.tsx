@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
     created_at: string;
     sender_id: string;
     content: string;
+    author_name?: string;
     kind?: string;
     read_status?: string | null;
   }[],
@@ -194,6 +195,7 @@ import {
   directFixture,
   receivedRequestFixture,
   sentRequestFixture,
+  sharedGroupFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 import { unreadAnnouncement } from "@repo/hooks/channel-badge";
 import { HIDDEN_CONVERSATIONS_LABEL } from "@repo/hooks/hide-conversation";
@@ -377,6 +379,35 @@ describe("the phone's Messages", () => {
     );
     await press("Kai Reyes");
     expect(onOpen).toHaveBeenCalledWith("sdm");
+  });
+
+  it("lists a group between chapters by its people, saying who wrote last, and finds it by anyone in it", async () => {
+    state.channels = [
+      ...state.channels!,
+      { ...sharedGroupFixture("g1", { name: null }), name: "" } as never,
+    ];
+    state.latest.push({
+      channel_id: "g1",
+      created_at: "2026-12-04T10:00:00Z",
+      sender_id: "kai",
+      author_name: "Kai Reyes",
+      content: "we can do the 16th",
+    });
+    await draw();
+    const lines = screenText(tree!).split("\n");
+    expect(lines).toContain("Kai Reyes, Reid Miller");
+    expect(lines).toContain("Kai: we can do the 16th");
+    expect(lines.indexOf("Kai Reyes, Reid Miller")).toBeLessThan(
+      lines.indexOf("Ava Stone"),
+    );
+    act(() => tree!.unmount());
+
+    state.channels = state.channels.map((channel) =>
+      channel.id === "g1" ? { ...channel, name: "Mixer plan" } : channel,
+    );
+    await draw("reid");
+    expect(screenText(tree!)).toContain("Mixer plan");
+    expect(screenText(tree!)).not.toContain("Ava Stone");
   });
 
   it("marks one with something new with a dot, and says so", async () => {

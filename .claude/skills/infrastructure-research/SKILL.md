@@ -187,7 +187,7 @@ unverified.
 Facts about the token and the environments:
 
 - **The ambient token** is the service token `claude-sandbox-read` (`st.*`). It has read access to
-  `dev` and `staging`, never `prod`.
+  `dev`, never `prod`. Its scopes still list `staging`, which was deleted on 2026-12-24.
 - **Project ID.** `INFISICAL_PROJECT_ID` is exported in sessions and equals `workspaceId` in
   `.infisical.json`. If it's missing, export it from there.
 - **Token format.** Service tokens come as 3 dot-segments (`st.<id>.<secret>`) or as 4, with a
@@ -195,7 +195,7 @@ Facts about the token and the environments:
   harmless defence.
 - **CLI.** The CLI takes the full token as `INFISICAL_TOKEN`. Don't use `infisical secrets` or
   `infisical export` in agent sessions: both print values.
-- **Environment slugs** are `dev`, `staging`, and `prod` (`INFISICAL_ENV_SLUGS` in
+- **Environment slugs** are `dev` and `prod` (`INFISICAL_ENV_SLUGS` in
   `scripts/check-env-slugs.mjs`). "Production" is only the display name, and
   `environment=production` returns 404.
 
