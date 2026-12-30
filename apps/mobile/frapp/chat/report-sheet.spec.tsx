@@ -14,6 +14,7 @@ import {
 /** Report a message: one reason, and the box that says what it is (#8887). */
 const mutate = vi.hoisted(() => vi.fn());
 const reportConversation = vi.hoisted(() => vi.fn());
+const out = vi.hoisted(() => ({ pending: false }));
 const said = vi.hoisted(() => ({ toast: vi.fn(), errorToast: vi.fn() }));
 vi.mock("@repo/ui/phone/toast", () => said);
 vi.mock("react-native", async () => {
@@ -23,7 +24,7 @@ vi.mock("react-native", async () => {
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: undefined }),
-  useReportMessage: () => ({ mutate, isPending: false }),
+  useReportMessage: () => ({ mutate, isPending: out.pending }),
   useReportOutside: () => ({
     mutate: reportConversation,
     isPending: false,
@@ -34,7 +35,10 @@ import { ReportOutsideSheet, ReportSheet } from "@/frapp/chat/report-sheet";
 import { FrappUi } from "@/frapp/ui/provider";
 
 let tree: ReactTestRenderer | null = null;
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  out.pending = false;
+});
 afterEach(() => act(() => tree?.unmount()));
 
 const pressable = (label: string) =>
@@ -66,6 +70,26 @@ it("sends the reason picked and what was typed in the named box", async () => {
     { messageId: "m1", reason: first!.reason, details: "Spam link" },
     expect.anything(),
   );
+});
+
+it("can't be left while the report is out", async () => {
+  const onClose = vi.fn();
+  const sheet = () => (
+    <FrappUi>
+      <ReportSheet messageId="m1" onClose={onClose} />
+    </FrappUi>
+  );
+  out.pending = true;
+  await act(async () => {
+    tree = create(sheet());
+  });
+  await act(async () => pressable("Cancel").props.onPress());
+  expect(onClose).not.toHaveBeenCalled();
+
+  out.pending = false;
+  await act(async () => tree!.update(sheet()));
+  await act(async () => pressable("Cancel").props.onPress());
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
 it("reports a conversation to Frapp, and says what Frapp gets", async () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import {
   BLOCK_FAILURE_BODY,
@@ -20,9 +20,13 @@ import {
 } from "@repo/chat-core/chat-timeout";
 import {
   outsideReportFailureBody,
+  REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
   REPORT_CONVERSATION_ALREADY_BODY,
   REPORT_FAILED_TITLE,
+  REPORT_FORM_TITLE,
+  REPORT_REASON_NEEDED,
+  REPORT_REASON_OPTIONS,
   REPORT_REQUEST_ALREADY_BODY,
   REPORT_SENT_TITLE,
   reportFailureBody,
@@ -34,10 +38,11 @@ import {
   toastLine,
   type ChatTimeoutDurationKey,
 } from "@repo/validation";
-import { formWrite } from "./ask-first";
+import { formWrite, useHeld } from "./ask-first";
 import { errorCopy, failureLine } from "./error-copy";
 import type { MetIn } from "./shared-conversations-cache";
-import type { ActionFailure } from "./use-failure-line";
+import type { ActionFailure, SaysToasts } from "./use-failure-line";
+import type { useReportMessage, useReportOutside } from "./use-chat-safety";
 import type {
   useLiftChatTimeout,
   useMuteMember,
@@ -47,7 +52,7 @@ import type {
 
 /**
  * What Chat's moderation forms do, worked out once for web and the phone:
- * Time out, Mute and Block. Each app draws its own dialog or sheet around
+ * Time out, Mute, Block and Report. Each app draws its own dialog or sheet around
  * these and keeps only the drawing. Each app reads the queries and writes
  * from `@repo/hooks` and hands them in, following `use-resource-dialogs.ts`.
  */
@@ -81,7 +86,7 @@ export type ModerationToasts = {
  * A message report that didn't go, for the error toast: a refusal that trying
  * again can't change in its own words, else why it didn't go.
  */
-export function messageReportProblem(error: unknown): string {
+function messageReportProblem(error: unknown): string {
   return reportProblem(error, reportFailureBody(error));
 }
 
@@ -436,3 +441,179 @@ const notThere = (met: MetIn | null) =>
     : "requestId" in met
       ? BETWEEN_WORDS.requestGone
       : BETWEEN_WORDS.notHere;
+
+export type ReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
+
+/** The reasons, as a picker takes them. */
+export const REPORT_REASON_CHOICES = REPORT_REASON_OPTIONS.map(
+  ({ reason, label }) => ({ value: reason, label }),
+);
+
+/**
+ * What a report form is given, whatever is being reported and whoever reads
+ * it: a message, someone at another chapter, or a suggestion
+ * (`useSuggestionActions`).
+ */
+export type ReportFormProps = {
+  open: boolean;
+  title: string;
+  /** What goes with it, where the form should say. */
+  line?: string;
+  /** What it is recorded under when it opens and closes. */
+  track: string;
+  /** It is being sent, and can't be left until that finishes. */
+  pending: boolean;
+  /** `settle` says whether it went, which closes the form: a failure keeps what was written. */
+  onSend: (
+    reason: ReportReason,
+    details: string,
+    settle: (went: boolean) => void,
+  ) => void;
+  onClose: () => void;
+};
+
+/**
+ * A report form's reason and few words more, empty again once it closes. A
+ * second press before the next draw sends nothing (a mutation's own
+ * `isPending` is a draw late).
+ */
+export function useReportForm({
+  onSend,
+  onClose,
+}: Pick<ReportFormProps, "onSend" | "onClose">) {
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [details, setDetails] = useState("");
+  const sending = useRef(false);
+  const close = () => {
+    setReason(null);
+    setDetails("");
+    onClose();
+  };
+  return {
+    reason,
+    setReason,
+    details,
+    setDetails,
+    changed: reason !== null || details !== "",
+    /** Why Send waits. */
+    unmet: reason ? null : REPORT_REASON_NEEDED,
+    close,
+    send: () => {
+      if (!reason || sending.current) return;
+      sending.current = true;
+      onSend(reason, details, (went) => {
+        sending.current = false;
+        if (went) close();
+      });
+    },
+  };
+}
+
+type ReportToasts = Pick<SaysToasts, "toast" | "errorToast">;
+
+/**
+ * Report a message (#2257). The chapter's officers read it, or Frapp for a
+ * message between chapters, and the member reported is never told.
+ */
+export function useMessageReport({
+  messageId,
+  onClose,
+  report,
+  toasts: { toast, errorToast },
+}: {
+  /** The message being reported, or `null` while the form is shut. */
+  messageId: string | null;
+  onClose: () => void;
+  /** `useReportMessage()`. */
+  report: Pick<ReturnType<typeof useReportMessage>, "mutate" | "isPending">;
+  toasts: ReportToasts;
+}): Omit<ReportFormProps, "track"> {
+  return {
+    open: messageId !== null,
+    title: REPORT_FORM_TITLE,
+    pending: report.isPending,
+    onClose,
+    onSend: (reason, details, settle) => {
+      if (!messageId) return settle(false);
+      report.mutate(
+        { messageId, reason, details },
+        {
+          onSuccess: ({ alreadyReported, report: sent }) => {
+            toast({
+              line: alreadyReported
+                ? toastLine(REPORT_ALREADY_TITLE, REPORT_ALREADY_BODY)
+                : toastLine(REPORT_SENT_TITLE, reportSentBody(sent.to)),
+              track: alreadyReported
+                ? "report: already reported"
+                : "report: sent",
+            });
+            settle(true);
+          },
+          onError: (error) => {
+            errorToast({
+              line: messageReportProblem(error),
+              track: "report: not sent",
+            });
+            settle(false);
+          },
+        },
+      );
+    },
+  };
+}
+
+/**
+ * Report someone at another chapter to Frapp's team: a conversation with them
+ * whole, or the request they sent. The form says what goes with it before it
+ * is sent.
+ */
+export function useOutsideReport({
+  of,
+  onClose,
+  onSent,
+  report,
+  toasts: { toast, errorToast },
+}: {
+  /** What is being reported, or `null` while the form is shut. */
+  of: MetIn | null;
+  onClose: () => void;
+  /** It went, which answers a request. */
+  onSent?: () => void;
+  /** `useReportOutside()`. */
+  report: Pick<ReturnType<typeof useReportOutside>, "mutate" | "isPending">;
+  toasts: ReportToasts;
+}): Omit<ReportFormProps, "track"> {
+  const words = outsideReportWords(useHeld(of));
+  return {
+    open: of !== null,
+    title: words.title,
+    line: words.line,
+    pending: report.isPending,
+    onClose,
+    onSend: (reason, details, settle) => {
+      if (!of) return settle(false);
+      report.mutate(
+        { of, reason, details },
+        {
+          onSuccess: ({ alreadyReported }) => {
+            toast({
+              line: words.sent(alreadyReported),
+              track: alreadyReported
+                ? "report: outside already reported"
+                : "report: outside sent",
+            });
+            settle(true);
+            onSent?.();
+          },
+          onError: (error) => {
+            errorToast({
+              line: words.problem(error),
+              track: "report: outside not sent",
+            });
+            settle(false);
+          },
+        },
+      );
+    },
+  };
+}

@@ -3,7 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { formatPhone } from "@repo/formatting";
-import { ownCustomFieldChanges } from "@repo/validation";
+import {
+  customFieldTextMaxLength,
+  OWN_CUSTOM_FIELDS_COPY,
+  ownCustomFieldChanges,
+  ownCustomFieldRule,
+  PHONE_MAX_LENGTH,
+} from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
@@ -31,11 +37,25 @@ export function ownCustomFieldShownValue(field: OwnCustomField): string {
 }
 
 /**
- * Whether a pick offers "Not set": always, except on a required field that
- * already has a value, which can't go back to empty.
+ * What a pick offers: "Not set" (`""`) first while there is a value it may
+ * take away, which a required field's can't be, then the field's choices.
  */
-export function ownCustomFieldOffersNotSet(field: OwnCustomField): boolean {
-  return !(field.required && field.value !== null);
+export function ownCustomFieldOptions(field: OwnCustomField) {
+  const clears = field.value !== null && !field.required;
+  return [
+    ...(clears ? [{ value: "", label: OWN_CUSTOM_FIELDS_COPY.notSet }] : []),
+    ...(field.choices ?? []).map((choice) => ({
+      value: choice,
+      label: choice,
+    })),
+  ];
+}
+
+/** The most a typed field's box takes. */
+export function ownCustomFieldMaxLength(field: OwnCustomField) {
+  return field.type === "phone"
+    ? PHONE_MAX_LENGTH
+    : customFieldTextMaxLength(ownCustomFieldRule(field));
 }
 
 /**
@@ -49,15 +69,6 @@ export function ownCustomFieldFormChanges(
 ) {
   return ownCustomFieldChanges(fields, draft, (field) =>
     ownCustomFieldShownValue(field as OwnCustomField),
-  );
-}
-
-/** A form's starting draft: each field's shown value, by field id. */
-export function ownCustomFieldDraft(
-  fields: readonly OwnCustomField[],
-): Record<string, string> {
-  return Object.fromEntries(
-    fields.map((field) => [field.field_id, ownCustomFieldShownValue(field)]),
   );
 }
 
