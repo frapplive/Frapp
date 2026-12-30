@@ -691,8 +691,10 @@ end;
 $$;
 
 -- The caller's own state is refused before the other person is looked at, so
--- those answers say nothing about them. A conversation that someone they blocked
--- opened is passed over, or its id would tell them of it.
+-- those answers say nothing about them. A conversation they have no reason to
+-- know of is passed over and asked for like a new one: its id would tell them the
+-- other person opened it, and would let them write after losing the job that let
+-- them.
 create function public.start_shared_dm(
   p_user_id uuid, p_chapter_id uuid, p_target uuid, p_target_chapter uuid,
   p_daily_limit integer, p_min_hours integer
@@ -710,8 +712,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('start_shared:' || p_user_id, 0));
 
   select c.id into v_id from chat_channels c where c.type = 'SHARED_DM' and c.seat_pair = v_pair;
-  if v_id is null
-     or (p_target = any (shared_blocked_user_ids(p_user_id)) and not shared_dm_shown(v_id, p_user_id)) then
+  if v_id is null or not shared_dm_shown(v_id, p_user_id) then
     v_state := shared_finder_state(p_chapter_id, p_user_id);
     if v_state <> 'open' then
       return jsonb_build_object('refused', case

@@ -25,6 +25,7 @@ import {
   directFixture,
   outsidePersonFixture,
   sharedListFixture,
+  sharedPersonFixture,
 } from "./shared-conversation-fixtures";
 import type { SharedConversations } from "./shared-conversations-cache";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
@@ -65,6 +66,9 @@ const CARD: OutsidePersonCard = {
 type Answer = { data?: unknown; status?: number; error?: unknown };
 const api = {
   finder: "open" as SharedConversations["finder"],
+  direct: [] as SharedConversations["direct"],
+  around: { data: { people: [], chapters: [] } } as Answer,
+  blocks: { data: { people: [] } } as Answer,
   kind: "chapter",
   list: { data: CHAPTERS } as Answer,
   people: { data: { people: [] as OutsidePerson[] } } as Answer,
@@ -90,8 +94,15 @@ const client = {
     switch (path) {
       case "/v1/shared-conversations":
         return answered({
-          data: sharedListFixture([], { finder: api.finder }),
+          data: sharedListFixture([], {
+            finder: api.finder,
+            direct: api.direct,
+          }),
         });
+      case "/v1/shared-conversations/{id}/people":
+        return answered(api.around);
+      case "/v1/blocks":
+        return answered(api.blocks);
       case "/v1/chapters/current":
         return answered({ data: { id: "chapter-1", kind: api.kind } });
       case "/v1/users/me":
@@ -211,10 +222,15 @@ describe("the list of chapters", () => {
     expect(result.current.empty).toBeNull();
   });
 
-  it("asks for nobody by one letter", async () => {
-    const { result } = open("k");
-    await waitFor(() => expect(result.current.empty).toContain("“k”"));
+  it("asks for nobody by one letter, so never says nobody matches it", async () => {
+    const { result, rerender } = open("k");
+    await waitFor(() => expect(result.current.searchable).toBe(true));
+    expect(ids(result.current.chapters)).toEqual(["delta", "theta", "ifc"]);
+    expect(result.current.empty).toBeNull();
     expect(reads).not.toContain("/v1/other-chapters/people");
+    rerender({ typed: "ki" });
+    await waitFor(() => expect(result.current.empty).toContain("“ki”"));
+    expect(result.current.chapters).toEqual([]);
   });
 
   it("keeps the chapters it found when people can't be looked for", async () => {
@@ -295,10 +311,15 @@ describe("someone's card", () => {
     api.person = { data: { ...CARD, ...card } };
     const { result } = render(() => useOutsideCard(OF, { openIn }));
     await waitFor(() => expect(result.current.card).not.toBeNull());
-    return Object.entries(result.current.can)
-      .filter(([, may]) => may)
-      .map(([what]) => what);
+    return offered(result.current);
   };
+  const offered = ({
+    canMessage,
+    actions,
+  }: ReturnType<typeof useOutsideCard>) => [
+    ...(canMessage ? ["message"] : []),
+    ...actions.map(({ ask }) => ask),
+  ];
 
   it("offers Report and Block only once there is a conversation", async () => {
     expect(await can({})).toEqual(["message"]);
@@ -307,6 +328,75 @@ describe("someone's card", () => {
       "report",
       "block",
     ]);
+  });
+
+  it("offers Report only once they have written", async () => {
+    api.direct = [directFixture("d-kai", { texts_left: 2 })];
+    api.person = { data: { ...CARD, channel_id: "d-kai" } };
+    const { result } = render(() => useOutsideCard(OF));
+    await waitFor(() =>
+      expect(offered(result.current)).toEqual(["message", "block"]),
+    );
+  });
+
+  it("names who a row is about, and marks what can't be taken back", async () => {
+    api.person = { data: { ...CARD, channel_id: "d-kai" } };
+    const { result } = render(() => useOutsideCard(OF));
+    await waitFor(() =>
+      expect(
+        result.current.actions.map(({ label, track, danger }) => [
+          label,
+          track,
+          danger,
+        ]),
+      ).toEqual([
+        ["Report", "Report", true],
+        ["Block Kai Reyes", "Block", true],
+      ]),
+    );
+  });
+
+  describe("of someone in a council's channel who can't be written to", () => {
+    const seat = sharedPersonFixture("kai", {
+      name: "Kai Reyes",
+      chapter_id: "delta",
+      title: "President",
+    });
+    const cardIn = async (openIn: string | undefined, people = [seat]) => {
+      api.person = { status: 404 };
+      api.around = { data: { people, chapters: CHAPTERS.chapters } };
+      const { result } = render(() => useOutsideCard(OF, { openIn }));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      return result;
+    };
+
+    it("says what the channel does, with nothing to press", async () => {
+      const { current } = await cardIn("job");
+      expect(current).toMatchObject({
+        empty: null,
+        line: null,
+        card: {
+          name: "Kai Reyes",
+          title: "President",
+          chapter: { name: "Delta Nu Rho", kind: "chapter" },
+        },
+      });
+      expect(offered(current)).toEqual([]);
+    });
+
+    it("offers to unblock them when that is why", async () => {
+      api.blocks = { data: { people: [{ user_id: "kai" }] } };
+      const result = await cardIn("job");
+      await waitFor(() => expect(offered(result.current)).toEqual(["unblock"]));
+    });
+
+    it("says they can't be found once they are out, or outside a conversation", async () => {
+      const gone = "They can't be found.";
+      expect((await cardIn("job", [{ ...seat, here: false }])).current).toEqual(
+        expect.objectContaining({ card: null, empty: gone }),
+      );
+      expect((await cardIn(undefined)).current.empty).toBe(gone);
+    });
   });
 
   it("offers no Message to whoever is being read, or is blocked", async () => {

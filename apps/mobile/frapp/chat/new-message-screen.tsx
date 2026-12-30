@@ -8,16 +8,9 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
-import {
-  memberTitle,
-  NEW_MESSAGE_TITLE,
-  useIsCouncil,
-  useViewerUserId,
-} from "@repo/hooks";
-import type { OutsidePerson } from "@repo/chat-core/first-message";
+import { memberTitle, NEW_MESSAGE_TITLE, useViewerUserId } from "@repo/hooks";
 import { useNewMessage } from "@repo/hooks/use-new-message";
 import {
-  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   NEW_MESSAGE_WORDS,
@@ -35,6 +28,7 @@ import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "@repo/ui/phone/toast";
 import { Composer } from "./composer";
@@ -85,7 +79,6 @@ export function NewMessageScreen() {
     failed: (line) =>
       errorToast({ line, track: "new-message-screen: error copy" }),
   });
-  const isCouncil = useIsCouncil();
   const { query, searching, note, nameOf, outsidePeople } = form;
   const { conversations: found, people, avatarFor, avatarTintFor } = form;
   const count = found.length + people.length + outsidePeople.length;
@@ -108,8 +101,6 @@ export function NewMessageScreen() {
     input.current?.focus();
   };
   const pick = (userId: string) => andType(() => form.pick(userId));
-  const pickOutside = (person: OutsidePerson) =>
-    andType(() => form.pickOutside(person));
   // The keyboard's return takes the first thing the name found.
   const takeFirst = () => {
     if (!searching) return;
@@ -118,7 +109,7 @@ export function NewMessageScreen() {
     const outside = outsidePeople[0];
     if (conversation) openConversation(conversation.id);
     else if (member) pick(member.user_id);
-    else if (outside) pickOutside(outside.person);
+    else if (outside) form.pickOutside(outside.person);
   };
 
   return (
@@ -145,6 +136,7 @@ export function NewMessageScreen() {
               onChangeText={form.setQuery}
               // Backspace in an empty box takes the last person back.
               onBackspaceEmpty={form.removeLast}
+              closed={form.alone}
               onSubmitEditing={takeFirst}
               submitBehavior="submit"
               autoFocus
@@ -223,18 +215,13 @@ export function NewMessageScreen() {
             {outsidePeople.length > 0 ? (
               <View style={styles.section}>
                 <OutsidePeople
-                  title={
-                    isCouncil
-                      ? BETWEEN_WORDS.chapters
-                      : BETWEEN_WORDS.otherChapters
-                  }
+                  title={form.outsideTitle}
                   people={outsidePeople}
-                  onPick={pickOutside}
+                  onPick={form.pickOutside}
                 />
               </View>
             ) : null}
-            {/* To someone at another chapter, nobody else is offered. */}
-            {form.textOnly ? null : form.loading ? (
+            {form.loading ? (
               <Skeleton label={NEW_MESSAGE_WORDS.loading}>
                 <SkeletonRow lead="person" />
                 <SkeletonRow lead="person" width="long" />
@@ -257,6 +244,12 @@ export function NewMessageScreen() {
             ) : form.noMatch ? (
               <EmptyLine line={form.noMatch} />
             ) : null}
+            {form.outsideFailed ? (
+              <ErrorCard
+                {...form.outsideFailed}
+                onRetry={form.outsideFailed.retry}
+              />
+            ) : null}
           </ScrollView>
           <Composer
             // No conversation yet to answer in (#7370): `@Frapp` is held.
@@ -270,6 +263,7 @@ export function NewMessageScreen() {
             onDraft={form.setText}
             onSend={({ body }) => form.send(body)}
             canSend
+            takesFocus={form.alone}
             error={null}
             mentions={null}
             hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}

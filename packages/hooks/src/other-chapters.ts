@@ -65,8 +65,13 @@ const otherChaptersKeys = {
 export type OutsidePersonOf = { userId: string; chapterId: string };
 
 /** What tells one row of people from another. */
-export const outsidePersonKey = ({ user_id, chapter }: OutsidePerson) =>
-  `${user_id}:${chapter.id}`;
+export const outsidePersonKey = ({
+  user_id,
+  chapter,
+}: {
+  user_id: string | null;
+  chapter: { id: string | null };
+}) => `${user_id}:${chapter.id}`;
 
 /** Officers rarely change, and a refusal says so when they have. */
 const CHAPTERS_STALE_MS = 5 * 60_000;
@@ -234,7 +239,7 @@ export function outsideProblem(
 
 /**
  * Message, on someone's card: the conversation there is, or New message with
- * them in To and whatever was already written there.
+ * them in To.
  */
 export function useWriteToOutside(
   draftOwner: string | null,

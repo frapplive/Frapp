@@ -16,6 +16,7 @@ export function ToField({
   chips,
   inputRef,
   onBackspaceEmpty,
+  closed = false,
   ...input
 }: ToFieldProps & {
   /** For a screen that focuses the box itself. */
@@ -25,6 +26,7 @@ export function ToField({
     keyof ToFieldProps | "style" | "accessibilityLabel" | "ref"
   >) {
   const { picks, onFocus, onBlur } = useControl(input);
+  const accent = useAccent();
   const own = useRef<TextInput>(null);
   const box = inputRef ?? own;
   return (
@@ -41,22 +43,24 @@ export function ToField({
         {label}
       </Text>
       {chips}
-      <TextInput
-        {...input}
-        ref={box}
-        accessibilityLabel={inputLabel}
-        onKeyPress={(event) => {
-          if (event.nativeEvent.key === "Backspace" && !input.value) {
-            onBackspaceEmpty();
-          }
-          input.onKeyPress?.(event);
-        }}
-        onSubmitEditing={onKeyboardButton(input.onSubmitEditing)}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        {...entryPaint(useAccent())}
-        {...ui("query", { hand: "finger" })}
-      />
+      {closed ? null : (
+        <TextInput
+          {...input}
+          ref={box}
+          accessibilityLabel={inputLabel}
+          onKeyPress={(event) => {
+            if (event.nativeEvent.key === "Backspace" && !input.value) {
+              onBackspaceEmpty();
+            }
+            input.onKeyPress?.(event);
+          }}
+          onSubmitEditing={onKeyboardButton(input.onSubmitEditing)}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          {...entryPaint(accent)}
+          {...ui("query", { hand: "finger" })}
+        />
+      )}
     </Pressable>
   );
 }

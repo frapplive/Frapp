@@ -116,7 +116,7 @@ beforeEach(() => {
     "/v1/chapters/current": { id: "chapter", kind: "chapter" },
     "/v1/channels": [],
   };
-  keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "hello there" });
+  keepNewMessageDraft("me", "chapter", { to: [], text: "hello there" });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

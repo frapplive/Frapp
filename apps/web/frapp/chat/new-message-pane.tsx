@@ -17,7 +17,6 @@ import {
 import type { OutsidePersonRow } from "@repo/hooks/other-chapters-view";
 import { useNewMessage } from "@repo/hooks/use-new-message";
 import {
-  BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   NEW_MESSAGE_WORDS,
@@ -38,7 +37,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
 import { Composer } from "./composer";
-import { OtherChaptersRow } from "./other-chapters";
+import { OtherChaptersRow, OutsideFailed } from "./other-chapters";
 import { LitWords } from "@repo/ui/web/lit";
 
 const OPTION_CLASSES = {
@@ -53,12 +52,6 @@ type Option =
   | { kind: "conversation"; id: string; channel: ChatChannel }
   | { kind: "person"; id: string; member: DmSearchMember }
   | { kind: "outside"; id: string; row: OutsidePersonRow };
-
-const HEADINGS = {
-  conversation: NEW_MESSAGE_WORDS.haveAlready,
-  person: NEW_MESSAGE_WORDS.people,
-  outside: BETWEEN_WORDS.otherChapters,
-} as const;
 
 /**
  * A new message (R15Messages, "A new message"), in the conversation's place
@@ -166,6 +159,11 @@ export function NewMessagePane({
     scrollWithin(document.getElementById(activeId));
   }, [activeId]);
 
+  const headings = {
+    conversation: NEW_MESSAGE_WORDS.haveAlready,
+    person: NEW_MESSAGE_WORDS.people,
+    outside: form.outsideTitle,
+  } as const;
   let lastKind: Option["kind"] | null = null;
   const drawnOf = (option: Option) => {
     switch (option.kind) {
@@ -223,6 +221,7 @@ export function NewMessagePane({
             />
           ))}
           onBackspaceEmpty={form.removeLast}
+          closed={form.alone}
           role="combobox"
           aria-expanded={options.length > 0}
           aria-controls={listId}
@@ -269,7 +268,7 @@ export function NewMessagePane({
           >
             {options.map((option, index) => {
               const heading =
-                option.kind !== lastKind ? HEADINGS[option.kind] : null;
+                option.kind !== lastKind ? headings[option.kind] : null;
               lastKind = option.kind;
               const isActive = searching && index === at;
               // Named here: the token lint reads a word inside `cn` as a class.
@@ -351,6 +350,11 @@ export function NewMessagePane({
               <EmptyLine line={form.noMatch} flush />
             </div>
           ) : null}
+          {form.outsideFailed ? (
+            <div className="fr:px-2.5 fr:pt-3">
+              <OutsideFailed {...form.outsideFailed} />
+            </div>
+          ) : null}
         </div>
       </div>
       <Composer
@@ -374,7 +378,8 @@ export function NewMessagePane({
         onSaveEdit={() => Promise.resolve()}
         hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
         needs={form.toSomeone ? null : NEW_MESSAGE_WORDS.needsSomeone}
-        takesFocus={false}
+        // Once nobody else can be added, the words are what is left.
+        takesFocus={form.alone}
         busy={form.starting}
         // One left edge with the title and the field above (R15Messages).
         className={cn("fr:pt-3.5 fr:pb-4", edgeClass)}

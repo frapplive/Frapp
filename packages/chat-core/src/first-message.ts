@@ -123,6 +123,8 @@ export type NewMessageDraft = {
   text: string;
   /** Someone at another chapter, who is written to alone: `to` is empty. */
   outside?: OutsidePerson;
+  /** What was being written to somebody else before `outside`, to come back to. */
+  aside?: NewMessageDraft;
 };
 
 const NO_DRAFT: NewMessageDraft = { to: [], text: "" };
@@ -152,14 +154,55 @@ export function keepNewMessageDraft(
   for (const listener of listeners) listener();
 }
 
-/** Puts someone at another chapter in To, alone, over the words already there. */
+/**
+ * Puts someone at another chapter in To, alone. Words written to nobody yet
+ * are now for them. A message to somebody else is set aside whole, so its
+ * words never change who they are for.
+ */
 export function writeDraftToOutside(
   viewerId: string | null,
   chapterId: string | null,
   outside: OutsidePerson,
 ): void {
-  const { text } = readNewMessageDraft(viewerId, chapterId);
-  keepNewMessageDraft(viewerId, chapterId, { to: [], text, outside });
+  const now = readNewMessageDraft(viewerId, chapterId);
+  const same =
+    now.outside?.user_id === outside.user_id &&
+    now.outside.chapter.id === outside.chapter.id;
+  const toOthers =
+    now.to.length > 0 ||
+    (now.outside !== undefined && !same && now.text.trim() !== "");
+  const aside = toOthers ? now : now.aside;
+  keepNewMessageDraft(viewerId, chapterId, {
+    to: [],
+    text: toOthers ? "" : now.text,
+    outside,
+    ...(aside && { aside }),
+  });
+}
+
+/**
+ * Takes them out of To again. What was set aside for them comes back, with
+ * any words written since under its own.
+ */
+export function takeOutsideFromDraft(
+  viewerId: string | null,
+  chapterId: string | null,
+): void {
+  const { text, aside } = readNewMessageDraft(viewerId, chapterId);
+  const words = [aside?.text ?? "", text].filter((each) => each.trim() !== "");
+  keepNewMessageDraft(viewerId, chapterId, {
+    ...(aside ?? NO_DRAFT),
+    text: words.join("\n"),
+  });
+}
+
+/** The words went: what was set aside for them is the draft again, if anything. */
+export function letNewMessageDraftGo(
+  viewerId: string | null,
+  chapterId: string | null,
+): void {
+  const { aside } = readNewMessageDraft(viewerId, chapterId);
+  keepNewMessageDraft(viewerId, chapterId, aside ?? NO_DRAFT);
 }
 
 /** For `useSyncExternalStore`: told when any draft is kept or let go. */

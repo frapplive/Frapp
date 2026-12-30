@@ -3,11 +3,13 @@ import { FIRST_MESSAGE_WORDS } from "@repo/validation";
 import {
   hasNewMessageDraft,
   keepNewMessageDraft,
+  letNewMessageDraftGo,
   readNewMessageDraft,
   sendFirstMessage,
   stageFirstMessage,
   subscribeNewMessageDrafts,
   takeFirstMessage,
+  takeOutsideFromDraft,
   writeDraftToOutside,
 } from "./first-message";
 
@@ -141,7 +143,7 @@ describe("a new message left unsent", () => {
     expect(hasNewMessageDraft("me", "ch")).toBe(false);
   });
 
-  it("takes someone at another chapter alone, and keeps the words", () => {
+  it("puts someone at another chapter in To alone, and never sends them words meant for others", () => {
     const kai = {
       user_id: "kai",
       name: "Kai Reyes",
@@ -155,13 +157,52 @@ describe("a new message left unsent", () => {
         kind: "chapter" as const,
       },
     };
-    keepNewMessageDraft("me", "ch3", { to: ["u1"], text: "Hi" });
+    const lee = { ...kai, user_id: "lee", name: "Lee Park" };
+    const draft = () => readNewMessageDraft("me", "ch3");
+    // Written to nobody yet: the words are for them.
+    keepNewMessageDraft("me", "ch3", { to: [], text: "Hi" });
     writeDraftToOutside("me", "ch3", kai);
-    expect(readNewMessageDraft("me", "ch3")).toEqual({
+    expect(draft()).toEqual({ to: [], text: "Hi", outside: kai });
+    // The same person again changes nothing.
+    writeDraftToOutside("me", "ch3", { ...kai });
+    expect(draft()).toEqual({ to: [], text: "Hi", outside: kai });
+    // Out of To again, with nobody waiting behind them.
+    takeOutsideFromDraft("me", "ch3");
+    expect(draft()).toEqual({ to: [], text: "Hi" });
+
+    // Meant for a member: set aside whole, and back once they leave To.
+    const toMember = { to: ["u1"], text: "Dues are late" };
+    keepNewMessageDraft("me", "ch3", toMember);
+    writeDraftToOutside("me", "ch3", kai);
+    expect(draft()).toEqual({
       to: [],
-      text: "Hi",
+      text: "",
       outside: kai,
+      aside: toMember,
     });
+    // Someone else in their place, before a word is written.
+    writeDraftToOutside("me", "ch3", lee);
+    expect(draft()).toMatchObject({ outside: lee, aside: toMember });
+    takeOutsideFromDraft("me", "ch3");
+    expect(draft()).toEqual(toMember);
+
+    // Words written to them since aren't lost, and aren't for the next one.
+    writeDraftToOutside("me", "ch3", kai);
+    keepNewMessageDraft("me", "ch3", { ...draft(), text: "Mixer?" });
+    writeDraftToOutside("me", "ch3", lee);
+    expect(draft()).toMatchObject({ text: "", outside: lee });
+    takeOutsideFromDraft("me", "ch3");
+    expect(draft()).toMatchObject({ text: "Mixer?", outside: kai });
+    takeOutsideFromDraft("me", "ch3");
+    expect(draft()).toEqual({ to: ["u1"], text: "Dues are late\nMixer?" });
+
+    // Sent: what waited behind is the draft again, then nothing is.
+    writeDraftToOutside("me", "ch3", kai);
+    letNewMessageDraftGo("me", "ch3");
+    expect(draft().to).toEqual(["u1"]);
+    letNewMessageDraftGo("me", "ch3");
+    expect(draft()).toEqual({ to: [], text: "" });
+
     keepNewMessageDraft("me", "ch3", { to: [], text: "", outside: kai });
     expect(hasNewMessageDraft("me", "ch3")).toBe(true);
     keepNewMessageDraft("me", "ch3", { to: [], text: "" });

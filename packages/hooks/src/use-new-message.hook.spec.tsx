@@ -41,6 +41,7 @@ const page = vi.hoisted(() => ({
   dmOptions: vi.fn(),
   startDirect: vi.fn(),
   finder: "none" as "none" | "open",
+  council: false,
   elsewhere: {} as Partial<Elsewhere>,
   askedElsewhere: vi.fn(),
 }));
@@ -71,6 +72,10 @@ vi.mock("./use-members", async () => {
     }),
   };
 });
+vi.mock("./tenant-kind", async (importActual) => ({
+  ...(await importActual<typeof import("./tenant-kind")>()),
+  useIsCouncil: () => page.council,
+}));
 vi.mock("./use-chat-safety", () => ({
   useBlockedUserIds: () => ({
     ids: page.blocked,
@@ -491,7 +496,6 @@ describe("someone at another chapter", () => {
   it("is written to alone, and keeps the words", () => {
     const { result } = start();
     act(() => result.current.setText("Rides at six?"));
-    act(() => result.current.pick("sam"));
     // From the screen that stands over this one, on the phone.
     act(() => writeDraftToOutside("me", "chapter", KAI));
     expect(result.current.picked).toEqual([]);
@@ -506,7 +510,7 @@ describe("someone at another chapter", () => {
       text: "Rides at six?",
       toNames: "Kai Reyes",
       toSomeone: true,
-      textOnly: true,
+      alone: true,
     });
     act(() => result.current.setQuery("dev"));
     expect(result.current.people).toEqual([]);
@@ -516,9 +520,54 @@ describe("someone at another chapter", () => {
     expect(result.current).toMatchObject({
       text: "Rides at six?",
       toSomeone: false,
-      textOnly: false,
+      alone: false,
     });
     expect(result.current.people).not.toEqual([]);
+  });
+
+  it("never gets words meant for someone else, which come back when they leave To", () => {
+    const { result } = start();
+    act(() => result.current.pick("sam"));
+    act(() => result.current.setText("Dues are late"));
+    act(() => writeDraftToOutside("me", "chapter", KAI));
+    expect(result.current).toMatchObject({ text: "", toNames: "Kai Reyes" });
+    act(() => result.current.chips[0]!.remove());
+    expect(result.current).toMatchObject({
+      text: "Dues are late",
+      picked: ["sam"],
+      alone: false,
+    });
+    expect(kept()).toEqual({ to: ["sam"], text: "Dues are late" });
+  });
+
+  it("leaves what was meant for someone else as the draft once their words have gone", async () => {
+    keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "Dues" });
+    writeDraftToOutside("me", "chapter", KAI);
+    const { result } = start();
+    act(() => result.current.setText("Hi"));
+    await act(async () => result.current.send("Hi"));
+    act(() => takeFirstMessage("d-new", "me")?.sent());
+    expect(kept()).toEqual({ to: ["sam"], text: "Dues" });
+  });
+
+  it("isn't held up by the chapter's own people", () => {
+    page.members = undefined;
+    page.blockStatus = "unavailable";
+    const { result } = start();
+    expect(result.current.note).not.toBeNull();
+    act(() => writeDraftToOutside("me", "chapter", KAI));
+    expect(result.current).toMatchObject({
+      loading: false,
+      note: null,
+      full: false,
+      noMatch: null,
+    });
+  });
+
+  it("stands under Other chapters, and under Chapters for a council", () => {
+    expect(start().result.current.outsideTitle).toBe("Other chapters");
+    page.council = true;
+    expect(start().result.current.outsideTitle).toBe("Chapters");
   });
 
   it("comes back with the draft, and is never pruned with the roster", () => {
@@ -606,8 +655,15 @@ describe("someone at another chapter", () => {
     page.elsewhere = {};
     act(() => result.current.setQuery("zzzz"));
     expect(result.current.noMatch).toBe("No one matches “zzzz”.");
-    page.elsewhere = { failed: true };
+    expect(result.current.outsideFailed).toBeNull();
+    const retry = vi.fn();
+    page.elsewhere = { failed: true, retry };
     act(() => result.current.setQuery("zzz"));
+    expect(result.current.outsideFailed?.title).toBe(
+      "Couldn't search other chapters",
+    );
+    result.current.outsideFailed?.retry();
+    expect(retry).toHaveBeenCalledOnce();
     expect(result.current.noMatch).toBe(
       "No one in your chapter matches “zzz”.",
     );

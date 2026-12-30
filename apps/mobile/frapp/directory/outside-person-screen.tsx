@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { StyleSheet } from "react-native";
-import {
-  blockActionLabel,
-  unblockActionLabel,
-} from "@repo/chat-core/block-copy";
 import { DIRECTORY_WORDS, useViewerUserId } from "@repo/hooks";
 import { useUnblockAsk } from "@repo/hooks/ask-first";
 import { useOutsideFace } from "@repo/hooks/conversation-face";
 import { nameCardColour } from "@repo/hooks/name-card";
 import { useWriteToOutside } from "@repo/hooks/other-chapters";
-import { useOutsideCard } from "@repo/hooks/other-chapters-view";
+import {
+  useOutsideCard,
+  type OutsideAction,
+} from "@repo/hooks/other-chapters-view";
 import { BETWEEN_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { ChapterMark, markOf } from "@repo/ui/phone/chapter-mark";
@@ -18,7 +17,6 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Face } from "@repo/ui/phone/face";
 import { HeaderMenu } from "@repo/ui/phone/header-menu";
-import type { MenuEntry } from "@repo/ui/phone/menu";
 import { NameCard } from "@repo/ui/phone/name-card";
 import { SmallPlate } from "@repo/ui/phone/plate";
 import {
@@ -47,51 +45,21 @@ export function OutsidePersonScreen({
   /** The conversation this was opened from. */
   openIn: string | null;
 }) {
-  const { loading, failed, empty, card, line, can } = useOutsideCard(
-    { userId, chapterId },
-    { openIn },
-  );
+  const { loading, failed, empty, card, line, canMessage, actions } =
+    useOutsideCard({ userId, chapterId }, { openIn });
   const nav = useShellNav();
   const faceOf = useOutsideFace();
   const write = useWriteToOutside(useViewerUserId(), {
     openConversation: (channelId) => nav(channelPath(channelId)),
     openNewMessage: () => nav(SHELL_PATHS.newMessage),
   });
-  const [asking, setAsking] = useState<"report" | "block" | "unblock" | null>(
-    null,
-  );
+  const [asking, setAsking] = useState<OutsideAction["ask"] | null>(null);
   const close = () => setAsking(null);
   const target = { userId, name: card?.name ?? "" };
   const unblock = useUnblockAsk(
     asking === "unblock" ? target : null,
     "between",
   );
-
-  const entries: MenuEntry[] = [];
-  if (can.report) {
-    entries.push({
-      label: BETWEEN_WORDS.report,
-      icon: "report",
-      onSelect: () => setAsking("report"),
-    });
-  }
-  if (can.block) {
-    entries.push({
-      label: blockActionLabel(target.name || null),
-      track: "Block",
-      icon: "block",
-      danger: true,
-      onSelect: () => setAsking("block"),
-    });
-  }
-  if (can.unblock) {
-    entries.push({
-      label: unblockActionLabel(target.name || null),
-      track: "Unblock",
-      icon: "block",
-      onSelect: () => setAsking("unblock"),
-    });
-  }
 
   let body;
   if (failed) {
@@ -119,11 +87,14 @@ export function OutsidePersonScreen({
           line={line}
           bio={card.bio}
           menu={
-            entries.length > 0 ? (
+            actions.length > 0 ? (
               <HeaderMenu
                 surface="card"
                 label={DIRECTORY_WORDS.memberActions(card.name)}
-                entries={entries}
+                entries={actions.map(({ ask, ...row }) => ({
+                  ...row,
+                  onSelect: () => setAsking(ask),
+                }))}
               />
             ) : null
           }
@@ -146,7 +117,7 @@ export function OutsidePersonScreen({
         refreshable
         bar={{
           main:
-            card && can.message
+            card && canMessage
               ? {
                   label: DIRECTORY_WORDS.message,
                   symbol: "message",

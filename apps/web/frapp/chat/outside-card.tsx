@@ -1,10 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import {
-  blockActionLabel,
-  unblockActionLabel,
-} from "@repo/chat-core/block-copy";
 import { DIRECTORY_WORDS } from "@repo/hooks";
 import { useUnblockAsk } from "@repo/hooks/ask-first";
 import { useOutsideFace } from "@repo/hooks/conversation-face";
@@ -14,14 +10,17 @@ import {
   type OutsidePersonCard,
   type OutsidePersonOf,
 } from "@repo/hooks/other-chapters";
-import { useOutsideCard } from "@repo/hooks/other-chapters-view";
+import {
+  useOutsideCard,
+  type OutsideAction,
+} from "@repo/hooks/other-chapters-view";
 import { BETWEEN_WORDS } from "@repo/validation";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { Button } from "@repo/ui/web/button";
 import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Face } from "@repo/ui/web/face";
-import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { NameCard } from "@repo/ui/web/name-card";
 import { SmallPlate } from "@repo/ui/web/plate";
 import {
@@ -51,11 +50,18 @@ export function OutsideCard({
   of: OutsidePersonOf;
   onClose: () => void;
 }) {
-  const { loading, failed, empty, card, line, can } = useOutsideCard(of);
+  const { loading, failed, empty, card, line, canMessage, actions } =
+    useOutsideCard(of);
   return (
     <div className={MEMBER_CARD_CLASS}>
       {card ? (
-        <Person card={card} line={line} can={can} onClose={onClose} />
+        <Person
+          card={card}
+          line={line}
+          canMessage={canMessage}
+          actions={actions}
+          onClose={onClose}
+        />
       ) : failed ? (
         <OutsideFailed {...failed} />
       ) : loading ? (
@@ -76,15 +82,17 @@ export function OutsideCard({
 function Person({
   card,
   line,
-  can,
+  canMessage,
+  actions,
   onClose,
 }: {
   card: OutsidePersonCard;
   onClose: () => void;
-} & Pick<ReturnType<typeof useOutsideCard>, "line" | "can">) {
-  const [asking, setAsking] = useState<"report" | "block" | "unblock" | null>(
-    null,
-  );
+} & Pick<
+  ReturnType<typeof useOutsideCard>,
+  "line" | "canMessage" | "actions"
+>) {
+  const [asking, setAsking] = useState<OutsideAction["ask"] | null>(null);
   const { src, tint } = useOutsideFace()(card);
   const go = useGoToConversation();
   const write = useWriteToOutside(useChatViewerId(), {
@@ -98,35 +106,6 @@ function Person({
     asking === "unblock" ? target : null,
     "between",
   );
-  const entries: MenuEntry[] = [];
-  if (can.report) {
-    entries.push({
-      label: BETWEEN_WORDS.report,
-      icon: "report",
-      danger: true,
-      movesFocus: true,
-      onSelect: () => setAsking("report"),
-    });
-  }
-  if (can.block) {
-    entries.push({
-      label: blockActionLabel(name),
-      track: "Block",
-      icon: "block",
-      danger: true,
-      movesFocus: true,
-      onSelect: () => setAsking("block"),
-    });
-  }
-  if (can.unblock) {
-    entries.push({
-      label: unblockActionLabel(name),
-      track: "Unblock",
-      icon: "block",
-      movesFocus: true,
-      onSelect: () => setAsking("unblock"),
-    });
-  }
   return (
     <>
       <NameCard
@@ -137,10 +116,14 @@ function Person({
         line={line}
         bio={card.bio?.trim()}
         menu={
-          entries.length > 0 ? (
+          actions.length > 0 ? (
             <MoreMenu
               label={DIRECTORY_WORDS.memberActions(name)}
-              entries={entries}
+              entries={actions.map(({ ask, ...row }) => ({
+                ...row,
+                movesFocus: true,
+                onSelect: () => setAsking(ask),
+              }))}
               size="small"
             />
           ) : undefined
@@ -154,7 +137,7 @@ function Person({
         name={chapter.name}
         line={card.title}
       />
-      {can.message ? (
+      {canMessage ? (
         <Button
           label={DIRECTORY_WORDS.message}
           variant="main"

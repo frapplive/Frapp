@@ -17,4 +17,6 @@ export type ToFieldProps = {
   value: string;
   /** Backspace with nothing typed: takes the last chip back. */
   onBackspaceEmpty: () => void;
+  /** Nobody can be added beside who is picked: their chip stands alone. */
+  closed?: boolean;
 };

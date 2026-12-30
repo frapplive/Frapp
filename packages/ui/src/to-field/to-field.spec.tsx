@@ -30,7 +30,9 @@ describe.each(Object.entries(toFieldStates))("%s", (_, state) => {
   it("is its word, what is picked and what is typed", () => {
     const web = onWeb(state);
     const phone = onPhone(state);
-    expect(partsOnWeb(toFieldLook, web)).toEqual(["frame", "label", "query"]);
+    expect(partsOnWeb(toFieldLook, web)).toEqual(
+      state.closed ? ["frame", "label"] : ["frame", "label", "query"],
+    );
     expect(words(web)).toEqual(["To", ...state.picked]);
     expect(words(phone)).toEqual(["To", ...state.picked]);
     // Its box is as tall as the chips beside it, and a finger's are taller.

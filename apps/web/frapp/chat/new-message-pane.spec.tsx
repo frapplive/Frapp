@@ -13,6 +13,7 @@ import { outsidePersonFixture } from "@repo/hooks/shared-conversation-fixtures";
 import {
   BETWEEN_WORDS,
   COMPOSER_WORDS,
+  ERROR_CARD_WORDS,
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
@@ -45,6 +46,7 @@ const page = vi.hoisted(() => ({
   blocked: new Set<string>(),
   offline: false,
   viewerId: "me" as string | null,
+  council: false,
   startDm: vi.fn(),
   startGroup: vi.fn(),
   startDirect: vi.fn(),
@@ -55,6 +57,8 @@ const page = vi.hoisted(() => ({
     people?: OutsidePerson[];
     coming?: boolean;
     failed?: boolean;
+    error?: { statusCode: number };
+    retry?: () => void;
   },
 }));
 
@@ -69,6 +73,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
 }));
 // What the shared `useNewMessage` reads, mocked where each one lives.
+vi.mock("@repo/hooks/tenant-kind", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useIsCouncil: () => page.council,
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useViewerUserId: () => "me",
@@ -221,6 +229,7 @@ beforeEach(() => {
   page.blocked = new Set();
   page.offline = false;
   page.viewerId = "me";
+  page.council = false;
   page.startDm = vi.fn(async () => ({ id: "dm-new" }));
   page.startGroup = vi.fn(async () => ({ id: "group-new" }));
   page.startDirect = vi.fn(async () => ({ id: "d-kai" }));
@@ -517,19 +526,49 @@ describe("someone at another chapter", () => {
         name: NEW_MESSAGE_WORDS.remove("Kai Reyes"),
       }),
     ).toBeInTheDocument();
+    // Nobody joins them, so there is no box to type a name in.
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryAllByRole("option")).toEqual([]);
+    expect(box()).toHaveFocus();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Kai Reyes"),
+      }),
+    );
     expect(to()).toHaveValue("");
     expect(to()).toHaveFocus();
-    // Nobody joins them.
-    expect(screen.queryAllByRole("option")).toEqual([]);
-    await userEvent.keyboard("{Backspace}");
     expect(options().length).toBeGreaterThan(1);
   });
 
-  it("keeps the chapter's own people when the other chapters can't be searched", async () => {
-    page.elsewhere = { failed: true };
+  it("stands under Chapters for a council, as on its page", async () => {
+    page.council = true;
+    page.elsewhere = { people: [KAI] };
+    open([]);
+    await userEvent.type(to(), "kai");
+    expect(
+      screen.getByRole("group", { name: BETWEEN_WORDS.chapters }),
+    ).toHaveTextContent("Kai Reyes");
+  });
+
+  it("says nothing of a list of people that didn't load, once they are in To", () => {
+    page.roster = { data: undefined, isError: true, isFetching: false };
+    keepNewMessageDraft("me", "chapter", { to: [], text: "", outside: KAI });
+    open([]);
+    expect(screen.queryByText(NEW_MESSAGE_MEMBERS_FAILED)).toBeNull();
+    expect(box()).toHaveFocus();
+  });
+
+  it("keeps the chapter's own people when the other chapters can't be searched, and offers another try", async () => {
+    const retry = vi.fn();
+    page.elsewhere = { failed: true, error: { statusCode: 500 }, retry };
     open([]);
     await userEvent.type(to(), "ravi");
     expect(options()).toEqual(["Ravi Shah"]);
+    expect(screen.getByText(BETWEEN_WORDS.peopleFailed)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: ERROR_CARD_WORDS.retry }),
+    );
+    expect(retry).toHaveBeenCalledOnce();
     expect(
       screen.queryByRole("group", { name: BETWEEN_WORDS.otherChapters }),
     ).toBeNull();

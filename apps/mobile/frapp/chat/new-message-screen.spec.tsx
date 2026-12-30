@@ -91,7 +91,6 @@ vi.mock("@repo/hooks", async () => {
         },
       ],
     }),
-    useIsCouncil: () => state.council,
     useAllUnread: () => ({ data: [], isError: false }),
     useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
     useReopenConversation: () => vi.fn(),
@@ -102,6 +101,10 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 // What the shared `useNewMessage` reads, mocked where each one lives.
+vi.mock("@repo/hooks/tenant-kind", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useIsCouncil: () => state.council,
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useViewerUserId: () => state.viewerId,
@@ -148,6 +151,7 @@ vi.mock("@repo/hooks/other-chapters", async (importOriginal) => {
         asked,
         people: asked && !state.outsideFailed ? state.outside : [],
         failed: asked && state.outsideFailed,
+        error: { statusCode: 500 },
       };
     },
     useStartDirect: () => ({ mutateAsync: state.startDirect }),
@@ -211,6 +215,7 @@ import {
   BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
+  ERROR_CARD_WORDS,
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
 import { channelPath, SHELL_PATHS } from "@/frapp/shell/places";
@@ -418,12 +423,21 @@ describe("a new message on the phone", () => {
       expect(lines).not.toContain(BETWEEN_WORDS.otherChapters);
     });
 
-    it("keeps what the chapter's own people answer when the others can't be searched", async () => {
+    it("keeps what the chapter's own people answer when the others can't be searched, and says so", async () => {
       state.outsideFailed = true;
       await draw();
       await type("maya");
-      expect(rows()).toEqual(["Maya Chen"]);
-      expect(screenText(tree!)).not.toContain(BETWEEN_WORDS.otherChapters);
+      expect(rows()).toEqual(["Maya Chen", ERROR_CARD_WORDS.retry]);
+      const lines = screenText(tree!).split("\n");
+      expect(lines).toContain(BETWEEN_WORDS.peopleFailed);
+      expect(lines).not.toContain(BETWEEN_WORDS.otherChapters);
+    });
+
+    it("says nothing of a list of people that didn't load, once they are in To", async () => {
+      state.roster = { ...state.roster, data: undefined, isError: true };
+      act(() => writeDraftToOutside("me", "chapter", KAI));
+      await draw();
+      expect(screenText(tree!)).not.toContain(NEW_MESSAGE_MEMBERS_FAILED);
     });
 
     it("is written to alone, and starts the conversation with what was typed", async () => {
@@ -433,6 +447,8 @@ describe("a new message on the phone", () => {
       await act(async () => to().props.onSubmitEditing());
       expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Kai Reyes")]);
       expect(rows()).toEqual([]);
+      // Nobody joins them, so there is no box to type a name in.
+      expect(to()).toBeUndefined();
       expect(box().props.accessibilityLabel).toBe(
         COMPOSER_WORDS.personPlaceholder("Kai Reyes"),
       );
@@ -448,14 +464,10 @@ describe("a new message on the phone", () => {
     it("shows who was picked on a screen over it, with the words kept", async () => {
       await draw();
       await write("Mixer on Friday?");
-      await type("no");
-      await press("Noah Park");
       act(() => writeDraftToOutside("me", "chapter", KAI));
       expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Kai Reyes")]);
       expect(box().props.value).toBe("Mixer on Friday?");
-      await act(async () =>
-        to().props.onKeyPress({ nativeEvent: { key: "Backspace" } }),
-      );
+      await press(NEW_MESSAGE_WORDS.remove("Kai Reyes"));
       expect(chips()).toEqual([]);
       expect(rows()).toContain("Maya Chen");
     });

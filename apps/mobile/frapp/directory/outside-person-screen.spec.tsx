@@ -11,7 +11,10 @@ import {
 } from "@repo/chat-core/first-message";
 import { DIRECTORY_WORDS } from "@repo/hooks";
 import type { OutsidePersonCard } from "@repo/hooks/other-chapters";
-import { outsidePersonFixture } from "@repo/hooks/shared-conversation-fixtures";
+import {
+  outsidePersonFixture,
+  sharedPersonFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import { BETWEEN_WORDS, SHARED_NOT_FOUND_REFUSAL } from "@repo/validation";
 import { apiAround } from "@/test/between-chapters";
 import { screenText } from "@/test/screen-text";
@@ -30,6 +33,7 @@ const card = (over: Partial<OutsidePersonCard> = {}): OutsidePersonCard => ({
   ...over,
 });
 
+let around: { data: unknown } | undefined;
 let answer: { data?: unknown; error?: unknown; status?: number };
 let tree: ReactTestRenderer | undefined;
 const { push } = vi.mocked(useRouter)();
@@ -39,7 +43,9 @@ const draw = async (openIn: string | null = null) => {
   const Around = await apiAround((path) =>
     path === "/v1/other-chapters/{chapterId}/people/{userId}"
       ? answer
-      : undefined,
+      : path === "/v1/shared-conversations/{id}/people"
+        ? around
+        : undefined,
   );
   await act(async () => {
     tree = create(
@@ -69,6 +75,7 @@ const offered = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   answer = { data: card() };
+  around = undefined;
   keepNewMessageDraft("me", "chapter-1", { to: ["u1"], text: "Hi" });
 });
 afterEach(() => {
@@ -99,8 +106,10 @@ describe("someone at another chapter", () => {
     await act(async () => message()!.onPress());
     expect(readNewMessageDraft("me", "chapter-1")).toEqual({
       to: [],
-      text: "Hi",
+      text: "",
       outside: KAI,
+      // Not theirs to read: it waits for whoever it was for.
+      aside: { to: ["u1"], text: "Hi" },
     });
     expect(push).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
   });
@@ -128,6 +137,28 @@ describe("someone at another chapter", () => {
       BETWEEN_WORDS.report,
       unblockActionLabel("Kai Reyes"),
     ]);
+  });
+
+  it("says what a council's channel does of someone who can't be written to", async () => {
+    answer = { error: { statusCode: 404 }, status: 404 };
+    around = {
+      data: {
+        people: [
+          sharedPersonFixture("kai", {
+            name: "Kai Reyes",
+            chapter_id: KAI.chapter.id,
+          }),
+        ],
+        chapters: [KAI.chapter],
+      },
+    };
+    await draw("ch-council");
+    await settle();
+    expect(said()).toEqual(
+      expect.arrayContaining(["Kai Reyes", "Delta Nu Rho", "President"]),
+    );
+    expect(message()).toBeNull();
+    expect(offered()).toEqual([]);
   });
 
   it("says they can't be found, or that they didn't load", async () => {

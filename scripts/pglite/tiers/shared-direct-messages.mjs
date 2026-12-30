@@ -405,6 +405,75 @@ try {
     ["open", "request", "none", "none", "none", "none", "none", "none"],
   );
   await undone(async () => {
+    await q(
+      `insert into school_chapters (school_id, chapter_id, status, is_primary) values ($1, $2, 'active', false)`,
+      [OTHER_SCHOOL, A],
+    );
+    check(
+      "a council vouches for a chapter at the council's own school only",
+      [
+        await checkedAt("A"),
+        await reach("presA", "A", "presO", "O"),
+        await reach("presO", "O", "presA", "A"),
+      ],
+      [["TT"], "none", "none"],
+    );
+  });
+  await undone(async () => {
+    await q(`update school_chapters set status = 'ended' where chapter_id = $1`, [D]);
+    check(
+      "a chapter checked by hand can't be found once it has left the school",
+      [
+        await reach("presA", "A", "presD", "D"),
+        await reach("presD", "D", "presA", "A"),
+      ],
+      ["none", "none"],
+    );
+  });
+  await undone(async () => {
+    await q(`update chapters set council_verified_at = null where id = $1`, [COUNCIL]);
+    check(
+      "a council Frapp hasn't approved checks nobody, itself included",
+      [await checkedAt("A"), await checkedAt("C"), await checkedAt("D")],
+      [[], [], ["TT"]],
+    );
+  });
+  for (const [kind, system] of [
+    ["an alum", "ALUMNI"],
+    ["a new member", "NEW_MEMBER"],
+  ]) {
+    await undone(async () => {
+      await role("outC", "C", "Left out", VIEW, system);
+      await give("officer", "C", ["manage", "outC"]);
+      check(
+        `a council officer who is ${kind} there can't write or be found`,
+        [
+          await reached("officer"),
+          await reach("presA", "A", "officer", "C"),
+          (await one(`select shared_finder_state($1, $2) as s`, [COUNCIL, U.officer])).s,
+        ],
+        [{}, "none", "none"],
+      );
+    });
+  }
+  await undone(async () => {
+    const both = async () => [
+      await reach("presA", "A", "officer", "C"),
+      await reach("officer", "C", "presA", "A"),
+    ];
+    await byHand(SCHOOL, "A", "Alpha", null, null);
+    const linked = await both();
+    await q(
+      `update council_chapters set status = 'suspended' where council_id = $1 and chapter_id = $2`,
+      [COUNCIL, A],
+    );
+    check(
+      "a chapter whose council link is suspended asks first, and so does the council",
+      [linked, await both()],
+      [["open", "open"], ["request", "request"]],
+    );
+  });
+  await undone(async () => {
     await join("officer", "A", ["memA"]);
     await join("both", "A", ["presA"]);
     await join("both", "B", ["presB"]);
@@ -1471,8 +1540,18 @@ try {
         await start("presB", "B", "presD", "D"),
         await send("presB", {}, EMPTY),
         await start("presD", "D", "presB", "B"),
+        (await list("presD")).length,
       ],
-      [IN, "ok", false, "not_found", false, "FR404", false],
+      [IN, "ok", false, "not_found", false, "FR404", "not_found", 0],
+    );
+  });
+  await undone(async () => {
+    await role("bareB", "B", "Bare", []);
+    await give("presB", "B", ["bareB"]);
+    check(
+      "someone whose roles no longer let them see members is out of it, as if they left",
+      [await open("presB"), await open("presA"), await other("presA")],
+      [OUT, IN, ["presB", "Beta", null, true, null]],
     );
   });
   await undone(async () => {

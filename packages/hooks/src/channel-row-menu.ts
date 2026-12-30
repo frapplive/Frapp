@@ -44,6 +44,8 @@ export interface RowMenuChannel {
   hidden?: boolean;
   /** The photo album it keeps, `null` for none (`GET /v1/channels`). */
   photo_album_id?: string | null;
+  /** A number until someone at another chapter has answered. */
+  texts_left?: number | null;
 }
 
 /** A category heading's own rows (#7899), beside New channel there. */

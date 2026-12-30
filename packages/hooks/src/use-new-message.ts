@@ -8,9 +8,11 @@ import {
 import {
   hasNewMessageDraft,
   keepNewMessageDraft,
+  letNewMessageDraftGo,
   readNewMessageDraft,
   stageFirstMessage,
   subscribeNewMessageDrafts,
+  takeOutsideFromDraft,
   writeDraftToOutside,
   type OutsidePerson,
 } from "@repo/chat-core/first-message";
@@ -39,11 +41,14 @@ import {
   useStartDirect,
 } from "./other-chapters";
 import {
+  otherChaptersTitle,
   outsideRows,
+  peopleFailure,
   useFinderState,
   useOtherChaptersRow,
 } from "./other-chapters-view";
 import { isOutsideRow } from "./shared-conversations";
+import { useIsCouncil } from "./tenant-kind";
 import { useCreateGroupDm, useGetOrCreateDm } from "./use-chat";
 import { useBlockedUserIds } from "./use-chat-safety";
 import { useActiveChapterId } from "./use-frapp-client";
@@ -79,6 +84,8 @@ const CONVERSATIONS_SHOWN = 3;
  * Someone at another chapter is written to alone: they are offered only while
  * "To" is empty, and once one is there nobody else is. They live in the draft
  * and nowhere else, since the screen that picks them can stand over this one.
+ * A message to somebody else that was being written waits behind theirs, and
+ * comes back when they leave To or their message has gone.
  *
  * `send` makes the conversation and opens it; the words go with it and are
  * sent there, through the outbox every send goes through
@@ -121,27 +128,35 @@ export function useNewMessage<C extends NewMessageConversation>({
   const outsideFace = useOutsideFace();
   const finder = useFinderState();
   const chaptersRow = useOtherChaptersRow();
+  const isCouncil = useIsCouncil();
 
   // Opens on what was left the last time.
   const [kept] = useState(() => readNewMessageDraft(draftOwner, chapterId));
   const [picked, setPicked] = useState<readonly string[]>(kept.to);
   const [text, setText] = useState(kept.text);
-  const outside = useSyncExternalStore(
+  const { outside = null, aside } = useSyncExternalStore(
     subscribeNewMessageDrafts,
-    () => readNewMessageDraft(draftOwner, chapterId).outside ?? null,
-    () => null,
+    () => readNewMessageDraft(draftOwner, chapterId),
+    () => kept,
   );
-  if (outside && picked.length > 0) setPicked(NO_ONE);
   // Who is signed in became known after it opened: what they kept comes
   // back, unless something has been written here since.
   const [keptFor, setKeptFor] = useState(draftOwner);
+  const [heldOutside, setHeldOutside] = useState(outside);
   if (keptFor !== draftOwner) {
     setKeptFor(draftOwner);
+    setHeldOutside(outside);
     const theirs = readNewMessageDraft(draftOwner, chapterId);
     if (picked.length === 0 && text === "") {
       setPicked(theirs.to);
       setText(theirs.text);
     }
+  } else if (heldOutside !== outside) {
+    // Put in To or taken out of it: the draft says who and what is left.
+    setHeldOutside(outside);
+    const now = readNewMessageDraft(draftOwner, chapterId);
+    setPicked(now.to);
+    setText(now.text);
   }
   const [query, setQuery] = useState("");
   const [starting, setStarting] = useState(false);
@@ -162,9 +177,11 @@ export function useNewMessage<C extends NewMessageConversation>({
     keepNewMessageDraft(
       draftOwner,
       chapterId,
-      outside ? { to: NO_ONE, text, outside } : { to: picked, text },
+      outside
+        ? { to: NO_ONE, text, outside, ...(aside && { aside }) }
+        : { to: picked, text },
     );
-  }, [draftOwner, chapterId, picked, text, outside]);
+  }, [draftOwner, chapterId, picked, text, outside, aside]);
 
   const blockListReady = blockList.status === "ready";
   const people = useMemo(
@@ -234,7 +251,10 @@ export function useNewMessage<C extends NewMessageConversation>({
     const listed = new Set(
       found.flatMap((channel) =>
         isOutsideRow(channel)
-          ? `${channel.person.user_id}:${channel.chapter.id}`
+          ? outsidePersonKey({
+              user_id: channel.person.user_id,
+              chapter: channel.chapter,
+            })
           : [],
       ),
     );
@@ -269,7 +289,7 @@ export function useNewMessage<C extends NewMessageConversation>({
         stageFirstMessage(
           made,
           words,
-          () => keepNewMessageDraft(draftOwner, chapterId, NOTHING),
+          () => letNewMessageDraftGo(draftOwner, chapterId),
           draftOwner,
         );
         openConversation(made);
@@ -289,14 +309,15 @@ export function useNewMessage<C extends NewMessageConversation>({
     })();
   };
 
-  const removeOutside = () => {
-    keepNewMessageDraft(draftOwner, chapterId, { to: NO_ONE, text });
-  };
   const remove = (userId: string) =>
     setPicked((now) => now.filter((id) => id !== userId));
   const searching = query.trim().length > 0;
   const offered = outside ? [] : result.people;
-  const peopleNote = newMessagePeopleNote({ viewerId, roster, blockList });
+  // To someone written to alone, how the list of people is doing is nothing
+  // to them.
+  const peopleNote = outside
+    ? { ready: true, loading: false, note: null }
+    : newMessagePeopleNote({ viewerId, roster, blockList });
   const chips: NewMessageChip[] = outside
     ? [
         {
@@ -304,7 +325,7 @@ export function useNewMessage<C extends NewMessageConversation>({
           name: outside.name,
           // Too small for the letters: they would cover the face.
           face: { ...outsideFace(outside), chapter: undefined },
-          remove: removeOutside,
+          remove: () => takeOutsideFromDraft(draftOwner, chapterId),
         },
       ]
     : picked.map((userId) => ({
@@ -321,12 +342,16 @@ export function useNewMessage<C extends NewMessageConversation>({
     chips,
     /** Whether "To" has anyone, so there is something to send. */
     toSomeone: chips.length > 0,
-    /** The words go to another chapter first, where only text goes. */
-    textOnly: outside !== null,
+    /** Who is in "To" is written to alone: nobody can be added beside them. */
+    alone: outside !== null,
     /** The row that opens the other chapters: over the people, before a name is typed. */
     chaptersRow: searching || chips.length > 0 ? null : chaptersRow,
     /** Who the name found at other chapters, under the chapter's own people. */
     outsidePeople,
+    /** What stands over them: a council's chapters are no one else's. */
+    outsideTitle: otherChaptersTitle(isCouncil),
+    /** Other chapters couldn't be looked in; who is found here still stands. */
+    outsideFailed: peopleFailure(elsewhere),
     pickOutside: (person: OutsidePerson) => {
       writeDraftToOutside(draftOwner, chapterId, person);
       setQuery("");
@@ -384,7 +409,6 @@ export function useNewMessage<C extends NewMessageConversation>({
 }
 
 const NO_ONE: readonly string[] = [];
-const NOTHING = { to: NO_ONE, text: "" };
 
 /** Whether a new message was left unsent, so the pencil says one is kept. */
 export function useNewMessageDraftKept(
