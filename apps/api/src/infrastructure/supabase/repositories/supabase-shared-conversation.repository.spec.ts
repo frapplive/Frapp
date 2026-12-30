@@ -432,6 +432,38 @@ describe('SupabaseSharedConversationRepository', () => {
     expect(ranges).toHaveLength(2);
   });
 
+  describe('conversations nobody can open', () => {
+    const answering = (answer: { data: unknown; error: unknown }) => {
+      const rpc = jest.fn().mockResolvedValue(answer);
+      return {
+        rpc,
+        repo: new SupabaseSharedConversationRepository({ rpc } as never),
+      };
+    };
+
+    it('deletes up to the limit and answers whose files are left', async () => {
+      const { rpc, repo } = answering({ data: [CHANNEL], error: null });
+      await expect(repo.deleteEnded(100)).resolves.toEqual([CHANNEL]);
+      expect(rpc).toHaveBeenCalledWith('delete_ended_shared_conversations', {
+        p_limit: 100,
+      });
+    });
+
+    it('forgets one by its id', async () => {
+      const { rpc, repo } = answering({ data: null, error: null });
+      await repo.forgetEnded(CHANNEL);
+      expect(rpc).toHaveBeenCalledWith('forget_ended_shared_conversation', {
+        p_channel_id: CHANNEL,
+      });
+    });
+
+    it('throws what the database refused', async () => {
+      const { repo } = answering({ data: null, error: { message: 'no' } });
+      await expect(repo.deleteEnded(1)).rejects.toThrow();
+      await expect(repo.forgetEnded(CHANNEL)).rejects.toThrow();
+    });
+  });
+
   describe('findStop', () => {
     const stoppedUntil = (until: string | null) => {
       const chain: Record<string, jest.Mock> = {

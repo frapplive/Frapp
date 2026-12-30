@@ -19,6 +19,7 @@ import { ChatReadStateService } from '../../application/services/chat-read-state
 import { ChatChannelOpenService } from '../../application/services/chat-channel-open.service';
 import { ChatAttachmentService } from '../../application/services/chat-attachment.service';
 import { ChatLinkPreviewService } from '../../application/services/chat-link-preview.service';
+import { EndedSharedConversationSweepService } from '../../application/workers/ended-shared-conversation-sweep.service';
 import { LinkPreviewSweepService } from '../../application/workers/link-preview-sweep.service';
 import { SupabaseChatLinkPreviewRepository } from '../../infrastructure/supabase/repositories/supabase-chat-link-preview.repository';
 import { HttpsLinkTitleFetcher } from '../../infrastructure/link-title/https-link-title.fetcher';
@@ -199,6 +200,8 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     // member's own notification levels. Neither touches the send hot path's
     // ordering; `ChatSendService.sendMessage` calls into the first.
     ChatAttachmentService,
+    // The daily delete of conversations between chapters nobody can open.
+    EndedSharedConversationSweepService,
     ChatNotificationPreferenceService,
     // Link preview cards (#4806): the sender's remove and the image URLs,
     // and the sweep that reads each posted page through the guarded fetcher

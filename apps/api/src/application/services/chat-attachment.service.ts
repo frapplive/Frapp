@@ -1279,6 +1279,34 @@ export class ChatAttachmentService {
     }
   }
 
+  /**
+   * Deletes everything stored for a conversation between chapters whose row is
+   * already gone, uploads that never posted included. Its folder is its own and
+   * nothing is forwarded out of one, so no other message names these files.
+   * **Throws**, unlike the purges above: the caller keeps the id and tries again.
+   */
+  async deleteEndedConversationFiles(channelId: string): Promise<void> {
+    const paths = await this.storedUnder(
+      chatFolder({ id: channelId, chapter_id: null }).replace(/\/$/, ''),
+    );
+    if (paths.length > 0) {
+      await this.storageProvider.deleteFiles(CHAT_BUCKET, paths);
+    }
+  }
+
+  /** Every file under a folder of the chat bucket, at any depth. */
+  private async storedUnder(folder: string): Promise<string[]> {
+    const [files, folders] = await Promise.all([
+      this.storageProvider.listFiles(CHAT_BUCKET, folder),
+      this.storageProvider.listFolders(CHAT_BUCKET, folder),
+    ]);
+    const paths = [...files];
+    for (const name of folders) {
+      paths.push(...(await this.storedUnder(`${folder}/${name}`)));
+    }
+    return paths;
+  }
+
   private async discardUnsent(
     chapterId: string,
     attachments: readonly { storage_path: string; content_type: string }[],

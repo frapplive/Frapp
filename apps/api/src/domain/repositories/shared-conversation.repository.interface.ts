@@ -261,4 +261,12 @@ export interface ISharedConversationRepository {
   stop(stop: Omit<ChatSharedStop, 'created_at'>): Promise<void>;
   /** Nothing happens when there is no stop to lift. */
   liftStop(userId: string): Promise<void>;
+  /**
+   * Notes which conversations nobody can open, and deletes up to `limit` that
+   * nobody could for a year. Answers the ids whose files are still stored, those
+   * an earlier call answered included, until {@link forgetEnded}.
+   */
+  deleteEnded(limit: number): Promise<string[]>;
+  /** The files of one {@link deleteEnded} answered are gone too. */
+  forgetEnded(channelId: string): Promise<void>;
 }

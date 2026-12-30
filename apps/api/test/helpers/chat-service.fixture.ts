@@ -336,6 +336,8 @@ export async function createChatServiceFixture() {
     findStop: jest.fn().mockResolvedValue(null),
     stop: jest.fn().mockResolvedValue(undefined),
     liftStop: jest.fn().mockResolvedValue(undefined),
+    deleteEnded: jest.fn().mockResolvedValue([]),
+    forgetEnded: jest.fn().mockResolvedValue(undefined),
   };
 
   // Message threads (#3785): auto-follow and the read cursor on a thread send.

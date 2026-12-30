@@ -1517,6 +1517,14 @@ export interface Database {
         Returns: boolean;
       };
       /**
+       * `20261230192623`. Deletes the conversations between chapters nobody could
+       * open for a year, and answers every one whose files are still stored.
+       */
+      delete_ended_shared_conversations: {
+        Args: { p_limit: number };
+        Returns: string[];
+      };
+      /**
        * `20261229031225`. Deletes minutes with everything that goes with
        * them, held for `restore_minutes`; false when there were none.
        */
@@ -1669,6 +1677,14 @@ export interface Database {
           p_left_out_author_ids?: string[] | null;
         };
         Returns: boolean;
+      };
+      /**
+       * `20261230192623`. The files of one `delete_ended_shared_conversations`
+       * answered are gone, so it isn't answered again.
+       */
+      forget_ended_shared_conversation: {
+        Args: { p_channel_id: string };
+        Returns: undefined;
       };
       /**
        * `20261229211933` (#9340). Reports to Frapp, newest first, or the one named by
