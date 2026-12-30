@@ -23,20 +23,19 @@ export function smallCopyStyle(url: string): CSSProperties {
 }
 
 /**
- * Which URL a photo draws and its blur: the preview copy when there is one,
- * the original when there is not or the preview fails to load, and the
+ * Which of a photo's copies is drawn, and its blur: the first of its links,
+ * the next when that one fails to load, and the
  * ThumbHash placeholder until the image paints. `src` is null when neither
  * loads: the links in a list held for over an hour have expired, and the list
  * read again brings new ones, which are tried afresh. Spread `onLoad` and `onError`
  * onto the `<img>`.
  */
 export function usePhotoSource({
-  previewUrl,
-  url,
+  links,
   thumbhash,
 }: {
-  previewUrl: string | null | undefined;
-  url: string;
+  /** Its copies, the one to draw first. */
+  links: readonly (string | null | undefined)[];
   thumbhash: string | null | undefined;
 }): {
   src: string | null;
@@ -47,15 +46,14 @@ export function usePhotoSource({
 } {
   const [failed, setFailed] = useState<readonly string[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const src =
-    [previewUrl, url].find((link) => link && !failed.includes(link)) ?? null;
+  const src = links.find((link) => link && !failed.includes(link)) ?? null;
   return {
     src,
     placeholder: loaded && src ? null : thumbhashPlaceholderUrl(thumbhash),
     loaded,
     onLoad: () => setLoaded(true),
     onError: () => {
-      if (src) setFailed((links) => [...links, src]);
+      if (src) setFailed((before) => [...before, src]);
     },
   };
 }

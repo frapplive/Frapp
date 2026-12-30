@@ -72,7 +72,7 @@ exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (rai
     "title": "string or null",
     "user_id": "string",
   },
-  "shape": 1,
+  "shape": 2,
   "tasks": [
     "assignee_id",
     "confirmed_at",
@@ -81,14 +81,17 @@ exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (rai
     "due_date",
     "group_id",
     "id",
+    "id",
     "meeting_id",
     "point_reward",
     "points_awarded",
     "proof_kind",
     "sent_back_at",
     "status",
+    "status",
     "stored_status",
     "title",
+    "to_due_date",
   ],
 }
 `;

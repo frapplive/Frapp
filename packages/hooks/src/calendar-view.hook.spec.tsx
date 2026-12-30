@@ -139,28 +139,6 @@ function render() {
   };
 }
 
-describe("the tasks this device kept", () => {
-  it("are marked as the copy only while the first read is out", () => {
-    const KEPT = keptShellFrom(
-      (part) => (part === "tasks" ? [task(null, {})] : undefined),
-      null,
-    );
-    const onlyKept = () =>
-      renderHook(() => useCalendarData(NOW), {
-        wrapper: ({ children }: { children: ReactNode }) =>
-          createElement(KeptShellContextProvider, { value: KEPT }, children),
-      }).result.current.onlyKept;
-    reads.tasks = undefined;
-    expect(onlyKept()).toBe(true);
-    // Offline or refused, the days are drawn from the copy.
-    reads.tasksFetchStatus = "paused";
-    expect(onlyKept()).toBe(false);
-    reads.tasksFetchStatus = "fetching";
-    reads.tasks = [];
-    expect(onlyKept()).toBe(false);
-  });
-});
-
 /** The Calendar drawn while its events are still being read (#8691). */
 describe("the events this device kept", () => {
   const KEPT = keptShellFrom(

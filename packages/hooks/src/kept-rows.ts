@@ -32,7 +32,7 @@ const KEPT_ROW_FUTURE_SLACK_MS = 60_000;
  * Raise it when a kept answer's fields change: `kept-shape.spec.ts` fails
  * until you do.
  */
-export const KEPT_ROW_SHAPE = 1;
+export const KEPT_ROW_SHAPE = 2;
 
 /** One kept answer, as stored. */
 export interface KeptRow {

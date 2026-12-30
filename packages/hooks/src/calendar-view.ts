@@ -1174,8 +1174,6 @@ export function useCalendarData(
     tasks,
     /** The same tasks as their read has them, for a note's box to tick. */
     taskRows,
-    /** Those are this device's copy, and the first live read is on its way. */
-    onlyKept: keptTasks !== undefined && onFirstTry(tasksQuery),
     birthdays,
     attendance,
     requiredEvents: requiredQuery.data,

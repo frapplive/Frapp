@@ -13,7 +13,7 @@ const SMALL = "https://storage.test/one-small.jpg";
 describe("which copy of a photo is drawn", () => {
   it("is the smaller one, and the original once that fails", () => {
     const { result } = renderHook(() =>
-      usePhotoSource({ previewUrl: SMALL, url: URL_OF, thumbhash: null }),
+      usePhotoSource({ links: [SMALL, URL_OF], thumbhash: null }),
     );
     expect(result.current.src).toBe(SMALL);
     act(() => result.current.onError());
@@ -24,7 +24,7 @@ describe("which copy of a photo is drawn", () => {
 
   it("is the blur once its links have expired, until new ones come", () => {
     const { result, rerender } = renderHook(
-      ({ url }) => usePhotoSource({ previewUrl: null, url, thumbhash: "HASH" }),
+      ({ url }) => usePhotoSource({ links: [url], thumbhash: "HASH" }),
       { initialProps: { url: URL_OF } },
     );
     act(() => result.current.onLoad());
@@ -39,7 +39,7 @@ describe("which copy of a photo is drawn", () => {
 
   it("says once it has loaded, and drops the blur then and not before", () => {
     const { result } = renderHook(() =>
-      usePhotoSource({ previewUrl: null, url: URL_OF, thumbhash: "HASH" }),
+      usePhotoSource({ links: [null, URL_OF], thumbhash: "HASH" }),
     );
     expect(result.current).toMatchObject({
       src: URL_OF,

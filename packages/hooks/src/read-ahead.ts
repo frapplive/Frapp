@@ -1,13 +1,19 @@
 import { useEffect, useRef } from "react";
 import {
   focusManager,
+  hashKey,
   onlineManager,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
 import { isRetryableFailure } from "@repo/api-sdk";
-import { usePageReads, type PageWithReads } from "./place-reads";
-import { deviceConnection, mayWarm, type WarmRead } from "./warm-reads";
+import { PLACE_READS, usePageReads, type PageWithReads } from "./place-reads";
+import {
+  deviceConnection,
+  mayWarm,
+  startRead,
+  type WarmRead,
+} from "./warm-reads";
 
 /**
  * Loading every page's list before anyone presses it (Paul, 2026-12-30, the
@@ -27,28 +33,23 @@ export const AHEAD_OLD_MS = 30 * 60_000;
 /** The app has settled once nothing has been loading for this long. */
 export const AHEAD_QUIET_MS = 500;
 
-/** The pages' lists in the order they are read: the ones opened most first. */
-const AHEAD_PAGES: readonly PageWithReads[] = [
-  "calendar",
-  "resources",
-  "directory",
-  "photos",
-  "recruitment",
-  "profile",
-  "councilCalendar",
-  "councilChapters",
-  "suggestions",
-];
+/** After a failure that may pass, the list waits this long for another try. */
+export const AHEAD_RETRY_MS = 5 * 60_000;
+
+/**
+ * When a list that failed may be tried again, for each cache. Kept here
+ * because a read that never answered is dropped from it (`startRead`).
+ */
+const tryAgainAt = new WeakMap<QueryClient, Map<string, number>>();
 
 /** Whether a list is worth reading: never read, changed since, or old. */
-function isDue(queryClient: QueryClient, { queryKey }: WarmRead): boolean {
+function isDue(queryClient: QueryClient, { queryKey, when }: WarmRead) {
+  if (when && !when(queryClient)) return false;
+  const again = tryAgainAt.get(queryClient)?.get(hashKey(queryKey)) ?? 0;
+  if (Date.now() < again) return false;
   const state = queryClient.getQueryState(queryKey);
   if (!state) return true;
   if (state.fetchStatus !== "idle") return false;
-  if (state.status === "error" && !isRetryableFailure(state.error)) {
-    // Refused: the answer would be the same.
-    return Date.now() - state.errorUpdatedAt > AHEAD_OLD_MS;
-  }
   return (
     state.data === undefined ||
     state.isInvalidated ||
@@ -86,7 +87,7 @@ function whenQuiet(
 /**
  * Reads the lists that are due, one at a time, giving way to anything the
  * member asks for in between. Stops where the app is hidden or offline, or at
- * a failure that may pass, for the next time to carry on from.
+ * a failure that may pass. The next time goes on past that one.
  */
 export async function readAhead(
   queryClient: QueryClient,
@@ -100,9 +101,17 @@ export async function readAhead(
     if (signal.aborted) return;
     if (!focusManager.isFocused() || !onlineManager.isOnline()) return;
     if (!isDue(queryClient, read)) continue;
-    await read.start(queryClient);
-    const after = queryClient.getQueryState(read.queryKey);
-    if (after?.status === "error" && isRetryableFailure(after.error)) return;
+    const error = await startRead(queryClient, read);
+    if (error === null) continue;
+    // Refused, the answer would be the same for a good while.
+    const passes = isRetryableFailure(error);
+    const waits = tryAgainAt.get(queryClient) ?? new Map<string, number>();
+    tryAgainAt.set(queryClient, waits);
+    waits.set(
+      hashKey(read.queryKey),
+      Date.now() + (passes ? AHEAD_RETRY_MS : AHEAD_OLD_MS),
+    );
+    if (passes) return;
   }
 }
 
@@ -120,7 +129,9 @@ export function useReadPagesAhead(at: string | null): void {
   useEffect(() => {
     look.current = () => {
       if (running.current || !mayWarm(deviceConnection())) return;
-      const reads = AHEAD_PAGES.flatMap((page) => readsOf(page) ?? []);
+      const reads = (Object.keys(PLACE_READS) as PageWithReads[]).flatMap(
+        (page) => readsOf(page) ?? [],
+      );
       const run = new AbortController();
       running.current = run;
       void readAhead(queryClient, reads, run.signal).finally(() => {

@@ -116,6 +116,7 @@ describe("WarmAhead", () => {
       kind: "folder",
       id: "House",
     });
+    expect(warmTargetOf("/messages?channel=c1")?.channelId).toBe("c1");
     expect(warmTargetOf("/settings")).toBeNull();
     // One no browser can read, as a message may hold.
     expect(warmTargetOf("https://[bad")).toBeNull();

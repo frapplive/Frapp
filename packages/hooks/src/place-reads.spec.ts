@@ -32,6 +32,7 @@ function warm(
   return {
     start,
     cache,
+    client: queryClient,
     paths: () => GET.mock.calls.map(([path]) => path).sort(),
   };
 }
@@ -97,6 +98,36 @@ describe("PLACE_READS", () => {
     expect(warm("directory", { access }).paths()).not.toContain(
       "/v1/pledge-classes",
     );
+  });
+
+  it("starts who asked to join for a council's Directory, for who invites", () => {
+    const access = {
+      permissions: [],
+      enabledModules: null,
+      kind: "council" as const,
+    };
+    const asks = "/v1/council/join-requests";
+    const permissions = ["members:invite"];
+    expect(warm("directory", { access, permissions }).paths()).toContain(asks);
+    expect(warm("directory", { access }).paths()).not.toContain(asks);
+    expect(warm("directory", { permissions }).paths()).not.toContain(asks);
+  });
+
+  it("starts a council's officers only once Frapp has approved it", () => {
+    const permissions = ["council:chapters_manage"];
+    const officers = "/v1/council/officers";
+    const chapters = warm("councilChapters", { permissions });
+    expect(chapters.paths()).not.toContain(officers);
+    const review = (status: string) => {
+      chapters.client.setQueryData(["council", "chapter-1"], {
+        review: { status },
+      });
+      chapters.start();
+    };
+    review("waiting");
+    expect(chapters.paths()).not.toContain(officers);
+    review("approved");
+    expect(chapters.paths()).toContain(officers);
   });
 
   it("asks for the invited list only for someone who can invite", () => {

@@ -86,7 +86,7 @@ export function CalendarPage({
   );
   const data = useCalendarData(now, [wall.page, day]);
   const schedule = useCalendarSchedule(data, now, day);
-  const waiting = useWaitingOnYou(data);
+  const waiting = useWaitingOnYou(data.taskRows);
   // As this browser last saw them until the live ones land (#8691), so New
   // doesn't arrive late. The form it opens checks the live ones.
   const { permissions } = useShellLook().access;

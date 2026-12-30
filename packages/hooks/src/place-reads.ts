@@ -2,6 +2,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import {
   can,
+  councilPending,
   hasCouncilCalendar,
   hasCouncilChapters,
   hasShellPlace,
@@ -17,6 +18,8 @@ import { councilChaptersQuery } from "./use-council-chapters";
 import { councilEventsQuery } from "./use-council-events";
 import { documentsQuery, documentsSummaryQuery } from "./use-documents";
 import { eventTypesQuery } from "./use-event-types";
+import { councilOfficersQuery } from "./use-council-officers";
+import { councilQuery } from "./use-councils";
 import { eventQuery, eventsQuery } from "./use-events";
 import {
   useActiveChapterId,
@@ -24,6 +27,7 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { invitedListQuery } from "./use-invites";
+import { joinRequestsQuery } from "./use-join-requests";
 import { meetingsQuery } from "./use-meetings";
 import { membersQuery } from "./use-members";
 import { photoAlbumQuery, photoAlbumsQuery } from "./use-photo-albums";
@@ -58,10 +62,11 @@ export type PlaceReadContext = {
 
 /**
  * The shell's pages that open on reads of their own: its places, and the ones
- * a council, your menu or a button leads to.
+ * a council, your menu or a button leads to. Messages opens on the channel
+ * list the shell holds, and Chapter settings on its own window.
  */
 export type PageWithReads =
-  | ShellPlace
+  | Exclude<ShellPlace, "messages" | "chapterSettings">
   | "profile"
   | "suggestions"
   | "councilCalendar"
@@ -78,14 +83,12 @@ export type PageWithReads =
  * page, not only one with a row in the sidebar.
  *
  * Reads the shell already holds (you, the chapter, your grants, the roster's
- * names, the channel list) are left out. Messages and Chapter settings have
- * none of their own to start.
+ * names, the channel list) are left out. In the order they are read ahead: the
+ * pages opened most first.
  */
 export const PLACE_READS: Readonly<
   Record<PageWithReads, (ctx: PlaceReadContext) => WarmRead[]>
 > = {
-  messages: () => [],
-  chapterSettings: () => [],
   calendar: ({ client, chapterId, meetingsOn }) => [
     one(eventsQuery(client, chapterId)),
     one(tasksQuery(client, chapterId)),
@@ -105,13 +108,19 @@ export const PLACE_READS: Readonly<
       ? []
       : [one(pledgeClassesQuery(client, chapterId))]),
     ...(can("members:invite", permissions)
-      ? [one(invitedListQuery(client, chapterId))]
+      ? [
+          one(invitedListQuery(client, chapterId)),
+          // Who asked to join leads a council's list.
+          ...(access.kind === "council"
+            ? [one(joinRequestsQuery(client, chapterId))]
+            : []),
+        ]
       : []),
   ],
+  photos: ({ client, chapterId }) => [one(photoAlbumsQuery(client, chapterId))],
   recruitment: ({ client, chapterId }) => [
     one(rushPipelineQuery(client, chapterId)),
   ],
-  photos: ({ client, chapterId }) => [one(photoAlbumsQuery(client, chapterId))],
   profile: ({ client, chapterId, access }) => [
     ...(isModuleEnabled(access.enabledModules, "points")
       ? [one(myPointsQuery(client, chapterId, "semester"))]
@@ -120,14 +129,27 @@ export const PLACE_READS: Readonly<
       ? [one(activityStandingQuery(client, chapterId))]
       : []),
   ],
-  suggestions: ({ client, chapterId }) => [
-    firstPage(suggestionBoardQuery(client, chapterId)),
-  ],
   councilCalendar: ({ client, chapterId }) => [
     one(councilEventsQuery(client, chapterId)),
   ],
-  councilChapters: ({ client, chapterId }) => [
-    one(councilChaptersQuery(client, chapterId)),
+  councilChapters: ({ client, chapterId, permissions }) => {
+    const council = councilQuery(client, chapterId);
+    return [
+      one(councilChaptersQuery(client, chapterId)),
+      one(council),
+      // Refused until Frapp has approved the council, as its own read says.
+      ...(can("council:chapters_manage", permissions)
+        ? [
+            one(councilOfficersQuery(client, chapterId), (queryClient) => {
+              const read = queryClient.getQueryData(council.queryKey);
+              return read !== undefined && !councilPending(read.review);
+            }),
+          ]
+        : []),
+    ];
+  },
+  suggestions: ({ client, chapterId }) => [
+    firstPage(suggestionBoardQuery(client, chapterId)),
   ],
 };
 
@@ -241,11 +263,14 @@ export function usePageReads(): (page: PageWithReads) => WarmRead[] | null {
  * a connection that asks to save data it does nothing. While the access check
  * is out the reads wait with every other one.
  */
-export function useWarmPlace(): (page: PageWithReads) => void {
+export function useWarmPlace(): (page: PageWithReads | ShellPlace) => void {
   const queryClient = useQueryClient();
   const readsOf = usePageReads();
   return useCallback(
-    (page) => startReads(queryClient, readsOf(page) ?? [], deviceConnection()),
+    (page) => {
+      if (page === "messages" || page === "chapterSettings") return;
+      startReads(queryClient, readsOf(page) ?? [], deviceConnection());
+    },
     [queryClient, readsOf],
   );
 }

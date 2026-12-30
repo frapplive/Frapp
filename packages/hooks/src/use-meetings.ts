@@ -73,7 +73,9 @@ export function meetingsQuery(
       if (error) throw error;
       return data;
     },
-    gcTime: KEPT_WHILE_OPEN,
+    // One event's minutes are no page's list, and "none" held from an hour
+    // ago would say posted minutes are gone.
+    ...(eventId ? {} : { gcTime: KEPT_WHILE_OPEN }),
   });
 }
 

@@ -207,7 +207,7 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     title: SHELL_PLACE_NAMES.messages,
     row: "messages",
     closes: false,
-    reads: "messages",
+    reads: { none: "the shell already holds them" },
   },
   {
     path: PAGE_PATHS.councilCalendar,
@@ -302,7 +302,7 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     title: SHELL_PLACE_NAMES.chapterSettings,
     row: null,
     closes: true,
-    reads: "chapterSettings",
+    reads: { none: "its own window loads them" },
   },
   {
     path: "/settings/chapter/[page]",

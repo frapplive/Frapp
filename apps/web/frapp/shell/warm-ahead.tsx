@@ -19,7 +19,7 @@ import {
   prefetchConversationMessages,
 } from "../chat/prefetch-conversation";
 import { useKeepPagesReady } from "./page-views";
-import { CHAT_PATH, SHELL_PAGES } from "./pages";
+import { CHAT_PATH, PLACE_PATHS, SHELL_PAGES } from "./pages";
 import { usePrefetchPages } from "@repo/ui/web/page-move";
 
 /** What an address opens, as far as starting its reads goes. */
@@ -46,7 +46,8 @@ export function warmTargetOf(address: string): WarmTarget | null {
   const url = new URL(address, window.location.origin);
   if (url.origin !== window.location.origin) return null;
   const place = readsAt(url.pathname);
-  if (!place && url.pathname !== CHAT_PATH) return null;
+  const chats = [CHAT_PATH, PLACE_PATHS.messages].includes(url.pathname);
+  if (!place && !chats) return null;
   const id = (param: string) => url.searchParams.get(param);
   const { events, photos, chat, documents } = WEB_ADDRESS_PARAMS;
   let record: WarmTarget["record"] = null;
@@ -62,10 +63,7 @@ export function warmTargetOf(address: string): WarmTarget | null {
     const folder = id(documents.folder);
     if (folder) record = { kind: "folder", id: folder };
   }
-  const channelId =
-    place === "messages" || url.pathname === CHAT_PATH
-      ? id(chat.channel)
-      : null;
+  const channelId = chats ? id(chat.channel) : null;
   return {
     path: url.pathname,
     address: url.pathname + url.search,

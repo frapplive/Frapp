@@ -71,11 +71,7 @@ vi.mock("./use-user", () => ({
   useViewerUserId: () => "me",
 }));
 
-import {
-  useCalendarTaskView,
-  useDueTaskCount,
-  useWaitingOnYou,
-} from "./calendar-task-view";
+import { useCalendarTaskView, useDueTaskCount } from "./calendar-task-view";
 import { TASK_PAGE_SIZE, taskKeys, useUpdateTaskStatus } from "./use-tasks";
 
 const SUGGESTION = {
@@ -537,23 +533,5 @@ describe("useDueTaskCount (#8448)", () => {
       resolvePatch!({ data: { ok: true }, error: null });
     });
     unmount();
-  });
-});
-
-/** Over the days, a card that arrives late pushes them down. */
-describe("what waits on you, from the copy this device kept", () => {
-  const waiting = (onlyKept: boolean) =>
-    renderHook(() => useWaitingOnYou({ taskRows: [], onlyKept })).result
-      .current;
-
-  it("isn't known for someone who confirms tasks, until the read lands", () => {
-    state.permissions = ["tasks:manage"];
-    expect(waiting(true)).toBeNull();
-    expect(waiting(false)).toEqual([]);
-  });
-
-  it("is nothing for anyone else", () => {
-    state.permissions = [];
-    expect(waiting(true)).toEqual([]);
   });
 });

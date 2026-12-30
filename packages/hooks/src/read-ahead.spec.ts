@@ -4,7 +4,12 @@ import {
   onlineManager,
 } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AHEAD_OLD_MS, AHEAD_QUIET_MS, readAhead } from "./read-ahead";
+import {
+  AHEAD_OLD_MS,
+  AHEAD_QUIET_MS,
+  AHEAD_RETRY_MS,
+  readAhead,
+} from "./read-ahead";
 import { one } from "./warm-reads";
 
 /** A read that answers when told to. */
@@ -107,26 +112,40 @@ describe("readAhead", () => {
     expect(fresh.queryFn).not.toHaveBeenCalled();
   });
 
-  it("stops where the server can't be reached, and goes on past a refusal", async () => {
+  it("stops where the server can't be reached, and goes on past it next time", async () => {
     const [a, b] = [pending("a"), pending("b")];
     void run([a, b]);
     await wait(AHEAD_QUIET_MS + 50);
     a.fail({ statusCode: 503 });
     await wait(50);
     expect(b.queryFn).not.toHaveBeenCalled();
+    // As if it had never been asked, or its page opens as one that failed.
+    expect(queryClient.getQueryState(["a"])).toBeUndefined();
 
+    void run([a, b]);
+    await wait(AHEAD_QUIET_MS + 50);
+    expect(a.queryFn).toHaveBeenCalledTimes(1);
+    expect(b.queryFn).toHaveBeenCalledTimes(1);
+    b.answer();
+
+    await wait(AHEAD_RETRY_MS);
+    void run([a, b]);
+    await wait(AHEAD_QUIET_MS + 50);
+    expect(a.queryFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes on past a refusal, and doesn't ask it again soon", async () => {
+    const [a, b] = [pending("a"), pending("b")];
     void run([a, b]);
     await wait(AHEAD_QUIET_MS + 50);
     a.fail({ statusCode: 403 });
     await wait(50);
     expect(b.queryFn).toHaveBeenCalledTimes(1);
-
-    // Refused: not asked again on the next look.
     b.answer();
-    await wait(50);
+    await wait(AHEAD_RETRY_MS);
     void run([a, b]);
     await wait(AHEAD_QUIET_MS + 50);
-    expect(a.queryFn).toHaveBeenCalledTimes(2);
+    expect(a.queryFn).toHaveBeenCalledTimes(1);
   });
 
   it("starts nothing hidden, offline or once the chapter has changed", async () => {
@@ -138,6 +157,8 @@ describe("readAhead", () => {
     onlineManager.setOnline(false);
     void run([a]);
     await wait(AHEAD_QUIET_MS + 50);
+    // Not left waiting for the network either, to start by itself.
+    expect(queryClient.getQueryState(["a"])).toBeUndefined();
     onlineManager.setOnline(true);
     const chapter = new AbortController();
     void run([a], chapter.signal);

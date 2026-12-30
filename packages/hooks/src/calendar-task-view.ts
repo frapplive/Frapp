@@ -42,7 +42,6 @@ import {
   useAiSuggestions,
   type AiSuggestion,
 } from "./use-ai-suggestions";
-import type { CalendarData } from "./calendar-view";
 import { useKeptShell } from "./kept-shell";
 import { onFirstTry } from "./first-try";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
@@ -739,14 +738,9 @@ export type WaitingOnYou = {
 /**
  * The same, over the Calendar's days, from the read those days are from. Null
  * while something waits and whether it waits on the viewer isn't known yet:
- * the days under it hold until then, since it would push them down. The copy
- * a device keeps has only the member's own tasks and the ones they gave, so
- * for someone who confirms tasks it can't say nothing waits (`onlyKept`).
+ * the days under it hold until then, since it would push them down.
  */
-export function useWaitingOnYou({
-  taskRows,
-  onlyKept,
-}: Pick<CalendarData, "taskRows" | "onlyKept">): WaitingOnYou[] | null {
+export function useWaitingOnYou(taskRows: unknown): WaitingOnYou[] | null {
   const { nameFor } = useMemberDisplayNames();
   const kept = useKeptShell();
   const viewerId = useViewerUserId() ?? kept?.me?.id ?? null;
@@ -768,7 +762,6 @@ export function useWaitingOnYou({
       })),
     [taskRows, viewerId, canManage, nameFor],
   );
-  if (onlyKept && canManage) return null;
   return unknown && waiting.length > 0 ? null : waiting;
 }
 
