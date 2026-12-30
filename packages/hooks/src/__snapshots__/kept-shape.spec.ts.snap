@@ -3,6 +3,13 @@
 exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (raise it, then run with -u) 1`] = `
 {
   "ai": "boolean",
+  "albums": [
+    "covered",
+    "id",
+    "limited_to",
+    "photo_count",
+    "title",
+  ],
   "arrangement": {
     "collapsed_sections": "list of string",
     "hide_muted": "boolean",
@@ -15,6 +22,7 @@ exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (rai
     "name",
   ],
   "chapter": {
+    "accent_color": "string or null",
     "branding?": "object",
     "enabled_modules?": "each boolean",
     "kind?": "chapter | council",
@@ -22,6 +30,7 @@ exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (rai
     "name": "string",
     "recruitment_model?": "open_bidding | formal | none or null",
     "theme_palette?": "object",
+    "university": "string",
   },
   "events": {
     "attendance_picks": "EventAttendancePicksDto {"not_invited":"list of string","optional":"list of string","required":"list of string"} or null",
@@ -52,6 +61,26 @@ exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (rai
     "timing": "timed | all_day | time_tbd",
     "unheld_role_ids?": "list of string or null",
   },
+  "files": [
+    "content_type",
+    "created_at",
+    "drive_file_id",
+    "drive_modified_at",
+    "ending",
+    "folder",
+    "id",
+    "meeting_id",
+    "pinned_at",
+    "title",
+  ],
+  "folders": [
+    "drive_folder_id",
+    "facts",
+    "id",
+    "minutes_series_key",
+    "name",
+    "pinned_at",
+  ],
   "home": [
     "setup",
     "now",
@@ -72,7 +101,11 @@ exports[`the shape of what a device keeps > is the one KEPT_ROW_SHAPE names (rai
     "title": "string or null",
     "user_id": "string",
   },
-  "shape": 2,
+  "shape": 3,
+  "stars": [
+    "document_ids",
+    "folder_ids",
+  ],
   "tasks": [
     "assignee_id",
     "confirmed_at",

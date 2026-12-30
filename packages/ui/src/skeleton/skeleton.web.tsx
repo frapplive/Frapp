@@ -101,11 +101,12 @@ export function SkeletonRow({
 }
 
 /** An event's ticket that is loading, the bigger next one, or a meeting's. */
-export function SkeletonTicket(kind: SkeletonTicketProps) {
+export function SkeletonTicket({ height, ...kind }: SkeletonTicketProps) {
   return (
     <span
       aria-hidden="true"
       className={uiClass("ticket", { ticket: ticketKind(kind) })}
+      style={height === undefined ? undefined : { height }}
     />
   );
 }

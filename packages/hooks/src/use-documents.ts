@@ -28,13 +28,18 @@ export function documentListsKey(chapterId: string | null) {
   return ["documents", chapterId, "list"] as const;
 }
 
+/** What Resources' summary is kept under. */
+export function documentsSummaryKey(chapterId: string | null) {
+  return ["documents", chapterId, "summary"] as const;
+}
+
 /** The read useDocumentsSummary makes, for a screen that loads it ahead. */
 export function documentsSummaryQuery(
   client: FrappClient,
   chapterId: string | null,
 ) {
   return queryOptions({
-    queryKey: ["documents", chapterId, "summary"],
+    queryKey: documentsSummaryKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/documents/summary", {
         signal,
@@ -830,8 +835,27 @@ export interface DocumentStarIds {
 
 const NO_STARS: DocumentStarIds = { folder_ids: [], document_ids: [] };
 
-function starsKey(chapterId: string | null | undefined) {
+export function documentStarsKey(chapterId: string | null | undefined) {
   return ["documents", chapterId, "stars"] as const;
+}
+
+/** The read useDocumentStars makes, for a screen that loads it ahead. */
+export function documentStarsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: documentStarsKey(chapterId),
+    queryFn: async ({ signal }): Promise<DocumentStarIds> => {
+      const { data, error } = await client.GET("/v1/documents/stars", {
+        signal,
+      });
+      if (error) throw error;
+      return data ?? NO_STARS;
+    },
+    staleTime: 300_000,
+    gcTime: KEPT_WHILE_OPEN,
+  });
 }
 
 /**
@@ -842,18 +866,10 @@ export function useDocumentStars(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: starsKey(chapterId),
+    ...documentStarsQuery(client, chapterId),
     // The route is behind the documents module: a caller that reads no
     // library (Backwork alone, a council) asks for none (#7900).
     enabled: options?.enabled ?? true,
-    queryFn: async ({ signal }): Promise<DocumentStarIds> => {
-      const { data, error } = await client.GET("/v1/documents/stars", {
-        signal,
-      });
-      if (error) throw error;
-      return data ?? NO_STARS;
-    },
-    staleTime: 300_000,
   });
 }
 
@@ -908,7 +924,7 @@ export function useSetDocumentStar() {
       if (error) throw error;
     },
     onMutate: async ({ target, starred }) => {
-      const key = starsKey(chapterId);
+      const key = documentStarsKey(chapterId);
       await queryClient.cancelQueries({ queryKey: key });
       queryClient.setQueryData<DocumentStarIds>(key, (current) =>
         withStar(current ?? NO_STARS, target, starred),

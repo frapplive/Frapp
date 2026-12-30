@@ -20,6 +20,8 @@ export function documentReadMocks(source: {
   /** What an Office file's PDF copy is read as: none when left out. */
   preview?: { state: string; url: string | null };
   rereadPreview?: () => void;
+  /** The member's own stars. */
+  stars?: unknown;
 }) {
   const every = () =>
     source.files ??
@@ -38,6 +40,11 @@ export function documentReadMocks(source: {
     };
   };
   return {
+    useDocumentStars: () => ({
+      data: source.stars,
+      isError: false,
+      error: null,
+    }),
     useDocuments: (options?: { folder?: string; enabled?: boolean }) =>
       read(options?.enabled !== false, () =>
         options?.folder === undefined

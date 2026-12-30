@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import type { components } from "@repo/api-sdk";
 import {
   CONTROL_WORDS,
   DOCUMENT_FOLDER_PATH_SEPARATOR,
@@ -22,12 +21,18 @@ import {
   searchResources,
   type ResourceIndex,
   type ResourcePlace,
+  type ResourceDocumentRow,
+  type ResourceFolderRow,
 } from "./resources-browse";
 import type { LibraryDocument } from "./document-library";
-import { isSettledRefusal } from "./held-row";
+import { isSettledRefusal, type HeldRowFailure } from "./held-row";
+import { stillDocuments } from "./kept-lists";
+import { useStillList } from "./still-list";
+import { useKeptShell, useWhileOut } from "./kept-shell";
 import {
   useDocument,
   useDocumentAccessOptions,
+  useDocumentStars,
   useDocuments,
   useDocumentsSummary,
   useHeldDocument,
@@ -50,14 +55,7 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * (`useResourceSearchLibrary`): a real chapter's is 4,172 files.
  */
 
-export type ResourceFolderRow = components["schemas"]["DocumentFolderDto"] &
-  Partial<
-    Pick<
-      components["schemas"]["CountedDocumentFolderDto"],
-      "files" | "changed_at"
-    >
-  >;
-export type ResourceDocumentRow = components["schemas"]["ChapterDocumentDto"];
+export type { ResourceDocumentRow, ResourceFolderRow };
 
 export type ResourcesIndex = ResourceIndex<
   ResourceFolderRow,
@@ -368,6 +366,30 @@ export function placeFromParam(
 }
 
 /** Nothing in the library, and no folder: Resources' day one (R4Empty). */
+/**
+ * What Resources' own page lists of the files. While the library is out
+ * (`still`), the member's kept stars stand for the live ones, and
+ * `starredComing` counts the starred folders whose names weren't kept: bars
+ * hold their rows, so nothing under them moves.
+ */
+export function useResourcesTop(
+  index: ResourcesIndex,
+  { still, meetingsApart }: { still: boolean; meetingsApart: boolean },
+): ResourcesTop & { starredComing: number } {
+  const read = useDocumentStars();
+  const kept = useWhileOut(read, useKeptShell()?.stars);
+  const stars = read.data ?? kept;
+  return useMemo(
+    () => ({
+      ...resourcesTop(index, stars, { meetingsApart }),
+      starredComing: still
+        ? (stars?.folder_ids ?? []).filter((id) => !index.byKey.has(id)).length
+        : 0,
+    }),
+    [index, stars, still, meetingsApart],
+  );
+}
+
 export function isResourcesDayOne(index: ResourcesIndex): boolean {
   return index.documents.length === 0 && index.byKey.size === 0;
 }
@@ -383,6 +405,13 @@ export function mayUploadHere(
 export type ResourcesData = {
   /** The library as places, once both lists are in. */
   index: ResourcesIndex | null;
+  /**
+   * The names this device kept, while the library is out: what Resources' own
+   * page draws until then, and nothing else does.
+   */
+  still: ResourcesIndex | null;
+  /** The read failed with those names still up: said as an error toast. */
+  unread: HeldRowFailure | null;
   /** The member's folder rows, for the menus' Move rule (`fileMenu`). */
   folderRows: readonly ResourceFolderRow[] | null;
   viewer: ResourceViewer;
@@ -430,9 +459,21 @@ export function useResourcesData(options?: {
         : null,
     [summary.data],
   );
+  const { still: keptRows, unread } = useStillList(
+    summary,
+    useKeptShell()?.documents,
+  );
+  const still = useMemo(() => {
+    if (!enabled || !keptRows) return null;
+    const { folders, documents } = stillDocuments(keptRows);
+    const kept = buildResourceIndex(folders, documents);
+    // Nothing was there last time: whether anything is now is for the read.
+    return isResourcesDayOne(kept) ? null : kept;
+  }, [enabled, keptRows]);
+  const drawsStill = still !== null;
   const viewer = useMemo<ResourceViewer>(
-    () => ({ userId, manages, uploads, readOnly }),
-    [userId, manages, uploads, readOnly],
+    () => ({ userId, manages, uploads, readOnly, still: drawsStill }),
+    [userId, manages, uploads, readOnly, drawsStill],
   );
   const audience = useMemo(
     () => (whoCanSee: readonly string[] | null | undefined) =>
@@ -443,6 +484,8 @@ export function useResourcesData(options?: {
   const failed = !index && summary.isError && enabled;
   return {
     index,
+    still,
+    unread: still ? unread : null,
     folderRows: folders ?? null,
     viewer,
     audience,

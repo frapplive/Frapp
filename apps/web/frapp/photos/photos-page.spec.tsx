@@ -9,6 +9,11 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PhotoAlbum } from "@repo/hooks";
+import { GateOpenProvider } from "@repo/hooks/kept-gate";
+import {
+  KeptShellContextProvider,
+  type KeptShell,
+} from "@repo/hooks/kept-shell";
 import { EMPTY_PLACES, PHOTOS_COPY } from "@repo/validation";
 import { openedFrom } from "@/tests/opened-from";
 import { setAddress } from "@/tests/address-search-params";
@@ -132,6 +137,67 @@ beforeEach(() => {
     error: null,
   };
   setAddress("/photos");
+});
+
+describe("Photos from the names this device kept", () => {
+  const out = { data: undefined, isPending: true, isError: false, error: null };
+  const draw = (open = true) =>
+    render(
+      <GateOpenProvider value={open}>
+        <KeptShellContextProvider
+          value={
+            {
+              albums: [
+                {
+                  id: "a",
+                  title: "Spring formal",
+                  photo_count: 12,
+                  limited_to: null,
+                  covered: true,
+                },
+              ],
+            } as unknown as KeptShell
+          }
+        >
+          <QueryClientProvider client={new QueryClient()}>
+            <PhotosPage />
+          </QueryClientProvider>
+        </KeptShellContextProvider>
+      </GateOpenProvider>,
+    );
+
+  it("draws the album at its own size with its cover still to come, access check or not", () => {
+    for (const open of [true, false]) {
+      state.albums = out;
+      const { container, unmount } = draw(open);
+      const tile = screen.getByRole("listitem");
+      expect(tile).toHaveTextContent("Spring formal12 photos");
+      expect(tile).toHaveClass("fr:col-span-2");
+      expect(container.querySelector("[data-symbol=photo]")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("opens no album until the access check passes", () => {
+    setAddress("/photos?album=a");
+    draw(false);
+    expect(screen.queryByText("Spring formal")).toBeNull();
+  });
+
+  it("keeps the names up when the read fails, and takes them down when it is refused", () => {
+    state.albums = {
+      ...out,
+      isPending: false,
+      isError: true,
+      error: { statusCode: 503 },
+    };
+    const { unmount } = draw();
+    expect(screen.getByText("Spring formal")).toBeInTheDocument();
+    unmount();
+    state.albums = { ...state.albums, error: { statusCode: 403 } };
+    draw();
+    expect(screen.queryByText("Spring formal")).toBeNull();
+  });
 });
 
 describe("Photos in the new Frapp (#7694)", () => {

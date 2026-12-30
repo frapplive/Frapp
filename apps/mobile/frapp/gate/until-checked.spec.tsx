@@ -28,12 +28,13 @@ describe("a screen while the access check is out", () => {
     layout: typeof frappStackScreenLayout,
     name: string,
     open: boolean,
+    params?: object,
   ) => {
     const ui = (
       <GateOpenProvider value={open}>
         <FrappUi>
           {layout({
-            route: { name },
+            route: { name, params },
             navigation: { addListener: () => () => {} },
             children: <Text>the screen</Text>,
           })}
@@ -67,6 +68,18 @@ describe("a screen while the access check is out", () => {
   ])("holds %s to its still shape, then draws it", (_, layout, name) => {
     expect(draw(layout, name, false)).not.toContain("the screen");
     expect(draw(layout, name, true)).toContain("the screen");
+  });
+
+  it("draws the first page of Resources and Photos, and nothing an address opens in them", () => {
+    for (const name of ["resources", "photos"]) {
+      expect(draw(frappStackScreenLayout, name, false)).toContain("the screen");
+      expect(
+        draw(frappStackScreenLayout, name, false, { folder: undefined }),
+      ).toContain("the screen");
+      expect(
+        draw(frappStackScreenLayout, name, false, { folder: "House" }),
+      ).not.toContain("the screen");
+    }
   });
 
   it("keeps the way back on a pushed screen, and none on a tab", () => {

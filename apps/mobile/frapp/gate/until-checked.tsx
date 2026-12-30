@@ -31,6 +31,13 @@ const DRAWS_BEFORE_CHECK: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The routes whose first page draws from names the phone kept (web's
+ * `drawsBeforeCheck`). One with anything named in its address (a folder, a
+ * class) waits.
+ */
+const FIRST_PAGES: ReadonlySet<string> = new Set(["resources", "photos"]);
+
+/**
  * The screens a link or a notification opens straight onto, each in its own
  * loading shape under its own title, so the check passing moves nothing. Any
  * other screen is the still shape of rows.
@@ -71,12 +78,20 @@ const SCREEN_BARS: Partial<
  */
 export function UntilChecked({
   route,
+  params,
   children,
 }: {
   route: string;
+  params?: object;
   children: ReactNode;
 }) {
-  if (useGateOpen() || DRAWS_BEFORE_CHECK.has(route)) return children;
+  const bare = Object.values(params ?? {}).every((param) => param == null);
+  if (
+    useGateOpen() ||
+    DRAWS_BEFORE_CHECK.has(route) ||
+    (bare && FIRST_PAGES.has(route))
+  )
+    return children;
   const own = SCREEN_BARS[route];
   return (
     <LoadingScreen title={own?.title} picture={own?.picture} view={own?.view}>

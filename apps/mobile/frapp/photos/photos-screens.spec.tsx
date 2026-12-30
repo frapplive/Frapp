@@ -130,6 +130,10 @@ import { useRouter } from "expo-router";
 import { NavigationContext } from "expo-router/react-navigation";
 import { albumFromList } from "@repo/hooks";
 import {
+  KeptShellContextProvider,
+  type KeptShell,
+} from "@repo/hooks/kept-shell";
+import {
   CONTROL_WORDS,
   deleteAlbumConfirm,
   OFFLINE_WORD,
@@ -285,6 +289,45 @@ beforeEach(() => {
 afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
+});
+
+describe("Photos from the names this phone kept", () => {
+  const KEPT = {
+    albums: [
+      {
+        id: "a-formal",
+        title: "Spring formal",
+        photo_count: 12,
+        limited_to: null,
+        covered: true,
+      },
+    ],
+  } as unknown as KeptShell;
+  const kept = () =>
+    draw(
+      <KeptShellContextProvider value={KEPT}>
+        <PhotosScreen />
+      </KeptShellContextProvider>,
+    );
+
+  it("draws them while the albums are out, each cover still to come", async () => {
+    h.albums = undefined;
+    h.albumsError = null;
+    await kept();
+    expect(text()).toContain("Spring formal");
+    expect(drawnSymbols(tree!.root)).not.toContain("photo");
+  });
+
+  it("keeps them up when the read fails, and takes them down when it is refused", async () => {
+    h.albums = undefined;
+    h.albumsError = { statusCode: 503 };
+    await kept();
+    expect(text()).toContain("Spring formal");
+    act(() => tree?.unmount());
+    h.albumsError = { statusCode: 403 };
+    await kept();
+    expect(text()).not.toContain("Spring formal");
+  });
 });
 
 describe("Photos on the phone", () => {

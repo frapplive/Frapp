@@ -1,3 +1,4 @@
+import type { components } from "@repo/api-sdk";
 import {
   MINUTES_READERS_COPY,
   DOCUMENT_FOLDER_PATH_ELLIPSIS,
@@ -45,6 +46,16 @@ import {
  * (4,172 documents in 642 folders) without a screen.
  */
 
+/** A folder and a file as the API answers them. */
+export type ResourceFolderRow = components["schemas"]["DocumentFolderDto"] &
+  Partial<
+    Pick<
+      components["schemas"]["CountedDocumentFolderDto"],
+      "files" | "changed_at"
+    >
+  >;
+export type ResourceDocumentRow = components["schemas"]["ChapterDocumentDto"];
+
 /** The fields of a `GET /v1/documents/folders` row a place reads. */
 export type ResourceFolderSource = {
   id: string;
@@ -60,6 +71,11 @@ export type ResourceFolderSource = {
    */
   files?: number;
   changed_at?: string | null;
+  /**
+   * What its row says of everything inside it, where the folders given are
+   * not all of them either (a device's kept copy, `kept-lists.ts`).
+   */
+  facts?: ResourceFolderFacts;
 };
 
 /** The fields of a `GET /v1/documents` row a place reads. */
@@ -359,7 +375,7 @@ export function buildResourceIndex<
       files += inside.facts.files;
       see(inside.facts.changedAt);
     }
-    place.facts = {
+    place.facts = place.folder?.facts ?? {
       folders: place.folders.length,
       files,
       changedAt,

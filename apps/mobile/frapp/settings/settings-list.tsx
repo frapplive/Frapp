@@ -12,7 +12,6 @@ import {
   settingPhoneTarget,
   settingsMatchCount,
   settingsPageById,
-  useChapterColor,
   useCurrentChapter,
   useSettingsPages,
   useSettingsSearchReport,
@@ -25,6 +24,8 @@ import {
   type SettingsSearchOpened,
 } from "@repo/hooks";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { storedChapterAccent } from "@repo/hooks/settings-chapter-profile";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { openSetting } from "@/lib/settings/settings-search";
 import { useIsCouncil } from "@/lib/tenant-kind";
@@ -297,8 +298,10 @@ function ProfileCard({
   onPressIn: () => void;
   onOpen: () => void;
 }) {
-  const { data: chapter, isError } = useCurrentChapter();
-  const color = useChapterColor();
+  const { isError } = useCurrentChapter();
+  // Its name and look as the shell has them: the kept ones until it is read.
+  const { chapter } = useShellLook();
+  const color = storedChapterAccent(chapter);
   if (!chapter) {
     return isError ? (
       <Group>

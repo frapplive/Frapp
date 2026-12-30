@@ -359,14 +359,17 @@ export function shellPageFor(pathname: string): ShellPage | null {
 /**
  * Whether a page draws itself from what this browser kept while the access
  * check is still out (#8691): the conversations and the Calendar, whose rows
- * are kept, and Settings, whose list comes from the kept permissions (#9423).
- * Any other page shows its loading shape until the check passes.
+ * are kept, Settings, whose list comes from the kept permissions (#9423), and
+ * the first page of Resources and of Photos, whose names are. Any other page
+ * shows its loading shape until the check passes.
  */
 export function drawsBeforeCheck(page: ShellPage | null): boolean {
   return (
     page?.path === CHAT_PATH ||
     page?.path === PLACE_PATHS.messages ||
     page?.path === PLACE_PATHS.calendar ||
+    page?.path === PLACE_PATHS.resources ||
+    page?.path === PLACE_PATHS.photos ||
     (page !== null && isSettingsPath(page.path))
   );
 }

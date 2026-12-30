@@ -44,6 +44,7 @@ import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "@repo/ui/web/link-button";
+import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import type { SymbolName } from "@repo/ui/web/symbol";
@@ -151,6 +152,13 @@ export function LibraryPage({
   const atTop = data.index
     ? place === undefined
     : folderParam === null && typeParam === null;
+  // Until the library is here, its own page draws the names this device kept.
+  const index = data.index ?? (atTop ? data.still : null);
+  const unread = atTop && !fileParam ? data.unread : null;
+  useFailureToast(
+    unread ? actionFailure(unread.error, RESOURCES_WORDS.cantLoad) : null,
+    { track: "resources: read failed", retry: unread?.retry },
+  );
   const backwork = useBackworkLibrary(viewer !== null && atTop);
   const backworkMenu = useBackworkMenu(
     backwork,
@@ -278,7 +286,7 @@ export function LibraryPage({
   }
 
   let body;
-  if (data.failed) {
+  if (data.failed && !index) {
     body = (
       <>
         <ErrorCard
@@ -290,7 +298,7 @@ export function LibraryPage({
         {viewer && atTop ? <TopBackwork backwork={backwork} /> : null}
       </>
     );
-  } else if (!data.index) {
+  } else if (!index) {
     body = <ResourcesBars folder={!atTop} />;
   } else if (place === null) {
     body = (
@@ -315,7 +323,7 @@ export function LibraryPage({
           <ResourcesMinutes
             place={place}
             list={minutesList}
-            index={data.index}
+            index={index}
             data={data}
             menu={menu}
             narrowed={
@@ -337,7 +345,7 @@ export function LibraryPage({
         </>
       ) : query.trim() ? (
         <ResourcesSearch
-          index={data.index}
+          index={index}
           library={library}
           place={place ?? null}
           query={query}
@@ -358,7 +366,7 @@ export function LibraryPage({
         />
       ) : (
         <ResourcesTopView
-          index={data.index}
+          index={index}
           data={data}
           menu={menu}
           backwork={viewer ? backwork : null}

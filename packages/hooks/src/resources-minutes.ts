@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   formatDayStub,
   formatMonthHeading,
@@ -25,6 +25,7 @@ import {
 } from "@repo/validation";
 import type { ActivityMinutesToWrite } from "./activity-rows";
 import { useMeetingsOn } from "./chapter-gates";
+import { useKeptShell } from "./kept-shell";
 import {
   isMinutesDocument,
   minutesDocumentFacts,
@@ -898,6 +899,8 @@ export function lastMeeting({
 export function useLastMeeting(
   index: ResourcesIndex | null,
   now: Date,
+  /** The index is the kept names: there is a meeting, and it is to come. */
+  { still = false }: { still?: boolean } = {},
 ): {
   row: LastMeetingRow | null;
   /** The page they are all on, or null when this member has none. */
@@ -916,12 +919,54 @@ export function useLastMeeting(
   const { nameFor } = useMemberDisplayNames();
   const row = useMemo(
     () =>
-      enabled
+      enabled && !still
         ? lastMeeting({ index, meetings, viewerId, nameFor, colourOf, now })
         : null,
-    [enabled, index, meetings, viewerId, nameFor, colourOf, now],
+    [enabled, still, index, meetings, viewerId, nameFor, colourOf, now],
   );
-  return { row, all, waiting: enabled && !(settled && colours.settled) };
+  return {
+    row,
+    all,
+    waiting: enabled && (still || !(settled && colours.settled)),
+  };
+}
+
+/**
+ * The last meeting, and the place it holds while it is out. How tall its
+ * ticket is depends on what was said at it, so a device keeps that height
+ * (`tell`) and what is under the ticket never moves. `place` is null where
+ * nothing was kept: then nothing stands under it until it is here.
+ */
+export function useLastMeetingPlace(
+  last: ReturnType<typeof useLastMeeting>,
+  keep: (height: number) => void,
+): ReturnType<typeof useLastMeeting> & {
+  place: number | null;
+  /** There is a meeting on the page, or its place. */
+  shown: boolean;
+  /** Its ticket's own height, once it is here; 0 with none. */
+  tell: (height: number) => void;
+} {
+  const place = useKeptShell()?.lastMeeting ?? null;
+  const told = useRef(place);
+  const tell = useCallback(
+    (height: number) => {
+      if (told.current === height) return;
+      told.current = height;
+      keep(height);
+    },
+    [keep],
+  );
+  const none = !last.waiting && !last.row;
+  useEffect(() => {
+    if (none) tell(0);
+  }, [none, tell]);
+  return {
+    ...last,
+    place,
+    shown: last.waiting ? !!place : !!last.row,
+    tell,
+  };
 }
 
 /**

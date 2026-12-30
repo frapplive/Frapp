@@ -66,6 +66,8 @@ export type SkeletonTicketProps = {
   meeting?: boolean;
   /** A plate that is one line of a list (`SmallPlate`). */
   plate?: boolean;
+  /** The height it had when it was last here, where the device kept it. */
+  height?: number;
 };
 
 export type SkeletonControlProps = {

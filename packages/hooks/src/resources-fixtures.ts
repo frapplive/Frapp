@@ -239,6 +239,8 @@ export function resourcesDataFixture({
 }): ResourcesData {
   return {
     index: buildResourceIndex(folders, documents),
+    still: null,
+    unread: null,
     folderRows: folders,
     viewer: { userId: "user-me", manages: true, uploads: true, ...viewer },
     audience: (list) => resourceAudienceLabel(list, tiers),
@@ -340,18 +342,20 @@ export function minutesListMocks(
   return {
     useEventTypeColours: () => ({ colourOf, settled: true }),
     useLastMeeting: (
-      ...[index, now]: Parameters<typeof useLastMeeting>
+      ...[index, now, { still } = {}]: Parameters<typeof useLastMeeting>
     ): ReturnType<typeof useLastMeeting> => ({
-      row: lastMeeting({
-        index,
-        meetings: source.meetings,
-        viewerId: "user-viewer",
-        nameFor,
-        colourOf,
-        now,
-      }),
+      row: still
+        ? null
+        : lastMeeting({
+            index,
+            meetings: source.meetings,
+            viewerId: "user-viewer",
+            nameFor,
+            colourOf,
+            now,
+          }),
       all: index ? minutesRootPlace(index) : null,
-      waiting: source.minutesReads === "waiting",
+      waiting: !!still || source.minutesReads === "waiting",
     }),
     useMinutesMeetings: () => ({
       meetings: source.meetings,

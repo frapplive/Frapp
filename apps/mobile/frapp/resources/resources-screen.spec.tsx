@@ -46,8 +46,15 @@ const state = vi.hoisted(() => ({
   /** Every file, where the page holds only some; how its reads stand. */
   files: undefined as ResourceDocumentRow[] | undefined,
   fileReads: undefined as "waiting" | "failed" | undefined,
+  keepLastMeeting: vi.fn(),
 }));
 
+vi.mock("@repo/hooks/shell-look", async () => ({
+  useShellLook: (await import("@/frapp/shell/use-shell-access")).useShellAccess,
+}));
+vi.mock("@/lib/launch/kept-shell-provider", () => ({
+  useKeepLastMeeting: () => state.keepLastMeeting,
+}));
 vi.mock("@/frapp/shell/use-shell-access", () => ({
   useShellAccess: () => ({
     access: { permissions: state.permissions, enabledModules: {} },
@@ -181,6 +188,12 @@ import {
   resetResourceRowIds,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import {
+  KeptShellContextProvider,
+  type KeptShell,
+} from "@repo/hooks/kept-shell";
+import { keptDocuments, stillDocuments } from "@repo/hooks/kept-lists";
+import { buildResourceIndex } from "@repo/hooks/resources-browse";
 import { BACKWORK_WORDS } from "@repo/hooks/backwork-view";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
 import type { BarSearch } from "@repo/ui/phone/bar-middle";
@@ -249,7 +262,11 @@ describe("the phone's Resources", () => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ResourcesScreen {...props} />
+          <KeptShellContextProvider
+            value={{ lastMeeting: 96 } as unknown as KeptShell}
+          >
+            <ResourcesScreen {...props} />
+          </KeptShellContextProvider>
         </FrappUi>,
       );
     });
@@ -296,6 +313,25 @@ describe("the phone's Resources", () => {
     expect(keptList(tree!)).toBe("backwork");
     await drawBackwork("MATH 1010");
     expect(keptList(tree!)).toBe("backwork:MATH 1010");
+  });
+
+  it("draws its first page from the names this phone kept, and an open folder's bars", async () => {
+    const { folders, documents } = stillDocuments(keptDocuments(library())!);
+    state.data = resources(library(), true, {
+      index: null,
+      folderRows: null,
+      loading: true,
+      still: buildResourceIndex(folders, documents),
+      viewer: { userId: "u", manages: true, uploads: true, still: true },
+    });
+    await draw();
+    expect(
+      named("Chapter bylaws, PDF, House, November 1, Pinned"),
+    ).toBeDefined();
+    expect(named("Committees")).toBeDefined();
+    act(() => tree?.unmount());
+    await draw("House");
+    expect(named("Chapter bylaws")).toBeUndefined();
   });
 
   it("opens on the last meeting, the classes and the files, pinned first then each folder", async () => {

@@ -70,6 +70,11 @@ export type ResourceViewer = {
    * is added, changed or deleted.
    */
   readOnly?: boolean;
+  /**
+   * The rows are the names a device kept (`kept-lists.ts`): a menu offers
+   * only what takes no more than which file or folder it is.
+   */
+  still?: boolean;
 };
 
 /** Upload shows for whoever may upload documents or manages them. */
@@ -256,6 +261,14 @@ export function fileMenu(
   const minutes = isMinutesDocument({ meeting_id: doc.meeting_id });
   const phone = platform === "phone";
   const rows: ResourceMenuRow[] = phone ? [] : [row("open")];
+  if (viewer.still) {
+    if (!minutes)
+      rows.push(
+        phone ? row("download", PHONE_DOWNLOAD_LABEL) : row("download"),
+      );
+    rows.push(row("copy-link"));
+    return rows;
+  }
 
   if (!minutes) {
     if (driveLink(doc)) rows.push(row("open-in-drive"));
@@ -326,14 +339,20 @@ export function fileMenu(
  * Rename, Delete or New folder at any level.
  *
  * `starred` is as on a file's menu: Star or Unstar for anyone who sees the
- * folder, left off while the stars load. `readOnly` is the viewer's.
+ * folder, left off while the stars load. `readOnly` and `still` are the
+ * viewer's.
  */
 export function folderMenu(
   folder: ResourceMenuFolder | null,
-  { starred, readOnly }: { starred?: boolean; readOnly?: boolean } = {},
+  {
+    starred,
+    readOnly,
+    still,
+  }: { starred?: boolean; readOnly?: boolean; still?: boolean } = {},
 ): ResourceMenuRow[] {
   const rows: ResourceMenuRow[] = [row("open")];
   if (folder === null) return rows;
+  if (still) return [...rows, row("copy-link")];
   const drive = !!folder.drive_folder_id;
   const manages = folder.my_level === "manage";
 

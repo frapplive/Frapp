@@ -2,6 +2,8 @@
 
 import { createContext, useContext } from "react";
 import { useGateOpen } from "./kept-gate";
+import type { KeptAlbum, KeptDocuments } from "./kept-lists";
+import type { DocumentStarIds } from "./use-documents";
 
 /**
  * What a device keeps of the shell between visits, so a return visit draws
@@ -25,7 +27,10 @@ export type KeptShellPartName =
   | "roles"
   | "categories"
   | "arrangement"
-  | "ai";
+  | "ai"
+  | "documents"
+  | "stars"
+  | "albums";
 
 /**
  * The row that says the gate opened the app for this member and chapter, the
@@ -38,6 +43,18 @@ export const KEPT_OPEN_PART = "open";
  * (`home-places.ts`). Written by what draws them, never from a read.
  */
 export const KEPT_HOME_PART = "home";
+
+/**
+ * The row that says how tall the last meeting was on Resources' first page,
+ * which holds its place while it loads. Written by what draws it.
+ */
+export const KEPT_LAST_MEETING_PART = "last-meeting";
+
+/** The tallest a held place may be: anything over it is no height. */
+const TALLEST_PLACE = 2_000;
+
+const isHeight = (value: unknown): value is number =>
+  typeof value === "number" && value >= 0 && value <= TALLEST_PLACE;
 
 /** A section over the channel list that holds its place (`home-places.ts`). */
 export type HomePart = "setup" | "now" | "needs-you" | "ask";
@@ -58,14 +75,14 @@ function keptHeights(value: unknown): HomeHeights | null {
   const heights: HomeHeights = {};
   for (const part of HOME_PARTS) {
     const height = (value as Record<string, unknown>)[part];
-    if (typeof height === "number" && height >= 0 && height <= 2_000)
-      heights[part] = height;
+    if (isHeight(height)) heights[part] = height;
   }
   return heights;
 }
 
 /** The rows that keep something other than a read's answer. */
-export type KeptOwnPart = typeof KEPT_OPEN_PART | typeof KEPT_HOME_PART;
+export type KeptOwnPart =
+  typeof KEPT_OPEN_PART | typeof KEPT_HOME_PART | typeof KEPT_LAST_MEETING_PART;
 
 /** The chapter as the shell draws it. Nothing about what it pays. */
 export type KeptChapter = {
@@ -77,6 +94,8 @@ export type KeptChapter = {
   kind?: unknown;
   /** A council's recruitment model; `null` for a chapter. */
   recruitment_model?: unknown;
+  university?: string | null;
+  accent_color?: string | null;
   /** Everything outside chat is read only, so New offers none of it. */
   chat_only?: boolean;
 };
@@ -108,6 +127,12 @@ export interface KeptShell {
   /** Whether the server had AI. */
   ai: boolean | null;
   home: HomeHeights | null;
+  /** The names on Resources' first page, and the member's stars. */
+  documents: KeptDocuments | null;
+  stars: DocumentStarIds | null;
+  albums: readonly KeptAlbum[] | null;
+  /** 0 for a page with no last meeting on it. */
+  lastMeeting: number | null;
 }
 
 export interface KeptMe {
@@ -124,6 +149,7 @@ export function keptShellFrom(
   const list = (value: unknown) =>
     Array.isArray(value) ? (value as unknown[]) : null;
   const ai = row("ai");
+  const lastMeeting = row(KEPT_LAST_MEETING_PART);
   return {
     open: row(KEPT_OPEN_PART) === true,
     me,
@@ -136,6 +162,10 @@ export function keptShellFrom(
     arrangement: (row("arrangement") as KeptArrangement | undefined) ?? null,
     ai: typeof ai === "boolean" ? ai : null,
     home: keptHeights(row(KEPT_HOME_PART)),
+    documents: (row("documents") as KeptDocuments | undefined) ?? null,
+    stars: (row("stars") as DocumentStarIds | undefined) ?? null,
+    albums: list(row("albums")) as KeptShell["albums"],
+    lastMeeting: isHeight(lastMeeting) ? lastMeeting : null,
   };
 }
 
