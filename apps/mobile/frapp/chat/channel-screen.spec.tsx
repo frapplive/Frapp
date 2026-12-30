@@ -6285,6 +6285,15 @@ describe("a channel on the phone", () => {
         expect.anything(),
       );
     });
+
+    it("has nothing to report until they have written", async () => {
+      await drawDirect({ can_report: false });
+      await press(moreLabel("Kai Reyes"), {
+        nativeEvent: { pageX: 0, pageY: 0 },
+      });
+      expect(menu()).toContain(HIDE_CONVERSATION_LABEL);
+      expect(menu()).not.toContain(BETWEEN_WORDS.report);
+    });
   });
 });
 

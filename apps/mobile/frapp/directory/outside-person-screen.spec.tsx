@@ -9,9 +9,10 @@ import {
   keepNewMessageDraft,
   readNewMessageDraft,
 } from "@repo/chat-core/first-message";
-import { DIRECTORY_WORDS } from "@repo/hooks";
+import { DIRECTORY_WORDS, useChannels } from "@repo/hooks";
 import type { OutsidePersonCard } from "@repo/hooks/other-chapters";
 import {
+  directFixture,
   outsidePersonFixture,
   sharedPersonFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
@@ -38,6 +39,12 @@ let answer: { data?: unknown; error?: unknown; status?: number };
 let tree: ReactTestRenderer | undefined;
 const { push } = vi.mocked(useRouter)();
 
+/** The shell reads the channels, and the conversations between chapters follow. */
+const Shell = () => {
+  useChannels();
+  return null;
+};
+
 const settle = () => act(() => new Promise((answered) => setTimeout(answered)));
 const draw = async (openIn: string | null = null) => {
   const Around = await apiAround((path) =>
@@ -45,17 +52,23 @@ const draw = async (openIn: string | null = null) => {
       ? answer
       : path === "/v1/shared-conversations/{id}/people"
         ? around
-        : undefined,
+        : path === "/v1/shared-conversations"
+          ? { data: { councils: [], direct: [directFixture("sdm")] } }
+          : path === "/v1/channels"
+            ? { data: [] }
+            : undefined,
   );
   await act(async () => {
     tree = create(
       <Around>
         <FrappUi>
+          <Shell />
           <OutsidePersonScreen userId="kai" chapterId="delta" openIn={openIn} />
         </FrappUi>
       </Around>,
     );
   });
+  await settle();
   await settle();
 };
 const said = () => screenText(tree!).split("\n");

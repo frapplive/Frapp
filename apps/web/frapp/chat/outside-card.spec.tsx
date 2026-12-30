@@ -9,9 +9,12 @@ import {
 } from "@repo/chat-core/block-copy";
 import { readNewMessageDraft } from "@repo/chat-core/first-message";
 import { createFrappClient } from "@repo/api-sdk";
-import { DIRECTORY_WORDS, FrappClientProvider } from "@repo/hooks";
+import { DIRECTORY_WORDS, FrappClientProvider, useChannels } from "@repo/hooks";
 import type { OutsidePersonCard } from "@repo/hooks/other-chapters";
-import { outsidePersonFixture } from "@repo/hooks/shared-conversation-fixtures";
+import {
+  directFixture,
+  outsidePersonFixture,
+} from "@repo/hooks/shared-conversation-fixtures";
 import {
   BETWEEN_WORDS,
   ERROR_CARD_WORDS,
@@ -46,6 +49,12 @@ const answers = (over: Partial<OutsidePersonCard> = {}) => {
     });
 };
 
+/** The shell reads the channels, and the conversations between chapters follow. */
+const Shell = () => {
+  useChannels();
+  return null;
+};
+
 function draw() {
   const client = createFrappClient({
     baseUrl: "https://api.test",
@@ -59,6 +68,7 @@ function draw() {
       }
     >
       <FrappClientProvider client={client} chapterId="chapter">
+        <Shell />
         <OutsideCard
           of={{ userId: "kai", chapterId: "delta" }}
           onClose={page.onClose}
@@ -93,7 +103,9 @@ beforeEach(() => {
       page.asked.push(`${request.method} ${pathname}`);
       return pathname.includes("/other-chapters/")
         ? (page.answer() ?? new Promise<Response>(() => undefined))
-        : Response.json({});
+        : pathname === "/v1/shared-conversations"
+          ? Response.json({ councils: [], direct: [directFixture("d-kai")] })
+          : Response.json(pathname === "/v1/channels" ? [] : {});
     }),
   );
 });

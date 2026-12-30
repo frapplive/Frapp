@@ -160,19 +160,16 @@ export function useConversationActions({
  * isn't known, has no rows and nothing to draw.
  */
 export function useConversationMenu(
-  conversation: {
-    id: string;
-    type: string;
-    hidden?: boolean;
-    /** The stored name: a group's own, or `group-dm-…` when it has none. */
-    name?: string;
-    category_id?: string | null;
-    photo_album_id?: string | null;
-    /** As Messages names it: the other person, or the group. */
-    title: string;
-    /** A direct conversation: a one-to-one or a group. */
-    direct: boolean;
-  } | null,
+  conversation:
+    | (Omit<RowMenuChannel, "name"> & {
+        /** The stored name: a group's own, or `group-dm-…` when it has none. */
+        name?: string;
+        /** As Messages names it: the other person, or the group. */
+        title: string;
+        /** A direct conversation: a one-to-one or a group. */
+        direct: boolean;
+      })
+    | null,
   onPinned: () => void,
 ): { entries: MenuEntry[]; node: ReactNode } {
   const categories = useCategories();
@@ -205,15 +202,11 @@ export function useConversationMenu(
   });
 
   if (!conversation) return { entries: [], node: null };
-  const channel: RowMenuChannel = {
-    id: conversation.id,
-    name: conversation.name ?? "",
-    type: conversation.type,
-    category_id: conversation.category_id ?? null,
-    photo_album_id: conversation.photo_album_id,
-    hidden: conversation.hidden,
-  };
-  const entries = menus.entriesFor(channel, { omit: ["new-channel"] });
+  // Whole, so a row's reason to be there is never lost on the way.
+  const entries = menus.entriesFor(
+    { ...conversation, name: conversation.name ?? "" },
+    { omit: ["new-channel"] },
+  );
   return {
     entries,
     node: (
