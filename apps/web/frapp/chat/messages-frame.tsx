@@ -9,10 +9,14 @@ import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 
 const WIDTHS = ["medium", "long", "short", "medium", "long", "medium"] as const;
 
-/** The conversations in Messages' list, while they load. */
-export function MessagesListSkeleton() {
+/** The conversations in Messages' list, or the requests, while they load. */
+export function MessagesListSkeleton({
+  label = MESSAGES_PAGE_WORDS.loading,
+}: {
+  label?: string;
+}) {
   return (
-    <Skeleton label={MESSAGES_PAGE_WORDS.loading}>
+    <Skeleton label={label}>
       {WIDTHS.map((width, index) => (
         <SkeletonRow key={index} lead="person" width={width} />
       ))}
@@ -38,7 +42,7 @@ export function MessagesFrame() {
         <div aria-hidden="true" className="fr:px-3.5 fr:pb-2">
           <div className="fr:h-control fr:rounded-control fr:bg-fill-field" />
         </div>
-        <PaneBody className="fr:gap-0 fr:px-3.5">
+        <PaneBody>
           <MessagesListSkeleton />
         </PaneBody>
       </Pane>

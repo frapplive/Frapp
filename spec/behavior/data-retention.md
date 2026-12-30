@@ -32,6 +32,7 @@ A line marked *(untested)* is built but no test pins it.
 ### What goes
 
 - Their asks to join a council are deleted.
+- The requests they sent to people at other chapters, and those sent to them, are deleted. Until then a request is kept whatever its answer, because it is what stops a second one ([between chapters](chat/between-chapters.md#requests)). An accepted one's words are kept only as a message, which stays, and a reported one's stay with the report.
 - These are deleted and no test would notice if they stopped being *(untested)*:
   - notifications and both notification-preference tables, read cursors, message bookmarks and message reminders
   - the AI apps they connected ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)), which go with the `members` row

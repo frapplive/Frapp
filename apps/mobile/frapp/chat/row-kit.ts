@@ -78,6 +78,11 @@ export type RowKit = {
   /** The Holiday season's flair, read once for the conversation. */
   flair: HolidayFlair;
   /**
+   * `false` where a link in the words is only words: a message from someone the
+   * member hasn't agreed to hear from.
+   */
+  links?: false;
+  /**
    * Whether the member can react here: not where they can't post (a
    * read-only or archived channel, the audit log), as on web.
    */

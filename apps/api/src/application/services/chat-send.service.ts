@@ -28,6 +28,10 @@ import {
   ChatFirstTextError,
   ChatMessageDuplicateError,
 } from '#domain/repositories/chat.repository.interface';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type {
@@ -281,6 +285,9 @@ export class ChatSendService {
     // (#6061 step 5).
     private readonly linkPreviews: LinkPreviewSweepService,
     private readonly analytics: AnalyticsService,
+    // Writing to someone at another chapter who asked you accepts it.
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
   ) {}
 
   /**
@@ -588,8 +595,9 @@ export class ChatSendService {
           };
         }
         // The first attempt's insert queued its link but never reached the
-        // wake below.
+        // wake below, nor may it have reached the request it answers.
         wakeLinkPreview(existing.content);
+        await this.acceptWhatTheyAsked(channel, input);
         // A retry reaches here when the FIRST attempt committed the message and
         // then failed — which is exactly the case where the attachments were
         // never written. Returning the existing row without them would make the
@@ -625,6 +633,7 @@ export class ChatSendService {
 
     // The insert's trigger has queued its link, if it has one.
     wakeLinkPreview(message.content);
+    await this.acceptWhatTheyAsked(channel, input);
 
     await this.attachments.persistAttachments(
       message.id,
@@ -678,6 +687,37 @@ export class ChatSendService {
       deduplicated,
       ...(channel.type === 'SHARED_DM' && { direct: true }),
     };
+  }
+
+  /**
+   * Writing to someone at another chapter accepts the request they sent the
+   * writer, in whichever conversation the two have. The message has landed, so
+   * this never fails the send.
+   */
+  private async acceptWhatTheyAsked(
+    channel: OpenedChannel,
+    input: Pick<SendMessageInput, 'chapter_id' | 'channel_id' | 'sender_id'>,
+  ): Promise<void> {
+    if (channel.type !== 'SHARED_DM') return;
+    try {
+      const accepted = await this.shared.acceptRequestByWriting(
+        input.sender_id,
+        input.channel_id,
+      );
+      if (!accepted) return;
+      void this.analytics.trackForChapter(
+        'shared-request-accepted',
+        input.chapter_id,
+        { how: 'wrote' },
+      );
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'chat-send-accepts-request',
+        message: `Could not accept a request answered in channel ${input.channel_id}`,
+        error,
+      });
+    }
   }
 
   /**

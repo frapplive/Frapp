@@ -1,19 +1,29 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const told = vi.hoisted(() => vi.fn());
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  tellAs: () => told,
+}));
+
 import { useRouter } from "expo-router";
 import {
   keepNewMessageDraft,
   readNewMessageDraft,
 } from "@repo/chat-core/first-message";
+import { useChannels } from "@repo/hooks";
 import {
   outsidePersonFixture,
+  receivedRequestFixture,
+  sentRequestFixture,
   sharedListFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 import { BETWEEN_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { apiAround } from "@/test/between-chapters";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
-import { otherChapterPath, SHELL_PATHS } from "../shell/places";
+import { otherChapterPath, requestPath, SHELL_PATHS } from "../shell/places";
 import { FrappUi } from "../ui/provider";
 import { OtherChapterScreen } from "./other-chapter-screen";
 import { OtherChaptersScreen } from "./other-chapters-screen";
@@ -38,9 +48,16 @@ const DOWN = { error: { message: "down" } };
 let answers: Record<string, unknown>;
 let kind: "chapter" | "council";
 let finder: "none" | "unchecked" | "open";
+let list: { received: object[]; sent: object[] };
 
 let tree: ReactTestRenderer | undefined;
-const { push, dismissTo } = vi.mocked(useRouter)();
+const { push, dismissTo, replace } = vi.mocked(useRouter)();
+
+/** New message under it reads the channels, which the requests follow. */
+const Shell = () => {
+  useChannels();
+  return null;
+};
 
 const settle = (ms = 0) =>
   act(() => new Promise((answered) => setTimeout(answered, ms)));
@@ -48,17 +65,26 @@ const draw = async (screen: React.ReactElement) => {
   const Around = await apiAround((path) => {
     if (path === "/v1/chapters/current") return { data: { id: "mine", kind } };
     if (path === "/v1/shared-conversations") {
-      return { data: sharedListFixture([], { finder, councils: [] }) };
+      return {
+        data: {
+          ...sharedListFixture([], { finder, councils: [] }),
+          requests: list,
+        },
+      };
     }
     return answers[path] as { data: unknown } | undefined;
   });
   await act(async () => {
     tree = create(
       <Around>
-        <FrappUi>{screen}</FrappUi>
+        <FrappUi>
+          <Shell />
+          {screen}
+        </FrappUi>
       </Around>,
     );
   });
+  await settle();
   await settle();
 };
 const said = () => screenText(tree!).split("\n");
@@ -90,6 +116,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   kind = "chapter";
   finder = "open";
+  list = { received: [], sent: [] };
   answers = {
     "/v1/other-chapters": {
       data: { state: "open", chapters: [inSchool(ALPHA), inSchool(DELTA)] },
@@ -219,6 +246,35 @@ describe("another chapter", () => {
       "reid",
     );
     expect(dismissTo).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
+  });
+
+  it("opens the request there is with someone, in New message's place", async () => {
+    const draft = readNewMessageDraft("me", "chapter-1");
+    list.sent = [sentRequestFixture("q1")];
+    await draw(<OtherChapterScreen chapterId="delta" />);
+    await press("Kai Reyes");
+    // Back from it is where New message was opened from, not this chapter.
+    expect(dismissTo).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
+    expect(replace).toHaveBeenCalledWith(requestPath("q1"));
+    act(() => tree!.unmount());
+    list = { received: [receivedRequestFixture("q2")], sent: [] };
+    await draw(<OtherChapterScreen chapterId="delta" />);
+    await press("Kai Reyes");
+    expect(replace).toHaveBeenLastCalledWith(requestPath("q2"));
+    expect(readNewMessageDraft("me", "chapter-1")).toBe(draft);
+  });
+
+  it("says someone was asked already when there is no request to open", async () => {
+    const page = answers["/v1/other-chapters/{chapterId}"] as { data: object };
+    page.data = {
+      ...page.data,
+      exec: [outsidePersonFixture({ reach: "sent" })],
+    };
+    await draw(<OtherChapterScreen chapterId="delta" />);
+    await press("Kai Reyes");
+    expect(told).toHaveBeenCalledWith(BETWEEN_WORDS.alreadyAsked);
+    expect(dismissTo).not.toHaveBeenCalled();
+    expect(readNewMessageDraft("me", "chapter-1").outside).toBeUndefined();
   });
 
   it("says nobody is there once it can't be reached, and what failed when it might be", async () => {

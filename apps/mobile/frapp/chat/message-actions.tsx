@@ -593,7 +593,7 @@ export function useMessageActions(input: MessageActionsInput): {
         target={blocking}
         onClose={() => setBlocking(null)}
         onNotAMember={onNotAMember}
-        sharedChannelId={between ? channelId : null}
+        met={between ? { channelId } : null}
       />
       <WhenSheet
         open={reminding !== null}

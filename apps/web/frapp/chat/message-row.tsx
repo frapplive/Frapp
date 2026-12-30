@@ -184,7 +184,11 @@ function SentMessageBody({
   const notePressed = photos
     ? (event: SyntheticEvent) => setPressedFileId(fileAt(event.target))
     : undefined;
-  const showToolbar = confirmed && !message.is_deleted;
+  // A request can't be answered, reacted to or acted on by its message.
+  const showToolbar =
+    confirmed &&
+    !message.is_deleted &&
+    (kit.canReact || kit.canReply || kit.menuOf(message).length > 0);
   const held = menuOpen || picking || pickingMore;
   const agendaOffer =
     kit.agenda != null &&

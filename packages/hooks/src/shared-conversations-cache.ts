@@ -17,6 +17,16 @@ export type SharedCouncil = SharedConversations["councils"][number];
 export type SharedConversation = SharedCouncil["channels"][number];
 /** Two officers at two chapters writing to each other. */
 export type SharedDirect = SharedConversations["direct"][number];
+/** A first message that waits for the officer it was sent to. */
+export type SentRequest = components["schemas"]["SentRequestDto"];
+/** One that waits for the caller. */
+export type ReceivedRequest = components["schemas"]["ReceivedRequestDto"];
+
+/**
+ * Where someone at another chapter was met, which is what a report or a block
+ * is about.
+ */
+export type MetIn = { channelId: string } | { requestId: string };
 
 function cachedSharedConversations(
   queryClient: QueryClient,
@@ -25,6 +35,17 @@ function cachedSharedConversations(
     SHARED_CONVERSATIONS_KEY,
   );
 }
+
+type Requests = { received: ReceivedRequest[]; sent: SentRequest[] };
+const NO_REQUESTS: Requests = { received: [], sent: [] };
+
+/**
+ * The requests in the list, which are no conversations: nothing that counts,
+ * searches, opens or marks a channel read may be given one. An API from before
+ * them answers none.
+ */
+export const requestsIn = (list: SharedConversations | undefined): Requests =>
+  (list?.requests as Requests | undefined) ?? NO_REQUESTS;
 
 /** Every conversation in the list. An API from before `direct` answers none of those. */
 export const conversationsIn = (
@@ -79,7 +100,11 @@ export function patchSharedConversation(
   );
 }
 
-/** Puts one the member just started, or brought back, in the cached list. */
+/**
+ * Puts one the member just started, accepted or brought back in the cached
+ * list, in the place of the request it was if it was one: one write, so nobody
+ * is there twice or not at all.
+ */
 export function putDirectConversation(
   queryClient: QueryClient,
   row: SharedDirect,
@@ -89,12 +114,130 @@ export function putDirectConversation(
     (list) => {
       if (!list) return list;
       const direct = list.direct ?? [];
+      const { received, sent } = requestsIn(list);
+      const waits = ({ id }: { id: string }) => id !== row.request_id;
       return {
         ...list,
+        requests: {
+          received: received.filter(waits),
+          sent: sent.filter(waits),
+        },
         direct: direct.some(({ id }) => id === row.id)
           ? direct.map((held) => (held.id === row.id ? row : held))
           : [row, ...direct],
       };
     },
   );
+}
+
+function patchRequests(
+  queryClient: QueryClient,
+  patch: (requests: Requests) => Requests,
+): void {
+  queryClient.setQueryData<SharedConversations>(
+    SHARED_CONVERSATIONS_KEY,
+    (list) => list && { ...list, requests: patch(requestsIn(list)) },
+  );
+}
+
+/** Puts one the member just sent over the others. */
+export function putSentRequest(
+  queryClient: QueryClient,
+  request: SentRequest,
+): void {
+  patchRequests(queryClient, ({ received, sent }) => ({
+    received,
+    sent: [request, ...sent.filter(({ id }) => id !== request.id)],
+  }));
+}
+
+/** Marks one as looked at. */
+export function markRequestOpened(queryClient: QueryClient, id: string): void {
+  patchRequests(queryClient, ({ received, sent }) => ({
+    received: received.map((each) =>
+      each.id === id ? { ...each, opened: true } : each,
+    ),
+    sent,
+  }));
+}
+
+/**
+ * Takes one the member declined, reported or blocked out of the cached list,
+ * then reads the list again. A read already out would put it back.
+ */
+export async function dropReceivedRequest(
+  queryClient: QueryClient,
+  id: string,
+): Promise<void> {
+  await queryClient.cancelQueries({
+    queryKey: SHARED_CONVERSATIONS_KEY,
+    exact: true,
+  });
+  patchRequests(queryClient, ({ received, sent }) => ({
+    received: received.filter((each) => each.id !== id),
+    sent,
+  }));
+  void invalidateSharedConversations(queryClient);
+}
+
+/** Someone at another chapter, for the job they do there. */
+type Someone = {
+  user_id: string | null;
+  chapter: { id: string | null };
+  /** What a finder's row or their card says of writing to them. */
+  reach?: "open" | "request" | "sent" | "none";
+  /** What a card knows of the conversation there is. */
+  channel_id?: string | null;
+};
+
+/** What pressing someone at another chapter does now. */
+export type ReachNow =
+  /** The conversation there is. */
+  | { to: "conversation"; channelId: string }
+  /** The request between the two. Writing to someone who asked accepts theirs. */
+  | { to: "request"; requestId: string; theirs: boolean }
+  /** They were asked, but not from here: there is nothing to open. */
+  | { to: "asked" }
+  /** They can't be written to. */
+  | { to: "nobody" }
+  /** A new message, as itself or as a request. */
+  | { to: "new"; reach: "open" | "request" };
+
+/**
+ * What writing to `person` means, from what the member has with them already in
+ * the whole list, what they hid included.
+ * A conversation counts once somebody wrote in it, or while they are in reach:
+ * one opened empty takes no words after either of them changes jobs, and the
+ * API puts it away when they are asked.
+ */
+export function reachNow(
+  person: Someone,
+  list: SharedConversations | undefined,
+): ReachNow {
+  const withThem = (each: {
+    person: { user_id: string | null };
+    chapter: { id: string | null };
+  }) =>
+    each.person.user_id !== null &&
+    each.person.user_id === person.user_id &&
+    each.chapter.id === person.chapter.id;
+  const { reach = "open", channel_id: known } = person;
+  const row = list?.direct?.find((each) => each.id === known || withThem(each));
+  const written = row && (row.latest !== null || row.request_id !== null);
+  if (row && (written || reach === "open")) {
+    return { to: "conversation", channelId: row.id };
+  }
+  if (known && !row) return { to: "conversation", channelId: known };
+  const { received, sent } = requestsIn(list);
+  const theirs = received.find(withThem);
+  const request = theirs ?? sent.find(withThem);
+  if (request) {
+    return {
+      to: "request",
+      requestId: request.id,
+      theirs: theirs !== undefined,
+    };
+  }
+  if (reach === "sent") return { to: "asked" };
+  return reach === "none" ? { to: "nobody" } : { to: "new", reach };
 }

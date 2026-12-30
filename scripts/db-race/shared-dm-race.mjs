@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
-// Starting and writing between chapters, under real concurrency (#9341).
+// Starting, asking and writing between chapters, under real concurrency (#9341).
 //
-// The PGlite tier (`scripts/pglite/tiers/shared-direct-messages.mjs`) is one
-// connection, so it can't see two people pressing at the same moment. Here one
+// The PGlite tiers (`shared-direct-messages.mjs` and `message-requests.mjs` in
+// `scripts/pglite/tiers/`) are one connection, so they can't see two people
+// pressing at the same moment. Here one
 // call runs inside an open transaction, the others are made meanwhile and must
 // wait on it (seen in `pg_blocking_pids`, not guessed from a sleep), and once it
 // commits, what each was answered is checked:
@@ -13,6 +14,9 @@
 //   3. Eight texts at once before a reply: three land.
 //   4. The third text sent twice at once: the second is answered as a
 //      duplicate and not as a fourth text.
+//   5. Requests: two asks, two answers, and an ask or an answer as an account or
+//      a chapter is deleted. Whichever is first, the other waits, and nothing is
+//      left half done, for a deleted account above all.
 //
 // Run it against a database with every migration applied:
 //   npm run check:shared-dm-race                    local Supabase (default URL)
@@ -30,10 +34,10 @@ const admin = await connect();
 const failures = [];
 const made = { users: [], chapters: [], school: randomUUID() };
 
-/** A checked chapter and its president, who anyone else's president reaches. */
-async function president() {
+/** A checked chapter and one officer of it. Presidents reach each other. */
+async function officer(role) {
   const who = { user: randomUUID(), chapter: randomUUID() };
-  const role = randomUUID();
+  const roleId = randomUUID();
   made.users.push(who.user);
   made.chapters.push(who.chapter);
   await admin.query(
@@ -58,15 +62,33 @@ async function president() {
     [who.user],
   );
   await admin.query(
-    `insert into roles (id, chapter_id, name, system_key, permissions) values ($1, $2, 'Head', 'PRESIDENT', '{*}')`,
-    [role, who.chapter],
+    `insert into roles (id, chapter_id, name, system_key, permissions) values ($1, $2, $3, $4, $5)`,
+    [
+      roleId,
+      who.chapter,
+      role,
+      role === "President" ? "PRESIDENT" : null,
+      role === "President" ? ["*"] : ["members:view"],
+    ],
   );
   await admin.query(
     `insert into members (user_id, chapter_id, role_ids, created_at) values ($1, $2, $3, '2026-01-01')`,
-    [who.user, who.chapter, [role]],
+    [who.user, who.chapter, [roleId]],
+  );
+  // Joining may add the chapter's Everyone role, so the role is set again.
+  await admin.query(
+    `update members set role_ids = $3 where user_id = $1 and chapter_id = $2`,
+    [who.user, who.chapter, [roleId]],
   );
   return who;
 }
+const president = () => officer("President");
+
+/** Two officers with different jobs, who have to ask each other. */
+const strangers = async () => [
+  await officer("Social chair"),
+  await officer("Secretary"),
+];
 
 const start = async (c, from, to, limit = 20) =>
   (
@@ -127,6 +149,74 @@ async function overlap(name, first, rest, verify) {
   for (const p of problems) console.log(`        ↳ ${p}`);
   failures.push(...problems);
 }
+
+const ask = async (c, from, to, clientId = randomUUID(), perDay = 10) =>
+  (
+    await c.query(
+      `select send_shared_request($1, $2, $3, $4, 'hello', $5, 20, 24, $6, 30, 3) as r`,
+      [from.user, from.chapter, to.user, to.chapter, clientId, perDay],
+    )
+  ).rows[0].r;
+const accept = async (c, who, id) =>
+  (
+    await c.query(`select accept_shared_request($1, $2, $3) as r`, [
+      who.user,
+      who.chapter,
+      id,
+    ])
+  ).rows[0].r;
+const decline = async (c, who, id, block = false) =>
+  (
+    await c.query(`select decline_shared_request($1, $2, $3, $4) as r`, [
+      who.user,
+      who.chapter,
+      id,
+      block,
+    ])
+  ).rows[0].r;
+const wrote = async (c, who, channel) =>
+  (
+    await c.query(`select accept_request_by_writing($1, $2) as r`, [
+      who.user,
+      channel,
+    ])
+  ).rows[0].r;
+const deleteAccount = async (c, who) => {
+  await c.query(`select anonymize_user($1)`, [who.user]);
+  return "deleted";
+};
+const deleteChapter = async (c, who) => {
+  await c.query(`delete from chapters where id = $1`, [who.chapter]);
+  return "deleted";
+};
+/** What two people are left with: the request, whose seats, and the words. */
+const between = async (a, b) => {
+  const pair = [[a.user, b.user]];
+  const { rows: requests } = await admin.query(
+    `select state, channel_id is not null as talking, from_chapter_id is not null as there
+       from chat_message_requests where from_user_id = any ($1) and to_user_id = any ($1)`,
+    pair,
+  );
+  const { rows: seats } = await admin.query(
+    `select case when user_id = $2 then 'first' else 'second' end as who
+       from chat_channel_seats where user_id = any ($1) order by 1`,
+    [...pair, a.user],
+  );
+  const { rows: words } = await admin.query(
+    `select 1 from chat_messages where sender_id = any ($1)`,
+    pair,
+  );
+  return {
+    request: requests.map((r) => [r.state, r.talking, r.there].join(" ")).join(),
+    seats: seats.map((s) => s.who).join(),
+    words: words.length,
+  };
+};
+/** What is wrong when what happened isn't what should have. */
+const differs = (got, want) =>
+  JSON.stringify(got) === JSON.stringify(want)
+    ? null
+    : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`;
 
 const landed = async (channel) =>
   (
@@ -193,12 +283,218 @@ try {
       return n === 3 && again === "23505" ? null : `${n} landed, answered ${again}`;
     },
   );
+
+  const TALKING = {
+    request: "accepted true true",
+    seats: "first,second",
+    words: 1,
+  };
+  const DECLINED = { request: "declined false true", seats: "", words: 0 };
+  const NOTHING = { request: "", seats: "", words: 0 };
+  /**
+   * One race between two people with a request between them, or with none yet.
+   * `end` answers what both were told, and the last argument is what they are
+   * left with.
+   */
+  const race = async (name, asked, first, second, end, left) => {
+    const [x, y] = await strangers();
+    const id = asked ? (await ask(admin, x, y)).request_id : null;
+    await overlap(
+      `5. ${name}`,
+      (h) => first(h, x, y, id),
+      [(o) => second(o, x, y, id)],
+      async (one, [two]) =>
+        differs([...end(one, two), await between(x, y)], [
+          ...end.want,
+          left,
+        ]),
+    );
+  };
+  const told = (read, want) => Object.assign(read, { want });
+
+  await race(
+    "each asks the other: the second accepts the first",
+    false,
+    (h, x, y) => ask(h, x, y),
+    (o, x, y) => ask(o, y, x),
+    told((one, two) => [one.created, two.accepted], [true, true]),
+    TALKING,
+  );
+  const sameSend = randomUUID();
+  await race(
+    "the same ask sent twice is one request",
+    false,
+    (h, x, y) => ask(h, x, y, sameSend),
+    (o, x, y) => ask(o, x, y, sameSend),
+    told(
+      (one, two) => [one.request_id === two.request_id, two.created],
+      [true, false],
+    ),
+    { request: "waiting false true", seats: "", words: 0 },
+  );
+  const elsewhere = await officer("Secretary");
+  await race(
+    "one a day, asked twice at once: the second is refused",
+    false,
+    (h, x, y) => ask(h, x, y, randomUUID(), 1),
+    (o, x) => ask(o, x, elsewhere, randomUUID(), 1),
+    told((one, two) => [one.created, two.refused], [true, "request_daily_limit"]),
+    { request: "waiting false true", seats: "", words: 0 },
+  );
+  await race(
+    "accepted, then declined",
+    true,
+    (h, x, y, id) => accept(h, y, id),
+    (o, x, y, id) => decline(o, y, id, true),
+    told((one, two) => [one.accepted, two], [true, false]),
+    TALKING,
+  );
+  await race(
+    "declined, then accepted",
+    true,
+    (h, x, y, id) => decline(h, y, id, true),
+    (o, x, y, id) => accept(o, y, id),
+    told((one, two) => [one, two], [true, null]),
+    DECLINED,
+  );
+  await race(
+    "accepted on two devices",
+    true,
+    (h, x, y, id) => accept(h, y, id),
+    (o, x, y, id) => accept(o, y, id),
+    told(
+      (one, two) => [one.channel_id === two.channel_id, two.accepted],
+      [true, false],
+    ),
+    TALKING,
+  );
+  await race(
+    "accepted, and written to from New message",
+    true,
+    (h, x, y, id) => accept(h, y, id),
+    (o, x, y) => start(o, y, x),
+    told(
+      (one, two) => [one.channel_id === two.channel_id, two.accepted],
+      [true, false],
+    ),
+    TALKING,
+  );
+  await race(
+    "asked, then the other account is deleted",
+    false,
+    (h, x, y) => ask(h, x, y),
+    (o, x, y) => deleteAccount(o, y),
+    told((one, two) => [one.created, two], [true, "deleted"]),
+    NOTHING,
+  );
+  await race(
+    "the other account is deleted, then asked",
+    false,
+    (h, x, y) => deleteAccount(h, y),
+    (o, x, y) => ask(o, x, y),
+    told((one, two) => [two.refused], ["not_found"]),
+    NOTHING,
+  );
+  await race(
+    "the other chapter is deleted, then asked",
+    false,
+    (h, x, y) => deleteChapter(h, y),
+    (o, x, y) => ask(o, x, y),
+    told((one, two) => [two.refused], ["not_found"]),
+    NOTHING,
+  );
+  await race(
+    "accepted, then the sender's account is deleted",
+    true,
+    (h, x, y, id) => accept(h, y, id),
+    (o, x) => deleteAccount(o, x),
+    told((one, two) => [one.accepted, two], [true, "deleted"]),
+    { request: "", seats: "second", words: 1 },
+  );
+  await race(
+    "the sender's account is deleted, then accepted",
+    true,
+    (h, x) => deleteAccount(h, x),
+    (o, x, y, id) => accept(o, y, id),
+    told((one, two) => [two], [null]),
+    NOTHING,
+  );
+  await race(
+    "the sender's account is deleted, then declined with a block",
+    true,
+    (h, x) => deleteAccount(h, x),
+    (o, x, y, id) => decline(o, y, id, true),
+    told((one, two) => [two], [false]),
+    NOTHING,
+  );
+  await race(
+    "accepted, then the sender's chapter is deleted",
+    true,
+    (h, x, y, id) => accept(h, y, id),
+    (o, x) => deleteChapter(o, x),
+    told((one, two) => [one.accepted, two], [true, "deleted"]),
+    { ...TALKING, request: "accepted true false" },
+  );
+  await race(
+    "the sender's chapter is deleted, then accepted",
+    true,
+    (h, x) => deleteChapter(h, x),
+    (o, x, y, id) => accept(o, y, id),
+    told((one, two) => [two], [null]),
+    { request: "waiting false false", seats: "", words: 0 },
+  );
+
+  for (const [what, remove] of [
+    ["account", deleteAccount],
+    ["chapter", deleteChapter],
+  ]) {
+    const [x, y] = [await president(), await president()];
+    await overlap(
+      `6. started as the other ${what} is deleted: refused, and no seat is left`,
+      (h) => remove(h, y),
+      [(o) => start(o, x, y)],
+      async (_, [two]) =>
+        differs([two.refused, await between(x, y)], ["not_found", NOTHING]),
+    );
+  }
+
+  {
+    // Opened while the two had the same job, and written in after one of them
+    // had to ask.
+    const [x, y] = [await officer("Secretary"), await officer("Secretary")];
+    const { channel_id: channel } = await start(admin, y, x);
+    await admin.query(
+      `update roles set name = 'Social chair' where chapter_id = $1 and name = 'Secretary'`,
+      [x.chapter],
+    );
+    await ask(admin, x, y);
+    await send(admin, channel, y);
+    await overlap(
+      "7. two messages at once to someone who asked: one accepts it",
+      (h) => wrote(h, y, channel),
+      [(o) => wrote(o, y, channel)],
+      async (one, [two]) =>
+        differs([one, two, await between(x, y)], [
+          true,
+          false,
+          { ...TALKING, words: 2 },
+        ]),
+    );
+  }
 } catch (e) {
   failures.push(String(e?.message ?? e));
   console.error(`ERROR ${e?.message ?? e}`);
 } finally {
   for (const [sql, param] of [
-    [`delete from chat_channels where type = 'SHARED_DM' and created_by = any ($1)`, made.users],
+    // By seat as well: nobody started one that came of a request, and a deleted
+    // account has no seat.
+    [
+      `delete from chat_channels c where c.type = 'SHARED_DM'
+          and (c.created_by = any ($1)
+            or exists (select 1 from chat_messages m where m.channel_id = c.id and m.sender_id = any ($1))
+            or exists (select 1 from chat_channel_seats s where s.channel_id = c.id and s.user_id = any ($1)))`,
+      made.users,
+    ],
     [`delete from chapters where id = any ($1)`, made.chapters],
     [`delete from users where id = any ($1)`, made.users],
     [`delete from schools where id = $1`, made.school],

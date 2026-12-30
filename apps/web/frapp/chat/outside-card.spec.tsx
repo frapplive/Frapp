@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -14,6 +15,8 @@ import type { OutsidePersonCard } from "@repo/hooks/other-chapters";
 import {
   directFixture,
   outsidePersonFixture,
+  receivedRequestFixture,
+  sentRequestFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 import {
   BETWEEN_WORDS,
@@ -28,6 +31,8 @@ const page = vi.hoisted(() => ({
   go: vi.fn(),
   onClose: vi.fn(),
   answer: (() => null) as () => Response | null,
+  /** What the member has between chapters. */
+  list: {} as object,
   asked: [] as string[],
 }));
 vi.mock("../shell/open-channel", async (importOriginal) => ({
@@ -55,7 +60,7 @@ const Shell = () => {
   return null;
 };
 
-function draw() {
+function draw(request?: ComponentProps<typeof OutsideCard>["request"]) {
   const client = createFrappClient({
     baseUrl: "https://api.test",
     getAuthToken: () => "token",
@@ -72,6 +77,7 @@ function draw() {
         <OutsideCard
           of={{ userId: "kai", chapterId: "delta" }}
           onClose={page.onClose}
+          request={request}
         />
       </FrappClientProvider>
     </QueryClientProvider>,
@@ -93,6 +99,7 @@ beforeEach(() => {
   page.go.mockReset();
   page.onClose.mockReset();
   page.asked = [];
+  page.list = {};
   answers();
   vi.stubGlobal(
     "fetch",
@@ -104,7 +111,7 @@ beforeEach(() => {
       return pathname.includes("/other-chapters/")
         ? (page.answer() ?? new Promise<Response>(() => undefined))
         : pathname === "/v1/shared-conversations"
-          ? Response.json({ councils: [], direct: [directFixture("d-kai")] })
+          ? Response.json({ councils: [], direct: [], ...page.list })
           : Response.json(pathname === "/v1/channels" ? [] : {});
     }),
   );
@@ -141,6 +148,7 @@ describe("the card of someone at another chapter", () => {
   });
 
   it("opens the conversation there is, and reports or blocks it", async () => {
+    page.list = { direct: [directFixture("d-kai")] };
     answers({ channel_id: "d-kai" });
     await open();
     await userEvent.click(message()!);
@@ -162,6 +170,62 @@ describe("the card of someone at another chapter", () => {
     expect(
       screen.getByRole("button", { name: BLOCK_CONFIRM_LABEL }),
     ).toBeInTheDocument();
+  });
+
+  it("opens the request they sent, which it can report and block over", async () => {
+    page.list = {
+      requests: { received: [receivedRequestFixture("q-1")], sent: [] },
+    };
+    await open();
+    await vi.waitFor(() => expect(more()).not.toBeNull());
+    await userEvent.click(message()!);
+    expect(page.go).toHaveBeenCalledWith("/messages?request=q-1");
+
+    await userEvent.click(more()!);
+    expect(
+      screen.getByRole("menuitem", { name: blockActionLabel("Kai Reyes") }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: BETWEEN_WORDS.report }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: BETWEEN_WORDS.reportRequest }),
+    ).toBeInTheDocument();
+  });
+
+  it("over their request open behind it, offers no message, and a block answers it", async () => {
+    page.list = {
+      requests: { received: [receivedRequestFixture("q-1")], sent: [] },
+    };
+    const onAnswered = vi.fn();
+    draw({ id: "q-1", onAnswered });
+    await theirs();
+    await waitFor(() => expect(more()).not.toBeNull());
+    expect(message()).toBeNull();
+    await userEvent.click(more()!);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: blockActionLabel("Kai Reyes") }),
+    );
+    expect(onAnswered).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: BLOCK_CONFIRM_LABEL }),
+    );
+    await waitFor(() => expect(onAnswered).toHaveBeenCalledOnce());
+  });
+
+  it("offers no message to someone already asked, whom one request is all there is to send", async () => {
+    answers({ reach: "sent" });
+    await open();
+    expect(message()).toBeNull();
+    cleanup();
+
+    page.list = {
+      requests: { received: [], sent: [sentRequestFixture("q-2")] },
+    };
+    await open();
+    await vi.waitFor(() => expect(message()).not.toBeNull());
+    await userEvent.click(message()!);
+    expect(page.go).toHaveBeenCalledWith("/messages?request=q-2");
   });
 
   it("offers someone blocked no message, and to unblock them", async () => {

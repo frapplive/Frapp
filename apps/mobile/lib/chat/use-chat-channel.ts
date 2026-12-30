@@ -1127,6 +1127,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           rolePicks: options.rolePicks ?? null,
           keepDraft: true,
           onQueued: options.onQueued,
+          clientMessageId: options.clientMessageId,
         });
         // A send confirmed live may have a hint for its sender (#6299).
         if (result.sent) {

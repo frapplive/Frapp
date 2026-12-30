@@ -59,6 +59,13 @@ export interface FileChatReportInput {
   details?: string;
 }
 
+/** The same for a report on a request from another chapter. */
+export interface FileRequestReportInput {
+  request_id: string;
+  reason: ChatReportReason;
+  details?: string;
+}
+
 /** The same for a report on a whole conversation between two chapters. */
 export interface FileConversationReportInput {
   channel_id: string;
@@ -375,6 +382,27 @@ export class ChatReportService {
     });
     if (!report) throw new NotFoundError('Channel not found');
     if (report.refused) throw new ConflictError(SHARED_NOTHING_SAID_REFUSAL);
+    if (report.created) void this.mail.sendNew(report.id, chapterId);
+    return { already_reported: !report.created };
+  }
+
+  /**
+   * Report a request to Frapp, which gets a copy of its words. It declines the
+   * request in the same step, and like any decline the sender learns nothing.
+   */
+  async reportRequest(
+    chapterId: string,
+    reporterUserId: string,
+    input: FileRequestReportInput,
+  ): Promise<{ already_reported: boolean }> {
+    const report = await this.shared.reportRequest({
+      reporterId: reporterUserId,
+      chapterId,
+      requestId: input.request_id,
+      reason: input.reason,
+      details: input.details ?? null,
+    });
+    if (!report) throw new NotFoundError('Request not found');
     if (report.created) void this.mail.sendNew(report.id, chapterId);
     return { already_reported: !report.created };
   }

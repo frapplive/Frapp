@@ -6,6 +6,7 @@ import type {
   PlanCredit,
 } from '#domain/repositories/plan-credit.repository.interface';
 import type {
+  AcceptSharedRequestRead,
   ActivityCardReads,
   ActivityItemRead,
   ActivityItemSnooze,
@@ -197,8 +198,10 @@ import type {
   PredictionStake,
   PushReceiptTicket,
   PushToken,
+  ReceivedSharedRequestRow,
   ReleaseRingParts,
   ReportSharedPersonRead,
+  ReportSharedRequestRead,
   RestoreMinutesOutcome,
   Role,
   RoleTier,
@@ -212,12 +215,15 @@ import type {
   SchoolSearchRow,
   SchoolSlug,
   SemesterArchive,
+  SendSharedRequestRead,
+  SentSharedRequestRow,
   ServiceEntry,
   ServiceLeaderboardRow,
   SharedConversationPeopleRead,
   SharedConversationRow,
   SharedDmRow,
   SharedFinderState,
+  SharedReportAbout,
   StartSharedDmRead,
   StripeWebhookEvent,
   StudyHourRequirement,
@@ -407,6 +413,9 @@ export interface Database {
       chat_message_links: TableDefinition<ChatMessageLink>;
       chat_message_reminders: TableDefinition<ChatMessageReminder>;
       chat_message_reports: TableDefinition<ChatMessageReportRow>;
+      // `chat_message_requests` is left out on purpose. It holds whether a
+      // request was declined, which its sender may never learn, so it is read
+      // and written only through the functions below.
       chat_messages: TableDefinition<ChatMessage>;
       chat_mutes: TableDefinition<ChatMute>;
       chat_notification_preferences: TableDefinition<ChatNotificationPreference>;
@@ -554,6 +563,19 @@ export interface Database {
       accept_council_chapter_invites: {
         Args: { p_chapter_id: string; p_email: string };
         Returns: CouncilChapterRow[];
+      };
+      /**
+       * `20261230021227`. After a message between chapters is stored: whether it
+       * accepted what the other person had asked.
+       */
+      accept_request_by_writing: {
+        Args: { p_user_id: string; p_channel_id: string };
+        Returns: boolean;
+      };
+      /** `20261230021227`. Makes a request the conversation it asked for. */
+      accept_shared_request: {
+        Args: { p_user_id: string; p_chapter_id: string; p_id: string };
+        Returns: AcceptSharedRequestRead | null;
       };
       /**
        * `20261128174419` (#6061 step 2). Activity's poll, sign-up and form
@@ -1117,7 +1139,8 @@ export interface Database {
       };
       /**
        * `20261229211933` (#9340). The reports to Frapp whose email is due, once a try.
-       * With `p_id`, the first try of the one just filed.
+       * With `p_id`, the first try of the one just filed. `20261230021227`
+       * added `about`.
        */
       claim_shared_report_mail: {
         Args: { p_limit: number; p_id?: string };
@@ -1126,6 +1149,7 @@ export interface Database {
           attempts: number;
           reason: ChatReportReason;
           reporter_chapter_id: string | null;
+          about: SharedReportAbout | null;
         }[];
       };
       claim_signup_slots: {
@@ -1439,6 +1463,19 @@ export interface Database {
         Returns: EventExcuse[];
       };
       /**
+       * `20261230021227`. Declines a request, and blocks who sent it when asked.
+       * False is one that isn't there.
+       */
+      decline_shared_request: {
+        Args: {
+          p_user_id: string;
+          p_chapter_id: string;
+          p_id: string;
+          p_block: boolean;
+        };
+        Returns: boolean;
+      };
+      /**
        * `20261113053718` (#3642). Clears a document type from its documents
        * (by `document_type_key`) and deletes it, in one transaction; false
        * when the chapter has no such type.
@@ -1579,6 +1616,7 @@ export interface Database {
        * `20261229214206` (#9341). Who someone may write to at other chapters: by a
        * name or a job, in one chapter, or both. Nothing without a chapter or a
        * word of two letters. 100 rows at most, whatever `p_limit` says.
+       * `20261230021227` added who they have to ask, and `reach`.
        */
       find_people_between_chapters: {
         Args: {
@@ -2053,6 +2091,11 @@ export interface Database {
         Args: { p_chapter_id: string; p_name_id: string };
         Returns: Json;
       };
+      /** `20261230021227`. Marks a request opened. False is one that isn't there. */
+      open_shared_request: {
+        Args: { p_user_id: string; p_chapter_id: string; p_id: string };
+        Returns: boolean;
+      };
       /** `20261116135639` (#5133) — pays a settled market, or re-pays a paid one whose winner changed. */
       pay_prediction_market: {
         Args: {
@@ -2065,7 +2108,7 @@ export interface Database {
       };
       /**
        * `20261229214206` (#9341). One person's card, or no row, which is the same
-       * 404 as someone who isn't there.
+       * 404 as someone who isn't there. `20261230021227` added `reach`.
        */
       person_between_chapters: {
         Args: {
@@ -2562,6 +2605,14 @@ export interface Database {
         Returns: ChapterInterestForm;
       };
       /**
+       * `20261230021227`. Opens a report on everyone who had 5 of their last 10
+       * requests declined or blocked, once until they send more. How many.
+       */
+      report_declined_requests: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+      /**
        * `20261229214206` (#9341). Reports one person in a `SHARED_DM` to Frapp with
        * their last 10 messages. Pressed again it answers the open report.
        */
@@ -2575,6 +2626,17 @@ export interface Database {
           p_details: string | null;
         };
         Returns: ReportSharedPersonRead | null;
+      };
+      /** `20261230021227`. Reports a request to Frapp, and declines it. */
+      report_shared_request: {
+        Args: {
+          p_reporter: string;
+          p_chapter_id: string;
+          p_id: string;
+          p_reason: string;
+          p_details: string | null;
+        };
+        Returns: ReportSharedRequestRead | null;
       };
       /**
        * `20261119181810` (#5471). Records a member's ask for unposted minutes
@@ -2839,6 +2901,26 @@ export interface Database {
         }[];
       };
       /**
+       * `20261230021227`. The first message to someone out of reach, or the
+       * conversation to send it in. The words are stored only as a request.
+       */
+      send_shared_request: {
+        Args: {
+          p_user_id: string;
+          p_chapter_id: string;
+          p_target: string;
+          p_target_chapter: string;
+          p_words: string;
+          p_client_message_id: string;
+          p_starts_per_day: number;
+          p_min_hours: number;
+          p_per_day: number;
+          p_per_week: number;
+          p_per_chapter: number;
+        };
+        Returns: SendSharedRequestRead;
+      };
+      /**
        * `20261201193755` (#6438). Turns a channel's "Keep a photo album" on
        * (reusing or making its album, then adding the channel's photos once)
        * or off; returns the album's id, or null turning off a channel with
@@ -3095,6 +3177,7 @@ export interface Database {
       /**
        * `20261229214206` (#9341). Someone's conversations with one person at another
        * chapter, in one chapter's or council's Chat, the latest 500.
+       * `20261230021227` added `request_id`.
        */
       shared_dms: {
         Args: { p_chapter_id: string; p_user_id: string };
@@ -3107,6 +3190,19 @@ export interface Database {
       shared_finder_state: {
         Args: { p_chapter_id: string; p_user_id: string };
         Returns: SharedFinderState;
+      };
+      /** `20261230021227`. The requests that wait for someone in one chapter, or the one named. */
+      shared_requests_received: {
+        Args: { p_chapter_id: string; p_user_id: string; p_id?: string };
+        Returns: ReceivedSharedRequestRow[];
+      };
+      /**
+       * `20261230021227`. The ones someone sent from one chapter that aren't
+       * conversations, or the one named. Waiting, declined and blocked are alike.
+       */
+      shared_requests_sent: {
+        Args: { p_chapter_id: string; p_user_id: string; p_id?: string };
+        Returns: SentSharedRequestRow[];
       };
       /** `20261216064227` (#6564), signed-in devices; service role only. */
       sign_out_member_device: {
@@ -3194,7 +3290,8 @@ export interface Database {
       };
       /**
        * `20261229214206` (#9341). Opens the one conversation for a pair, or says why
-       * not. One the caller already has is never refused.
+       * not. One the caller already has is never refused. `20261230021227` added
+       * `accepted` and `ask_first`: writing to someone who asked accepts it.
        */
       start_shared_dm: {
         Args: {

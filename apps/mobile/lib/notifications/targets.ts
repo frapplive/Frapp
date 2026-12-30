@@ -157,6 +157,9 @@ const ROUTES: Record<
  */
 const CHAT_FOCUS = addressedScreen("/chat", WEB.chat.message, WEB.chat.channel);
 
+/** A first message from an officer who had to ask, which is no channel yet. */
+const REQUEST = addressedScreen("/messages", WEB.messages.request);
+
 /** A task's review, and its request for more time, both in Activity. */
 const TASK_REVIEW = addressedScreen("/activity", WEB.activity.review);
 const TASK_EXTENSION = addressedScreen("/activity", WEB.activity.extension);
@@ -356,6 +359,10 @@ export function resolveNotificationTarget(
   if (screen === "service" && str(target, "view") === "study") return STUDY;
   if (screen === "activity" && str(target, "view") === "hours") {
     return HOURS_TO_REVIEW;
+  }
+  const requestId = screen === "chat" ? str(target, "requestId") : null;
+  if (requestId) {
+    return { pathname: REQUEST.pathname, params: { [REQUEST.as]: requestId } };
   }
   const route = screen ? ROUTES[screen] : undefined;
   if (!route) return FALLBACK;

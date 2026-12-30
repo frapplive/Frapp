@@ -992,6 +992,35 @@ describe("SupabaseChatMessageReportRepository — Frapp's queue", () => {
   });
 });
 
+describe('SupabaseChatMessageReportRepository — requests that keep being declined', () => {
+  it('answers how many people it reported, and throws when it could not look', async () => {
+    const asked = createTenantHarness({
+      tables: {},
+      rpc: { report_declined_requests: { data: 2 } },
+    });
+    await expect(
+      new SupabaseChatMessageReportRepository(
+        asked.client,
+      ).reportDeclinedRequests(),
+    ).resolves.toBe(2);
+
+    const failing = createTenantHarness({
+      tables: {},
+      rpc: {
+        report_declined_requests: {
+          data: null,
+          error: { message: 'down', code: '57014' },
+        },
+      },
+    });
+    await expect(
+      new SupabaseChatMessageReportRepository(
+        failing.client,
+      ).reportDeclinedRequests(),
+    ).rejects.toThrow();
+  });
+});
+
 describe('SupabaseChatMessageReportRepository — findHeldObjects across pages (#2481)', () => {
   const count = HELD_OBJECTS_PAGE_SIZE + 1;
   const id = (prefix: string, n: number) =>

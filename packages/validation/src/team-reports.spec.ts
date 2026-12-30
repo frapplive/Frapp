@@ -17,16 +17,19 @@ describe("the team's reports page", () => {
 
   it("says where a message was sent", () => {
     const ifc = { council_name: "State IFC", direct: false };
-    expect(WORDS.where({ ...ifc, job: "Secretary" })).toBe(
+    const none = { council_name: null, job: null, direct: false };
+    expect(WORDS.where("message", { ...ifc, job: "Secretary" })).toBe(
       "Secretaries, State IFC",
     );
-    expect(WORDS.where({ ...ifc, job: null })).toBe("Announcements, State IFC");
-    expect(
-      WORDS.where({ council_name: null, job: null, direct: false }),
-    ).toBeNull();
-    expect(WORDS.where({ council_name: null, job: null, direct: true })).toBe(
+    expect(WORDS.where("message", { ...ifc, job: null })).toBe(
+      "Announcements, State IFC",
+    );
+    expect(WORDS.where("message", none)).toBeNull();
+    expect(WORDS.where("conversation", { ...none, direct: true })).toBe(
       "A direct conversation",
     );
+    expect(WORDS.where("request", none)).toBe("A request");
+    expect(WORDS.where("declines", none)).toBeNull();
   });
 
   it("says how one was closed", () => {

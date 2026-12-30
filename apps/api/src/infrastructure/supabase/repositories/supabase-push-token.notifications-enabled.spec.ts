@@ -29,27 +29,27 @@ function client() {
   return { supabase, writes };
 }
 
+/** What every register writes, from a build that says nothing. */
+const SILENT = {
+  last_registered_at: '2026-12-04T00:00:00.000Z',
+  draws_chat_pushes: false,
+  opens_shared_chats: false,
+  opens_shared_direct: false,
+  opens: [],
+};
+
 describe('SupabasePushTokenRepository notifications answer', () => {
   it('stores false on a re-register, and leaves the column out when the phone sent none', async () => {
     const { supabase, writes } = client();
     const repo = new SupabasePushTokenRepository(supabase as never);
 
-    await repo.markRegistered(
-      'pt-1',
-      'u-1',
-      '2026-11-19T00:00:00.000Z',
-      undefined,
-      false,
-    );
-    await repo.markRegistered('pt-1', 'u-1', '2026-11-19T00:00:00.000Z');
-
-    expect(writes[0].row).toEqual({
-      last_registered_at: '2026-11-19T00:00:00.000Z',
+    await repo.markRegistered('pt-1', 'u-1', {
+      ...SILENT,
       notifications_enabled: false,
-      draws_chat_pushes: false,
-      opens_shared_chats: false,
-      opens_shared_direct: false,
     });
+    await repo.markRegistered('pt-1', 'u-1', SILENT);
+
+    expect(writes[0].row).toEqual({ ...SILENT, notifications_enabled: false });
     expect(writes[1].row).not.toHaveProperty('notifications_enabled');
   });
 
@@ -74,21 +74,39 @@ describe('SupabasePushTokenRepository notifications answer', () => {
       token: 'ExponentPushToken[y]',
       draws_chat_pushes: true,
     });
-    await repo.markRegistered(
-      'pt-1',
-      'u-1',
-      '2026-12-04T00:00:00.000Z',
-      undefined,
-      undefined,
-      true,
-    );
-    await repo.markRegistered('pt-1', 'u-1', '2026-12-04T00:00:00.000Z');
+    await repo.markRegistered('pt-1', 'u-1', {
+      ...SILENT,
+      draws_chat_pushes: true,
+    });
+    await repo.markRegistered('pt-1', 'u-1', SILENT);
 
     expect(writes.map((write) => write.row.draws_chat_pushes)).toEqual([
       false,
       true,
       true,
       false,
+    ]);
+  });
+
+  it('stores the screens a build says it has, none when not said', async () => {
+    const { supabase, writes } = client();
+    const repo = new SupabasePushTokenRepository(supabase as never);
+
+    await repo.create({ user_id: 'u-1', token: 'ExponentPushToken[x]' });
+    await repo.create({
+      user_id: 'u-1',
+      token: 'ExponentPushToken[y]',
+      opens: ['requests'],
+    });
+    await repo.markRegistered('pt-1', 'u-1', {
+      ...SILENT,
+      opens: ['requests'],
+    });
+
+    expect(writes.map((write) => write.row.opens)).toEqual([
+      [],
+      ['requests'],
+      ['requests'],
     ]);
   });
 });

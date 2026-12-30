@@ -25,6 +25,8 @@ describeIntegration('The bell without old words from other chapters', () => {
   const presidents = randomUUID();
   const announcements = randomUUID();
   const lost = randomUUID();
+  const waits = randomUUID();
+  const answered = randomUUID();
   const SINCE = '2026-12-10T00:00:00.000Z';
 
   const seed = async (table: string, rows: object[]) => {
@@ -34,7 +36,7 @@ describeIntegration('The bell without old words from other chapters', () => {
 
   const row = (
     title: string,
-    channelId: string,
+    opens: string | { requestId: string },
     senderId: string,
     created_at: string,
     between = true,
@@ -45,7 +47,10 @@ describeIntegration('The bell without old words from other chapters', () => {
     body: title,
     created_at,
     data: {
-      target: { screen: 'chat', channelId },
+      target: {
+        screen: 'chat',
+        ...(typeof opens === 'string' ? { channelId: opens } : opens),
+      },
       senderId,
       ...(between ? { between: true } : {}),
     },
@@ -72,6 +77,8 @@ describeIntegration('The bell without old words from other chapters', () => {
       row('at since', presidents, ana, SINCE),
       row('from someone blocked', presidents, theo, '2026-12-11T00:00:00.000Z'),
       row('job lost', lost, ana, '2026-12-12T00:00:00.000Z'),
+      row('waits', { requestId: waits }, ana, '2026-12-13T00:00:00.000Z'),
+      row('answered', { requestId: answered }, ana, '2026-12-14T00:00:00.000Z'),
     ]);
   });
 
@@ -83,11 +90,12 @@ describeIntegration('The bell without old words from other chapters', () => {
   const titles = async (
     places: { channelId: string; since: string | null }[],
     withholdFrom: string[] = [],
+    requests: string[] = [],
   ) =>
     (
       await notifications.findByUser(reader, chapterId, {
         limit: 10,
-        between: { places, withholdFrom },
+        between: { places, requests, withholdFrom },
       })
     ).map(({ title }) => title);
 
@@ -107,5 +115,25 @@ describeIntegration('The bell without old words from other chapters', () => {
 
   it('keeps only the chapter’s own for someone with no place left', async () => {
     await expect(titles([])).resolves.toEqual(['own chat']);
+  });
+
+  it('keeps a request that waits, for someone in no conversation too', async () => {
+    await expect(titles([], [], [waits])).resolves.toEqual([
+      'waits',
+      'own chat',
+    ]);
+    await expect(
+      titles([{ channelId: announcements, since: null }], [theo], [waits]),
+    ).resolves.toEqual(['waits', 'no since', 'own chat']);
+  });
+
+  it('marks only the row of the request that was opened read', async () => {
+    await notifications.markRequestRead(reader, chapterId, waits);
+    const rows = await notifications.findByUser(reader, chapterId, {
+      limit: 10,
+    });
+    expect(
+      rows.filter(({ read_at }) => read_at).map(({ title }) => title),
+    ).toEqual(['waits']);
   });
 });

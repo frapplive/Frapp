@@ -35,6 +35,9 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 ### Messages
 
 - The conversation list waits on its skeleton until the latest-message read answers, so it never reorders under a thumb.
+- A request the member sent is drawn among the conversations and is not one: it is merged in as the rows are drawn and never put in `useListedConversations`, whose ids go to the people strip, New message and the swipe, and each of those takes a channel.
+- A request's screen draws its words at the top, in the spot, under the header and over the foot its conversation will have, so accepting it moves nothing.
+- A link in a request opens nothing: the member hasn't agreed to hear from whoever sent it.
 - One DM start runs at a time, and one that finishes after the member picked something else or left opens nothing.
 
 ### s05 Chat thread

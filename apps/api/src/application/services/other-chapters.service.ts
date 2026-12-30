@@ -4,6 +4,7 @@ import type {
   OutsideChapterRow,
   OutsidePersonRow,
   SharedFinderState,
+  SharedReach,
 } from '#domain/entities/shared-conversation.entity';
 import { sharedChatRefusal } from '#domain/errors/shared-chat-refusal';
 import {
@@ -41,9 +42,15 @@ export interface OutsidePersonView {
   avatar_url: string | null;
   title: string | null;
   chapter: OutsideTenantView;
+  reach: SharedReach;
 }
 
-export interface OutsidePersonCardView extends OutsidePersonView {
+export interface OutsidePersonCardView extends Omit<
+  OutsidePersonView,
+  'reach'
+> {
+  /** `none` for someone the caller has met here and can't write to now. */
+  reach: SharedReach | 'none';
   class_year: number | null;
   bio: string | null;
   channel_id: string | null;
@@ -63,7 +70,7 @@ export interface OtherChapterView {
 }
 
 /**
- * Who someone may write to at other chapters
+ * Who someone may write to or ask at other chapters
  * (`spec/behavior/chat/between-chapters.md`). The database decides who that is,
  * and everyone it leaves out answers the same as someone who doesn't exist.
  * Everything here is built field by field, so a column added to a query can't
@@ -156,7 +163,9 @@ function chapterView(row: OutsideChapterRow): OutsideChapterView {
   };
 }
 
-function personView(row: Omit<OutsidePersonRow, 'jobs'>): OutsidePersonView {
+function personView<Reach extends OutsidePersonCardView['reach']>(
+  row: Omit<OutsidePersonRow, 'jobs' | 'reach'> & { reach: Reach },
+): Omit<OutsidePersonView, 'reach'> & { reach: Reach } {
   return {
     user_id: row.user_id,
     name: row.name,
@@ -170,5 +179,6 @@ function personView(row: Omit<OutsidePersonRow, 'jobs'>): OutsidePersonView {
       }),
       kind: row.chapter_kind,
     },
+    reach: row.reach,
   };
 }

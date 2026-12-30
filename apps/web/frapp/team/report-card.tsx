@@ -91,9 +91,12 @@ export function ReportCard({ report, now }: { report: TeamReport; now: Date }) {
       })),
     );
   }
-  // A conversation is reported whole: none of its messages is the one to remove.
-  const whole = report.kind === "conversation";
-  if (open && !whole && !report.message_gone) {
+  // Only a message can be taken out of a conversation: one reported whole has
+  // none that is the one to remove, and a request is in none.
+  const message = report.kind === "message";
+  // The count itself filed it, so it has no words, no reason and no reporter.
+  const noOneReported = report.kind === "declines";
+  if (open && message && !report.message_gone) {
     entries.push({
       label: WORDS.removeMessage,
       icon: "delete",
@@ -125,7 +128,7 @@ export function ReportCard({ report, now }: { report: TeamReport; now: Date }) {
         </time>
       </div>
       <div className={WORDS_CLASS}>
-        {whole ? (
+        {report.kind === "conversation" ? (
           <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
             {report.messages.map((message, index) => (
               <li key={index} className={SAID_CLASS}>
@@ -135,13 +138,17 @@ export function ReportCard({ report, now }: { report: TeamReport; now: Date }) {
           </ol>
         ) : (
           <p className={SAID_CLASS}>
-            <ReportedWords words={report.words} />
+            {noOneReported ? (
+              WORDS.declines
+            ) : (
+              <ReportedWords words={report.words} />
+            )}
           </p>
         )}
         {report.attachments.count > 0 ? (
           <CardAttachments report={report} open={open} name={name} />
         ) : null}
-        {!whole && report.message_gone && report.status !== "actioned" ? (
+        {message && report.message_gone && report.status !== "actioned" ? (
           <span className="fr:text-meta fr:text-text-faint">
             {WORDS.messageGone}
           </span>
@@ -149,18 +156,22 @@ export function ReportCard({ report, now }: { report: TeamReport; now: Date }) {
       </div>
       <dl className={FACTS_CLASS}>
         <Fact label={WORDS.facts.reason}>
-          {CHAT_REPORT_REASON_LABEL[report.reason]}
+          {noOneReported ? null : CHAT_REPORT_REASON_LABEL[report.reason]}
         </Fact>
         <Fact label={WORDS.facts.note}>{report.note?.trim()}</Fact>
-        <Fact label={WORDS.facts.where}>{WORDS.where(report.where)}</Fact>
-        <Fact label={WORDS.facts.reportedBy}>
-          {[
-            report.reported_by?.name ?? WORDS.accountGone,
-            report.reported_by?.chapter_name,
-          ]
-            .filter(Boolean)
-            .join(", ")}
+        <Fact label={WORDS.facts.where}>
+          {WORDS.where(report.kind, report.where)}
         </Fact>
+        {noOneReported ? null : (
+          <Fact label={WORDS.facts.reportedBy}>
+            {[
+              report.reported_by?.name ?? WORDS.accountGone,
+              report.reported_by?.chapter_name,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </Fact>
+        )}
         <Fact label={WORDS.facts.stopped}>{stopped}</Fact>
       </dl>
       <div className={FOOT_CLASS}>

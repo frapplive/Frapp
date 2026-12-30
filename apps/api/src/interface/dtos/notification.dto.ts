@@ -21,7 +21,11 @@ import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { IsExpoPushToken } from '../decorators/is-expo-push-token.decorator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { isSupportedTimeZone, MAX_TIME_ZONE_LENGTH } from '@repo/validation';
+import {
+  isSupportedTimeZone,
+  MAX_TIME_ZONE_LENGTH,
+  PHONE_OPENS,
+} from '@repo/validation';
 import {
   NOTIFICATION_ACTION_STATES,
   NOTIFICATION_ACTION_TYPES,
@@ -136,6 +140,20 @@ export class RegisterPushTokenDto {
   @IsOptional()
   @IsStrictBoolean()
   opens_shared_direct?: boolean;
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: 20,
+    example: [...PHONE_OPENS],
+    description:
+      'What else this build has a screen for, by its own names. Someone whose phones all lack `requests` can not be sent one, and only a token that has it is pushed about one. A name the API does not know is kept. Omitted means none.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  opens?: string[];
 }
 
 export class ListNotificationPreferencesQueryDto {

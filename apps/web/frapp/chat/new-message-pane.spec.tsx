@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DM_SEARCH_CHECKING_BLOCK_LIST,
@@ -18,6 +20,7 @@ import {
   COMPOSER_WORDS,
   ERROR_CARD_WORDS,
   NEW_MESSAGE_WORDS,
+  SHARED_REQUEST_MAX_CHARS,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import {
@@ -135,6 +138,14 @@ vi.mock("@repo/hooks/other-chapters", async (importOriginal) => {
     useStartDirect: () => ({ mutateAsync: page.startDirect }),
   };
 });
+vi.mock("@repo/hooks/message-requests", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/shared-conversation-fixtures")).noRequests(),
+}));
+vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSharedConversations: () => ({ data: undefined }),
+}));
 vi.mock("@repo/hooks/other-chapters-view", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(
@@ -192,8 +203,14 @@ const GROUP: ChatChannel = {
 };
 
 const onOpen = vi.fn();
+const onOpenRequest = vi.fn();
 const onOtherChapters = vi.fn();
 const onClose = vi.fn();
+
+const queries = new QueryClient();
+const Queries = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+);
 
 function open(
   conversations: ChatChannel[] = [DM_SAM, GROUP],
@@ -204,9 +221,11 @@ function open(
       conversations={conversations}
       previewOf={previewOf}
       onOpen={onOpen}
+      onOpenRequest={onOpenRequest}
       onOtherChapters={onOtherChapters}
       onClose={onClose}
     />,
+    { wrapper: Queries },
   );
 }
 
@@ -382,10 +401,12 @@ describe("who a new message is to", () => {
         conversations={[]}
         previewOf={() => ""}
         onOpen={onOpen}
+        onOpenRequest={onOpenRequest}
         onOtherChapters={onOtherChapters}
         onClose={onClose}
         back={{ to: "Messages", onBack }}
       />,
+      { wrapper: Queries },
     );
     await userEvent.type(to(), "{Escape}");
     expect(onBack).toHaveBeenCalledOnce();
@@ -600,12 +621,39 @@ describe("someone at another chapter", () => {
         conversations={[]}
         previewOf={() => ""}
         onOpen={onOpen}
+        onOpenRequest={onOpenRequest}
         onOtherChapters={onOtherChapters}
         onClose={onClose}
       />,
     );
     // Drawn, and said.
     expect(screen.getAllByText(nobody)).toHaveLength(2);
+  });
+
+  it("says a first message goes as a request to someone who can only be asked, and holds one too long", async () => {
+    const said = () => screen.queryByText(BETWEEN_WORDS.goesAsRequest);
+    keepNewMessageDraft("me", "chapter", { to: [], text: "", outside: KAI });
+    open([]);
+    expect(said()).toBeNull();
+    cleanup();
+    keepNewMessageDraft("me", "chapter", {
+      to: [],
+      text: "a".repeat(SHARED_REQUEST_MAX_CHARS),
+      outside: { ...KAI, reach: "request" },
+    });
+    open([]);
+    // Heard as they are picked, too.
+    expect(said()!.parentElement).toHaveAttribute("aria-live", "polite");
+    const send = () => screen.getByRole("button", { name: /^Send/ });
+    expect(send()).not.toHaveAttribute("aria-disabled", "true");
+    await userEvent.type(box(), "b");
+    expect(send()).toHaveAccessibleDescription(BETWEEN_WORDS.requestTooLong);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Kai Reyes"),
+      }),
+    );
+    expect(said()).toBeNull();
   });
 
   it("is written to at the chapter they were found in", async () => {
@@ -777,6 +825,7 @@ describe("a new message left unsent", () => {
         conversations={[]}
         previewOf={() => ""}
         onOpen={onOpen}
+        onOpenRequest={onOpenRequest}
         onOtherChapters={onOtherChapters}
         onClose={onClose}
       />,

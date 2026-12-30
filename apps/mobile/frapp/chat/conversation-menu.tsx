@@ -23,7 +23,7 @@ import type { MenuEntry } from "@repo/ui/phone/menu";
 import { errorToast } from "@repo/ui/phone/toast";
 import { channelPath, membersPath, PLACE_PATHS, TABS } from "../shell/places";
 import { useChannelRowMenus } from "./channel-row-menu";
-import { ReportConversationSheet } from "./report-sheet";
+import { ReportOutsideSheet } from "./report-sheet";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 
 /**
@@ -118,8 +118,8 @@ export function useConversationActions({
           </>
         }
       />
-      <ReportConversationSheet
-        channelId={reporting}
+      <ReportOutsideSheet
+        of={reporting ? { channelId: reporting } : null}
         onClose={() => setReporting(null)}
       />
     </>

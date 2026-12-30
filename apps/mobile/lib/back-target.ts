@@ -182,6 +182,24 @@ export function screenBelowName(
   return typeof screen === "string" ? screen : HOME_TAB;
 }
 
+/**
+ * The stack this renders in and its own place there, or null where there is
+ * none: a tab's own screen, whose navigator is the tabs and whose "back" is a
+ * tab switch, a sheet's portal, a spec with no navigator.
+ */
+export function useStackRoutes(): {
+  routes: readonly StackRoute[];
+  key: string;
+} | null {
+  const navigation = useContext(NavigationContext);
+  const route = useContext(NavigationRouteContext);
+  if (!navigation || !route) return null;
+  const state = navigation.getState() as
+    { type?: string; routes: readonly StackRoute[] } | undefined;
+  if (!state || state.type !== "stack") return null;
+  return { routes: state.routes, key: route.key };
+}
+
 /** What a back control returns to, and the way there. */
 export type ScreenBelow = {
   /** The route under this screen, a tab's own name when it is a tab. */
@@ -203,20 +221,15 @@ export type ScreenBelow = {
  */
 export function useScreenBelow(): ScreenBelow | null {
   const navigation = useContext(NavigationContext);
-  const route = useContext(NavigationRouteContext);
   const goBack = useCallback(() => navigation?.goBack(), [navigation]);
-  if (!navigation || !route) return null;
-  const state = navigation.getState() as
-    { type?: string; routes: readonly StackRoute[] } | undefined;
-  // Only a stack pops. A tab screen's navigator is the tab navigator, whose
-  // "back" is a tab switch, not the screen under this one.
-  if (!state || state.type !== "stack") return null;
-  const name = screenBelowName(state.routes, route.key);
+  const stack = useStackRoutes();
+  if (!stack) return null;
+  const name = screenBelowName(stack.routes, stack.key);
   if (!name) return null;
   const title = NAMED_BY_SCREEN.has(name)
     ? null
     : ((name === "module-settings"
-        ? moduleScreenBelowTitle(state.routes, route.key)
+        ? moduleScreenBelowTitle(stack.routes, stack.key)
         : null) ??
       (SCREEN_TITLES as Record<string, string | undefined>)[name] ??
       "Back");

@@ -44,6 +44,18 @@ describe("MessageBody", () => {
     expect(container.querySelector("strong")?.textContent).toBe("nice");
   });
 
+  it("draws a link and a record's as their words alone where nothing may open", () => {
+    const words =
+      "[sign up](https://example.com) at https://app.frapp.live/tasks?task=0b0e8a52-9d1f-4f0e-8c0b-1f2d3c4b5a69";
+    const drawn = (links: boolean) =>
+      render(<MessageBody content={words} chips={noChips} links={links} />)
+        .container;
+    expect(drawn(true).querySelectorAll("a, [data-pill]")).not.toHaveLength(0);
+    const plain = drawn(false);
+    expect(plain.querySelectorAll("a, [data-pill]")).toHaveLength(0);
+    expect(plain.textContent).toContain("sign up at https://app.frapp.live/");
+  });
+
   it("leaves emoji in code as typed", () => {
     const container = body("run `echo 🎉`");
     expect(container.querySelector("img")).toBeNull();

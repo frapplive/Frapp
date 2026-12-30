@@ -17,6 +17,8 @@ export type ConversationRowProps<Photo = string> = {
   status?: ConversationReadStatus | null;
   /** What is new in it, in words, `null` when nothing is. */
   unread?: string | null;
+  /** Its recorded name, for a row that opens something else. */
+  track?: string;
 };
 
 /** Its recorded name: what it says is people's names and words. */

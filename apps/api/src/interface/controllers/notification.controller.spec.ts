@@ -73,6 +73,11 @@ describe('NotificationController', () => {
       const dto: RegisterPushTokenDto = {
         token: 'token-123',
         device_name: 'My iPhone',
+        notifications_enabled: false,
+        draws_chat_pushes: true,
+        opens_shared_chats: true,
+        opens_shared_direct: false,
+        opens: ['requests'],
       };
       const expectedResult = { id: 'push-1', ...dto, user_id: userId };
 
@@ -85,11 +90,14 @@ describe('NotificationController', () => {
       expect(notificationService.registerPushToken).toHaveBeenCalledWith(
         userId,
         dto.token,
-        dto.device_name,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
+        {
+          deviceName: 'My iPhone',
+          notificationsEnabled: false,
+          drawsChatPushes: true,
+          opensSharedChats: true,
+          opensSharedDirect: false,
+          opens: ['requests'],
+        },
       );
       expect(result).toEqual(expectedResult);
     });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { JOIN_REQUESTS_EMAILED } from "./join-request";
 import {
   ONE_SHOT_ADDRESS_PARAMS,
+  REQUESTS_ALL,
   WEB_ADDRESSES,
   WEB_ADDRESS_PARAMS,
   frappAddressFor,
@@ -278,6 +279,8 @@ describe("new-look phone screens (#7609)", () => {
     [`/events?view=tasks&event=${ID}`, `/event?id=${ID}`],
     [`/chat?channel=c1&message=m1`, "/channel?channel=c1&message=m1"],
     [`/messages?channel=c1&thread=t1`, "/thread?channel=c1&thread=t1"],
+    [`/messages?request=${REQUESTS_ALL}`, "/message-request?request=all"],
+    [`/messages?request=${ID}`, `/message-request?request=${ID}`],
   ])("opens %s at %s", (address, path) => {
     expect(frappPathForLink(`${OWN}${address}`, [OWN])).toBe(path);
   });

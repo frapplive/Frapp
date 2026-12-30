@@ -269,6 +269,12 @@ describe("the toolbar (#7607)", () => {
     expect(quickButtons()).toHaveLength(QUICK_REACTIONS.length);
   });
 
+  it("draws nothing over a row that can't be answered, reacted to or acted on", () => {
+    draw(message(), { canReply: false, canReact: false });
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("draws them for the keyboard too, once the focus is in the row", async () => {
     const authorOf = () => ({
       name: "Jordan Hale",

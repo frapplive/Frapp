@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   BETWEEN_CHAPTERS_TYPES,
   BETWEEN_WORDS,
+  PHONE_OPENS,
+  SHARED_ALREADY_ASKED_REFUSAL,
+  SHARED_ASK_FIRST_REFUSAL,
+  SHARED_REQUEST_CHAPTER_LIMIT_REFUSAL,
+  SHARED_REQUEST_DAILY_LIMIT_REFUSAL,
+  SHARED_REQUEST_MAX_CHARS,
+  SHARED_REQUEST_WEEKLY_LIMIT_REFUSAL,
+  SHARED_REQUESTS_PER_DAY,
+  SHARED_REQUESTS_PER_WEEK,
+  SHARED_REQUESTS_TO_A_CHAPTER_PER_WEEK,
   councilJobOf,
   councilJobPeople,
   councilJobPlural,
@@ -45,6 +55,41 @@ describe("isOneToOne", () => {
     expect(isOneToOne({ type: "SHARED_DM" })).toBe(true);
     for (const type of ["GROUP_DM", "PUBLIC", "COUNCIL_JOB", null, undefined]) {
       expect(isOneToOne({ type })).toBe(false);
+    }
+  });
+});
+
+describe("a request", () => {
+  it("is held to the limits the spec promises", () => {
+    expect({
+      characters: SHARED_REQUEST_MAX_CHARS,
+      day: SHARED_REQUESTS_PER_DAY,
+      week: SHARED_REQUESTS_PER_WEEK,
+      weekToOneChapter: SHARED_REQUESTS_TO_A_CHAPTER_PER_WEEK,
+    }).toEqual({ characters: 500, day: 10, week: 30, weekToOneChapter: 3 });
+  });
+
+  it("is refused in words about the sender alone", () => {
+    expect([
+      SHARED_ASK_FIRST_REFUSAL,
+      SHARED_ALREADY_ASKED_REFUSAL,
+      SHARED_REQUEST_DAILY_LIMIT_REFUSAL,
+      SHARED_REQUEST_WEEKLY_LIMIT_REFUSAL,
+      SHARED_REQUEST_CHAPTER_LIMIT_REFUSAL,
+    ]).toEqual([
+      "Update Frapp to write to them.",
+      "You already sent them a request.",
+      "You can send 10 requests a day.",
+      "You can send 30 requests a week.",
+      "You can send 3 requests a week to one chapter.",
+    ]);
+  });
+
+  it("is a screen a phone names in few enough words to be stored", () => {
+    expect(PHONE_OPENS).toContain("requests");
+    expect(PHONE_OPENS.length).toBeLessThanOrEqual(20);
+    for (const screen of PHONE_OPENS) {
+      expect(screen.length).toBeLessThanOrEqual(40);
     }
   });
 });
@@ -106,5 +151,22 @@ describe("the words for a job", () => {
     expect(BETWEEN_WORDS.personLine(null, null)).toBe("");
     expect(BETWEEN_WORDS.chapterCount(17)).toBe("17 chapters");
     expect(BETWEEN_WORDS.chapterCount(1)).toBe("1 chapter");
+  });
+
+  it("speaks of a request by the sender's first name", () => {
+    const words = BETWEEN_WORDS;
+    expect(words.requestSent("Leo Park")).toBe(
+      "Request sent. Write more once Leo accepts.",
+    );
+    expect(words.declineRequest("Colin Reyes")).toBe(
+      "Decline Colin's request?",
+    );
+    expect(words.declineLine("Colin Reyes")).toBe("Colin won't be told.");
+    expect(words.blockSender("Colin Reyes")).toBe("Block Colin");
+    expect(words.aboutRequest(words.accept, "Colin Reyes")).toBe(
+      "Accept, Colin's request",
+    );
+    expect(words.requestTooLong).toBe("Up to 500 characters");
+    expect(words.requestsCounted("2")).toBe("Requests, 2");
   });
 });

@@ -53,9 +53,15 @@ It has three parts: one person writing to another, groups, and a channel for eac
 - It is one message of text, up to 500 characters, with no files. Its links don't open until it is accepted.
 - The sender sees "Request sent" and nothing more until it is accepted. Waiting, declined and blocked get exactly the same answer, and no code a sender can reach tells them apart.
 - One request for each pair of people, whichever chapter either writes from. A second can't be sent, so a decline is never repeated and never shows. A sender who later gets the same job still sees "Request sent", because opening the conversation would undo the decline and waiting would reveal it.
-- The person who got the request can always write first, which accepts it. If each writes to the other, the second message accepts the first.
+- The person who got the request can always write first, which accepts it, even after declining it. It counts from any chapter they write from, and in a conversation the two already have. If each writes to the other, the second message accepts the first.
+- An accepted request becomes the conversation's first message, in the chapters it was sent between and at the time it was sent, so an old one doesn't jump to the top.
+- Someone sees a request while they are still in the chapter it was sent to, and its sender is still in a checked chapter and can be reached. Otherwise a chapter could take another's name while its request waits, or accepting could start a conversation that the sender's app can't show. It comes back when that is true again, and the sender is never told.
+- A block made somewhere else hides a waiting request and isn't an answer to it, so unblocking brings it back. Declining and blocking is an answer, and lifting that block brings back nothing. The sender sees no difference.
+- Reporting a request declines it too.
+- Someone Frapp has stopped still sees their requests, and can decline or report one but not accept it.
 - Leaving a request alone is the way to say "not now". There is no button for it.
-- The notification names the sender and their chapter and leaves the words out, because they would show on a lock screen before anyone accepted them.
+- Each side gets one notification: the person asked when it is sent, and the sender when it is accepted. The first names the sender and their chapter and leaves the words out, because they would show on a lock screen before anyone accepted them. Accepting by writing sends only the message's own.
+- Each person is sent only what their app can open: someone whose phones can't show a request can't be asked until one of them is updated.
 
 ## Limits
 
@@ -100,7 +106,7 @@ Counted by person, not by chapter, in the same step as the write.
 - Every report goes to Frapp and never to an officer of either chapter, because each would be judging their own. The team gets an email with a link and none of the words.
 - The team sees what was reported and nothing else of the conversation. A report on a conversation carries that person's last 10 messages in it, and the form says so. Nobody handles a report about themselves or one they made.
 - The team can close a report, remove a message, or stop someone from writing to other chapters for a week or until it is lifted. A stopped person is told, can't be found meanwhile, and keeps their own chapter's chat.
-- When 5 of someone's last 10 requests are declined or blocked the team gets an email. The sender sees nothing, because it would tell them what people chose.
+- When 5 of someone's last 10 requests are declined or blocked the team gets an email, which counts only requests sent after the last one. The sender sees nothing, because it would tell them what people chose.
 - Nothing screens the words before they send, [as in a chapter](README.md#no-pre-post-content-filter). A stranger's first message is short, plain text and limited instead.
 
 ## When someone leaves or changes
@@ -108,10 +114,10 @@ Counted by person, not by chapter, in the same step as the write.
 | What happens | What it does |
 | --- | --- |
 | Someone leaves or is removed from their chapter | They lose the conversation at once. The other person keeps it and can't write in it. It comes back if they do. |
-| Someone becomes an alum | They keep their conversations and can reply. They can't start one. |
+| Someone becomes an alum | They keep their conversations and can reply. They can't start one. A request still waiting stays, and can be accepted. |
 | Someone gains or loses a job | The role on their tag changes, and so do the job channels they are in. Their conversations stay. |
 | A chapter leaves the council or is suspended | Its people leave the job channels. Direct conversations stay. |
-| A chapter is deleted | The other side keeps what was said, read only, under the chapter's old name. |
+| A chapter is deleted | The other side keeps what was said, read only, under the chapter's old name. A request from or to it goes from both lists, and still stops a second. |
 | A council is deleted | Its job channels go with it. |
 | An account is deleted | Its messages stay under "Deleted User" with no chapter. Its places, requests and block list go. Reports and blocks against it stay. |
 

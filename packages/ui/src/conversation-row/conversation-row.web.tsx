@@ -24,6 +24,7 @@ export function ConversationRow({
   line,
   status,
   unread,
+  track = CONVERSATION_ROW_TRACK,
   current = false,
   menu,
   warm,
@@ -40,7 +41,7 @@ export function ConversationRow({
   const is = unread ? "unread" : undefined;
   const row = (
     <button
-      {...pressAttributes(CONVERSATION_ROW_TRACK)}
+      {...pressAttributes(track)}
       {...warm}
       type="button"
       aria-current={current ? "page" : undefined}

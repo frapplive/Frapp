@@ -11,6 +11,7 @@ import { isLayerOpen, Layer } from "@repo/ui/phone/layer";
 import { useOpenedAgain } from "@/frapp/ui/opened-again";
 import { noteLeftApp, openedByNotification } from "@/lib/rating/rating-record";
 import { fakePages } from "@/test/fake-screen";
+import { PHONE_OPENS } from "@repo/validation";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
 import type { PushTokenRow } from "./push-registration";
 
@@ -222,6 +223,7 @@ describe("usePushRuntime token lifecycle", () => {
         token: "ExponentPushToken[abc]",
         opens_shared_chats: true,
         opens_shared_direct: true,
+        opens: [...PHONE_OPENS],
       });
     });
   });
@@ -240,6 +242,7 @@ describe("usePushRuntime token lifecycle", () => {
         token: "ExponentPushToken[abc]",
         opens_shared_chats: true,
         opens_shared_direct: true,
+        opens: [...PHONE_OPENS],
         device_name: "android 15 · Pixel 9",
       },
     ]);
@@ -270,6 +273,7 @@ describe("usePushRuntime token lifecycle", () => {
         token: "ExponentPushToken[rotated]",
         opens_shared_chats: true,
         opens_shared_direct: true,
+        opens: [...PHONE_OPENS],
       });
     });
     expect(mockState.remove).toHaveBeenCalledWith("row-ExponentPushToken[abc]");
@@ -309,6 +313,7 @@ describe("usePushRuntime token lifecycle", () => {
         token: "ExponentPushToken[abc]",
         opens_shared_chats: true,
         opens_shared_direct: true,
+        opens: [...PHONE_OPENS],
       });
     });
   });

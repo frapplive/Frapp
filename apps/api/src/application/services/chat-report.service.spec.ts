@@ -93,7 +93,11 @@ describe('ChatReportService', () => {
     messageAndChannel: jest.Mock;
     assertChannelAccess: jest.Mock;
   };
-  let shared: { findPeople: jest.Mock; reportPerson: jest.Mock };
+  let shared: {
+    findPeople: jest.Mock;
+    reportPerson: jest.Mock;
+    reportRequest: jest.Mock;
+  };
   /** What the check answers for a message in the chapter's own channel. */
   const inChapter = (message: unknown) => ({
     message,
@@ -139,13 +143,18 @@ describe('ChatReportService', () => {
       findFrappReport: jest.fn(),
       claimMail: jest.fn(),
       markMailed: jest.fn(),
+      reportDeclinedRequests: jest.fn(),
     };
     mail = { sendNew: jest.fn().mockResolvedValue(undefined) };
     channelAccess = {
       messageAndChannel: jest.fn().mockResolvedValue(inChapter(baseMessage)),
       assertChannelAccess: jest.fn(),
     };
-    shared = { findPeople: jest.fn(), reportPerson: jest.fn() };
+    shared = {
+      findPeople: jest.fn(),
+      reportPerson: jest.fn(),
+      reportRequest: jest.fn(),
+    };
     chatService = {
       deleteReportedMessage: jest
         .fn()
@@ -1548,6 +1557,41 @@ describe('ChatReportService', () => {
         await expect(report()).rejects.toThrow(NotFoundError);
       }
       expect(shared.reportPerson).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a request from another chapter', () => {
+    const report = () =>
+      service.reportRequest(CHAPTER, REPORTER, {
+        request_id: 'request-1',
+        reason: 'spam',
+      });
+
+    it('goes to Frapp, once, and to no officer', async () => {
+      shared.reportRequest.mockResolvedValue({ id: 'report-9', created: true });
+      await expect(report()).resolves.toEqual({ already_reported: false });
+      expect(shared.reportRequest).toHaveBeenCalledWith({
+        reporterId: REPORTER,
+        chapterId: CHAPTER,
+        requestId: 'request-1',
+        reason: 'spam',
+        details: null,
+      });
+      expect(mail.sendNew).toHaveBeenCalledWith('report-9', CHAPTER);
+      expect(notificationService.notifyUser).not.toHaveBeenCalled();
+
+      shared.reportRequest.mockResolvedValue({
+        id: 'report-9',
+        created: false,
+      });
+      await expect(report()).resolves.toEqual({ already_reported: true });
+      expect(mail.sendNew).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not found when it is not in their list', async () => {
+      shared.reportRequest.mockResolvedValue(null);
+      await expect(report()).rejects.toThrow(NotFoundError);
+      expect(mail.sendNew).not.toHaveBeenCalled();
     });
   });
 

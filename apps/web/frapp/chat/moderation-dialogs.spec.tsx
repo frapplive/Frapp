@@ -8,6 +8,7 @@ import {
 } from "@repo/chat-core/block-copy";
 import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
+import type { MetIn } from "@repo/hooks/shared-conversations-cache";
 import { BlockDialog, MuteDialog, TimeOutDialog } from "./moderation-dialogs";
 
 const page = vi.hoisted(() => ({
@@ -16,7 +17,7 @@ const page = vi.hoisted(() => ({
   mute: vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined),
   block: vi.fn(),
   /** The conversation between chapters the block was told of. */
-  metIn: null as string | null,
+  metIn: null as MetIn | null,
   toast: vi.fn(),
 }));
 
@@ -28,8 +29,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useMuteMember: () => ({ isPending: false, mutateAsync: page.mute }),
   useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useBlockMember: (sharedChannelId: string | null) => {
-    page.metIn = sharedChannelId;
+  useBlockMember: (met: MetIn | null) => {
+    page.metIn = met;
     return { isPending: false, mutate: page.block };
   },
 }));
@@ -177,10 +178,31 @@ describe("Block", () => {
         target={SAM}
         onClose={vi.fn()}
         onNotAMember={vi.fn()}
-        sharedChannelId="c-presidents"
+        met={{ channelId: "c-presidents" }}
       />,
     );
-    expect(page.metIn).toBe("c-presidents");
+    expect(page.metIn).toEqual({ channelId: "c-presidents" });
+  });
+
+  it("says once whoever sent a request is blocked, and not when it failed", async () => {
+    const onBlocked = vi.fn();
+    render(
+      <BlockDialog
+        target={SAM}
+        onClose={vi.fn()}
+        onNotAMember={vi.fn()}
+        met={{ requestId: "q-1" }}
+        onBlocked={onBlocked}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: BLOCK_CONFIRM_LABEL }),
+    );
+    const [, handlers] = page.block.mock.calls[0]!;
+    handlers.onError({ status: 500 });
+    expect(onBlocked).not.toHaveBeenCalled();
+    handlers.onSuccess();
+    expect(onBlocked).toHaveBeenCalledOnce();
   });
 
   it("stops offering Block for someone the API says has left", async () => {

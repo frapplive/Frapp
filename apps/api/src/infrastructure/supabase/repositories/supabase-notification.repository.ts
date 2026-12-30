@@ -202,6 +202,24 @@ export class SupabaseNotificationRepository implements INotificationRepository {
     if (error) throw new SupabaseQueryError(error);
   }
 
+  async markRequestRead(
+    userId: string,
+    chapterId: string,
+    requestId: string,
+  ): Promise<void> {
+    const patch: TablesUpdate<'notifications'> = {
+      read_at: new Date().toISOString(),
+    };
+    const { error } = await this.supabase
+      .from('notifications')
+      .update(patch)
+      .eq('user_id', userId)
+      .eq('chapter_id', chapterId)
+      .eq('data->target->>requestId', requestId)
+      .is('read_at', null);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
   async markAllRead(
     userId: string,
     chapterId: string,
@@ -372,14 +390,22 @@ function newestFirst(a: Notification, b: Notification): number {
  * conversation between chapters, and of the rest what
  * {@link BetweenNoticeFilter} lets through.
  */
-function betweenRowsIn({ places, withholdFrom }: BetweenNoticeFilter): string {
+function betweenRowsIn({
+  places,
+  requests,
+  withholdFrom,
+}: BetweenNoticeFilter): string {
   const ordinary = 'data->>between.is.null';
   const notFrom = withholdFrom.length > 0 ? senderNotIn(withholdFrom) : null;
-  if (places.length === 0 || notFrom === WITHHOLD_ALL) return ordinary;
+  if (notFrom === WITHHOLD_ALL) return ordinary;
   const inPlace = places.map(({ channelId, since }) => {
     const channel = `data->target->>channelId.eq.${channelId}`;
     return since ? `and(${channel},created_at.gte."${since}")` : channel;
   });
+  if (requests.length > 0) {
+    inPlace.push(`data->target->>requestId.in.${inTextList(requests)}`);
+  }
+  if (inPlace.length === 0) return ordinary;
   const kept = `or(${inPlace.join(',')})`;
   return `${ordinary},${notFrom ? `and(${kept},${notFrom})` : kept}`;
 }

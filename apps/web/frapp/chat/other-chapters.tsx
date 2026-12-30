@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { writeDraftToOutside } from "@repo/chat-core/first-message";
-import { NEW_MESSAGE_TITLE, useActiveChapterId } from "@repo/hooks";
+import { NEW_MESSAGE_TITLE } from "@repo/hooks";
 import { useOutsideFace } from "@repo/hooks/conversation-face";
-import type { OutsidePerson } from "@repo/hooks/other-chapters";
+import {
+  useWriteToOutside,
+  type OutsidePerson,
+} from "@repo/hooks/other-chapters";
 import {
   useOtherChapterPage,
   useOtherChaptersList,
@@ -31,12 +33,15 @@ import {
   SkeletonRow,
   SkeletonTicket,
 } from "@repo/ui/web/skeleton";
+import { tellAs } from "@repo/ui/web/toast";
 import { Pane, PaneBody } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 
 /** How many chapters' marks stand before the row's name. */
 const MARKS_SHOWN = 3;
+
+const tell = tellAs("other-chapters: already asked");
 
 const SECTION_CLASS = "fr:flex fr:flex-col fr:gap-2";
 
@@ -82,13 +87,14 @@ export function OtherChaptersRow({
  * The other chapters, in New message's place while someone is looked for
  * there: the list of them, or one chapter's page over it. Someone picked on
  * either goes in To, with the words already written kept, and New message is
- * back.
+ * back. A request already waiting between them opens instead.
  */
 export function OtherChaptersPane({
   at,
   onChapter,
   onList,
   onPicked,
+  onOpenRequest,
   onBack,
 }: {
   /** The chapter open, or `OTHER_CHAPTERS_ALL` for the list. */
@@ -98,18 +104,19 @@ export function OtherChaptersPane({
   onList: () => void;
   /** Someone is in To. */
   onPicked: () => void;
+  /** Opens a request already waiting between them, in New message's place. */
+  onOpenRequest: (requestId: string) => void;
   /** Back from the list to New message. */
   onBack: () => void;
 }) {
   // Kept here, over both: back from a chapter the search still stands.
   const [query, setQuery] = useState("");
   const list = useOtherChaptersList(query);
-  const viewerId = useChatViewerId();
-  const chapterId = useActiveChapterId();
-  const pick = (person: OutsidePerson) => {
-    writeDraftToOutside(viewerId, chapterId, person);
-    onPicked();
-  };
+  const pick = useWriteToOutside(useChatViewerId(), {
+    openRequest: onOpenRequest,
+    openNewMessage: onPicked,
+    tell,
+  });
   return at === OTHER_CHAPTERS_ALL ? (
     <ChapterList
       list={list}

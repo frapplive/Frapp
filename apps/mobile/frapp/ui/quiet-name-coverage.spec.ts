@@ -24,6 +24,8 @@ import { moveScreenFor } from "../shell/move-screen";
  * `apps/web/frapp/ui/quiet-name-coverage.spec.ts`.
  */
 const NOT_QUIET: Record<string, string> = {
+  "asked-to-join: decline":
+    "Who asked to join the chapter, on its members page.",
   "Copy email": "The same words as on a member's card.",
   "Copy link": "The same words as on any link.",
   "Couldn't export.": "A chat form's answers, and who signed up on a card.",

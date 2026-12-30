@@ -208,15 +208,22 @@ export type ChipPress = {
 };
 const ChipPressContext = createContext<ChipPress | null>(null);
 
+/** Whether a link, or a record's pill, opens (`RowKit.links`). */
+const LinksContext = createContext(true);
+
 /** A linked record's pill, held as a link is. */
 function BodyPill({
   kind,
   id,
+  children,
 }: {
   kind: "task" | LinkedMentionKind;
   id: string;
+  /** What it is called without its name: "a task". */
+  children?: ReactNode;
 }) {
   const onHold = useContext(ChipPressContext)?.hold;
+  if (!useContext(LinksContext)) return <>{children}</>;
   return kind === "task" ? (
     <TaskPill taskId={id} onHold={onHold} />
   ) : (
@@ -232,11 +239,10 @@ function BodyLinkRun({
   href: string;
   children?: ReactNode;
 }) {
+  const onHold = useContext(ChipPressContext)?.hold;
+  if (!useContext(LinksContext)) return <>{children}</>;
   return (
-    <MessageLink
-      onOpen={() => openBodyLink(href)}
-      onHold={useContext(ChipPressContext)?.hold}
-    >
+    <MessageLink onOpen={() => openBodyLink(href)} onHold={onHold}>
       {children}
     </MessageLink>
   );
@@ -313,7 +319,9 @@ const COMPONENTS: Components = {
     const kind = (rest as Record<string, unknown>)["data-record-mention"];
     if (typeof value !== "string" || !value) return <>{children}</>;
     return kind === "task" || kind === "event" || kind === "document" ? (
-      <BodyPill kind={kind} id={value} />
+      <BodyPill kind={kind} id={value}>
+        {children}
+      </BodyPill>
     ) : (
       <>{children}</>
     );
@@ -340,6 +348,7 @@ export function MessageBody({
   led = false,
   trailed = false,
   onChip = null,
+  links = true,
 }: {
   /** `parseMessageBody(message.content, chips)`, memoized by the row. */
   parsed: ParsedBody;
@@ -347,12 +356,16 @@ export function MessageBody({
   trailed?: boolean;
   /** What a tap on an `@` chip does (`ChipPressContext`). */
   onChip?: ChipPress | null;
+  /** Whether its links open (`RowKit.links`). */
+  links?: boolean;
 }) {
   return (
     <ChipPressContext.Provider value={onChip}>
-      {led && parsed.leadingOnOwnLine ? "\n" : null}
-      {parsed.body}
-      {trailed && parsed.trailingOnOwnLine ? "\n" : null}
+      <LinksContext.Provider value={links}>
+        {led && parsed.leadingOnOwnLine ? "\n" : null}
+        {parsed.body}
+        {trailed && parsed.trailingOnOwnLine ? "\n" : null}
+      </LinksContext.Provider>
     </ChipPressContext.Provider>
   );
 }

@@ -1,6 +1,8 @@
 import type { OutsidePerson } from "@repo/chat-core/first-message";
 import type { SharedPerson } from "./conversation-people";
 import type {
+  ReceivedRequest,
+  SentRequest,
   SharedConversation,
   SharedConversations,
   SharedDirect,
@@ -46,6 +48,7 @@ export function directFixture(
   return {
     id,
     type: "SHARED_DM",
+    request_id: null,
     created_at: "2026-12-28T12:00:00.000Z",
     person: {
       user_id: "kai",
@@ -93,8 +96,33 @@ export function outsidePersonFixture(
       color: "#7A4A2B",
       kind: "chapter",
     },
+    reach: "open",
     ...over,
   };
+}
+
+/** One the member sent Kai Reyes, which waits for them. */
+export function sentRequestFixture(
+  id: string,
+  over: Partial<SentRequest> = {},
+): SentRequest {
+  const { user_id, name, avatar_url, chapter } = outsidePersonFixture();
+  return {
+    id,
+    person: { user_id, name, avatar_url, title: "Treasurer" },
+    chapter,
+    content: "Can we split the bus?",
+    sent_at: "2026-12-28T15:00:00.000Z",
+    ...over,
+  };
+}
+
+/** One they sent the member, not looked at yet. */
+export function receivedRequestFixture(
+  id: string,
+  over: Partial<ReceivedRequest> = {},
+): ReceivedRequest {
+  return { ...sentRequestFixture(id), opened: false, ...over };
 }
 
 /** One council's conversations. */
@@ -106,6 +134,7 @@ export function sharedListFixture(
     stopped: null,
     finder: "none",
     direct: [],
+    requests: { received: [], sent: [] },
     councils: [
       {
         id: COUNCIL,
@@ -179,6 +208,14 @@ export function noOtherChapters() {
       retry: () => undefined,
       retrying: false,
     }),
+    useOutsidePerson: () => ({ data: undefined }),
     useStartDirect: () => ({ mutateAsync: () => Promise.reject(new Error()) }),
+  };
+}
+
+/** `./message-requests` for a member who sends none: what New message reads. */
+export function noRequests() {
+  return {
+    useSendRequest: () => ({ mutateAsync: () => Promise.reject(new Error()) }),
   };
 }
