@@ -30,24 +30,25 @@ const open = async () => {
 describe("useOwnNicknameRow", () => {
   beforeEach(() => PATCH.mockReset());
 
-  it.each([
-    [400, NICKNAME_COPY.taken],
-    [403, NICKNAME_COPY.off],
-  ])(
-    "says why the API refused a nickname (%s)",
-    async (statusCode, message) => {
-      PATCH.mockResolvedValue({ error: { statusCode, message } });
-      const row = await open();
-      let answer: unknown;
-      await act(async () => {
-        answer = await row.current.save("Devin");
-      });
-      expect(answer).toEqual({
-        problem: `Couldn't save your nickname. ${message}`,
-        saved: false,
-      });
-    },
-  );
+  it("saves what was typed, tidied", async () => {
+    PATCH.mockResolvedValue({ data: { nickname: "Mayk", enabled: true } });
+    const row = await open();
+    let answer: unknown;
+    await act(async () => {
+      answer = await row.current.save("  Mayk ");
+    });
+    expect(answer).toEqual({ problem: null, saved: true });
+    expect(PATCH.mock.lastCall![1]).toEqual({ body: { nickname: "Mayk" } });
+  });
+
+  it("rejects with what the API refused, for the form to say", async () => {
+    const error = { statusCode: 400, message: NICKNAME_COPY.taken };
+    PATCH.mockResolvedValue({ error });
+    const row = await open();
+    await act(async () => {
+      await expect(row.current.save("Devin")).rejects.toBe(error);
+    });
+  });
 
   it("sends nothing for a nickname the rule refuses", async () => {
     const row = await open();

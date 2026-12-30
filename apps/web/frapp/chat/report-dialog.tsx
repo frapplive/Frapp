@@ -70,7 +70,7 @@ export function ReportForm({
       line={line}
       actions={
         <>
-          <DialogCancel />
+          <DialogCancel disabled={pending} />
           <Button
             label={REPORT_SEND_LABEL}
             variant="main"

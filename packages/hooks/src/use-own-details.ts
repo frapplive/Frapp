@@ -3,12 +3,14 @@ import {
   can,
   CUSTOM_FIELD_AUDIENCE_LINE,
   NICKNAME_COPY,
+  NICKNAME_MAX_LENGTH,
   OWN_CUSTOM_FIELDS_COPY as COPY,
 } from "@repo/validation";
 import { canTryAgain, errorCopy, failureLine } from "./error-copy";
 import { onFirstTry } from "./first-try";
 import {
   ownCustomFieldFormChanges,
+  ownCustomFieldMaxLength,
   ownCustomFieldShownValue,
   ownCustomFieldTidied,
   useOwnCustomFields,
@@ -164,6 +166,9 @@ export function useOwnDetailForm({
     },
     /** Leaving the field writes a whole number the way it reads. */
     tidy: () => setValue(ownCustomFieldTidied(field, value)),
+    maxLength: ownCustomFieldMaxLength(field),
+    /** Closing would lose what was typed. */
+    changed: value !== ownCustomFieldShownValue(field),
     error: refused.error,
     failure: refused.failure,
     pending,
@@ -171,7 +176,10 @@ export function useOwnDetailForm({
   };
 }
 
-/** Your nickname's dialog. Blank clears it. Mounted once per opening. */
+/**
+ * Your nickname's dialog, which says a failure as a typed field's does. Blank
+ * clears it. Mounted once per opening.
+ */
 export function useNicknameForm({
   row,
   onClose,
@@ -183,32 +191,41 @@ export function useNicknameForm({
 }) {
   const { pending, send } = useOneSend();
   const [value, setValue] = useState(row.value ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const refuse = (problem: string, open: boolean) => {
-    if (open) setError(problem);
-    else
-      errorToast({ line: problem, track: "own-details: nickname not saved" });
-  };
+  const refused = useFieldFailure();
+  const what = NICKNAME_COPY.saveFailed;
   return {
     value,
+    /** A new value clears the last refusal. */
     setValue: (next: string) => {
-      setError(null);
+      refused.clear();
       setValue(next);
     },
-    error,
+    /** Past the limit, so a long paste is refused in words, not cut short. */
+    maxLength: NICKNAME_MAX_LENGTH + 8,
+    error: refused.error,
+    failure: refused.failure,
     pending,
-    save: () =>
+    save: () => {
+      refused.clear();
       void send(() => row.save(value), {
         done: ({ problem, saved }, open) => {
           if (problem) {
-            refuse(problem, open);
+            refused.refuse(problem);
             return;
           }
           if (saved) toast({ line: NICKNAME_COPY.saved });
           if (open) onClose();
         },
-        failed: (cause, open) =>
-          refuse(failureLine(cause, NICKNAME_COPY.saveFailed), open),
-      }),
+        failed: (error, open) => {
+          if (open) refused.say(error, errorCopy(error, what, REFUSALS), what);
+          else {
+            errorToast({
+              line: failureLine(error, what, REFUSALS),
+              track: "own-details: nickname not saved",
+            });
+          }
+        },
+      });
+    },
   };
 }

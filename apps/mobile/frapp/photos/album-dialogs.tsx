@@ -1,4 +1,3 @@
-import { useRef, useState } from "react";
 import {
   useCreatePhotoAlbum,
   useUpdatePhotoAlbum,
@@ -10,6 +9,7 @@ import {
   useAlbumTitleForm,
   type AlbumTitleAsk,
 } from "@repo/hooks/use-album-title-form";
+import { useOneSend } from "@repo/hooks/use-one-send";
 import {
   ALBUM_TITLE_MAX_LENGTH,
   CONTROL_WORDS,
@@ -76,6 +76,7 @@ function AlbumTitleForm({
   return (
     <Dialog
       open
+      busy={form.pending}
       title={words.title}
       track={words.title}
       onClose={onClose}
@@ -84,6 +85,7 @@ function AlbumTitleForm({
           <Button
             variant="quiet"
             label={CONTROL_WORDS.cancel}
+            pending={form.pending}
             onPress={onClose}
           />
           <Button
@@ -133,12 +135,12 @@ export function ConfirmDialog({
   ask: ConfirmAsk | null;
   onClose: () => void;
 }) {
-  const [pending, setPending] = useState(false);
-  const running = useRef(false);
+  const { pending, send } = useOneSend();
   return (
     <Dialog
       track="album-dialogs: ask title"
       open={ask !== null}
+      busy={pending}
       title={ask?.title ?? ""}
       line={ask?.body}
       onClose={onClose}
@@ -147,6 +149,7 @@ export function ConfirmDialog({
           <Button
             variant="quiet"
             label={CONTROL_WORDS.cancel}
+            pending={pending}
             onPress={onClose}
           />
           <Button
@@ -155,14 +158,7 @@ export function ConfirmDialog({
             label={ask?.action ?? ""}
             pending={pending}
             onPress={() => {
-              if (!ask || running.current) return;
-              running.current = true;
-              setPending(true);
-              void ask.run().finally(() => {
-                running.current = false;
-                setPending(false);
-                onClose();
-              });
+              if (ask) void send(ask.run, { done: onClose, failed: onClose });
             }}
           />
         </>

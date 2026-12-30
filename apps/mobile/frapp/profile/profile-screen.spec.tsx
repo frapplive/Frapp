@@ -559,6 +559,21 @@ describe("your Profile tab", () => {
     ).toBe("Peanuts");
   });
 
+  it("can't be left while a typed one is saving", async () => {
+    only({ label: "Allergies", type: "text", value: null });
+    state.saveFields.mockReturnValueOnce(new Promise(() => {}));
+    await draw(<ProfileScreen />);
+    await press("Allergies, Add");
+    await type("Allergies", "Peanuts");
+    await press("Save");
+    await press("Cancel");
+    const leave = tree!.root.findAll(
+      ({ props }) => typeof props.onBack === "function",
+    )[0]!;
+    await act(async () => leave.props.onBack());
+    expect(text()).toContain("Save");
+  });
+
   it("takes a photo with the camera, or chooses one from the library (R15Profile)", async () => {
     const { pickAndSetProfilePhoto } = await import("@/lib/more/profile-photo");
     await draw(<ProfileScreen />);

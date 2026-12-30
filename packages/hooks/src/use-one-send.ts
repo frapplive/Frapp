@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * A short form's one send. A second press before the next draw does nothing
- * (a mutation's own `isPending` is a draw late). `open` says whether the form
- * is still up when the answer comes: one that was cancelled meanwhile must
- * not close, or speak under, whatever has been opened since.
+ * (a mutation's own `isPending` is a draw late). The dialog is `busy` with
+ * `pending`, so it can't be cancelled meanwhile, but its page can be left:
+ * `open` says whether the form is still up when the answer comes. One that is
+ * gone must not close, or speak under, whatever has been opened since.
  */
 export function useOneSend() {
   const sending = useRef(false);

@@ -5,7 +5,6 @@ import {
   nicknameProblem,
   tidyNickname,
 } from "@repo/validation";
-import { failureLine } from "./error-copy";
 import { onFirstTry } from "./first-try";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
@@ -67,7 +66,7 @@ export function useSetOwnNickname() {
  * shows nicknames, holding the saved one (`null` reads Add). `save` takes
  * what was typed and resolves to `problem`, the line for under the box, or
  * `null` once it is saved; `saved` says a write happened (nothing changed
- * writes nothing). Blank clears it.
+ * writes nothing). A write that fails rejects. Blank clears it.
  */
 export function useOwnNicknameRow(options?: { enabled?: boolean }) {
   const read = useOwnNickname(options);
@@ -87,19 +86,8 @@ export function useOwnNicknameRow(options?: { enabled?: boolean }) {
       if (problem) return { problem, saved: false };
       const tidy = tidyNickname(typed) || null;
       if (tidy === value) return { problem: null, saved: false };
-      try {
-        await set.mutateAsync(tidy);
-        return { problem: null, saved: true };
-      } catch (error) {
-        return {
-          // The API's refusals are written for the member: the name is
-          // someone else's, or the chapter turned nicknames off.
-          problem: failureLine(error, NICKNAME_COPY.saveFailed, {
-            serverWritesForMembers: true,
-          }),
-          saved: false,
-        };
-      }
+      await set.mutateAsync(tidy);
+      return { problem: null, saved: true };
     },
   };
 }

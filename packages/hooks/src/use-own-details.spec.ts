@@ -315,14 +315,42 @@ describe("useNicknameForm", () => {
     expect(result.current.error).toBeNull();
   });
 
-  it("says one refused after it was closed in a toast", async () => {
-    const { write, answer } = held();
+  it.each([
+    [400, NICKNAME_COPY.taken],
+    [403, NICKNAME_COPY.off],
+  ])(
+    "says why the API refused one, under it (%s)",
+    async (statusCode, message) => {
+      state.saveNickname.mockRejectedValue({ statusCode, message });
+      const { result, onClose } = open();
+      await act(async () => result.current.save());
+      expect(result.current.error).toBe(message);
+      expect(result.current.failure).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+    },
+  );
+
+  it("offers to try again when it only didn't get through", async () => {
+    state.saveNickname.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = open();
+    await act(async () => result.current.save());
+    expect(result.current.error).toBeNull();
+    expect(result.current.failure).toMatchObject({ retry: true });
+    expect(result.current.failure!.line).toContain(NICKNAME_COPY.saveFailed);
+  });
+
+  it("says one that failed after its page was left in a toast", async () => {
+    const { write, refuse } = held();
     state.saveNickname.mockReturnValue(write);
     const { result, unmount, onClose } = open();
     act(() => result.current.save());
     unmount();
-    await act(async () => answer({ problem: "No links", saved: false }));
+    await act(async () =>
+      refuse({ statusCode: 400, message: NICKNAME_COPY.taken }),
+    );
     expect(onClose).not.toHaveBeenCalled();
-    expect(toasts.errorToast.mock.lastCall![0].line).toBe("No links");
+    expect(toasts.errorToast.mock.lastCall![0].line).toBe(
+      `${NICKNAME_COPY.saveFailed}. ${NICKNAME_COPY.taken}`,
+    );
   });
 });

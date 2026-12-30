@@ -18,7 +18,7 @@ import {
   PHOTOS_COPY,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "@repo/ui/web/dialog";
+import { Dialog, DialogCancel, useDialogBusy } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { errorToast } from "@repo/ui/web/toast";
@@ -78,6 +78,7 @@ function AlbumTitleForm({
     errorToast,
   });
   const words = albumTitleWords(ask);
+  useDialogBusy(form.pending);
   useFailureToast(form.failure, {
     track: "album-dialogs: title not saved",
     retry: form.save,
@@ -104,7 +105,7 @@ function AlbumTitleForm({
         />
       </Field>
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button label={CONTROL_WORDS.cancel} size="small" onClick={onClose} />
+        <DialogCancel size="small" disabled={form.pending} />
         <Button
           label={words.commit}
           track={words.commit}

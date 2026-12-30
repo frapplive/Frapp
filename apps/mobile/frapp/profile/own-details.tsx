@@ -2,7 +2,7 @@ import { type ReactElement, type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatCustomFieldValue } from "@repo/formatting";
 import {
-  ownCustomFieldOffersNotSet,
+  ownCustomFieldOptions,
   type OwnCustomField,
 } from "@repo/hooks/own-custom-fields";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
@@ -12,13 +12,7 @@ import {
   useOwnDetails,
 } from "@repo/hooks/use-own-details";
 import type { useOwnNicknameRow } from "@repo/hooks/use-nickname";
-import {
-  NICKNAME_MAX_LENGTH,
-  customFieldTextMaxLength,
-  OWN_CUSTOM_FIELDS_COPY,
-  ownCustomFieldRule,
-  PHONE_MAX_LENGTH,
-} from "@repo/validation";
+import { OWN_CUSTOM_FIELDS_COPY } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
@@ -139,15 +133,25 @@ function NicknameDialog({
   onClose: () => void;
 }) {
   const form = useNicknameForm({ row, onClose, toast, errorToast });
+  useFailureToast(form.failure, {
+    track: "own-details: nickname not saved",
+    retry: form.save,
+  });
   return (
     <Dialog
       track="own-details: row label"
       open
+      busy={form.pending}
       onClose={onClose}
       title={row.label}
       actions={
         <>
-          <Button variant="quiet" label={WORDS.cancel} onPress={onClose} />
+          <Button
+            variant="quiet"
+            label={WORDS.cancel}
+            pending={form.pending}
+            onPress={onClose}
+          />
           <Button
             variant="main"
             label={WORDS.save}
@@ -161,7 +165,7 @@ function NicknameDialog({
         <TextField
           autoFocus
           value={form.value}
-          maxLength={NICKNAME_MAX_LENGTH + 8}
+          maxLength={form.maxLength}
           onChangeText={form.setValue}
           onSubmitEditing={form.save}
         />
@@ -180,17 +184,6 @@ function PickSheet({
   onClose: () => void;
   onPick: (value: string) => void;
 }) {
-  const options = field
-    ? [
-        ...(ownCustomFieldOffersNotSet(field)
-          ? [{ value: "", label: OWN_CUSTOM_FIELDS_COPY.notSet }]
-          : []),
-        ...(field.choices ?? []).map((choice) => ({
-          value: choice,
-          label: choice,
-        })),
-      ]
-    : [];
   return (
     <Sheet
       track="own-details: field label"
@@ -201,8 +194,8 @@ function PickSheet({
       title={field?.label}
     >
       <PickerList
-        value={field ? (field.value ?? "") : null}
-        options={options}
+        value={field?.value ?? null}
+        options={field ? ownCustomFieldOptions(field) : []}
         onPick={onPick}
       />
     </Sheet>
@@ -240,11 +233,17 @@ function TypeDialog({
     <Dialog
       track="own-details: field label"
       open
+      busy={form.pending}
       onClose={onClose}
       title={field.label}
       actions={
         <>
-          <Button variant="quiet" label={WORDS.cancel} onPress={onClose} />
+          <Button
+            variant="quiet"
+            label={WORDS.cancel}
+            pending={form.pending}
+            onPress={onClose}
+          />
           <Button
             variant="main"
             label={WORDS.save}
@@ -260,11 +259,7 @@ function TypeDialog({
           value={form.value}
           placeholder={OWN_CUSTOM_FIELDS_COPY.notSet}
           keyboardType={keyboardOf(field.type)}
-          maxLength={
-            field.type === "phone"
-              ? PHONE_MAX_LENGTH
-              : customFieldTextMaxLength(ownCustomFieldRule(field))
-          }
+          maxLength={form.maxLength}
           onChangeText={form.setValue}
           onBlur={form.tidy}
           onSubmitEditing={form.save}

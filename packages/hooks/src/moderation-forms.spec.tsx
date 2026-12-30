@@ -711,6 +711,8 @@ describe("the reports it sends", () => {
     on.onSuccess({ alreadyReported: false });
     expect(settle.mock.calls).toEqual([[false], [true]]);
     expect(onSent).toHaveBeenCalledOnce();
+    // Told apart from a report the chapter's own officers read.
+    expect(toasts.toast.mock.lastCall![0].track).toBe("report: outside sent");
 
     rerender({ of: null });
     expect(result.current).toMatchObject({

@@ -992,6 +992,64 @@ describe("your More details (#7898 row 3)", () => {
     ]);
   });
 
+  it("says who sees a yes-or-no too, and offers Not set only to take a pick away", async () => {
+    const user = userEvent.setup();
+    state.fields = [
+      { ...FIELDS[0], value: null },
+      {
+        ...FIELDS[0],
+        field_id: "f-car",
+        label: "Has a car",
+        type: "boolean",
+        visibility: "exec",
+        choices: null,
+        value: "true",
+      },
+    ];
+    open();
+    const details = screen.getByRole("list", { name: "About you" });
+    expect(
+      within(details).getByRole("switch", { name: "Has a car" }),
+    ).toBeTruthy();
+    expect(
+      within(details).getByRole("button", { name: "Officers see this" }),
+    ).toBeTruthy();
+    await user.click(
+      within(details).getByRole("button", { name: "T-shirt size, Add" }),
+    );
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["S", "M", "L"]);
+  });
+
+  it("can't be left while it is saving, and asks before typed words go", async () => {
+    const user = userEvent.setup();
+    state.fields = FIELDS;
+    let finish = () => {};
+    state.saveFields.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    open();
+    await user.click(screen.getByRole("button", { name: "Allergies: Add" }));
+    const dialog = screen.getByRole("dialog", { name: "Allergies" });
+    await user.type(within(dialog).getByLabelText("Allergies"), "Peanuts");
+    await user.keyboard("{Escape}");
+    const ask = screen.getByRole("dialog", { name: "Discard your changes?" });
+    await user.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Allergies" })).toBeTruthy();
+    expect(
+      screen.queryByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeNull();
+    finish();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Allergies" })).toBeNull(),
+    );
+  });
+
   it("says why the API refused a typed one under its field, and keeps it open", async () => {
     const user = userEvent.setup();
     state.fields = FIELDS;

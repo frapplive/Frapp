@@ -2,7 +2,7 @@
 
 import { useState, type ReactElement, type ReactNode } from "react";
 import {
-  ownCustomFieldOffersNotSet,
+  ownCustomFieldOptions,
   type OwnCustomField,
 } from "@repo/hooks/own-custom-fields";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
@@ -13,15 +13,13 @@ import {
 } from "@repo/hooks/use-own-details";
 import type { useOwnNicknameRow } from "@repo/hooks/use-nickname";
 import { formatCustomFieldValue } from "@repo/formatting";
-import {
-  NICKNAME_MAX_LENGTH,
-  customFieldTextMaxLength,
-  OWN_CUSTOM_FIELDS_COPY as COPY,
-  ownCustomFieldRule,
-  PHONE_MAX_LENGTH,
-} from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "@repo/ui/web/dialog";
+import {
+  Dialog,
+  DialogCancel,
+  useDialogBusy,
+  useDialogChanged,
+} from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "@repo/ui/web/picker";
@@ -136,14 +134,17 @@ function NicknameForm({
   onClose: () => void;
 }) {
   const form = useNicknameForm({ row, onClose, toast, errorToast });
+  useFailureToast(form.failure, {
+    track: "own-details: nickname not saved",
+    retry: form.save,
+  });
   return (
-    <DetailForm pending={form.pending} onSave={form.save} onCancel={onClose}>
+    <DetailForm pending={form.pending} onSave={form.save}>
       <Field label={row.label} error={form.error}>
         <TextField
           value={form.value}
-          disabled={form.pending}
           autoFocus
-          maxLength={NICKNAME_MAX_LENGTH + 8}
+          maxLength={form.maxLength}
           onChange={(event) => form.setValue(event.target.value)}
         />
       </Field>
@@ -155,14 +156,13 @@ function NicknameForm({
 function DetailForm({
   pending,
   onSave,
-  onCancel,
   children,
 }: {
   pending: boolean;
   onSave: () => void;
-  onCancel: () => void;
   children: ReactNode;
 }) {
+  useDialogBusy(pending);
   return (
     <form
       noValidate
@@ -174,7 +174,7 @@ function DetailForm({
     >
       {children}
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button label={WORDS.cancel} size="small" onClick={onCancel} />
+        <DialogCancel size="small" disabled={pending} />
         <Button
           label={WORDS.save}
           size="small"
@@ -214,15 +214,10 @@ function InlineFact({
         value={field.value ?? null}
         placeholder={WORDS.add}
         disabled={disabled}
-        options={[
-          ...(ownCustomFieldOffersNotSet(field) && field.value !== null
-            ? [{ value: NOT_SET, label: COPY.notSet }]
-            : []),
-          ...(field.choices ?? []).map((choice) => ({
-            value: choice,
-            label: choice,
-          })),
-        ]}
+        options={ownCustomFieldOptions(field).map(({ value, label }) => ({
+          value: value || NOT_SET,
+          label,
+        }))}
         onChange={(next) => onSave(next === NOT_SET ? "" : next)}
         align="end"
       />
@@ -239,16 +234,16 @@ function TypedForm({
   onClose: () => void;
 }) {
   const form = useOwnDetailForm({ field, onClose, toast, errorToast });
+  useDialogChanged(form.changed);
   useFailureToast(form.failure, {
     track: "own-details: not saved",
     retry: form.save,
   });
   return (
-    <DetailForm pending={form.pending} onSave={form.save} onCancel={onClose}>
+    <DetailForm pending={form.pending} onSave={form.save}>
       <Field label={field.label} error={form.error}>
         <TextField
           value={form.value}
-          disabled={form.pending}
           autoFocus
           type={field.type === "phone" ? "tel" : "text"}
           inputMode={
@@ -260,11 +255,7 @@ function TypedForm({
                   ? "decimal"
                   : undefined
           }
-          maxLength={
-            field.type === "phone"
-              ? PHONE_MAX_LENGTH
-              : customFieldTextMaxLength(ownCustomFieldRule(field))
-          }
+          maxLength={form.maxLength}
           onChange={(event) => form.setValue(event.target.value)}
           onBlur={form.tidy}
         />

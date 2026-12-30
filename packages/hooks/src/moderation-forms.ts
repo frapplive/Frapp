@@ -596,8 +596,8 @@ export function useOutsideReport({
             toast({
               line: words.sent(alreadyReported),
               track: alreadyReported
-                ? "report: already reported"
-                : "report: sent",
+                ? "report: outside already reported"
+                : "report: outside sent",
             });
             settle(true);
             onSent?.();

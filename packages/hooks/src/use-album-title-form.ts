@@ -37,7 +37,7 @@ export function albumTitleWords(ask: AlbumTitleAsk | null) {
  * for the title it already has, so the button waits for one (`unmet`). A
  * title the API refuses is said under the field, and what trying again can fix
  * is `failure`, for the toast. A new album opens once it is made
- * (`onCreated`), unless the dialog was cancelled meanwhile.
+ * (`onCreated`), unless the page was left meanwhile.
  */
 export function useAlbumTitleForm({
   ask,
