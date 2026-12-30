@@ -1,5 +1,6 @@
 import {
   CHAPTER_LOGS_PERMISSIONS,
+  INTEREST_FORM_SETTINGS_COPY,
   RUSH_SETTINGS_COPY,
   SEMESTER_ROLLOVER_PERMISSIONS,
   canAll,
@@ -211,6 +212,8 @@ export type SettingEntry = {
   newSettingsOnly?: true;
   /** Listed only where the server has AI. */
   needsAi?: boolean;
+  /** Listed only for someone offered the switch to be found. */
+  needsFindable?: true;
   /**
    * A council has it too, in the new Settings on web (3H step 3, #7695):
    * the few Chapter settings a council's routes serve, its name, logo and
@@ -1060,7 +1063,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   // (`interest-form.controller.ts`).
   {
     id: "interest-form",
-    label: "Sign-up form",
+    label: INTEREST_FORM_SETTINGS_COPY.title,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment", view: "interest-form" },
@@ -1165,7 +1168,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "follow-up-days",
-    label: "Needs follow-up after",
+    label: RUSH_SETTINGS_COPY.staleDays.label,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1177,7 +1180,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "joining-role",
-    label: "New member role",
+    label: RUSH_SETTINGS_COPY.joining.label,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1189,7 +1192,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "signup-contacts",
-    label: "Recruitment contacts",
+    label: RUSH_SETTINGS_COPY.signUps.contacts,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1201,7 +1204,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "card-channel",
-    label: "Card channel",
+    label: RUSH_SETTINGS_COPY.signUps.card,
     area: "chapter",
     section: "Recruitment",
     home: { page: "recruitment" },
@@ -1624,6 +1627,25 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     phone: { screen: "/preferences", page: "chat", anchor: "read-receipts" },
   },
   {
+    id: "findable",
+    label: "Let people find me",
+    area: "personal",
+    section: "Chat",
+    home: { page: "chat" },
+    newSettingsOnly: true,
+    needsFindable: true,
+    keywords: [
+      "other chapters",
+      "findable",
+      "find me",
+      "visibility",
+      "privacy",
+      "message requests",
+    ],
+    web: { page: "chat", anchor: "findable" },
+    phone: { screen: "/preferences", page: "chat", anchor: "findable" },
+  },
+  {
     // Your density (#7947; corners and spacing until then, #6720),
     // Appearance's one setting since it moved into the window (3F10,
     // #7452). Today's Settings has no such choice, so only the new one
@@ -1882,6 +1904,8 @@ export type SettingsSearchContext = {
   platform?: "web" | "phone";
   /** Whether the server has AI (`aiAvailableFrom`), `true` only. */
   aiAvailable?: boolean;
+  /** Whether they are offered the switch to be found (`useFindableOffered`). */
+  findable?: boolean;
   /**
    * Whether the new Settings is asking (`useSettingsPages`): only it lists
    * the settings today's pages don't have (`newSettingsOnly`).
@@ -1919,6 +1943,7 @@ export function isSettingListed(
   if (ctx.platform === "web" && !entry.web) return false;
   if (entry.newSettingsOnly && !ctx.newSettings) return false;
   if (entry.needsAi && ctx.aiAvailable !== true) return false;
+  if (entry.needsFindable && ctx.findable !== true) return false;
   if (entry.betaModule && isBetaOffModule(entry.betaModule)) return false;
   if (entry.module) {
     if (isBetaOffModule(entry.module)) return false;

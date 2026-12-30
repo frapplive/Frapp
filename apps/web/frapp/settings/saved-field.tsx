@@ -424,7 +424,7 @@ export function SavedNumberRow({
         setting={setting}
         title={title}
         size={size}
-        wrap
+        wrap="whole"
         meta={meta}
         trailing={
           <LockedValue why={typeof lock === "string" ? lock : null}>
@@ -439,7 +439,7 @@ export function SavedNumberRow({
       setting={setting}
       title={title}
       size={size}
-      wrap
+      wrap="whole"
       meta={
         // Polite, and on the page before an error is (#6682), so a screen
         // reader hears the error once as it appears.

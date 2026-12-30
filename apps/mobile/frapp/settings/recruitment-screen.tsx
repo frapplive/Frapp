@@ -125,7 +125,12 @@ function Rules({ opensAt }: { opensAt?: string }) {
             {headed ? <SkeletonHeading /> : null}
             <Group>
               {rows.map((meta, row) => (
-                <SkeletonRow key={row} lead="none" size="base" meta={meta} />
+                <SkeletonRow
+                  key={row}
+                  lead="none"
+                  size={meta ? "large" : "base"}
+                  meta={meta}
+                />
               ))}
             </Group>
           </View>
@@ -157,15 +162,14 @@ function Rules({ opensAt }: { opensAt?: string }) {
       {picks ? (
         <>
           <View>
-            <SectionHeader
-              title={WORDS.joining.heading}
-              action={<AboutMark word={WORDS.joining.footnote} />}
-            />
+            <SectionHeader title={WORDS.joining.heading} />
             <Group>
               <PickRow
                 settingId="joining-role"
                 title={WORDS.joining.label}
-                meta={picks.role.noRole ? WORDS.joining.noRole : undefined}
+                meta={
+                  picks.role.noRole ? WORDS.joining.noRole : WORDS.joining.hint
+                }
                 value={picks.role.value}
                 options={picks.role.options}
                 placeholder={
@@ -238,13 +242,17 @@ function VotingOnBids() {
   const { who, quorum, pass, namesSeenBy } = vote;
   return (
     <View>
-      <SectionHeader title={words.heading} />
+      <SectionHeader
+        title={words.heading}
+        action={<AboutMark word={words.footnote} />}
+      />
       <Group>
         <Row
           setting={settingId("bid-vote-voters")}
-          size="base"
+          size="large"
           title={words.who}
-          wrap
+          meta={words.whoHint}
+          wrap="whole"
           {...place(
             roles.isPending ? (
               <SkeletonControl size="small" width="picker" />
@@ -282,7 +290,7 @@ function VotingOnBids() {
         <SavedNumberRow
           setting={settingId("bid-vote-quorum")}
           title={words.quorum}
-          meta={quorum.of ?? undefined}
+          meta={quorum.of ?? words.quorumHint}
           value={String(quorum.percent)}
           unit={words.percent}
           max={RUSH_BID_VOTE_QUORUM_MAX}
@@ -295,6 +303,7 @@ function VotingOnBids() {
         <SavedNumberRow
           setting={settingId("bid-vote-pass")}
           title={words.pass}
+          meta={words.passHint(pass.percent)}
           value={String(pass.percent)}
           unit={words.percent}
           max={RUSH_BID_VOTE_PASS_MAX}
@@ -306,9 +315,10 @@ function VotingOnBids() {
         />
         <Row
           setting={settingId("bid-vote-abstain")}
-          size="base"
+          size="large"
           title={words.abstain}
-          wrap
+          meta={words.abstainHint}
+          wrap="whole"
           trailing={
             <Switch
               label={words.abstain}
@@ -323,6 +333,7 @@ function VotingOnBids() {
         <PickRow
           settingId="bid-vote-names"
           title={words.namesSeenBy}
+          meta={words.namesSeenByHint}
           value={namesSeenBy.value}
           options={namesSeenBy.options}
           placeholder={namesSeenBy.label}
@@ -393,7 +404,7 @@ function PickRow<T extends string>({
       size={meta ? "large" : "base"}
       title={title}
       meta={meta}
-      wrap
+      wrap="whole"
       {...place(
         coming ? (
           <SkeletonControl size="small" width="picker" />
@@ -428,22 +439,28 @@ function Tools() {
   return (
     <Group>
       <Row
-        size="base"
+        size="large"
         setting="interest-form"
+        meta={WORDS.formHint}
+        wrap="whole"
         title={WORDS.form.title}
         value={interestFormStatus(page.form.data)}
         onOpen={() => go("interest-form")}
       />
       <Row
-        size="base"
+        size="large"
         setting="recruitment-stages"
+        meta={WORDS.stages.hint}
+        wrap="whole"
         title={WORDS.stages.title}
         value={pipeline ? shownStageCount(pipeline.stages) : null}
         onOpen={() => go("stages")}
       />
       <Row
-        size="base"
+        size="large"
         setting="recruitment-tags"
+        meta={WORDS.tags.hint}
+        wrap="whole"
         title={WORDS.tags.title}
         value={pipeline ? WORDS.tagCount(pipeline.tags.length) : null}
         onOpen={() => go("tags")}

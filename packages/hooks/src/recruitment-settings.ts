@@ -550,8 +550,8 @@ export function interestFormStatus(
  */
 export const RECRUITMENT_RULES_SHAPE = [
   { headed: false, rows: [true] },
-  { headed: true, rows: [false, true, false, false, false] },
-  { headed: true, rows: [false] },
+  { headed: true, rows: [true, true, true, true, true] },
+  { headed: true, rows: [true] },
   { headed: true, rows: [true, true] },
 ] as const;
 

@@ -94,6 +94,25 @@ export function useSharedConversations(options?: SharedReadOptions) {
   return useSharedBeside(useChannels({ enabled: false }), options);
 }
 
+/**
+ * Whether Settings has the switch to be found by other chapters. Settings asks
+ * from every page, so it hears of nothing else in the list, and never asks for
+ * the list itself.
+ */
+export function useFindableOffered(): boolean {
+  const client = useFrappClient();
+  const { data } = useQuery({
+    ...sharedConversationsQuery(client),
+    enabled: false,
+    select: findableOffered,
+  });
+  return data === true;
+}
+
+/** An API from before the switch says nothing of it. */
+const findableOffered = (list: SharedConversations) =>
+  (list.findable ?? null) !== null;
+
 /** A council's conversation as a row beside the chapter's own channels. */
 export type CouncilChannel = SharedConversation & {
   council: Omit<SharedCouncil, "channels">;

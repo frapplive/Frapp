@@ -35,6 +35,7 @@ import {
 } from './channel-notification-view';
 import { withMentionsRead } from './chat-push-preview';
 import { tenantView, type CouncilEventTenant } from './council-event-views';
+import { findableView, type FindableView } from './findable-view';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
 import { RbacService } from './rbac.service';
 import {
@@ -100,6 +101,9 @@ type SharedStop = { until: string | null } | null;
 export interface SharedConversationListView {
   stopped: SharedStop;
   finder: SharedFinderState;
+  /** They can look for people at other chapters, by name if not by job. */
+  finds_people: boolean;
+  findable: FindableView | null;
   direct: SharedDirectView[];
   requests: { received: ReceivedRequestView[]; sent: SentRequestView[] };
   councils: (CouncilEventTenant & { channels: SharedConversationView[] })[];
@@ -133,19 +137,28 @@ export class SharedConversationService {
     chapterId: string,
     userId: string,
   ): Promise<SharedConversationListView> {
-    const [rows, directs, received, sent, finder] = await Promise.all([
+    const [rows, directs, received, sent, finder, setting] = await Promise.all([
       this.shared.findForPerson(chapterId, userId),
       this.shared.findDirects(chapterId, userId),
       this.shared.findRequestsReceived(chapterId, userId),
       this.shared.findRequestsSent(chapterId, userId),
       this.shared.finderState(chapterId, userId),
+      this.shared.findFindableSetting(chapterId, userId),
     ]);
+    const findable = findableView(setting);
+    const own = {
+      finder,
+      // On, and somewhere: they find others who are on.
+      finds_people:
+        finder === 'open' || (!!findable?.on && findable.schools.length > 0),
+      findable,
+    };
     // Most members of most chapters: nothing more to read, and a stop has
     // nowhere to show.
     if ([rows, directs, received, sent].every(({ length }) => length === 0)) {
       return {
         stopped: null,
-        finder,
+        ...own,
         direct: [],
         requests: { received: [], sent: [] },
         councils: [],
@@ -227,7 +240,7 @@ export class SharedConversationService {
     ]);
     return {
       stopped,
-      finder,
+      ...own,
       direct,
       requests: {
         received: receivedFrom.map(receivedRequestView),

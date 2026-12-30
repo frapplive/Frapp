@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { isModuleEnabled } from "@repo/validation";
 import { aiAvailableFrom, useAiConsent } from "./use-ai";
 import { useCurrentChapter } from "./use-chapters";
+import { useFindableOffered } from "./shared-conversations";
 import { useIsCouncil } from "./tenant-kind";
 import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useShellLook } from "./shell-look";
@@ -74,6 +75,7 @@ export function useSettingsPages(platform: "web" | "phone"): {
   const drawnBy = look.permissions ?? undefined;
   const drawnModules = look.enabledModules;
   const council = useIsCouncil();
+  const findable = useFindableOffered();
   // Fetch status is read only while nothing is cached: a property read
   // subscribes the caller to it, and the shell's callers of this hook needn't
   // re-render on every background refetch.
@@ -105,6 +107,7 @@ export function useSettingsPages(platform: "web" | "phone"): {
         permissions: granted,
         platform,
         aiAvailable: ai,
+        findable,
         council,
         newSettings: true,
         isModuleEnabled: enabled
@@ -138,6 +141,7 @@ export function useSettingsPages(platform: "web" | "phone"): {
     aiAvailable,
     drawnAi,
     drawnAiKnown,
+    findable,
     council,
     modules,
     drawnModules,

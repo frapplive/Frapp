@@ -68,6 +68,7 @@ function setup() {
     findChapterInReach: jest.fn().mockResolvedValue(chapter()),
     findPeopleInReach: jest.fn().mockResolvedValue([person()]),
     findPersonCard: jest.fn().mockResolvedValue(card()),
+    setFindable: jest.fn(),
   };
   const photos = {
     signRows: jest.fn((rows: object[], ownerOf: (row: object) => string) =>
@@ -146,22 +147,26 @@ describe('OtherChaptersService', () => {
     expect(people[0].avatar_url).toBe('signed:user-2');
   });
 
-  it("puts each person in one of a chapter's two lists", async () => {
+  it("puts each person in one of a chapter's three lists", async () => {
     const { service, shared } = setup();
     shared.findPeopleInReach.mockResolvedValue([
       person({ user_id: 'president', jobs: ['president', 'social chair'] }),
       person({ user_id: 'exec', jobs: ['exec board'] }),
       person({ user_id: 'social', jobs: ['social chair'] }),
+      person({ user_id: 'member', jobs: null, title: null }),
     ]);
     const answer = await service.chapter(CHAPTER, ME, 'chapter-2');
     expect(answer.exec.map((p) => p.user_id)).toEqual(['president', 'exec']);
     expect(answer.officers.map((p) => p.user_id)).toEqual(['social']);
+    expect(answer.members.map((p) => [p.user_id, p.title])).toEqual([
+      ['member', null],
+    ]);
     expect(answer.school).toEqual({ name: 'Northern State' });
     expect(Object.keys(answer.chapter).sort()).toEqual(TENANT_KEYS);
-    // More than the database gives when nothing is asked for.
+    // A whole chapter, or its page would leave people out and not say so.
     expect(shared.findPeopleInReach).toHaveBeenCalledWith(CHAPTER, ME, {
       targetChapterId: 'chapter-2',
-      limit: 100,
+      limit: 500,
     });
   });
 
@@ -192,12 +197,47 @@ describe('OtherChaptersService', () => {
 
   it("lists a council's people as officers", async () => {
     const { service, shared } = setup();
+    shared.findChapterInReach.mockResolvedValue(chapter({ kind: 'council' }));
     shared.findPeopleInReach.mockResolvedValue([
       person({ jobs: null, chapter_kind: 'council' }),
     ]);
     const answer = await service.chapter(CHAPTER, ME, 'council-1');
     expect(answer.exec).toEqual([]);
     expect(answer.officers).toHaveLength(1);
+    expect(answer.members).toEqual([]);
+  });
+
+  it('answers what the switch now is, and nothing once it is no longer offered', async () => {
+    const { service, shared } = setup();
+    const setting = {
+      offered: true,
+      findable: true,
+      schools: ['NS'],
+      officer: false,
+      ...PRIVATE,
+    };
+    shared.setFindable.mockResolvedValue(setting);
+    await expect(service.setFindable(CHAPTER, ME, true)).resolves.toEqual({
+      on: true,
+      schools: ['NS'],
+      officer: false,
+    });
+    expect(shared.setFindable).toHaveBeenCalledWith(CHAPTER, ME, true);
+
+    shared.setFindable.mockResolvedValue({
+      ...setting,
+      offered: false,
+      findable: false,
+      schools: [],
+    });
+    await expect(service.setFindable(CHAPTER, ME, false)).resolves.toBeNull();
+  });
+
+  it("says a switch they can't turn on isn't there, and not why", async () => {
+    const { service, shared } = setup();
+    shared.setFindable.mockResolvedValue(null);
+    const refusal = await refusalOf(service.setFindable(CHAPTER, ME, true));
+    expect(refusal).toContain('Setting not found');
   });
 
   it("answers a card with these keys and no others, whatever the query's row holds", async () => {

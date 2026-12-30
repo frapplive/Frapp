@@ -155,6 +155,10 @@ export function RowValue({ children }: { children: string }) {
   );
 }
 
+/** How many lines a row's words may take, `undefined` for as many as they need. */
+const linesOf = (wrap: RowSaid["wrap"]) =>
+  wrap === "whole" ? undefined : wrap ? 2 : 1;
+
 /** Spoken actions are named apart from the menu's, which go by place. */
 const SPOKEN_PREFIX = "spoken-";
 
@@ -225,7 +229,7 @@ export function RowView({
       <SkeletonWords size="meta" width="short" />
     ) : meta || metaLive ? (
       <Text
-        numberOfLines={wrap === "whole" ? undefined : wrap ? 2 : 1}
+        numberOfLines={linesOf(wrap)}
         testID={facts.testID}
         style={[
           facts.style,
@@ -250,7 +254,7 @@ export function RowView({
         // An emoji in the title is an image, so the words name themselves
         // where no row around them does (the head of a sheet).
         accessibilityLabel={title}
-        numberOfLines={wrap ? 2 : 1}
+        numberOfLines={linesOf(wrap)}
         {...titled}
       >
         {titleMark ? (

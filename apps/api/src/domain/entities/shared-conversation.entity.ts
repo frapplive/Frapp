@@ -48,8 +48,26 @@ export interface ChatChannelSeatRow {
   wrote_at: string | null;
 }
 
-/** What New message offers: nothing, a line saying to wait, or the finder. */
+/**
+ * What New message offers an officer: nothing, a line saying to wait, or the
+ * finder. A member with no job is `none` even when they can look for people, so
+ * an app never shows them a chapter.
+ */
 export type SharedFinderState = 'none' | 'unchecked' | 'open';
+
+/** `chat_findable_setting`: someone's own switch in one chapter. */
+export interface ChatFindableSetting {
+  /** It can be turned on, or is on and can be turned off. */
+  offered: boolean;
+  findable: boolean;
+  /**
+   * The short names of the schools they can be found at. Empty when nobody
+   * could find them, whatever `findable` says.
+   */
+  schools: string[];
+  /** Officers find them without it. */
+  officer: boolean;
+}
 
 /** Why a conversation wasn't started, all of it about the sender. */
 export type SharedDmRefusal =
@@ -151,9 +169,12 @@ export interface OutsidePersonRow extends OutsideChapterColumns {
   user_id: string;
   name: string;
   avatar_url: string | null;
-  /** Their chapter's own names for the roles they are found by. */
+  /** Their chapter's own names for the roles they are found by. Null for no job. */
   title: string | null;
-  /** In lower case, as `council_jobs()` has them. Null for a council's officer. */
+  /**
+   * In lower case, as `council_jobs()` has them. Null for a council's officer,
+   * and for a member who does no job.
+   */
   jobs: string[] | null;
   chapter_id: string;
   reach: SharedReach;

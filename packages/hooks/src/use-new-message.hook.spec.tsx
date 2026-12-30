@@ -58,6 +58,8 @@ const page = vi.hoisted(() => ({
   /** What the live card says of them, once it is read. */
   card: undefined as Partial<OutsidePersonCard> | undefined,
   finder: "none" as "coming" | "none" | "open",
+  /** A member with no job who can be found, whose finder is `none`. */
+  findable: false,
   council: false,
   elsewhere: {} as Partial<Elsewhere>,
   askedElsewhere: vi.fn(),
@@ -132,9 +134,9 @@ vi.mock("./other-chapters", async (importActual) => ({
   }),
   useOutsidePeople: (
     typed: string,
-    { enabled }: { enabled: boolean },
+    { enabled, namesOnly }: { enabled: boolean; namesOnly: boolean },
   ): Elsewhere => {
-    page.askedElsewhere(enabled);
+    page.askedElsewhere(enabled, namesOnly);
     const asked = enabled && typed.trim().length > 1;
     return {
       people: [],
@@ -151,6 +153,7 @@ vi.mock("./other-chapters", async (importActual) => ({
 vi.mock("./other-chapters-view", async (importActual) => ({
   ...(await importActual<typeof import("./other-chapters-view")>()),
   useFinderState: () => page.finder,
+  useFindsPeople: () => page.findable || page.finder === "open",
   useOtherChaptersRow: () =>
     page.finder === "open"
       ? { title: "Other chapters", line: null, chapters: [], coming: false }
@@ -231,6 +234,7 @@ beforeEach(() => {
   page.blocked = new Set();
   page.blockStatus = "ready";
   page.finder = "none";
+  page.findable = false;
   page.elsewhere = {};
   page.askedElsewhere.mockReset();
   page.startDirect.mockReset().mockResolvedValue(directFixture("d-new"));
@@ -553,7 +557,7 @@ describe("someone at another chapter", () => {
       { key: "kai:delta", person: KAI, line: "President, Delta Nu Rho" },
     ]);
     act(() => result.current.pick("sam"));
-    expect(page.askedElsewhere).toHaveBeenLastCalledWith(false);
+    expect(page.askedElsewhere).toHaveBeenLastCalledWith(false, false);
     act(() => result.current.setQuery("kai"));
     expect(result.current.outsidePeople).toEqual([]);
   });
@@ -775,6 +779,10 @@ describe("someone at another chapter", () => {
     expect(result.current.noMatch).toBe(
       "No one in your chapter matches “zzz”.",
     );
+    // Two letters look for no start of a name, by name alone.
+    page.elsewhere = { asked: false };
+    act(() => result.current.setQuery("zz"));
+    expect(result.current.noMatch).toBe("No one in your chapter matches “zz”.");
   });
 });
 
@@ -849,6 +857,33 @@ describe("someone who can only be asked", () => {
       toNames: "Lee Park",
       starting: true,
     });
+  });
+
+  it("is found by name and asked by a member with no job", async () => {
+    page.finder = "none";
+    page.findable = true;
+    const kim = outsidePersonFixture({
+      user_id: "kim",
+      name: "Kim Soto",
+      title: null,
+      reach: "request",
+    });
+    page.elsewhere = { people: [kim] };
+    const view = start();
+    expect(view.result.current.chaptersRow).toBeNull();
+    act(() => view.result.current.setQuery("kim"));
+    expect(page.askedElsewhere).toHaveBeenLastCalledWith(true, true);
+    expect(view.result.current.outsidePeople).toEqual([
+      { key: "kim:delta", person: kim, line: "Delta Nu Rho" },
+    ]);
+    act(() => view.result.current.pickOutside(kim));
+    expect(view.result.current.asRequest).toBe(true);
+    act(() => view.result.current.setText("Is your chapter going?"));
+    await send(view);
+    expect(page.sendRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: "kim", chapter_id: "delta" }),
+    );
+    expect(openRequest).toHaveBeenCalledExactlyOnceWith("q-new");
   });
 
   it("holds what is longer than a request may be, and nothing to anyone else", () => {

@@ -20,6 +20,7 @@ import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import { ModuleSwitchSection } from "./feature-page";
+import { Footnote } from "./footnote";
 import { ReportView } from "./reports-report";
 import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
 import { settingMark } from "@repo/hooks/settings-search";
@@ -140,9 +141,7 @@ function Analytics() {
               />
             )}
           </Group>
-          <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-            {analytics.footnote}
-          </p>
+          <Footnote>{analytics.footnote}</Footnote>
         </>
       )}
     </section>

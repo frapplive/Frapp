@@ -6,6 +6,7 @@ import type { SharedChannel } from '../entities/chat.entity';
 import type {
   AcceptSharedRequestRead,
   ChatChannelReader,
+  ChatFindableSetting,
   OutsideChapterRow,
   OutsidePersonCardRow,
   OutsidePersonRow,
@@ -81,6 +82,20 @@ export interface ISharedConversationRepository {
   findDirects(chapterId: string, userId: string): Promise<SharedDmRow[]>;
   /** What New message offers them, from their own standing alone. */
   finderState(chapterId: string, userId: string): Promise<SharedFinderState>;
+  /** Whether people at other chapters can find them, as they are told it. */
+  findFindableSetting(
+    chapterId: string,
+    userId: string,
+  ): Promise<ChatFindableSetting | null>;
+  /**
+   * What the setting now is, or null for one they can't turn on. Turning it off
+   * always answers. Safe to repeat.
+   */
+  setFindable(
+    chapterId: string,
+    userId: string,
+    findable: boolean,
+  ): Promise<ChatFindableSetting | null>;
   /** The chapters and councils that have someone they may write to or ask. */
   findChaptersInReach(
     chapterId: string,

@@ -6,6 +6,7 @@ import type { components } from "@repo/api-sdk";
 import { JOIN_REQUEST_WORDS as WORDS, showAllLabel } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { canTryAgain, failureLine } from "./error-copy";
+import { useFailedRead } from "./first-try";
 import { useKeptShowAll } from "./kept-view";
 import { useIsCouncil } from "./tenant-kind";
 import type { Tell } from "./use-failure-line";
@@ -115,11 +116,7 @@ export function useJoinRequests(tell: Tell) {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   const read = useOpenJoinRequests();
-  // A read with nothing to show forgets its failure as it is tried again,
-  // which would take the card, and its Try again, from under the press.
-  const failed = read.data === undefined && read.errorUpdateCount > 0;
-  const [said, setSaid] = useState<unknown>(null);
-  if (read.error && read.error !== said) setSaid(read.error);
+  const failure = useFailedRead(read);
   const [all, showAll] = useKeptShowAll("directory:asked", "all");
   const [declining, setDeclining] = useState<JoinRequest | null>(null);
   const [answering, setAnswering] = useState<ReadonlySet<string>>(new Set());
@@ -189,11 +186,11 @@ export function useJoinRequests(tell: Tell) {
         ? { label: showAllLabel(rows.length), open: showAll }
         : null,
     /** Being read for the first time: nobody has seen who asked. */
-    loading: read.data === undefined && !failed,
+    loading: read.data === undefined && !failure,
     /** The read failed with nobody to show, and stays so while it's retried. */
-    failed,
+    failed: failure !== null,
     /** What it said. */
-    error: read.error ?? said,
+    error: failure?.error ?? read.error,
     retry: () => void read.refetch(),
     retrying: read.isFetching,
     /** A row whose answer is on its way. */

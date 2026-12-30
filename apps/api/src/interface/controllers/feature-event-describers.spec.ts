@@ -451,6 +451,20 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'OtherChaptersController.setFindable': {
+    'chat-findable-changed': [
+      [
+        'turned on, without where',
+        { body: { on: true }, result: { findable: { schools: ['NS'] } } },
+        { on: true },
+      ],
+      [
+        'turned off',
+        { body: { on: false }, result: { findable: null } },
+        { on: false },
+      ],
+    ],
+  },
   'ChatController.createChannel': {
     'channel-created': [
       [

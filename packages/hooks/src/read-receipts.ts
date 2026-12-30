@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { invalidateChannelSummaries } from "./use-chat";
+import type { Tell } from "./use-failure-line";
 import { useUserSettingSwitch } from "./use-notifications";
 
 /**
@@ -24,11 +25,15 @@ export const READ_RECEIPTS_COPY = {
  * change settles the Messages previews are read again, so the checks follow
  * the switch without waiting for the next message.
  */
-export function useReadReceiptsSetting() {
+export function useReadReceiptsSetting(tell: Tell) {
   const queryClient = useQueryClient();
   const reread = useCallback(
     () => void invalidateChannelSummaries(queryClient),
     [queryClient],
   );
-  return useUserSettingSwitch("read_receipts", reread);
+  return useUserSettingSwitch("read_receipts", {
+    saveFailed: READ_RECEIPTS_COPY.saveFailed,
+    tell,
+    afterSave: reread,
+  });
 }

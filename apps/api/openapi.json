@@ -35143,6 +35143,7 @@
     },
     "/v1/other-chapters": {
       "get": {
+        "description": "Only an officer is told of any.",
         "operationId": "OtherChaptersController_list_v1",
         "parameters": [],
         "responses": {
@@ -35180,13 +35181,14 @@
     },
     "/v1/other-chapters/people": {
       "get": {
+        "description": "For a caller whose `finds_people` is true on `GET /v1/shared-conversations`. An officer finds officers, by a job too, and members who let people find them. Anyone else finds only people who let others find them, or who asked the caller, and by name.",
         "operationId": "OtherChaptersController_search_v1",
         "parameters": [
           {
             "name": "q",
             "required": true,
             "in": "query",
-            "description": "The start of words in a name, a role or a job.",
+            "description": "The start of words in a name, a role or a job. For a caller who isn’t an officer, only in a name, and two letters are a whole word of it.",
             "schema": {
               "minLength": 2,
               "maxLength": 80,
@@ -35227,8 +35229,60 @@
         ]
       }
     },
+    "/v1/other-chapters/me": {
+      "put": {
+        "description": "For the chapter the caller is using. Turning it off always works, ends no conversation and takes back no request.",
+        "operationId": "OtherChaptersController_setFindable_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFindableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindableSettingDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller can’t turn it on. The same answer whatever the reason."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Let people at other chapters find the caller, or stop",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/other-chapters/{chapterId}": {
       "get": {
+        "description": "For an officer. Anyone else gets the 404.",
         "operationId": "OtherChaptersController_chapter_v1",
         "parameters": [
           {
@@ -35270,7 +35324,7 @@
             "bearer": []
           }
         ],
-        "summary": "The officers of one other chapter or council",
+        "summary": "The people of one other chapter or council",
         "tags": [
           "Chat"
         ]
@@ -69480,7 +69534,32 @@
           "unchecked",
           "open"
         ],
-        "description": "Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter."
+        "description": "Whether the caller finds other chapters and their people, as an officer does. `unchecked` can once Frapp has checked their chapter."
+      },
+      "FindableDto": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "The caller lets people at other chapters find them."
+          },
+          "schools": {
+            "description": "Short names of the schools they can be found at. Empty when nobody can find them. A phone too old for requests also keeps them hidden.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "officer": {
+            "type": "boolean",
+            "description": "Officers can find them whether it is on or not, and their role is shown."
+          }
+        },
+        "required": [
+          "on",
+          "schools",
+          "officer"
+        ]
       },
       "SharedDirectPersonDto": {
         "type": "object",
@@ -70023,10 +70102,24 @@
             ]
           },
           "finder": {
-            "description": "Whether the caller can write to or ask someone at another chapter. `unchecked` can once Frapp has checked their chapter.",
+            "description": "Whether the caller finds other chapters and their people, as an officer does. `unchecked` can once Frapp has checked their chapter.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/SharedFinderState"
+              }
+            ]
+          },
+          "finds_people": {
+            "type": "boolean",
+            "description": "Whether the caller can look for people with `GET /v1/other-chapters/people`. True for an officer whose `finder` is `open`, and for a member who can be found themselves."
+          },
+          "findable": {
+            "nullable": true,
+            "description": "Whether people at other chapters can find the caller, changed with `PUT /v1/other-chapters/me`. Null for someone it isn’t offered to.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FindableDto"
               }
             ]
           },
@@ -70055,6 +70148,8 @@
         "required": [
           "stopped",
           "finder",
+          "finds_people",
+          "findable",
           "direct",
           "requests",
           "councils"
@@ -70475,7 +70570,7 @@
           "title": {
             "type": "string",
             "nullable": true,
-            "description": "Their role there, in that chapter’s own words."
+            "description": "Their role there, in that chapter’s own words. Null for someone who does no job."
           },
           "chapter": {
             "$ref": "#/components/schemas/OutsideTenantDto"
@@ -70514,6 +70609,35 @@
           "people"
         ]
       },
+      "SetFindableDto": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ]
+      },
+      "FindableSettingDto": {
+        "type": "object",
+        "properties": {
+          "findable": {
+            "nullable": true,
+            "description": "As on `GET /v1/shared-conversations`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FindableDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "findable"
+        ]
+      },
       "OtherChapterDto": {
         "type": "object",
         "properties": {
@@ -70536,7 +70660,14 @@
             }
           },
           "officers": {
-            "description": "Everyone who isn’t in `exec`.",
+            "description": "Everyone else who does a job.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutsidePersonDto"
+            }
+          },
+          "members": {
+            "description": "People who do no job and let others find them. Empty for a council.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OutsidePersonDto"
@@ -70547,7 +70678,8 @@
           "chapter",
           "school",
           "exec",
-          "officers"
+          "officers",
+          "members"
         ]
       },
       "SharedCardReach": {
@@ -70578,7 +70710,7 @@
           "title": {
             "type": "string",
             "nullable": true,
-            "description": "Their role there, in that chapter’s own words."
+            "description": "Their role there, in that chapter’s own words. Null for someone who does no job."
           },
           "chapter": {
             "$ref": "#/components/schemas/OutsideTenantDto"

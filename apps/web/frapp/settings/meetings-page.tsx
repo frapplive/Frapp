@@ -15,6 +15,7 @@ import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import { FeaturePage, type OpenFeatureView } from "./feature-page";
+import { Footnote } from "./footnote";
 
 /**
  * Settings › Chapter › Meetings (3F8, #7450; R12Chapter): one page, no
@@ -102,9 +103,7 @@ function SectionsView() {
           />
         ))}
       </Group>
-      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-        {WORDS.footnote}
-      </p>
+      <Footnote>{WORDS.footnote}</Footnote>
     </div>
   );
 }

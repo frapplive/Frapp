@@ -156,7 +156,7 @@ function membersInOrder(ranked: RankedMember[]): DmSearchMember[] {
     .map((row) => row.member);
 }
 
-/** `everywhere`: other chapters' officers were searched too. */
+/** `everywhere`: people at other chapters were searched too. */
 export function dmSearchNoMatches(query: string, everywhere = false): string {
   return `No one ${everywhere ? "" : "in your chapter "}matches “${query.trim()}”.`;
 }

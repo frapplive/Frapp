@@ -311,6 +311,8 @@ export async function createChatServiceFixture() {
     findReaders: jest.fn().mockResolvedValue([]),
     findDirects: jest.fn().mockResolvedValue([]),
     finderState: jest.fn().mockResolvedValue('none'),
+    findFindableSetting: jest.fn().mockResolvedValue(null),
+    setFindable: jest.fn().mockResolvedValue(null),
     findChaptersInReach: jest.fn().mockResolvedValue([]),
     findChapterInReach: jest.fn().mockResolvedValue(null),
     findPeopleInReach: jest.fn().mockResolvedValue([]),

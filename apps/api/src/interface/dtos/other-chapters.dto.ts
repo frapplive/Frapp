@@ -13,8 +13,9 @@ import type {
   SharedFinderState,
   SharedReach,
 } from '#domain/entities/shared-conversation.entity';
+import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { CouncilEventTenantDto } from './council-event.dto';
-import { SHARED_FINDER_STATES } from './shared-conversation.dto';
+import { FindableDto, SHARED_FINDER_STATES } from './shared-conversation.dto';
 
 const SHARED_REACHES = [
   'open',
@@ -31,7 +32,8 @@ export class SearchOutsidePeopleQueryDto {
   @ApiProperty({
     minLength: 2,
     maxLength: 80,
-    description: 'The start of words in a name, a role or a job.',
+    description:
+      'The start of words in a name, a role or a job. For a caller who isn’t an officer, only in a name, and two letters are a whole word of it.',
   })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
@@ -84,8 +86,8 @@ export class OtherChaptersDto implements OtherChaptersView {
 }
 
 /**
- * Someone the caller can write to or ask. A person who is an officer in two chapters
- * is two of these, so a list is keyed by the person and the chapter.
+ * Someone the caller can write to or ask. A person found in two chapters is two
+ * of these, so a list is keyed by the person and the chapter.
  */
 export class OutsidePersonDto implements OutsidePersonView {
   @ApiProperty({ format: 'uuid' })
@@ -102,7 +104,8 @@ export class OutsidePersonDto implements OutsidePersonView {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Their role there, in that chapter’s own words.',
+    description:
+      'Their role there, in that chapter’s own words. Null for someone who does no job.',
   })
   title: string | null;
 
@@ -147,9 +150,32 @@ export class OtherChapterDto implements OtherChapterView {
 
   @ApiProperty({
     type: () => [OutsidePersonDto],
-    description: 'Everyone who isn’t in `exec`.',
+    description: 'Everyone else who does a job.',
   })
   officers: OutsidePersonDto[];
+
+  @ApiProperty({
+    type: () => [OutsidePersonDto],
+    description:
+      'People who do no job and let others find them. Empty for a council.',
+  })
+  members: OutsidePersonDto[];
+}
+
+/** `PUT /v1/other-chapters/me`. */
+export class SetFindableDto {
+  @ApiProperty()
+  @IsStrictBoolean()
+  on: boolean;
+}
+
+export class FindableSettingDto {
+  @ApiProperty({
+    type: () => FindableDto,
+    nullable: true,
+    description: 'As on `GET /v1/shared-conversations`.',
+  })
+  findable: FindableDto | null;
 }
 
 /** `GET /v1/other-chapters/{chapterId}/people/{userId}`. */
