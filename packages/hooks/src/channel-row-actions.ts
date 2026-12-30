@@ -3,6 +3,7 @@ import {
   canCreateChannel,
   isBetweenChapters,
   isDirectChannel,
+  isOneToOne,
 } from "@repo/validation";
 import { isSystemChannel } from "./channel-start";
 import { canHideConversation } from "./hide-conversation";
@@ -47,7 +48,9 @@ export type ChannelRowActionKey =
   | "photo-album"
   | "name"
   | "people"
-  | "leave";
+  | "leave"
+  // To Frapp's team: a conversation with someone at another chapter.
+  | "report";
 
 export const MARK_AS_READ_LABEL = "Mark as read";
 export const CHANNEL_NOTIFICATIONS_LABEL = "Notifications";
@@ -77,6 +80,8 @@ export interface ChannelRowActionInput {
      * known, which offers neither opening nor making one.
      */
     photo_album_id?: string | null;
+    /** Someone at another chapter has written in it. */
+    can_report?: boolean;
   };
   /** The row is unread by the server's counts. Unknown counts are `false`. */
   unread: boolean;
@@ -125,6 +130,8 @@ export interface ChannelRowActionInput {
      * since its album is only for the people in it.
      */
     photoAlbum?: boolean;
+    /** The surface reports a conversation with someone at another chapter. */
+    report?: boolean;
   };
 }
 
@@ -146,8 +153,11 @@ export function channelRowActions({
     const own: ChannelRowActionKey[] = [];
     if (unread) own.push("mark-read");
     own.push("notifications");
-    if (surface.people) own.push("people");
+    const outside = isOneToOne(channel);
+    if (surface.people && !outside) own.push("people");
     if (surface.copyLink) own.push("copy-link");
+    if (canHideConversation(channel) && !channel.hidden) own.push("hide");
+    if (surface.report && outside && channel.can_report) own.push("report");
     return { member: own, officer: [] };
   }
   // A system channel (`#chapter-audit`, the audit log's mirror) offers no

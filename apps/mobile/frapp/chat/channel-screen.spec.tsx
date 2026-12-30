@@ -77,6 +77,7 @@ const state = vi.hoisted(() => ({
         handlers: { onSuccess: (result: unknown) => void },
       ) => void
     >(),
+  reportConversation: vi.fn(),
   /** Who the API says reads it. */
   reportTo: "officers",
   markUnread: vi.fn(),
@@ -591,6 +592,10 @@ vi.mock("@repo/hooks", async () => {
       enabled: boolean,
     ) => ({ data: enabled ? state.attachments[messageId] : undefined }),
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
+    useReportConversation: () => ({
+      mutate: state.reportConversation,
+      isPending: false,
+    }),
     useChatOnly: () => false,
     useCurrentChapter: () => ({ data: undefined }),
     FrappClientProvider,
@@ -984,6 +989,7 @@ import {
   eventPath,
   createPath,
   membersPath,
+  otherPersonPath,
   TABS,
 } from "@/frapp/shell/places";
 import {
@@ -993,6 +999,7 @@ import {
 } from "@repo/chat-core/jump";
 import { color, radius, space } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
+import { TypingRow } from "./typing-row";
 import { FrappUi } from "@/frapp/ui/provider";
 import { drawnText, screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
@@ -1010,6 +1017,7 @@ import { flatStyle } from "@/test/flat-style";
 import { suggestRow } from "@/test/suggest-rows";
 import { peopleAround } from "@/test/between-chapters";
 import {
+  directFixture,
   sharedConversationFixture,
   sharedPersonFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
@@ -5978,7 +5986,7 @@ describe("a channel on the phone", () => {
       );
     });
 
-    it("names someone from another chapter, with their chapter and job, and opens nothing", async () => {
+    it("names someone from another chapter, with their chapter and job, and opens their card", async () => {
       await drawBetween();
       const lines = screenText(tree!).split("\n");
       expect(lines).toEqual(
@@ -5989,18 +5997,25 @@ describe("a channel on the phone", () => {
           (node.type as unknown) === "Text" &&
           node.props.children === "Kai Brooks",
       );
-      expect(name.props.onPress).toBeUndefined();
+      const { push } = expoRouter.useRouter();
+      vi.mocked(push).mockClear();
+      await act(async () => name.props.onPress());
+      expect(push).toHaveBeenCalledExactlyOnceWith(
+        otherPersonPath("kai", "b", "ch1"),
+      );
     });
 
-    it("lists who reacted, and opens nobody from another chapter", async () => {
+    it("lists who reacted, and opens the card of someone at another chapter", async () => {
       await drawBetween();
       await act(async () => chip().props.onLongPress());
       expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
       const row = tree!.root.findByProps({ testID: "reactor-row-kai" });
       expect(drawnText(row)).toContain("Kai Brooks");
-      expect(
-        row.findAll((node) => (node.type as unknown) === "Pressable"),
-      ).toEqual([]);
+      const door = row.find((node) => (node.type as unknown) === "Pressable");
+      await act(async () => door.props.onPress());
+      expect(expoRouter.useRouter().push).toHaveBeenLastCalledWith(
+        otherPersonPath("kai", "b", "ch1"),
+      );
     });
 
     it("waits for who wrote it, so no name changes once it is drawn", async () => {
@@ -6130,6 +6145,154 @@ describe("a channel on the phone", () => {
       await drawBetween({ can_post: false });
       expect(fields()).toHaveLength(1);
       expect(screenText(tree!)).not.toContain(BETWEEN_WORDS.onlyCouncil);
+    });
+  });
+
+  // One of the viewer's and one other officer, at two chapters.
+  describe("a conversation with someone at another chapter", () => {
+    const drawDirect = async (
+      over: Parameters<typeof directFixture>[1] = {},
+    ) => {
+      const row = directFixture("ch1", over);
+      // As the list holds it, by their name.
+      state.channels = [{ ...row, name: row.person.name }];
+      const Around = await peopleAround(async () => ({
+        data: {
+          chapters: [
+            { id: "a", name: "Alpha Test", mark_text: "ΑΤ", color: "#1F4E79" },
+            row.chapter,
+          ],
+          people: [
+            sharedPersonFixture("u2", { name: "Sam Rivera", chapter_id: "a" }),
+            sharedPersonFixture("kai", {
+              name: "Kai Reyes",
+              chapter_id: "delta",
+            }),
+          ],
+        },
+      }));
+      await act(async () => {
+        tree = create(
+          <Around>
+            <FrappUi>
+              <ChannelScreen channelId="ch1" />
+            </FrappUi>
+          </Around>,
+        );
+      });
+      await act(() => new Promise((answered) => setTimeout(answered)));
+    };
+    const LINE = "President, Delta Nu Rho";
+    const line = () =>
+      pressables().find((node) => node.props.accessibilityLabel === LINE);
+    const fields = () =>
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput");
+    const plus = () =>
+      pressables().filter(
+        (node) => node.props.accessibilityLabel === COMPOSER_WORDS.add,
+      );
+    const menu = () =>
+      pressables()
+        .filter((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
+
+    beforeEach(() => {
+      liveRoster.on = true;
+      vi.mocked(expoRouter.useRouter().push).mockClear();
+      state.chat = {
+        ...state.chat,
+        messages: [
+          message("kai", "Dates by Friday", "2026-12-04T18:07:00Z", {
+            from_chapter_id: "delta",
+          } as Partial<ChatMessage>),
+        ],
+      };
+    });
+    afterEach(() => {
+      liveRoster.on = false;
+      state.hold = null;
+    });
+
+    it("says their job and chapter under their name, which opens their card", async () => {
+      await drawDirect();
+      expect(screenText(tree!).split("\n")).toEqual(
+        expect.arrayContaining(["Kai Reyes", LINE]),
+      );
+      await act(async () => line()!.props.onPress());
+      expect(expoRouter.useRouter().push).toHaveBeenCalledExactlyOnceWith(
+        otherPersonPath("kai", "delta", "ch1"),
+      );
+    });
+
+    it("never says whether they are around or typing", async () => {
+      state.chat = { ...state.chat, typingUsers: ["kai"] };
+      await drawDirect();
+      expect(tree!.root.findAllByType(TypingRow)).toEqual([]);
+      expect(
+        tree!.root
+          .findAllByType(Face)
+          .filter(({ props }) => props.away !== undefined),
+      ).toEqual([]);
+    });
+
+    it("takes only text until they write back, then everything", async () => {
+      await drawDirect({ texts_left: 2 });
+      expect(fields()).toHaveLength(1);
+      expect(plus()).toEqual([]);
+      act(() => tree!.unmount());
+      await drawDirect({ texts_left: null });
+      expect(plus()).toHaveLength(1);
+    });
+
+    it("holds the box once the texts are used", async () => {
+      state.hold = {
+        kind: "wait",
+        title: BETWEEN_WORDS.textsUsed,
+        detail: null,
+        label: BETWEEN_WORDS.textsUsed,
+        endsAt: null,
+      } as unknown as ComposerHold;
+      await drawDirect({ texts_left: 0 });
+      expect(fields()).toEqual([]);
+      expect(screenText(tree!)).toContain(BETWEEN_WORDS.textsUsed);
+    });
+
+    it("closes for good once either can't read it, and their name opens nothing", async () => {
+      await drawDirect({ closed: "gone", can_post: false });
+      expect(fields()).toEqual([]);
+      expect(screenText(tree!)).toContain(BETWEEN_WORDS.closed);
+      expect(screenText(tree!)).toContain(LINE);
+      expect(line()).toBeUndefined();
+    });
+
+    it("hides and reports it from its menu", async () => {
+      await drawDirect();
+      await press(moreLabel("Kai Reyes"), {
+        nativeEvent: { pageX: 0, pageY: 0 },
+      });
+      expect(menu()).toEqual([
+        SIDE_PANE_WORDS.search,
+        "Notifications",
+        "Copy link",
+        HIDE_CONVERSATION_LABEL,
+        BETWEEN_WORDS.report,
+      ]);
+      await press(BETWEEN_WORDS.report);
+      await press(REPORT_REASON_OPTIONS[0]!.label);
+      await press(REPORT_SEND_LABEL);
+      expect(state.reportConversation).toHaveBeenCalledWith(
+        expect.objectContaining({ channelId: "ch1" }),
+        expect.anything(),
+      );
+    });
+
+    it("has nothing to report until they have written", async () => {
+      await drawDirect({ can_report: false });
+      await press(moreLabel("Kai Reyes"), {
+        nativeEvent: { pageX: 0, pageY: 0 },
+      });
+      expect(menu()).toContain(HIDE_CONVERSATION_LABEL);
+      expect(menu()).not.toContain(BETWEEN_WORDS.report);
     });
   });
 });

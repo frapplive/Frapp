@@ -24,7 +24,8 @@ export type KeptShellPartName =
   | "tasks"
   | "roles"
   | "categories"
-  | "arrangement";
+  | "arrangement"
+  | "ai";
 
 /**
  * The row that says the gate opened the app for this member and chapter, the
@@ -104,6 +105,8 @@ export interface KeptShell {
   roleIds: readonly string[] | null;
   categories: readonly KeptCategory[] | null;
   arrangement: KeptArrangement | null;
+  /** Whether the server had AI. */
+  ai: boolean | null;
   home: HomeHeights | null;
 }
 
@@ -120,6 +123,7 @@ export function keptShellFrom(
 ): KeptShell {
   const list = (value: unknown) =>
     Array.isArray(value) ? (value as unknown[]) : null;
+  const ai = row("ai");
   return {
     open: row(KEPT_OPEN_PART) === true,
     me,
@@ -130,6 +134,7 @@ export function keptShellFrom(
     roleIds: list(row("roles")) as readonly string[] | null,
     categories: list(row("categories")) as readonly KeptCategory[] | null,
     arrangement: (row("arrangement") as KeptArrangement | undefined) ?? null,
+    ai: typeof ai === "boolean" ? ai : null,
     home: keptHeights(row(KEPT_HOME_PART)),
   };
 }

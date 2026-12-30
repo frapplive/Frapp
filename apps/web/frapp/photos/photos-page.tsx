@@ -1,7 +1,7 @@
 "use client";
 
 import { AlbumsBars } from "./albums-bars";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   useDeletePhotoAlbum,
@@ -45,6 +45,7 @@ import {
 } from "./album-dialogs";
 import { AlbumPane } from "./album-pane";
 import { ALBUM_GRID_CLASS, AlbumTile } from "./album-tile";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const A = WEB_ADDRESS_PARAMS.photos;
 const ADD_PANEL = DOCKED_PANELS.photos.add;

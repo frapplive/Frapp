@@ -15,7 +15,10 @@ const data = vi.hoisted(() => ({
 }));
 
 const prefetch = vi.hoisted(() => vi.fn());
-vi.mock("./use-prefetch-pages", () => ({ usePrefetchPages: () => prefetch }));
+vi.mock("@repo/ui/web/page-move", async (actual) => ({
+  ...(await actual<typeof import("@repo/ui/web/page-move")>()),
+  usePrefetchPages: () => prefetch,
+}));
 vi.mock("next/link", () => ({
   default: ({
     href,

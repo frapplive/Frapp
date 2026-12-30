@@ -29,6 +29,7 @@ const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
 }));
 
 vi.mock("./warm-ahead", () => ({ WarmAhead: () => null }));
+vi.mock("./page-views", () => ({ PageAtAddress: pass }));
 vi.mock("next/navigation", () => ({
   usePathname: () => address.path,
   useRouter: () => ({ push: routerPush, replace: vi.fn() }),
@@ -168,7 +169,14 @@ describe("FrappShell", () => {
       address.path = "/messages";
     });
 
-    it.each(["/chat", "/messages", "/events"])("draws %s", (path) => {
+    it.each([
+      "/chat",
+      "/messages",
+      "/events",
+      "/settings",
+      "/settings/account",
+      "/settings/chapter/roles",
+    ])("draws %s", (path) => {
       render(drawAt(path, false));
       expect(page()).toBeInTheDocument();
     });

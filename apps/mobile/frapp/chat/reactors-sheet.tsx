@@ -7,7 +7,6 @@ import {
   type ReactorTab,
 } from "@repo/chat-core/reactors";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useHasPage } from "@repo/hooks/use-has-page";
 import { REACTORS_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, text } from "@repo/theme/phone";
@@ -16,7 +15,7 @@ import { Face } from "@repo/ui/phone/face";
 import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { ViewWord } from "@repo/ui/phone/view-word";
-import { useOpenMember } from "../directory/use-open-member";
+import { useOpenPerson } from "../directory/use-open-member";
 import type { PersonFace } from "./row-people";
 
 /**
@@ -43,8 +42,7 @@ function ReactorsSheet({
   onSelectTab,
   viewerId,
   faceOf,
-  onOpen,
-  hasPage,
+  opens,
 }: {
   open: boolean;
   onClose: () => void;
@@ -55,10 +53,8 @@ function ReactorsSheet({
   onSelectTab: (key: string) => void;
   viewerId: string | null;
   faceOf: (userId: string) => PersonFace;
-  /** Opens a person's page. */
-  onOpen?: (userId: string) => void;
-  /** Whether they have one (`useHasPage`). */
-  hasPage: (userId: string) => boolean;
+  /** What a press on a person does (`useOpenPerson`). */
+  opens: (userId: string) => (() => void) | undefined;
 }) {
   const tab = tabs.find((each) => each.key === tabKey) ?? tabs[0] ?? null;
   return (
@@ -90,8 +86,7 @@ function ReactorsSheet({
             tab={tab}
             viewerId={viewerId}
             faceOf={faceOf}
-            onOpen={onOpen}
-            hasPage={hasPage}
+            opens={opens}
           />
         ) : null}
       </ScrollView>
@@ -103,14 +98,12 @@ function Reactors({
   tab,
   viewerId,
   faceOf,
-  onOpen,
-  hasPage,
+  opens,
 }: {
   tab: ReactorTab;
   viewerId: string | null;
   faceOf: (userId: string) => PersonFace;
-  onOpen?: (userId: string) => void;
-  hasPage: (userId: string) => boolean;
+  opens: (userId: string) => (() => void) | undefined;
 }) {
   // All lists what each member reacted with; an emoji's own tab needn't.
   const showEmojis = tab.key === ALL_REACTORS_TAB;
@@ -134,11 +127,7 @@ function Reactors({
               }
               title={name}
               label={showEmojis ? REACTORS_WORDS.row(name, emojis) : name}
-              onOpen={
-                onOpen && hasPage(row.userId)
-                  ? () => onOpen(row.userId)
-                  : undefined
-              }
+              onOpen={opens(row.userId)}
               trailing={
                 showEmojis ? (
                   <Text style={styles.emojis} importantForAccessibility="no">
@@ -162,7 +151,7 @@ function Reactors({
  * (or deleted) closes it. It closes when `scope` changes, so it never sits
  * over another conversation.
  *
- * A row opens that person's page (`useOpenMember`; yours, your Profile).
+ * A row opens that person (`useOpenPerson`; yours, your Profile).
  * The sheet stays with the conversation it is over (`Layer`), so coming
  * back shows it where it was, as Slack's reaction list does after a profile.
  */
@@ -197,9 +186,8 @@ export function useReactorsSheet({
     },
     [scope],
   );
-  const openMember = useOpenMember(viewerId);
   // Read here: the sheet is drawn over the app, outside the conversation.
-  const hasPage = useHasPage();
+  const opens = useOpenPerson(viewerId);
   const close = useCallback(() => setTarget(null), []);
   const selectTab = useCallback(
     (tab: string) => setTarget((prev) => (prev ? { ...prev, tab } : prev)),
@@ -230,8 +218,7 @@ export function useReactorsSheet({
       onSelectTab={selectTab}
       viewerId={viewerId}
       faceOf={faceOf}
-      onOpen={openMember}
-      hasPage={hasPage}
+      opens={opens}
     />
   );
   return { open, sheet };

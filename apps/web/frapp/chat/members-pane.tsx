@@ -6,8 +6,8 @@ import {
   useChannelMemberGroups,
   useMemberDisplayNames,
 } from "@repo/hooks";
-import type { SharedChannel } from "@repo/hooks/shared-conversations";
-import { useHasPage } from "@repo/hooks/use-has-page";
+import type { CouncilChannel } from "@repo/hooks/shared-conversations";
+import { usePageOf } from "@repo/hooks/use-page-of";
 import { useSharedMemberGroups } from "@repo/hooks/shared-people-groups";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { awayWordOf } from "@repo/hooks/presence-status";
@@ -106,7 +106,8 @@ export function MembersPane({
 /**
  * Who is in a conversation between chapters: the council's officers with their
  * titles, then the chapters' with their chapters, whose letters are on each
- * face. Only someone from the viewer's own chapter has a card to open.
+ * face. A row opens their card, unless they are someone the viewer can't
+ * write to.
  */
 export function SharedMembersPane({
   channel,
@@ -115,7 +116,7 @@ export function SharedMembersPane({
   onOpenMember,
   openId = null,
 }: {
-  channel: SharedChannel;
+  channel: CouncilChannel;
 } & Omit<Parameters<typeof MembersPane>[0], "channelId" | "title">) {
   const [query, setQuery] = useState("");
   const { people, count, groups, searchable } = useSharedMemberGroups(
@@ -123,7 +124,7 @@ export function SharedMembersPane({
     query,
   );
   const { avatarTintFor } = useMemberDisplayNames();
-  const hasPage = useHasPage();
+  const pageOf = usePageOf();
   return (
     <MembersFrame
       title={SIDE_PANE_WORDS.members}
@@ -152,7 +153,7 @@ export function SharedMembersPane({
               />
             ),
             line: row.line,
-            opens: hasPage(row.user_id),
+            opens: pageOf(row.user_id) !== null,
           }))}
           onOpen={onOpenMember}
           openId={openId}

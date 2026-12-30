@@ -21,6 +21,10 @@ import {
   type ICouncilOfficerRepository,
 } from '#domain/repositories/council-officer.repository.interface';
 import {
+  SCHOOL_REPOSITORY,
+  type ISchoolRepository,
+} from '#domain/repositories/school.repository.interface';
+import {
   USER_REPOSITORY,
   type IUserRepository,
 } from '#domain/repositories/user.repository.interface';
@@ -55,6 +59,11 @@ export interface CouncilChapterOfficersView {
 export interface ChapterCouncilMatchesView extends ChapterCouncilMatches {
   /** The approved councils it is in, which read these. */
   councils: JoinedCouncil[];
+  /**
+   * The school whose other chapters read these too. Null for a chapter with
+   * none, whose answers nobody reads unless it is in a council.
+   */
+  school: { name: string } | null;
 }
 
 /** One member's own: the councils that get their email, if any do. */
@@ -81,6 +90,8 @@ export class CouncilOfficerService {
     private readonly affiliations: IAffiliationRepository,
     @Inject(USER_REPOSITORY)
     private readonly users: IUserRepository,
+    @Inject(SCHOOL_REPOSITORY)
+    private readonly schools: ISchoolRepository,
     private readonly analytics: AnalyticsService,
   ) {}
 
@@ -139,11 +150,20 @@ export class CouncilOfficerService {
   // The chapter's side ---------------------------------------------------------
 
   async matches(chapterId: string): Promise<ChapterCouncilMatchesView> {
-    const [councils, matches] = await Promise.all([
+    const [councils, school, matches] = await Promise.all([
       councilsOfChapter(this.affiliations, chapterId),
+      this.schoolOf(chapterId),
       this.officers.matches(chapterId, COUNCIL_JOBS),
     ]);
-    return { councils, ...matches };
+    return { councils, school, ...matches };
+  }
+
+  /** The one it calls its own, when it is linked to more. */
+  private async schoolOf(chapterId: string): Promise<{ name: string } | null> {
+    const links = await this.affiliations.findLiveSchoolLinks(chapterId);
+    const link = links.find(({ status }) => status === 'active');
+    const school = link && (await this.schools.findById(link.school_id));
+    return school ? { name: school.name } : null;
   }
 
   async match(

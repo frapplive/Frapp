@@ -6,9 +6,11 @@
  * and keeps itself in the address (a member's card, `?member=`) must first ask
  * whether that press is on its way out: a sidebar row then needed a second
  * press (#8669). Next says when a navigation starts, whatever began it
- * (`instrumentation-client.ts`).
+ * (`instrumentation-client.ts`). The shell's own moves are over by the time
+ * the rest of the press is handled, so they say so themselves.
  */
 let opening: { from: string; to: string } | null = null;
+let moved = false;
 
 const forget = () => {
   opening = null;
@@ -22,10 +24,19 @@ export function noteOpening(href: string): void {
   window.addEventListener("pointerdown", forget, { capture: true, once: true });
 }
 
+/** The press being handled has just moved the shell (`page-views.tsx`). */
+export function noteMoved(): void {
+  moved = true;
+  window.setTimeout(() => {
+    moved = false;
+  });
+}
+
 export function isOpeningPage(): boolean {
   return (
-    opening !== null &&
-    opening.to !== opening.from &&
-    opening.from === window.location.href
+    moved ||
+    (opening !== null &&
+      opening.to !== opening.from &&
+      opening.from === window.location.href)
   );
 }

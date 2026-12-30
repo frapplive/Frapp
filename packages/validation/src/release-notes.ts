@@ -79,6 +79,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "You can switch accounts while connecting Claude to Frapp.",
       "Frapp updates itself while you're away.",
+      "Settings pages use the whole window, with their groups side by side.",
+      "Settings opens faster.",
     ],
     phone: [
       "On Android, the app no longer closes when the Terms come up or when you agree to them.",

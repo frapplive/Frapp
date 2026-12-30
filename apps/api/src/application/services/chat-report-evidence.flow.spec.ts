@@ -186,6 +186,7 @@ describe('Reported attachment evidence, end to end (#2481)', () => {
       unused,
       // No scheduled message names these files (#4971).
       { findPathsInUse: async () => [] } as never,
+      unused,
     );
     chat = new ChatEditService(
       {
@@ -221,6 +222,7 @@ describe('Reported attachment evidence, end to end (#2481)', () => {
       attachments,
       rbac,
       notifications,
+      unused,
       unused,
     );
   });

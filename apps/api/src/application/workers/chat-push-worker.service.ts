@@ -70,6 +70,7 @@ import {
   isAnnouncementChannel,
   isBetweenChapters,
   isDirectChannel,
+  isOneToOne,
   hasTaskMention,
   SYSTEM_SENDER_ID,
   isUnnamedGroupDmName,
@@ -226,20 +227,20 @@ function chatNotificationKind(
   channel: Pick<CachedChannelRow, 'type'>,
   isAnnouncement: boolean,
 ): ChatNotificationKind {
-  if (channel.type === 'DM') return 'dm';
+  if (isOneToOne(channel)) return 'dm';
   if (channel.type === 'GROUP_DM') return 'group';
   return isAnnouncement ? 'announcement' : 'channel';
 }
 
 /**
  * `{ channelName }` when the channel has a name a member would recognize, else
- * nothing. A DM's `name` is `dm-<uuid>-<uuid>` and an unnamed group DM's is
+ * nothing. A 1:1's `name` is `dm-<uuid>-<uuid>` and an unnamed group DM's is
  * `group-dm-<timestamp>`, both internal, so neither ever reaches a member.
  */
 function readableChannelName(
   channel: Pick<CachedChannelRow, 'type' | 'name'>,
 ): { channelName?: string } {
-  if (channel.type === 'DM') return {};
+  if (isOneToOne(channel)) return {};
   if (channel.type === 'GROUP_DM' && isUnnamedGroupDmName(channel.name)) {
     return {};
   }
@@ -755,7 +756,9 @@ export class ChatPushWorkerService
     if (!channel) return outcome;
 
     const threadRootId = row.thread_root_id ?? null;
-    const between = isBetweenChapters(channel);
+    // The chapter whose own channel this is; null between chapters, where each
+    // reader reads for a chapter of their own.
+    const home = isBetweenChapters(channel) ? null : channel.chapter_id;
 
     // Stage 1: run independent reads concurrently after the channel resolves.
     // - `remindAbout`: a task the message mentions reminds its assignee first
@@ -768,7 +771,7 @@ export class ChatPushWorkerService
     //   fails closed by throwing so an unreadable follow table never widens a
     //   reply to the whole channel.
     const [reminded, readers, followStates] = await Promise.all([
-      between ? new Set<string>() : this.remindAbout(row, channel.chapter_id),
+      home ? this.remindAbout(row, home) : new Set<string>(),
       this.loadReaders(channel, row),
       threadRootId
         ? this.threads.findFollowStates(threadRootId)
@@ -889,16 +892,14 @@ export class ChatPushWorkerService
     // each is settled from the roles the readers were loaded with. Between
     // chapters none is named: an event is one chapter's, and so is a nickname.
     const [sender, eventNames, tenants] = await Promise.all([
-      this.resolveSender(row.sender_id, between ? null : channel.chapter_id),
-      between
-        ? null
-        : this.eventNames.load([row], channel.chapter_id, decidedRecipientIds),
-      between
-        ? readTenantNames(this.chapters, this.logger, [
+      this.resolveSender(row.sender_id, home),
+      home ? this.eventNames.load([row], home, decidedRecipientIds) : null,
+      home
+        ? new Map<string, string>()
+        : readTenantNames(this.chapters, this.logger, [
             channel.chapter_id,
             row.from_chapter_id,
-          ])
-        : new Map<string, string>(),
+          ]),
     ]);
     const pushSender = sender && {
       ...sender,
@@ -934,7 +935,7 @@ export class ChatPushWorkerService
       pushSender,
       threadRootId,
       row.id,
-      tenants.get(channel.chapter_id),
+      tenants.get(channel.chapter_id ?? ''),
     );
 
     const sent = await Promise.all(
@@ -1083,6 +1084,7 @@ export class ChatPushWorkerService
         return await sharedMessageReaders(this.shared, this.messageRepo, row);
       }
       const { chapter_id } = channel;
+      if (!chapter_id) return [];
       const members = await this.channelAccess.channelReaders(
         channel,
         chapter_id,
@@ -1418,11 +1420,9 @@ export class ChatPushWorkerService
     // reader may reply in its thread (#3785), so the channel alone would hand
     // every member an URGENT, quiet-hours-skipping push.
     const isAnnouncement = !threadRootId && this.isAnnouncementPush(channel);
-    const senderName =
-      pushSender && nameInSentence(pushSender.name, pushSender.chapter);
     const conversation = conversationName(channel, council);
     const shared = {
-      title: this.titleFor(channel, isAnnouncement, senderName, conversation),
+      title: this.titleFor(channel, isAnnouncement, pushSender, conversation),
       category: isAnnouncement ? ('announcements' as const) : ('chat' as const),
       priority: isAnnouncement ? ('URGENT' as const) : ('NORMAL' as const),
       // One iOS stack per conversation. A DM is its own channel, so this is
@@ -1453,7 +1453,9 @@ export class ChatPushWorkerService
     const shape = {
       chatKind: chatNotificationKind(channel, isAnnouncement),
       ...readableChannelName(channel),
-      ...(isBetweenChapters(channel) ? betweenNotice(pushSender?.name) : {}),
+      ...(isBetweenChapters(channel)
+        ? betweenNotice(channel, pushSender?.name)
+        : {}),
     };
     // A push quotes its one message, so its row is tied to it: a delete of
     // the message deletes the row and an edit rewrites its body (#4418).
@@ -1499,19 +1501,22 @@ export class ChatPushWorkerService
   private titleFor(
     channel: ChannelRow,
     isAnnouncement: boolean,
-    senderName: string | null,
+    sender: PushSender | null,
     conversation: string | null,
   ): string {
+    const senderName = sender && nameInSentence(sender.name, sender.chapter);
     if (isAnnouncement) {
       return senderName
         ? `Announcement from ${senderName}`
         : 'New Announcement';
     }
     if (isDirectChannel(channel)) {
-      if (senderName) {
-        return conversation ? `${senderName} in ${conversation}` : senderName;
+      if (sender && !conversation) {
+        return nameWithChapter(sender.name, sender.chapter);
       }
-      return conversation ?? 'New Message';
+      return senderName
+        ? `${senderName} in ${conversation}`
+        : (conversation ?? 'New Message');
     }
     return senderName
       ? `${senderName} in ${conversation}`

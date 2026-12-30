@@ -1,5 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { isUnnamedGroupDmName, unnamedGroupDmName } from '@repo/validation';
+import {
+  isOneToOne,
+  isUnnamedGroupDmName,
+  unnamedGroupDmName,
+} from '@repo/validation';
 import { MAX_GROUP_DM_MEMBERS } from '#domain/constants/chat';
 import {
   CHAT_CHANNEL_REPOSITORY,
@@ -233,12 +237,13 @@ export class ChatConversationService {
    *
    * - **Group DM:** the member leaves. They are removed from `member_ids`,
    *   and once one member remains the channel is archived.
-   * - **1:1 DM:** the member hides it from their own list (#2303). It cannot
-   *   take the Group-DM path: a 1:1 DM whose member list drops to one is not a
-   *   conversation that ended, it is one the other member can no longer be
-   *   reached in — and an archive would take it off *their* list too. So
-   *   nothing about the channel changes, no message is deleted, and the other
-   *   member's view is untouched; the caller's read receipt records the hide.
+   * - **1:1 DM, or a conversation between two people at two chapters:** the
+   *   member hides it from their own list (#2303). It cannot take the Group-DM
+   *   path: a 1:1 DM whose member list drops to one is not a conversation that
+   *   ended, it is one the other member can no longer be reached in — and an
+   *   archive would take it off *their* list too. So nothing about the channel
+   *   changes, no message is deleted, and the other member's view is untouched;
+   *   the caller's read receipt records the hide.
    * - **Anything else:** rejected, as before. There is no leave for a chapter
    *   channel (`spec/behavior/chat/README.md` § Direct Messages).
    *
@@ -263,9 +268,15 @@ export class ChatConversationService {
       channelId,
       chapterId,
       userId,
+      'read',
+      { between: true },
     );
+    if (channel.seat && channel.type !== 'SHARED_DM') {
+      // A place in a council's channel comes with a job and isn't left.
+      throw new NotFoundError('Channel not found');
+    }
 
-    if (channel.type === 'DM') {
+    if (isOneToOne(channel)) {
       const receipt = await this.readReceiptRepo.hideDirectMessage(
         channelId,
         chapterId,

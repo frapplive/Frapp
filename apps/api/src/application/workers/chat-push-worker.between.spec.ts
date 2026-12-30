@@ -381,6 +381,51 @@ describe('ChatPushWorkerService, between chapters', () => {
     expect(remindFrom).not.toHaveBeenCalled();
   });
 
+  describe('in a conversation of two people', () => {
+    beforeEach(() => {
+      worker.__setChannelForTest({
+        ...PRESIDENTS,
+        chapter_id: null,
+        type: 'SHARED_DM',
+        name: 'dm-theo-ana',
+      });
+      findReaders.mockResolvedValue([seat('theo', KAPPA), seat('ana', ALPHA)]);
+    });
+
+    it('is a direct message from someone at their chapter, to the other one', async () => {
+      await say();
+
+      expect(told()).toEqual({ [ALPHA]: ['ana'] });
+      const [, , payload] = sent();
+      expect(payload).toMatchObject({
+        title: 'Theo Grant, Kappa Tau',
+        body: 'dues are late again',
+        communication: { senderName: 'Theo Grant, Kappa Tau' },
+        data: {
+          between: true,
+          direct: true,
+          chatKind: 'dm',
+          senderId: 'theo',
+          senderName: 'Theo Grant',
+        },
+      });
+      // Its stored name is two ids.
+      expect(JSON.stringify(payload)).not.toContain('dm-theo-ana');
+      expect(payload.communication).not.toHaveProperty('groupName');
+    });
+
+    it('tells someone who blocked the sender nothing at all', async () => {
+      findPersonBlockersAmong.mockResolvedValue(new Set(['ana']));
+      await say();
+      expect(notifyMembers).not.toHaveBeenCalled();
+    });
+  });
+
+  it('is not marked direct in a council’s channel', async () => {
+    await say();
+    expect(sent()[2].data).not.toHaveProperty('direct');
+  });
+
   it('tells the other chapters when one of them fails', async () => {
     const answer = notifyMembers.getMockImplementation()!;
     notifyMembers.mockImplementation(async (chapterId, userIds) => {

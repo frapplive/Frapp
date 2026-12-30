@@ -222,7 +222,7 @@ export const FEATURE_EVENTS = {
   // Chat
   'message-sent': {
     feature: 'chat',
-    properties: ['kind', 'is_reply', 'attachment_count', 'between'],
+    properties: ['kind', 'is_reply', 'attachment_count', 'between', 'direct'],
   },
   'announcement-posted': { feature: 'announcements', properties: [] },
   'message-forwarded': { feature: 'chat', properties: ['has_comment'] },
@@ -237,6 +237,10 @@ export const FEATURE_EVENTS = {
   // Between chapters. Who was blocked is never sent.
   'shared-person-blocked': { feature: 'chat', properties: [] },
   'shared-person-unblocked': { feature: 'chat', properties: [] },
+  // How many were found. What was typed is never sent.
+  'outside-people-searched': { feature: 'chat', properties: ['results'] },
+  // `again` while their earlier report there is still open.
+  'conversation-reported': { feature: 'chat', properties: ['reason', 'again'] },
 
   // Documents and backwork
   'document-uploaded': {

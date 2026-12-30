@@ -1,4 +1,8 @@
-import { auditLogAllowsChange, isAskAnswerPostedBy } from "@repo/validation";
+import {
+  auditLogAllowsChange,
+  isAskAnswerPostedBy,
+  isOneToOne,
+} from "@repo/validation";
 import { isBlockableSender } from "./blocks";
 import { cardNote } from "./card-note";
 import type { ChatMessage, MessageGif } from "./types";
@@ -502,14 +506,14 @@ export function copyableText(
 
 /**
  * Whether a channel offers message threads (#3785): channels and group DMs,
- * read-only ones included; not a 1:1 DM (slice 1) and never the audit log.
+ * read-only ones included; not between two people and never the audit log.
  * The API's `channelAllowsThreads` is the rule; this mirrors it for the UI.
  */
 export function channelAllowsThreads(channel: {
   type?: string | null;
   is_audit_log?: boolean | null;
 }): boolean {
-  return channel.type !== "DM" && channel.is_audit_log !== true;
+  return !isOneToOne(channel) && channel.is_audit_log !== true;
 }
 
 /**

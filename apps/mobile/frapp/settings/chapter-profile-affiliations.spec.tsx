@@ -71,7 +71,10 @@ vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
       query: { data: matches.data, isError: false },
       answers: state.permissions.includes("chapter-config:manage"),
       jobs: matches.data ? councilJobMatches(matches.data) : [],
-      read: (matches.data?.councils.length ?? 0) > 0,
+      read: Boolean(matches.data?.school),
+      title: matches.data?.councils.length
+        ? "Officers your council can email"
+        : "Officers other chapters can message",
       toggle: matches.toggle,
     }),
   };
@@ -105,6 +108,7 @@ const OFFICER = [...READER, "chapter-config:manage"];
 
 const MATCHES: ChapterCouncilMatches = {
   councils: [{ id: "c-2", name: "Panhellenic" }],
+  school: { name: "RPI" },
   jobs: [
     { job: "President", state: "own", role_ids: ["r1"] },
     { job: "Recruitment chair", state: "open", role_ids: [] },
@@ -337,5 +341,12 @@ describe("the phone's School and council", () => {
     expect(
       tree!.root.findAll((node) => typeof node.props.onToggle === "function"),
     ).toHaveLength(0);
+  });
+
+  it("asks a chapter with a school and no council too, for who other chapters can message", async () => {
+    state.data = { ...state.data, councils: [] };
+    matches.data = { ...MATCHES, councils: [] };
+    await draw();
+    expect(screenText(tree!)).toContain("Officers other chapters can message");
   });
 });

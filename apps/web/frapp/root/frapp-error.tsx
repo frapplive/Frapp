@@ -28,16 +28,19 @@ import { useStarted } from "./use-started";
  * provider with it (the layout's own boundary sits above it).
  *
  * `inShell`: the page's boundary, drawn as a pane beside the sidebar. Above
- * the layout there is no shell, so it draws its own window.
+ * the layout there is no shell, so it draws its own window. `inPage`: inside a
+ * page's own frame, the card alone.
  */
 export function FrappError({
   error,
   retry,
   inShell,
+  inPage = false,
 }: {
   error: Error & { digest?: string };
   retry: () => void;
   inShell: boolean;
+  inPage?: boolean;
 }) {
   // It may stand in place of the root that says so.
   useStarted();
@@ -71,6 +74,7 @@ export function FrappError({
     />
   );
 
+  if (inPage) return card;
   if (!inShell) {
     return <GateFrame label={FRAPP_ERROR_WORDS.label}>{card}</GateFrame>;
   }

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { type ComponentPropsWithRef, useId } from "react";
 import { FOCUS_CLASS, REACH_CLASS } from "../focus/focus.web";
 import { useGreyedReason } from "../greyed-reason/greyed-reason.web";
@@ -10,6 +9,7 @@ import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { LinkButtonLook } from "./link-button.look";
 import { linkPicks, type LinkButtonProps as Said } from "./link-button.model";
+import { Link } from "../page-move/page-move.web";
 
 const uiClass = webLook<LinkButtonLook>("link-button");
 

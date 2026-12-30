@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { abortable, throwIfAborted } from "@repo/api-sdk/abort";
 import { SEARCH_BURST, SEARCH_GAP_MS } from "@repo/validation";
+import { isRateLimited, waitOutRateLimit } from "./rate-limit-waits";
 import { type useFrappClient, useFrappClientIfAny } from "./use-frapp-client";
 
 /** What a refusal that names no wait gets: the API counts by the minute. */
@@ -69,10 +70,41 @@ type FrappClient = ReturnType<typeof useFrappClient>;
 const paces = new WeakMap<object, SearchPace>();
 
 /** The one pace every search through `client` keeps. */
-export function searchPaceOf(client: FrappClient): SearchPace {
+function searchPaceOf(client: FrappClient): SearchPace {
   let pace = paces.get(client);
   if (!pace) paces.set(client, (pace = createSearchPace()));
   return pace;
+}
+
+/**
+ * Sends a search at the client's pace, and again by itself after the API's rate
+ * limit refused it (`useSearchHeld` says so meanwhile). Any other refusal is
+ * thrown.
+ */
+export function searchAtPace<
+  Answer extends { error?: unknown; response: Response },
+>(
+  client: FrappClient,
+  signal: AbortSignal,
+  ask: () => Promise<Answer>,
+): Promise<Answer> {
+  const pace = searchPaceOf(client);
+  return waitOutRateLimit(
+    async () => {
+      const answer = await ask();
+      if (!answer.error) return answer;
+      if (isRateLimited(answer.error)) {
+        pace.hold(answer.response.headers.get("retry-after"));
+      }
+      throw answer.error;
+    },
+    // The pace waits as long as the API said to, before the next try.
+    {
+      beforeEach: () => pace.turn(signal),
+      sleep: () => Promise.resolve(),
+      signal,
+    },
+  );
 }
 
 const never = () => () => undefined;

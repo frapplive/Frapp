@@ -24,8 +24,14 @@ import {
   CHAT_TIMED_OUT_CODE,
   CHAT_TIMED_OUT_REFUSAL,
   SHARED_CONVERSATIONS_KEY,
+  SHARED_CLOSED_CODE,
+  SHARED_CLOSED_REFUSAL,
   SHARED_STOPPED_CODE,
   SHARED_STOPPED_REFUSAL,
+  SHARED_TEXT_ONLY_CODE,
+  SHARED_TEXT_ONLY_REFUSAL,
+  SHARED_WAIT_CODE,
+  SHARED_WAIT_REFUSAL,
   MODULE_DISABLED_CODE,
   MODULE_OFF_COPY,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
@@ -285,6 +291,13 @@ function chatRefusalCopy(
   return STATUS_ERROR_COPY[status] ?? TRY_AGAIN;
 }
 
+/** What a direct message to another chapter waits on, by the refusal's code. */
+const WAITING_REFUSALS: Partial<Record<string, string>> = {
+  [SHARED_CLOSED_CODE]: SHARED_CLOSED_REFUSAL,
+  [SHARED_TEXT_ONLY_CODE]: SHARED_TEXT_ONLY_REFUSAL,
+  [SHARED_WAIT_CODE]: SHARED_WAIT_REFUSAL,
+};
+
 /**
  * Distinguishes terminal client errors (4xx — bad request / forbidden) from
  * transient ones (network, 5xx). 4xx → `failed` + toast; transient → keep the
@@ -391,6 +404,18 @@ export function classifyChatError(error: unknown): {
       final: true,
     };
   }
+  // Someone at another chapter hasn't written back, or can't read this any
+  // more. A reply, or their return, lets the same words go.
+  const waiting = WAITING_REFUSALS[codeOf(error) ?? ""];
+  if (waiting) {
+    return {
+      terminal: true,
+      status,
+      message: waiting,
+      busy: false,
+      final: false,
+    };
+  }
   // A busy server's 429 (Cloud Run's `Rate exceeded.` when every copy of the
   // API is full) is nobody's pace: it reads as busy on every chat write.
   const busy =
@@ -481,15 +506,16 @@ export function definitiveRefusalMessage(error: unknown): string | null {
  * A write the API refused because of what holds the member's composer
  * (`composerHold`): re-read where that hold is kept, so its box replaces the
  * composer now rather than at the next poll. A timeout (#6006) and a mute
- * (#6334) share one read; a stop comes with the conversations between
- * chapters. Anything else is left alone.
+ * (#6334) share one read; a stop, a wait for a reply and a conversation nobody
+ * else can read come with the conversations between chapters. Anything else is
+ * left alone.
  */
 export function refreshHoldIfRefused(
   queryClient: QueryClient,
   error: unknown,
 ): void {
   const code = codeOf(error);
-  if (code === SHARED_STOPPED_CODE) {
+  if (code === SHARED_STOPPED_CODE || WAITING_REFUSALS[code ?? ""]) {
     void queryClient.invalidateQueries({ queryKey: SHARED_CONVERSATIONS_KEY });
     return;
   }

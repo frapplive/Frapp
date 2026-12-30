@@ -46,7 +46,7 @@ export function ConversationRow({
         onLongPress={thing.onLongPress}
         style={({ pressed }) => at(pressed || thing.isOpen).style}
       >
-        <Face name={title} src={face?.src} tint={face?.tint} size="medium" />
+        <Face name={title} {...face} size="medium" />
         <View {...ui("main", { by })}>
           <Text {...ui("title", { by, is })} numberOfLines={1}>
             {emojiText(title, "bodyLarge")}

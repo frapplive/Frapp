@@ -27,6 +27,7 @@ import { needsYouKeys } from "./needs-you";
 import { invalidateSharedConversations } from "./shared-conversations-cache";
 import { suggestionKeys } from "./suggestions-board";
 import { rosterQueryKey } from "./use-members";
+import { OTHER_CHAPTERS_KEY } from "./other-chapters";
 import { notificationKeys } from "./use-notifications";
 
 // ── Report and block (#2257) ────────────────────────────────────────────────
@@ -437,6 +438,8 @@ function rereadSharedAfterBlock(
   chapterId: string | null,
 ): void {
   void invalidateSharedConversations(queryClient);
+  // Who can be found at another chapter, and what their card says.
+  void queryClient.invalidateQueries({ queryKey: OTHER_CHAPTERS_KEY });
   // The in-app notification list withholds a blocked member's chat rows, the
   // ones written before the block included (#2715). Without this the web
   // drawer, whose query stays mounted in the dashboard shell, keeps showing
@@ -681,6 +684,41 @@ export function useReportMessage() {
       );
       reportIdsSeen.add(report.id);
       return { report, alreadyReported };
+    },
+  });
+}
+
+export interface ReportConversationInput {
+  channelId: string;
+  reason: ChatReportReason;
+  details?: string;
+}
+
+/**
+ * Reports a conversation with someone at another chapter to Frapp's team, who
+ * get the last of what they wrote there. One report of it is open at a time:
+ * `alreadyReported` says the first still is, and nothing new was sent.
+ */
+export function useReportConversation() {
+  const client = useFrappClient();
+  return useMutation({
+    mutationKey: ["chat-reports", "report-conversation"],
+    mutationFn: async ({
+      channelId,
+      reason,
+      details,
+    }: ReportConversationInput): Promise<{ alreadyReported: boolean }> => {
+      const trimmed = details?.trim();
+      const result = await client.POST("/v1/chat/reports/conversations", {
+        body: {
+          channel_id: channelId,
+          reason,
+          ...(trimmed ? { details: trimmed } : {}),
+        },
+      });
+      throwUnlessOk(result);
+      if (!result.data) throw new Error("The report response had no body");
+      return { alreadyReported: result.data.already_reported };
     },
   });
 }

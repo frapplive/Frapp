@@ -412,6 +412,27 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'ChatReportController.reportConversation': {
+    'conversation-reported': [
+      [
+        'someone already reported, without the note',
+        {
+          body: { channel_id: 'c-1', reason: 'spam', details: 'Every night' },
+          result: { already_reported: true },
+        },
+        { reason: 'spam', again: true },
+      ],
+    ],
+  },
+  'OtherChaptersController.search': {
+    'outside-people-searched': [
+      [
+        'how many, without what was typed',
+        { query: { q: 'jordan' }, result: { people: [{}, {}] } },
+        { results: 2 },
+      ],
+    ],
+  },
   'ChatController.createChannel': {
     'channel-created': [
       [
@@ -486,6 +507,7 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
           is_reply: true,
           attachment_count: 2,
           between: false,
+          direct: false,
         },
       ],
       [
@@ -497,7 +519,31 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
             message: { kind: 'text', from_chapter_id: 'ch-1' },
           },
         },
-        { kind: 'text', is_reply: false, attachment_count: 0, between: true },
+        {
+          kind: 'text',
+          is_reply: false,
+          attachment_count: 0,
+          between: true,
+          direct: false,
+        },
+      ],
+      [
+        'a message to one person at another chapter',
+        {
+          body: {},
+          result: {
+            deduplicated: false,
+            direct: true,
+            message: { kind: 'text', from_chapter_id: 'ch-1' },
+          },
+        },
+        {
+          kind: 'text',
+          is_reply: false,
+          attachment_count: 0,
+          between: true,
+          direct: true,
+        },
       ],
       [
         'a deduplicated retry',

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { minutesOpening, minutesOpeningWebHref } from "@repo/hooks";
 import {
@@ -27,6 +26,7 @@ import {
   SuggestionFormPane,
   type SuggestionOpening,
 } from "./suggested-task-card";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 

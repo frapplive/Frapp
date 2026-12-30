@@ -18,6 +18,7 @@ import {
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
 import {
+  conversationReportFailureBody,
   REPORT_FAILED_TITLE,
   reportFailureBody,
 } from "@repo/chat-core/report-copy";
@@ -74,7 +75,15 @@ export type ModerationToasts = {
  * again can't change in its own words, else why it didn't go.
  */
 export function messageReportProblem(error: unknown): string {
-  const refused = reportFailureBody(error);
+  return reportProblem(error, reportFailureBody(error));
+}
+
+/** The same for a conversation reported whole. */
+export function conversationReportProblem(error: unknown): string {
+  return reportProblem(error, conversationReportFailureBody(error));
+}
+
+function reportProblem(error: unknown, refused: string | null): string {
   return refused
     ? toastLine(REPORT_FAILED_TITLE, refused)
     : failureLine(error, REPORT_FAILED_TITLE);

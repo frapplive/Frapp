@@ -125,6 +125,7 @@ describeIntegration('Chat video against live storage (#3478)', () => {
       } as never,
       unused,
       unused,
+      unused,
     );
 
     assertOk(
@@ -265,8 +266,7 @@ describeIntegration('Chat video against live storage (#3478)', () => {
             preview_storage_path: previewPath,
           },
         ],
-        chapterId,
-        channelId,
+        { id: channelId, chapter_id: chapterId },
       ),
     );
     expect(kept.preview_storage_path).toBe(previewPath);
@@ -314,11 +314,10 @@ describeIntegration('Chat video against live storage (#3478)', () => {
       filename: 'huge.png',
       content_type: 'image/png',
     };
-    const [checked] = chat.validateAttachmentInputs(
-      [claim],
-      chapterId,
-      channelId,
-    );
+    const [checked] = chat.validateAttachmentInputs([claim], {
+      id: channelId,
+      chapter_id: chapterId,
+    });
     await expect(chat.checkStoredFiles([checked])).rejects.toEqual(
       new InvalidInputError('File exceeds the 25 MB upload limit'),
     );
@@ -326,8 +325,7 @@ describeIntegration('Chat video against live storage (#3478)', () => {
     // Nor can it be sent before it is uploaded, to be uploaded after.
     const [early] = chat.validateAttachmentInputs(
       [{ ...claim, storage_path: path.replace('huge.png', 'later.png') }],
-      chapterId,
-      channelId,
+      { id: channelId, chapter_id: chapterId },
     );
     await expect(chat.checkStoredFiles([early])).rejects.toEqual(
       new InvalidInputError('Attachment has not been uploaded'),
@@ -342,11 +340,10 @@ describeIntegration('Chat video against live storage (#3478)', () => {
 
     // Calling it a video does not lift the limit: its key says what it is.
     expect(() =>
-      chat.validateAttachmentInputs(
-        [{ ...claim, content_type: 'video/mp4' }],
-        chapterId,
-        channelId,
-      ),
+      chat.validateAttachmentInputs([{ ...claim, content_type: 'video/mp4' }], {
+        id: channelId,
+        chapter_id: chapterId,
+      }),
     ).toThrow('Attachment is not a video');
   }, 60_000);
 
@@ -367,8 +364,7 @@ describeIntegration('Chat video against live storage (#3478)', () => {
             duration_seconds: 42,
           },
         ],
-        chapterId,
-        channelId,
+        { id: channelId, chapter_id: chapterId },
       ),
     );
 

@@ -14,7 +14,8 @@ const uiClass = webLook<ToFieldLook>("to-field");
  * and the box, from overlapping (#6940).
  */
 const FRAME_CLASS =
-  "fr:shrink fr:cursor-text fr:transition-colors fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5";
+  "fr:shrink fr:transition-colors fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5";
+const TYPED_IN_CLASS = `${FRAME_CLASS} fr:cursor-text`;
 /** It starts from nothing and takes what its line has left. */
 const QUERY_CLASS = `fr:basis-0 fr:text-ellipsis ${BARE_ENTRY_CLASS}`;
 
@@ -24,6 +25,7 @@ export function ToField({
   chips,
   inputRef,
   onBackspaceEmpty,
+  closed = false,
   onKeyDown,
   ...input
 }: ToFieldProps & {
@@ -43,24 +45,30 @@ export function ToField({
         if (event.target !== box.current) event.preventDefault();
       }}
       onClick={() => box.current?.focus()}
-      className={uiClass("frame", { focus: "typing" }, FRAME_CLASS)}
+      className={uiClass(
+        "frame",
+        { focus: "typing" },
+        closed ? FRAME_CLASS : TYPED_IN_CLASS,
+      )}
     >
       <span aria-hidden="true" className={uiClass("label")}>
         {label}
       </span>
       {chips}
-      <input
-        type="text"
-        {...input}
-        ref={box}
-        aria-label={inputLabel}
-        onKeyDown={(event) => {
-          onKeyDown?.(event);
-          if (event.defaultPrevented) return;
-          if (event.key === "Backspace" && !input.value) onBackspaceEmpty();
-        }}
-        className={uiClass("query", {}, QUERY_CLASS)}
-      />
+      {closed ? null : (
+        <input
+          type="text"
+          {...input}
+          ref={box}
+          aria-label={inputLabel}
+          onKeyDown={(event) => {
+            onKeyDown?.(event);
+            if (event.defaultPrevented) return;
+            if (event.key === "Backspace" && !input.value) onBackspaceEmpty();
+          }}
+          className={uiClass("query", {}, QUERY_CLASS)}
+        />
+      )}
     </div>
   );
 }

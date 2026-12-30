@@ -57,12 +57,17 @@ export const TEAM_REPORT_WORDS = {
   where: ({
     council_name,
     job,
+    direct,
   }: {
     council_name: string | null;
     job: CouncilJob | null;
+    /** Two people's own conversation, which no council has. */
+    direct: boolean;
   }) =>
-    council_name &&
-    `${job ? councilJobPlural(job) : "Announcements"}, ${council_name}`,
+    direct
+      ? "A direct conversation"
+      : council_name &&
+        `${job ? councilJobPlural(job) : "Announcements"}, ${council_name}`,
   /** On a closed one. `day` is written out: "December 21". */
   closedOn: (status: TeamReportStatus, day: string) =>
     `${status === "actioned" ? "Message removed" : "Closed"} ${day}`,

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useAccessibleChapters } from "@repo/hooks/use-chapters";
 import {
   type CouncilCalls,
@@ -37,6 +36,7 @@ import { Campuses, SchoolEmail } from "./school-asks";
 import { TitlePick } from "./title-pick";
 import { Waiting } from "./waiting";
 import { WhichCouncil } from "./which-council";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const WAITS: CouncilWaits = {
   typing: timing.searchDebounce,

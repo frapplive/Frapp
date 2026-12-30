@@ -56,6 +56,8 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
       return "photos";
     case "people":
       return "people";
+    case "report":
+      return "report";
     case "leave":
       return "leave";
     case "hide":
@@ -92,7 +94,7 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
  * officer changes it in place.
  *
  * A row's handler a surface leaves out isn't offered there: `pinnedMessages`
- * for Pinned messages, `name` and `leave` (each asks first, in
+ * for Pinned messages, `name`, `leave` and `report` (each asks first, in
  * `useConversationActions`) for a direct conversation's. A category's
  * heading offers New channel there and, to who may manage channels, Arrange
  * channels (#7696, moved here from the filter menu, #7899), Rename, Who can
@@ -107,6 +109,7 @@ export function useChannelRowMenus({
   name,
   people,
   leave,
+  report,
   onArrange,
   onDeleted,
 }: {
@@ -121,6 +124,8 @@ export function useChannelRowMenus({
   people?: (channel: MenuChannel) => void;
   /** Hides a one-to-one or leaves a group (asks first). */
   leave?: (channel: MenuChannel) => void;
+  /** Reports a conversation with someone at another chapter (asks first). */
+  report?: (channel: MenuChannel) => void;
   /** Opens Arrange channels; given only to who may arrange them. */
   onArrange?: () => void;
   /** A channel this menu deleted: a header leaves it. */
@@ -187,6 +192,7 @@ export function useChannelRowMenus({
       name,
       people,
       leave,
+      report,
       renameCategory: (categoryId) => {
         const category = categoryById(categoryId);
         if (category) editing.setRenaming(category);

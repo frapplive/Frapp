@@ -52,7 +52,8 @@ vi.mock("@repo/hooks", async () => {
         council: state.council,
         isModuleEnabled: () => true,
       };
-      return { pages: pages.settingsPagesFor(context), context, ready: true };
+      const list = { pages: pages.settingsPagesFor(context), context };
+      return { ...list, list, ready: true };
     },
   };
 });

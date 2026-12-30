@@ -3,6 +3,7 @@ import {
   canAccessChannel,
   channelAllowsThreads,
   channelShows,
+  chapterRunsChannel,
   MEMBER_ACCESS_HOLDER,
   EMPTY_ACCESS_HOLDER,
   listsNameGroups,
@@ -12,6 +13,7 @@ import {
   type ChannelAccessRecord,
   type ChannelOperation,
 } from './channel-access';
+import type { ChannelSeat } from '../entities/chat.entity';
 
 const EXEC_TIER = '00000000-0000-4000-8000-0000000000e1';
 const MEMBERS_TIER = '00000000-0000-4000-8000-0000000000e3';
@@ -517,8 +519,9 @@ describe('channelAllowsThreads', () => {
     expect(channelAllowsThreads({ type: 'GROUP_DM' })).toBe(true);
   });
 
-  it('refuses a 1:1 DM and the audit log', () => {
+  it('refuses a 1:1 DM, one between chapters too, and the audit log', () => {
     expect(channelAllowsThreads({ type: 'DM' })).toBe(false);
+    expect(channelAllowsThreads({ type: 'SHARED_DM' })).toBe(false);
     expect(channelAllowsThreads({ type: 'PUBLIC', is_audit_log: true })).toBe(
       false,
     );
@@ -530,12 +533,16 @@ describe('a channel between chapters', () => {
     chapter_id: 'chapter-1',
     since,
     council,
+    closed: false,
+    texts_left: null,
   });
+  const direct = (over: Partial<ChannelSeat> = {}) =>
+    ({ type: 'SHARED_DM', seat: { ...seat(false), ...over } }) as const;
   const job = { type: 'COUNCIL_JOB', seat: seat(false) } as const;
   const news = { type: 'COUNCIL_ANNOUNCEMENTS', seat: seat(false) } as const;
 
   // No permission opens one, so the ordinary rule must never say yes.
-  it.each(['COUNCIL_JOB', 'COUNCIL_ANNOUNCEMENTS'])(
+  it.each(['COUNCIL_JOB', 'COUNCIL_ANNOUNCEMENTS', 'SHARED_DM'])(
     'no holder reads a %s by the ordinary rule, "*" included',
     (type) => {
       const wildcard = accessHolderFromRoles([roles.president]);
@@ -592,6 +599,61 @@ describe('a channel between chapters', () => {
 
   it.each(['pin', 'flag'] as const)('has no %s', (operation) => {
     expect(sharedChannelRefusal(job, operation, false)?.kind).toBe('not_found');
+    expect(sharedChannelRefusal(direct(), operation, false)?.kind).toBe(
+      'not_found',
+    );
+  });
+
+  it('lets two people do in theirs what a job channel lets them', () => {
+    for (const operation of [
+      'read',
+      'post',
+      'react',
+      'vote',
+      'delete',
+    ] as const) {
+      expect(sharedChannelRefusal(direct(), operation, false)).toBeNull();
+    }
+  });
+
+  it.each([
+    ['post', true],
+    ['thread', true],
+    ['react', true],
+    ['vote', true],
+    ['delete', false],
+    ['read', false],
+  ] as const)(
+    'with nobody there to read it, %s is refused: %s',
+    (operation, refused) => {
+      const closed = direct({ closed: true });
+      const refusal = sharedChannelRefusal(closed, operation, false);
+      expect(refusal !== null).toBe(refused);
+      if (refusal) {
+        expect(refusal.body).toMatchObject({ code: 'chat.shared_closed' });
+      }
+    },
+  );
+
+  it('says a stop before it says nobody is there', () => {
+    expect(
+      sharedChannelRefusal(direct({ closed: true }), 'post', true)?.body,
+    ).toMatchObject({ code: 'chat.shared_stopped' });
+  });
+
+  // An edit is a post too, and a third text sent again must reach the check
+  // that finds it already stored.
+  it("doesn't count texts, which the database does as it stores one", () => {
+    expect(
+      sharedChannelRefusal(direct({ texts_left: 0 }), 'post', false),
+    ).toBeNull();
+  });
+
+  it('nobody runs one, whatever the seat says', () => {
+    const channelOf = (over: object) =>
+      ({ ...direct(), seat: { ...seat(false), ...over } }) as never;
+    expect(chapterRunsChannel(channelOf({ council: false }))).toBe(false);
+    expect(chapterRunsChannel(channelOf({ council: null }))).toBe(false);
   });
 
   it('shows what began at or after the seat did, a reply by its thread', () => {

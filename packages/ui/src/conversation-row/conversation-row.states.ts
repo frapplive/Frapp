@@ -16,5 +16,13 @@ export const conversationRowStates: Record<string, ConversationRowProps> = {
     line: "You: done",
     status: "read",
   },
+  "someone at another chapter": {
+    title: "Kai Reyes",
+    face: {
+      chapter: { name: "Delta Nu Rho", mark_text: "ΔΝΡ", color: "#7A4A2B" },
+    },
+    line: "Can we split the bus?",
+    unread: "1 unread direct message",
+  },
   "a hidden one": { title: "Formal ride", line: null },
 };

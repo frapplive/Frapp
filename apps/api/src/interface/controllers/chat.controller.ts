@@ -753,6 +753,7 @@ export class ChatController {
               ? body.attachments.length
               : 0,
             between: result.message.from_chapter_id != null,
+            direct: result.direct === true,
           },
   )
   // Web's `/poll` and New poll dialog, and mobile's New poll sheet, post a `kind: 'poll'` message

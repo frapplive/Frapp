@@ -106,6 +106,7 @@ describeIntegration('Reported attachments against live storage', () => {
       unused,
       // No scheduled message names these files (#4971).
       { findPathsInUse: async () => [] } as never,
+      unused,
     );
 
     assertOk(

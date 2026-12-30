@@ -89,6 +89,7 @@ describe('NotificationController', () => {
         undefined,
         undefined,
         undefined,
+        undefined,
       );
       expect(result).toEqual(expectedResult);
     });

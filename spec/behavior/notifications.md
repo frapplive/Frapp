@@ -110,7 +110,8 @@ What someone changing a push, the notification list or a notification setting ha
 ## What a push says
 - The title is the thing itself, such as the event's name, never a category like "New event".
 - When a person's action is the news, the title names the person and the action.
-- Between chapters, the title also names the sender's chapter and the council, because every council has channels of the same names. It goes only to a phone whose app can open that conversation.
+- Between chapters, the title also names the sender's chapter and the council, because every council has channels of the same names. In a direct conversation it is the sender and their chapter alone.
+- One between chapters goes only to a phone whose app says, each time it registers, that it can open that kind of conversation. A council's channels and direct conversations are two answers, and no answer is a no, because a tap would otherwise open Chat on nothing.
 - The body is facts, most important first, joined by `·`. It never tells the reader what to do (Paul, 2026-11-20: "stop narrating like directions").
 - A task push says it is a task in the first words of its body (Paul, 2026-12-15), because a task's name alone read as a mystery.
 - Dates are written out in full.

@@ -218,6 +218,7 @@ export function Composer({
   hold = null,
   needs = null,
   busy = false,
+  takesFocus = false,
   onTyping,
   attach = null,
   target = null,
@@ -258,6 +259,8 @@ export function Composer({
    * its words still in it: nothing can be written or sent meanwhile.
    */
   busy?: boolean;
+  /** The box takes the cursor: there is nothing to fill in before the words. */
+  takesFocus?: boolean;
   /** Each keystroke, for who-is-typing (a thread's). */
   onTyping?: () => void;
   /** What the plus adds (`useComposerAttach`); without it, no plus. */
@@ -466,8 +469,8 @@ export function Composer({
   const started =
     target?.kind === "reply" || target?.kind === "edit" ? target : null;
   useEffect(() => {
-    if (started) field.current?.focus();
-  }, [started]);
+    if (started || takesFocus) field.current?.focus();
+  }, [started, takesFocus]);
   const dictate = () => {
     // The field lets go first, so its blur reaches what follows its focus
     // (the `@` list), whether or not dictation then starts (a refused

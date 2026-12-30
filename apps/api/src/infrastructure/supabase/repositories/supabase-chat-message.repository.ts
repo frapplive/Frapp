@@ -12,11 +12,17 @@ import type {
   IChatMessageRepository,
 } from '#domain/repositories/chat.repository.interface';
 import {
+  ChatFirstTextError,
   ChatMessageCursorNotFoundError,
   ChatMessageDuplicateError,
 } from '#domain/repositories/chat.repository.interface';
 import { messageBegan } from '#domain/utils/channel-access';
-import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
+import {
+  PG_SHARED_CLOSED,
+  PG_SHARED_TEXT_ONLY,
+  PG_SHARED_WAIT,
+  PG_UNIQUE_VIOLATION,
+} from '#domain/constants/postgres-error-codes';
 import {
   ActivityCardReads,
   ChannelLatestMessage,
@@ -28,6 +34,14 @@ import { readOnceShared } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 
 const DEFAULT_MESSAGE_LIMIT = 50;
+
+const FIRST_TEXT_REFUSALS: Readonly<
+  Partial<Record<string, ChatFirstTextError['reason']>>
+> = {
+  [PG_SHARED_CLOSED]: 'closed',
+  [PG_SHARED_TEXT_ONLY]: 'text_only',
+  [PG_SHARED_WAIT]: 'wait',
+};
 
 /** The `idx_chat_messages_dedupe` key, present on every field. */
 type DedupeKeyedInsert = TablesInsert<'chat_messages'> & {
@@ -447,6 +461,8 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
           data.client_message_id,
         );
       }
+      const refused = FIRST_TEXT_REFUSALS[error.code];
+      if (refused) throw new ChatFirstTextError(refused);
       throw new SupabaseQueryError(error);
     }
     return created;

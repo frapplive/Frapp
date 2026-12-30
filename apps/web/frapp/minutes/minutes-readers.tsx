@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ComponentPropsWithRef, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { PaperChip } from "@repo/ui/web/paper-chip";
 import {
   minutesFiledIn,
@@ -25,6 +24,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const C = MINUTES_READERS_COPY;
 

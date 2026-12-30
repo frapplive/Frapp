@@ -65,7 +65,7 @@ export class TeamReportWhereDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Null once the council is deleted.',
+    description: 'Null once the council is deleted, and with `direct`.',
   })
   council_name: string | null;
 
@@ -75,6 +75,20 @@ export class TeamReportWhereDto {
     description: 'Null for the council’s announcements.',
   })
   job: CouncilJob | null;
+
+  @ApiProperty({
+    description:
+      'A conversation between two people, which has no council and no job.',
+  })
+  direct: boolean;
+}
+
+export class TeamReportMessageDto {
+  @ApiProperty()
+  words: string;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
 }
 
 export class TeamReportStopDto {
@@ -87,7 +101,7 @@ export class TeamReportStopDto {
   until: string | null;
 }
 
-/** One report, without an email, a user id or any other message. */
+/** One report, without an email or a user id. */
 export class TeamReportDto implements TeamReportView {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -121,11 +135,27 @@ export class TeamReportDto implements TeamReportView {
   note: string | null;
 
   @ApiProperty({
+    enum: ['message', 'conversation'],
+    description:
+      '`conversation` is about the other person in a conversation of two, and has no message to remove.',
+  })
+  kind: 'message' | 'conversation';
+
+  @ApiProperty({
     type: String,
     nullable: true,
-    description: 'The message as it read when it was reported.',
+    description:
+      'The message as it read when it was reported. Null for a conversation.',
   })
   words: string | null;
+
+  @ApiProperty({
+    type: [TeamReportMessageDto],
+    maxItems: 10,
+    description:
+      'For a conversation, the last that person wrote in it, oldest first, as it read when it was reported.',
+  })
+  messages: TeamReportMessageDto[];
 
   @ApiProperty({ type: TeamReportAttachmentsDto })
   attachments: TeamReportAttachmentsDto;

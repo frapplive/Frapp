@@ -221,6 +221,7 @@ describe("usePushRuntime token lifecycle", () => {
       expect(mockState.register).toHaveBeenCalledWith({
         token: "ExponentPushToken[abc]",
         opens_shared_chats: true,
+        opens_shared_direct: true,
       });
     });
   });
@@ -238,6 +239,7 @@ describe("usePushRuntime token lifecycle", () => {
       {
         token: "ExponentPushToken[abc]",
         opens_shared_chats: true,
+        opens_shared_direct: true,
         device_name: "android 15 · Pixel 9",
       },
     ]);
@@ -267,6 +269,7 @@ describe("usePushRuntime token lifecycle", () => {
       expect(mockState.register).toHaveBeenCalledWith({
         token: "ExponentPushToken[rotated]",
         opens_shared_chats: true,
+        opens_shared_direct: true,
       });
     });
     expect(mockState.remove).toHaveBeenCalledWith("row-ExponentPushToken[abc]");
@@ -305,6 +308,7 @@ describe("usePushRuntime token lifecycle", () => {
       expect(mockState.register).toHaveBeenCalledWith({
         token: "ExponentPushToken[abc]",
         opens_shared_chats: true,
+        opens_shared_direct: true,
       });
     });
   });

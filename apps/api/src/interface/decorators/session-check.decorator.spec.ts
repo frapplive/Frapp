@@ -92,6 +92,11 @@ const ROSTER = [
   'GET meetings/:id/action-item-tasks',
   'GET meetings/live-recordings',
   'GET notifications',
+  // Names, photos and roles of officers the caller can write to; no contact details.
+  'GET other-chapters',
+  'GET other-chapters/:chapterId',
+  'GET other-chapters/:chapterId/people/:userId',
+  'GET other-chapters/people',
   'GET points/leaderboard',
   'GET points/me',
   'GET role-tiers',

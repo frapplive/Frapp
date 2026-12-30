@@ -50,6 +50,8 @@ export type RegisterPushTokenBody = {
    * build that doesn't say so as one that can't, and never pushes it one.
    */
   opens_shared_chats: true;
+  /** The same for one between two people, which came to the phone later. */
+  opens_shared_direct: true;
 };
 
 /**
@@ -172,6 +174,7 @@ export async function registerCurrentPushToken(deps: {
       const body: RegisterPushTokenBody = {
         token,
         opens_shared_chats: true,
+        opens_shared_direct: true,
       };
       if (deviceName) body.device_name = deviceName;
       if (notificationsEnabled !== undefined) {

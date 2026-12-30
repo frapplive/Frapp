@@ -8,7 +8,7 @@ import {
   asMentionCandidate,
   useConversationPeople,
 } from "./conversation-people";
-import { useHasPage } from "./use-has-page";
+import { usePageOf } from "./use-page-of";
 import { useChapterRoster, useMemberDisplayNames } from "./use-members";
 import { useMentionRoles } from "./use-roles";
 
@@ -20,8 +20,8 @@ import { useMentionRoles } from "./use-roles";
  * adds what only it has: its crest (`systemAvatar`, which must be the same
  * function on every render) and where a profile opens.
  *
- * Between chapters each sender wears their chapter, and who has a profile to
- * open is `useHasPage`'s to say.
+ * Between chapters each sender wears their chapter, and who has a page to
+ * open, and which, is `usePageOf`'s to say.
  */
 export function useChatRowPeople<Src>(input: {
   channelId: string;
@@ -46,7 +46,7 @@ export function useChatRowPeople<Src>(input: {
   const imported = useAuthorAvatars(channelId, messages as ChatMessage[]).data;
   const channels = useChannels().data;
   const between = useConversationPeople();
-  const hasPage = useHasPage();
+  const pageOf = usePageOf();
   return useMemo(() => {
     const { authorOf, ...people } = chatRowPeople({
       nameFor,
@@ -60,7 +60,7 @@ export function useChatRowPeople<Src>(input: {
       viewerId,
       systemAvatar,
       tagFor: between?.tagFor,
-      opens: hasPage,
+      opens: (userId) => pageOf(userId) !== null,
     });
     return {
       ...people,
@@ -84,7 +84,7 @@ export function useChatRowPeople<Src>(input: {
     viewerId,
     systemAvatar,
     between,
-    hasPage,
+    pageOf,
   ]);
 }
 

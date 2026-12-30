@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   HIDE_CONVERSATION_FAILED_TITLE,
   useCategoryActions,
@@ -29,6 +28,7 @@ import {
 } from "../chat/conversation-menu";
 import { DeleteChannelDialog } from "../chat/delete-channel-dialog";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
+import { ReportConversationDialog } from "../chat/report-dialog";
 import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
@@ -36,6 +36,7 @@ import { errorToast, tellAs } from "@repo/ui/web/toast";
 import { chatAddress, useOpenChannelDesk } from "./open-channel";
 import { albumAddress } from "./pages";
 import { copyText } from "@repo/ui/web/copy";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /** Each row's symbol; `on` is a pinned channel or a running mute. */
 function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
@@ -68,6 +69,8 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
       return "verified";
     case "hide":
       return "hide";
+    case "report":
+      return "report";
     case "leave":
       return "leave";
     case "delete":
@@ -126,8 +129,9 @@ export function useChannelRowMenus({
   /** Lists a group's people; left out, the menu has no such row. */
   onPeople?: (channel: MenuChannel) => void;
   /**
-   * The menu also serves direct conversations: Name a group, and Hide a
-   * one-to-one or Leave a group, each asking first. `titleOf` names the
+   * The menu also serves direct conversations: Name a group, Hide a
+   * one-to-one or Leave a group, and Report one with someone at another
+   * chapter, each asking first. `titleOf` names the
    * conversation in the question; `onLeft` runs once it has left the list.
    */
   conversations?: {
@@ -145,6 +149,7 @@ export function useChannelRowMenus({
   );
   const [leaving, setLeaving] = useState<MenuChannel | null>(null);
   const [naming, setNaming] = useState<MenuChannel | null>(null);
+  const [reporting, setReporting] = useState<string | null>(null);
   const [accessOf, setAccessOf] = useState<ChapterCategoryRow | null>(null);
   const categoryActions = useCategoryActions(
     categories,
@@ -195,6 +200,7 @@ export function useChannelRowMenus({
       people: onPeople,
       name: conversations ? setNaming : undefined,
       leave: conversations ? setLeaving : undefined,
+      report: conversations ? (channel) => setReporting(channel.id) : undefined,
       renameCategory: (id) => editing.setRenaming(categoryOf(id)),
       categoryAccess: (id) => setAccessOf(categoryOf(id)),
       deleteCategory: (id) => editing.setDeleting(categoryOf(id)),
@@ -289,6 +295,10 @@ export function useChannelRowMenus({
             channelId={naming?.id ?? ""}
             name={naming?.name ?? ""}
             onClose={() => setNaming(null)}
+          />
+          <ReportConversationDialog
+            channelId={reporting}
+            onClose={() => setReporting(null)}
           />
         </>
       ) : null}

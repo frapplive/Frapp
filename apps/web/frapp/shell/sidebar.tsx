@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { memo, useState, type ComponentProps, type ReactNode } from "react";
 import { useNowOrNext } from "@repo/hooks/now-or-next";
 import { useShellLook } from "@repo/hooks/shell-look";
@@ -45,7 +44,7 @@ import {
 } from "./sidebar-look";
 import { PLACE_PATHS, type ShellRowId } from "./pages";
 import { useGoToPlace, usePlaceLink } from "./place-address";
-import { usePrefetchPages } from "./use-prefetch-pages";
+import { Link, usePrefetchPages } from "@repo/ui/web/page-move";
 
 /**
  * A row's link to its place, as the member left it (`usePlaceLink`). A

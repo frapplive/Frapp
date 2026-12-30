@@ -250,7 +250,9 @@ export class ChatReactionNotifyService {
         ),
         data: {
           senderId: reactors[0],
-          ...(author.readers ? betweenNotice(newest?.name) : {}),
+          ...(author.readers
+            ? betweenNotice(author.channel, newest?.name)
+            : {}),
         },
       },
     );
@@ -303,7 +305,9 @@ export class ChatReactionNotifyService {
           target,
           senderId: reactorId,
           reaction: true,
-          ...(author.readers ? betweenNotice(reactor.name) : {}),
+          ...(author.readers
+            ? betweenNotice(author.channel, reactor.name)
+            : {}),
         },
         chatMessageId: message.id,
       },

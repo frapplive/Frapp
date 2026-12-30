@@ -11,6 +11,7 @@ const token = (over: Partial<PushToken>): PushToken => ({
   notifications_enabled: true,
   draws_chat_pushes: false,
   opens_shared_chats: false,
+  opens_shared_direct: false,
   ...over,
 });
 

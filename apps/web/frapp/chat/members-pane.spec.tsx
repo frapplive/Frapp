@@ -57,7 +57,8 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   useChapterRoster: () => ({ data: shared.roster }),
 }));
 const shared = vi.hoisted(() => ({
-  data: undefined as unknown,
+  data: undefined as
+    { chapters: unknown[]; people: { user_id: string }[] } | undefined,
   isError: false,
   refetch: vi.fn(),
   roster: [] as { user_id: string }[],
@@ -65,7 +66,16 @@ const shared = vi.hoisted(() => ({
 vi.mock("@repo/hooks/conversation-people", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/conversation-people")>()),
   // The conversation the pane is drawn beside.
-  useConversationPeople: () => shared.data ?? null,
+  useConversationPeople: () =>
+    shared.data
+      ? {
+          personById: new Map(
+            shared.data.people.map((person) => [person.user_id, person]),
+          ),
+          type: "COUNCIL_JOB",
+          viewerId: "me",
+        }
+      : null,
   useSharedPeople: () => ({
     data: shared.data,
     isError: shared.isError,
@@ -262,12 +272,22 @@ describe("the members of a channel between chapters", () => {
     expect(within(second!).getAllByText("AT")).toHaveLength(2);
   });
 
-  it("opens a card only for someone in the member's own chapter", async () => {
+  it("opens a card for each of them, at another chapter too, but not for someone who has left", async () => {
     const onOpenMember = vi.fn();
+    shared.data!.people.push(
+      sharedPersonFixture("alone", {
+        name: "Alex Example",
+        chapter_id: null,
+      }),
+    );
     pane({ onOpenMember });
-    expect(screen.queryByRole("button", { name: /Riley/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Alex/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Riley/ }));
     await userEvent.click(screen.getByRole("button", { name: /Quinn/ }));
-    expect(onOpenMember).toHaveBeenCalledWith("mine", expect.anything());
+    expect(onOpenMember.mock.calls.map(([userId]) => userId)).toEqual([
+      "theirs",
+      "mine",
+    ]);
   });
 
   it("says it is loading, or that it didn't load", () => {

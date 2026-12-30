@@ -1,5 +1,8 @@
 import { useCouncilMatches } from "@repo/hooks/use-council-officers";
-import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
+import {
+  CHAPTER_AFFILIATIONS_COPY,
+  COUNCIL_OFFICERS_WORDS as WORDS,
+} from "@repo/validation";
 import { StyleSheet, View } from "react-native";
 import { useConnection } from "@/lib/connection/use-connection";
 import { size, space } from "@repo/theme/phone";
@@ -26,7 +29,7 @@ export function CouncilMatches({
   /** On a page of its own (Needs you opens it), never left blank. */
   alone?: boolean;
 }) {
-  const { query, answers, jobs, read, toggle } = useCouncilMatches(
+  const { query, answers, jobs, read, title, toggle } = useCouncilMatches(
     tellAs("council-matches: line"),
   );
   const { isOffline } = useConnection();
@@ -41,11 +44,13 @@ export function CouncilMatches({
     );
   }
   if (query.data && !read)
-    return alone ? <EmptyLine line={WORDS.noCouncil} /> : null;
+    return alone ? (
+      <EmptyLine line={CHAPTER_AFFILIATIONS_COPY.confirmSchoolFirst} />
+    ) : null;
   return (
     <View style={styles.section}>
       <SectionHeader
-        title={WORDS.matchTitle}
+        title={title}
         action={answers ? undefined : <ViewOnly />}
       />
       {query.data ? (

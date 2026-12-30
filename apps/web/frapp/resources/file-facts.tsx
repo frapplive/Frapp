@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useFileFacts } from "@repo/hooks/file-facts";
 import {
   RESOURCES_WORDS,
@@ -13,6 +12,7 @@ import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { cn } from "../ui/cn";
 import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
+import { Link } from "@repo/ui/web/page-move";
 
 /**
  * What a file says about itself (`@repo/hooks/file-facts`, which the phone's

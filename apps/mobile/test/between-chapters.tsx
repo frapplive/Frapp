@@ -15,12 +15,13 @@ export async function betweenChaptersHooks(chat: {
   const people = await vi.importActual<
     typeof import("@repo/hooks/conversation-people")
   >("@repo/hooks/conversation-people");
-  const { isSharedRow } = await vi.importActual<
+  const { isCouncilRow, isOutsideRow } = await vi.importActual<
     typeof import("@repo/hooks/shared-conversations")
   >("@repo/hooks/shared-conversations");
   const { ConversationPeopleProvider: Around } = people;
   return {
-    isSharedRow,
+    isCouncilRow,
+    isOutsideRow,
     useAllChannels: chat.useChannels,
     useAllUnread: chat.useChannelUnreadCounts,
     useConversationPeople: people.useConversationPeople,
@@ -39,9 +40,17 @@ export async function betweenChaptersHooks(chat: {
   };
 }
 
-/** Answers who is in a conversation between chapters, for what is drawn in it. */
-export async function peopleAround(
-  get: () => Promise<{ data?: unknown; error?: unknown }>,
+type Answer = { data?: unknown; error?: unknown; status?: number };
+
+/**
+ * What is drawn in it reads the real hooks over an API that answers by path,
+ * and nothing for a path it isn't given. "me" is signed in.
+ */
+export async function apiAround(
+  answer: (
+    path: string,
+    init: { params?: { path?: unknown; query?: unknown }; body?: unknown },
+  ) => Answer | Promise<Answer> | undefined,
 ) {
   const { FrappClientProvider } =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -51,11 +60,20 @@ export async function peopleAround(
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const client = {
-    GET: async (path: string) =>
-      path === "/v1/shared-conversations/{id}/people" ? get() : { data: [] },
-  } as unknown as Parameters<typeof FrappClientProvider>[0]["client"];
-  return function PeopleAround({ children }: { children: ReactNode }) {
+  const call = async (path: string, init = {}) => {
+    const said =
+      (await answer(path, init)) ??
+      (path === "/v1/users/me" ? { data: { id: "me" } } : { data: [] });
+    const { status = said.error ? 500 : 200 } = said;
+    return {
+      ...said,
+      response: { ok: status < 400, status, headers: new Headers() },
+    };
+  };
+  const client = { GET: call, POST: call } as unknown as Parameters<
+    typeof FrappClientProvider
+  >[0]["client"];
+  return function ApiAround({ children }: { children: ReactNode }) {
     return (
       <FrappClientProvider client={client} chapterId="chapter-1" userId="me">
         <QueryClientProvider client={queryClient}>
@@ -65,3 +83,9 @@ export async function peopleAround(
     );
   };
 }
+
+/** Answers who is in a conversation between chapters, for what is drawn in it. */
+export const peopleAround = (get: () => Promise<Answer>) =>
+  apiAround((path) =>
+    path === "/v1/shared-conversations/{id}/people" ? get() : undefined,
+  );

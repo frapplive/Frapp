@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { FOCUS_CLASS } from "../focus/focus.web";
 import { webLook } from "../look/web";
@@ -13,6 +12,7 @@ import {
   wordsPicks,
 } from "./message-words.model";
 import { OnOwnBubble, useWordsOn } from "./words-on";
+import { Link } from "../page-move/page-move.web";
 
 export { OnBackground } from "./words-on";
 

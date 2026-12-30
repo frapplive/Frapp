@@ -12,6 +12,9 @@ const wrap = vi.hoisted(
 vi.mock("@/frapp/root/frapp-root", () => ({ FrappRoot: wrap("root") }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: wrap("app-gate") }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: wrap("shell") }));
+vi.mock("@/frapp/shell/page-views", () => ({
+  PageMovesProvider: wrap("page-moves"),
+}));
 const runtime = vi.hoisted(() => ({ openRow: undefined as unknown }));
 vi.mock("@/lib/desktop/desktop-runtime", () => ({
   DesktopRuntime: ({ openRow }: { openRow?: unknown }) => {
@@ -36,7 +39,8 @@ describe("the new Frapp's layout", () => {
         <p data-testid="page" />
       </NewFrappLayout>,
     );
-    const chain = ["root", "app-gate", "shell", "page"];
+    // Without the moves every link asks the web server again (#9423).
+    const chain = ["root", "page-moves", "app-gate", "shell", "page"];
     for (let i = 1; i < chain.length; i += 1) {
       expect(
         screen

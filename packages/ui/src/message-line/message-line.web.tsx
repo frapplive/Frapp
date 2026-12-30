@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { FOCUS_CLASS, REACH_CLASS } from "../focus/focus.web";
 import { IconButton } from "../icon-button/icon-button.web";
 import { webLook } from "../look/web";
@@ -8,6 +7,7 @@ import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { MessageLineLook } from "./message-line.look";
 import type { MessageLineAction, MessageLineProps } from "./message-line.model";
+import { Link } from "../page-move/page-move.web";
 
 /** One that goes to an address. */
 type Goes = { label: string; track?: string; href: string };

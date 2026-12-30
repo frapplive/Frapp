@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import { useMyPermissions } from "@repo/hooks";
 import type { TaskViewRow } from "@repo/hooks/calendar-task-view";
 import {
@@ -24,6 +23,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { PressedTask } from "@repo/ui/web/task-card";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * A card of This time last year (#7811) on the Tasks page: last

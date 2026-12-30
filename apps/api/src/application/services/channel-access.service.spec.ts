@@ -1218,6 +1218,34 @@ describe('ChannelAccessService', () => {
         await expect(remove()).rejects.toThrow(NotFoundError);
       });
 
+      it('reaches one between two people, and only on a report that says so', async () => {
+        const direct = ReportedMessageGrant.fromOpenReport(
+          { ...openReport, chapter_id: 'frapp', to: 'frapp' },
+          null,
+        );
+        const removeDirect = () =>
+          service.assertMessageAccess(
+            'msg-reported',
+            null,
+            'user-frapp',
+            'delete',
+            direct,
+          );
+        // The council's channel, on a report about two people's.
+        await expect(removeDirect()).rejects.toThrow(NotFoundError);
+
+        mockChannelRepo.findSharedById.mockResolvedValue({
+          id: 'ch-dm',
+          type: 'SHARED_DM',
+          chapter_id: null,
+        } as SharedChannelRow);
+        await expect(removeDirect()).resolves.toEqual(reported);
+        await expect(remove()).rejects.toThrow(NotFoundError);
+
+        mockChannelRepo.findSharedById.mockResolvedValue(null);
+        await expect(removeDirect()).rejects.toThrow(NotFoundError);
+      });
+
       it("reaches no other council's", async () => {
         mockChannelRepo.findSharedById.mockResolvedValue({
           id: 'ch-dm',

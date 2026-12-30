@@ -2,7 +2,6 @@
 
 import { failureLine } from "@repo/hooks/error-copy";
 import { useKeptShowAll } from "@repo/hooks/kept-view";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   MINUTES_LIST_WORDS as WORDS,
@@ -31,6 +30,7 @@ import type { useResourceMenu } from "./resource-menu";
 import { ResourceFileRow, ResourceFolderRow } from "./resource-rows";
 import { Section } from "./section";
 import { MeetingStack } from "@repo/ui/web/day-ticket";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * The chapter's meetings, the phone's `resources/resources-minutes.tsx` in

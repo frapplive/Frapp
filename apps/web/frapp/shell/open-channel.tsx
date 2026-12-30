@@ -8,15 +8,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
-import { goWithinPage } from "@/lib/address/address";
-import { useReplaceAddress } from "./use-replace-address";
 import {
   CHAT_CHANNEL_PARAM,
   chatDeepLink,
   type ChatView,
 } from "@/lib/chat/chat-links";
+import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * Which conversation is on screen, for the shell's sidebar.
@@ -132,6 +131,9 @@ export const CONVERSATION_PATHS: Record<ChatView, string> = {
   direct: PLACE_PATHS.messages,
 };
 
+/** New message, on Messages. */
+export const NEW_MESSAGE_ADDRESS = `${CONVERSATION_PATHS.direct}?${ONE_SHOT_ADDRESS_PARAMS.new}=1`;
+
 /**
  * A conversation's address: today's `/chat?channel=<id>` link
  * (`chatDeepLink`), or the same on Messages. A `/chat` link names no kind,
@@ -148,22 +150,15 @@ export function chatAddress(
 
 /**
  * Opens a conversation's address (`chatAddress`), or any address a chat page
- * moves to. Within the page already open, one conversation to the next, the
- * address moves in place and nothing is asked of the server
- * (`goWithinPage`); from another page the router goes there. A replace adds
- * no step to Back.
+ * moves to. A replace adds no step to Back.
  */
 export function useGoToConversation(): (
   address: string,
   mode?: "push" | "replace",
 ) => void {
   const router = useRouter();
-  const replace = useReplaceAddress();
   return useCallback(
-    (address, mode = "push") => {
-      if (mode === "replace") replace(address);
-      else if (!goWithinPage(address)) router.push(address);
-    },
-    [router, replace],
+    (address, mode = "push") => router[mode](address),
+    [router],
   );
 }

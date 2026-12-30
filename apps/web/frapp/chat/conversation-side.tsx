@@ -5,7 +5,7 @@ import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { canSetChannelBackground, canSetChannelDisplayLock } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import { isCreateKind } from "@repo/hooks/create-drafts";
-import { isSharedRow } from "@repo/hooks/shared-conversations";
+import { isCouncilRow } from "@repo/hooks/shared-conversations";
 import { unpinWithUndo } from "@repo/hooks/unpin-with-undo";
 import { CONVERSATION_MENU_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
@@ -107,7 +107,7 @@ export function ConversationSide({
       onClose={panes.closeThread}
       back={back}
     />
-  ) : side.kind === "members" && isSharedRow(channel) ? (
+  ) : side.kind === "members" && isCouncilRow(channel) ? (
     <SharedMembersPane
       channel={channel}
       onOpenMember={onOpenMember}

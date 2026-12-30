@@ -1,4 +1,7 @@
-import { ChatMessageCursorNotFoundError } from '#domain/repositories/chat.repository.interface';
+import {
+  ChatFirstTextError,
+  ChatMessageCursorNotFoundError,
+} from '#domain/repositories/chat.repository.interface';
 import { SupabaseChatMessageRepository } from './supabase-chat-message.repository';
 import type { FrappSupabaseClient } from '../database.types';
 import {
@@ -478,6 +481,34 @@ describe('SupabaseChatMessageRepository — findByChannel since, a failed pivot 
 
     expect(failure).toBeInstanceOf(SupabaseQueryError);
     expect(failure).not.toBeInstanceOf(ChatMessageCursorNotFoundError);
+  });
+});
+
+describe('SupabaseChatMessageRepository — create', () => {
+  const create = (error: unknown) => {
+    const single = jest.fn(() => Promise.resolve({ data: null, error }));
+    const client = {
+      from: () => ({ insert: () => ({ select: () => ({ single }) }) }),
+    } as unknown as FrappSupabaseClient;
+    return new SupabaseChatMessageRepository(client)
+      .create({ channel_id: 'channel-1', sender_id: 'sender-1' })
+      .catch((caught: unknown) => caught);
+  };
+
+  // What the trigger on the table raises before the other person has written.
+  it.each([
+    ['FR404', 'closed'],
+    ['FR001', 'text_only'],
+    ['FR002', 'wait'],
+  ])('reads %s as %s', async (code, reason) => {
+    const refusal = await create({ code, message: 'refused' });
+    expect(refusal).toBeInstanceOf(ChatFirstTextError);
+    expect(refusal).toMatchObject({ reason });
+  });
+
+  it('leaves any other failure as it is', async () => {
+    const failure = await create({ code: '57014', message: 'timeout' });
+    expect(failure).toBeInstanceOf(SupabaseQueryError);
   });
 });
 

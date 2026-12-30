@@ -1,15 +1,14 @@
 "use client";
 
 import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
-import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { backToAddress, pushAddressHref } from "@/lib/address/address";
 import { PLACE_PATHS } from "../shell/pages";
-import { useReplaceAddress } from "../shell/use-replace-address";
 import {
   CALENDAR_POSTING_PARAM,
   CALENDAR_TASKS_VIEW,
 } from "../tasks/task-paths";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const P = WEB_ADDRESS_PARAMS.events;
 
@@ -87,8 +86,8 @@ export type CalendarMoves = {
 
 export function useCalendarMoves(): CalendarMoves {
   const router = useRouter();
-  const step = useReplaceAddress();
   return useMemo(() => {
+    const step = (href: string) => router.replace(href);
     /** Back past every entry deeper than `out`, or `href` in its place. */
     const backOr = (href: string, out: number) => {
       const from = depthOf(window.location.href);
@@ -113,5 +112,5 @@ export function useCalendarMoves(): CalendarMoves {
       },
       leaveTasks: () => backOr(PLACE_PATHS.calendar, 0),
     };
-  }, [router, step]);
+  }, [router]);
 }

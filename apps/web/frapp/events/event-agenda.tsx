@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import {
@@ -32,6 +31,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { AddLine } from "@repo/ui/web/add-line";
 import { Sortable, type SortableRow } from "@repo/ui/web/sortable";
 import { errorToast } from "@repo/ui/web/toast";
+import { Link } from "@repo/ui/web/page-move";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 

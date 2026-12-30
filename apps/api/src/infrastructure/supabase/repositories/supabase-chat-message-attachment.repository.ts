@@ -12,6 +12,25 @@ import { sharedReadKeys } from '../shared-read-keys';
 import { omitColumns } from '../supabase.utils';
 
 /**
+ * Narrows a read to channels this chapter owns, or with null to conversations
+ * between two people at different chapters, which nobody does. Asking for null
+ * with `.eq` matches nothing and says nothing, so files would vanish.
+ */
+function ownedBy<
+  Query extends {
+    eq(column: 'chat_channels.chapter_id', value: string): Query;
+    eq(column: 'chat_channels.type', value: 'SHARED_DM'): Query;
+    is(column: 'chat_channels.chapter_id', value: null): Query;
+  },
+>(query: Query, owner: string | null): Query {
+  return owner === null
+    ? query
+        .is('chat_channels.chapter_id', null)
+        .eq('chat_channels.type', 'SHARED_DM')
+    : query.eq('chat_channels.chapter_id', owner);
+}
+
+/**
  * `chat_message_attachments` reads and writes.
  *
  * Tenant scope is the `channel_id` embed, exactly as
@@ -79,14 +98,15 @@ export class SupabaseChatMessageAttachmentRepository implements IChatMessageAtta
 
   async findByMessage(
     messageId: string,
-    chapterId: string,
+    owner: string | null,
   ): Promise<ChatMessageAttachment[]> {
-    const { data, error } = await this.supabase
-      .from('chat_message_attachments')
-      .select('*, chat_channels!inner(chapter_id)')
-      .eq('message_id', messageId)
-      .eq('chat_channels.chapter_id', chapterId)
-      .order('created_at', { ascending: true });
+    const { data, error } = await ownedBy(
+      this.supabase
+        .from('chat_message_attachments')
+        .select('*, chat_channels!inner(chapter_id, type)')
+        .eq('message_id', messageId),
+      owner,
+    ).order('created_at', { ascending: true });
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).map(stripAttachmentRow);
   }
@@ -94,21 +114,21 @@ export class SupabaseChatMessageAttachmentRepository implements IChatMessageAtta
   async findByMessages(
     channelId: string,
     messageIds: readonly string[],
-    chapterId: string,
+    owner: string | null,
   ): Promise<(ChatMessageAttachment & { sender_id: string | null })[]> {
     if (messageIds.length === 0) return [];
     return readCoveredRows(
       sharedReadKeys.messageAttachments(channelId),
       'message_id',
       messageIds,
-      () => this.findByMessagesQuery(channelId, messageIds, chapterId),
+      () => this.findByMessagesQuery(channelId, messageIds, owner),
     );
   }
 
   private async findByMessagesQuery(
     channelId: string,
     messageIds: readonly string[],
-    chapterId: string,
+    owner: string | null,
   ): Promise<(ChatMessageAttachment & { sender_id: string | null })[]> {
     // Both embeds are `!inner` so their filters exclude rows instead of nulling
     // the embed. The message embed names its foreign key: the table reaches
@@ -116,14 +136,16 @@ export class SupabaseChatMessageAttachmentRepository implements IChatMessageAtta
     // second key from making the embed ambiguous. At most 50 messages of at
     // most 10 attachments each, so the read stays under PostgREST's 1000-row
     // cap and cannot come back silently truncated.
-    const { data, error } = await this.supabase
-      .from('chat_message_attachments')
-      .select(
-        '*, chat_channels!inner(chapter_id), chat_messages!chat_message_attachments_message_id_fkey!inner(sender_id, is_deleted, channel_id)',
-      )
-      .eq('channel_id', channelId)
-      .in('message_id', [...messageIds])
-      .eq('chat_channels.chapter_id', chapterId)
+    const { data, error } = await ownedBy(
+      this.supabase
+        .from('chat_message_attachments')
+        .select(
+          '*, chat_channels!inner(chapter_id, type), chat_messages!chat_message_attachments_message_id_fkey!inner(sender_id, is_deleted, channel_id)',
+        )
+        .eq('channel_id', channelId)
+        .in('message_id', [...messageIds]),
+      owner,
+    )
       .eq('chat_messages.channel_id', channelId)
       .eq('chat_messages.is_deleted', false)
       .order('created_at', { ascending: true });

@@ -124,8 +124,7 @@ export class ChatScheduledMessageService {
   ): Promise<ChatScheduledMessage> {
     const claimed = this.attachmentService.validateAttachmentInputs(
       input.attachments ?? [],
-      chapterId,
-      input.channel_id,
+      { id: input.channel_id, chapter_id: chapterId },
     );
     const content = cleanContent(input.content, claimed.length > 0);
     const sendAt = checkSendAt(input.send_at, now);

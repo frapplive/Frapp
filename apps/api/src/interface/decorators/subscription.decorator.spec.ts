@@ -102,6 +102,7 @@ const ROSTER = {
     'MeetingNotesController.remove',
     'MeetingRecordingController.remove',
     'ServiceEntryController.delete',
+    'OtherChaptersController',
     'SharedConversationController',
     'StudySessionController.remove',
   ],

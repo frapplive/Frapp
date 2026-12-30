@@ -1,6 +1,7 @@
 import type { QueryKey } from "@tanstack/react-query";
 import { pickFields } from "./kept-rows";
 import type { KeptShellPartName } from "./kept-shell";
+import { aiAvailableFrom, aiConsentKey, type AiConsentState } from "./use-ai";
 import { accessibleChaptersKey, currentChapterQueryKey } from "./use-chapters";
 import { categoriesQueryKey } from "./use-chat";
 import { chatSidebarKeys } from "./use-chat-sidebar";
@@ -106,5 +107,13 @@ export const KEPT_SHELL_PARTS: readonly KeptShellPart[] = [
     name: "arrangement",
     key: (chapterId) => chatSidebarKeys.chapter(chapterId),
     keep: keptArrangement,
+  },
+  // Whether the server has AI, and not the member's answer to its sheet: it
+  // decides whether Settings lists the Frapp Intelligence pages.
+  {
+    name: "ai",
+    key: () => aiConsentKey,
+    keep: (data) =>
+      aiAvailableFrom({ data: data as AiConsentState | null | undefined }),
   },
 ];

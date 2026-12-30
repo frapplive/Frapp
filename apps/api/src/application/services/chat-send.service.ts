@@ -25,6 +25,7 @@ import {
 } from '#domain/repositories/chat-thread.repository.interface';
 import {
   CHAT_MESSAGE_REPOSITORY,
+  ChatFirstTextError,
   ChatMessageDuplicateError,
 } from '#domain/repositories/chat.repository.interface';
 import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
@@ -42,10 +43,12 @@ import {
 } from './chat-attachment.service';
 import { redactDeletedMessage } from './chat-block-mask';
 import { ActivationService } from './activation.service';
+import { AnalyticsService } from './analytics.service';
 import { ChatMentionService } from './chat-mention.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { LinkPreviewSweepService } from '../workers/link-preview-sweep.service';
 import { type SendMessageInput } from './chat-inputs';
+import { firstTextRefusal } from './first-text-refusal';
 import {
   InvalidInputError,
   NotAllowedError,
@@ -244,6 +247,14 @@ function clientMetadata(
   return own;
 }
 
+export interface SentChatMessage {
+  message: ChatMessage;
+  /** It had already been sent: a retry on the same `client_message_id`. */
+  deduplicated: boolean;
+  /** Sent to one person at another chapter. */
+  direct?: true;
+}
+
 /**
  * The one way a message a member or Frapp sends reaches a channel: the checks
  * on who, where and what, then the row, its files and its thread, in an order
@@ -269,6 +280,7 @@ export class ChatSendService {
     // A sent link's preview is read now, not at the next tick
     // (#6061 step 5).
     private readonly linkPreviews: LinkPreviewSweepService,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   /**
@@ -295,9 +307,7 @@ export class ChatSendService {
    *   exists, to each reader's `inbox:<user id>` (#5754). Pinned by
    *   `chat-realtime-carrier.spec.ts`.
    */
-  async sendMessage(
-    sent: SendMessageInput,
-  ): Promise<{ message: ChatMessage; deduplicated: boolean }> {
+  async sendMessage(sent: SendMessageInput): Promise<SentChatMessage> {
     // The text loses U+FFFC, the placeholder a phone keyboard leaves where a
     // picture or sticker couldn't go, before anything reads it: the emptiness
     // rule, the mentions and the insert all see the cleaned text (#4346).
@@ -346,15 +356,21 @@ export class ChatSendService {
         { between: input.between },
       ),
     );
-    // By the channel's own chapter, which between chapters is the council's
-    // and not the sender's: where the upload was minted.
+    const kind: ChatMessageKind = input.kind ?? 'text';
+    // The database refuses it too. Said here so it costs nothing first: a file
+    // would be read back and cleaned before the insert.
+    if (
+      channel.seat &&
+      channel.seat.texts_left !== null &&
+      (hasFiles || gif || kind !== 'text')
+    ) {
+      throw firstTextRefusal(this.analytics, input.chapter_id, 'text_only');
+    }
     let attachments = this.attachments.validateAttachmentInputs(
       input.attachments ?? [],
-      channel.chapter_id,
-      input.channel_id,
+      channel,
     );
 
-    const kind: ChatMessageKind = input.kind ?? 'text';
     if (channel.seat && !BETWEEN_CHAPTERS_KINDS.has(kind)) {
       throw new InvalidInputError('Only a message or a poll can be sent here');
     }
@@ -601,6 +617,9 @@ export class ChatSendService {
         });
         return { message: restored, deduplicated: true };
       }
+      if (error instanceof ChatFirstTextError) {
+        throw firstTextRefusal(this.analytics, input.chapter_id, error.reason);
+      }
       throw error;
     }
 
@@ -654,7 +673,11 @@ export class ChatSendService {
       );
     }
 
-    return { message, deduplicated };
+    return {
+      message,
+      deduplicated,
+      ...(channel.type === 'SHARED_DM' && { direct: true }),
+    };
   }
 
   /**

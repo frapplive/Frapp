@@ -645,6 +645,19 @@ const newTreeWebRules = {
       message: `Draw a symbol by its meaning in the new tree ${FENCE}: <Symbol name="edit" /> from @repo/ui/web/symbol, never an icon imported here, so web and the phone draw one icon per meaning. A meaning that has no name yet goes into packages/theme/src/symbols.ts first (then npm run symbols:write -w packages/theme).`,
     },
   ],
+  // Next asks the web server for a page it hasn't fetched, and after a deploy
+  // the answer loads the whole app again on a member's press (#9423).
+  pageMove: [
+    {
+      selector: "ImportDeclaration[source.value='next/link']",
+      message: `Link comes from @repo/ui/web/page-move in the new tree ${FENCE}, so a press stays in the app when a new version is out.`,
+    },
+    {
+      selector:
+        "ImportDeclaration[source.value='next/navigation'] > ImportSpecifier[imported.name='useRouter']",
+      message: `useRouter comes from @repo/ui/web/page-move in the new tree ${FENCE}, so a press stays in the app when a new version is out.`,
+    },
+  ],
   // The new tree's one action menu. The current app's rule of
   // the same name points at its own RowMenu, which the fence forbids here,
   // so the new tree's config drops that one and takes this in its place.
@@ -661,7 +674,7 @@ const newTreeWebRules = {
 /**
  * The new tree's web rules minus the named ones (`"tokens"`, `"numberProp"`,
  * `"numberConstant"`, `"sizeStep"`, `"glassOnly"`, `"moreMenu"`,
- * `"titleTooltip"`, `"scrollWithin"`, `"iconSet"`).
+ * `"titleTooltip"`, `"scrollWithin"`, `"iconSet"`, `"pageMove"`).
  * A config object for one file replaces the rule's whole option list, so it
  * spreads this after the app's own UI rules, as the new tree's object does.
  *

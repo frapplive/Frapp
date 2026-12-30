@@ -1,5 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { CHAT_REPORT_QUEUE_PERMISSIONS } from '@repo/validation';
+import {
+  CHAT_REPORT_QUEUE_PERMISSIONS,
+  SHARED_NOTHING_SAID_REFUSAL,
+} from '@repo/validation';
 import {
   CHAT_MESSAGE_REPORT_REPOSITORY,
   FRAPP_QUEUE,
@@ -16,6 +19,11 @@ import type {
   ReportedAttachmentWithUrl,
 } from '#domain/entities/chat-moderation.entity';
 import type { ChatMessage } from '#domain/entities/chat.entity';
+import { sharedChatRefusal } from '#domain/errors/shared-chat-refusal';
+import {
+  SHARED_CONVERSATION_REPOSITORY,
+  type ISharedConversationRepository,
+} from '#domain/repositories/shared-conversation.repository.interface';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
@@ -47,6 +55,13 @@ import {
  */
 export interface FileChatReportInput {
   message_id: string;
+  reason: ChatReportReason;
+  details?: string;
+}
+
+/** The same for a report on a whole conversation between two chapters. */
+export interface FileConversationReportInput {
+  channel_id: string;
   reason: ChatReportReason;
   details?: string;
 }
@@ -89,11 +104,12 @@ const EVIDENCE_SWEEP_BATCH = 100;
 /**
  * Where a report is read and where its message lives. In a chapter both are the
  * chapter. For Frapp's reports `queue` is `FRAPP_QUEUE`, and `tenant` the
- * council that owns the channel, its files and its messages.
+ * council that owns the channel, its files and its messages, or null for two
+ * people at different chapters, whose conversation nobody owns.
  */
 interface ReportScope {
   queue: string;
-  tenant: string;
+  tenant: string | null;
 }
 
 /**
@@ -178,6 +194,8 @@ export class ChatReportService {
     private readonly rbac: RbacService,
     private readonly notificationService: NotificationService,
     private readonly mail: SharedReportMailService,
+    @Inject(SHARED_CONVERSATION_REPOSITORY)
+    private readonly shared: ISharedConversationRepository,
   ) {}
 
   /**
@@ -214,8 +232,8 @@ export class ChatReportService {
    *
    * **A message between chapters is reported to Frapp**, never to an officer of
    * either chapter, who would be judging their own
-   * (`spec/behavior/chat/between-chapters.md`). Its files are the council's, so
-   * they are read and held under the council's id.
+   * (`spec/behavior/chat/between-chapters.md`). Its files are read and held under
+   * whoever owns the channel, never the reporter's own chapter.
    *
    * Idempotency is the repository's: a second report on the same message while
    * the first is still `open` returns that first report instead of surfacing the
@@ -317,6 +335,48 @@ export class ChatReportService {
     if (toFrapp) void this.mail.sendNew(report.id, chapterId);
     else await this.notifyOfficers(chapterId, report, reporterUserId);
     return filed(report);
+  }
+
+  /**
+   * Report the other person in a conversation between two chapters to Frapp,
+   * with a copy of the last they wrote in it. Someone the reporter blocked can
+   * still be reported, and so can someone who has left. The copy and the report
+   * are one write, so nothing can be deleted between them.
+   */
+  async reportConversation(
+    chapterId: string,
+    reporterUserId: string,
+    input: FileConversationReportInput,
+  ): Promise<{ already_reported: boolean }> {
+    const channel = await this.channelAccess.assertChannelAccess(
+      input.channel_id,
+      chapterId,
+      reporterUserId,
+      'read',
+      { between: true },
+    );
+    // In every other conversation a message is what's reported.
+    if (channel.type !== 'SHARED_DM') {
+      throw new NotFoundError('Channel not found');
+    }
+    const found = await this.shared.findPeople(channel.id, reporterUserId);
+    const other = found?.people.find(
+      ({ user_id }) => user_id !== reporterUserId,
+    );
+    if (!other) throw sharedChatRefusal('not_found');
+
+    const report = await this.shared.reportPerson({
+      reporterId: reporterUserId,
+      chapterId,
+      channelId: channel.id,
+      personId: other.user_id,
+      reason: input.reason,
+      details: input.details ?? null,
+    });
+    if (!report) throw new NotFoundError('Channel not found');
+    if (report.refused) throw new ConflictError(SHARED_NOTHING_SAID_REFUSAL);
+    if (report.created) void this.mail.sendNew(report.id, chapterId);
+    return { already_reported: !report.created };
   }
 
   /**
@@ -543,13 +603,13 @@ export class ChatReportService {
    * as Mark actioned).
    *
    * Frapp's team removes one through here too (`TeamReportService`), with its
-   * own `queue` and the council as `tenant`.
+   * own `queue` and the council, or null, as `tenant`.
    */
   async removeReportedMessage(
     reportId: string,
     queue: string,
     officerUserId: string,
-    tenant = queue,
+    tenant: string | null = queue,
   ): Promise<ChatReportRemoval> {
     const scope: ReportScope = { queue, tenant };
     const report = await this.findReviewableReport(
@@ -731,7 +791,7 @@ export class ChatReportService {
   private async messageStateAfterFailedRemoval(
     reportId: string,
     messageId: string,
-    tenant: string,
+    tenant: string | null,
   ): Promise<ReportedMessageState | null> {
     try {
       return await this.chatEdits.reportedMessageState(messageId, tenant);

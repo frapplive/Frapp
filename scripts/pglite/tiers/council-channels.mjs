@@ -505,6 +505,14 @@ try {
     "member@A",
     "presA@A",
   ]);
+  await q(
+    `with made as (
+       insert into chat_channels (name, type, seat_pair) values ('b', 'SHARED_DM', 'agree') returning id
+     )
+     insert into chat_channel_seats (channel_id, user_id, chapter_id)
+     select made.id, s.* from made, (values ($1::uuid, $2::uuid), ($3, $4)) as s`,
+    [U.presA, A, U.presZ, Z],
+  );
   check(
     "the audience and the read rule agree, for every channel and person",
     await q(
@@ -517,6 +525,7 @@ try {
     ),
     [],
   );
+  await q(`delete from chat_channels where type = 'SHARED_DM'`);
 
   // ── The list ──────────────────────────────────────────────────────────────
 

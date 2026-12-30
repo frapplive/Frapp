@@ -32,6 +32,8 @@ const captureException = jest.mocked(Sentry.captureException);
 
 // The fixture wires the real send and edit services beside this one; the cases
 // that cross both (`mint and send agree`, the delete purge) are in their specs.
+const CHANNEL = { id: 'ch-chan-1', chapter_id: 'ch-1' };
+
 describe('ChatAttachmentService', () => {
   let attachments: ChatAttachmentService;
   let mockChannelRepo: ChatServiceFixture['mockChannelRepo'];
@@ -1630,9 +1632,9 @@ describe('ChatAttachmentService', () => {
         thumbhash: photoRow.thumbhash,
         preview_storage_path: preview,
       };
-      expect(
-        attachments.validateAttachmentInputs([claim], 'ch-1', 'ch-chan-1'),
-      ).toEqual([{ ...claim, duration_seconds: null }]);
+      expect(attachments.validateAttachmentInputs([claim], CHANNEL)).toEqual([
+        { ...claim, duration_seconds: null },
+      ]);
     });
 
     const claimOf = (override: Record<string, unknown>) => ({
@@ -1682,8 +1684,7 @@ describe('ChatAttachmentService', () => {
       (_label, override, dropped) => {
         const [kept] = attachments.validateAttachmentInputs(
           [claimOf(override)],
-          'ch-1',
-          'ch-chan-1',
+          CHANNEL,
         );
         expect(kept).toMatchObject({
           ...claimOf(override),
@@ -2280,9 +2281,9 @@ describe('ChatAttachmentService', () => {
 
     describe('the claim', () => {
       it('keeps a video’s shape, blur, first frame and length', () => {
-        expect(
-          attachments.validateAttachmentInputs([claim], 'ch-1', 'ch-chan-1'),
-        ).toEqual([claim]);
+        expect(attachments.validateAttachmentInputs([claim], CHANNEL)).toEqual([
+          claim,
+        ]);
       });
 
       it.each([
@@ -2292,8 +2293,7 @@ describe('ChatAttachmentService', () => {
       ])('drops %s and still sends the video', (_label, override) => {
         const [kept] = attachments.validateAttachmentInputs(
           [{ ...claim, ...override } as typeof claim],
-          'ch-1',
-          'ch-chan-1',
+          CHANNEL,
         );
         expect(kept).toMatchObject({
           storage_path: video,
@@ -2308,11 +2308,7 @@ describe('ChatAttachmentService', () => {
           duration_seconds: 600,
         };
         expect(
-          attachments.validateAttachmentInputs(
-            [longClaim],
-            'ch-1',
-            'ch-chan-1',
-          ),
+          attachments.validateAttachmentInputs([longClaim], CHANNEL),
         ).toEqual([longClaim]);
       });
 
@@ -2326,8 +2322,7 @@ describe('ChatAttachmentService', () => {
               duration_seconds: 42,
             },
           ],
-          'ch-1',
-          'ch-chan-1',
+          CHANNEL,
         );
         expect(kept.duration_seconds).toBeNull();
       });
@@ -2338,8 +2333,7 @@ describe('ChatAttachmentService', () => {
         expect(() =>
           attachments.validateAttachmentInputs(
             [{ ...claim, storage_path: `${dir}/scan.png` }],
-            'ch-1',
-            'ch-chan-1',
+            CHANNEL,
           ),
         ).toThrow('Attachment is not a video');
       });
@@ -2354,8 +2348,7 @@ describe('ChatAttachmentService', () => {
                 content_type: 'video/x-matroska',
               },
             ],
-            'ch-1',
-            'ch-chan-1',
+            CHANNEL,
           ),
         ).toThrow('Content type "video/x-matroska" is not allowed');
       });

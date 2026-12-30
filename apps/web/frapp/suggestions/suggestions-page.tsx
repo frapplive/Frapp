@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   useSuggestion,
   useSuggestionBoard,
@@ -40,6 +40,7 @@ import { SuggestionFormPane } from "./suggestion-form";
 import { SuggestionPane } from "./suggestion-pane";
 import { SuggestionRow } from "./suggestion-row";
 import { useSuggestionMenus } from "./use-suggestion-menus";
+import { useRouter } from "@repo/ui/web/page-move";
 
 const PARAMS = WEB_ADDRESS_PARAMS.suggestions;
 /** Everything that opens beside the list. */

@@ -3,7 +3,6 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
-import { useRouter } from "next/navigation";
 import { channelWriting } from "@repo/chat-core/channel-writing";
 import {
   reactionChipsComing,
@@ -42,7 +41,11 @@ import {
   useSharedPeople,
 } from "@repo/hooks/conversation-people";
 import { onFirstTry, useFirstHold } from "@repo/hooks/first-try";
-import { isSharedRow, useAllUnread } from "@repo/hooks/shared-conversations";
+import {
+  isCouncilRow,
+  isOutsideRow,
+  useAllUnread,
+} from "@repo/hooks/shared-conversations";
 import { useIsCouncil } from "@repo/hooks/tenant-kind";
 import {
   useChannelMeeting,
@@ -66,6 +69,7 @@ import {
   COMPOSER_WORDS,
   documentWebHref,
   eventWebHref,
+  isBetweenChapters,
   minutesWebHref,
   NO_DRAFT_PICKS,
   SLASH_WORDS,
@@ -128,6 +132,7 @@ import type { ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "@repo/hooks/composer-mentions";
 import { Timeline } from "./timeline";
 import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
+import { usePageOf } from "@repo/hooks/use-page-of";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { useMovedIn } from "@repo/hooks/use-moved-in";
 import { useConversationRows } from "@repo/hooks/use-conversation-rows";
@@ -141,6 +146,7 @@ import { useConversationMenu } from "./use-conversation-menu";
 import { useConversationPanes } from "./use-conversation-panes";
 import { useComposerPlus } from "./use-composer-plus";
 import { TypingRow } from "./typing-row";
+import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * One conversation (R6Chat, R6DMs): its header, its messages and the
@@ -201,8 +207,8 @@ type ConversationProps = {
 
 function OpenConversation({ channel, back }: ConversationProps) {
   const channelId = channel.id;
-  const shared = isSharedRow(channel) ? channel : null;
-  const between = shared !== null;
+  const shared = isCouncilRow(channel) ? channel : null;
+  const between = isBetweenChapters(channel);
   const viewerId = useChatViewerId();
   const names = useMemberDisplayNames();
   const { nameFor, isMember, markDeparted } = useRosterLookups();
@@ -220,7 +226,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
   // Every row there says its sender's chapter, so the first rows wait for the
   // people: drawn without, each byline would move as they came.
   const peopleComing = useFirstHold(
-    onFirstTry(useSharedPeople(shared?.id ?? null)),
+    onFirstTry(useSharedPeople(between ? channelId : null)),
   );
   // Who `@` offers here and in a thread's reply (#6450 step 3d).
   const mentions = useComposerMentions(channelId);
@@ -256,6 +262,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
     canReact,
     held,
     closedLine,
+    textOnly,
     thread: inThread,
   } = channelWriting({
     channel,
@@ -621,17 +628,41 @@ function OpenConversation({ channel, back }: ConversationProps) {
   // A name, face or chip in the conversation (or a thread beside it) opens
   // the member's card to its right; the pane beside stays as it was.
   const { open: openPopout } = popout;
-  const openProfile = useCallback(
-    (userId: string, anchor: HTMLElement) =>
-      openPopout({ userId, anchor, side: "right" }),
-    [openPopout],
+  const pageOf = usePageOf();
+  const openCard = useCallback(
+    (userId: string, anchor: HTMLElement, side: "left" | "right") => {
+      const page = pageOf(userId);
+      if (!page) return;
+      const chapterId = page.kind === "outside" ? page.chapterId : undefined;
+      openPopout({ userId, chapterId, anchor, side });
+    },
+    [openPopout, pageOf],
   );
+  const openProfile = useCallback(
+    (userId: string, anchor: HTMLElement) => openCard(userId, anchor, "right"),
+    [openCard],
+  );
+  // With one person at another chapter, the header names them: the row has
+  // who they are, so their card doesn't wait for the conversation's people.
+  const outside =
+    isOutsideRow(channel) && channel.closed === null ? channel : null;
+  const outsideId = outside?.person.user_id;
+  const outsideChapterId = outside?.chapter.id;
+  const openPerson =
+    outsideId && outsideChapterId
+      ? (anchor: HTMLElement) =>
+          openPopout({
+            userId: outsideId,
+            chapterId: outsideChapterId,
+            anchor,
+            side: "bottom",
+          })
+      : undefined;
   // A row of the member list opens it to the list's left, over the
   // conversation (Paul, 2026-12-17).
   const openMember = useCallback(
-    (userId: string, anchor: HTMLElement) =>
-      openPopout({ userId, anchor, side: "left" }),
-    [openPopout],
+    (userId: string, anchor: HTMLElement) => openCard(userId, anchor, "left"),
+    [openCard],
   );
   // This browser's density here: its pick, the channel's own, or Cozy in
   // an Always-formal channel (`useChatDensity`, § Chat density). The open
@@ -849,8 +880,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
 
   // Who is typing, under the last message (or the empty line), less anyone
   // the viewer blocked. A one-to-one conversation's header already names
-  // the typist, so its row shows the face and dots alone.
-  const typing = (
+  // the typist, so its row shows the face and dots alone. Between chapters
+  // nobody is told that someone has the conversation open.
+  const typing = between ? null : (
     <TypingRow
       typingUsers={chat.typingUsers}
       blockState={blockState}
@@ -876,6 +908,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
           meeting={meeting}
           entries={headerEntries}
           panes={panes}
+          onOpenPerson={openPerson}
         />
         <BlockListLine
           status={blockList.status}
@@ -1003,7 +1036,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
               },
               onSend: waiting.send,
               // A GIF from the plus waits as a card, to go with words.
-              onStageGif: (gif) => setWaitingCard(gifComposerCard(gif)),
+              onStageGif: textOnly
+                ? undefined
+                : (gif) => setWaitingCard(gifComposerCard(gif)),
             }}
             ask={composerAsk}
             askPost={waits.askPost}
@@ -1037,27 +1072,33 @@ function OpenConversation({ channel, back }: ConversationProps) {
                 );
               return viewerId ? sent : false;
             }}
-            uploadTo={channelId}
-            dropZone={pane}
+            // Before they write back only text goes: the plus has nothing to
+            // add, and a file pasted or dropped isn't taken.
+            uploadTo={textOnly ? null : channelId}
+            dropZone={textOnly ? undefined : pane}
             // A GIF goes as its own message, a reply when one is staged.
-            onSendGif={(gif) => {
-              const reply = viewerId ? takeReply() : null;
-              followSend();
-              void checks
-                .send((clientMessageId) =>
-                  chat.sendGif(gif, {
-                    replyToId: reply?.messageId ?? null,
-                    clientMessageId,
-                  }),
-                )
-                .catch((error: unknown) => {
-                  errorToast({
-                    line: failureLine(error, COMPOSER_WORDS.gifFailed),
-                    track: "conversation: GIF refused",
-                  });
-                  if (reply) giveBack(reply);
-                });
-            }}
+            onSendGif={
+              textOnly
+                ? undefined
+                : (gif) => {
+                    const reply = viewerId ? takeReply() : null;
+                    followSend();
+                    void checks
+                      .send((clientMessageId) =>
+                        chat.sendGif(gif, {
+                          replyToId: reply?.messageId ?? null,
+                          clientMessageId,
+                        }),
+                      )
+                      .catch((error: unknown) => {
+                        errorToast({
+                          line: failureLine(error, COMPOSER_WORDS.gifFailed),
+                          track: "conversation: GIF refused",
+                        });
+                        if (reply) giveBack(reply);
+                      });
+                  }
+            }
             onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
               chat.edit(messageId, text, null, mentionPicks, rolePicks)
             }
@@ -1076,7 +1117,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
                 ? COMPOSER_WORDS.forwardOffline
                 : waiting.hold
             }
-            create={create}
+            create={textOnly ? undefined : create}
             mentions={mentions}
             draftPicks={chat.draftPicks}
             onDraftPicksChange={chat.setDraftPicks}

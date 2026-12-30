@@ -600,7 +600,7 @@ What the app itself has to say, each one look on web and the phone ([#9152](http
 - [`Recap`](../../../packages/ui/src/recap) is While you were away: a line for each thing that happened, red where it asks for you, or the channels with something new where there is no summary. `small` is the one in web's sidebar.
 - [`FoldLine`](../../../packages/ui/src/fold-line) is the quiet line that shows the rest of a short list, "Show 3 more", and folds it away.
 - [`ReleaseLine`](../../../packages/ui/src/release-line) is one line of What's new, bold where the reader's last update brought it in.
-- [`ConversationRow`](../../../packages/ui/src/conversation-row) is one conversation in the list, with its last words, and [`ThreadRow`](../../../packages/ui/src/thread-row) a thread hanging from the channel or face it is in.
+- [`ConversationRow`](../../../packages/ui/src/conversation-row) is one conversation in the list, with its last words. Someone at another chapter has their chapter's letters on their face, and its name is read out after theirs. [`ThreadRow`](../../../packages/ui/src/thread-row) is a thread hanging from the channel or face it is in.
 - [`FoundMessage`](../../../packages/ui/src/found-message) is a message a search found, and [`LitWords`](../../../packages/ui/src/lit) marks what was typed in it, as it does wherever a search shows its results.
 - [`AlbumTile`](../../../packages/ui/src/album-tile) is an album by its cover, [`PhotoSquare`](../../../packages/ui/src/photo-square) a photo in a grid, and [`AudienceLine`](../../../packages/ui/src/audience-line) who will see photos from a locked channel.
 

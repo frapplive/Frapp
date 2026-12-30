@@ -123,3 +123,4 @@ Counted by person, not by chapter, in the same step as the write.
 ## Reaching people whose app has it
 
 - Until this is promoted, only people on [beta](../release-rings.md) can be reached or are in a job channel. A message would otherwise land on an app with nowhere to show it while the sender is told it was sent.
+- Someone whose phones all have an app too old to open a direct conversation can't be found or written to until one of them is updated. Someone who only uses the web can.

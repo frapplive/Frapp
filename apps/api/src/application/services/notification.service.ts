@@ -374,9 +374,10 @@ function tokensThatOpen(
   payload: NotifyPayload,
   tokens: PushToken[],
 ): PushToken[] {
-  return isBetweenNotice({ data: payload.data ?? {} })
-    ? tokens.filter((token) => token.opens_shared_chats === true)
-    : tokens;
+  if (!isBetweenNotice({ data: payload.data ?? {} })) return tokens;
+  return payload.data?.direct === true
+    ? tokens.filter((token) => token.opens_shared_direct === true)
+    : tokens.filter((token) => token.opens_shared_chats === true);
 }
 
 /** In-app insert shape shared by `notifyUser` and the batched chapter path. */
@@ -1544,6 +1545,7 @@ export class NotificationService {
     notificationsEnabled?: boolean,
     drawsChatPushes = false,
     opensSharedChats = false,
+    opensSharedDirect = false,
   ): Promise<PushToken> {
     const existing = await this.pushTokenRepo.findByToken(token);
     if (existing) {
@@ -1573,6 +1575,7 @@ export class NotificationService {
           // Whether it can open a conversation between chapters, by the same
           // rule: a `true` left from another build would push it one it can't.
           opensSharedChats,
+          opensSharedDirect,
         );
         return updated ?? existing;
       }
@@ -1596,6 +1599,7 @@ export class NotificationService {
       notifications_enabled: notificationsEnabled ?? null,
       draws_chat_pushes: drawsChatPushes,
       opens_shared_chats: opensSharedChats,
+      opens_shared_direct: opensSharedDirect,
     });
     try {
       await this.dropOldestPushTokens(userId);

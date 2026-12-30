@@ -4,6 +4,7 @@ import type { ChapterCouncilMatches } from "./council-officers";
 import { useDecideCouncilChapter } from "./use-council-chapters";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import {
+  councilOfficerKeys,
   useCouncilEmailSwitch,
   useCouncilMatches,
   useCouncilOfficers,
@@ -13,6 +14,7 @@ import {
 const COUNCIL = { id: "c", name: "Interfraternity Council" };
 const MATCHES: ChapterCouncilMatches = {
   councils: [COUNCIL],
+  school: { name: "RPI" },
   jobs: [{ job: "Recruitment chair", state: "open", role_ids: [] }],
   roles: [
     { id: "r1", name: "Rush Chair", people: ["Jordan Ellis"] },
@@ -67,6 +69,27 @@ describe("useCouncilMatches", () => {
     });
     await act(async () => answers[1]!({ data: saved(["r1", "r2"]) }));
     expect(result.current.jobs[0]?.shown).toBe("2 roles");
+  });
+
+  it("is headed for whoever reads it, and read by nobody with no school", async () => {
+    const { result } = await open();
+    expect(result.current.title).toBe("Officers your council can email");
+    const show = (data: Partial<ChapterCouncilMatches>) =>
+      act(() =>
+        queryClient.setQueryData(councilOfficerKeys.matches("chapter-1"), {
+          ...MATCHES,
+          ...data,
+        }),
+      );
+    show({ councils: [] });
+    await waitFor(() =>
+      expect(result.current).toMatchObject({
+        read: true,
+        title: "Officers other chapters can message",
+      }),
+    );
+    show({ councils: [], school: null });
+    await waitFor(() => expect(result.current.read).toBe(false));
   });
 
   it("reads the council's events again, since a role fills them", async () => {
