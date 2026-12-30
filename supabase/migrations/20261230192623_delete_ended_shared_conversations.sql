@@ -11,7 +11,7 @@
 --   select to_regproc('public.delete_ended_shared_conversation') is not null;  -- true
 --
 -- Rollback: a forward migration that puts back `frapp_reports` from
--- `20261230021227` and drops the five functions, the table and the column, once no
+-- `20261230021227` and drops the five functions, the table and the two columns, once no
 -- deployed API calls them. What was deleted by then is only in the backups.
 
 set local lock_timeout = '5s';
@@ -31,10 +31,15 @@ comment on column public.ended_shared_conversations.ended_at is
 alter table public.ended_shared_conversations enable row level security;
 revoke all on table public.ended_shared_conversations from public, anon, authenticated;
 
--- A closed report still says what it was sent in.
-alter table public.chat_message_reports add column deleted_channel_type text;
+-- A closed report still says what it was sent in, and still stays hidden from a
+-- reviewer who reported the same message.
+alter table public.chat_message_reports
+  add column deleted_channel_type text,
+  add column deleted_message_id uuid;
 comment on column public.chat_message_reports.deleted_channel_type is
-  'The type of the conversation it was about, once that is deleted.';
+  'The type of the conversation it was sent in, once that is deleted.';
+comment on column public.chat_message_reports.deleted_message_id is
+  'The message it was on, once the conversation is deleted.';
 
 -- Not who reads it (`chat_channel_people`): somebody who blocked whoever started a
 -- group never sees it, and still counts. Were it deleted for that, the starter
@@ -48,7 +53,8 @@ $$;
 
 -- An open report, or one on the request that started it, still needs the words
 -- around what it quotes. One just closed can hold files its own release is about
--- to delete.
+-- to delete. A report on a request names no conversation, and the request goes with
+-- either person's account, so it is matched on `seat_pair`, which names both for good.
 create function public.shared_conversation_is_due(p_channel_id uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
@@ -62,11 +68,12 @@ returns boolean language sql stable security definer set search_path = public, p
               and (r.status = 'open'
                    or (r.evidence_released_at is null and r.reported_attachments <> '[]')))
      and not exists (
-           select 1 from chat_message_requests q
+           select 1 from chat_channels c
              join chat_message_reports r
                on r.about = 'request' and r.status = 'open'
-              and r.reporter_user_id = q.to_user_id and r.reported_sender_id = q.from_user_id
-            where q.channel_id = p_channel_id);
+              and strpos(c.seat_pair, r.reporter_user_id::text) > 0
+              and strpos(c.seat_pair, r.reported_sender_id::text) > 0
+            where c.id = p_channel_id);
 $$;
 
 -- What the job has to do today: the ones to delete, and the ones already deleted
@@ -94,10 +101,11 @@ $$;
 create function public.delete_ended_shared_conversation(p_channel_id uuid)
 returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  -- Held before it asks again: a report or somebody getting back in may be landing.
+  -- Held before it asks again: a report may be landing, and holds it too.
   perform 1 from chat_channels c where c.id = p_channel_id for update;
   if shared_conversation_is_due(p_channel_id) then
-    update chat_message_reports r set deleted_channel_type = c.type
+    update chat_message_reports r
+       set deleted_channel_type = c.type, deleted_message_id = r.message_id
       from chat_channels c where c.id = p_channel_id and r.channel_id = c.id;
     delete from chat_channels c where c.id = p_channel_id;
     update ended_shared_conversations e set deleted_at = now() where e.channel_id = p_channel_id;
@@ -114,7 +122,7 @@ returns void language sql security definer set search_path = public, pg_temp as 
   delete from ended_shared_conversations where channel_id = p_channel_id and deleted_at is not null;
 $$;
 
--- As it was, but for `channel_type`.
+-- As it was, but for the two columns above.
 create or replace function public.frapp_reports(
   p_reviewer uuid,
   p_open boolean default true,
@@ -176,7 +184,7 @@ as $$
          and not exists (
            select 1
              from chat_message_reports own
-            where own.message_id = r.message_id
+            where (own.message_id = r.message_id or own.deleted_message_id = r.deleted_message_id)
               and own.reporter_user_id = p_reviewer
          )
          and case

@@ -296,18 +296,53 @@ try {
       ["the words", "SHARED_DM", null],
     );
   });
+  for (const [how, go] of [
+    ["left", leave],
+    ["deleted their account", (who) => q(`select anonymize_user($1)`, [who.user])],
+  ]) {
+    for (const [who, other] of [
+      [ann, sue],
+      [sue, ann],
+    ]) {
+      await undone(async () => {
+        const { request_id: first } = await ask("Nasty");
+        await call("report_shared_request", sue.user, sue.c, first, "harassment", null);
+        // Writing to somebody who asked accepts it, reported or not.
+        const { channel_id: dm } = await direct(sue, ann);
+        // Hers with somebody else, and one of neither.
+        const more = [(await direct(ann, bo)).channel_id, (await direct(cam, dee)).channel_id];
+        await go(who);
+        for (const p of [other, bo, cam, dee]) await leave(p);
+        await run();
+        await later("1 year");
+        const open = await run();
+        await q(`update chat_message_reports set status = 'dismissed', resolved_at = now() where about = 'request'`);
+        check(
+          `an open report on the request that started it keeps that one alone, after ${who.name} ${how}`,
+          [open.sort(), (await run()).filter((c) => !more.includes(c))],
+          [more.sort(), [dm]],
+        );
+      });
+    }
+  }
   await undone(async () => {
-    const { request_id: first } = await ask("Nasty");
-    await call("report_shared_request", sue.user, sue.c, first, "harassment", null);
-    // Writing to somebody who asked accepts it, reported or not.
-    const { channel_id: dm } = await direct(sue, ann);
-    await leave(ann);
-    await leave(sue);
+    const channel = await group(ann, bo, dee);
+    const message = await say(channel, ann);
+    for (const who of [bo, dee]) {
+      const r = await report(channel, who, ann, { status: "actioned" });
+      await q(`update chat_message_reports set message_id = $2 where id = $1`, [r, message]);
+    }
+    const shown = async (who) => (await call("frapp_reports", who.user, false)).length;
+    const before = [await shown(bo), await shown(cam)];
+    for (const who of [ann, bo, dee]) await leave(who);
     await run();
     await later("1 year");
-    const open = await run();
-    await q(`update chat_message_reports set status = 'dismissed', resolved_at = now() where about = 'request'`);
-    check("so does an open report on the request that started it", [open, await run()], [[], [dm]]);
+    await run();
+    check(
+      "a reviewer who reported the message still never sees who else did",
+      [before, [await shown(bo), await shown(cam)], await there(channel)],
+      [[0, 2], [0, 2], false],
+    );
   });
   await undone(async () => {
     const { channel_id: dm } = await direct(ann, bo);
@@ -340,6 +375,8 @@ try {
     const sorted = [...pairs].sort();
     const first = await find(2);
     for (const channel of first) await remove(channel);
+    // An earlier day's, whose files are still there.
+    const again = await remove(first[1]);
     await forget(sorted[2]);
     await forget(first[0]);
     const second = await find(2);
@@ -349,8 +386,8 @@ try {
     }
     check(
       "a few go at a time, each is answered until its files are gone, and one still there can't be forgotten",
-      [first, second, await find(), (await q(`select 1 from ended_shared_conversations`)).length],
-      [sorted.slice(0, 2), sorted.slice(1), [], 0],
+      [first, again, second, await find(), (await q(`select 1 from ended_shared_conversations`)).length],
+      [sorted.slice(0, 2), true, sorted.slice(1), [], 0],
     );
   });
   await undone(async () => {
