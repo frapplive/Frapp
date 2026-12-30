@@ -1,11 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { INBOX_FIRST_PAGE_SIZE } from '@repo/validation';
+import { INBOX_FIRST_PAGE_SIZE, TASK_LIST_PAGE_SIZE } from '@repo/validation';
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsOptional } from 'class-validator';
 import {
   BOOTSTRAP_SECTION_NAMES,
   type BootstrapSectionName,
 } from '../../application/services/bootstrap.service';
+import { ActivityNowDto, NeedsYouDto } from './activity.dto';
+import { AiConsentStateDto } from './ai-consent.dto';
 import { CurrentChapterResponseDto } from './chapter-response.dto';
 import { ChapterChatBackgroundResponseDto } from './chat-background.dto';
 import { ChatBlockListDto } from './chat-moderation.dto';
@@ -14,14 +16,21 @@ import {
   BookmarkDto,
   ChannelNotificationPreferenceDto,
   ChannelUnreadCountDto,
+  MemberThreadDto,
   MentionRoleDto,
 } from './chat.dto';
+import { ScheduledMessageDto } from './chat-scheduled-message.dto';
 import { ChatSidebarDto } from './chat-sidebar.dto';
+import { MyChatModerationDto } from './chat-timeout.dto';
+import { ChapterCouncilEventDto } from './council-event.dto';
+import { ChannelMeetingDto } from './event.dto';
+import { EventTypeDto } from './event-type.dto';
 import { GifAvailabilityDto } from './gif.dto';
 import { MemberRosterEntryDto } from './member-profile.dto';
 import { NewFrappPreviewDto } from './new-frapp-preview.dto';
 import { ReleaseRingDto } from './release-ring.dto';
 import { UserSettingsDto } from './notification.dto';
+import { SharedConversationListDto } from './shared-conversation.dto';
 import {
   LegalAcceptanceDto,
   MyPermissionsDto,
@@ -294,4 +303,88 @@ export class BootstrapDto {
     description: `As \`GET /v1/notifications?limit=${INBOX_FIRST_PAGE_SIZE}\`.`,
   })
   notifications?: Record<string, unknown>[] | null;
+
+  @ApiPropertyOptional({
+    type: EventTypeDto,
+    isArray: true,
+    nullable: true,
+    description: 'As `GET /v1/event-types`.',
+  })
+  event_types?: EventTypeDto[] | null;
+
+  @ApiPropertyOptional({
+    type: ChannelMeetingDto,
+    isArray: true,
+    nullable: true,
+    description: 'As `GET /v1/events/channel-meetings`.',
+  })
+  channel_meetings?: ChannelMeetingDto[] | null;
+
+  @ApiPropertyOptional({
+    type: ChapterCouncilEventDto,
+    isArray: true,
+    nullable: true,
+    description: 'As `GET /v1/council-events` with no `since`.',
+  })
+  council_events?: ChapterCouncilEventDto[] | null;
+
+  @ApiPropertyOptional({
+    type: ActivityNowDto,
+    nullable: true,
+    description: 'As `GET /v1/activity/now`.',
+  })
+  events_now?: ActivityNowDto | null;
+
+  @ApiPropertyOptional({
+    type: NeedsYouDto,
+    nullable: true,
+    description: 'As `GET /v1/activity/needs-you`.',
+  })
+  needs_you?: NeedsYouDto | null;
+
+  @ApiPropertyOptional({
+    type: 'array',
+    items: object,
+    nullable: true,
+    description: `As \`GET /v1/tasks?scope=mine_open&limit=${TASK_LIST_PAGE_SIZE}\`.`,
+  })
+  my_open_tasks?: Record<string, unknown>[] | null;
+
+  @ApiPropertyOptional({
+    type: MemberThreadDto,
+    isArray: true,
+    nullable: true,
+    description: 'As `GET /v1/threads`.',
+  })
+  threads?: MemberThreadDto[] | null;
+
+  @ApiPropertyOptional({
+    type: SharedConversationListDto,
+    nullable: true,
+    description: 'As `GET /v1/shared-conversations`.',
+  })
+  shared_conversations?: SharedConversationListDto | null;
+
+  @ApiPropertyOptional({
+    type: ScheduledMessageDto,
+    isArray: true,
+    nullable: true,
+    description: 'As `GET /v1/scheduled-messages` with no channel.',
+  })
+  scheduled_messages?: ScheduledMessageDto[] | null;
+
+  @ApiPropertyOptional({
+    type: MyChatModerationDto,
+    nullable: true,
+    description: 'As `GET /v1/chat/timeout`.',
+  })
+  chat_timeout?: MyChatModerationDto | null;
+
+  @ApiPropertyOptional({
+    type: AiConsentStateDto,
+    nullable: true,
+    description:
+      'As `GET /v1/ai/consent`; `null` while AI is off, which its route says.',
+  })
+  ai_consent?: AiConsentStateDto | null;
 }

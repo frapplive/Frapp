@@ -25,6 +25,7 @@ import { readFirstScreenEarly } from '../../infrastructure/supabase/first-screen
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   CurrentChapterId,
+  CurrentEnabledModules,
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
@@ -110,12 +111,13 @@ export class BootstrapController {
   @ApiOperation({
     summary: "What a client's first screen reads, in one request",
     description:
-      "The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.",
+      "The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, roles, events, geofences, documents, whether any document exists, roster and the first inbox page, plus event types, channel meetings, council events, events on now, what needs the caller, their open tasks, threads, conversations with other chapters, scheduled messages, chat moderation and Frapp Intelligence consent), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.",
   })
   @ApiOkResponse({ type: BootstrapDto })
   async getBootstrap(
     @CurrentUser('id') userId: string,
     @CurrentChapterId() chapterId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
     @Query() query: BootstrapQueryDto,
     @Req() request: RequestContext,
   ): Promise<BootstrapSections> {
@@ -124,6 +126,7 @@ export class BootstrapController {
     );
     return this.bootstrap.load(userId, chapterId, query.include, {
       locallyVerified,
+      enabledModules,
     });
   }
 }

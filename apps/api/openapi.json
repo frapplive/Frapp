@@ -32746,55 +32746,6 @@
         ]
       }
     },
-    "/v1/bootstrap": {
-      "get": {
-        "description": "The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.",
-        "operationId": "BootstrapController_getBootstrap_v1",
-        "parameters": [
-          {
-            "name": "include",
-            "required": false,
-            "in": "query",
-            "description": "Comma-separated sections to read; every section when omitted. A client batching its first-screen reads asks for the ones it is about to read. A name the API does not know is ignored, so a section a later API drops costs an older client only that section.",
-            "schema": {
-              "example": "user,channels,channel_unread",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BootstrapDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "What a client's first screen reads, in one request",
-        "tags": [
-          "Bootstrap"
-        ]
-      }
-    },
     "/v1/councils": {
       "post": {
         "description": "Creates a council of the chosen type at a school where the caller holds a verified school email, seeded with its type's role pack. The caller holds Council admin and the title they picked. The Frapp team is emailed to check it, and it stays pending until they approve it. 403 `council.school_unverified` without a verified school email there; 409 `council.type_taken` when the school already has a council of that type (`other` aside); 429 `chapter.start_daily_limit` past the daily ceiling chapters share.",
@@ -35780,6 +35731,55 @@
         "summary": "Let them write to other chapters again",
         "tags": [
           "Team"
+        ]
+      }
+    },
+    "/v1/bootstrap": {
+      "get": {
+        "description": "The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, roles, events, geofences, documents, whether any document exists, roster and the first inbox page, plus event types, channel meetings, council events, events on now, what needs the caller, their open tasks, threads, conversations with other chapters, scheduled messages, chat moderation and Frapp Intelligence consent), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.",
+        "operationId": "BootstrapController_getBootstrap_v1",
+        "parameters": [
+          {
+            "name": "include",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated sections to read; every section when omitted. A client batching its first-screen reads asks for the ones it is about to read. A name the API does not know is ignored, so a section a later API drops costs an older client only that section.",
+            "schema": {
+              "example": "user,channels,channel_unread",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BootstrapDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What a client's first screen reads, in one request",
+        "tags": [
+          "Bootstrap"
         ]
       }
     }
@@ -66969,249 +66969,6 @@
           "remind_at"
         ]
       },
-      "BootstrapDto": {
-        "type": "object",
-        "properties": {
-          "user": {
-            "type": "object",
-            "additionalProperties": true,
-            "nullable": true,
-            "description": "As `GET /v1/users/me`."
-          },
-          "permissions": {
-            "nullable": true,
-            "description": "As `GET /v1/users/me/permissions`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MyPermissionsDto"
-              }
-            ]
-          },
-          "legal_acceptance": {
-            "nullable": true,
-            "description": "As `GET /v1/users/me/legal-acceptance`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/LegalAcceptanceDto"
-              }
-            ]
-          },
-          "whats_new": {
-            "nullable": true,
-            "description": "As `GET /v1/users/me/whats-new`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/WhatsNewSeenDto"
-              }
-            ]
-          },
-          "new_frapp_preview": {
-            "nullable": true,
-            "description": "As `GET /v1/users/me/new-frapp`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NewFrappPreviewDto"
-              }
-            ]
-          },
-          "release_ring": {
-            "nullable": true,
-            "description": "As `GET /v1/users/me/release-ring`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ReleaseRingDto"
-              }
-            ]
-          },
-          "chapters": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            },
-            "nullable": true,
-            "description": "As `GET /v1/chapters`."
-          },
-          "current_chapter": {
-            "nullable": true,
-            "description": "As `GET /v1/chapters/current`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrentChapterResponseDto"
-              }
-            ]
-          },
-          "settings": {
-            "nullable": true,
-            "description": "As `GET /v1/settings`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UserSettingsDto"
-              }
-            ]
-          },
-          "channels": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            },
-            "nullable": true,
-            "description": "As `GET /v1/channels`."
-          },
-          "channel_unread": {
-            "nullable": true,
-            "description": "As `GET /v1/channels/unread`.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChannelUnreadCountDto"
-            }
-          },
-          "channel_categories": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            },
-            "nullable": true,
-            "description": "As `GET /v1/channels/categories/list`."
-          },
-          "channel_notification_preferences": {
-            "nullable": true,
-            "description": "As `GET /v1/channels/notification-preferences`.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChannelNotificationPreferenceDto"
-            }
-          },
-          "mention_roles": {
-            "nullable": true,
-            "description": "As `GET /v1/channels/mention-roles`.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MentionRoleDto"
-            }
-          },
-          "chat_sidebar": {
-            "nullable": true,
-            "description": "As `GET /v1/chat-sidebar`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChatSidebarDto"
-              }
-            ]
-          },
-          "chat_blocks": {
-            "nullable": true,
-            "description": "As `GET /v1/chat/blocks`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChatBlockListDto"
-              }
-            ]
-          },
-          "chat_background_default": {
-            "nullable": true,
-            "description": "As `GET /v1/chat-backgrounds/default`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChapterChatBackgroundResponseDto"
-              }
-            ]
-          },
-          "gif_availability": {
-            "nullable": true,
-            "description": "As `GET /v1/gifs/availability`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/GifAvailabilityDto"
-              }
-            ]
-          },
-          "bookmarks": {
-            "nullable": true,
-            "deprecated": true,
-            "description": "Always empty: saved messages were taken out (#8308). Kept for phone builds already in stores.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BookmarkDto"
-            }
-          },
-          "roles": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            },
-            "nullable": true,
-            "description": "As `GET /v1/roles`."
-          },
-          "events": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            },
-            "nullable": true,
-            "description": "As `GET /v1/events`."
-          },
-          "geofences": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            },
-            "nullable": true,
-            "description": "Always empty: study zones were taken out."
-          },
-          "documents": {
-            "nullable": true,
-            "description": "As `GET /v1/documents` with no folder or search.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChapterDocumentDto"
-            }
-          },
-          "documents_any": {
-            "nullable": true,
-            "description": "As `GET /v1/documents/any`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DocumentsAnyDto"
-              }
-            ]
-          },
-          "member_roster": {
-            "nullable": true,
-            "description": "As `GET /v1/members/roster`.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MemberRosterEntryDto"
-            }
-          },
-          "notifications": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            },
-            "nullable": true,
-            "description": "As `GET /v1/notifications?limit=50`."
-          }
-        }
-      },
       "CreateCouncilDto": {
         "type": "object",
         "properties": {
@@ -71381,6 +71138,348 @@
         "required": [
           "for"
         ]
+      },
+      "BootstrapDto": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "As `GET /v1/users/me`."
+          },
+          "permissions": {
+            "nullable": true,
+            "description": "As `GET /v1/users/me/permissions`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyPermissionsDto"
+              }
+            ]
+          },
+          "legal_acceptance": {
+            "nullable": true,
+            "description": "As `GET /v1/users/me/legal-acceptance`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegalAcceptanceDto"
+              }
+            ]
+          },
+          "whats_new": {
+            "nullable": true,
+            "description": "As `GET /v1/users/me/whats-new`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WhatsNewSeenDto"
+              }
+            ]
+          },
+          "new_frapp_preview": {
+            "nullable": true,
+            "description": "As `GET /v1/users/me/new-frapp`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewFrappPreviewDto"
+              }
+            ]
+          },
+          "release_ring": {
+            "nullable": true,
+            "description": "As `GET /v1/users/me/release-ring`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseRingDto"
+              }
+            ]
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true,
+            "description": "As `GET /v1/chapters`."
+          },
+          "current_chapter": {
+            "nullable": true,
+            "description": "As `GET /v1/chapters/current`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrentChapterResponseDto"
+              }
+            ]
+          },
+          "settings": {
+            "nullable": true,
+            "description": "As `GET /v1/settings`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserSettingsDto"
+              }
+            ]
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true,
+            "description": "As `GET /v1/channels`."
+          },
+          "channel_unread": {
+            "nullable": true,
+            "description": "As `GET /v1/channels/unread`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelUnreadCountDto"
+            }
+          },
+          "channel_categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true,
+            "description": "As `GET /v1/channels/categories/list`."
+          },
+          "channel_notification_preferences": {
+            "nullable": true,
+            "description": "As `GET /v1/channels/notification-preferences`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelNotificationPreferenceDto"
+            }
+          },
+          "mention_roles": {
+            "nullable": true,
+            "description": "As `GET /v1/channels/mention-roles`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MentionRoleDto"
+            }
+          },
+          "chat_sidebar": {
+            "nullable": true,
+            "description": "As `GET /v1/chat-sidebar`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatSidebarDto"
+              }
+            ]
+          },
+          "chat_blocks": {
+            "nullable": true,
+            "description": "As `GET /v1/chat/blocks`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatBlockListDto"
+              }
+            ]
+          },
+          "chat_background_default": {
+            "nullable": true,
+            "description": "As `GET /v1/chat-backgrounds/default`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChapterChatBackgroundResponseDto"
+              }
+            ]
+          },
+          "gif_availability": {
+            "nullable": true,
+            "description": "As `GET /v1/gifs/availability`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GifAvailabilityDto"
+              }
+            ]
+          },
+          "bookmarks": {
+            "nullable": true,
+            "deprecated": true,
+            "description": "Always empty: saved messages were taken out (#8308). Kept for phone builds already in stores.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookmarkDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true,
+            "description": "As `GET /v1/roles`."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true,
+            "description": "As `GET /v1/events`."
+          },
+          "geofences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true,
+            "description": "Always empty: study zones were taken out."
+          },
+          "documents": {
+            "nullable": true,
+            "description": "As `GET /v1/documents` with no folder or search.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterDocumentDto"
+            }
+          },
+          "documents_any": {
+            "nullable": true,
+            "description": "As `GET /v1/documents/any`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocumentsAnyDto"
+              }
+            ]
+          },
+          "member_roster": {
+            "nullable": true,
+            "description": "As `GET /v1/members/roster`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberRosterEntryDto"
+            }
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true,
+            "description": "As `GET /v1/notifications?limit=50`."
+          },
+          "event_types": {
+            "nullable": true,
+            "description": "As `GET /v1/event-types`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventTypeDto"
+            }
+          },
+          "channel_meetings": {
+            "nullable": true,
+            "description": "As `GET /v1/events/channel-meetings`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelMeetingDto"
+            }
+          },
+          "council_events": {
+            "nullable": true,
+            "description": "As `GET /v1/council-events` with no `since`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilEventDto"
+            }
+          },
+          "events_now": {
+            "nullable": true,
+            "description": "As `GET /v1/activity/now`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityNowDto"
+              }
+            ]
+          },
+          "needs_you": {
+            "nullable": true,
+            "description": "As `GET /v1/activity/needs-you`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NeedsYouDto"
+              }
+            ]
+          },
+          "my_open_tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true,
+            "description": "As `GET /v1/tasks?scope=mine_open&limit=200`."
+          },
+          "threads": {
+            "nullable": true,
+            "description": "As `GET /v1/threads`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberThreadDto"
+            }
+          },
+          "shared_conversations": {
+            "nullable": true,
+            "description": "As `GET /v1/shared-conversations`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SharedConversationListDto"
+              }
+            ]
+          },
+          "scheduled_messages": {
+            "nullable": true,
+            "description": "As `GET /v1/scheduled-messages` with no channel.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledMessageDto"
+            }
+          },
+          "chat_timeout": {
+            "nullable": true,
+            "description": "As `GET /v1/chat/timeout`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyChatModerationDto"
+              }
+            ]
+          },
+          "ai_consent": {
+            "nullable": true,
+            "description": "As `GET /v1/ai/consent`; `null` while AI is off, which its route says.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiConsentStateDto"
+              }
+            ]
+          }
+        }
       }
     }
   }

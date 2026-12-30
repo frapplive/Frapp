@@ -15,7 +15,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ChatTimeoutService } from '../../application/services/chat-timeout.service';
-import { ChatMuteService } from '../../application/services/chat-mute.service';
+import {
+  ChatMuteService,
+  readMyChatModeration,
+} from '../../application/services/chat-mute.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -72,11 +75,7 @@ export class ChatTimeoutController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ): Promise<MyChatModerationDto> {
-    const [timeout, mutes] = await Promise.all([
-      this.timeouts.mine(chapterId, userId),
-      this.mutes.mine(chapterId, userId),
-    ]);
-    return { ...timeout, mutes };
+    return readMyChatModeration(this.timeouts, this.mutes, chapterId, userId);
   }
 
   @Put('members/:id/chat-timeout')

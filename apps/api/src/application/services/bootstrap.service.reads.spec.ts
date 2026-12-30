@@ -9,6 +9,7 @@ import {
 } from '../../infrastructure/supabase/request-reads';
 import { memberReadKey } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { rolesReadKey } from '../../infrastructure/supabase/repositories/supabase-role.repository';
+import { CouncilAskService } from './affiliation/council-ask.service';
 import {
   BOOTSTRAP_SECTION_NAMES,
   BootstrapService,
@@ -229,17 +230,41 @@ const READS = {
   chat_notification_preferences: 1,
   chat_sidebar_pins: 1,
   chat_sidebar_preferences: 1,
-  events: 1,
+  chat_mutes: 1,
+  chat_scheduled_messages: 1,
+  // Whether a council is waiting on the chapter's roles (Needs you).
+  council_chapters: 1,
+  event_types: 1,
+  // The list, the ones on now, and each channel's next meeting: different
+  // rows and columns.
+  events: 3,
   new_frapp_preview: 1,
   // The inbox's first page: its chat rows and its other rows, read apart so
   // chat can't push a task off the page (#7080).
   notifications: 2,
   role_tiers: 1,
   roles: 1,
+  // What Needs you asks: the cards open to the caller, and their reminders.
+  'rpc/activity_card_reads': 1,
+  'rpc/activity_member_reads': 1,
+  'rpc/chapter_council_events': 1,
+  'rpc/chat_findable_setting': 1,
+  'rpc/chat_shared_seats': 1,
   'rpc/get_channel_unread_counts': 1,
   'rpc/get_hidden_channel_ids': 1,
+  'rpc/get_member_thread_channel_ids': 1,
   'rpc/release_ring_of': 1,
+  // Conversations with other chapters: a function for each part of its answer.
+  'rpc/shared_conversations': 1,
+  'rpc/shared_dms': 1,
+  'rpc/shared_finder_state': 1,
+  'rpc/shared_groups': 1,
+  'rpc/shared_requests_received': 1,
+  'rpc/shared_requests_sent': 1,
+  rush_bid_votes: 1,
+  tasks: 1,
   tenant_slugs: 1,
+  user_ai_consents: 1,
   user_settings: 1,
 };
 
@@ -260,6 +285,20 @@ async function boot(options: Partial<TenantHarnessOptions> = {}) {
       },
       get_hidden_channel_ids: { data: [] },
       release_ring_of: { data: [{ own_ring: null, default_ring: 'beta' }] },
+      activity_member_reads: {
+        data: { reminders: [], snoozes: [], unread_since: null },
+      },
+      activity_card_reads: {
+        data: {
+          polls: [],
+          own_polls: [],
+          signups: [],
+          forms: [],
+          votes: [],
+          signup_claims: [],
+          form_answers: [],
+        },
+      },
     },
     ...options,
   });
@@ -272,6 +311,13 @@ async function boot(options: Partial<TenantHarnessOptions> = {}) {
   })
     .overrideProvider(SUPABASE_CLIENT)
     .useValue(harness.client)
+    // Its read is a nested `or(and(…),and(…))`, which the harness refuses to
+    // answer; `council-ask.service.spec.ts` covers it. One more read for
+    // Needs you than READS says.
+    .overrideProvider(CouncilAskService)
+    .useValue({
+      waitingOn: () => Promise.resolve({ invites: [], requests: [] }),
+    })
     .compile();
   const service = module.get(BootstrapService);
 
@@ -294,8 +340,11 @@ describe('BootstrapService reads (#5755)', () => {
   let load: Awaited<ReturnType<typeof boot>>['load'];
 
   beforeAll(async () => {
+    // A provider's key turns AI on, and its consent read with it.
+    process.env.ANTHROPIC_API_KEY = 'test';
     ({ harness, load } = await boot());
   });
+  afterAll(() => delete process.env.ANTHROPIC_API_KEY);
 
   beforeEach(() => harness.reset());
 

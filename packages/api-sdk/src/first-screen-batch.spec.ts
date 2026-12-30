@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CLIENT_VISIT_HEADER, INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
+import {
+  CLIENT_VISIT_HEADER,
+  INBOX_FIRST_PAGE_SIZE,
+  TASK_LIST_PAGE_SIZE,
+} from "@repo/validation";
 import {
   type ApiCall,
   type ApiCallEnd,
@@ -114,7 +118,79 @@ describe("bootstrapSectionFor", () => {
   });
 });
 
+describe("the caller's own open tasks", () => {
+  const section = (query: Record<string, unknown>) =>
+    bootstrapSectionFor("GET", "/v1/tasks", query);
+
+  it("are answered at the first page the hooks ask for", () => {
+    expect(section({ scope: "mine_open", limit: TASK_LIST_PAGE_SIZE })).toBe(
+      "my_open_tasks",
+    );
+  });
+
+  it("leave every other task read to its route", () => {
+    expect(section({ limit: TASK_LIST_PAGE_SIZE })).toBeNull();
+    expect(section({ scope: "mine_open" })).toBeNull();
+    // The next page.
+    expect(
+      section({
+        scope: "mine_open",
+        limit: TASK_LIST_PAGE_SIZE,
+        before: "2026-12-30T00:00:00Z",
+        before_id: "t-1",
+      }),
+    ).toBeNull();
+  });
+});
+
 describe("first-screen batching", () => {
+  it("sends what sits around the page as a call of its own, which holds nothing back (#9459)", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchMock = stubFetch(async (include) => {
+      if (include.includes("threads")) await held;
+      return json(
+        Object.fromEntries(include.map((section) => [section, { section }])),
+      );
+    });
+    const api = client({ token: "token-around" });
+
+    const threads = api.GET("/v1/threads");
+    const needsYou = api.GET("/v1/activity/needs-you");
+    const channels = api.GET("/v1/channels");
+    const unread = api.GET("/v1/channels/unread");
+
+    expect((await channels).data).toEqual({ section: "channels" });
+    expect((await unread).data).toEqual({ section: "channel_unread" });
+    expect(urlsOf(fetchMock)).toEqual([
+      "/v1/bootstrap?include=threads,needs_you",
+      "/v1/bootstrap?include=channels,channel_unread",
+    ]);
+    release();
+    expect((await threads).data).toEqual({ section: "threads" });
+    expect((await needsYou).data).toEqual({ section: "needs_you" });
+  });
+
+  it("sends a lone read from around the page to its route, not with the page's", async () => {
+    const fetchMock = stubFetch((include) =>
+      json(Object.fromEntries(include.map((section) => [section, {}]))),
+    );
+    const api = client({ token: "token-around-one" });
+
+    await Promise.all([
+      api.GET("/v1/threads"),
+      api.GET("/v1/channels"),
+      api.GET("/v1/channels/unread"),
+    ]);
+
+    expect(urlsOf(fetchMock).sort()).toEqual([
+      "/v1/bootstrap?include=channels,channel_unread",
+      "/v1/threads",
+    ]);
+  });
+
   it("answers reads fired together from one bootstrap call per layer", async () => {
     const fetchMock = stubFetch((include) =>
       json(

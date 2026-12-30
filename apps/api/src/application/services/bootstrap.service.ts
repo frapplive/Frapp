@@ -1,9 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { INBOX_FIRST_PAGE_SIZE } from '@repo/validation';
+import { INBOX_FIRST_PAGE_SIZE, TASK_LIST_PAGE_SIZE } from '@repo/validation';
 import { NotAllowedError } from '#domain/errors/domain-error';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type { FirstScreenPart } from '../../infrastructure/supabase/first-screen-early-read';
 import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
+import { isAiEnabled } from '../../config/ai-config';
+import { ActivityNeedsYouService } from './activity-needs-you.service';
+import { ActivityService } from './activity.service';
+import { AiConsentService } from './ai/ai-consent.service';
+import { ChapterCouncilEventService } from './chapter-council-event.service';
 import { ChapterDocumentService } from './chapter-document.service';
 import { ChapterService } from './chapter.service';
 import { ChatBackgroundService } from './chat-background.service';
@@ -11,8 +16,17 @@ import { ChatBlockService } from './chat-block.service';
 import { ChatChannelListService } from './chat-channel-list.service';
 import { ChatCategoryService } from './chat-category.service';
 import { ChatMentionService, toMentionRoleEntry } from './chat-mention.service';
+import { ChatMuteService, readMyChatModeration } from './chat-mute.service';
 import { ChatNotificationPreferenceService } from './chat-notification-preference.service';
+import {
+  ChatScheduledMessageService,
+  toScheduledMessageView,
+} from './chat-scheduled-message.service';
 import { ChatSidebarService } from './chat-sidebar.service';
+import { ChatThreadService } from './chat-thread.service';
+import { ChatTimeoutService } from './chat-timeout.service';
+import { EventChannelService } from './event-channel.service';
+import { EventTypeService } from './event-type.service';
 import { EventService } from './event.service';
 import { GifService } from './gif.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
@@ -22,12 +36,16 @@ import { NotificationService } from './notification.service';
 import { NotificationActionService } from './notification-action.service';
 import { RbacService } from './rbac.service';
 import { ReleaseRingService } from './release-ring.service';
+import { SharedConversationService } from './shared-conversation.service';
+import { TaskReadService } from './task-read.service';
 import { UserService } from './user.service';
 
 /** Who the sections are read for: the guarded caller and chapter. */
 interface Caller {
   userId: string;
   chapterId: string;
+  /** The chapter's module switches, as `ChapterGuard` read them. */
+  enabledModules: Record<string, boolean> | null;
 }
 
 /**
@@ -38,7 +56,8 @@ interface Caller {
  *
  * Every route here needs at most `members:view` in the caller's chapter, which
  * `GET /v1/bootstrap` itself requires, and takes no path or query parameter
- * a client could vary (the inbox's is fixed at the clients' default page). A
+ * a client could vary (the inbox's and the caller's open tasks' are fixed at
+ * the page the clients read). A
  * new section must hold to both, or check its own permission.
  *
  * Module toggles gate writes only, so a section reads regardless of them,
@@ -64,6 +83,18 @@ function sectionReaders(s: {
   blocks: ChatBlockService;
   events: EventService;
   documents: ChapterDocumentService;
+  eventTypes: EventTypeService;
+  eventChannels: EventChannelService;
+  councilEvents: ChapterCouncilEventService;
+  activity: ActivityService;
+  needsYou: ActivityNeedsYouService;
+  tasks: TaskReadService;
+  threads: ChatThreadService;
+  sharedConversations: SharedConversationService;
+  scheduledMessages: ChatScheduledMessageService;
+  timeouts: ChatTimeoutService;
+  mutes: ChatMuteService;
+  aiConsent: AiConsentService;
 }) {
   return {
     /** `GET /v1/users/me` */
@@ -153,6 +184,47 @@ function sectionReaders(s: {
       s.notificationActions.list(userId, chapterId, {
         limit: INBOX_FIRST_PAGE_SIZE,
       }),
+    /** `GET /v1/event-types` */
+    event_types: ({ chapterId }: Caller) => s.eventTypes.list(chapterId),
+    /** `GET /v1/events/channel-meetings` */
+    channel_meetings: ({ userId, chapterId }: Caller) =>
+      s.eventChannels.nextMeetings(chapterId, userId),
+    /** `GET /v1/council-events` with no `since` */
+    council_events: ({ userId, chapterId }: Caller) =>
+      s.councilEvents.list(chapterId, userId),
+    /** `GET /v1/activity/now` */
+    events_now: ({ userId, chapterId, enabledModules }: Caller) =>
+      s.activity.getNow(chapterId, userId, enabledModules, {
+        now: new Date(),
+      }),
+    /** `GET /v1/activity/needs-you` */
+    needs_you: ({ userId, chapterId, enabledModules }: Caller) =>
+      s.needsYou.getNeedsYou(chapterId, userId, enabledModules, new Date()),
+    /** `GET /v1/tasks?scope=mine_open` at the clients' page (`TASK_LIST_PAGE_SIZE`) */
+    my_open_tasks: ({ userId, chapterId }: Caller) =>
+      s.tasks.listOwnOpen(chapterId, userId, { limit: TASK_LIST_PAGE_SIZE }),
+    /** `GET /v1/threads` */
+    threads: ({ userId, chapterId }: Caller) =>
+      s.threads.getMemberThreads(chapterId, userId),
+    /** `GET /v1/shared-conversations` */
+    shared_conversations: ({ userId, chapterId }: Caller) =>
+      s.sharedConversations.list(chapterId, userId),
+    /** `GET /v1/scheduled-messages` with no channel */
+    scheduled_messages: async ({ userId, chapterId }: Caller) =>
+      (await s.scheduledMessages.list(chapterId, userId)).map(
+        toScheduledMessageView,
+      ),
+    /** `GET /v1/chat/timeout` */
+    chat_timeout: ({ userId, chapterId }: Caller) =>
+      readMyChatModeration(s.timeouts, s.mutes, chapterId, userId),
+    /**
+     * `GET /v1/ai/consent`. Null while AI is off here, so the read goes to its
+     * route, which says so.
+     */
+    ai_consent: ({ userId }: Caller) =>
+      isAiEnabled()
+        ? s.aiConsent.getConsentState(userId)
+        : Promise.resolve(null),
   };
 }
 
@@ -193,6 +265,17 @@ export const BOOTSTRAP_SECTION_NAMES = [
   'documents_any',
   'member_roster',
   'notifications',
+  'event_types',
+  'channel_meetings',
+  'council_events',
+  'events_now',
+  'needs_you',
+  'my_open_tasks',
+  'threads',
+  'shared_conversations',
+  'scheduled_messages',
+  'chat_timeout',
+  'ai_consent',
 ] as const satisfies readonly BootstrapSectionName[];
 type ListedSection = (typeof BOOTSTRAP_SECTION_NAMES)[number];
 const everyReaderIsListed: Record<
@@ -239,6 +322,18 @@ export const BOOTSTRAP_SECTION_PARTS: Record<
   documents_any: ['files', 'people'],
   member_roster: ['people'],
   notifications: ['notices', 'blocks'],
+  // Each of these does its own reads, as its route does.
+  event_types: [],
+  channel_meetings: [],
+  council_events: [],
+  events_now: [],
+  needs_you: [],
+  my_open_tasks: [],
+  threads: [],
+  shared_conversations: [],
+  scheduled_messages: [],
+  chat_timeout: [],
+  ai_consent: [],
 };
 
 /**
@@ -251,7 +346,9 @@ export const BOOTSTRAP_SECTION_PARTS: Record<
  * Sections returning account rows, settings, signed URLs, rosters, or chapter
  * roles (`user`, `settings`, `current_chapter`, `member_roster`, `chapters`,
  * `legal_acceptance`, `whats_new`, `new_frapp_preview`,
- * `release_ring`, `roles`, `chat_background_default`, `documents`) must stay off this list.
+ * `release_ring`, `roles`, `chat_background_default`, `documents`) must stay off this list,
+ * and so must a section whose own route calls `auth.getUser` (`event_types`,
+ * `council_events`, `scheduled_messages`, `chat_timeout`, `ai_consent`).
  */
 export const LOCAL_SAFE_BOOTSTRAP_SECTIONS = [
   'permissions',
@@ -268,6 +365,12 @@ export const LOCAL_SAFE_BOOTSTRAP_SECTIONS = [
   'geofences',
   'documents_any',
   'notifications',
+  'channel_meetings',
+  'events_now',
+  'needs_you',
+  'my_open_tasks',
+  'threads',
+  'shared_conversations',
 ] as const satisfies readonly BootstrapSectionName[];
 
 export type LocalSafeBootstrapSectionName =
@@ -282,6 +385,8 @@ export interface BootstrapLoadOptions {
    * `auth.getUser` (`request.locallyVerifiedAuthId` set without `request.supabaseUser`).
    */
   locallyVerified?: boolean;
+  /** The chapter's module switches (`@CurrentEnabledModules()`). */
+  enabledModules?: Record<string, boolean> | null;
 }
 
 /**
@@ -344,6 +449,18 @@ export class BootstrapService {
     blocks: ChatBlockService,
     events: EventService,
     documents: ChapterDocumentService,
+    eventTypes: EventTypeService,
+    eventChannels: EventChannelService,
+    councilEvents: ChapterCouncilEventService,
+    activity: ActivityService,
+    needsYou: ActivityNeedsYouService,
+    tasks: TaskReadService,
+    threads: ChatThreadService,
+    sharedConversations: SharedConversationService,
+    scheduledMessages: ChatScheduledMessageService,
+    timeouts: ChatTimeoutService,
+    mutes: ChatMuteService,
+    aiConsent: AiConsentService,
   ) {
     this.readers = sectionReaders({
       users,
@@ -365,6 +482,18 @@ export class BootstrapService {
       blocks,
       events,
       documents,
+      eventTypes,
+      eventChannels,
+      councilEvents,
+      activity,
+      needsYou,
+      tasks,
+      threads,
+      sharedConversations,
+      scheduledMessages,
+      timeouts,
+      mutes,
+      aiConsent,
     });
   }
 
@@ -400,7 +529,11 @@ export class BootstrapService {
       include === undefined
         ? [...BOOTSTRAP_SECTION_NAMES]
         : [...new Set(include)];
-    const caller: Caller = { userId, chapterId };
+    const caller: Caller = {
+      userId,
+      chapterId,
+      enabledModules: options?.enabledModules ?? null,
+    };
     const values = await runWithEarlyReads(() =>
       Promise.all(
         names.map((name) =>
