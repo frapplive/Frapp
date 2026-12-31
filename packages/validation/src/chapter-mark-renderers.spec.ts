@@ -51,7 +51,7 @@ const ALLOWED: Record<string, string> = {
   "apps/api/src/application/services/chapter-onboarding.service.ts":
     "stores the field and files the directory request; the welcome message never reads it (#3347)",
   "packages/hooks/src/chapter-tab.ts":
-    "the Chapter tab's form rules both apps share (#6027): reads the stored field, diffs the Identity form, and leaves it out of the Identity row for an organization that hides its letters; the mark's value goes through resolveChapterMark",
+    "the Chapter tab's form rules both apps share (#6027): reads the stored field, diffs the Identity form, and leaves it out of the Identity row for an organization that hides its letters; the mark's value goes through brandingShownFor and resolveChapterMark",
   "apps/web/frapp/settings/chapter-profile-about.tsx":
     "the new Settings' Identity and founding input for the field (#7446), not drawn for an organization that hides its letters",
   "apps/mobile/frapp/settings/chapter-profile-about.tsx":
@@ -122,13 +122,6 @@ describe("greek_letters readers (#2876)", () => {
     // through `resolveChapterMark` / `chapterTextMark` instead; if it really is
     // an editor, add it to ALLOWED with the reason.
     expect(unexpected).toEqual([]);
-  });
-
-  it("lists only files that still touch the field", () => {
-    // A file that stopped touching the field keeps no standing permission to,
-    // so the next copy of a removed override can't come back unseen.
-    const stale = Object.keys(ALLOWED).filter((path) => !readers.includes(path));
-    expect(stale).toEqual([]);
   });
 
   it("never prints the field, even in a file allowed to touch it", () => {

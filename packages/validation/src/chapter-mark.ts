@@ -72,8 +72,7 @@ export function greekLettersShown(branding: ChapterMarkBranding): boolean {
  * organization that never displays its letters is not decided here: each
  * caller that shows a live chapter's mark passes its branding through
  * `brandingShownFor` (`@repo/org-archetypes`) first, which turns the switch
- * off by the chapter's name; the "Where it's set" paragraph of
- * spec/behavior/branding.md#chapter-mark lists them.
+ * off by the chapter's name.
  */
 export function displayedGreekLetters(
   branding: ChapterMarkBranding,
