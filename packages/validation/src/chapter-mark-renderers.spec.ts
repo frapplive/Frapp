@@ -112,6 +112,29 @@ describe("greek_letters readers (#2876)", () => {
     .map((path) => relative(REPO_ROOT, path).split("\\").join("/"))
     .sort();
 
+  it("draws a live chapter's mark only after brandingShownFor (#3459)", () => {
+    // The resolvers honour only the chapter's own switch, so a file that calls
+    // one for a live chapter without the helper would draw FIJI's letters for
+    // a chapter whose stored switch was never turned off (#3421).
+    const NOT_A_LIVE_CHAPTER: Record<string, string> = {
+      "packages/validation/src/chapter-mark.ts": "the resolvers themselves",
+      "packages/hooks/src/use-find-flow.ts":
+        "a directory row's founding card, through foundingMarkChapter, which turns the letters off by the organization",
+      "packages/hooks/src/use-found-flow.ts":
+        "the founding card, through foundingMarkChapter, which turns the letters off by the organization",
+    };
+    const calls = /\b(?:chapterTextMark|resolveChapterMark)\(/;
+    const bare = files
+      .map((path) => [relative(REPO_ROOT, path).split("\\").join("/"), path])
+      .filter(([rel, path]) => {
+        if (rel in NOT_A_LIVE_CHAPTER) return false;
+        const source = readFileSync(path, "utf8");
+        return calls.test(source) && !source.includes("brandingShownFor(");
+      })
+      .map(([rel]) => rel);
+    expect(bare).toEqual([]);
+  });
+
   it("finds files to scan, so an empty walk can't pass", () => {
     expect(files.length).toBeGreaterThan(500);
   });
