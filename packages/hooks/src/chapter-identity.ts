@@ -10,6 +10,7 @@
 
 import { normalizeHex } from "@repo/color";
 import {
+  brandingShownFor,
   orgHidingGreekLettersIn,
   orgMarkFieldsFor,
   type OrgMarkFields,
@@ -261,12 +262,9 @@ export function chapterMarkFor(chapter: {
   logo_url?: string | null;
   branding?: Parameters<typeof resolveChapterMark>[0]["branding"];
 }): ReturnType<typeof resolveChapterMark> {
-  const branding = orgHidingGreekLettersIn(chapter.name)
-    ? { ...chapter.branding, show_greek_letters: false }
-    : chapter.branding;
   return resolveChapterMark({
     logoUrl: chapter.logo_url,
-    branding,
+    branding: brandingShownFor(chapter.name, chapter.branding),
     name: chapter.name,
   });
 }

@@ -44,7 +44,7 @@ const ALLOWED: Record<string, string> = {
   "packages/hooks/src/founding.ts":
     "the founder's path (#6562): fills the identity form's letters from a directory row (identityFromDirectoryRow, shared with both wizards) and builds the onboarding payload, letters off for an organization that hides them; the gable it draws goes through resolveChapterMark",
   "packages/hooks/src/chapter-identity.ts":
-    "the wizards' identity form and the onboarding payload it builds; and chapterMarkFor, which turns show_greek_letters off for an organization that hides its letters (FIJI) before the mark goes through resolveChapterMark: every crest web draws reads it, in the current app (crest-tile.tsx) and the new one (packages/ui/src/chapter-mark), so they never disagree (#6447)",
+    "the wizards' identity form and the onboarding payload it builds; and chapterMarkFor, which passes the branding through brandingShownFor before the mark goes through resolveChapterMark: every crest web draws reads it, in the current app (crest-tile.tsx) and the new one (packages/ui/src/chapter-mark), so they never disagree (#6447)",
   "packages/hooks/src/use-chapters.ts": "the onboarding request type",
   "apps/api/src/interface/dtos/chapter-config.dto.ts":
     "the DTO validates the field on write",
@@ -58,10 +58,10 @@ const ALLOWED: Record<string, string> = {
     "the phone's new Identity and founding input for the field (#7446), not drawn for an organization that hides its letters",
   "packages/hooks/src/settings-chapter-profile.ts":
     "the new Settings' words for the Greek letters field's label and placeholder (#7446)",
-  "apps/mobile/lib/chapter-branding.ts":
-    "turns show_greek_letters off for an organization that hides its letters (FIJI) before Chat home's mark goes through chapterTextMark",
   "apps/api/src/domain/utils/chapter-card-mark.ts":
-    "turns show_greek_letters off for an organization that hides its letters (FIJI) before the invite card's and the interest form's mark_text goes through chapterTextMark",
+    "directoryCardMarkText builds a directory row's branding from its letters; both card marks pass through brandingShownFor before chapterTextMark",
+  "packages/org-archetypes/src/org-profiles.ts":
+    "brandingShownFor, the one home for turning show_greek_letters off for an organization that hides its letters (FIJI) before a live chapter's mark goes through chapterTextMark or resolveChapterMark (#3459)",
 };
 
 /**
@@ -122,6 +122,13 @@ describe("greek_letters readers (#2876)", () => {
     // through `resolveChapterMark` / `chapterTextMark` instead; if it really is
     // an editor, add it to ALLOWED with the reason.
     expect(unexpected).toEqual([]);
+  });
+
+  it("lists only files that still touch the field", () => {
+    // A file that stopped touching the field keeps no standing permission to,
+    // so the next copy of a removed override can't come back unseen.
+    const stale = Object.keys(ALLOWED).filter((path) => !readers.includes(path));
+    expect(stale).toEqual([]);
   });
 
   it("never prints the field, even in a file allowed to touch it", () => {
