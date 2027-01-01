@@ -60,7 +60,7 @@ export const metadata: Metadata = {
 
 /*
  * This layout holds only what both apps share: the document and the
- * typeface. The current app's providers, connection pill and toaster mount
+ * typeface. The current app's providers and connection pill mount
  * through `CurrentAppRoot`, which stands aside for the new Frapp
  * (`app/(frapp)`), and its stylesheet is imported by each of its own
  * layouts, so neither reaches a page of the new tree, which has its own root

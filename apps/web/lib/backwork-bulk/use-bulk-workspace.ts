@@ -17,7 +17,7 @@ import {
   inspectUploadFile,
   toastLine,
 } from "@repo/validation";
-import { toast } from "@repo/ui/web/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import type { CollectedFiles } from "@/lib/bulk-upload/collect-files";
 import type { ItemStatus } from "@/lib/bulk-upload/queue";
 import { EMPTY_FIELDS, nextDocumentFields, type BulkFields } from "./fields";
@@ -66,7 +66,7 @@ export function useBulkWorkspace({
         toast({
           line: toastLine(
             `Finishing ${pendingCount} ${pendingCount === 1 ? "upload" : "uploads"}`,
-            "They keep uploading while this tab is open. Come back to Bulk upload to check on them.",
+            "They keep uploading while this tab is open. Come back to Upload backwork to check on them.",
           ),
           track: "backwork: bulk uploads finishing",
         });
@@ -175,10 +175,10 @@ export function useBulkWorkspace({
           : null,
       ].filter(Boolean);
       if (notes.length > 0) {
-        toast({
+        errorToast({
           line: toastLine(
             accepted.length > 0
-              ? `Added ${accepted.length} PDFs`
+              ? `Added ${accepted.length} ${accepted.length === 1 ? "PDF" : "PDFs"}`
               : "No PDFs added",
             notes.join(". ") + ".",
           ),
@@ -187,7 +187,7 @@ export function useBulkWorkspace({
       } else if (files.length === 0) {
         // Nothing at all, or only the operating system's own files
         // (.DS_Store), which the walk drops without counting.
-        toast({
+        errorToast({
           line: "No PDFs added. There were no files in what you dropped.",
         });
       }

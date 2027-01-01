@@ -10,7 +10,7 @@ import {
 } from "@repo/hooks";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import { errorToast } from "@repo/ui/web/toast";
+import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import type { BulkFields } from "@/lib/backwork-bulk/fields";
 import { finishUpload } from "@/lib/backwork-bulk/finish";
 import { within } from "@/lib/bulk-upload/stall";
@@ -26,7 +26,7 @@ import { BulkUploadQueue } from "@/lib/bulk-upload/queue";
  * One bulk upload batch per chapter, kept for the life of the tab (#3499).
  *
  * The batch outlives the page on purpose. Submitted documents keep uploading
- * after a link click, and coming back to Bulk upload shows the same list, so
+ * after a link click, and coming back to the page shows the same list, so
  * a document that failed in the background can still be retried from its row
  * without redacting it again. While anything in a batch would be lost, the
  * tab asks before it closes or reloads.
@@ -267,7 +267,7 @@ function createSession(userId: string, chapterId: string): BulkSession {
       const bound = mutations;
       if (!bound)
         throw new MemberFacingError(
-          "Bulk upload isn't ready yet. Retry this one.",
+          "Uploading isn't ready yet. Retry this one.",
         );
       // Policy, not plumbing: the bound mutations would still send this
       // batch's chapter, but a batch never files anything once its chapter
@@ -329,8 +329,11 @@ function createSession(userId: string, chapterId: string): BulkSession {
 
   // Said off the page, where the list that shows it isn't open: each upload
   // that newly fails, however it failed (a request's error, or the queue
-  // calling it stalled while its work never answered).
+  // calling it stalled while its work never answered). It stays until it is
+  // closed or the list is open: every document's save is one shared mutation,
+  // so the next one going through says nothing about the one that failed.
   let failedUploads = new Set<string>();
+  let failureToast: number | null = null;
   queue.subscribe(() => {
     const now = new Set<string>();
     let fresh = false;
@@ -341,8 +344,9 @@ function createSession(userId: string, chapterId: string): BulkSession {
     }
     failedUploads = now;
     if (fresh && !onScreen && !ended) {
-      errorToast({
-        line: "A backwork upload failed. Open Bulk upload to see which one and retry it.",
+      failureToast = errorToast({
+        line: "A backwork upload failed. Open Upload backwork to see which one and retry it.",
+        lasting: true,
       });
     }
   });
@@ -354,6 +358,10 @@ function createSession(userId: string, chapterId: string): BulkSession {
     },
     setOnScreen: (next) => {
       onScreen = next;
+      if (next && failureToast !== null) {
+        dismissToast(failureToast);
+        failureToast = null;
+      }
     },
     userId,
     ended: () => ended,
@@ -367,7 +375,7 @@ function createSession(userId: string, chapterId: string): BulkSession {
       if (lost > 0) {
         errorToast({
           line: toastLine(
-            "Bulk upload stopped",
+            "Backwork upload stopped",
             `You switched chapters or accounts, so ${
               lost === 1
                 ? "1 document that wasn't uploaded was"
@@ -439,19 +447,21 @@ function unsavedBulkUploads(): number {
 export type BulkDropAction = "switch" | "sign-out" | "delete-account";
 
 /**
- * What a chapter switch, sign-out or account deletion would drop from Bulk
- * upload, as a sentence for its confirm dialog; null when nothing would be
+ * What a chapter switch, sign-out or account deletion would drop from Upload
+ * backwork, as a sentence for its confirm dialog; null when nothing would be
  * lost. `useConfirmDropBulkUploads` asks with it.
  */
 export function bulkDropNotice(action: BulkDropAction): string | null {
   const count = unsavedBulkUploads();
   if (count === 0) return null;
   const docs =
-    count === 1 ? "1 document that isn't" : `${count} documents that aren't`;
+    count === 1
+      ? "1 backwork document isn't"
+      : `${count} backwork documents aren't`;
   const doing = {
     switch: "Switching chapters",
     "sign-out": "Signing out",
     "delete-account": "Deleting your account",
   }[action];
-  return `Bulk upload has ${docs} uploaded yet. ${doing} drops ${count === 1 ? "it" : "them"}.`;
+  return `${docs} uploaded yet. ${doing} drops ${count === 1 ? "it" : "them"}.`;
 }

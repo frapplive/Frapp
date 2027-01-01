@@ -45,8 +45,8 @@
      * (`--border`, lifted to 12% white with it) separates a column, a card
      * and a menu, as in the mockup, rather than the fill alone. The
      * 2026-11-12 ladder (#050505 / #1A1A1A / #262626 / #313131, #3826)
-     * stepped at 1.17 / 1.15 / 1.16. `elevation-contrast.spec.ts` holds
-     * the new floor. */
+     * stepped at 1.17 / 1.15 / 1.16. `contrast.spec.ts` holds the
+     * new floor. */
     --background: #0B0A0D;
     --surface-1: #151419;
     --card: #1F1D25;
@@ -78,7 +78,7 @@
      * the web reskin retargeted the `bg-muted` call sites accordingly, and
      * the 2026-11-09 text lift (#3826) retargeted the five text-bearing ones
      * it had missed to `--card-hover`: on a grey that light, foreground
-     * text is about 2.5:1. `elevation-call-sites.spec.ts` keeps them out. */
+     * text is about 2.5:1. */
     --foreground: #F5F5F5;
     --muted-foreground: #C4C4C4;
     /* #A8A8A8 since the 2026-11-12 surface ladder (#3826): at #9E9E9E it
@@ -126,8 +126,7 @@
      * same composite, over whatever the fill sits on, that a current engine
      * paints for the utility. The channels restate --success, --warning and
      * --destructive; signet.css.spec.ts holds them to those hues, and
-     * apps/web/components/shared/status-tint-contrast.spec.ts measures every
-     * label on them, reading the alpha from here. */
+     * contrast.spec.ts measures each label on them, read from here. */
     --success-tint: rgba(75, 194, 98, 0.13);
     --warning-tint: rgba(229, 160, 0, 0.13);
     --destructive-tint: rgba(255, 102, 92, 0.13);
@@ -165,7 +164,7 @@
      * opaque chip carries its own ground, so the pair below measures the same
      * in every row state. (It was first argued from the per-chapter `--primary`
      * self bubble, where a tint measured 1.1:1 in some chapters; the compact
-     * layout removed that bubble, #2873.) `chat-contrast.spec.ts` asserts it.
+     * layout removed that bubble, #2873.)
      *
      * The fill is §5's tint recipe at a heavier 20% over `--card`, resolved to a
      * literal: the recipe's look on the incoming bubble a mention usually sat on
@@ -215,10 +214,8 @@
      * toward white; on the lighter `--popover` that would be #3D3D3D,
      * and every tone drawn on it as text reads better the lower it sits.
      * Two role colours, Rose and Violet, sit just under 4.5:1 on it at
-     * full strength, so a hovered row lifts the role-coloured names it
-     * draws (`apps/web/components/roles/role-name-paint.ts`, #4387; the
-     * figures live in `packages/validation/src/role-colors.ts`).
-     * `elevation-contrast.spec.ts` derives it from `--popover`, so a ladder
+     * full strength (`packages/validation/src/role-colors.ts`).
+     * `contrast.spec.ts` derives it from `--popover`, so a ladder
      * change fails there instead of leaving this value behind. */
     --card-hover: #34323A;
 

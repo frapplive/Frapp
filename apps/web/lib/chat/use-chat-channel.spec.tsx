@@ -1428,3 +1428,34 @@ describe("what this device keeps of a channel", () => {
     expect(keepTail.mock.lastCall?.[0]).toBeNull();
   });
 });
+
+describe("useChatChannel: a reaction that is refused", () => {
+  beforeEach(() => {
+    onlineManager.setOnline(true);
+    mocks.errorToast.mockClear();
+    mocks.GET.mockReset();
+    mocks.GET.mockResolvedValue({ data: [], error: undefined });
+    mocks.POST.mockReset();
+  });
+
+  afterEach(() => {
+    client?.clear();
+  });
+
+  it("is said in the app's own toast", async () => {
+    const { result } = await mountChannel();
+    mocks.POST.mockResolvedValueOnce({
+      data: undefined,
+      error: { message: "Forbidden" },
+      response: { status: 403 },
+    });
+
+    await act(async () => {
+      await result.current.react("msg-1", "🎉").catch(() => undefined);
+    });
+
+    expect(mocks.errorToast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ track: expect.stringMatching(/^chat: /) }),
+    );
+  });
+});

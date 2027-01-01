@@ -15,7 +15,8 @@ import {
  * stubbed; the queue and finish step are the real ones.
  */
 const errorToast = vi.hoisted(() => vi.fn());
-vi.mock("@repo/ui/web/toast", () => ({ errorToast }));
+const dismissToast = vi.hoisted(() => vi.fn());
+vi.mock("@repo/ui/web/toast", () => ({ dismissToast, errorToast }));
 const auth = vi.hoisted(() => ({ userId: "u1" as string | null }));
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({
@@ -169,7 +170,7 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
     expect(errorToast).toHaveBeenCalledTimes(1);
     expect(errorToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: "Bulk upload stopped. You switched chapters or accounts, so 1 document that wasn't uploaded was dropped.",
+        line: "Backwork upload stopped. You switched chapters or accounts, so 1 document that wasn't uploaded was dropped.",
       }),
     );
   });
@@ -205,6 +206,7 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(errorToast).not.toHaveBeenCalled();
 
+    errorToast.mockReturnValueOnce(7);
     confirm.mockRejectedValueOnce(new Error("Server error"));
     session.queue.submit(idOf(session, "b.pdf"), {
       fields,
@@ -215,9 +217,15 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
       () => expect(statusOf(session, "b.pdf")).toBe("failed"),
       WAIT,
     );
+    // Lasting: the batch's next document going through must not take it down.
     expect(errorToast).toHaveBeenCalledWith({
-      line: "A backwork upload failed. Open Bulk upload to see which one and retry it.",
+      line: "A backwork upload failed. Open Upload backwork to see which one and retry it.",
+      lasting: true,
     });
+    expect(dismissToast).not.toHaveBeenCalled();
+    // The list says which one failed, so the page opening takes it down.
+    session.setOnScreen(true);
+    expect(dismissToast).toHaveBeenCalledExactlyOnceWith(7);
   });
 
   // Staging, 2026-11-17: an upload read "Uploading" for 20 minutes with no
@@ -356,7 +364,7 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
     expect(bulkDropNotice("switch")).toBeNull();
     getBulkSession("u1", "c1").queue.add([pdf("a.pdf"), pdf("b.pdf")]);
     expect(bulkDropNotice("switch")).toBe(
-      "Bulk upload has 2 documents that aren't uploaded yet. Switching chapters drops them.",
+      "2 backwork documents aren't uploaded yet. Switching chapters drops them.",
     );
     expect(bulkDropNotice("sign-out")).toContain("Signing out drops them.");
     expect(bulkDropNotice("delete-account")).toContain(
