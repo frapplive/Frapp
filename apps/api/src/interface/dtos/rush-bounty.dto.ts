@@ -1,5 +1,4 @@
 import {
-  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -22,6 +21,7 @@ import {
   RUSH_BOUNTY_TITLE_MAX,
 } from '@repo/validation';
 import type { AssertNever } from './drift-guard';
+import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import type {
   RushBountyBoardView,
   RushBountyClaimView,
@@ -100,7 +100,7 @@ export class PostRushBountyDto {
 
   @ApiPropertyOptional({ description: 'The proof names a prospect.' })
   @IsOptional()
-  @IsBoolean()
+  @IsStrictBoolean()
   needs_prospect?: boolean;
 
   @ApiPropertyOptional({
