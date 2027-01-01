@@ -70,6 +70,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     web: [
       "Settings keeps what you type while an earlier change is still saving.",
+      "A backwork upload that fails, or a file it could not take, now stays on screen until you close it.",
     ],
     phone: [
       "If you leave the app while a chat photo is uploading, it finishes when you come back.",
