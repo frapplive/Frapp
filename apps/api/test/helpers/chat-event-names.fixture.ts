@@ -12,17 +12,20 @@ export const SPRING_TOKEN = `https://app.frapp.live/events?event=${SPRING_ID}`;
  * whose own zone nobody knows.
  */
 export const SPRING_LINE =
-  '"Spring formal" — Saturday, March 6, 2027, 2–6 PM EST at The Lodge';
+  '"Spring formal" — Saturday, March 6, 2055, 2–6 PM EST at The Lodge';
 
-/** An event for everyone but the alumni, as most new ones are (#8816). */
+/**
+ * An event for everyone but the alumni, as most new ones are (#8816). Its year
+ * is decades off, so its line always names it, whatever year the suite runs in.
+ */
 export function spring(over: Partial<Event> = {}): Event {
   return {
     ...baseEvent,
     id: SPRING_ID,
     name: 'Spring formal',
     location: 'The Lodge',
-    start_time: '2027-03-06T19:00:00.000Z',
-    end_time: '2027-03-06T23:00:00.000Z',
+    start_time: '2055-03-06T19:00:00.000Z',
+    end_time: '2055-03-06T23:00:00.000Z',
     excluded_role_ids: [BASE_ROLE.alumni],
     ...over,
   };

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACT_COPY, TASK_NO_DUE_DATE_LABEL } from "@repo/validation";
 import {
   askAgendaFace,
@@ -122,6 +122,14 @@ describe("a suggested event", () => {
 });
 
 describe("the other things it can do", () => {
+  // A date is said without its year only in that year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("gives points: how many to whom, and why", () => {
     const points = {
       amount: 5,
