@@ -72,8 +72,17 @@ export function recordPutFailure(error: unknown): void {
   if (typeof error === "object" && error !== null) putFailures.add(error);
 }
 
-/** What the phone's own uploader (`expo-file-system`) throws when no answer came. */
-const PHONE_UPLOAD_UNANSWERED = "ERR_UNABLE_TO_UPLOAD";
+/**
+ * What the phone's own uploaders (`expo-file-system`) throw when no answer
+ * came: a meeting recording's, then every photo's and file's, which names
+ * itself differently on iOS and on Android (the module's own name, whatever
+ * went wrong).
+ */
+const PHONE_UPLOAD_UNANSWERED: readonly (string | null)[] = [
+  "ERR_UNABLE_TO_UPLOAD",
+  "ERR_FILESYSTEM_CANNOT_UPLOAD",
+  "FileSystemLegacyModule",
+];
 
 function uploadFailureKind(
   error: object,
@@ -82,7 +91,7 @@ function uploadFailureKind(
 ): "network" | "refused" | "error" {
   if (
     reason === "network" ||
-    codeOf(error) === PHONE_UPLOAD_UNANSWERED ||
+    PHONE_UPLOAD_UNANSWERED.includes(codeOf(error)) ||
     deadFetchMessage(error) !== undefined
   ) {
     return "network";

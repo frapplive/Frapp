@@ -3,11 +3,11 @@ import { AppState, Linking } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
 import * as Updates from "expo-updates";
-import { isMeetingRecorderBusy } from "@repo/hooks/recorder-session";
 import { addNotificationResponseListener } from "@/lib/notifications/push";
 import {
   checkAndFetchUpdate,
   reloadIntoUpdate,
+  restartWouldCutOff,
   updatesEnabled,
 } from "./reload";
 import { createResumeUpdates, type UpdatesPort } from "./resume-updates";
@@ -35,7 +35,7 @@ export function useResumeUpdates(): void {
   useEffect(() => {
     const resume = createResumeUpdates({
       updates: expoUpdatesPort(),
-      busy: isMeetingRecorderBusy,
+      busy: restartWouldCutOff,
       now: Date.now,
       schedule(fn, ms) {
         const timer = setTimeout(fn, ms);

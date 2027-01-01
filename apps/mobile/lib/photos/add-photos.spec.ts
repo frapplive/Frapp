@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as ImagePicker from "expo-image-picker";
+import { AppState } from "react-native";
 import { ALBUM_ADD_MAX } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import {
@@ -123,6 +124,83 @@ describe("sending photos to an album", () => {
       chat_attachment_ids: ["att-9"],
       limited_to_channel_id: null,
     });
+  });
+
+  it("asks for one photo's own ticket when its upload starts over", async () => {
+    const body = { filename: "two.jpg" };
+    const requestTickets = vi
+      .fn()
+      .mockResolvedValueOnce([ticket(0), ticket(1)])
+      .mockResolvedValueOnce([ticket(7)]);
+    const upload = vi.fn(
+      async (image: PickedImage, mint: (body: never) => Promise<unknown>) => {
+        let t = (await mint(body as never)) as ReturnType<typeof ticket>;
+        if (image.filename === "two.jpg") {
+          t = (await mint(body as never)) as ReturnType<typeof ticket>;
+        }
+        return {
+          status: "uploaded" as const,
+          image: { ...image, storagePath: t.storage_path },
+        };
+      },
+    );
+    const add = vi.fn(async () => {});
+
+    await sendAlbumPhotos(
+      {
+        albumId: "a-formal",
+        images: [picked("one.jpg"), picked("two.jpg")],
+        chatAttachmentIds: [],
+        limitedToChannelId: null,
+      },
+      { requestTickets, add, upload, describe: describePhoto },
+    );
+
+    expect(requestTickets).toHaveBeenCalledTimes(2);
+    expect(requestTickets).toHaveBeenLastCalledWith([body]);
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uploads: [
+          expect.objectContaining({ storage_path: ticket(0).storage_path }),
+          expect.objectContaining({ storage_path: ticket(7).storage_path }),
+        ],
+      }),
+    );
+  });
+
+  it("asks for the tickets again when leaving the app cut that request off", async () => {
+    const requestTickets = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        // Left and back before the failure is heard, as iOS can say it.
+        const [, moved] = vi.mocked(AppState.addEventListener).mock.lastCall!;
+        moved("background");
+        moved("active");
+        throw new TypeError("Network request failed");
+      })
+      .mockResolvedValueOnce([ticket(0)]);
+    const upload = vi.fn(async (image: PickedImage) => ({
+      status: "uploaded" as const,
+      image: { ...image, storagePath: ticket(0).storage_path },
+    }));
+
+    const result = await sendAlbumPhotos(
+      {
+        albumId: "a-formal",
+        images: [picked("one.jpg")],
+        chatAttachmentIds: [],
+        limitedToChannelId: null,
+      },
+      {
+        requestTickets,
+        add: vi.fn(async () => {}),
+        upload,
+        describe: describePhoto,
+      },
+    );
+
+    expect(result).toEqual({ status: "added", count: 1 });
+    expect(requestTickets).toHaveBeenCalledTimes(2);
   });
 
   it("adds channel photos alone without asking for tickets", async () => {

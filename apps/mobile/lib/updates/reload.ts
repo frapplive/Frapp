@@ -1,8 +1,10 @@
 import * as Updates from "expo-updates";
+import { isMeetingRecorderBusy } from "@repo/hooks/recorder-session";
 import {
   LAUNCH_BACKGROUND,
   reloadScreenEmblem,
 } from "@/lib/launch/launch-look";
+import { uploadsInFlight } from "@/lib/uploads-in-flight";
 
 /**
  * The one way this app downloads an over-the-air update, for both who do it
@@ -28,6 +30,11 @@ function reloadScreen() {
     spinner: { enabled: false },
     fade: true,
   };
+}
+
+/** A restart now would cut off a meeting recording or an upload. */
+export function restartWouldCutOff(): boolean {
+  return isMeetingRecorderBusy() || uploadsInFlight() > 0;
 }
 
 /**

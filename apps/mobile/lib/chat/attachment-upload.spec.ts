@@ -1,6 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { AppState, type AppStateStatus } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTO_MAX_EDGE, STATUS_ERROR_COPY } from "@repo/validation";
 import {
@@ -16,6 +17,7 @@ import {
   takeImage,
   CAMERA_COPY,
   pickUploadAndConfirmImage,
+  batchLink,
   uploadPickedImage,
   uploadChatPhoto,
   uploadChatPick,
@@ -1687,6 +1689,254 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     removed.abort();
     expect(await running).toEqual({ status: "cancelled" });
     for (const task of tasks) expect(task.cancelAsync).toHaveBeenCalledOnce();
+  });
+});
+
+/**
+ * iOS pauses an app within seconds of its being left and cuts its uploads off.
+ * On 2027-01-01 that failed a chat photo 2.7 seconds after its member left,
+ * and emailed an alert meant for refusals and crashes.
+ */
+describe("an upload cut off by leaving the app", () => {
+  const lost = () =>
+    Object.assign(new Error("Unable to upload the file: 'lost'"), {
+      code: "ERR_FILESYSTEM_CANNOT_UPLOAD",
+    });
+  const photo = {
+    uri: "file:///cache/a.jpg",
+    filename: "a.jpg",
+    contentType: "image/jpeg",
+    byteSize: 2048,
+  };
+  const app = vi.mocked(AppState);
+  const listeners = new Set<(next: AppStateStatus) => void>();
+  const move = (to: AppStateStatus) => {
+    app.currentState = to;
+    for (const listener of [...listeners]) listener(to);
+  };
+  /** A PUT cut off `state`s into leaving the app, in the order iOS says it. */
+  const cutOffAfter =
+    (...states: AppStateStatus[]) =>
+    async () => {
+      states.forEach(move);
+      throw lost();
+    };
+  const settled = async (upload: Promise<unknown>) => {
+    let done = false;
+    void upload.then(() => (done = true));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return done;
+  };
+
+  beforeEach(() => {
+    app.currentState = "active";
+    app.addEventListener.mockImplementation(((
+      _: string,
+      listener: (next: AppStateStatus) => void,
+    ) => {
+      listeners.add(listener);
+      return { remove: () => listeners.delete(listener) };
+    }) as never);
+  });
+  afterEach(() => {
+    // Nothing is left listening, however the upload ended.
+    expect(listeners.size).toBe(0);
+    app.currentState = "active";
+    app.addEventListener.mockImplementation(
+      () => ({ remove: vi.fn() }) as never,
+    );
+  });
+
+  it("starts over on a link of its own once the member is back, and says nothing of a failure", async () => {
+    fs.uploadAsync.mockImplementationOnce(
+      cutOffAfter("inactive", "background") as never,
+    );
+    const requestLink = vi
+      .fn()
+      .mockResolvedValueOnce({ ...TICKET, upload_url: "https://s/first" })
+      .mockResolvedValueOnce({ ...TICKET, upload_url: "https://s/second" });
+    const onProgress = vi.fn();
+
+    const upload = uploadPickedImage(photo, requestLink, { onProgress });
+    expect(await settled(upload)).toBe(false);
+    // Still one upload to the rest of the app, so Restart to update waits.
+    expect(uploadsInFlight()).toBe(1);
+    expect(fs.uploadAsync).toHaveBeenCalledTimes(1);
+
+    move("active");
+    expect((await upload).status).toBe("uploaded");
+    expect(fs.uploadAsync.mock.calls.map(([url]) => url)).toEqual([
+      "https://s/first",
+      "https://s/second",
+    ]);
+    // The ring starts over with it.
+    expect(onProgress).toHaveBeenCalledWith(0);
+    expect(uploadsInFlight()).toBe(0);
+    expect(captureUiEvent).not.toHaveBeenCalled();
+  });
+
+  it("starts over one whose turn came with the app already left", async () => {
+    move("background");
+    fs.uploadAsync.mockImplementationOnce(cutOffAfter() as never);
+    const upload = uploadPickedImage(photo, async () => TICKET);
+    expect(await settled(upload)).toBe(false);
+    move("active");
+    expect((await upload).status).toBe("uploaded");
+  });
+
+  it("starts over at once when the failure is heard after the member is back", async () => {
+    fs.uploadAsync.mockImplementationOnce(
+      cutOffAfter("background", "active") as never,
+    );
+    const landed = await uploadPickedImage(photo, async () => TICKET);
+    expect(landed.status).toBe("uploaded");
+    expect(fs.uploadAsync).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts over each time the app is left, and reports one that fails with the app in front", async () => {
+    fs.uploadAsync
+      .mockImplementationOnce(cutOffAfter("background", "active") as never)
+      .mockImplementationOnce(cutOffAfter("background", "active") as never)
+      .mockRejectedValueOnce(lost() as never);
+    const landed = await uploadPickedImage(photo, async () => TICKET);
+    expect(landed).toMatchObject({ status: "refused", retryable: true });
+    expect(fs.uploadAsync).toHaveBeenCalledTimes(3);
+  });
+
+  it("doesn't start over for the notification shade, or for a file the bucket refused", async () => {
+    fs.uploadAsync.mockImplementationOnce(
+      cutOffAfter("inactive", "active") as never,
+    );
+    expect((await uploadPickedImage(photo, async () => TICKET)).status).toBe(
+      "refused",
+    );
+    expect(fs.uploadAsync).toHaveBeenCalledTimes(1);
+
+    fs.uploadAsync.mockImplementationOnce((async () => {
+      move("background");
+      move("active");
+      return { status: 415, body: "", headers: {} };
+    }) as never);
+    expect(await uploadPickedImage(photo, async () => TICKET)).toMatchObject({
+      status: "refused",
+      retryable: false,
+    });
+    expect(fs.uploadAsync).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops waiting when the member removes the photo", async () => {
+    fs.uploadAsync.mockImplementationOnce(cutOffAfter("background") as never);
+    const removed = new AbortController();
+    const upload = uploadPickedImage(photo, async () => TICKET, {
+      signal: removed.signal,
+    });
+    expect(await settled(upload)).toBe(false);
+    removed.abort();
+    expect((await upload).status).toBe("refused");
+    move("active");
+    expect(fs.uploadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for a chat photo's own link the second time, not the pick's again", async () => {
+    grantedLibrary();
+    picked({ uri: "file:///a.png", mimeType: "image/png", fileSize: 2048 });
+    const result = await pickChatPhotos();
+    if (result.status !== "picked") throw new Error(result.status);
+    fs.uploadAsync.mockImplementationOnce(
+      cutOffAfter("background", "active") as never,
+    );
+    const requestUploadUrls = vi.fn(oneAtATime(async () => TICKET));
+    const removed = new AbortController();
+    const [upload] = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+      forThread: true,
+      removed: [removed.signal],
+    });
+
+    const landed = await upload!(undefined, removed.signal);
+
+    expect(landed.status).toBe("attached");
+    expect(requestUploadUrls).toHaveBeenCalledTimes(2);
+    // So removing the photo stops that request too.
+    expect(requestUploadUrls.mock.calls[1]![0].signal).toBe(removed.signal);
+    expect(requestUploadUrls.mock.calls[1]![0].body).toMatchObject({
+      files: [expect.objectContaining({ content_type: "image/png" })],
+      for_thread: true,
+    });
+  });
+
+  it("asks again for the whole pick's links when leaving cut that request off", async () => {
+    grantedLibrary();
+    picker.launchImageLibraryAsync.mockResolvedValue({
+      canceled: false,
+      assets: ["a.png", "b.png"].map((name) => ({
+        uri: `file:///${name}`,
+        fileName: name,
+        mimeType: "image/png",
+        fileSize: 2048,
+      })),
+    } as never);
+    const result = await pickChatPhotos();
+    if (result.status !== "picked") throw new Error(result.status);
+    const answer = oneAtATime(async () => TICKET);
+    const requestUploadUrls = vi.fn(answer).mockImplementationOnce(async () => {
+      move("background");
+      move("active");
+      throw new TypeError("Network request failed");
+    });
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls);
+    const signal = new AbortController().signal;
+
+    // One at a time, as a photo waiting for a slot: it starts once the app is back.
+    const first = await uploads[0]!(undefined, signal);
+    const second = await uploads[1]!(undefined, signal);
+
+    expect([first.status, second.status]).toEqual(["attached", "attached"]);
+    expect(
+      requestUploadUrls.mock.calls.map(([{ body }]) => body.files.length),
+    ).toEqual([2, 2]);
+  });
+
+  it("asks for a photo's own link when the pick's lapsed before its turn came", async () => {
+    const own = vi.fn(async () => "own");
+    const link = batchLink(Promise.resolve("batch"), own);
+    const body = { filename: "a.jpg", content_type: "image/jpeg" } as never;
+    await Promise.resolve();
+    // Two hours on, when Storage no longer takes it.
+    const now = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.now() + 2 * 3_600_000);
+    expect(await link(body)).toBe("own");
+    now.mockRestore();
+    const fresh = batchLink(Promise.resolve("batch"), own);
+    expect([await fresh(body), await fresh(body)]).toEqual(["batch", "own"]);
+  });
+
+  it("records a lost connection as one, and a file that has gone or a crash of our own as an error", async () => {
+    const recorded = async (error: Error) => {
+      vi.mocked(captureUiEvent).mockClear();
+      fs.uploadAsync.mockRejectedValueOnce(error as never);
+      await uploadPickedImage(photo, async () => TICKET);
+      return vi.mocked(captureUiEvent).mock.calls.map(([, facts]) => facts);
+    };
+    expect(await recorded(lost())).toEqual([
+      { kind: "network", status: "none", code: "ERR_FILESYSTEM_CANNOT_UPLOAD" },
+    ]);
+    expect(
+      await recorded(new TypeError("uploadAsync is not a function")),
+    ).toEqual([{ kind: "error", status: "none", code: "TypeError" }]);
+
+    // Or the phone drops it and says nothing.
+    vi.mocked(captureUiEvent).mockClear();
+    fs.uploadAsync.mockResolvedValueOnce(null as never);
+    await uploadPickedImage(photo, async () => TICKET);
+    expect(vi.mocked(captureUiEvent).mock.calls[0]![1]).toMatchObject({
+      kind: "network",
+    });
+
+    fs.getInfoAsync.mockResolvedValue({ exists: false } as never);
+    expect(await recorded(lost())).toEqual([
+      { kind: "error", status: "none", code: "UploadFileGoneError" },
+    ]);
   });
 });
 
