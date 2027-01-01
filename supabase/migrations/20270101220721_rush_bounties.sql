@@ -19,7 +19,9 @@
 --     a member's limit can't be passed by two requests at once.
 --   - confirm_rush_bounty_claim: moves a turned-in claim to confirmed and
 --     writes its ledger row in the same transaction, as
---     confirm_task_completion does for tasks.
+--     confirm_task_completion does for tasks. It pays what the claim was
+--     worth when it was turned in, so changing a bounty's points never
+--     reprices a claim already waiting.
 --   Nothing writes `point_transactions`, so house standings never move.
 --
 -- Promotion: additive only. Apply before the API that reads it; the API
@@ -117,7 +119,13 @@ create table if not exists public.rush_bounty_claims (
   sent_back_at timestamptz,
   decided_by uuid references public.users (id) on delete restrict,
   confirmed_at timestamptz,
-  -- The points the bounty was worth when the claim was confirmed.
+  -- What the bounty was worth when the claim was last turned in: what a
+  -- confirm pays, so a change to the bounty's points after that, by anyone,
+  -- pays nothing different for a claim already waiting.
+  points_due integer
+    constraint rush_bounty_claims_points_due_range
+    check (points_due is null or points_due between 1 and 10000),
+  -- What the confirm paid.
   points_paid integer
     constraint rush_bounty_claims_points_paid_range
     check (points_paid is null or points_paid between 1 and 10000),
@@ -126,6 +134,8 @@ create table if not exists public.rush_bounty_claims (
   unique (id, chapter_id),
   constraint rush_bounty_claims_turned_in_has_proof
     check (status in ('working', 'given_back') or proof_note is not null),
+  constraint rush_bounty_claims_turned_in_has_price
+    check (status not in ('turned_in', 'confirmed') or points_due is not null),
   constraint rush_bounty_claims_confirmed_is_paid
     check ((status = 'confirmed') = (confirmed_at is not null and points_paid is not null)),
   foreign key (bounty_id, chapter_id)
@@ -292,13 +302,14 @@ begin
 
   insert into public.rush_bounty_claims (
     chapter_id, bounty_id, member_id, status, proof_note, candidate_id,
-    turned_in_at
+    turned_in_at, points_due
   )
   values (
     p_chapter_id, p_bounty_id, p_member_id, p_status,
     case when p_status = 'turned_in' then p_proof_note end,
     case when p_status = 'turned_in' then p_candidate_id end,
-    case when p_status = 'turned_in' then now() end
+    case when p_status = 'turned_in' then now() end,
+    case when p_status = 'turned_in' then v_bounty.points end
   )
   returning * into v_claim;
 
@@ -321,22 +332,15 @@ set search_path = public, pg_temp
 as $$
 declare
   v_claim public.rush_bounty_claims;
-  v_bounty public.rush_bounties;
+  v_season uuid;
 begin
-  select b.* into v_bounty
-    from public.rush_bounties b
-    join public.rush_bounty_claims c
-      on c.bounty_id = b.id and c.chapter_id = b.chapter_id
-   where c.id = p_claim_id and c.chapter_id = p_chapter_id;
-  if not found then
-    return;
-  end if;
-
+  -- Pays what the claim was worth when it was turned in (points_due), not
+  -- what the bounty says now.
   update public.rush_bounty_claims
      set status = 'confirmed',
          decided_by = p_decided_by,
          confirmed_at = now(),
-         points_paid = v_bounty.points,
+         points_paid = points_due,
          updated_at = now()
    where id = p_claim_id
      and chapter_id = p_chapter_id
@@ -348,12 +352,16 @@ begin
     return;
   end if;
 
+  select season_id into v_season
+    from public.rush_bounties
+   where id = v_claim.bounty_id and chapter_id = p_chapter_id;
+
   insert into public.rush_point_entries (
     chapter_id, season_id, member_id, amount, kind, claim_id, entered_by
   )
   values (
-    v_claim.chapter_id, v_bounty.season_id, v_claim.member_id,
-    v_bounty.points, 'bounty', v_claim.id, p_decided_by
+    v_claim.chapter_id, v_season, v_claim.member_id,
+    v_claim.points_due, 'bounty', v_claim.id, p_decided_by
   );
 
   return next v_claim;

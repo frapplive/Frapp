@@ -18895,6 +18895,8 @@ export interface components {
             ends_on: string | null;
             /** @description Still taking claims. */
             open: boolean;
+            /** @description A key holder took it down. */
+            taken_down: boolean;
             /** @description Times the caller was paid for it or has it in play. */
             mine: number;
             /** @description The caller can start a claim on it now. */
@@ -18997,8 +18999,13 @@ export interface components {
         ChangeRushBountyDto: {
             title?: string;
             details?: string | null;
-            /** @description Counts for claims confirmed from now on. */
+            /** @description Counts for claims turned in from now on. */
             points?: number;
+            /** @description Null: every time. */
+            per_member?: number | null;
+            /** @description Null: no limit. Fewer than are taken stops new takes only. */
+            seats?: number | null;
+            needs_prospect?: boolean;
             /** Format: date */
             ends_on?: string | null;
         };
@@ -19025,6 +19032,8 @@ export interface components {
             decided_by: string | null;
             /** Format: date-time */
             confirmed_at: string | null;
+            /** @description What it was worth when last turned in: what a confirm pays. */
+            points_due: number | null;
             points_paid: number | null;
             /** Format: date-time */
             created_at: string;

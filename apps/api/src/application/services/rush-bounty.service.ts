@@ -63,8 +63,10 @@ export interface RushBountyView {
   seats_left: number | null;
   needs_prospect: boolean;
   ends_on: string | null;
-  /** Still taking claims: not ended and not past its last day. */
+  /** Still taking claims: not taken down and not past its last day. */
   open: boolean;
+  /** A key holder took it down. */
+  taken_down: boolean;
   /** Times the viewer was paid for it, or has it in play. */
   mine: number;
   /** The viewer can start a claim on it now. */
@@ -76,7 +78,7 @@ export interface RushBountyClaimView {
   id: string;
   bounty_id: string;
   bounty_title: string;
-  /** What it pays now, or what it paid once confirmed. */
+  /** What it paid, what it was turned in at, or what it pays now. */
   points: number;
   status: RushBountyClaimStatus;
   member_id: string;
@@ -204,7 +206,7 @@ export class RushBountyService {
         id: claim.id,
         bounty_id: claim.bounty_id,
         bounty_title: bounty?.title ?? '',
-        points: claim.points_paid ?? bounty?.points ?? 0,
+        points: claim.points_paid ?? claim.points_due ?? bounty?.points ?? 0,
         status: claim.status,
         member_id: claim.member_id,
         member_name: memberLabel(names.get(claim.member_id), claim.member_id),
@@ -273,6 +275,11 @@ export class RushBountyService {
     if (input.title !== undefined) changes.title = input.title.trim();
     if (input.details !== undefined) changes.details = cleanText(input.details);
     if (input.points !== undefined) changes.points = input.points;
+    if (input.per_member !== undefined) changes.per_member = input.per_member;
+    if (input.seats !== undefined) changes.seats = input.seats;
+    if (input.needs_prospect !== undefined) {
+      changes.needs_prospect = input.needs_prospect;
+    }
     if (input.ends_on !== undefined) changes.ends_on = input.ends_on;
     const bounty = await this.bounties.updateBounty(
       chapterId,
@@ -320,7 +327,17 @@ export class RushBountyService {
     bountyId: string,
     input: RushBountyProofInput,
   ): Promise<RushBountyClaim> {
-    const bounty = await this.requireOpen(chapterId, userId, bountyId);
+    const bounty = await this.bounties.findBounty(chapterId, bountyId);
+    if (!bounty) throw new NotFoundError('Bounty not found');
+    const claims = await this.bounties.listClaims(chapterId, [bountyId]);
+    const open = claims.find(
+      (claim) => claim.member_id === userId && OPEN_STATUSES.has(claim.status),
+    );
+    // A claim already in play can be turned in, or in again, after the
+    // bounty ends: only starting one needs it open.
+    if (!open && !isOpen(bounty, await this.todayFor(userId))) {
+      throw bountyEnded();
+    }
     const proofNote = input.proof_note.trim();
     const candidateId = await this.checkProspect(
       chapterId,
@@ -328,17 +345,17 @@ export class RushBountyService {
       bounty,
       input.candidate_id,
     );
-    const claims = await this.bounties.listClaims(chapterId, [bountyId]);
-    const open = claims.find(
-      (claim) => claim.member_id === userId && OPEN_STATUSES.has(claim.status),
-    );
     if (open?.status === 'turned_in') {
       throw new ConflictError({
         code: 'rush_bounty.claim_moved',
         message: 'This was turned in already',
       });
     }
-    if (open?.status === 'sent_back' && open.proof_note === proofNote) {
+    if (
+      open?.status === 'sent_back' &&
+      open.proof_note === proofNote &&
+      open.candidate_id === candidateId
+    ) {
       throw new InvalidInputError({
         code: 'rush_bounty.resubmit_needs_change',
         message: 'Change what you turn in before sending it again',
@@ -351,6 +368,7 @@ export class RushBountyService {
         userId,
         proofNote,
         candidateId,
+        bounty.points,
       );
       if (!claim) throw claimMoved();
       return claim;
@@ -613,6 +631,7 @@ function bountyView(
     needs_prospect: bounty.needs_prospect,
     ends_on: bounty.ends_on,
     open,
+    taken_down: bounty.ended_at !== null,
     mine: mine.length,
     can_start:
       canEarn &&
@@ -644,6 +663,8 @@ function refuseTake(reason: RushBountyTakeRefusal): never {
       throw new NotFoundError('Bounty not found');
     case 'ended':
       throw bountyEnded();
+    case 'taken':
+      throw claimMoved();
     case 'full':
       throw new ConflictError({
         code: 'rush_bounty.full',

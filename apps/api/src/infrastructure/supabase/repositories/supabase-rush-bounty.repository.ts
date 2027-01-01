@@ -203,9 +203,10 @@ export class SupabaseRushBountyRepository implements IRushBountyRepository {
     if (error) {
       const reason = takeRefusal(error.message);
       if (reason) return { ok: false, reason };
-      // Two turn-ins at once from one member: the one-open-claim index.
+      // The member's claim was started first elsewhere (another tab or
+      // device): the one-open-claim index.
       if (error.code === UNIQUE_VIOLATION) {
-        return { ok: false, reason: 'limit_reached' };
+        return { ok: false, reason: 'taken' };
       }
       throw new SupabaseQueryError(error);
     }
@@ -220,6 +221,7 @@ export class SupabaseRushBountyRepository implements IRushBountyRepository {
     memberId: string,
     proofNote: string,
     candidateId: string | null,
+    pointsDue: number,
   ): Promise<RushBountyClaim | null> {
     const now = new Date().toISOString();
     const { data, error } = await this.supabase
@@ -228,6 +230,7 @@ export class SupabaseRushBountyRepository implements IRushBountyRepository {
         status: 'turned_in',
         proof_note: proofNote,
         candidate_id: candidateId,
+        points_due: pointsDue,
         turned_in_at: now,
         updated_at: now,
       })

@@ -55,6 +55,8 @@ export interface RushBountyClaim {
   sent_back_at: string | null;
   decided_by: string | null;
   confirmed_at: string | null;
+  /** What it was worth when last turned in: what a confirm pays. */
+  points_due: number | null;
   points_paid: number | null;
   created_at: string;
   updated_at: string;

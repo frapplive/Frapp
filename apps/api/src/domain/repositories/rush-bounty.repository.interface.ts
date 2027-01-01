@@ -13,7 +13,9 @@ export type RushBountyTakeRefusal =
   | 'take_first'
   | 'no_seats_to_take'
   | 'limit_reached'
-  | 'full';
+  | 'full'
+  /** The member's claim on it changed first: another tab or device. */
+  | 'taken';
 
 export type RushBountyTakeOutcome =
   | { ok: true; claim: RushBountyClaim }
@@ -33,7 +35,16 @@ export type NewRushBounty = Pick<
 >;
 
 export type RushBountyChanges = Partial<
-  Pick<RushBounty, 'title' | 'details' | 'points' | 'ends_on'>
+  Pick<
+    RushBounty,
+    | 'title'
+    | 'details'
+    | 'points'
+    | 'per_member'
+    | 'seats'
+    | 'needs_prospect'
+    | 'ends_on'
+  >
 >;
 
 /** A member's rush points earned in one season. */
@@ -96,6 +107,7 @@ export interface IRushBountyRepository {
     memberId: string,
     proofNote: string,
     candidateId: string | null,
+    pointsDue: number,
   ): Promise<RushBountyClaim | null>;
   /** Frees the member's open claim; null if it was decided or gone. */
   giveBack(

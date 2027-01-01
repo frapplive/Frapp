@@ -74,6 +74,8 @@ const turnedInWith = ({
  *
  * | Route | Who |
  * | --- | --- |
+ * Every route also needs `rush:view`.
+ *
  * | Read the board | `rush:add` or `rush:bounties` |
  * | Post, change, take down a bounty | `rush:bounties` |
  * | Take, turn in, give back | `rush:add` (a claim is the caller's own) |
@@ -82,7 +84,9 @@ const turnedInWith = ({
 @ApiTags('Rush')
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
-@RequirePermissions(SystemPermissions.MEMBERS_VIEW)
+// `rush:view` for every route, as the clients open the board only behind it
+// (`spec/behavior/rush.md` § Bounties): claims name prospects.
+@RequirePermissions(SystemPermissions.MEMBERS_VIEW, SystemPermissions.RUSH_VIEW)
 @RequireModule('rush')
 @Controller('rush/bounties')
 export class RushBountyController {

@@ -141,13 +141,44 @@ export class ChangeRushBountyDto {
   @ApiPropertyOptional({
     minimum: RUSH_BOUNTY_POINTS_MIN,
     maximum: RUSH_BOUNTY_POINTS_MAX,
-    description: 'Counts for claims confirmed from now on.',
+    description: 'Counts for claims turned in from now on.',
   })
   @IsOptional()
   @IsInt()
   @Min(RUSH_BOUNTY_POINTS_MIN)
   @Max(RUSH_BOUNTY_POINTS_MAX)
   points?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 1,
+    maximum: RUSH_BOUNTY_PER_MEMBER_MAX,
+    description: 'Null: every time.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(RUSH_BOUNTY_PER_MEMBER_MAX)
+  per_member?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 1,
+    maximum: RUSH_BOUNTY_SEATS_MAX,
+    description: 'Null: no limit. Fewer than are taken stops new takes only.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(RUSH_BOUNTY_SEATS_MAX)
+  seats?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsStrictBoolean()
+  needs_prospect?: boolean;
 
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   @IsOptional()
@@ -268,6 +299,13 @@ export class RushBountyClaimDto implements RushBountyClaim {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   confirmed_at: string | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'What it was worth when last turned in: what a confirm pays.',
+  })
+  points_due: number | null;
+
   @ApiProperty({ type: Number, nullable: true })
   points_paid: number | null;
 
@@ -312,6 +350,9 @@ export class RushBountyViewDto implements RushBountyView {
 
   @ApiProperty({ description: 'Still taking claims.' })
   open: boolean;
+
+  @ApiProperty({ description: 'A key holder took it down.' })
+  taken_down: boolean;
 
   @ApiProperty({
     description: 'Times the caller was paid for it or has it in play.',

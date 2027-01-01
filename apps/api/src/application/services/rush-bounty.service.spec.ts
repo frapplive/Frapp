@@ -60,6 +60,7 @@ const claim = (over: Partial<RushBountyClaim> = {}): RushBountyClaim => ({
   sent_back_at: null,
   decided_by: null,
   confirmed_at: null,
+  points_due: 100,
   points_paid: null,
   created_at: '2027-01-01T13:00:00.000Z',
   updated_at: '2027-01-01T13:00:00.000Z',
@@ -88,12 +89,13 @@ function setUp(keys: Record<string, string[]> = {}) {
         }),
       }),
     ),
-    turnIn: jest.fn(async (_chapter, id, member, proof, candidate) =>
+    turnIn: jest.fn(async (_chapter, id, member, proof, candidate, due) =>
       claim({
         id,
         member_id: member,
         proof_note: proof,
         candidate_id: candidate,
+        points_due: due,
       }),
     ),
     giveBack: jest.fn().mockResolvedValue(claim({ status: 'given_back' })),
@@ -203,6 +205,7 @@ describe('RushBountyService', () => {
         MEMBER,
         'Two hours at the table',
         null,
+        100,
       );
       expect(repo.take).not.toHaveBeenCalled();
     });
@@ -216,6 +219,49 @@ describe('RushBountyService', () => {
           candidate_id: null,
         }),
       ).rejects.toBeInstanceOf(InvalidInputError);
+    });
+
+    it('counts a new prospect as a change on a claim sent back', async () => {
+      const { service, repo } = setUp();
+      repo.findProspects.mockResolvedValueOnce([
+        { id: 'cand-2', display_name: 'Sam', user_id: null },
+      ]);
+      repo.listClaims.mockResolvedValueOnce([
+        claim({ status: 'sent_back', candidate_id: 'cand-1' }),
+      ]);
+      await service.turnIn(CHAPTER, MEMBER, 'b-1', {
+        proof_note: 'Brought Sam',
+        candidate_id: 'cand-2',
+      });
+      expect(repo.turnIn).toHaveBeenCalled();
+    });
+
+    it('turns a claim in again after the last day, but starts none', async () => {
+      const { service, repo } = setUp();
+      repo.findBounty.mockResolvedValue(bounty({ ends_on: '2000-01-01' }));
+      repo.listClaims.mockResolvedValueOnce([
+        claim({ status: 'sent_back', proof_note: 'Old' }),
+      ]);
+      await service.turnIn(CHAPTER, MEMBER, 'b-1', {
+        proof_note: 'New',
+        candidate_id: null,
+      });
+      expect(repo.turnIn).toHaveBeenCalled();
+      await expect(
+        service.turnIn(CHAPTER, MEMBER, 'b-1', {
+          proof_note: 'New',
+          candidate_id: null,
+        }),
+      ).rejects.toMatchObject({ body: { code: 'rush_bounty.ended' } });
+    });
+
+    it('says a claim started on another device has moved', async () => {
+      const { service, repo } = setUp();
+      repo.findBounty.mockResolvedValue(bounty({ seats: 3 }));
+      repo.take.mockResolvedValueOnce({ ok: false, reason: 'taken' });
+      await expect(service.take(CHAPTER, MEMBER, 'b-1')).rejects.toMatchObject({
+        body: { code: 'rush_bounty.claim_moved' },
+      });
     });
 
     it('needs the prospect a bounty asks for', async () => {

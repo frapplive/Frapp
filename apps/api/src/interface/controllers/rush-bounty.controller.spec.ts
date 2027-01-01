@@ -49,9 +49,10 @@ const contextFor = (route: Route): ExecutionContext =>
  * The real `PermissionsGuard` runs against each route.
  */
 describe('RushBountyController permissions', () => {
-  it('is floored at members:view behind the rush module', () => {
+  it('is floored at members:view and rush:view behind the rush module', () => {
     expect(Reflect.getMetadata(PERMISSIONS_KEY, RushBountyController)).toEqual([
       SystemPermissions.MEMBERS_VIEW,
+      SystemPermissions.RUSH_VIEW,
     ]);
     expect(Reflect.getMetadata(REQUIRED_MODULE_KEY, RushBountyController)).toBe(
       'rush',
@@ -67,6 +68,7 @@ describe('RushBountyController permissions', () => {
     await expect(
       guardFor([
         SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.RUSH_VIEW,
         SystemPermissions.RUSH_BOUNTIES,
       ]).canActivate(contextFor(route)),
     ).resolves.toBe(true);
@@ -76,12 +78,14 @@ describe('RushBountyController permissions', () => {
     await expect(
       guardFor([
         SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.RUSH_VIEW,
         SystemPermissions.RUSH_BOUNTIES,
       ]).canActivate(contextFor(route)),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
       guardFor([
         SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.RUSH_VIEW,
         SystemPermissions.RUSH_ADD,
       ]).canActivate(contextFor(route)),
     ).resolves.toBe(true);
@@ -89,18 +93,28 @@ describe('RushBountyController permissions', () => {
 
   it('opens the board to either key, and to neither refuses it', async () => {
     await expect(
-      guardFor([SystemPermissions.MEMBERS_VIEW]).canActivate(
-        contextFor('board'),
-      ),
+      guardFor([
+        SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.RUSH_VIEW,
+      ]).canActivate(contextFor('board')),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    // Running bounties without seeing prospects opens nothing.
+    await expect(
+      guardFor([
+        SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.RUSH_BOUNTIES,
+      ]).canActivate(contextFor('board')),
     ).rejects.toBeInstanceOf(ForbiddenException);
     for (const key of [
       SystemPermissions.RUSH_ADD,
       SystemPermissions.RUSH_BOUNTIES,
     ]) {
       await expect(
-        guardFor([SystemPermissions.MEMBERS_VIEW, key]).canActivate(
-          contextFor('board'),
-        ),
+        guardFor([
+          SystemPermissions.MEMBERS_VIEW,
+          SystemPermissions.RUSH_VIEW,
+          key,
+        ]).canActivate(contextFor('board')),
       ).resolves.toBe(true);
     }
   });

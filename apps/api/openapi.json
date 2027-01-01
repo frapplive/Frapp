@@ -56021,6 +56021,10 @@
             "type": "boolean",
             "description": "Still taking claims."
           },
+          "taken_down": {
+            "type": "boolean",
+            "description": "A key holder took it down."
+          },
           "mine": {
             "type": "number",
             "description": "Times the caller was paid for it or has it in play."
@@ -56044,6 +56048,7 @@
           "needs_prospect",
           "ends_on",
           "open",
+          "taken_down",
           "mine",
           "can_start",
           "posted_by_name"
@@ -56359,7 +56364,24 @@
             "type": "number",
             "minimum": 1,
             "maximum": 10000,
-            "description": "Counts for claims confirmed from now on."
+            "description": "Counts for claims turned in from now on."
+          },
+          "per_member": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Null: every time."
+          },
+          "seats": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Null: no limit. Fewer than are taken stops new takes only."
+          },
+          "needs_prospect": {
+            "type": "boolean"
           },
           "ends_on": {
             "type": "string",
@@ -56430,6 +56452,11 @@
             "format": "date-time",
             "nullable": true
           },
+          "points_due": {
+            "type": "number",
+            "nullable": true,
+            "description": "What it was worth when last turned in: what a confirm pays."
+          },
           "points_paid": {
             "type": "number",
             "nullable": true
@@ -56456,6 +56483,7 @@
           "sent_back_at",
           "decided_by",
           "confirmed_at",
+          "points_due",
           "points_paid",
           "created_at",
           "updated_at"
