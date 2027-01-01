@@ -10,6 +10,7 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { RushSettingsService } from '../../application/services/rush-settings.service';
 import { InviteModule } from '../invite/invite.module';
 import { RushBidVoteModule } from '../rush-bid-vote/rush-bid-vote.module';
+import { RushBountyModule } from '../rush-bounty/rush-bounty.module';
 import { RushMarkModule } from '../rush-mark/rush-mark.module';
 import { RushMarkController } from '../../interface/controllers/rush-mark.controller';
 import { RetiredRushController } from '../../interface/controllers/retired-rush.controller';
@@ -39,6 +40,8 @@ import { NotificationModule } from '../notification/notification.module';
     InviteModule,
     RushMarkModule,
     RushBidVoteModule,
+    // The bounty board (#9507).
+    RushBountyModule,
     // NotificationModule → the readers' time zones and the notice when the
     // card channel stops being private enough (#5985).
     NotificationModule,
