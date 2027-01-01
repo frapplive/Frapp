@@ -308,8 +308,14 @@ export function ChannelList({
   const canCreate = canCreateChannel(permissionList);
 
   // Whoever may manage channels drags them into place (#7899 row 13); Unread
-  // only draws no headings to drop under, so it has no grips.
+  // only draws no headings to drop under, so it has no grips. Nothing drags
+  // until the live categories are in: an order worked out without them files
+  // every channel under none, and the save is the whole chapter's.
   const withHeadings = !preferences.filters.unreadOnly;
+  const canArrange =
+    withHeadings &&
+    categoriesQuery.data !== undefined &&
+    can(MANAGE_CHANNELS_PERMISSION, permissionList);
   const railRows = useMemo(
     () => railItems(arranged.sections, withHeadings),
     [arranged.sections, withHeadings],
@@ -318,7 +324,7 @@ export function ChannelList({
     items: railRows,
     channels: (channelsQuery.data ?? []) as ArrangeChannelInput[],
     categories: (categoriesQuery.data ?? []) as ArrangeCategoryInput[],
-    enabled: withHeadings && can(MANAGE_CHANNELS_PERMISSION, permissionList),
+    enabled: canArrange,
   });
   let railIndex = 0;
 
