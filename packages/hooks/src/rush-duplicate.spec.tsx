@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { createFrappClient } from "@repo/api-sdk";
 import {
   rushCompareRows,
@@ -125,6 +125,14 @@ describe("rushDuplicatePair", () => {
 });
 
 describe("rushCompareRows", () => {
+  // A date is said without its year only in that year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T12:00:00`) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("lists what either one has, in one order, and leaves out what neither has", () => {
     const all = rushCompareRows({
       pair: PAIR,

@@ -117,6 +117,14 @@ const pdf = (name = "room-layout.pdf", size = 3) =>
 const fileBox = (container: HTMLElement) =>
   container.querySelector<HTMLInputElement>('input[type="file"]')!;
 
+// A date is said without its year only in that year.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   state.documentsOn = true;
   state.resolved = new Map(ATTACHED_ANSWERS);

@@ -90,6 +90,10 @@ describe('FindTimeEndingService (#9181)', () => {
       created_at: minutesAgo(minutes),
     });
 
+  // A card closed early ends on the service's own clock, not the sweep's.
+  beforeEach(() => jest.useFakeTimers({ now: NOW }));
+  afterEach(() => jest.useRealTimers());
+
   beforeEach(() => {
     jest.resetAllMocks();
     jest.spyOn(Logger.prototype, 'error').mockImplementation();

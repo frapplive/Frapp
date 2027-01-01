@@ -28,6 +28,10 @@ const words = (
   );
 
 describe('billingReminderWords', () => {
+  // The year before the dates here, so each is said with its year.
+  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-24') }));
+  afterEach(() => jest.useRealTimers());
+
   it.each(KINDS)('names no price in the %s push', (kind) => {
     const { title, line } = words(kind);
     expect(`${title} ${line}`).not.toContain('$');
