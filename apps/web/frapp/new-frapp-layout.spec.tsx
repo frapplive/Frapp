@@ -96,10 +96,6 @@ vi.mock("@/lib/realtime/supabase-realtime", () => ({
   getRealtimeClient: () => null,
 }));
 
-vi.mock("@/lib/hooks/use-toast", () => ({
-  useToast: () => ({ toast: vi.fn() }),
-}));
-
 vi.mock("@/lib/providers/analytics-provider", () => ({
   AnalyticsContext: createContext(null),
 }));

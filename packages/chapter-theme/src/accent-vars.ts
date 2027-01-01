@@ -161,7 +161,7 @@ export function chapterAccentVars(
  * dates:
  *
  * - Shipped phone builds read the `--signet-accent-*` keys off the palette the
- *   API serves (`apps/mobile/lib/chapter-branding.ts`), and a store binary
+ *   API serves, though no screen on `main` does any more, and a store binary
  *   keeps doing so until its user updates. So the API stores and sends both
  *   key sets (`withLegacyPaletteKeys`, called once, in the API's
  *   `buildChapterPalette`) until every build in

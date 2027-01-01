@@ -19,7 +19,6 @@ import { ChatProvider } from "@/lib/chat/chat-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-realtime-binding";
 import { ChapterPresenceProvider } from "@/lib/providers/chapter-presence-provider";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
-import { ToastBridge } from "../root/toast-bridge";
 
 /**
  * What keeps the new shell live on every page (#6450, the Messages pilot):
@@ -50,7 +49,6 @@ import { ToastBridge } from "../root/toast-bridge";
  *   hold a channel's composer (#8299).
  * - **The meeting recorder** (`RecorderHost`, #8011), for whoever may record
  *   minutes: a recording goes on whichever page the officer reads meanwhile.
- * - **Toasts** the plumbing reports, drawn in the new look (`ToastBridge`).
  *
  * While the shell is drawn from its kept copy and the access check is still
  * out (`useGateOpen`, #8691), only chat's boot work runs: that is what puts
@@ -94,7 +92,6 @@ function LiveBindings() {
         <ReadsNotices enabled={Boolean(userId)} />
       </Suspense>
       <RecorderHost />
-      <ToastBridge />
     </>
   );
 }

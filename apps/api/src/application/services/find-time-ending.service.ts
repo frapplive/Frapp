@@ -99,7 +99,7 @@ interface Ending {
  *
  * It ends when its closing time comes, when it is closed early, or once
  * everyone in the conversation has answered. The five-minute sweep
- * (`ScheduledJobsService.sweepFindTimes`) finds the first and last;
+ * (`FindTimeSweepService`) finds the first and last;
  * `ChatCardService.onFindTimeClosed` tells it of a close at once.
  *
  * It asks, whatever they chose, when there is nothing to go on: times tied,

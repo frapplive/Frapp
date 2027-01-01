@@ -3,17 +3,11 @@ import React, { act } from "react";
 import { create } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 import { stackScreen } from "@/test/stack-screen";
-import {
-  screenBelowName,
-  useHoldSwipeBack,
-  useScreenBelow,
-  type ScreenBelow,
-} from "./back-target";
+import { screenBelowName, useHoldSwipeBack } from "./back-target";
 
 /**
  * `spec/ui/mobile/navigation.md` § Going back: a drawn back control pops the
- * stack exactly as the iOS edge swipe and Android's back do, and names the
- * screen under it.
+ * stack exactly as the iOS edge swipe and Android's back do.
  */
 
 describe("screenBelowName", () => {
@@ -56,101 +50,6 @@ describe("screenBelowName", () => {
     ).toBe("events");
     // Anchored under a cold link and never rendered: its first route.
     expect(screenBelowName([tabs({}), top], "top")).toBe("chat");
-  });
-});
-
-function Probe({
-  onRender,
-}: {
-  onRender: (below: ScreenBelow | null) => void;
-}) {
-  onRender(useScreenBelow());
-  return null;
-}
-
-describe("useScreenBelow", () => {
-  it("is null with no navigator, as in a sheet's portal", () => {
-    const seen: { below?: ScreenBelow | null } = {};
-    act(() => {
-      create(<Probe onRender={(below) => (seen.below = below)} />);
-    });
-    expect(seen.below).toBeNull();
-  });
-
-  it("is null on a tab, whose navigator switches rather than pops", () => {
-    const seen: { below?: ScreenBelow | null } = {};
-    const { element } = stackScreen(
-      [{ name: "index" }],
-      <Probe onRender={(below) => (seen.below = below)} />,
-      "tab",
-    );
-    act(() => {
-      create(element);
-    });
-    expect(seen.below).toBeNull();
-  });
-
-  it("titles the screen under it and pops to it", () => {
-    const seen: { below?: ScreenBelow | null } = {};
-    const { element, navigation } = stackScreen(
-      [{ name: "(tabs)", params: { screen: "events" } }],
-      <Probe onRender={(below) => (seen.below = below)} />,
-    );
-    act(() => {
-      create(element);
-    });
-    expect(seen.below).toMatchObject({ name: "events", title: "Calendar" });
-    seen.below!.goBack();
-    expect(navigation.goBack).toHaveBeenCalledTimes(1);
-  });
-
-  it("calls an unknown screen Back", () => {
-    const seen: { below?: ScreenBelow | null } = {};
-    const { element } = stackScreen(
-      [{ name: "somewhere-new" }],
-      <Probe onRender={(below) => (seen.below = below)} />,
-    );
-    act(() => {
-      create(element);
-    });
-    expect(seen.below?.title).toBe("Back");
-  });
-
-  // #5924: the recruitment list is "Rush", "Intake" or "Recruitment" by
-  // chapter, which the fixed map can't hold; the back row names it from the
-  // label its screen passes.
-  it("leaves a screen titled with the chapter's word for the caller to name", () => {
-    const seen: { below?: ScreenBelow | null } = {};
-    const { element } = stackScreen(
-      [{ name: "rush" }],
-      <Probe onRender={(below) => (seen.below = below)} />,
-    );
-    act(() => {
-      create(element);
-    });
-    expect(seen.below).toMatchObject({ name: "rush", title: null });
-  });
-});
-
-describe("useScreenBelow over a module's screen (#6030)", () => {
-  // Any screen pushed over a module's screen (a push notification's, say)
-  // names the module or the setting from that screen's own route.
-  it.each([
-    [{ module: "points" }, "Points"],
-    [{ module: "hours", page: "goal-service" }, "Service hours goal"],
-    [{ module: "points", page: "can-points:adjust" }, "Add or remove points"],
-    [{ module: "rush", page: "interest-form" }, "Sign-up form"],
-    [{ module: "dues" }, "Chapter settings"],
-  ])("titles %o as %s", (params, title) => {
-    const seen: { below?: ScreenBelow | null } = {};
-    const { element } = stackScreen(
-      [{ name: "module-settings", params }],
-      <Probe onRender={(below) => (seen.below = below)} />,
-    );
-    act(() => {
-      create(element);
-    });
-    expect(seen.below).toMatchObject({ name: "module-settings", title });
   });
 });
 

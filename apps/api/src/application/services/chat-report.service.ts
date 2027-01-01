@@ -987,7 +987,7 @@ export class ChatReportService {
    * Release the reports whose evidence did not release when they resolved
    * (#2481): a Storage outage, a failed read, a process that died between the
    * resolution and the release, or an object a report that had just resolved
-   * was still holding. Hourly, from `ScheduledJobsService`.
+   * was still holding. Hourly, from `ChatReportEvidenceSweepService`.
    *
    * Each tick reads one page of up to {@link EVIDENCE_SWEEP_BATCH} reports
    * resolved more than {@link EVIDENCE_CLAIM_WINDOW_MS} ago, in `id` order

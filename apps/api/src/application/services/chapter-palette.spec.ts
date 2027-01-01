@@ -15,9 +15,8 @@ import {
  * `theme_palette`, each beside the engine key that now holds the same role.
  *
  * Written out, not derived from `@repo/chapter-theme`: a store binary reads
- * these exact strings (`apps/mobile/lib/chapter-branding.ts` reads the first
- * five) and cannot be re-pointed, so a rename anywhere upstream has to fail
- * here. This spec is the only gate on them. `check:api-breaking:shipped`
+ * these exact strings (phone builds read the first five) and cannot be
+ * re-pointed, so a rename anywhere upstream has to fail here. This spec is the only gate on them. `check:api-breaking:shipped`
  * compares the OpenAPI contract, and the contract types `theme_palette` as a
  * free-form object, so a dropped key is invisible to it.
  *

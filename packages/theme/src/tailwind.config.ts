@@ -68,9 +68,7 @@ const CONTROL_STEPS: Record<string, string> = Object.fromEntries(
  * case**: the text is the same hue, so the label read 1.00:1 (#2376). The
  * recipe therefore uses no modifier: `bg-success-tint`, `bg-warning-tint`,
  * `bg-destructive-tint` and `bg-destructive-tint-hover` read `rgba()` tokens
- * from `signet.css`, which have no floor at all, and
- * `status-tint-call-sites.spec.ts` in `apps/web` fails on a
- * `bg-<semantic>/<alpha>` fill anywhere in the Next surfaces. Other modified
+ * from `signet.css`, which have no floor at all. Other modified
  * fills can hit the same trap one call site at a time (a faint `bg-primary/5`
  * under `--foreground` text falls back to a light gold slab), which #2692
  * tracks.
@@ -368,7 +366,12 @@ const config: Partial<Config> = {
        * itself here and does not think to override it.
        */
       fontFamily: {
-        sans: ["var(--font-figtree)", "system-ui", "-apple-system", "sans-serif"],
+        sans: [
+          "var(--font-figtree)",
+          "system-ui",
+          "-apple-system",
+          "sans-serif",
+        ],
         mono: ["var(--font-mono)"],
       },
       keyframes: {

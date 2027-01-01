@@ -23,8 +23,8 @@ import {
   MESSAGE_MENU_WORDS,
   PHOTOS_COPY,
   tooLongRefusal,
+  toastLine,
 } from "@repo/validation";
-import { toastLine } from "../root/toast-bridge";
 import { dismissToast } from "@repo/ui/web/toast";
 
 const errorToasts = vi.hoisted(() => ({

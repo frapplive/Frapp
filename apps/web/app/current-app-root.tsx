@@ -3,15 +3,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { ConnectionPill } from "@/components/shared/connection-pill";
-import { Toaster } from "@/components/ui/toaster";
 import { AppProviders } from "./providers";
 
 /** The route group the new Frapp's pages live in (`spec/ui/cutover.md`). */
 export const NEW_FRAPP_GROUP = "(frapp)";
 
 /**
- * The current app's root: its providers, its connection pill and its
- * toaster, for every page but the new Frapp's.
+ * The current app's root: its providers and its connection pill, for every
+ * page but the new Frapp's.
  *
  * The new tree has its own root (`frapp/root/frapp-root.tsx`, #6447) and
  * must draw under nothing of this app's, so this stands aside for it and
@@ -52,7 +51,6 @@ export function CurrentAppRoot({ children }: { children: ReactNode }) {
       {/* Only for routes with no top bar; the bar carries its own. */}
       <ConnectionPill />
       {children}
-      <Toaster />
     </AppProviders>
   );
 }

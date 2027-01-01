@@ -102,8 +102,7 @@ export type ChapterPaletteBuild = {
  *
  * **Both key sets, added here and nowhere else.** The engine returns the
  * `--accent-*` keys. Phone builds already in the stores read the same roles
- * under `--signet-accent-*` (`apps/mobile/lib/chapter-branding.ts`), so the
- * map written is `withLegacyPaletteKeys(...)`: every key twice, with equal
+ * under `--signet-accent-*`, so the map written is `withLegacyPaletteKeys(...)`: every key twice, with equal
  * values. Every path that stores or returns a palette takes it from this
  * build, so none maps keys itself. The legacy keys go when every build in
  * `apps/mobile/store/shipped-builds.json` reads the new ones. The contract
@@ -170,7 +169,7 @@ export function disclosedContrastChecks(
  * The columns a palette write sets, always together (#1165).
  *
  * `theme_palette_engine_version` is how a stored palette says which engine
- * wrote it, and the hourly sweep (`ScheduledJobsService.sweepStalePalettes`)
+ * wrote it, and the hourly sweep (`StalePaletteSweepService`)
  * recomputes any row that is behind the running engine. A palette written
  * without its stamp therefore reads as stale and gets recomputed on the next
  * tick, which is harmless. A stamp written without its palette would mark a

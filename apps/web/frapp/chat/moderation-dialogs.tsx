@@ -23,8 +23,7 @@ import {
   type MuteTarget,
 } from "@repo/hooks/moderation-forms";
 import type { MetIn } from "@repo/hooks/shared-conversations-cache";
-import { CONTROL_WORDS } from "@repo/validation";
-import { toastLine } from "../root/toast-bridge";
+import { CONTROL_WORDS, toastLine } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
