@@ -116,6 +116,7 @@
 @import "./points/points.css";
 @import "./progress/progress.css";
 @import "./prospect/prospect.css";
+@import "./quest-board/quest-board.css";
 @import "./radio/radio.css";
 @import "./rating/rating.css";
 @import "./reaction-chip/reaction-chip.css";

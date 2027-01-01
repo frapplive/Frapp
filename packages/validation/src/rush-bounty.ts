@@ -49,4 +49,47 @@ export const RUSH_BOUNTY_WORDS = {
   sendBack: "Send back",
   end: "Take it down",
   empty: "No bounties posted yet.",
+  emptyRun: "Post the first bounty.",
+  nothingToCheck: "Nothing to check.",
+  noQuests: "No quests yet.",
+  noStandings: "Nobody has earned any yet.",
+  bounty: "bounty",
+  edit: "Edit",
+  cantLoad: "Couldn't load the bounties.",
+  loading: "Loading bounties",
+  ended: "Ended",
+  youDidIt: (times: number) => (times === 1 ? "Done once" : `Done ${times} times`),
+} as const;
+
+/** The post and edit form's words. */
+export const RUSH_BOUNTY_FORM_WORDS = {
+  postTitle: "Post a bounty",
+  editTitle: "Edit bounty",
+  post: "Post",
+  save: "Save",
+  title: "What to do",
+  details: "What counts",
+  points: "Points",
+  perMember: "Times each member can do it",
+  seats: "Places",
+  everyTime: "No limit",
+  needsProspect: "Name the prospect",
+  endsOn: "Last day",
+  missingTitle: "Say what to do first",
+  badPoints: (min: number, max: number) => `Points go from ${min} to ${max.toLocaleString("en-US")}`,
+  badCount: (max: number) => `Pick a number from 1 to ${max}`,
+} as const;
+
+/** The turn-in and send-back forms' words. */
+export const RUSH_BOUNTY_PROOF_WORDS = {
+  turnInTitle: "Turn in",
+  proof: "What you did",
+  prospect: "Prospect",
+  pickProspect: "Pick a prospect",
+  missingProof: "Say what you did first",
+  missingProspect: "Pick the prospect first",
+  sendBackTitle: "Send back",
+  reason: "What's missing",
+  missingReason: "Say what's missing first",
+  sentBackBecause: (reason: string) => `Sent back: ${reason}`,
 } as const;

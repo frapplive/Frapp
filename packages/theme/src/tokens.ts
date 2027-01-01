@@ -822,6 +822,14 @@ export const size = {
   cityColumn: 120,
   companyColumn: 160,
   emailColumn: 208,
+  /**
+   * The bounty board (#9507): the narrowest a pinned notice gets before the
+   * next one wraps under it, the wax seal its points are pressed in, and the
+   * nail it hangs from.
+   */
+  questNotice: 184,
+  questSeal: 52,
+  questNail: 12,
 } as const;
 
 export type SizeToken = keyof typeof size;

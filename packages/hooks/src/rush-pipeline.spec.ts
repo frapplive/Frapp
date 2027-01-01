@@ -60,6 +60,8 @@ describe("rushPipelineAccess (#5924)", () => {
     invite: false,
     viewResults: false,
     manage: false,
+    bounties: false,
+    runBounties: false,
   };
 
   it.each([null, undefined, []])(
@@ -111,7 +113,14 @@ describe("rushPipelineAccess (#5924)", () => {
       bid: true,
       runVote: true,
       invite: true,
+      bounties: true,
     });
+  });
+
+  it("opens the bounty board to whoever runs it, even without rush:add", () => {
+    expect(
+      rushPipelineAccess(["members:view", "rush:view", "rush:bounties"]),
+    ).toEqual({ ...none, view: true, bounties: true, runBounties: true });
   });
 });
 
