@@ -85,6 +85,18 @@ const add = (
   stack: readonly Paint[],
 ) => pairs.push({ what, textToken, text, on, stack });
 
+// The bounty board (#9507): its sign on the wood, a notice's words on its
+// parchment, and the points in the wax seal.
+for (const [on, paint] of [
+  ["the quest board, lit", paper.wood],
+  ["the quest board, far end", paper.woodEnd],
+] as const) {
+  add("The board's sign", "paper-ink-light", paper.inkLight, on, [paint]);
+}
+add("A notice's title", "paper-ink", paper.ink, "a notice", [paper.parchment]);
+add("A notice's facts", "paper-ink-muted", paper.inkMuted, "a notice", [paper.parchment]);
+add("A notice's points", "paper-ink-light", paper.inkLight, "the seal", [paper.seal]);
+
 // The ways about a calendar on the wall, on its band from end to end.
 for (const [on, paint] of [
   ["the month's band, lit", paper.coral],
