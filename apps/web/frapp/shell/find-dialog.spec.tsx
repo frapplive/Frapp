@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SEARCH_WORDS } from "@repo/validation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const announcements = { id: "ch1", name: "announcements", type: "text" };
 const state = vi.hoisted(() => ({
@@ -180,6 +180,14 @@ function draw() {
     field: screen.getByPlaceholderText("Search Northfield"),
   };
 }
+
+// The clock is held: a day in the year being read is said without its year.
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 29, 12));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /** Search (R10Find, R10FindTyped, R15Shell's empty search), as drawn. */
 describe("the search dialog", () => {

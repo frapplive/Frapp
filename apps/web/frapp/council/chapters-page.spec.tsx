@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { plateOf } from "@repo/theme/paper";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_PLACES, nothingMatchesLine } from "@repo/validation";
 import type { CouncilChapterOfficers } from "@repo/hooks/council-officers";
 import type { CouncilJob } from "@repo/validation";
@@ -264,6 +264,14 @@ const OFFICERS = [
   ]),
   president("chapter-3", "Theta Xi", "open"),
 ];
+
+// The clock is held: a day in the year being read is said without its year.
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 29, 12));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

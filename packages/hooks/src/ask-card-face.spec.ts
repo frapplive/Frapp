@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACT_COPY, TASK_NO_DUE_DATE_LABEL } from "@repo/validation";
 import {
   askAgendaFace,
@@ -22,6 +22,14 @@ const directory = {
 
 const words = (face: ReturnType<typeof askTaskFace>) =>
   face.details.map((detail) => detail.words);
+
+// The clock is held: a day in the year being read is said without its year.
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 29, 12));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("a suggested task", () => {
   const task = {

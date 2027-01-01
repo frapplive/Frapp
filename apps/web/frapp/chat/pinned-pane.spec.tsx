@@ -112,6 +112,14 @@ function pane(props: Partial<Parameters<typeof PinnedPane>[0]> = {}) {
   return { ...handlers, ...view };
 }
 
+// The clock is held: a day in the year being read is said without its year.
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 29, 12));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   pins.data = [];
   pins.isError = false;

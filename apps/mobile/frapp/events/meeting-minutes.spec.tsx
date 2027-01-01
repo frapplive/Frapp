@@ -142,6 +142,14 @@ function posted(canEdit = false): Posted {
   };
 }
 
+// The clock is held: a day in the year being read is said without its year.
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 29, 12));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("posted minutes with no event on the phone (#7809)", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {

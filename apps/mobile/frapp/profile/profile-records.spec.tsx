@@ -238,6 +238,14 @@ const field = (label: string) =>
       node.props.accessibilityLabel === label,
   );
 
+// The clock is held: a day in the year being read is said without its year.
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 29, 12));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   pointWords.current = { point: "point", points: "points" };

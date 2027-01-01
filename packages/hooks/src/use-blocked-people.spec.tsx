@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeSuggestionServer } from "./suggestion-fixtures";
 import { createHookWrapper } from "./test-utils";
 import {
@@ -56,6 +56,14 @@ function blocked({
 
 const TESS = row("tess", "Tess Vaughn", "Northfield");
 const elsewhere = { id: "b1", created_at: "2026-12-01T12:00:00.000Z" };
+
+// The clock is held: a day in the year being read is said without its year.
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 29, 12));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("Settings' Blocked members (#8869)", () => {
   it("names your chapter's, and says only when for another chapter's", async () => {

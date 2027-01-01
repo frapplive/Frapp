@@ -150,6 +150,14 @@ import { findableStates, findableSwitches } from "@repo/hooks/findable-states";
 import { CHAT_PAGE_WORDS } from "@repo/hooks/settings-notifications";
 import { SkeletonRow } from "@repo/ui/phone/skeleton";
 
+// The clock is held: a day in the year being read is said without its year.
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 29, 12));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 /** Settings › Chat on the phone (3F2, #7444; R12Phones). */
 describe("the phone's Chat settings", () => {
   const router = vi.mocked(useRouter)();

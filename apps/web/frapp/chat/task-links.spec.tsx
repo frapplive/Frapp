@@ -125,6 +125,14 @@ const task = (
   ...extra,
 });
 
+// The clock is held: a day in the year being read is said without its year.
+beforeEach(() => {
+  vi.setSystemTime(new Date(2026, 11, 29, 12));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   state.tasksOn = true;
   state.eventsOn = false;
