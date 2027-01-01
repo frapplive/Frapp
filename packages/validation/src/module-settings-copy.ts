@@ -225,7 +225,9 @@ export const RUSH_SETTINGS_COPY = {
     hidden: "Hidden",
     show: (label: string) => `Show ${label} on the board`,
     failed: "Couldn't save the stages",
+    loading: "Loading the stages",
     loadFailed: "Couldn't load the stages.",
+    refreshFailed: "Couldn't refresh the stages.",
   },
   tags: {
     title: "Tags",
@@ -236,7 +238,9 @@ export const RUSH_SETTINGS_COPY = {
     deleteTitle: (label: string) => `Delete ${label}?`,
     deleteBody: "It comes off every prospect tagged with it.",
     deleteAction: "Delete tag",
+    loading: "Loading the tags",
     loadFailed: "Couldn't load the tags.",
+    refreshFailed: "Couldn't refresh the tags.",
   },
   stagesAndTagsFailed: "Couldn't load the stages and tags.",
 } as const;

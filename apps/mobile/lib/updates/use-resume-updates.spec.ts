@@ -5,6 +5,7 @@ import {
   LAUNCH_BACKGROUND,
   LAUNCH_EMBLEM_SIZE,
 } from "@/lib/launch/launch-look";
+import { trackUpload } from "@/lib/uploads-in-flight";
 
 const state = vi.hoisted(() => ({
   updates: {
@@ -172,6 +173,26 @@ describe("useResumeUpdates", () => {
     state.listener?.("active");
     vi.advanceTimersByTime(RELOAD_SETTLE_MS);
     expect(state.updates.reloadAsync).not.toHaveBeenCalled();
+  });
+
+  it("never reloads over an upload, which starts over on the same return", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    const upload = Promise.withResolvers<void>();
+    const counted = trackUpload(() => upload.promise);
+    renderHook(() => useResumeUpdates());
+    state.updates.latestContext = { isUpdatePending: true };
+    const awayAndBack = () => {
+      state.listener?.("background");
+      vi.advanceTimersByTime(AWAY_BEFORE_APPLY_MS);
+      state.listener?.("active");
+      vi.advanceTimersByTime(RELOAD_SETTLE_MS);
+    };
+    awayAndBack();
+    expect(state.updates.reloadAsync).not.toHaveBeenCalled();
+    upload.resolve();
+    await counted;
+    awayAndBack();
+    expect(state.updates.reloadAsync).toHaveBeenCalledTimes(1);
   });
 
   it("leaves a return through a link or a notification tap where it was going", () => {

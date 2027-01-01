@@ -155,6 +155,8 @@ jobs:
             pglite:
               - 'supabase/migrations/**'
               - 'scripts/pglite/**'
+              # Which migrations the change adds.
+              - 'scripts/ci/lib/migration-files.mjs'
               # The two-connection lock harnesses the job runs after the PGlite gate (#4862).
               - 'scripts/db-race/**'
               # The job's Postgres (#8127).
@@ -1086,6 +1088,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # the commit this one lands on, for the redefined functions' diffs
 
       # Started by a step, not `services:`, so its image comes from mirror.gcr.io first and
       # Docker Hub second (#8127): a service container's pull has one source and only a few
@@ -1099,7 +1102,7 @@ jobs:
           install: ci
 
       - name: Apply migrations to PGlite + assert schema landmarks
-        run: npm run check:pglite-migrations
+        run: npm run check:pglite-migrations -- --base HEAD^1
 
       # Two connections overlap `delete_role` and `set_member_role_ids` for real
       # (#4862): in each order the second call waits on the first and ends

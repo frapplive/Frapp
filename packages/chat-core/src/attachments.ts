@@ -153,9 +153,10 @@ const UPLOAD_PROGRESS_STEP = 0.04;
 /**
  * The share of an upload to draw next, from what was last drawn (`shown`)
  * and what the upload reports sent, or null when it isn't worth a render.
- * Both apps' composers feed their rings through it; the end always draws.
+ * Both apps' composers feed their rings through it; the end always draws, and
+ * so does a fall, which is an upload that started over.
  */
 export function nextUploadProgress(shown: number, sent: number): number | null {
   const now = Math.min(1, Math.max(0, sent));
-  return now - shown < UPLOAD_PROGRESS_STEP && now < 1 ? null : now;
+  return Math.abs(now - shown) < UPLOAD_PROGRESS_STEP && now < 1 ? null : now;
 }

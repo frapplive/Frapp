@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  OFFLINE_WORD,
   RUSH_STAGE_CATEGORIES,
   RUSH_STAGE_CATEGORY_LABELS,
   RUSH_STAGE_LABEL_MAX,
@@ -7,9 +8,15 @@ import {
   SORTABLE_WORDS,
   type RushStageCategory,
 } from "@repo/validation";
-import { RECRUITMENT_WORDS as WORDS } from "./recruitment-settings";
+import { useScreenRead } from "./first-try";
+import {
+  RECRUITMENT_WORDS as WORDS,
+  useRecruitmentStages,
+  useRecruitmentTags,
+} from "./recruitment-settings";
 import { rushStageColour } from "./rush-people";
 import type { StageDraft } from "./rush-stage-drafts";
+import type { Tell } from "./use-failure-line";
 import type { RushTag } from "./use-rush-pipeline";
 
 /**
@@ -17,8 +24,7 @@ import type { RushTag } from "./use-rush-pipeline";
  * one model for web's views (`apps/web/frapp/settings/recruitment-lists.tsx`)
  * and the phone's screens (`apps/mobile/frapp/settings/recruitment-lists.tsx`).
  * The stage edits work on the whole draft list, since every change sends the
- * whole list (`useRecruitmentStages`); each app draws its own rows and
- * passes its own icons.
+ * whole list (`useRecruitmentStages`); each app only draws.
  */
 
 /** A client key for a stage added here and not yet saved. */
@@ -131,42 +137,7 @@ export function stagePlaces(drafts: readonly StageDraft[]) {
 }
 
 /** Where a new stage starts: with the ones the chapter has met. */
-export const NEW_STAGE_AFTER: RushStageCategory = "met";
-
-/** A stage's Rename button's words: "Rename Contacted". */
-export const renameStageLabel = (label: string) => `${WORDS.rename} ${label}`;
-
-/** A tag's Rename and Delete, held while offline. */
-export function tagMenuEntries<Icon>(
-  tag: RushTag,
-  {
-    offline,
-    icons,
-    onRename,
-    onDelete,
-  }: {
-    offline: boolean;
-    icons: { rename: Icon; delete: Icon };
-    onRename: (tag: RushTag) => void;
-    onDelete: (tag: RushTag) => void;
-  },
-) {
-  return [
-    {
-      label: WORDS.rename,
-      icon: icons.rename,
-      disabled: offline,
-      onSelect: () => onRename(tag),
-    },
-    {
-      label: WORDS.tags.deleteAction,
-      icon: icons.delete,
-      danger: true,
-      disabled: offline,
-      onSelect: () => onDelete(tag),
-    },
-  ];
-}
+const NEW_STAGE_AFTER: RushStageCategory = "met";
 
 /** The dialog (web) or sheet (phone) a stage's or a tag's new name is typed in. */
 export type NameEditorProps = {
@@ -178,11 +149,61 @@ export type NameEditorProps = {
   onSave: (name: string) => void;
 };
 
-/** The stage being renamed, and its name editor. */
-export function useStageRename(
-  replace: (rowKey: string, patch: Partial<StageDraft>) => void,
-) {
+/** A stage's or a tag's name as it is typed. Mounted once per opening. */
+export function useNameForm({
+  value,
+  onSave,
+}: Pick<NameEditorProps, "value" | "onSave">) {
+  const [name, setName] = useState(value);
+  const trimmed = name.trim();
+  return {
+    name,
+    setName,
+    /** Closing would lose something. */
+    changed: name !== value,
+    /** Why it can't be saved yet. */
+    unmet: trimmed ? null : WORDS.nameMissing,
+    save: () => {
+      if (trimmed) onSave(trimmed);
+    },
+  };
+}
+
+/** A new stage: its name, and the one it goes after. Mounted once per opening. */
+export function useNewStageForm({
+  onAdd,
+  onClose,
+}: {
+  onAdd: (category: RushStageCategory, name: string) => void;
+  onClose: () => void;
+}) {
+  const [after, setAfter] = useState(NEW_STAGE_AFTER);
+  return {
+    after,
+    setAfter,
+    onSave: (name: string) => {
+      onAdd(after, name);
+      onClose();
+    },
+  };
+}
+
+/** The Stages list: its rows, what each can do, and the form for a new one. */
+export function useStagesList({
+  tell,
+  isOffline,
+}: {
+  tell: Tell;
+  isOffline: boolean;
+}) {
+  const { access, pipeline, drafts, problem, change } = useRecruitmentStages({
+    tell,
+  });
+  const { replace, move, add } = stageListEdits(drafts, change, tell);
   const [renaming, setRenaming] = useState<StageDraft | null>(null);
+  const [adding, setAdding] = useState(false);
+  const rows = stageRows(drafts);
+  const editable = access.manage && !isOffline;
   const nameEditor: NameEditorProps = {
     open: renaming !== null,
     title: WORDS.renameStage,
@@ -194,19 +215,59 @@ export function useStageRename(
       setRenaming(null);
     },
   };
-  return { setRenaming, nameEditor };
+  return {
+    ...useScreenRead(pipeline, WORDS.stages),
+    /** This role changes the stages; any other reads them. */
+    canManage: access.manage,
+    /** They can be changed now: not while offline. */
+    editable,
+    movable: editable && rows.some(({ row }) => !row.fixed),
+    move,
+    rows: rows.map(({ draft, colour, row }) => ({
+      colour,
+      row,
+      rename: {
+        label: `${WORDS.rename} ${draft.label}`,
+        open: () => setRenaming(draft),
+      },
+      /** Whether the board shows it. */
+      shown: {
+        label: WORDS.stages.show(draft.label),
+        checked: !draft.hidden,
+        change: (shown: boolean) => replace(draft.rowKey, { hidden: !shown }),
+      },
+    })),
+    /** Why the last change wasn't saved. */
+    problem,
+    nameEditor,
+    newStage: {
+      open: adding,
+      setOpen: setAdding,
+      unmet: isOffline ? OFFLINE_WORD : null,
+      places: stagePlaces(drafts),
+      add,
+    },
+  };
 }
 
-/**
- * The tag being renamed, with its name editor, and the one being deleted,
- * whose confirm closes once the delete is through.
- */
-export function useTagEditing(tags: {
-  rename: (tag: RushTag, name: string) => Promise<unknown>;
-  remove: (tag: RushTag) => Promise<unknown>;
+/** The Tags list: by name, with add, rename and delete. */
+export function useTagsList({
+  tell,
+  isOffline,
+}: {
+  tell: Tell;
+  isOffline: boolean;
 }) {
+  const { access, pipeline, tags, full, add, rename, remove } =
+    useRecruitmentTags({ tell });
   const [renaming, setRenaming] = useState<RushTag | null>(null);
   const [deleting, setDeleting] = useState<RushTag | null>(null);
+  const [removing, setRemoving] = useState(false);
+  // The empty list's button puts the line to type the first tag in its place.
+  const [adding, setAdding] = useState(false);
+  const canManage = access.manage;
+  const unmet = isOffline ? OFFLINE_WORD : null;
+  const none = tags.length === 0 && !adding;
   const nameEditor: NameEditorProps = {
     open: renaming !== null,
     title: WORDS.renameTag,
@@ -214,18 +275,62 @@ export function useTagEditing(tags: {
     maxLength: RUSH_TAG_LABEL_MAX,
     onClose: () => setRenaming(null),
     onSave: (name) => {
-      if (renaming) void tags.rename(renaming, name);
+      if (renaming) void rename(renaming, name);
       setRenaming(null);
     },
   };
   return {
-    setRenaming,
+    ...useScreenRead(pipeline, WORDS.tags),
+    /** This role changes the tags; any other reads them. */
+    canManage,
+    tags,
+    /** What a tag's "..." or long press offers, held while offline. */
+    menuOf: (tag: RushTag) => [
+      {
+        label: WORDS.rename,
+        icon: "edit" as const,
+        disabled: isOffline,
+        onSelect: () => setRenaming(tag),
+      },
+      {
+        label: WORDS.tags.deleteAction,
+        icon: "delete" as const,
+        danger: true,
+        disabled: isOffline,
+        onSelect: () => setDeleting(tag),
+      },
+    ],
+    /** No tags yet: the empty place, with its button for who can add one. */
+    empty: none
+      ? { onAdd: canManage ? () => setAdding(true) : undefined, unmet }
+      : null,
+    /** The line a tag is typed in, or `null` where there is none to add. */
+    addLine:
+      canManage && !full && !none
+        ? { autoFocus: adding, disabled: isOffline, onAdd: add }
+        : null,
+    /** The chapter has all the tags it can. */
+    full: canManage && full,
     nameEditor,
-    deleting,
-    setDeleting,
-    confirmDelete: () => {
-      if (!deleting) return;
-      void tags.remove(deleting).then(() => setDeleting(null));
+    /** Delete's question, which stays up until the delete is through. */
+    deletion: {
+      open: deleting !== null,
+      words: {
+        title: deleting ? WORDS.tags.deleteTitle(deleting.label) : "",
+        body: WORDS.tags.deleteBody,
+        action: WORDS.tags.deleteAction,
+      },
+      unmet,
+      pending: removing,
+      cancel: () => setDeleting(null),
+      confirm: () => {
+        if (!deleting || removing) return;
+        setRemoving(true);
+        void remove(deleting).then((gone) => {
+          setRemoving(false);
+          if (gone) setDeleting(null);
+        });
+      },
     },
   };
 }

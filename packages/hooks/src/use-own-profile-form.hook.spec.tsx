@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAllKeptDrafts } from "./kept-drafts";
 import { OWN_PROFILE_WORDS, ownProfileOf } from "./own-profile";
 import {
@@ -48,6 +48,14 @@ beforeEach(() => {
 });
 
 describe("useOwnProfileForm", () => {
+  // Before the year Maya graduates.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("has nothing to save until something changes, and names what did", () => {
     const { result } = open();
     expect(result.current.savable).toBe(false);

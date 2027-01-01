@@ -24,6 +24,10 @@
 //     `financial_invoices`, which carry none (#423). Posture alone cannot see
 //     a policy whose predicate is wrong but whose shape is fine.
 //
+// It also prints what the change's own migrations alter in each function they
+// redefine, and fails when one takes back the version before it
+// (`function-changes.mjs`).
+//
 // Out of reach: Realtime, Presence, and GoTrue with real JWTs — the enforcement
 // tier stubs the two `auth.*` functions rather than minting a token, so claims
 // beyond `sub` and `role` are not exercised here. That half stays with the
@@ -59,6 +63,12 @@ import {
   DEFAULT_PRIVILEGES_SQL,
   SUPABASE_ROLES_SQL,
 } from "./bootstrap.mjs";
+import {
+  introducedMigrations,
+  readLocalMigrations,
+  readMigrationVersionsAtRef,
+} from "../ci/lib/migration-files.mjs";
+import { functionWatch, reportFunctionChanges } from "./function-changes.mjs";
 import { REPO_ROOT, db, missing } from "./harness.mjs";
 import { runTiers } from "./tier-list.mjs";
 
@@ -72,6 +82,24 @@ if (files.length === 0) {
   console.error(`No .sql files found in ${MIGRATIONS_DIR}`);
   process.exit(1);
 }
+
+// The migrations this change adds, for the redefined functions' diffs. CI names
+// the base; here it is `origin/main`, and without one there is nothing to compare.
+const baseArg = process.argv.indexOf("--base");
+const base = baseArg === -1 ? "origin/main" : process.argv[baseArg + 1];
+let introduced = new Set();
+try {
+  introduced = new Set(
+    introducedMigrations({
+      head: readLocalMigrations(MIGRATIONS_DIR),
+      base: readMigrationVersionsAtRef({ ref: base }),
+    }).map((migration) => migration.file),
+  );
+} catch (e) {
+  if (baseArg !== -1) throw e;
+  console.log(`No ${base} here, so redefined functions aren't compared.`);
+}
+const watch = functionWatch(db, introduced);
 
 // What a bare Postgres needs before the migrations apply as they do on hosted
 // Supabase: the `auth.*` stubs, Supabase's four roles, and its default
@@ -98,7 +126,10 @@ for (const f of files) {
       ms: performance.now() - start,
       err: String(e?.message ?? e),
     });
+    // It may have left its transaction open, and the run fails either way.
+    continue;
   }
+  await watch.after(f, sql);
 }
 
 const totalApplyMs = performance.now() - tApplyStart;
@@ -120,6 +151,8 @@ if (failed.length > 0) {
   process.exit(1);
 }
 
+const undone = reportFunctionChanges(watch.changes);
+
 // ─── Tiers ──────────────────────────────────────────────────────────────────
 //
 // Every file in `tiers/`, in filename order, each awaited before the next
@@ -138,8 +171,13 @@ if (missing > 0) {
   console.error(
     `\nFAILED: ${missing} schema landmark / RLS smoke assertion(s) missing or wrong.`,
   );
-  process.exit(1);
 }
+if (undone > 0) {
+  console.error(
+    `\nFAILED: ${undone} redefined function(s) take back the last change to them. See UNDOES above.`,
+  );
+}
+if (missing > 0 || undone > 0) process.exit(1);
 
 console.log(
   "\nOK — all migrations applied; schema landmarks + RLS smoke assertions present.",

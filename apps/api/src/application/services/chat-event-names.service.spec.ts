@@ -12,7 +12,7 @@ const CHAPTER = 'ch-1';
 const WORDS = { name: 'Spring formal', line: SPRING_LINE };
 const LONDON_WORDS = {
   name: 'Spring formal',
-  line: '"Spring formal" — Saturday, March 6, 2027, 7–11 PM at The Lodge',
+  line: '"Spring formal" — Saturday, March 6, 2055, 7–11 PM at The Lodge',
 };
 
 const viewer = (

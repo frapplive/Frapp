@@ -400,6 +400,21 @@ describe("your page", () => {
     expect(screen.queryByLabelText("Status")).toBeNull();
   });
 
+  it("holds custom status open while it saves", async () => {
+    const user = userEvent.setup();
+    state.settings.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await user.click(screen.getByRole("button", { name: "Status: Online" }));
+    await user.click(
+      screen.getByRole("menuitem", { name: "Set a custom status" }),
+    );
+    await user.type(screen.getByLabelText("Status"), "At practice");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByLabelText("Status")).toHaveValue("At practice");
+    expect(screen.queryByText("Discard your changes?")).toBeNull();
+  });
+
   it("closes custom status on Escape when untouched and asks before discarding a typed line", async () => {
     const user = userEvent.setup();
     open();

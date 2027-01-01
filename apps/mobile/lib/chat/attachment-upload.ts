@@ -13,11 +13,13 @@ import {
   type DatedAsset,
 } from "@/lib/photo-capture-date";
 import { measureImage, withImage } from "@/lib/render-image";
+import { againOnReturn } from "@/lib/return-from-background";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import {
   chatPickLinks,
   chatUploadLink,
   type RequestChatUploadUrls,
+  UPLOAD_LINK_LIFE_MS,
 } from "@repo/hooks/pick-upload-links";
 import { CHAT_FILE_LIMIT, maybeSeeThrough } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
@@ -856,53 +858,27 @@ interface UploadPickedImageOptions {
 /**
  * PUT a picked photo to a freshly minted signed URL. Never throws: a refused
  * mint or a failed PUT comes back as a sentence.
+ *
+ * One cut off by leaving the app starts over when the member comes back, as
+ * their own Try again would (`againOnReturn`).
  */
 async function uploadPickedImageUntracked(
   image: PickedImage,
+  /** Asked again for a second try: the first may have spent its link. */
   requestUploadUrl: RequestSignedUpload,
-  {
-    previewUri = null,
-    failedCopy = UPLOAD_FAILED,
-    onProgress,
-    signal,
-  }: UploadPickedImageOptions = {},
+  options: UploadPickedImageOptions = {},
 ): Promise<Exclude<ImageUploadResult, { status: "cancelled" }>> {
+  const { failedCopy = UPLOAD_FAILED, onProgress, signal } = options;
   try {
-    const ticket = await requestUploadUrl(signedUploadBody(image, previewUri));
-    const { signedUrl, storagePath } = readSignedUpload(ticket);
-    const previewTicket = previewUri ? readPreviewUpload(ticket) : null;
-
-    // Both PUTs at once: the preview is a fraction of the original's bytes,
-    // so it adds next to nothing to the wait.
-    const [, previewOk] = await Promise.all([
-      recordUpload(() =>
-        putFile(signedUrl, image.uri, image.contentType, {
-          onProgress,
-          signal,
-        }),
-      ),
-      previewTicket && previewUri
-        ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg", {
-            signal,
-          }).then(
-            () => true,
-            () => false,
-          )
-        : false,
-    ]);
-
-    return {
-      status: "uploaded",
-      image: {
-        storagePath,
-        filename: image.filename,
-        contentType: image.contentType,
-        byteSize: image.byteSize,
-        ...(previewOk && previewTicket
-          ? { previewStoragePath: previewTicket.storagePath }
-          : {}),
+    const uploaded = await againOnReturn(
+      () => putPickedImage(image, requestUploadUrl, options),
+      {
+        worthAnother: canRetryUpload,
+        onAgain: () => onProgress?.(0),
+        signal,
       },
-    };
+    );
+    return { status: "uploaded", image: uploaded };
   } catch (err) {
     recordUploadFailure(err);
     const retryable = canRetryUpload(err);
@@ -919,6 +895,46 @@ async function uploadPickedImageUntracked(
   }
 }
 
+/** One try of {@link uploadPickedImage}. */
+async function putPickedImage(
+  image: PickedImage,
+  requestUploadUrl: RequestSignedUpload,
+  { previewUri = null, onProgress, signal }: UploadPickedImageOptions,
+): Promise<UploadedImage> {
+  const ticket = await requestUploadUrl(signedUploadBody(image, previewUri));
+  const { signedUrl, storagePath } = readSignedUpload(ticket);
+  const previewTicket = previewUri ? readPreviewUpload(ticket) : null;
+
+  // Both PUTs at once: the preview is a fraction of the original's bytes,
+  // so it adds next to nothing to the wait.
+  const [, previewOk] = await Promise.all([
+    recordUpload(() =>
+      putFile(signedUrl, image.uri, image.contentType, {
+        onProgress,
+        signal,
+      }),
+    ),
+    previewTicket && previewUri
+      ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg", {
+          signal,
+        }).then(
+          () => true,
+          () => false,
+        )
+      : false,
+  ]);
+
+  return {
+    storagePath,
+    filename: image.filename,
+    contentType: image.contentType,
+    byteSize: image.byteSize,
+    ...(previewOk && previewTicket
+      ? { previewStoragePath: previewTicket.storagePath }
+      : {}),
+  };
+}
+
 /**
  * The mint, the PUT and the preview copy, as one upload. Counted as an upload until it settles, so Restart to update
  * waits for it (`lib/uploads-in-flight.ts`, #7103).
@@ -929,8 +945,40 @@ export function uploadPickedImage(
   return trackUpload(() => uploadPickedImageUntracked(...args));
 }
 
+/**
+ * The links one file of a batch PUTs to, for {@link uploadPickedImage}, which
+ * asks again for a second try: the one asked for with the rest (`batch`) the
+ * first time, unless the file waited so long for its turn that it has lapsed,
+ * then ones asked for alone (`own`).
+ */
+export function batchLink(
+  batch: Promise<unknown>,
+  own: RequestSignedUpload,
+): RequestSignedUpload {
+  const lapses = batch.then(() => Date.now() + UPLOAD_LINK_LIFE_MS);
+  // Heard only once the file's turn comes; one removed first never listens,
+  // so its failure is not left unhandled.
+  lapses.catch(() => undefined);
+  let spent = false;
+  return async (body) => {
+    if (!spent) {
+      spent = true;
+      if ((await lapses) > Date.now()) return batch;
+    }
+    return own(body);
+  };
+}
+
 /** How much of an upload has gone up, from 0 to 1. */
 export type UploadProgress = (sent: number) => void;
+
+/** The phone's copy of the file went before it was sent. */
+class UploadFileGoneError extends Error {
+  constructor() {
+    super("The file to upload has gone.");
+    this.name = "UploadFileGoneError";
+  }
+}
 
 /**
  * PUT the file at `uri` to a signed upload URL. Resolves on a 2xx, and
@@ -961,8 +1009,8 @@ async function putFile(
     // the request to the system's background transfer daemon: it is built
     // to survive the app being suspended, not to be quick, and it added
     // seconds to every upload while the member watched. The trade: a
-    // foreground task stops if the app is suspended mid-PUT, and the caller
-    // reports a failure the member can retry (the photo's tile does). With
+    // foreground task stops if the app is suspended mid-PUT, and
+    // `uploadPickedImage` starts it over when the member is back. With
     // photos shrunk first (`PHOTO_MAX_EDGE`) a PUT is a second or two.
     sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
   };
@@ -973,11 +1021,21 @@ async function putFile(
   });
   const stop = () => void task.cancelAsync().catch(() => undefined);
   signal?.addEventListener("abort", stop, { once: true });
-  const response = await abortable(task.uploadAsync(), signal).finally(() =>
-    signal?.removeEventListener("abort", stop),
-  );
-  // No answer at all is a failure with no status.
-  if (!response) throw new Error("The upload got no answer.");
+  const response = await abortable(task.uploadAsync(), signal)
+    .catch(async (error: unknown) => {
+      if (signal?.aborted) throw error;
+      // A file that has gone fails with the same code as a lost connection,
+      // and that is a fault of ours to hear of.
+      const file = await FileSystem.getInfoAsync(uri).catch(() => null);
+      throw file?.exists === false ? new UploadFileGoneError() : error;
+    })
+    .finally(() => signal?.removeEventListener("abort", stop));
+  // No answer at all, without an error either: the phone dropped the request.
+  if (!response) {
+    throw Object.assign(new Error("The upload got no answer."), {
+      failure: "network",
+    });
+  }
   if (response.status < 200 || response.status >= 300) {
     throw new SignedUploadError(
       storageRefusalStatus(response.status, response.body),
@@ -1279,7 +1337,7 @@ function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
  */
 async function sendChatPhoto(
   prepared: PreparedChatPhoto,
-  ticket: () => Promise<unknown>,
+  ticket: RequestSignedUpload,
   /** Told how much of the photo has gone up, 0 to 1, for its ring. */
   onProgress?: UploadProgress,
   signal?: AbortSignal,
@@ -1325,16 +1383,7 @@ export async function uploadChatPhoto(
   if (prepared.status !== "ready") return prepared;
   return sendChatPhoto(
     prepared,
-    () =>
-      chatUploadLink(
-        requestUploadUrls,
-        channelId,
-        chatPhotoUploadBody(prepared),
-        {
-          forThread: options?.forThread,
-          signal: options?.signal,
-        },
-      ),
+    (body) => chatUploadLink(requestUploadUrls, channelId, body, options),
     onProgress,
     options?.signal,
   );
@@ -1371,11 +1420,13 @@ export function uploadChatPick(
   ) => Promise<AttachmentPickResult>
 > {
   const forThread = options?.forThread === true;
-  const pick = chatPickLinks(
-    picked.length,
-    channelId,
-    forThread,
-    requestUploadUrls,
+  // One request for every photo, so cut off it would fail them all, the ones
+  // still waiting for a slot included.
+  const pick = chatPickLinks(picked.length, channelId, forThread, (request) =>
+    againOnReturn(() => requestUploadUrls(request), {
+      worthAnother: canRetryUpload,
+      signal: request.signal,
+    }),
   );
   let before: Promise<unknown> = Promise.resolve();
   return picked.map((photo, index) => {
@@ -1392,9 +1443,12 @@ export function uploadChatPick(
       pick.drop(index);
       return null;
     });
-    // Heard only once the photo's turn comes; a photo removed first never
-    // listens, so its failure is not left unhandled.
-    ticket.catch(() => undefined);
+    const link = batchLink(ticket, (body) =>
+      chatUploadLink(requestUploadUrls, channelId, body, {
+        forThread,
+        signal: options?.removed?.[index],
+      }),
+    );
     let first = true;
     return async (onProgress, signal) => {
       if (!first) {
@@ -1414,7 +1468,7 @@ export function uploadChatPick(
       if (ready.status !== "ready") return ready;
       return sendChatPhoto(
         ready,
-        () => abortable(ticket, signal),
+        (body) => abortable(link(body), signal),
         onProgress,
         signal,
       );

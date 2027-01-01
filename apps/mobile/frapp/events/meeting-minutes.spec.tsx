@@ -143,6 +143,14 @@ function posted(canEdit = false): Posted {
 }
 
 describe("posted minutes with no event on the phone (#7809)", () => {
+  // A date is said without its year only in that year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 10, 30) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.view = { status: "loading" };

@@ -25,7 +25,7 @@ import {
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
-import { onFirstTry } from "./first-try";
+import { onFirstTry, useScreenRead } from "./first-try";
 import { savedOrSaid } from "./saved-or-said";
 import {
   interestQuestionProblem,
@@ -121,6 +121,7 @@ export const RECRUITMENT_WORDS = {
   deleteQuestion: "Delete question",
   deleteQuestionTitle: "Delete this question?",
   deleteQuestionLine: "Answers already sent keep it.",
+  deleteQuestionFailed: "Couldn't delete the question.",
   questionGone: "This question isn't on the form anymore.",
   noCodes: "No codes yet.",
   needsTitle: "Write the question to save it.",
@@ -625,26 +626,29 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
   const addLabel = useAddInterestFormLabel();
   const removeLabel = useRemoveInterestFormLabel();
   const replace = useReplaceInterestForm();
-  const failed = (error: unknown) =>
-    tell(
-      interestFormErrorCopy(error, INTEREST_FORM_SETTINGS_COPY.saveFailed),
-      "failed",
-    );
-  const run = async (send: () => Promise<unknown>): Promise<boolean> => {
+  const run = async (
+    send: () => Promise<unknown>,
+    line: string = INTEREST_FORM_SETTINGS_COPY.saveFailed,
+  ): Promise<boolean> => {
     try {
       await send();
       return true;
     } catch (error) {
-      failed(error);
+      tell(interestFormErrorCopy(error, line), "failed");
       return false;
     }
   };
-  const settings = query.data;
+  const { shows, failed: loadFailed } = useScreenRead(
+    query,
+    RECRUITMENT_WORDS.form,
+  );
+  const settings = shows === "read" ? query.data : undefined;
   const form = settings?.offered ? settings.form : null;
   const questions = (form?.questions ?? []) as InterestFormQuestion[];
   return {
     access,
-    query,
+    shows,
+    loadFailed,
     settings,
     form,
     questions,
@@ -675,7 +679,10 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
       // A question not yet saved, or a list another question holds back:
       // send only what the server will take.
       if (!ready) return Promise.resolve(false);
-      return run(() => update.mutateAsync({ questions: ready }));
+      return run(
+        () => update.mutateAsync({ questions: ready }),
+        RECRUITMENT_WORDS.deleteQuestionFailed,
+      );
     },
     /** A new code; `false` leaves what was typed in place. */
     addCode: (typed: string): Promise<boolean> => {
@@ -684,7 +691,12 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
       return run(() => addLabel.mutateAsync(label));
     },
     removeCode: (id: string) => run(() => removeLabel.mutateAsync(id)),
-    replaceForm: () => run(() => replace.mutateAsync()),
+    /** A new link and codes in place of the old, which stop working. */
+    replaceForm: () =>
+      run(
+        () => replace.mutateAsync(),
+        INTEREST_FORM_SETTINGS_COPY.replaceFailed,
+      ),
   };
 }
 
@@ -780,7 +792,7 @@ export function useRecruitmentStages({ tell }: { tell: Tell }) {
     (error) =>
       tell(failureLine(error, RUSH_SETTINGS_COPY.stages.failed), "failed"),
   );
-  return { access, pipeline, ...editor, saving: save.isPending };
+  return { access, pipeline, ...editor };
 }
 
 /** The tags view: by name, with add, rename and delete. */
@@ -808,7 +820,6 @@ export function useRecruitmentTags({ tell }: { tell: Tell }) {
     pipeline,
     tags,
     full: tags.length >= RUSH_TAGS_MAX,
-    pending: create.isPending || rename.isPending || remove.isPending,
     add: (typed: string): Promise<boolean> => {
       const label = typed.trim();
       if (!label) return Promise.resolve(false);

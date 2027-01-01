@@ -62,6 +62,17 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2027-01-01",
+    title: "New in this update",
+    changes: [
+      "Recruitment's stages, tags and sign-up form stay on screen when a refresh fails.",
+    ],
+    phone: [
+      "If you leave the app while a chat photo is uploading, it finishes when you come back.",
+      "If a custom status on your profile doesn't save, it stays open so you can try again.",
+    ],
+  },
+  {
     date: "2026-12-30",
     title: "New in this update",
     changes: [

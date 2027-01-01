@@ -73,6 +73,10 @@ describe('EventAnnouncementService', () => {
   };
 
   describe('notifications', () => {
+    // A date is said without its year only in that year.
+    beforeEach(() => jest.useFakeTimers({ now: new Date('2026-11-20') }));
+    afterEach(() => jest.useRealTimers());
+
     beforeEach(() => {
       mockMemberRepo.findByChapter.mockResolvedValue([
         { user_id: 'user-creator', role_ids: ['role-member'] },

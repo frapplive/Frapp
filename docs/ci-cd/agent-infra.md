@@ -234,6 +234,7 @@ npm run check:pglite-migrations
 ```
 
 - The second applies every migration to a throwaway Postgres and checks the access rules. It reads as a signed-in user on only a few tables, so a rule that lets in too much on any other table passes. `frapp-internal/security/access-tests.mdx` § RLS enforcement (scripts/pglite/) has the list.
+- It also prints each function your new migrations redefine as a diff against the version before, and in CI puts that in the job's summary. It fails when a new version takes back most of what the version before it changed, which is what copying from an old migration does; the failure names the migration to start from (`scripts/pglite/function-changes.mjs`).
 - It has no real sign-in, Realtime or Presence. For those, use the local stack.
 - Don't create a Supabase branch for a session. It costs money, and the hook that would delete it afterwards doesn't exist yet ([#532](https://github.com/frapplive/Frapp/issues/532)).
 - A Supabase project URL is not a secret. The service role key is.

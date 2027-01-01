@@ -280,6 +280,7 @@ try {
   await send(await verified(FORM, "mo2@cfs-tier.edu"), [CH_C], {
     first: "Mo",
     left: [CH_B],
+    token: "cf-tok-mo2",
   });
   const mergedLeft = await one(
     `select count(*) filter (where closed_reason is null)::int as open, count(*)::int as all
@@ -288,6 +289,12 @@ try {
     [CH_B],
   );
   const mergedAfter = await picks("mo@cfs-tier.edu");
+  const mergedAnswers = `select count(*)::int from interest_form_submissions where email like 'mo%@cfs-tier.edu'`;
+  const answersHeld = (await fn(mergedAnswers)) > 1;
+  const mergedGone = await fn(
+    `select public.withdraw_interest_form('cf-tok-mo2', 'chapter')`,
+  );
+  const answersLeft = await fn(mergedAnswers);
 
   // ── The season ends ──
   const late = await verified(FORM, "late@cfs-tier.edu");
@@ -516,6 +523,11 @@ try {
         mergedAfter,
       ],
       want: [true, ["CF Beta", "CF Gamma"], 0, true, ["CF Gamma"]],
+    },
+    {
+      name: "withdrawing from a council deletes what both of a merged person's addresses sent it",
+      got: [answersHeld, mergedGone.ok, answersLeft],
+      want: [true, true, 0],
     },
     {
       name: "a season past its end takes no more",
