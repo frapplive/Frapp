@@ -26,8 +26,7 @@ import type {
   ModerationTarget,
   MuteTarget,
 } from "@repo/hooks/moderation-forms";
-import { can, type ChatMessageFlag } from "@repo/validation";
-import { toastLine } from "../root/toast-bridge";
+import { can, type ChatMessageFlag, toastLine } from "@repo/validation";
 import { errorToast } from "@repo/ui/web/toast";
 import type { MessageMenuInput } from "./message-menu";
 import { BlockDialog, MuteDialog, TimeOutDialog } from "./moderation-dialogs";

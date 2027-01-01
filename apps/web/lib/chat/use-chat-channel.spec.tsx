@@ -81,7 +81,7 @@ const mocks = vi.hoisted(() => {
     GET,
     POST,
     apiClient: { GET, POST },
-    toast: vi.fn(),
+    errorToast: vi.fn(),
     actionsRange,
     enqueue,
     clearAfterSend,
@@ -124,9 +124,7 @@ vi.mock("@/lib/chat/viewer-id", () => ({
   useChatViewerId: () => VIEWER,
 }));
 
-vi.mock("@/lib/hooks/use-toast", () => ({
-  useToast: () => ({ toast: mocks.toast }),
-}));
+vi.mock("@repo/ui/web/toast", () => ({ errorToast: mocks.errorToast }));
 
 vi.mock("@/lib/providers/analytics-provider", () => ({
   AnalyticsContext: createContext(null),
@@ -1313,12 +1311,10 @@ describe("useChatChannel — a record written from chat refreshes its page (#391
     client?.clear();
   });
 
-  it("refreshes the Tasks board after a task, and the Service page after a lost hours answer", async () => {
+  it("refreshes the Tasks board after a task", async () => {
     const { result } = await mountChannel();
     const invalidate = vi.spyOn(client!, "invalidateQueries");
-    mocks.POST.mockResolvedValueOnce(CREATED).mockResolvedValueOnce(
-      LOST_RESPONSE,
-    );
+    mocks.POST.mockResolvedValueOnce(CREATED);
 
     await act(async () => {
       await result.current.postTask(CHANNEL_ID, {
@@ -1326,16 +1322,9 @@ describe("useChatChannel — a record written from chat refreshes its page (#391
         assignee_id: "user-2",
         due_date: "2026-11-12",
       });
-      // Unconfirmed reads as ok: the entry may exist.
-      await result.current.postHours(CHANNEL_ID, {
-        date: "2026-11-09",
-        duration_minutes: 90,
-        description: "Food bank",
-      });
     });
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["tasks"] });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["service-entries"] });
   });
 
   it("refreshes the Points page after /points, even unconfirmed", async () => {
@@ -1345,23 +1334,6 @@ describe("useChatChannel — a record written from chat refreshes its page (#391
     const outcome = await grantLostResponse(() => result.current);
 
     expect(outcome).toMatchObject({ ok: true, unconfirmed: true });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["points"] });
-  });
-
-  it("refreshes the Points page after the + menu's Points form", async () => {
-    const { result } = await mountChannel();
-    const invalidate = vi.spyOn(client!, "invalidateQueries");
-    mocks.POST.mockResolvedValueOnce(CREATED);
-
-    await act(async () => {
-      await result.current.postPointsAdjustment(CHANNEL_ID, {
-        target_user_id: "user-2",
-        amount: 10,
-        category: "MANUAL",
-        reason: "Rush help",
-      });
-    });
-
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["points"] });
   });
 
@@ -1454,5 +1426,36 @@ describe("what this device keeps of a channel", () => {
     between.people = { people: [] };
     rerender();
     expect(keepTail.mock.lastCall?.[0]).toBeNull();
+  });
+});
+
+describe("useChatChannel: a reaction that is refused", () => {
+  beforeEach(() => {
+    onlineManager.setOnline(true);
+    mocks.errorToast.mockClear();
+    mocks.GET.mockReset();
+    mocks.GET.mockResolvedValue({ data: [], error: undefined });
+    mocks.POST.mockReset();
+  });
+
+  afterEach(() => {
+    client?.clear();
+  });
+
+  it("is said in the app's own toast", async () => {
+    const { result } = await mountChannel();
+    mocks.POST.mockResolvedValueOnce({
+      data: undefined,
+      error: { message: "Forbidden" },
+      response: { status: 403 },
+    });
+
+    await act(async () => {
+      await result.current.react("msg-1", "🎉").catch(() => undefined);
+    });
+
+    expect(mocks.errorToast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ track: expect.stringMatching(/^chat: /) }),
+    );
   });
 });

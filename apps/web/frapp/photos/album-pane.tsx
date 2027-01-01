@@ -18,9 +18,9 @@ import {
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
   removeAlbumPhotoConfirm,
+  toastLine,
 } from "@repo/validation";
 import { downloadPhotos } from "../chat/message-menu";
-import { toastLine } from "../root/toast-bridge";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "@repo/ui/web/empty-place";

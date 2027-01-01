@@ -114,20 +114,16 @@ import {
   type AnalyticsProperties,
 } from "@repo/validation";
 
+/** Says that something the member did failed. Only web supplies one. */
 export interface ToastFn {
-  (input: {
-    title: string;
-    description?: string;
-    variant?: "destructive";
-  }): void;
+  (input: { title: string; description?: string }): void;
 }
 
 /**
  * Platform-neutral error sink, for callers with no toast surface at all
  * (mobile — see `ChatActionContext.toast`). Unlike `toast`, this is not a
  * fire-and-forget notification: a caller that supplies it is expected to
- * hold the failure until the member can see and act on it (#999), so it
- * carries no `variant` — there is nothing else it would report.
+ * hold the failure until the member can see and act on it (#999).
  */
 export interface ChatErrorFn {
   (input: { title: string; description?: string }): void;
@@ -732,7 +728,6 @@ async function queueAndPost(
     ctx.toast?.({
       title: "You're signed out",
       description: "Sign back in to send messages.",
-      variant: "destructive",
     });
     return {};
   }
@@ -899,7 +894,6 @@ async function queueAndPost(
       ctx.toast?.({
         title: throttled || !terminal ? "Message not sent" : "Message rejected",
         description: message,
-        variant: "destructive",
       });
     }
     const about = {
@@ -1426,7 +1420,6 @@ export async function react(
     ctx.toast?.({
       title: "Couldn't react",
       description: message,
-      variant: "destructive",
     });
     ctx.onError?.({ title: "Couldn't react", description: message });
   }
@@ -1467,7 +1460,6 @@ export async function unreact(
     ctx.toast?.({
       title: "Couldn't remove reaction",
       description: message,
-      variant: "destructive",
     });
     ctx.onError?.({ title: "Couldn't remove reaction", description: message });
   }
@@ -1502,7 +1494,7 @@ async function writeHeldRow(
   } catch (err) {
     refreshHoldIfRefused(ctx.queryClient, err);
     const { message } = classifyChatError(err);
-    ctx.toast?.({ title, description: message, variant: "destructive" });
+    ctx.toast?.({ title, description: message });
     ctx.onError?.({ title, description: message });
     throw err;
   }
@@ -1812,7 +1804,6 @@ export async function actOnCard(
     ctx.toast?.({
       title: "Couldn't record action",
       description: message,
-      variant: "destructive",
     });
     // Same platform-neutral sink `react`/`unreact` fire alongside `toast`
     // (#999) — a caller with no toast (mobile) has no other way to learn a

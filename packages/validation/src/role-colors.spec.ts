@@ -39,8 +39,8 @@ function minContrast(hex: string): number {
 }
 
 // The palette's contrast against the Signet surfaces is guarded in
-// apps/web/components/roles/role-colors-contrast.spec.ts, which reads the
-// surfaces from the token source.
+// `@repo/theme`'s contrast.spec.ts, which reads the surfaces from the token
+// source.
 
 describe("ROLE_COLOR_PALETTE", () => {
   it("has unique keys and uppercase #RRGGBB values", () => {

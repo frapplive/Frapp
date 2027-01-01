@@ -873,7 +873,7 @@ vi.mock("@sentry/react-native", () => ({
   startInactiveSpan: vi.fn(() => ({ end: vi.fn() })),
 }));
 
-// The glass layer's native pieces (`components/glass-surface.tsx`). String
+// The glass layer's native pieces (`glass` in `@repo/ui`). String
 // stand-ins, so a spec can find them by type; the suite's stub runs as iOS,
 // where Liquid Glass is reported unavailable unless a spec says otherwise.
 vi.mock("expo-blur", () => ({
@@ -884,7 +884,6 @@ vi.mock("expo-glass-effect", () => ({
   GlassView: "GlassView",
   GlassContainer: "GlassContainer",
   isLiquidGlassAvailable: vi.fn(() => false),
-  isGlassEffectAPIAvailable: vi.fn(() => false),
 }));
 
 vi.mock("react-native-svg", () => ({

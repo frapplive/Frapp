@@ -19,6 +19,12 @@ jest.mock('@sentry/nestjs', () => ({
   captureMessage: jest.fn(() => 'event-message'),
 }));
 
+const mockBetaOff: { keys: string[] } = { keys: [] };
+jest.mock('@repo/validation', () => ({
+  ...jest.requireActual<typeof import('@repo/validation')>('@repo/validation'),
+  isBetaOffModule: (key: string) => mockBetaOff.keys.includes(key),
+}));
+
 const captureException = jest.mocked(Sentry.captureException);
 
 /** Reported fingerprints, in call order. */
@@ -276,6 +282,21 @@ describe('SupabaseScheduledJobsRepository', () => {
     });
   });
 
+  // That the filter keeps the right chapters is the integration suite's
+  // (`sweep-modules-off`); a beta-off module is off whatever the chapter says.
+  it('reads nothing for a module the beta turned off everywhere', async () => {
+    const { repo, supabase } = await buildRepo([{ data: [], error: null }]);
+    mockBetaOff.keys = ['rush'];
+    try {
+      await repo.findOwnedOpenRushCandidates();
+    } finally {
+      mockBetaOff.keys = [];
+    }
+    expect(supabase.builder.or).toHaveBeenCalledWith('id.is.null', {
+      referencedTable: 'chapters',
+    });
+  });
+
   describe('findIncompleteTimedTasksDueBetween', () => {
     // The timed reminders' only "done means no reminder" guard (#5279): a
     // task completed before its hour-before push is never read.
@@ -384,6 +405,7 @@ describe('SupabaseScheduledJobsRepository', () => {
               end_time: '2026-08-05T10:00:00Z',
               is_mandatory: true,
               required_role_ids: null,
+              chapters: { enabled_modules: null },
             },
             {
               id: 'evt-targeted',
@@ -391,6 +413,7 @@ describe('SupabaseScheduledJobsRepository', () => {
               end_time: '2026-08-05T10:00:00Z',
               is_mandatory: false,
               required_role_ids: ['role-1'],
+              chapters: { enabled_modules: { events: false } },
             },
             {
               // Cleared multi-select: stored as [], not null, so the
@@ -418,13 +441,15 @@ describe('SupabaseScheduledJobsRepository', () => {
       // Nobody is held to an event that takes no attendance (#6098).
       expect(supabase.builder.eq).toHaveBeenCalledWith('calendar_only', false);
       expect(supabase.builder.neq).toHaveBeenCalledWith('timing', 'time_tbd');
-      // The service only needs these three fields; the filter columns stay in
-      // the repository.
+      // The service only needs these fields; the filter columns stay in the
+      // repository.
       expect(result[0]).toEqual({
         id: 'evt-mandatory',
         chapter_id: 'chap-1',
         end_time: '2026-08-05T10:00:00Z',
+        events_off: false,
       });
+      expect(result[1]?.events_off).toBe(true);
     });
   });
 

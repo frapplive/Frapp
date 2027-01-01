@@ -858,8 +858,7 @@ describe("withLegacyPaletteKeys", () => {
   });
 
   it("holds the five keys shipped phone builds read", () => {
-    // `apps/mobile/lib/chapter-branding.ts`, as shipped. Listed by value: a
-    // binary in the store cannot be re-pointed at a renamed key.
+    // Listed by value: a binary in the store cannot be re-pointed at a renamed key.
     const stored = withLegacyPaletteKeys(
       deriveChapterPalette("#8B0000").palette,
     );
@@ -947,9 +946,8 @@ describe("legacyAccentSemanticVars", () => {
  * §8 holds the accent-derived *text* roles to 4.5:1 and `accent-primary`, the
  * solid fill, only to 3:1. That distinction is easy to lose — `accent-primary`
  * reads like "the chapter's colour" — and losing it ships illegible text
- * rather than a merely off-brand UI. `apps/mobile`'s
- * `useChapterBranding` hands one value to tab tints, glyphs and chip labels,
- * so it reads step 11; these are the numbers that decided that.
+ * rather than a merely off-brand UI. Words and glyphs in the chapter's color
+ * take step 11 (`accent.text`); these are the numbers that decided that.
  */
 describe("accent-text is the foreground-safe role", () => {
   const SURFACES = LADDER;

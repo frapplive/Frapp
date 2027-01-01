@@ -79,6 +79,13 @@ const SUBSTRATE = `
     as $$ select 'authenticated'::text $$;
   create function auth.jwt() returns jsonb language sql stable
     as $$ select '{}'::jsonb $$;
+  -- The columns of Auth's own accounts that migrations read.
+  create table auth.users (
+    id uuid primary key,
+    encrypted_password text,
+    email_confirmed_at timestamptz,
+    confirmation_sent_at timestamptz
+  );
   -- The columns of Auth's own table that migrations read (#6564's
   -- member_devices references it and its functions read these).
   create table auth.sessions (

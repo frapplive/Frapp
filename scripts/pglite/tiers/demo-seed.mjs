@@ -32,8 +32,7 @@ import { db, miss } from "../harness.mjs";
 //   - a re-seed that fails leaves the chapter it was replacing exactly as it was,
 //     the property that makes it safe to run against production at all.
 //
-// PGlite has no GoTrue, so `auth.users` is stubbed with the three columns the
-// seed reads, for the length of this block.
+// PGlite has no GoTrue: `auth.users` is the bootstrap's stub.
 console.log("\n=== demo seed load (#2308) ===");
 {
   const seedDemo = await import("../../demo/seed-demo.mjs");
@@ -174,9 +173,6 @@ console.log("\n=== demo seed load (#2308) ===");
   };
 
   try {
-    await db.exec(
-      `create table auth.users (id uuid primary key, email text not null, raw_app_meta_data jsonb not null default '{}');`,
-    );
     await db.exec(`
       insert into auth.users (id, email, raw_app_meta_data) values
         ('${REVIEWER_AUTH_ID}', '${REVIEWER_EMAIL}', '{"frapp_demo_namespace": "${seedDemo.REVIEWER_NAMESPACE}"}'),
@@ -500,6 +496,6 @@ console.log("\n=== demo seed load (#2308) ===");
         `delete from users where supabase_auth_id in ('${REVIEWER_AUTH_ID}', '${STRANGER_AUTH_ID}', '${OTHER_NS_AUTH_ID}');`,
       )
       .catch(() => {});
-    await db.exec("drop table if exists auth.users;");
+    await db.exec("delete from auth.users;");
   }
 }

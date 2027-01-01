@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { goBackTo, isTabHref, openHref } from "./href";
+import { isTabHref, openHref } from "./href";
 
 /**
  * A link whose destination is known only at run time (a notification's
@@ -55,25 +55,5 @@ describe("openHref", () => {
     expect(isTabHref({ pathname: "/activity" } as never)).toBe(true);
     expect(isTabHref({ pathname: "/tasks" } as never)).toBe(false);
     expect(isTabHref({ pathname: "/chat-thread" } as never)).toBe(false);
-  });
-});
-
-describe("goBackTo", () => {
-  it.each(TABS)("pops down to the tab %s", (href) => {
-    const r = router();
-    goBackTo(r, href as never);
-    expect(r.dismissTo).toHaveBeenCalledWith(href);
-    expect(r.navigate).not.toHaveBeenCalled();
-  });
-
-  // A pushed screen is popped down to, or replaces the current one when it
-  // isn't in the stack, never pushed again over it (#5310: a deleted event's
-  // way back stacked a second Calendar).
-  it("pops down to a screen that isn't a tab rather than pushing it", () => {
-    const r = router();
-    goBackTo(r, "/events" as never);
-    expect(r.dismissTo).toHaveBeenCalledWith("/events");
-    expect(r.navigate).not.toHaveBeenCalled();
-    expect(r.push).not.toHaveBeenCalled();
   });
 });

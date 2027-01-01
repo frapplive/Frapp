@@ -58,17 +58,3 @@ function pathOf(href: Href): string {
     ? href.split(/[?#]/)[0]!
     : String(href.pathname);
 }
-
-/**
- * A drawn way back's fixed destination, for when the screen under this one
- * isn't where back should land (or nothing is under it). It pops the stack
- * down to `href` (`dismissTo`): to the tabs and that tab for a tab, for the
- * reason `openHref` gives, and to the screen itself when it is already in the
- * stack. When it isn't, the current screen is replaced by it, so back never
- * stacks a second copy of the destination over the screen being left: a
- * plain navigate pushed a second Calendar over a just-deleted event once
- * Calendar became a pushed screen (#5310).
- */
-export function goBackTo(router: TabRouter, href: Href): void {
-  router.dismissTo(href);
-}

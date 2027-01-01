@@ -1,5 +1,6 @@
 "use client";
 
+import { toastLine } from "@repo/validation";
 import type { FormEvent } from "react";
 import {
   RESOURCES_WORDS,
@@ -24,7 +25,6 @@ import {
   type ResourceTarget,
   type ResourceToasts,
 } from "@repo/hooks/use-resource-dialogs";
-import { toastLine } from "../root/toast-bridge";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";

@@ -1254,20 +1254,39 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 2,
     entries: [MEMBER_TEXT],
   },
-  'application/workers/scheduled-jobs.service.ts': {
-    // +3 for repeating tasks (#5119): each new copy's assignment push and the
-    // "stopped repeating" notice, both titled with the task as task pushes are.
-    // +1 for a group task's following group (#5473): its overdue line, once
-    // for the group, titled with the task.
-    // +2 for recruitment (#5934): a follow-up's morning push and the stale
-    // alert, each to one member who can work prospects, naming the prospect
-    // and the follow-up's own words as a member set them.
-    // +1 for a recording that went silent (#8045): "Recording may have
-    // stopped" to the member recording, naming the meeting's event as an
-    // officer named it. No chat text.
-    // -4 for the invoice due-soon and overdue pushes, taken out with member
-    // dues.
-    calls: 18,
+  // The claim-then-send step every scheduled reminder goes through. What each
+  // says is its sweep's, below.
+  'application/workers/reminder-dispatch.service.ts': {
+    calls: 1,
+    entries: [MEMBER_TEXT],
+  },
+  // An event's reminder, titled with the event.
+  'application/workers/event-sweep.service.ts': {
+    calls: 2,
+    entries: [MEMBER_TEXT],
+  },
+  // A poll's time is up: a line in the poll's own channel, not a push.
+  'application/workers/poll-expiry-sweep.service.ts': {
+    calls: 1,
+    entries: [MEMBER_TEXT],
+  },
+  // Task reminders, a group task's overdue line to those following it (#5473),
+  // a repeating task's new copy and its "stopped repeating" notice (#5119), all
+  // titled with the task.
+  'application/workers/task-reminder-sweep.service.ts': {
+    calls: 11,
+    entries: [MEMBER_TEXT],
+  },
+  // A follow-up's morning push and the stale alert (#5934), each to one member
+  // who can work prospects, naming the prospect.
+  'application/workers/rush-follow-up-sweep.service.ts': {
+    calls: 2,
+    entries: [MEMBER_TEXT],
+  },
+  // "Recording may have stopped" to the member recording (#8045), naming the
+  // meeting's event as an officer named it. No chat text.
+  'application/workers/silent-recording-sweep.service.ts': {
+    calls: 1,
     entries: [MEMBER_TEXT],
   },
 };

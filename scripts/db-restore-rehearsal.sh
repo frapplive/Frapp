@@ -75,6 +75,14 @@ counts() {
 MANAGED_SQL="
 select 'policy:'||schemaname||'.'||tablename||'.'||policyname||':'||cmd from pg_policies where schemaname in ('realtime','storage')
 union all
+select 'trigger:'||n.nspname||'.'||c.relname||'.'||t.tgname
+  from pg_trigger t
+  join pg_class c on c.oid = t.tgrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  join pg_proc p on p.oid = t.tgfoid
+  where not t.tgisinternal and p.pronamespace = 'public'::regnamespace
+    and n.nspname in ('auth','storage','realtime')
+union all
 select 'publication:'||schemaname||'.'||tablename from pg_publication_tables where pubname='supabase_realtime'
 union all
 select 'bucket:'||id from storage.buckets
@@ -240,7 +248,7 @@ else
   echo "    rows: DRIFT DETECTED:"; sed 's/^/      /' "$WORK/diff-b.txt"; OK=0
 fi
 if diff -u "$WORK/managed-baseline.txt" "$WORK/managed-b.txt" > "$WORK/managed-diff-b.txt"; then
-  echo "    managed objects: IDENTICAL — $(wc -l < "$WORK/managed-b.txt") policies/publication rows/buckets"
+  echo "    managed objects: IDENTICAL — $(wc -l < "$WORK/managed-b.txt") policies/triggers/publication rows/buckets/grants"
 else
   echo "    managed objects: DRIFT DETECTED:"; sed 's/^/      /' "$WORK/managed-diff-b.txt"; OK=0
 fi

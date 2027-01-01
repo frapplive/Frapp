@@ -20,7 +20,6 @@ import type {
   AiRun,
   AiSuggestion,
   AiSuggestionChange,
-  ApiWake,
   AskConversationRow,
   AskConversationTurnRow,
   AskFeedbackRow,
@@ -371,8 +370,6 @@ export interface Database {
       ai_runs: TableDefinition<AiRun>;
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;
       ai_suggestions: TableDefinition<AiSuggestion>;
-      /** `20261127184653` (#6123): one row, the API's address for `wake_api()`. */
-      api_wake: TableDefinition<ApiWake>;
       backwork_courses: TableDefinition<BackworkCourse>;
       backwork_departments: TableDefinition<BackworkDepartment>;
       backwork_professors: TableDefinition<BackworkProfessor>;

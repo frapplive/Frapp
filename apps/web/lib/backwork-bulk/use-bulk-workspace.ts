@@ -15,8 +15,9 @@ import {
   MAX_BACKWORK_UPLOAD_BYTES,
   MAX_BACKWORK_UPLOAD_LABEL,
   inspectUploadFile,
+  toastLine,
 } from "@repo/validation";
-import { toast } from "@/lib/hooks/use-toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import type { CollectedFiles } from "@/lib/bulk-upload/collect-files";
 import type { ItemStatus } from "@/lib/bulk-upload/queue";
 import { EMPTY_FIELDS, nextDocumentFields, type BulkFields } from "./fields";
@@ -63,16 +64,24 @@ export function useBulkWorkspace({
       // An ended batch (chapter switch, sign-out) uploads nothing more.
       if (pendingCount > 0 && !session.ended()) {
         toast({
-          title: `Finishing ${pendingCount} ${pendingCount === 1 ? "upload" : "uploads"}`,
-          description: "They keep uploading while this tab is open. Come back to Bulk upload to check on them.",
+          line: toastLine(
+            `Finishing ${pendingCount} ${pendingCount === 1 ? "upload" : "uploads"}`,
+            "They keep uploading while this tab is open. Come back to Upload backwork to check on them.",
+          ),
+          track: "backwork: bulk uploads finishing",
         });
       }
       queue.close();
     };
   }, [session, queue]);
 
-  const snapshot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
-  const current = snapshot.items.find((it) => it.id === snapshot.currentId) ?? null;
+  const snapshot = useSyncExternalStore(
+    queue.subscribe,
+    queue.getSnapshot,
+    queue.getSnapshot,
+  );
+  const current =
+    snapshot.items.find((it) => it.id === snapshot.currentId) ?? null;
 
   const [sticky, setSticky] = useState<BulkFields>(EMPTY_FIELDS);
   const [fields, setFields] = useState<BulkFields>(EMPTY_FIELDS);
@@ -105,7 +114,14 @@ export function useBulkWorkspace({
   if (savingRest && !current) setSavingRest(false);
   const savingStopped = savingRest && current?.status === "failed";
   useEffect(() => {
-    if (!savingRest || !current || current.status !== "ready" || !searched || !allowed) return;
+    if (
+      !savingRest ||
+      !current ||
+      current.status !== "ready" ||
+      !searched ||
+      !allowed
+    )
+      return;
     queue.submit(current.id, {
       fields,
       boxes,
@@ -123,7 +139,9 @@ export function useBulkWorkspace({
   }
 
   const pending = snapshot.items.some((it) =>
-    (["queued", "preparing", "ready", "waiting", "finishing"] as ItemStatus[]).includes(it.status),
+    (
+      ["queued", "preparing", "ready", "waiting", "finishing"] as ItemStatus[]
+    ).includes(it.status),
   );
 
   const addCollected = useCallback(
@@ -132,29 +150,46 @@ export function useBulkWorkspace({
       let tooLarge = 0;
       let unnamed = 0;
       for (const file of files) {
-        const inspected = inspectUploadFile("document", file, MAX_BACKWORK_UPLOAD_BYTES);
+        const inspected = inspectUploadFile(
+          "document",
+          file,
+          MAX_BACKWORK_UPLOAD_BYTES,
+        );
         if (inspected.ok) accepted.push(file);
         else if (inspected.reason === "size") tooLarge += 1;
         else unnamed += 1;
       }
       if (accepted.length > 0) queue.add(accepted);
       const notes = [
-        skipped > 0 ? `${skipped} non-PDF ${skipped === 1 ? "file" : "files"} skipped` : null,
-        tooLarge > 0 ? `${tooLarge} over ${MAX_BACKWORK_UPLOAD_LABEL} skipped` : null,
+        skipped > 0
+          ? `${skipped} non-PDF ${skipped === 1 ? "file" : "files"} skipped`
+          : null,
+        tooLarge > 0
+          ? `${tooLarge} over ${MAX_BACKWORK_UPLOAD_LABEL} skipped`
+          : null,
         unnamed > 0
           ? `${unnamed} ${unnamed === 1 ? "PDF" : "PDFs"} without a .pdf name skipped. Rename and add again`
           : null,
-        unreadable > 0 ? `${unreadable} couldn't be read from your device` : null,
+        unreadable > 0
+          ? `${unreadable} couldn't be read from your device`
+          : null,
       ].filter(Boolean);
       if (notes.length > 0) {
-        toast({
-          title: accepted.length > 0 ? `Added ${accepted.length} PDFs` : "No PDFs added",
-          description: notes.join(". ") + ".",
+        errorToast({
+          line: toastLine(
+            accepted.length > 0
+              ? `Added ${accepted.length} ${accepted.length === 1 ? "PDF" : "PDFs"}`
+              : "No PDFs added",
+            notes.join(". ") + ".",
+          ),
+          track: "backwork: bulk files skipped",
         });
       } else if (files.length === 0) {
         // Nothing at all, or only the operating system's own files
         // (.DS_Store), which the walk drops without counting.
-        toast({ title: "No PDFs added", description: "There were no files in what you dropped." });
+        errorToast({
+          line: "No PDFs added. There were no files in what you dropped.",
+        });
       }
     },
     [queue],
@@ -171,7 +206,8 @@ export function useBulkWorkspace({
         prepared.previews.set(page, rendering);
         // A failed render isn't kept, so coming back to the page tries again.
         rendering.catch(() => {
-          if (prepared.previews.get(page) === rendering) prepared.previews.delete(page);
+          if (prepared.previews.get(page) === rendering)
+            prepared.previews.delete(page);
         });
         preview = rendering;
       }
@@ -193,7 +229,6 @@ export function useBulkWorkspace({
     const failed = snapshot.items.filter((it) => it.status === "failed").length;
     return { total: snapshot.items.length, done, failed };
   }, [snapshot.items]);
-
 
   return {
     session,
