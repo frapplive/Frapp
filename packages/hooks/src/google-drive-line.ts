@@ -43,12 +43,12 @@ export function driveShortfallNote(connection: DriveConnection): string | null {
   const notes: string[] = [];
   if (connection.skipped_count > 0) {
     notes.push(
-      "Left out: Forms and shortcuts, file types Documents doesn't take, files over 25 MB, and files past the first 5,000.",
+      "Left out: Forms and shortcuts, file types Documents doesn't take, and files over 25 MB.",
     );
   }
   if (connection.folders_left_out > 0) {
     notes.push(
-      "Not read: folders past 10 levels or the first 1,000, and everything in them. Move them higher up in Drive, or connect a smaller folder.",
+      "Not read: folders Frapp can't open in Drive. Share them with Frapp to bring them in.",
     );
   }
   return notes.length > 0 ? notes.join(" ") : null;

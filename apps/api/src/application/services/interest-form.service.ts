@@ -76,7 +76,7 @@ import {
 } from '#domain/utils/form-card-rules';
 import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
+import { EMAIL_SEND_CONCURRENCY } from './email-send-pool';
 import { NotificationService } from './notification.service';
 import { hashCodeIp, hashSchoolCode } from './affiliation/school.service';
 import { RbacService } from './rbac.service';
@@ -89,6 +89,7 @@ import {
   RateLimitedError,
   UnavailableError,
 } from '#domain/errors/domain-error';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 
 /** The officer's view of the form on the Recruitment module page. */
 export interface InterestFormSettingsView {

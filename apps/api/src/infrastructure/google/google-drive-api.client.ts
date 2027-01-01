@@ -26,8 +26,14 @@ const TIMEOUT_MS = 10_000;
 const TRANSFER_TIMEOUT_MS = 90_000;
 /** Google's own page size cap for files.list. */
 const LIST_PAGE_SIZE = 1000;
-/** Pages read at most per folder. */
-const LIST_MAX_PAGES = 10;
+/** Past this many pages of one folder Google is repeating itself. */
+const LIST_PAGES_NEVER_REACHED = 1000;
+/**
+ * Listings start this far apart, whichever chapter they are for: 20 a second,
+ * 100 units each. Every chapter shares one service account's 325,000 units a
+ * minute, and this leaves most of them for downloads.
+ */
+const LIST_SPACING_MS = 50;
 /** A token is renewed this long before Google says it expires. */
 const TOKEN_MARGIN_MS = 5 * 60 * 1000;
 const ITEM_FIELDS = 'id,name,mimeType,modifiedTime,size,webViewLink';
@@ -58,6 +64,7 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
   private readonly account: GoogleDriveServiceAccount | null;
   private token: { value: string; expiresAt: number } | null = null;
   private pendingToken: Promise<string> | null = null;
+  private nextListAt = 0;
 
   constructor(account?: GoogleDriveServiceAccount | null) {
     this.account =
@@ -106,7 +113,8 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
     }
     const items: GoogleDriveItem[] = [];
     let pageToken: string | null = null;
-    for (let page = 0; page < LIST_MAX_PAGES; page += 1) {
+    for (let page = 0; page < LIST_PAGES_NEVER_REACHED; page += 1) {
+      await this.listTurn();
       const query = new URLSearchParams({
         q: `'${folderId}' in parents and trashed = false`,
         fields: `nextPageToken,files(${ITEM_FIELDS})`,
@@ -116,14 +124,24 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
         orderBy: 'name',
       });
       if (pageToken) query.set('pageToken', pageToken);
-      const body = await this.json(`/files?${query.toString()}`);
-      const files = (body as { files?: unknown[] }).files ?? [];
-      for (const file of files) items.push(toItem(file));
-      const next = (body as { nextPageToken?: unknown }).nextPageToken;
-      if (typeof next !== 'string' || next === '') break;
+      const body = (await this.json(`/files?${query.toString()}`)) as {
+        files?: unknown[];
+        nextPageToken?: unknown;
+      };
+      for (const file of body.files ?? []) items.push(toItem(file));
+      const next = body.nextPageToken;
+      if (typeof next !== 'string' || next === '') return items;
       pageToken = next;
     }
-    return items;
+    throw new GoogleDriveApiError('failed', null, 'endless_list');
+  }
+
+  /** Waits for this listing's turn. */
+  private async listTurn(): Promise<void> {
+    const now = Date.now();
+    const at = Math.max(now, this.nextListAt);
+    this.nextListAt = at + LIST_SPACING_MS;
+    if (at > now) await new Promise((resolve) => setTimeout(resolve, at - now));
   }
 
   async download(

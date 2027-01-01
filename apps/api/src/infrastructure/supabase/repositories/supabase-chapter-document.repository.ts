@@ -365,6 +365,16 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
     if (error) throw new SupabaseQueryError(error);
   }
 
+  async deleteMany(ids: readonly string[], chapterId: string): Promise<void> {
+    if (ids.length === 0) return;
+    const { error } = await this.supabase
+      .from('chapter_documents')
+      .delete()
+      .in('id', [...ids])
+      .eq('chapter_id', chapterId);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
   async findInFolders(
     chapterId: string,
     folders: readonly string[],

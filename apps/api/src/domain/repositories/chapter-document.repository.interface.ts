@@ -68,6 +68,8 @@ export interface IChapterDocumentRepository {
    */
   create(data: Partial<ChapterDocument>): Promise<ChapterDocument>;
   delete(id: string, chapterId: string): Promise<void>;
+  /** Deletes the chapter's documents among `ids`, all in one write. */
+  deleteMany(ids: readonly string[], chapterId: string): Promise<void>;
   /** The chapter's documents filed in any of `folders` (by name). */
   findInFolders(
     chapterId: string,

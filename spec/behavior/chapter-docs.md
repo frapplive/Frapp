@@ -40,7 +40,8 @@ What someone changing Documents has to know and cannot get from the code or the 
 
 - Folders are one flat list, drawn as a tree from " / " in the name. This was picked over real nesting because nesting would change who sees what.
 - A folder is drawn under another only when the member has the parent. No parent is ever invented, because its name would reveal a folder they can't see.
-- The "…" in a shortened Google Drive path stands for the levels left out. It is not a folder.
+- The "…" in a shortened Google Drive path stands for the levels left out. It is not a folder. Only a path past `DOCUMENT_FOLDER_NAME_MAX` is shortened, because a shortened folder is no longer drawn under its parent.
+- A folder's page shows its whole path, on as many lines as it takes, so the folder's own name always shows.
 - Resources opens from `GET /v1/documents/summary`: every folder with how many files it holds, and only the files that page shows. A folder's own files are read when it is opened. Only a search and Import a folder read every file. A chapter's Google Drive can hold thousands, and the Chapter tab once read them all to show one name.
 
 ## Folder management
@@ -127,6 +128,8 @@ What someone changing Documents has to know and cannot get from the code or the 
 - Sync never widens who can see a copy. A file Drive moves to a wider folder is held where it was until an officer opens it up.
 - Sync sets a folder's list once, when it makes the folder, and never again.
 - Drive owns a copy's name, folder and existence, so Frapp refuses to change them. The next pass would undo it.
+- Sync reads every folder and every file, however many there are and however deep they sit (Paul, 2027-01-01). What it leaves out is what Documents can't hold: Forms and shortcuts, file types it doesn't take, and files over 25 MB. A folder Google won't open for Frapp is counted and named to the officer.
+- A pass holds its chapter for a few minutes at a time and keeps renewing that while it works, so a big Drive can take as long as it needs and a pass that dies is picked up minutes later. A deploy hands the chapter back at once. A pass that has copied for a long while stops and goes to the back of the line, so one big Drive never keeps another chapter waiting.
 - A pass that read only part of the folder removes nothing, because a file it didn't reach looks the same as a deleted one.
 - Losing access keeps the copies. Only disconnecting removes them, and that works while the chapter's billing is locked.
 

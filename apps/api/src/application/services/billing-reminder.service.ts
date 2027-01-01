@@ -31,10 +31,11 @@ import {
   isFreshReminder,
   type BillingReminder,
 } from '#domain/utils/billing-reminders';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AnalyticsService } from './analytics.service';
-import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
+import { EMAIL_SEND_CONCURRENCY } from './email-send-pool';
 import { NotificationService } from './notification.service';
 
 /** Who a chapter's plan is first for. */

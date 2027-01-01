@@ -22,8 +22,8 @@ import {
   chapterCardColor,
   chapterCardMarkText,
 } from '#domain/utils/chapter-card-mark';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 import { displayNamesById } from '../display-names';
-import { mapWithConcurrency } from '../email-send-pool';
 import { RbacService } from '../rbac.service';
 
 /** How many asking tenants' rosters are read at once. */

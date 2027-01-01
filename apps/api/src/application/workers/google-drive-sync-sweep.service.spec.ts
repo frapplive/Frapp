@@ -2,11 +2,14 @@ import type { IChapterDriveRepository } from '#domain/repositories/chapter-drive
 import type { ChapterDriveConnection } from '#domain/entities/chapter-drive-connection.entity';
 import type { IChapterDriveLinkRepository } from '#domain/repositories/chapter-drive-link.repository.interface';
 import type { ChapterDriveLink } from '#domain/entities/chapter-drive-link.entity';
-import type { GoogleDriveSyncService } from '../services/google-drive/google-drive-sync.service';
+import {
+  DRIVE_LEASE_MS,
+  type GoogleDriveSyncService,
+} from '../services/google-drive/google-drive-sync.service';
 import type { GoogleDriveLinkService } from '../services/google-drive/google-drive-link.service';
 import {
   GOOGLE_DRIVE_LINK_BATCH,
-  GOOGLE_DRIVE_SYNC_BATCH,
+  GOOGLE_DRIVE_SYNCS_AT_ONCE,
   GoogleDriveSyncSweepService,
 } from './google-drive-sync-sweep.service';
 import { workDue } from '#test/helpers/scheduled-work-probe.stub';
@@ -115,36 +118,62 @@ describe('GoogleDriveSyncSweepService', () => {
     expect(repo.claim).not.toHaveBeenCalled();
   });
 
-  it('claims a batch with a lease and tallies each outcome, a broken one included', async () => {
-    repo.claim.mockResolvedValue([conn('a'), conn('b'), conn('c')]);
+  it('claims as many folders as it can start on, and tallies each outcome, a broken one included', async () => {
+    repo.claim.mockResolvedValueOnce([conn('a'), conn('b')]);
     sync.process
-      .mockResolvedValueOnce('synced')
       .mockResolvedValueOnce('more')
       .mockRejectedValueOnce(new Error('storage down'));
 
-    const tally = await sweep.sweep(NOW);
+    await expect(sweep.sweep(NOW)).resolves.toMatchObject({
+      more: 1,
+      error: 1,
+    });
 
     expect(repo.claim).toHaveBeenCalledWith(
       NOW,
-      GOOGLE_DRIVE_SYNC_BATCH,
+      GOOGLE_DRIVE_SYNCS_AT_ONCE,
+      DRIVE_LEASE_MS / 1000,
+    );
+    // Both places are free again.
+    await sweep.sweep(NOW);
+    expect(repo.claim).toHaveBeenLastCalledWith(
+      NOW,
+      GOOGLE_DRIVE_SYNCS_AT_ONCE,
       expect.any(Number),
     );
-    expect(repo.claim.mock.calls[0][2]).toBeGreaterThan(15 * 60);
-    expect(sync.process).toHaveBeenCalledTimes(3);
-    expect(tally).toMatchObject({ synced: 1, more: 1, error: 1 });
   });
 
-  it('skips a tick while the last one is still running', async () => {
+  it('gives a chapter its turn beside one whose pass runs for long, and claims nothing it can’t start', async () => {
     let finish: () => void = () => {};
-    repo.claim.mockReturnValue(
-      new Promise((resolve) => {
-        finish = () => resolve([]);
-      }),
-    );
-    const first = sweep.handleGoogleDriveSync();
-    await sweep.handleGoogleDriveSync();
+    const held = new Promise<'synced'>((resolve) => {
+      finish = () => resolve('synced');
+    });
+    repo.claim.mockResolvedValueOnce([conn('big')]);
+    sync.process.mockReturnValueOnce(held);
+    const first = sweep.sweep(NOW);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    repo.claim.mockResolvedValueOnce([conn('small')]);
+    sync.process.mockReturnValueOnce(held);
+    const second = sweep.sweep(NOW);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(repo.claim.mock.calls.map(([, limit]) => limit)).toEqual([2, 1]);
+    expect(sync.process).toHaveBeenCalledTimes(2);
+
+    // Both places taken: nothing is claimed to wait out its lease in a queue.
+    await sweep.sweep(NOW);
+    expect(repo.claim).toHaveBeenCalledTimes(2);
+
     finish();
-    await first;
-    expect(repo.claim).toHaveBeenCalledTimes(1);
+    await Promise.all([first, second]);
+    await sweep.sweep(NOW);
+    expect(repo.claim).toHaveBeenLastCalledWith(NOW, 2, expect.any(Number));
+  });
+
+  it('keeps its places when a claim fails', async () => {
+    repo.claim.mockRejectedValueOnce(new Error('db down'));
+    await expect(sweep.sweep(NOW)).rejects.toThrow('db down');
+    await sweep.sweep(NOW);
+    expect(repo.claim).toHaveBeenLastCalledWith(NOW, 2, expect.any(Number));
   });
 });

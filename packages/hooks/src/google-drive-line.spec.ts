@@ -73,7 +73,7 @@ describe("driveShortfallNote", () => {
       folders_left_out: 2,
     });
     expect(note).toMatch(/^Left out: Forms and shortcuts/);
-    expect(note).toMatch(/Move them higher up in Drive/);
+    expect(note).toMatch(/Share them with Frapp to bring them in\.$/);
   });
 
   it("waits out a pass and a lost folder", () => {

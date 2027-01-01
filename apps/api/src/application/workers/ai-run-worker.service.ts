@@ -8,6 +8,7 @@ import { CronExpression } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
 import { CoalescingRunner, laterDate } from './coalescing-runner';
 import { ReportedCron } from './reported-cron.decorator';
+import { keepLease } from '#domain/utils/keep-lease';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { noteOnRow } from '../../infrastructure/observability/request-trips';
 import { runJob } from '../../infrastructure/observability/run-job';
@@ -420,39 +421,28 @@ export class AiRunWorkerService implements OnApplicationShutdown {
 
     this.halts.add(halt);
 
-    // The lease the claim wrote; each renewal that lands moves it on.
-    let heldUntil = run.lease_expires_at
-      ? new Date(run.lease_expires_at).getTime()
-      : this.now().getTime() + AI_RUN_LEASE_MS;
     const timeout = setTimeout(
       () => halt('timeout'),
       handler.timeoutMs ?? AI_RUN_DEFAULT_TIMEOUT_MS,
     );
-    const heartbeat = setInterval(() => {
-      const at = this.now();
-      if (at.getTime() >= heldUntil) {
-        halt('lease_lost');
-        return;
-      }
-      this.runs
-        .renewLease(run.id, token, at, AI_RUN_LEASE_MS)
-        .then((held) => {
-          if (held) heldUntil = at.getTime() + AI_RUN_LEASE_MS;
-          else halt('lease_lost');
-        })
-        .catch((error: unknown) => {
-          // Tried again on the next beat; the lease outlasts several beats,
-          // and the check above stops the try once it has run out.
-          reportCaughtFailure(this.logger, {
-            level: 'warning',
-            site: 'ai-run-lease-renewal',
-            message: `AI run ${run.id} could not renew its lease`,
-            error,
-          });
-        });
-    }, this.heartbeatMs);
     timeout.unref?.();
-    heartbeat.unref?.();
+    const letGo = keepLease({
+      heldUntil: run.lease_expires_at
+        ? new Date(run.lease_expires_at).getTime()
+        : this.now().getTime() + AI_RUN_LEASE_MS,
+      leaseMs: AI_RUN_LEASE_MS,
+      beatMs: this.heartbeatMs,
+      now: () => this.now(),
+      renew: (at) => this.runs.renewLease(run.id, token, at, AI_RUN_LEASE_MS),
+      onRenewalFailed: (error) =>
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'ai-run-lease-renewal',
+          message: `AI run ${run.id} could not renew its lease`,
+          error,
+        }),
+      onLost: () => halt('lease_lost'),
+    });
 
     try {
       return await Promise.race([
@@ -466,7 +456,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
     } finally {
       this.halts.delete(halt);
       clearTimeout(timeout);
-      clearInterval(heartbeat);
+      letGo();
       // A handler that settles after `halt` is ignored; keep its rejection
       // from surfacing as unhandled.
       stop.catch(() => undefined);

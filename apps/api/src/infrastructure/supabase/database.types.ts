@@ -1079,8 +1079,9 @@ export interface Database {
         Returns: ChapterDriveLink[];
       };
       /**
-       * `20261116164304` (#5157) — Google Drive folders to sync or clean up
-       * next, each leased; `returns setof chapter_drive_connections`.
+       * `20270101233024`: Google Drive folders to sync or clean up next, each
+       * leased under a token of its own; `returns setof
+       * chapter_drive_connections`.
        */
       claim_chapter_drive_syncs: {
         Args: { p_now: string; p_limit: number; p_lease_seconds: number };

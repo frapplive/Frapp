@@ -10,7 +10,7 @@ export interface ChapterDriveSyncResult {
   last_error?: string | null;
   synced_count?: number;
   skipped_count?: number;
-  /** Folders past the depth or folder cap, left unread (#5331). */
+  /** Folders Google wouldn't open. */
   folders_left_out?: number;
   /** Set to bring the next sync forward (more to copy) or push it back. */
   sync_due_at?: string;
@@ -62,10 +62,22 @@ export interface IChapterDriveRepository {
     limit: number,
     leaseSeconds: number,
   ): Promise<ChapterDriveConnection[]>;
-  /** Writes a sync's result and releases the lease (not on a disconnecting row). */
-  finishSync(id: string, result: ChapterDriveSyncResult): Promise<void>;
-  /** Releases a lease without a result (the sync broke). */
-  releaseLease(id: string): Promise<void>;
+  /**
+   * Keeps a claimed connection until `until`. False when the claim `token`
+   * names isn't the row's any more: another worker has it, or nobody does.
+   */
+  renewLease(id: string, token: string, until: Date): Promise<boolean>;
+  /**
+   * Writes a sync's result and releases the lease, if `token` still holds it.
+   * A disconnecting row takes no result, only the release.
+   */
+  finishSync(
+    id: string,
+    token: string,
+    result: ChapterDriveSyncResult,
+  ): Promise<void>;
+  /** Releases the lease `token` holds, without a result (the sync broke). */
+  releaseLease(id: string, token: string): Promise<void>;
   /** Deletes a disconnected connection once its copies are gone. */
   delete(id: string): Promise<void>;
 }

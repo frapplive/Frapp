@@ -91,6 +91,11 @@ export class GoogleDriveApiError extends Error {
     super(`Google Drive: ${kind}${status ? ` (${status})` : ''}: ${reason}`);
     this.name = 'GoogleDriveApiError';
   }
+
+  /** Whether the item is gone, or was never Frapp's to open. */
+  get outOfReach(): boolean {
+    return this.kind === 'not_found' || this.kind === 'forbidden';
+  }
 }
 
 export interface IGoogleDriveApi {
@@ -111,7 +116,10 @@ export interface IGoogleDriveApi {
    * `resourceKey` is the `resourcekey` some older link-shared files need.
    */
   getItem(id: string, resourceKey?: string | null): Promise<GoogleDriveItem>;
-  /** A folder's children, not trashed, every page. */
+  /**
+   * A folder's children, not trashed. Every one of them, or it throws: what a
+   * listing leaves out looks deleted.
+   */
   listChildren(folderId: string): Promise<GoogleDriveItem[]>;
   /** A stored file's bytes; refuses past `maxBytes` with `too_large`. */
   download(
