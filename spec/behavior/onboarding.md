@@ -16,7 +16,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - One screen is everyone's: Frapp's name, the house from across the street, the ways in and the Terms line. It has no title.
 - The code goes to the address in full, not masked, so someone who mistyped it can see why no code came.
 - Password accounts sign in from "Have a password?" under the address, not from the first screen. The App Review notes walk a reviewer through that route by its words ([`apps/mobile/store/README.md` § Review notes](../../apps/mobile/store/README.md#review-notes-app-store-connect--app-review-information)), and so do the emulator flows in `apps/mobile/.maestro/`: moving or renaming it changes all of them in the same change, and the paste in App Store Connect is Paul's to update before the next build is submitted.
-- Nobody joins with a password, so one that came with a sign-up is cleared when the address is first confirmed (`first_confirmation_clears_password`). An account made by the admin API, such as the store reviewers', keeps its password.
+- Nobody joins with a password, so one that came with a sign-up is cleared when the address is first confirmed (`first_confirmation_clears_password`). The store reviewers' account keeps its password.
 - On Android, Apple is behind "Other ways to sign in", for an account made on an iPhone.
 
 ## Find your chapter

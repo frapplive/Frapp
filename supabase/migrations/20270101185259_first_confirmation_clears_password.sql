@@ -1,4 +1,4 @@
--- An account starts with no password (Paul, 2027-01-01).
+-- An account starts with no password.
 --
 -- Members join with an emailed code, Google or Apple, and neither app asks for
 -- a password when someone joins. Supabase Auth still keeps one that was sent
@@ -6,13 +6,18 @@
 -- confirms it with a code. So the first confirmation of an emailed sign-up now
 -- clears it. A password set later, by someone signed in, is kept.
 --
--- An account made for someone by the admin API (the store reviewers' sign-in,
--- the deploy walk) keeps its password: Auth confirms those without sending an
--- email, so `confirmation_sent_at` is empty.
+-- An account the admin API makes already confirmed (`email_confirm: true`, as
+-- the store reviewers' sign-in and the deploy walk do) keeps its password: Auth
+-- sends it no email, so `confirmation_sent_at` is empty.
 --
 -- spec/behavior/onboarding.md owns the rule.
 --
--- Promote: nothing by hand. No account that is already confirmed changes.
+-- Promote: nothing by hand. An account that is already confirmed keeps whatever
+-- password it has.
+--
+-- The trigger sits on a table Supabase manages, so a dump-only restore loses it:
+-- scripts/db-restore.sh.
+--
 -- Undo: drop trigger first_confirmation_clears_password on auth.users; then
 -- drop function public.first_confirmation_clears_password().
 
