@@ -733,6 +733,38 @@ try {
           from rush_candidates where chapter_id = $1 and name_key = 'withdrawn prospect') as candidate`,
     [CH_B],
   );
+  // Two sign-ups from two addresses, a card at the chapter for each, and the
+  // council merges the second into the first: the first's link closes both.
+  for (const [email, token] of [
+    ["ivy@fts-tier.edu", "tok-ivy"],
+    ["ivy2@fts-tier.edu", "tok-ivy2"],
+  ])
+    await submit(FORM_A, await verified(FORM_A, email), "proof-hash", "Ivy", "Roe", {
+      token,
+    });
+  const ivy = (
+    await db.query(
+      `select id from pnms where school_email like 'ivy%@fts-tier.edu' order by length(school_email)`,
+    )
+  ).rows.map((r) => r.id);
+  const ivyMerge = await fn(`select public.merge_pnms($1, $2, $3, $4)`, [
+    IFC,
+    ...ivy,
+    USER,
+  ]);
+  const ivyCards = `select count(*)::int as n from rush_candidates where chapter_id = $1 and name_key = 'ivy roe'`;
+  const ivyBefore = (await one(ivyCards, [CH_A])).n;
+  const ivyGone = await withdrawWith("tok-ivy", "everywhere");
+  const afterIvy = await one(
+    `select
+       (${ivyCards}) as named,
+       (select count(*)::int from rush_candidates
+         where chapter_id = $1 and display_name = 'Withdrawn prospect'
+           and stage = 'closed' and closed_reason = 'deleted_info') as closed,
+       (select count(*)::int from pnms where id = any ($2)) as pnms,
+       (select count(*)::int from interest_form_submissions where email like 'ivy%') as answers`,
+    [CH_A, ivy],
+  );
   const loneGone = await withdrawWith("tok-lone", "everywhere");
   const afterLone = await one(
     `select
@@ -847,6 +879,16 @@ try {
         },
         "ok",
         { answers: 0, candidate: "Withdrawn prospect:deleted_info" },
+      ],
+    },
+    {
+      name: "deleting everywhere closes the card of a record merged into theirs too",
+      got: [reason(ivyMerge), ivyBefore, ivyGone, afterIvy],
+      want: [
+        "ok",
+        2,
+        { ok: true, candidates: 2 },
+        { named: 0, closed: 2, pnms: 0, answers: 0 },
       ],
     },
     {
