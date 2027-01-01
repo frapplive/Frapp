@@ -102,9 +102,10 @@ import { nextVersion } from "../migration.mjs";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { fetchAppliedMigrations, readLocalMigrations, readMigrationVersionsAtRef } from "./check-migration-drift.mjs";
+import { fetchAppliedMigrations } from "./check-migration-drift.mjs";
 import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
 import { resilientFetch } from "./lib/http.mjs";
+import { introducedMigrations, readLocalMigrations, readMigrationVersionsAtRef, removedMigrations } from "./lib/migration-files.mjs";
 import { openSnapshot, SNAPSHOT_WORKFLOW } from "./lib/migration-snapshot.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { FOREIGN_MIGRATION_ROW, INCLUDE_ALL } from "./lib/ops-docs.mjs";
@@ -128,24 +129,6 @@ export function newestVersion(migrations) {
     (max, m) => (max === null || m.version > max ? m.version : max),
     null,
   );
-}
-
-/**
- * The migrations this change introduces: in `head`, absent from `base`.
- *
- * Keyed on VERSION rather than filename, so renaming a file to fix its ordering
- * reads as "the old version left, a new one arrived" — which is what it is, and
- * is what lets the fix turn its own check green.
- */
-export function introducedMigrations({ head, base }) {
-  const baseVersions = new Set(base.map((m) => m.version));
-  return head.filter((m) => !baseVersions.has(m.version));
-}
-
-/** The mirror: versions the change REMOVES. A rename produces one of each. */
-export function removedMigrations({ head, base }) {
-  const headVersions = new Set(head.map((m) => m.version));
-  return base.filter((m) => !headVersions.has(m.version));
 }
 
 /**

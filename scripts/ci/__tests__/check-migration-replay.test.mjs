@@ -14,7 +14,7 @@ import {
   runCli,
   runReplayGate,
 } from "../check-migration-replay.mjs";
-import { readLocalMigrations } from "../check-migration-drift.mjs";
+import { readLocalMigrations } from "../lib/migration-files.mjs";
 import { resilientFetch } from "../lib/http.mjs";
 import { buildSnapshot, snapshotFetch } from "../lib/migration-snapshot.mjs";
 import { FOREIGN_MIGRATION_ROW, INCLUDE_ALL } from "../lib/ops-docs.mjs";
