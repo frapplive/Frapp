@@ -80,11 +80,9 @@ export const MEETING_SECTIONS_COPY = {
   failed: "Couldn't change the sections",
 } as const;
 
-/** Announcements' one group: the channel officers post in. */
+/** Announcements' one row: the channel officers post in. */
 export const ANNOUNCEMENTS_CHANNEL_COPY = {
-  heading: "Where they post",
   label: "Announcements channel",
-  footnote: "Who can post is set on the channel.",
 } as const;
 
 /**

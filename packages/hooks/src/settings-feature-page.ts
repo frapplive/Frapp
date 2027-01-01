@@ -15,7 +15,7 @@ import { settingsPageById, type SettingsPage } from "./settings-pages";
  * A feature page of the new Settings (3F7, #7449; R12Chapter, R12Phones):
  * one of the seven pages named for a place in the sidebar, a tab for each
  * module it holds, and on each tab the same sections in the same order:
- * the module's switch, Rules, Goal, Tools and Who can. Web's window and the
+ * the module's switch, Rules, Goal, Tools and Permissions. Web's window and the
  * phone's screen both draw from this model, so the two can't drift.
  *
  * A tab's module comes from where search says the module lives
@@ -27,7 +27,7 @@ export type FeatureTab = {
   /** Absent on a page with no tabs (Meetings). */
   id?: SettingsTabId;
   title: string;
-  /** The module this tab switches and whose Who can it lists, if any. */
+  /** The module this tab switches and whose Permissions it lists, if any. */
   module?: ModuleSettings;
 };
 
@@ -42,7 +42,7 @@ export const FEATURE_PAGE_WORDS = {
     rules: "Rules",
     goal: "Goal",
     tools: "Tools",
-    whoCan: "Who can",
+    whoCan: "Permissions",
   } satisfies Record<Exclude<FeatureSection, "switch">, string>,
   on: "On",
   off: "Off",

@@ -47,7 +47,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 
 import { CHANNEL_EDIT_WORDS, type ChannelAccessPill } from "@repo/hooks";
-import type { ChannelAccessOption } from "@repo/hooks/channel-access";
+import {
+  CHANNEL_ACCESS_EVERYONE,
+  type ChannelAccessOption,
+} from "@repo/hooks/channel-access";
 import { Chip } from "@repo/ui/phone/chip";
 import { RolePills } from "@/frapp/chat/role-pills";
 import { Face } from "@repo/ui/phone/face";
@@ -235,7 +238,7 @@ describe("RolePills on the phone (#8451)", () => {
       pressable(CHANNEL_EDIT_WORDS.addTo("see")).props.onPress(),
     );
     await act(async () =>
-      pressable(CHANNEL_EDIT_WORDS.openToEveryone.see).props.onPress(),
+      pressable(CHANNEL_ACCESS_EVERYONE.see).props.onPress(),
     );
     expect(onChange).toHaveBeenCalledWith(null);
   });
@@ -277,7 +280,7 @@ describe("RolePills on the phone (#8451)", () => {
     });
     await act(async () => pressable("Bob Diaz").props.onPress());
     await act(async () =>
-      pressable(CHANNEL_EDIT_WORDS.openToEveryone.see).props.onPress(),
+      pressable(CHANNEL_ACCESS_EVERYONE.see).props.onPress(),
     );
     expect(onChange).not.toHaveBeenCalled();
   });

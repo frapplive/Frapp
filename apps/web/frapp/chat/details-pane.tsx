@@ -290,8 +290,8 @@ export function DetailsPane({
             {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
           </Group>
 
-          <SectionHeader title={SIDE_PANE_WORDS.theChannel} />
-          <Group role="group" aria-label={SIDE_PANE_WORDS.theChannel}>
+          <SectionHeader title={CHANNEL_SETTINGS_COPY.permissions} />
+          <Group role="group" aria-label={CHANNEL_SETTINGS_COPY.permissions}>
             <dl className="fr:m-0">
               {access(details.see)}
               {access(details.post)}
@@ -318,11 +318,11 @@ export function DetailsPane({
                 )}
               </ChannelFact>
               {matching?.coming ? (
-                <ChannelFact label={CHANNEL_SETTINGS_COPY.access}>
+                <ChannelFact label={CHANNEL_SETTINGS_COPY.matchesCategory}>
                   <SkeletonWords size="label" width="medium" />
                 </ChannelFact>
               ) : matching ? (
-                <ChannelFact label={CHANNEL_SETTINGS_COPY.access}>
+                <ChannelFact label={CHANNEL_SETTINGS_COPY.matchesCategory}>
                   <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
                     <StatusSymbol {...matching.status} />
                     {matching.match ? (

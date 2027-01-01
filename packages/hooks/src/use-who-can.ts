@@ -35,7 +35,7 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
 /**
  * The Roles pages' reads for the chapter the app has active, with the
  * chapter's own word for a tier from its member view (#4074). The phone's
- * Roles screens and the new Settings' Who can rows (3F7, #7449) read this,
+ * Roles screens and Settings' Permissions rows (3F7, #7449) read this,
  * so neither app makes the five reads its own way.
  */
 export function useChapterRolesData() {
@@ -58,7 +58,7 @@ export type PermissionToggleError = (
 /**
  * Switch one permission on or off for a role, saved at once as the role's
  * whole list (`PATCH /v1/roles/:id`). The tier and role pages and a feature
- * page's Who can all write through this, so they write the same way; the
+ * page's Permissions all write through this, so they write the same way; the
  * overlay keeps two quick flips from overwriting each other.
  */
 export function useRolePermissionToggle(onError: PermissionToggleError) {
@@ -88,9 +88,8 @@ export function permissionToggleFailed(holder: { name: string }): string {
   return `Couldn't update ${holder.name}. The permission was not changed.`;
 }
 
-/** The words of Who can, on a feature page and a permission's own view. */
+/** The words of a feature page's Permissions and a permission's own view. */
 export const WHO_CAN_WORDS = {
-  heading: "Who can",
   failed: "Couldn't load your chapter's roles.",
   loading: "Loading",
   rolesApart: "Roles set apart",
@@ -101,7 +100,7 @@ export const WHO_CAN_WORDS = {
   cantChange: LOCKED_WORDS.why,
 } as const;
 
-/** One Who can row on a feature page: a permission and who holds it. */
+/** One Permissions row on a feature page: a permission and who holds it. */
 export type WhoCanRow = {
   permission: string;
   label: string;
@@ -130,7 +129,7 @@ type WhoCanRole = {
 };
 
 /**
- * Who can, for a feature page (3F7, #7449): each permission of a module with
+ * Permissions, for a feature page (3F7, #7449): each permission of a module with
  * who holds it, and one permission's view, its tiers as switches and the
  * roles set apart from their tier, with what the viewer may change under the
  * rank rules (#4071). Web's window and the phone's screen draw this one
@@ -155,7 +154,7 @@ export function useWhoCan(onError: PermissionToggleError) {
   const failed =
     !loading && (data.rolesQuery.isError || data.tiersQuery.isError);
 
-  /** A module's Who can rows, in the registry's order and words. */
+  /** A module's Permissions rows, in the registry's order and words. */
   const rowsFor = (moduleKey: string): WhoCanRow[] =>
     modulePermissions(moduleKey).map((entry) => {
       const holders = holdersOf(entry.permission);

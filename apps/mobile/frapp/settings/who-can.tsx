@@ -2,6 +2,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
+  FEATURE_PAGE_WORDS,
   WHO_CAN_WORDS,
   permissionToggleFailed,
   useWhoCan,
@@ -24,7 +25,7 @@ import { Switch } from "@repo/ui/phone/switch";
 import { errorToast } from "@repo/ui/phone/toast";
 
 /**
- * Who can on a feature page, on the phone (3F7, #7449; R12Phones): the
+ * Permissions on a feature page, on the phone (3F7, #7449; R12Phones): the
  * same rows and words as web's `apps/web/frapp/settings/who-can.tsx`, one
  * per permission of the tab's module showing who holds it, each opening
  * that permission as its own screen, its tiers as switches and the roles
@@ -54,7 +55,7 @@ export function WhoCanGroup({
   if (rows.length === 0) return null;
   return (
     <View>
-      <SectionHeader title={WHO_CAN_WORDS.heading} />
+      <SectionHeader title={FEATURE_PAGE_WORDS.sections.whoCan} />
       {whoCan.failed ? (
         <ErrorCard title={WHO_CAN_WORDS.failed} onRetry={whoCan.retry} />
       ) : (
@@ -77,7 +78,7 @@ export function WhoCanGroup({
   );
 }
 
-/** One permission's screen, opened from its Who can row. */
+/** One permission's screen, opened from its Permissions row. */
 export function PermissionScreen({
   moduleKey,
   permission,

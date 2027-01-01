@@ -150,10 +150,10 @@ describe("the phone's Chapter › Calendar", () => {
     await act(async () => node.props.onPress());
   };
 
-  it("draws Events' switch, its event types under Tools, then Who can", async () => {
+  it("draws Events' switch, its event types under Tools, then Permissions", async () => {
     await draw(<CalendarScreen />);
     const said = screenText(tree!);
-    const order = ["Events", "Tools", "Event types", "1 type", "Who can"];
+    const order = ["Events", "Tools", "Event types", "1 type", "Permissions"];
     let at = -1;
     for (const word of order) {
       const next = said.indexOf(word, at + 1);
@@ -166,7 +166,7 @@ describe("the phone's Chapter › Calendar", () => {
     state.modules = { tasks: false };
     await draw(<CalendarScreen tab="tasks" />);
     const said = screenText(tree!);
-    expect(said).not.toContain("Who can");
+    expect(said).not.toContain("Permissions");
     expect(said).not.toContain("Event types");
   });
 

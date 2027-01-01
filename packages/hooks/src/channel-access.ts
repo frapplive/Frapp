@@ -157,17 +157,13 @@ export function channelAccessReach(
 }
 
 /**
- * The two answers each question offers, in the same words on both apps.
- * Paul, 2026-11-30: a channel is open to everyone unless it is protected, and
- * a protected one is seen only by the roles picked, so the switch says that
- * rather than a bare "Everyone" / "Chosen roles".
+ * What each question says with no list, in the same words on both apps: a
+ * channel is open to everyone unless it is protected, so it says that rather
+ * than a bare "Everyone".
  */
-export const CHANNEL_ACCESS_MODE_LABELS: Record<
-  ChannelAccessQuestion,
-  { everyone: string; chosen: string }
-> = {
-  see: { everyone: "Open to everyone", chosen: "Only chosen roles" },
-  post: { everyone: "Everyone who can see it", chosen: "Only chosen roles" },
+export const CHANNEL_ACCESS_EVERYONE: Record<ChannelAccessQuestion, string> = {
+  see: "Open to everyone",
+  post: "Everyone who can see it",
 };
 
 /** "1 person", "14 people". */
@@ -189,7 +185,7 @@ export function channelAccessChapterReach(
 }
 
 /**
- * The line under a Who can see or Who can post switch, on both apps: who the
+ * The line under a channel's Can see or Can post, on both apps: who the
  * answer reaches, in people and in words ("30 people · the whole chapter,
  * alumni included", "9 people · nobody else sees it. The President always
  * can."). A document passes its own sentences (#5216): what the open choice

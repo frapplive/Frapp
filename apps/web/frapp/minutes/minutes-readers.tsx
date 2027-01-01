@@ -116,11 +116,11 @@ function ReadersPill({
     <Popover
       open={open}
       onOpenChange={setOpen}
-      label={C.heading}
+      label={C.permissions}
       trigger={
         <TicketPill
           track="minutes-readers: readers"
-          label={C.readers}
+          label={C.permissions}
           word={view?.name ?? (status === "error" ? C.cantLoad : C.loading)}
           lead={view ? <AudienceMark open={view.open} onTicket /> : undefined}
         />
@@ -169,14 +169,14 @@ function ReadersList({
     <>
       <div className="fr:flex fr:flex-col fr:gap-1">
         <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
-          {C.heading}
+          {C.permissions}
         </p>
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {picker.canChange ? C.headingLine : C.headingLineReadOnly}
         </p>
       </div>
       <ul
-        aria-label={C.readers}
+        aria-label={C.permissions}
         className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-3 fr:p-0"
       >
         {view.rows.map((row) => (
@@ -331,7 +331,7 @@ export function MinutesFoot({
       open={open}
       onOpenChange={setOpen}
       align="start"
-      label={C.readers}
+      label={C.permissions}
       trigger={
         <button
           type="button"

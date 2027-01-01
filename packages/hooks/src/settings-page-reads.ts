@@ -89,7 +89,7 @@ function grants(ctx: SettingsReadContext): readonly string[] {
 }
 
 /**
- * Roles, tiers and members: Who can on a feature page (`useWhoCan`), which
+ * Roles, tiers and members: Permissions on a feature page (`useWhoCan`), which
  * the roles routes serve only with `members:view`.
  */
 function whoCanReads(ctx: SettingsReadContext): WarmRead[] {

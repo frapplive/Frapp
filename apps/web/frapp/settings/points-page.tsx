@@ -57,7 +57,7 @@ import { StudyHoursRow, StudyHoursView } from "./study-hours";
 /**
  * Settings › Chapter › Points and hours (3F9, #7451; R12Chapter): two
  * tabs, Points and Hours, each with its module's switch, then Rules and
- * Goal, Tools, then Who can. Points' Rules are the two limits on points
+ * Goal, Tools, then Permissions. Points' Rules are the two limits on points
  * added or taken by hand; Hours' are service hours' point rate and proof
  * switch, with Study hours among its Tools (#8758). A tab's goal opens
  * inside the window (`?view=goal-points`), with everyone's goal and any

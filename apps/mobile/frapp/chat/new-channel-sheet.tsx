@@ -10,12 +10,7 @@ import {
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import { channelAccessSummaryLine } from "@repo/hooks/channel-access";
-import {
-  CHANNEL_SETTINGS_COPY,
-  OFFLINE_WORD,
-  SIDE_PANE_WORDS,
-  can,
-} from "@repo/validation";
+import { CHANNEL_SETTINGS_COPY, OFFLINE_WORD, can } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
 import { ChannelFact } from "@repo/ui/phone/channel-fact";
@@ -23,6 +18,7 @@ import { Field, TextArea, TextField } from "@repo/ui/phone/field";
 import { Picker } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { tellAs } from "@repo/ui/phone/toast";
 import { RolePills } from "./role-pills";
@@ -136,50 +132,53 @@ function NewChannelForm({
           />
         </Group>
         {access ? (
-          <Group>
-            <ChannelFact answer="under" label={SIDE_PANE_WORDS.whoCanSee}>
-              <RolePills
-                question="see"
-                everyone={access.see === null}
-                pills={channelAccessPills(
-                  access.see,
-                  access.options,
-                  byId,
-                  form.viewerId,
-                )}
-                options={access.options}
-                disabled={!access.known}
-                summary={channelAccessSummaryLine(
-                  "see",
-                  access.see,
-                  access.options,
-                  access.known,
-                )}
-                onChange={access.setSee}
-              />
-            </ChannelFact>
-            <ChannelFact answer="under" label={SIDE_PANE_WORDS.whoCanPost}>
-              <RolePills
-                question="post"
-                everyone={access.post === null}
-                pills={channelAccessPills(
-                  access.post,
-                  access.options,
-                  byId,
-                  form.viewerId,
-                )}
-                options={access.options}
-                disabled={!access.known}
-                summary={channelAccessSummaryLine(
-                  "post",
-                  access.post,
-                  access.options,
-                  access.known,
-                )}
-                onChange={access.setPost}
-              />
-            </ChannelFact>
-          </Group>
+          <View>
+            <SectionHeader title={CHANNEL_SETTINGS_COPY.permissions} />
+            <Group>
+              <ChannelFact answer="under" label={CHANNEL_SETTINGS_COPY.canSee}>
+                <RolePills
+                  question="see"
+                  everyone={access.see === null}
+                  pills={channelAccessPills(
+                    access.see,
+                    access.options,
+                    byId,
+                    form.viewerId,
+                  )}
+                  options={access.options}
+                  disabled={!access.known}
+                  summary={channelAccessSummaryLine(
+                    "see",
+                    access.see,
+                    access.options,
+                    access.known,
+                  )}
+                  onChange={access.setSee}
+                />
+              </ChannelFact>
+              <ChannelFact answer="under" label={CHANNEL_SETTINGS_COPY.canPost}>
+                <RolePills
+                  question="post"
+                  everyone={access.post === null}
+                  pills={channelAccessPills(
+                    access.post,
+                    access.options,
+                    byId,
+                    form.viewerId,
+                  )}
+                  options={access.options}
+                  disabled={!access.known}
+                  summary={channelAccessSummaryLine(
+                    "post",
+                    access.post,
+                    access.options,
+                    access.known,
+                  )}
+                  onChange={access.setPost}
+                />
+              </ChannelFact>
+            </Group>
+          </View>
         ) : null}
       </View>
     </Sheet>

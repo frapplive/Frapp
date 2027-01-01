@@ -173,6 +173,7 @@ import { channelLinksPath, settingsPageRoute } from "@/frapp/shell/places";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   LINKS_PANE_WORDS,
+  CHANNEL_SETTINGS_COPY,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { getLockedChannels, setChannelLocked } from "@repo/chat-core/density";
@@ -275,10 +276,10 @@ describe("a channel's details on the phone", () => {
       lines.indexOf(SIDE_PANE_WORDS.notifications),
     );
     expect(lines.indexOf(SIDE_PANE_WORDS.pinToTop)).toBeLessThan(
-      lines.indexOf(SIDE_PANE_WORDS.theChannel),
+      lines.indexOf(CHANNEL_SETTINGS_COPY.permissions),
     );
-    expect(fact(SIDE_PANE_WORDS.whoCanSee, "Open to everyone")).toBe(true);
-    expect(fact(SIDE_PANE_WORDS.whoCanPost, "Everyone who can see it")).toBe(
+    expect(fact(CHANNEL_SETTINGS_COPY.canSee, "Open to everyone")).toBe(true);
+    expect(fact(CHANNEL_SETTINGS_COPY.canPost, "Everyone who can see it")).toBe(
       true,
     );
     expect(fact(SIDE_PANE_WORDS.category, "General")).toBe(true);
@@ -297,8 +298,8 @@ describe("a channel's details on the phone", () => {
       { entry: "role:r1", kind: "role", name: "Cabinet", color: "#5B8DEF" },
     ];
     await draw(gated);
-    expect(fact(SIDE_PANE_WORDS.whoCanSee, "Cabinet")).toBe(true);
-    expect(fact(SIDE_PANE_WORDS.whoCanPost, "Cabinet")).toBe(true);
+    expect(fact(CHANNEL_SETTINGS_COPY.canSee, "Cabinet")).toBe(true);
+    expect(fact(CHANNEL_SETTINGS_COPY.canPost, "Cabinet")).toBe(true);
     expect(labelled(CHANNEL_EDIT_WORDS.addTo("see"))).toHaveLength(0);
     // The officer's access list is never asked for on a member's behalf,
     // and the names for the list are.

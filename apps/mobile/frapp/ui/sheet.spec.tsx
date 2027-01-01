@@ -343,7 +343,7 @@ describe("Sheet's slots", () => {
     const back = vi.mocked(BackHandler.addEventListener);
     back.mockClear();
     await draw(
-      <Sheet open onClose={onClose} title="Who can see" onStepBack={onStepBack}>
+      <Sheet open onClose={onClose} title="Permissions" onStepBack={onStepBack}>
         <Text>Body</Text>
       </Sheet>,
     );

@@ -85,7 +85,7 @@ import { Footnote } from "./footnote";
  * are the chapter's channels and the report queue (Paul, 2026-11-11: reports
  * stay "on the DL", behind a row that counts them), each a view. Birthday
  * posts sits under Tools. Announcements holds the announcements channel,
- * where who can post is set; Polls holds its switch and Who can.
+ * where who can post is set; Polls holds its switch and Permissions.
  *
  * The phone's page is `apps/mobile/frapp/settings/chapter-chat-screen.tsx`:
  * the same tabs, sections, words and order.

@@ -15,6 +15,7 @@ import {
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import {
+  CHANNEL_ACCESS_EVERYONE,
   channelAccessKindHeading,
   compareChannelAccessKinds,
   selectChannelAccessOptions,
@@ -26,6 +27,7 @@ import { useWhoChoices, type WhoChoice } from "./event-who-choices";
 import { onFirstTry } from "./first-try";
 import { useClassWords } from "./use-class-words";
 import { useHeldRowSaves } from "./held-row-saves";
+import { ACCESS_WORDS } from "./resource-access";
 import { TASK_WHO_FINDER_WORDS } from "./task-who-finder";
 import {
   useChannelAccessNamesQuery,
@@ -74,7 +76,7 @@ export interface EditableChannel {
 
 /** The words Details uses when it changes a channel. */
 export const CHANNEL_EDIT_WORDS = {
-  /** After a change lands: "Name changed", "Who can see changed". */
+  /** After a change lands: "Name changed", "Permissions changed". */
   changed: (what: string) => `${what} changed`,
   undo: TOAST_UNDO_WORD,
   undone: "Change undone",
@@ -82,21 +84,13 @@ export const CHANNEL_EDIT_WORDS = {
   nameRequired: CHANNEL_SETTINGS_COPY.nameRequired,
   /** The + beside a list's pills. */
   addTo: (question: ChannelAccessQuestion) =>
-    question === "see" ? "Add who can see" : "Add who can post",
+    `Add to ${question === "see" ? CHANNEL_SETTINGS_COPY.canSee : CHANNEL_SETTINGS_COPY.canPost}`,
   /** A pill's X: "Remove Rush chairs". */
   remove: (name: string) => `Remove ${name}`,
-  /** The picker's first row, which opens the list up again. */
-  openToEveryone: {
-    see: "Open to everyone",
-    post: "Everyone who can see it",
-  } satisfies Record<ChannelAccessQuestion, string>,
   /** A list naming something this member's read doesn't (a removed role). */
   unknownRole: "Another role",
   /** Said once while a list's names are read. */
-  accessLoading: (question: ChannelAccessQuestion) =>
-    question === "see"
-      ? "Loading who can see it"
-      : "Loading who can post in it",
+  accessLoading: ACCESS_WORDS.loading,
   categoryLoading: "Loading its category",
   /** Collapsed pill row overflow: "and 4 more". */
   moreCount: (count: number) => `and ${count} more`,
@@ -106,7 +100,6 @@ export const CHANNEL_EDIT_WORDS = {
   defaultChannel: CHANNEL_SETTINGS_COPY.defaultChannel,
   leaveOutOfActivity: CHANNEL_SETTINGS_COPY.leaveOutOfActivity,
   keepPhotoAlbum: CHANNEL_SETTINGS_COPY.keepPhotoAlbum,
-  pinnedMessages: CHANNEL_SETTINGS_COPY.pinnedMessages,
   /** The editor's last group, above Delete. */
   settings: "Settings",
   /** A running mute, beside its end: "Muted until 3:40 PM · Unmute". */
@@ -120,8 +113,8 @@ const FIELD_WORDS: Record<ChannelEditField, string> = {
   name: CHANNEL_SETTINGS_COPY.name,
   description: CHANNEL_SETTINGS_COPY.description,
   category_id: CHANNEL_SETTINGS_COPY.category,
-  who_can_see: CHANNEL_SETTINGS_COPY.whoCanSee,
-  who_can_post: CHANNEL_SETTINGS_COPY.whoCanPost,
+  who_can_see: CHANNEL_SETTINGS_COPY.permissions,
+  who_can_post: CHANNEL_SETTINGS_COPY.permissions,
   default_notification_level: CHANNEL_SETTINGS_COPY.defaultNotifications,
   is_default: CHANNEL_SETTINGS_COPY.defaultChannel,
   activity_excluded: CHANNEL_SETTINGS_COPY.leaveOutOfActivity,
@@ -236,7 +229,7 @@ export function useChannelDetailsEdit(
   }
 
   /**
-   * Put the channel back on its category's who can see and post (#7899 row
+   * Put the channel back on its category's permissions (#7899 row
    * 9; today's "Match {category}", `match_category_access`), with Undo,
    * which puts back the two lists it showed just before.
    */
@@ -264,7 +257,7 @@ export function useChannelDetailsEdit(
       return false;
     }
     notify({
-      line: CHANNEL_EDIT_WORDS.changed(CHANNEL_SETTINGS_COPY.access),
+      line: CHANNEL_EDIT_WORDS.changed(CHANNEL_SETTINGS_COPY.permissions),
       action: {
         label: CHANNEL_EDIT_WORDS.undo,
         onAction: () => {
@@ -545,7 +538,7 @@ export function useChannelAccessFinder(
     onChange([...next]);
   };
   const everyone = {
-    label: CHANNEL_EDIT_WORDS.openToEveryone[question],
+    label: CHANNEL_ACCESS_EVERYONE[question],
     on: list === null,
     onToggle: (on: boolean) => {
       if (disabled || !onChange) return;

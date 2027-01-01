@@ -57,7 +57,7 @@ import { settingId } from "@repo/hooks/settings-search";
  * their card goes),
  * Tools (the interest form, the stages and the tags, each a view in the
  * window: `?view=interest-form|stages|tags`, one question `&item=`), and
- * Who can, where reading notes is a permission like the rest. Each setting
+ * Permissions, where reading notes is a permission like the rest. Each setting
  * has one plain line under it saying what it does (#9448); that adds no
  * setting.
  *
