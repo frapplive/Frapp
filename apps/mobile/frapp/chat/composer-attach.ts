@@ -63,12 +63,17 @@ export type ComposerAttach = {
   pickPhotos: (() => void) | null;
   /**
    * The library or the camera is open, or its photos are still on their
-   * way to the box: the phone copies each one out of the library after the
-   * picker closes, which takes seconds for a photo kept in iCloud. The box
-   * holds a tile for them from the moment the picker goes (Paul,
-   * 2026-12-19), so a pick never looks like nothing happened.
+   * way to the box: Send waits for them, and a second pick.
    */
   picking?: boolean;
+  /**
+   * The picker has closed and its photos are still on their way: the phone
+   * copies each one out of the library first, which takes seconds for a
+   * photo kept in iCloud. The box holds a tile for them meanwhile (Paul,
+   * 2026-12-19), so a pick never looks like nothing happened, and never
+   * before a photo is chosen.
+   */
+  coming?: boolean;
   /**
    * How many picks have landed in the box while its screen was in front:
    * each one brings the keyboard up (`useFocusWhenPicked`).
@@ -154,8 +159,15 @@ function usePhotoAttach({
 }) {
   const requestUploadUrls = useRequestChatUploadUrls();
   const room = CHAT_PHOTO_LIMIT - photos.length;
-  const { picking, beginPick, pickingNow, waitingNow, takeReady, putBack } =
-    useStagedPhotos(cameraScope);
+  const {
+    picking,
+    coming,
+    beginPick,
+    pickingNow,
+    waitingNow,
+    takeReady,
+    putBack,
+  } = useStagedPhotos(cameraScope);
   const requestUrls = requestUploadUrls.mutateAsync;
 
   const stage = useCallback(
@@ -204,17 +216,19 @@ function usePhotoAttach({
   const open = useCallback(
     (
       source: PhotoPickSource,
-      choose: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
+      choose: (
+        opened: () => void,
+      ) => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
     ) => {
       if (room < 1 || isOffline || pickingNow()) return;
-      const done = beginPick();
+      const { coming: photosComing, done } = beginPick();
       endPick.current = done;
       const land = (photos: PickedChatPhoto[]) => {
         stage(photos);
         // At once, so their tiles take over from the one that held the place.
         done();
       };
-      void runPick(source, choose, land).then((refused) => {
+      void runPick(source, choose, land, photosComing).then((refused) => {
         done();
         if (refused) {
           errorToast({
@@ -227,11 +241,11 @@ function usePhotoAttach({
     [runPick, stage, room, isOffline, beginPick, pickingNow],
   );
   const pickPhotos = useCallback(
-    () => open("library", () => pickChatPhotos(room)),
+    () => open("library", (opened) => pickChatPhotos(room, opened)),
     [open, room],
   );
   const takePhoto = useCallback(
-    () => open("camera", () => takeChatPhotoFor(cameraScope)),
+    () => open("camera", (opened) => takeChatPhotoFor(cameraScope, opened)),
     [open, cameraScope],
   );
   // A shot Android stranded by closing Frapp behind the camera comes back
@@ -275,6 +289,7 @@ function usePhotoAttach({
     photos,
     pickPhotos,
     picking,
+    coming,
     landed: pick.landed,
     photoOff,
     takePhoto,

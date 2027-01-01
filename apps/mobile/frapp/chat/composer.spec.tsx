@@ -178,16 +178,18 @@ vi.mock("@/lib/camera-settings", () => ({
 }));
 vi.mock("@/lib/chat/attachment-upload", () => ({
   CHAT_PHOTO_LIMIT: 3,
-  takeChatPhotoFor: async (channelId: string) => {
+  takeChatPhotoFor: async (channelId: string, opened?: () => void) => {
     state.shots.push(channelId);
+    opened?.();
     return state.shot;
   },
   recoverChatPhotos: async (scope: string) => {
     state.shots.push(`recover:${scope}`);
     return state.recovered;
   },
-  pickChatPhotos: async (limit: number) => {
+  pickChatPhotos: async (limit: number, opened?: () => void) => {
     state.picks.push(limit);
+    opened?.();
     return state.pick;
   },
   // A pick's uploads, one per photo: each records itself when it runs.
@@ -252,7 +254,7 @@ import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
 import { Face } from "@repo/ui/phone/face";
-import { composerAnatomy, size } from "@repo/theme/phone";
+import { composerAnatomy, size, timing } from "@repo/theme/phone";
 import { FrappUi } from "@/frapp/ui/provider";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -716,8 +718,20 @@ describe("the composer's plus on the phone", () => {
     expect(screenText(tree!)).toContain(COMPOSER_WORDS.stillUploading);
   });
 
-  it("holds a tile for photos still coming from the picker, and Send waits for them (Paul, 2026-12-19)", async () => {
+  it("draws nothing for a pick while its library is open, though Send waits for it", async () => {
     await draw({ draft: "Rides at six?", attach: attachOf({ picking: true }) });
+    expect(byLabel(COMPOSER_WORDS.photosComing)).toHaveLength(0);
+    expect(tree!.root.findAllByProps({ testID: "composer-uploads" })).toEqual(
+      [],
+    );
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("holds a tile for photos still coming once the picker has closed, and Send waits for them (Paul, 2026-12-19)", async () => {
+    await draw({
+      draft: "Rides at six?",
+      attach: attachOf({ picking: true, coming: true }),
+    });
     const [coming] = byLabel(COMPOSER_WORDS.photosComing);
     expect(coming!.props.accessibilityState).toEqual({ busy: true });
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
@@ -983,8 +997,16 @@ describe("what the plus adds (useComposerAttach)", () => {
       tree = create(<Probe chat={chat} />);
     });
     expect(seen!.picking).toBe(false);
+    vi.useFakeTimers();
     await act(async () => seen!.pickPhotos!());
     expect(seen!.picking).toBe(true);
+    // No tile for it until the picker covers the box.
+    expect(seen!.coming).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(timing.pickerCoversBox);
+    });
+    vi.useRealTimers();
+    expect(seen!.coming).toBe(true);
     await act(async () =>
       land({
         status: "picked",
@@ -994,6 +1016,7 @@ describe("what the plus adds (useComposerAttach)", () => {
       }),
     );
     expect(seen!.picking).toBe(false);
+    expect(seen!.coming).toBe(false);
     expect(seen!.landed).toBe(1);
     expect(chat.addPhotos).toHaveBeenCalledOnce();
   });

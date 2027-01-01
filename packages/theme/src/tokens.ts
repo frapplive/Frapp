@@ -1595,6 +1595,13 @@ export const timing = {
    */
   pickHeldAfterLeaving: 60_000,
   /**
+   * The iPhone: how long after opening the library or the camera it surely
+   * covers the message box, on a slow phone too.
+   */
+  pickerCoversBox: 1_500,
+  /** Android: how long after the picker closes a cancel has been answered. */
+  pickerAnswers: 250,
+  /**
    * How long a council's check-in code stays good for someone who scanned it
    * and went to sign in: a little short of the server's ten minutes (#8909).
    */

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttachmentPickResult } from "./attachment-upload";
 import {
+  arePhotosComing,
   beginPhotoPick,
   dropAllStagedPhotos,
   isPickingPhotos,
@@ -148,12 +149,19 @@ describe("photos waiting to send, outside the screen (#8182)", () => {
     const first = beginPhotoPick(GENERAL);
     expect(heard).toHaveBeenCalledWith(GENERAL);
     const second = beginPhotoPick(GENERAL);
-    first();
+    first.coming();
+    first.done();
     expect(isPickingPhotos(GENERAL)).toBe(true);
+    expect(arePhotosComing(GENERAL)).toBe(false);
     heard.mockClear();
-    second();
+    second.coming();
+    expect(heard).toHaveBeenCalledWith(GENERAL);
+    expect(arePhotosComing(GENERAL)).toBe(true);
+    heard.mockClear();
+    second.done();
     expect(heard).toHaveBeenCalledWith(GENERAL);
     expect(isPickingPhotos(GENERAL)).toBe(false);
+    expect(arePhotosComing(GENERAL)).toBe(false);
     stop();
   });
 });

@@ -40,8 +40,11 @@ export type StagedPhoto = StagedUpload & PhotoPreview;
  */
 export const stagedPhotos = stagedUploads<PhotoPreview>({ atOnce: 3 });
 
-/** Conversations whose picked photos are still on their way to the box. */
-const picking = new Map<string, object>();
+/**
+ * Conversations with a pick under way, and whether its picker has closed with
+ * the photos still on their way to the box.
+ */
+const picking = new Map<string, { coming: boolean }>();
 
 export const subscribeStagedPhotos = stagedPhotos.subscribe;
 export const stagePhotos = stagedPhotos.stage;
@@ -59,25 +62,45 @@ export function stagedPhotosScope(
   return `${userId}|${conversation}`;
 }
 
-/** Whether a pick's photos are still on their way to this conversation. */
+/** Whether a pick is under way in this conversation, from its press on. */
 export function isPickingPhotos(scope: string | null): boolean {
   return scope !== null && picking.has(scope);
 }
 
+/** Whether its picker has closed, with the photos still on their way. */
+export function arePhotosComing(scope: string | null): boolean {
+  return scope !== null && picking.get(scope)?.coming === true;
+}
+
+/** One pick, as the conversation it is for holds it. */
+export type PhotoPickHold = {
+  /** The picker has closed: a tile holds the photos' place from here. */
+  coming: () => void;
+  /** They are in the box, or none came. */
+  done: () => void;
+};
+
 /**
- * Holds a place for a pick's photos until the answer is called. Here, not in
- * the screen, so a member who leaves while the library is still copying and
- * comes back finds Send still waiting for them.
+ * Holds Send, and then a place, for a pick's photos until it is `done`. Here,
+ * not in the screen, so a member who leaves while the library is still copying
+ * and comes back finds Send still waiting for them.
  */
-export function beginPhotoPick(scope: string | null): () => void {
-  if (!scope) return () => {};
-  const pick = {};
+export function beginPhotoPick(scope: string | null): PhotoPickHold {
+  if (!scope) return { coming: () => {}, done: () => {} };
+  const pick = { coming: false };
   picking.set(scope, pick);
   stagedPhotos.emit(scope);
-  return () => {
-    if (picking.get(scope) !== pick) return;
-    picking.delete(scope);
-    stagedPhotos.emit(scope);
+  return {
+    coming: () => {
+      if (picking.get(scope) !== pick) return;
+      pick.coming = true;
+      stagedPhotos.emit(scope);
+    },
+    done: () => {
+      if (picking.get(scope) !== pick) return;
+      picking.delete(scope);
+      stagedPhotos.emit(scope);
+    },
   };
 }
 

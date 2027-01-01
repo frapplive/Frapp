@@ -536,7 +536,7 @@ export const SLASH_WORDS = {
 
 /** The composer (R6Composer, R15Messages). */
 export const COMPOSER_WORDS = {
-  /** The phone's camera beside the mic while nothing is written (#6503). */
+  /** The phone's camera, in the plus under Photo (#6503). */
   takePhoto: "Take a photo",
   /** The field's placeholder in a channel: "Message # Brothers". */
   channelPlaceholder: (name: string) => `Message # ${name}`,
@@ -577,8 +577,8 @@ export const COMPOSER_WORDS = {
   /** Its name for a screen reader while it uploads. */
   uploading: (name: string) => `${name}, uploading`,
   /**
-   * The tile holding a pick's place while the library or camera is open and
-   * its photos are still coming into the box.
+   * The tile holding a pick's place once the library or camera has closed,
+   * while its photos are still coming into the box. Photo's row says it too.
    */
   photosComing: "Adding photos",
   /** The ring over it while it uploads, read with how far it has got. */

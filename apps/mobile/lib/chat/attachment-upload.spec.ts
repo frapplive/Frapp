@@ -948,6 +948,23 @@ describe("pickChatPhotos", () => {
     });
   });
 
+  it("says the library is going up only once Frapp may open it", async () => {
+    picker.requestMediaLibraryPermissionsAsync.mockResolvedValueOnce({
+      granted: false,
+      canAskAgain: true,
+    } as never);
+    const opened = vi.fn();
+    await pickChatPhotos(3, opened);
+    expect(opened).not.toHaveBeenCalled();
+
+    grantedLibrary();
+    picker.launchImageLibraryAsync.mockImplementationOnce(async () => {
+      expect(opened).toHaveBeenCalledOnce();
+      return { canceled: true } as never;
+    });
+    expect(await pickChatPhotos(3, opened)).toEqual({ status: "cancelled" });
+  });
+
   it("asks only for the room left in the tray", async () => {
     grantedLibrary();
     picked({ uri: "file:///a.jpg" });
@@ -1109,12 +1126,14 @@ describe("takeChatPhoto (#6464)", () => {
       granted: false,
       canAskAgain: false,
     } as never);
-    expect(await takeChatPhoto()).toEqual({
+    const opened = vi.fn();
+    expect(await takeChatPhoto(opened)).toEqual({
       status: "blocked",
       reason: CAMERA_COPY.settingsAccess,
     });
     // The OS won't show its prompt again, so it isn't asked.
     expect(picker.requestCameraPermissionsAsync).not.toHaveBeenCalled();
+    expect(opened).not.toHaveBeenCalled();
   });
 
   it("reads a first decline on iOS as the hint, not Settings", async () => {
@@ -1131,7 +1150,9 @@ describe("takeChatPhoto (#6464)", () => {
 
   it("reads a backed-out camera as cancelled, and a throw as a sentence", async () => {
     grantedCamera();
-    expect(await takeChatPhoto()).toEqual({ status: "cancelled" });
+    const opened = vi.fn();
+    expect(await takeChatPhoto(opened)).toEqual({ status: "cancelled" });
+    expect(opened).toHaveBeenCalledOnce();
     picker.launchCameraAsync.mockRejectedValue(new Error("busy"));
     expect((await takeChatPhoto()).status).toBe("refused");
   });
@@ -1271,7 +1292,7 @@ describe("chat's camera note and recoverChatPhotos (Android, #6464)", () => {
       granted: true,
       canAskAgain: true,
     } as never);
-    await takeChatPhotoFor("c1", storage);
+    await takeChatPhotoFor("c1", undefined, storage);
     expect(JSON.parse(seen!)).toMatchObject({ channelId: "c1" });
     expect(storage.items.size).toBe(0);
   });
