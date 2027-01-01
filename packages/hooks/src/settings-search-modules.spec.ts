@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SETTINGS_INDEX } from "@repo/hooks/settings-search";
-import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
+import { MODULE_SETTINGS } from "./module-settings";
+import { SETTINGS_INDEX } from "./settings-search";
 
 /**
- * The search index in `@repo/hooks` names each module page by hand, so this
+ * The search index names each module page by hand, so this
  * holds it to the rail: a new or renamed module page fails here instead of
  * going missing from search.
  */

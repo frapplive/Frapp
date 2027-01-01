@@ -858,8 +858,7 @@ describe("withLegacyPaletteKeys", () => {
   });
 
   it("holds the five keys shipped phone builds read", () => {
-    // `apps/mobile/lib/chapter-branding.ts`, as shipped. Listed by value: a
-    // binary in the store cannot be re-pointed at a renamed key.
+    // Listed by value: a binary in the store cannot be re-pointed at a renamed key.
     const stored = withLegacyPaletteKeys(
       deriveChapterPalette("#8B0000").palette,
     );

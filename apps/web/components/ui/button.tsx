@@ -67,8 +67,7 @@ const buttonVariants = cva(
           "bg-primary bg-clip-padding font-bold text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
         // Hover is `--card-hover`, a lift above the top of the ladder, not
         // the elevated step: that step is `--popover`, so inside a dialog it
-        // painted the button in the dialog's own colour (#1220). Measured in
-        // `components/shared/elevation-contrast.spec.ts`, and
+        // painted the button in the dialog's own colour (#1220).
         // `app/global-error.tsx` hand-copies this string class for class.
         secondary:
           "border-control-edge bg-card font-semibold text-foreground hover:bg-card-hover",

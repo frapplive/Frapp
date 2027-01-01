@@ -11,7 +11,8 @@ import {
   type BackworkDraftFields,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { toast } from "@/lib/hooks/use-toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
+import { toastLine } from "@repo/validation";
 import { chunkIds, draftLabel } from "./drafts";
 import { useDraftAutofill } from "./use-draft-autofill";
 
@@ -38,7 +39,9 @@ export function useDraftsReview(allowed: boolean) {
   const autofill = useDraftAutofill(drafts, allowed);
 
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map());
+  const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
   const [publishing, setPublishing] = useState(false);
   // A column set across the selection writes row by row, and publishing reads
   // each row once, so cell edits wait while either runs: an edit made mid-way
@@ -51,13 +54,15 @@ export function useDraftsReview(allowed: boolean) {
 
   // Selection only ever holds drafts that are still here.
   const liveSelected = useMemo(
-    () => drafts.filter((draft) => selected.has(draft.id)).map((draft) => draft.id),
+    () =>
+      drafts.filter((draft) => selected.has(draft.id)).map((draft) => draft.id),
     [drafts, selected],
   );
 
-
-  const allSelected = drafts.length > 0 && liveSelected.length === drafts.length;
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(drafts.map((d) => d.id)));
+  const allSelected =
+    drafts.length > 0 && liveSelected.length === drafts.length;
+  const toggleAll = () =>
+    setSelected(allSelected ? new Set() : new Set(drafts.map((d) => d.id)));
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -67,7 +72,10 @@ export function useDraftsReview(allowed: boolean) {
     });
 
   /** Saves a change; false when it didn't stick, so the cell can go back. */
-  async function save(ids: string[], fields: BackworkDraftFields): Promise<boolean> {
+  async function save(
+    ids: string[],
+    fields: BackworkDraftFields,
+  ): Promise<boolean> {
     const bulk = ids.length > 1;
     if (bulk) setBulkSaving(true);
     try {
@@ -83,10 +91,12 @@ export function useDraftsReview(allowed: boolean) {
       });
       return true;
     } catch (error) {
-      toast({
-        title: "Couldn't save that change",
-        description: errorCopy(error, "Nothing changed."),
-        variant: "destructive",
+      errorToast({
+        line: toastLine(
+          "Couldn't save that change",
+          errorCopy(error, "Nothing changed."),
+        ),
+        track: "Couldn't save that change",
       });
       return false;
     } finally {
@@ -104,7 +114,8 @@ export function useDraftsReview(allowed: boolean) {
       for (const chunk of chunkIds(ids)) {
         const result = await publish.mutateAsync(chunk);
         filed += result.published.length;
-        for (const failure of result.failed) failed.set(failure.id, failure.message);
+        for (const failure of result.failed)
+          failed.set(failure.id, failure.message);
         for (const id of chunk) answered.add(id);
       }
     } catch {
@@ -117,46 +128,55 @@ export function useDraftsReview(allowed: boolean) {
     }
     setFailures(failed);
     setSelected(new Set([...failed.keys()]));
-    toast({
-      title:
-        filed > 0
-          ? `Published ${filed} ${filed === 1 ? "file" : "files"} to Backwork`
-          : "Nothing was published",
-      description:
-        failed.size > 0
-          ? `${failed.size} stayed ${failed.size === 1 ? "a draft" : "drafts"}. The reason is on each row.`
-          : undefined,
-      variant: failed.size > 0 && filed === 0 ? "destructive" : undefined,
-    });
+    const kept =
+      failed.size > 0
+        ? `${failed.size} stayed ${failed.size === 1 ? "a draft" : "drafts"}. The reason is on each row.`
+        : undefined;
+    if (filed > 0) {
+      toast({
+        line: toastLine(
+          `Published ${filed} ${filed === 1 ? "file" : "files"} to Backwork`,
+          kept,
+        ),
+        track: "backwork: drafts published",
+      });
+    } else {
+      errorToast({
+        line: toastLine("Nothing was published", kept),
+        track: "Nothing was published",
+      });
+    }
   }
 
   async function deleteDraft(draft: BackworkDraft) {
     try {
       await remove.mutateAsync(draft.id);
     } catch {
-      toast({
-        title: `Couldn't delete ${draftLabel(draft)}`,
-        description: "Nothing changed.",
-        variant: "destructive",
+      errorToast({
+        line: `Couldn't delete ${draftLabel(draft)}. Nothing changed.`,
+        track: "backwork: draft not deleted",
       });
     }
   }
 
   // A draft saved without anyone looking at its pages waits for its check
   // (#5252), so publishing leaves it out rather than sending it to be refused.
-  const unchecked = drafts.filter((draft) => draft.draft_fields?.pages_unchecked);
+  const unchecked = drafts.filter(
+    (draft) => draft.draft_fields?.pages_unchecked,
+  );
   // So does one uploaded as it is with no copy picked (#7835): a blank copy
   // could be an unmarked Student copy.
   const held = new Set(
     drafts
-      .filter((draft) => draft.draft_fields?.pages_unchecked || draftNeedsCopy(draft))
+      .filter(
+        (draft) => draft.draft_fields?.pages_unchecked || draftNeedsCopy(draft),
+      )
       .map((draft) => draft.id),
   );
-  const publishTargets = (liveSelected.length > 0 ? liveSelected : drafts.map((d) => d.id)).filter(
-    (id) => !held.has(id),
-  );
+  const publishTargets = (
+    liveSelected.length > 0 ? liveSelected : drafts.map((d) => d.id)
+  ).filter((id) => !held.has(id));
   const checking = drafts.find((draft) => draft.id === checkingId) ?? null;
-
 
   return {
     draftsQuery,

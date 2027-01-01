@@ -32,9 +32,8 @@
  * 3. **No slash dispatch.** Slash commands are not a mobile surface, so
  *    `unconfirmed`/`recorded` rows have no replay path; the thread presents
  *    them read-only (#1910) until one exists. Do not invent a slash dispatch
- *    from here. The + sheet's forms (#3865) do post through
- *    `@repo/chat-core/dispatch`'s `postPoll`, `postTask`, `linkTask` and
- *    `trackEventCard`, the calls web's commands make; none of them replays.
+ *    from here. The + sheet's forms post through `@repo/chat-core/dispatch`
+ *    on their own screen (`frapp/chat/create-screen.tsx`), not through here.
  *    Web's `dispatchSlash`, `retryUnconfirmed` and the persisted-notice merge
  *    in its channel query all hang off slash dispatch.
  * 4. **The draft and the staged attachments live here.** Web's draft has its
@@ -134,20 +133,7 @@ import {
   sendComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
-import type { PollPayload } from "@repo/chat-core/polls";
-import type { FindTimePayload } from "@repo/chat-core/find-times";
-import {
-  postFindTime,
-  postPoll,
-  linkTask,
-  postTask,
-  SIGNED_OUT_POST_COPY,
-  trackEventCard,
-  type CardNote,
-  type DispatchResult,
-  type EventCardTrack,
-  type TaskInput,
-} from "@repo/chat-core/dispatch";
+import { SIGNED_OUT_POST_COPY, type CardNote } from "@repo/chat-core/dispatch";
 import { randomClientId } from "@repo/api-sdk";
 import {
   attachmentMatchKey,
@@ -346,38 +332,6 @@ export interface UseChatChannelResult {
    */
   send: (content: string, options?: SendOptions) => Promise<boolean>;
   /**
-   * Whether `send` would refuse a tap right now because the composer still
-   * holds the message already on its way: a send is in flight and nothing has
-   * been typed, picked or attached since it left. A message written after it
-   * is not refused (#3464). Read at the moment of a tap rather than rendered:
-   * `send` records what it took synchronously, before its first await, so
-   * this is already true for a second tap landing inside the same render.
-   */
-  sendInFlight: () => boolean;
-  /**
-   * Posts a poll card (`kind: "poll"`) built by `buildPollMessage`, from s05's
-   * New poll sheet (#3701), through chat-core's `postPoll`, the call web's
-   * `/poll` makes. It goes through the outbox like any message, so it is
-   * optimistic, survives going offline, and a refusal lands as a failed row
-   * in the thread with Retry and Discard. It touches neither the draft nor
-   * the photos waiting in the composer. Resolves once the card is queued, with `warning` when it
-   * posted but wasn't saved on this phone, or with the reason it couldn't be
-   * (signed out, or an outbox that refused the row). Never rejects.
-   */
-  sendPoll: (poll: {
-    content: string;
-    payload: PollPayload;
-  }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
-  /**
-   * Posts a Find a time card (`kind: "find_time"`, #6335) built by
-   * `buildFindTimeMessage`, from the New Find a time sheet, through
-   * chat-core's `postFindTime`: the outbox, as `sendPoll`, with its outcomes.
-   */
-  sendFindTime: (card: {
-    content: string;
-    payload: FindTimePayload;
-  }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
-  /**
    * The + sheet's GIF picker (#4631): the GIF as its own message, through
    * the outbox like any message. It touches neither the draft nor the photos
    * waiting in the composer. Never rejects; resolves `ok: false` with the reason it couldn't
@@ -398,25 +352,6 @@ export interface UseChatChannelResult {
     /** A GIF's, as `send`'s: any other card is the server's message. */
     clientMessageId?: string,
   ) => ReturnType<typeof sendComposerCard>;
-  /**
-   * The + sheet's New task form (#3865): chat-core's `postTask` into this
-   * channel, the call web's `/task` makes, so the card gets the same
-   * placeholder, the `recorded` row when it didn't post, and `unconfirmed`
-   * (never `ok: false`) when the answer was lost. The route doesn't dedupe,
-   * so the form closes on anything but `ok: false`. Never rejects.
-   */
-  postTask: (input: TaskInput) => Promise<DispatchResult>;
-  /**
-   * The + sheet's Task picker (#5772): chat-core's `linkTask`, posting an
-   * existing task's card into this channel. Never rejects.
-   */
-  linkTask: (task: { id: string; title: string }) => Promise<DispatchResult>;
-  /**
-   * The + sheet's Event form: chat-core's `trackEventCard` for this channel,
-   * the timeline bookkeeping for a card the form's own `POST /v1/events`
-   * asks the server to post. `null` while there's no channel or identity.
-   */
-  trackEventCard: ((name: string) => EventCardTrack) | null;
   /**
    * Saves an edit of the viewer's own message. Not optimistic: the server row
    * is merged on success, and the Realtime echo of the same edit is a no-op.
@@ -518,17 +453,6 @@ export interface UseChatChannelResult {
    */
   draftPicks: DraftPicks;
   setDraftPicks: (change: (held: DraftPicks) => DraftPicks) => void;
-  /**
-   * Puts `body` back as `channelId`'s saved draft, with the picks in it,
-   * unless the member has written another there since: for a message that
-   * left the composer and then didn't go (a scheduled one the API refused,
-   * #4956) after the screen moved to another channel.
-   */
-  restoreDraftFor: (
-    channelId: string,
-    body: string,
-    picks?: DraftPicks,
-  ) => void;
   /**
    * Last send failure. `null` once a fresh `send` is attempted or the
    * member switches channels (#1431 — this used to outlive a channel
@@ -1071,15 +995,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [channelId, scheduleDraftSave],
   );
 
-  const restoreDraftFor = useCallback(
-    (target: string, body: string, picks: DraftPicks = NO_DRAFT_PICKS) => {
-      void drafts.load(target).then((held) => {
-        if (!held.body.trim()) return drafts.save(target, body, picks);
-      });
-    },
-    [drafts],
-  );
-
   /**
    * Bumped once per `send` dispatch, mirroring `reactionGenerationRef`.
    * `sendMessage` resolves asynchronously, so without this the catch below
@@ -1290,43 +1205,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       drafts,
     ],
   );
-  const sendInFlight = useCallback(
-    () => alreadySent(currentChannelIdRef.current),
-    [alreadySent],
-  );
-
-  const sendPoll = useCallback(
-    async (poll: {
-      content: string;
-      payload: PollPayload;
-    }): Promise<
-      { ok: true; warning?: string } | { ok: false; error: string }
-    > => {
-      // The sheet opens only while the composer can send, so no runtime by the
-      // time Post lands means the viewer is gone: signed out, as on Task.
-      if (!channelId || !ctx) return { ok: false, error: SIGNED_OUT_POST_COPY };
-      const result = await postPoll(ctx, channelId, poll);
-      if (result.ok) return result;
-      // `cause` is for error reporting; the sheet shows the sentence.
-      return { ok: false, error: result.error };
-    },
-    [channelId, ctx],
-  );
-
-  const sendFindTime = useCallback(
-    async (card: {
-      content: string;
-      payload: FindTimePayload;
-    }): Promise<
-      { ok: true; warning?: string } | { ok: false; error: string }
-    > => {
-      if (!channelId || !ctx) return { ok: false, error: SIGNED_OUT_POST_COPY };
-      const result = await postFindTime(ctx, channelId, card);
-      if (result.ok) return result;
-      return { ok: false, error: result.error };
-    },
-    [channelId, ctx],
-  );
 
   const sendCard = useCallback(
     (card: ComposerCard, note: CardNote | null, clientMessageId?: string) => {
@@ -1383,34 +1261,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         };
       }
     },
-    [channelId, ctx],
-  );
-
-  // No channel or identity means no + (the composer can't send), so these,
-  // like `sendPoll`, only answer a caller that raced a sign-out.
-  const postTaskHere = useCallback(
-    async (input: TaskInput): Promise<DispatchResult> => {
-      if (!channelId || !ctx) return { ok: false, error: SIGNED_OUT_POST_COPY };
-      // `postTask` writes the chat's cache, not the task board's. A lost
-      // answer refreshes it too: the task may exist.
-      return withChatRecordRefresh(queryClient, "task", () =>
-        postTask(ctx, channelId, input),
-      );
-    },
-    [channelId, ctx, queryClient],
-  );
-  const linkTaskHere = useCallback(
-    async (task: { id: string; title: string }): Promise<DispatchResult> => {
-      if (!channelId || !ctx) return { ok: false, error: SIGNED_OUT_POST_COPY };
-      return linkTask(ctx, channelId, task);
-    },
-    [channelId, ctx],
-  );
-  const trackEventCardHere = useMemo(
-    () =>
-      channelId && ctx
-        ? (name: string) => trackEventCard(ctx, channelId, name)
-        : null,
     [channelId, ctx],
   );
 
@@ -1624,14 +1474,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     viewerId,
     canSend: !!ctx && !!channelId,
     send,
-    sendInFlight,
-    sendPoll,
-    sendFindTime,
     sendGif,
     sendCard,
-    postTask: postTaskHere,
-    linkTask: linkTaskHere,
-    trackEventCard: trackEventCardHere,
     edit,
     remove,
     removePreview,
@@ -1652,7 +1496,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     setDraft,
     draftPicks,
     setDraftPicks,
-    restoreDraftFor,
     sendError,
     reactionError,
     clearReactionError,

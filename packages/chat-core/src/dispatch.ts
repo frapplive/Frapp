@@ -1123,31 +1123,11 @@ async function postExistingCard(
 }
 
 /**
- * Post an existing task's card into `channelId` (#5772): the + sheet's Task
- * row, on web and the phone. A `loading` placeholder until the server's card
- * reconciles it by Realtime echo; dropped on a refusal. A lost answer reads
- * as unconfirmed, like `/task`'s, since a second link would post a second
- * card.
- */
-export function linkTask(
-  ctx: ChatActionContext,
-  channelId: string,
-  task: { id: string; title: string },
-  note?: CardNote,
-): Promise<DispatchResult> {
-  return shareTaskCard(
-    ctx,
-    channelId,
-    task.id,
-    `Linking "${task.title}"…`,
-    note,
-  );
-}
-
-/**
  * Share an existing task's card into `channelId` with the note typed above
- * it (#8187, `POST /v1/tasks/{id}/share`). {@link linkTask} by id, for a
- * composer that holds the task's id alone.
+ * it (#8187, `POST /v1/tasks/{id}/share`). A `loading` placeholder until the
+ * server's card reconciles it by Realtime echo; dropped on a refusal. A lost
+ * answer reads as unconfirmed, like `/task`'s, since a second share would
+ * post a second card.
  */
 export function shareTask(
   ctx: ChatActionContext,
@@ -1155,21 +1135,11 @@ export function shareTask(
   taskId: string,
   note?: CardNote,
 ): Promise<DispatchResult> {
-  return shareTaskCard(ctx, channelId, taskId, "Sharing task…", note);
-}
-
-function shareTaskCard(
-  ctx: ChatActionContext,
-  channelId: string,
-  taskId: string,
-  placeholder: string,
-  note: CardNote | undefined,
-): Promise<DispatchResult> {
   return postExistingCard(
     ctx,
     channelId,
     {
-      placeholder,
+      placeholder: "Sharing task…",
       unconfirmed: TASK_LINK_UNCONFIRMED_WARNING,
       refused: "Couldn't link that task",
     },

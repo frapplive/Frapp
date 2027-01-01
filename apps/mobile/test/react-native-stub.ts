@@ -48,7 +48,7 @@ export const reactNativeStub = {
     // runs the listener the hook registered.
     isReduceMotionEnabled: vi.fn().mockResolvedValue(false),
     // Glass falls back to solid under Reduce Transparency
-    // (`components/glass-surface.tsx`). Off by default.
+    // (`glass` in `@repo/ui`). Off by default.
     isReduceTransparencyEnabled: vi.fn().mockResolvedValue(false),
     // A toast that offers an action waits for a screen reader's user
     // (`toast` in `@repo/ui`). Off by default.

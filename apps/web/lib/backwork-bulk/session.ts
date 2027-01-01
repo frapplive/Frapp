@@ -10,13 +10,13 @@ import {
 } from "@repo/hooks";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import { toast } from "@/lib/hooks/use-toast";
+import { errorToast } from "@repo/ui/web/toast";
 import type { BulkFields } from "@/lib/backwork-bulk/fields";
 import { finishUpload } from "@/lib/backwork-bulk/finish";
 import { within } from "@/lib/bulk-upload/stall";
 import { SESSION_READ_TIMEOUT_MS } from "@/lib/auth/request-token";
 import { liveAccountGuard } from "@/lib/auth/live-account";
-import { MAX_BACKWORK_UPLOAD_BYTES } from "@repo/validation";
+import { MAX_BACKWORK_UPLOAD_BYTES, toastLine } from "@repo/validation";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
 import type { BoxesByPage } from "@/lib/backwork-bulk/geometry";
 import type { PagePreview } from "@/lib/backwork-bulk/pdf";
@@ -242,7 +242,9 @@ function createSession(userId: string, chapterId: string): BulkSession {
       try {
         doc = await loadPdf(bytes);
       } catch {
-        throw new MemberFacingError("This PDF couldn't be opened. It may be damaged or password-protected.");
+        throw new MemberFacingError(
+          "This PDF couldn't be opened. It may be damaged or password-protected.",
+        );
       }
       const previews = new Map<number, Promise<PagePreview>>();
       const first = renderPagePreview(doc, 1);
@@ -253,11 +255,20 @@ function createSession(userId: string, chapterId: string): BulkSession {
         void destroyPdf(doc);
         throw error;
       }
-      return { bytes, hash, doc, pageCount: doc.numPages, previews } satisfies Prepared;
+      return {
+        bytes,
+        hash,
+        doc,
+        pageCount: doc.numPages,
+        previews,
+      } satisfies Prepared;
     },
     finish: async (job) => {
       const bound = mutations;
-      if (!bound) throw new MemberFacingError("Bulk upload isn't ready yet. Retry this one.");
+      if (!bound)
+        throw new MemberFacingError(
+          "Bulk upload isn't ready yet. Retry this one.",
+        );
       // Policy, not plumbing: the bound mutations would still send this
       // batch's chapter, but a batch never files anything once its chapter
       // is no longer the active one, nor under any account but its own.
@@ -293,10 +304,13 @@ function createSession(userId: string, chapterId: string): BulkSession {
     // draft (the API says which): nothing to save.
     isFinal: (error) => statusOf(error) === 409,
     describeError: (error, stage) => {
-      if (statusOf(error) === 409) return errorCopy(error, "Already in the library.");
+      if (statusOf(error) === 409)
+        return errorCopy(error, "Already in the library.");
       return errorCopy(
         error,
-        stage === "prepare" ? "This PDF couldn't be loaded." : "The upload failed. Retry it.",
+        stage === "prepare"
+          ? "This PDF couldn't be loaded."
+          : "The upload failed. Retry it.",
       );
     },
   });
@@ -327,10 +341,8 @@ function createSession(userId: string, chapterId: string): BulkSession {
     }
     failedUploads = now;
     if (fresh && !onScreen && !ended) {
-      toast({
-        variant: "destructive",
-        title: "A backwork upload failed",
-        description: "Open Bulk upload to see which one and retry it.",
+      errorToast({
+        line: "A backwork upload failed. Open Bulk upload to see which one and retry it.",
       });
     }
   });
@@ -353,12 +365,16 @@ function createSession(userId: string, chapterId: string): BulkSession {
       // switch or sign-out that asked, the reload hides it.
       const lost = queue.unsaved();
       if (lost > 0) {
-        toast({
-          variant: "destructive",
-          title: "Bulk upload stopped",
-          description: `You switched chapters or accounts, so ${
-            lost === 1 ? "1 document that wasn't uploaded was" : `${lost} documents that weren't uploaded were`
-          } dropped.`,
+        errorToast({
+          line: toastLine(
+            "Bulk upload stopped",
+            `You switched chapters or accounts, so ${
+              lost === 1
+                ? "1 document that wasn't uploaded was"
+                : `${lost} documents that weren't uploaded were`
+            } dropped.`,
+          ),
+          track: "backwork: bulk upload stopped",
         });
       }
       // Discarding publishes, and the guard listener above then lets go.
@@ -381,7 +397,10 @@ export function getBulkSession(userId: string, chapterId: string): BulkSession {
   if (!watchingChapter) {
     watchingChapter = true;
     useChapterStore.subscribe((state, previous) => {
-      if (previous.activeChapterId && state.activeChapterId !== previous.activeChapterId) {
+      if (
+        previous.activeChapterId &&
+        state.activeChapterId !== previous.activeChapterId
+      ) {
         endBulkSessions();
       }
     });
@@ -400,7 +419,9 @@ export function getBulkSession(userId: string, chapterId: string): BulkSession {
  * Ends batches in this tab: every one on a chapter switch or sign-out, or
  * every one but the signed-in account's on an account change.
  */
-export function endBulkSessions({ except }: { except?: string | null } = {}): void {
+export function endBulkSessions({
+  except,
+}: { except?: string | null } = {}): void {
   for (const [key, session] of sessions) {
     if (except && session.userId === except) continue;
     session.end();
@@ -425,7 +446,8 @@ export type BulkDropAction = "switch" | "sign-out" | "delete-account";
 export function bulkDropNotice(action: BulkDropAction): string | null {
   const count = unsavedBulkUploads();
   if (count === 0) return null;
-  const docs = count === 1 ? "1 document that isn't" : `${count} documents that aren't`;
+  const docs =
+    count === 1 ? "1 document that isn't" : `${count} documents that aren't`;
   const doing = {
     switch: "Switching chapters",
     "sign-out": "Signing out",

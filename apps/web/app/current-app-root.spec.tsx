@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 /**
  * The root layout is shared by two apps since #6447: today's, and the new
  * Frapp under `app/(frapp)`. It holds only the document and the typeface.
- * Today's app gets its providers, connection pill and toaster from
+ * Today's app gets its providers and connection pill from
  * `CurrentAppRoot`, and its stylesheet from its own layouts and boundaries,
  * because one imported by the root would load for the new tree too.
  *
@@ -132,9 +132,6 @@ vi.mock("./providers", () => ({
 vi.mock("@/components/shared/connection-pill", () => ({
   ConnectionPill: () => <div data-testid="current-pill" />,
 }));
-vi.mock("@/components/ui/toaster", () => ({
-  Toaster: () => <div data-testid="current-toaster" />,
-}));
 
 import { CurrentAppRoot, NEW_FRAPP_GROUP } from "./current-app-root";
 
@@ -155,7 +152,6 @@ function mounted(firstSegments: string[]) {
     page: has("page"),
     providers: has("current-providers"),
     pill: has("current-pill"),
-    toaster: has("current-toaster"),
     // The page is inside the providers, not beside them.
     wrapped:
       view
@@ -173,13 +169,12 @@ describe("every page of today's app still gets its providers", () => {
   });
 
   it.each(TOP_LEVEL.filter((name) => name !== NEW_TREE))(
-    "a page under %s is wrapped in the providers, with the pill and the toaster",
+    "a page under %s is wrapped in the providers, with the pill",
     (name) => {
       expect(mounted([name, "anything"])).toEqual({
         page: true,
         providers: true,
         pill: true,
-        toaster: true,
         wrapped: true,
       });
     },
@@ -198,7 +193,6 @@ describe("every page of today's app still gets its providers", () => {
       page: true,
       providers: false,
       pill: false,
-      toaster: false,
       wrapped: false,
     });
   });
@@ -234,6 +228,6 @@ describe("every page of today's app still gets its providers", () => {
     const layout = source("layout.tsx");
     expect(layout).toContain("<CurrentAppRoot>{children}</CurrentAppRoot>");
     // Nothing of today's app is mounted by the root itself any more.
-    expect(layout).not.toMatch(/AppProviders|ConnectionPill|Toaster/);
+    expect(layout).not.toMatch(/AppProviders|ConnectionPill/);
   });
 });

@@ -18,9 +18,6 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("@/lib/auth/use-frapp-user", () => ({
   useFrappUser: () => ({ userId: "me" }),
 }));
-vi.mock("@/lib/hooks/use-toast", () => ({
-  useToast: () => ({ toast: vi.fn() }),
-}));
 
 import { useOwnStatus } from "./use-own-status";
 
