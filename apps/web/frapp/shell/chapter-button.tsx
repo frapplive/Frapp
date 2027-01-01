@@ -8,6 +8,7 @@ import {
   useSettingsPages,
 } from "@repo/hooks";
 import { useShellLook } from "@repo/hooks/shell-look";
+import { tenantRowBody } from "@repo/hooks/tenant-kind";
 import {
   COUNCIL_HOME_COPY,
   SHELL_PLACE_NAMES,
@@ -35,7 +36,7 @@ const CHAPTER_BUTTON_CLASS =
   "fr:-ml-1 fr:flex fr:min-h-control fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:py-0 fr:pr-2.5 fr:pl-1 fr:text-text fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active";
 
 /** A chapter the member is in, as the menu lists it. */
-type OtherChapter = { id: string; name: string; university: string | null };
+type OtherChapter = { id: string; name: string; detail: string | null };
 
 /**
  * What is behind the chapter's name for this member (R15Shell, "the
@@ -80,7 +81,7 @@ export function chapterMenuEntries({
       submenu: others.map((chapter) => ({
         label: chapter.name,
         track: "chapter-button: chapter name",
-        detail: chapter.university ?? undefined,
+        detail: chapter.detail ?? undefined,
         mark: <ChapterMark name={chapter.name} className="fr:size-icon" />,
         onSelect: () => onSwitch(chapter.id),
       })),
@@ -134,7 +135,7 @@ export function ChapterButton({
         .map((membership) => ({
           id: membership.chapter_id,
           name: membership.chapter.name,
-          university: membership.chapter.university || null,
+          detail: tenantRowBody(membership) || null,
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     [memberships, chapter?.id],

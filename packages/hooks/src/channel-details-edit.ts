@@ -191,13 +191,21 @@ export function useChannelDetailsEdit(
    * `quiet` leaves a failure for the caller to say: a typed field says it
    * under itself. `undo: false` offers no Undo, for a change the server
    * won't take back (a private channel's who can post, cleared, #7899).
+   * `stored` is what a typed field knows is stored, where a save of its own
+   * that just landed is newer than what this render shows.
    */
   async function change<K extends ChannelEditField>(
     field: K,
     value: ChannelEditValues[K],
-    { quiet = false, undo = true }: { quiet?: boolean; undo?: boolean } = {},
+    {
+      quiet = false,
+      undo = true,
+      stored,
+    }: { quiet?: boolean; undo?: boolean; stored?: ChannelEditValues[K] } = {},
   ): Promise<boolean> {
-    const before = shown(field);
+    const drawn = shown(field);
+    const before =
+      stored === undefined || stored === (drawn ?? "") ? drawn : stored;
     if (sameValue(before, value)) return true;
     if (field === "name" && !(value as string).trim()) {
       if (!quiet)

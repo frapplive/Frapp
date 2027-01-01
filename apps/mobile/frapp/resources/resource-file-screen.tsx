@@ -10,14 +10,11 @@ import {
   useResourcesData,
   type ResourceDocumentRow,
 } from "@repo/hooks";
-import {
-  classifyFile,
-  driveLink,
-  isDriveCopy,
-} from "@repo/hooks/document-library";
+import { classifyFile, driveLink } from "@repo/hooks/document-library";
 import { useFileLink } from "@repo/hooks/file-link";
 import { useHeldLink } from "@repo/hooks/held-link";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
+import { isDriveCopy } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { documentExtension } from "@/lib/more/document-file";
 import { color, size, space, text } from "@repo/theme/phone";

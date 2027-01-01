@@ -18,7 +18,10 @@ import {
 } from "@repo/hooks/event-page";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import { MINUTES_BAR_WORDS } from "@repo/hooks/meeting-capture";
-import { minutesSaveLine } from "@repo/hooks/minutes-editor";
+import {
+  minutesSaveLine,
+  useMinutesFailureToast,
+} from "@repo/hooks/minutes-editor";
 import { minutesPageRows } from "@repo/hooks/minutes-page";
 import { useNow } from "@repo/hooks/use-now";
 import { MINUTES_PAGE_EDITOR_COPY, type MinutesPart } from "@repo/validation";
@@ -26,7 +29,6 @@ import { space } from "@repo/theme/phone";
 import { useAskAboutRow } from "../ask/ask-from";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { MinutesBars } from "../minutes/minutes-bars";
-import { useMinutesFailureToast } from "../minutes/minutes-editor";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesRead, MinutesRows } from "../minutes/minutes-read";
 import { MinutesFoot, MinutesProperties } from "../minutes/minutes-readers";
@@ -46,7 +48,7 @@ import { GroupNote } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { toast } from "@repo/ui/phone/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import {
   BACK_LINE,
@@ -210,7 +212,7 @@ export function EventScreen({
     setTab(null);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   });
-  useMinutesFailureToast(draft?.editor ?? null);
+  useMinutesFailureToast(errorToast, draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
   const [notesUnsaved, setNotesUnsaved] = useState(false);
   // A draft saves itself as it is typed, unless someone else's save refused

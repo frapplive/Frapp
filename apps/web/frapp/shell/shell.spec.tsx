@@ -49,7 +49,7 @@ function words(entries: ReturnType<typeof chapterMenuEntries>) {
   );
 }
 
-const other = { id: "c2", name: "Westfield Council", university: null };
+const other = { id: "c2", name: "Westfield Council", detail: null };
 
 /**
  * R15Shell, "the chapter's name by who you are": what is behind the name

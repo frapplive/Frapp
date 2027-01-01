@@ -99,23 +99,23 @@ export type NotificationCategoryRow = {
 
 /**
  * The category switches this member gets, in the board's order and words:
- * the same rule as today (`shownNotificationCategories`), and `only` for a
- * tenant that has fewer (a council's phone, #5933).
+ * the ones `shownNotificationCategories` says are theirs.
  */
 export function notificationCategoryRows(
   permissions: readonly string[] | null | undefined,
   options: {
-    only?: ReadonlySet<NotificationCategoryKey>;
+    /** The member is in a council, which has fewer (`useIsCouncil`). */
+    council?: boolean;
     /** The chapter's word for points (#7551): "Merits". */
     words?: PointWords;
   } = {},
 ): NotificationCategoryRow[] {
   const shown = new Set(
-    shownNotificationCategories(permissions).map((category) => category.key),
+    shownNotificationCategories(permissions, options).map(
+      (category) => category.key,
+    ),
   );
-  return CATEGORY_ROW_ORDER.filter(
-    (key) => shown.has(key) && (!options.only || options.only.has(key)),
-  ).map((key) => ({
+  return CATEGORY_ROW_ORDER.filter((key) => shown.has(key)).map((key) => ({
     key,
     label:
       key === "points" && options.words

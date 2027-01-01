@@ -129,8 +129,7 @@ vi.mock("@/lib/use-notification-preferences-sync", () => ({
     };
   },
 }));
-vi.mock("@/lib/tenant-kind", () => ({
-  COUNCIL_NOTIFICATION_CATEGORIES: new Set(["members"]),
+vi.mock("@repo/hooks/tenant-kind", () => ({
   useIsCouncil: () => state.council,
   useServesChapterFeatures: () => !state.council,
 }));
@@ -304,12 +303,22 @@ describe("the phone's Notifications", () => {
     );
   });
 
-  it("gives a council only the switch it has (#5933)", async () => {
+  it("gives a council only the switches it has (#5933)", async () => {
     state.council = true;
     await draw(<NotificationsScreen />);
     const said = screenText(tree!);
     expect(said).toContain("New members");
     expect(said).not.toContain("Events");
+  });
+
+  it("draws no empty group for a council member with no switch of its own", async () => {
+    state.council = true;
+    state.permissions = ["members:view"];
+    await draw(<NotificationsScreen />);
+    const said = screenText(tree!);
+    expect(said).toContain("Reactions");
+    expect(said).not.toContain("New members");
+    expect(said).not.toContain("Northfield");
   });
 
   it("opens Conversations you changed as its own screen", async () => {

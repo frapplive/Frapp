@@ -38,7 +38,12 @@
  * a deleted event invites nobody and its file must not be lost. The events
  * the viewer may see are a required argument too, for the same reason.
  */
-import { channelAccessEntry } from '@repo/validation';
+import {
+  channelAccessEntry,
+  isOwnUpload,
+  levelAtLeast,
+  type FolderLevel,
+} from '@repo/validation';
 import { listAdmits, type ChannelAccessHolder } from './channel-access';
 import type {
   ChapterDocument,
@@ -176,22 +181,6 @@ export function canSeeFolder(
   return documentListAdmits(folder.who_can_see, viewer.holder);
 }
 
-/**
- * Whether `userId` is the file's own uploader, who always sees it and may set
- * its list. A file the member added by its Drive link (#5434) is theirs, as an
- * upload is; a folder copy is filed under whoever connected the folder and is
- * nobody's in that sense.
- */
-export function isOwnUpload(
-  document: Pick<
-    ChapterDocument,
-    'uploaded_by' | 'drive_file_id' | 'drive_link_status'
-  >,
-  userId: string,
-): boolean {
-  return document.uploaded_by === userId && !isDriveFolderCopy(document);
-}
-
 /** The minutes a viewer may read, by meeting id (`MeetingService.readablePosted`). */
 export type ReadableMinutes = { has(meetingId: string): boolean };
 
@@ -210,18 +199,6 @@ export function eventIdsOf(
       documents.flatMap((doc) => (doc.event_id ? [doc.event_id] : [])),
     ),
   ];
-}
-
-/**
- * A copy from the chapter's connected Drive folder (#5157): Drive owns its
- * name, folder and existence, and whoever connected the folder is filed as
- * its uploader without owning it. A file added by its own link (#5434) has a
- * `drive_link_status` and is not one.
- */
-export function isDriveFolderCopy(
-  document: Pick<ChapterDocument, 'drive_file_id' | 'drive_link_status'>,
-): boolean {
-  return document.drive_file_id !== null && document.drive_link_status === null;
 }
 
 /**
@@ -340,26 +317,10 @@ export function listNoWiderThan(
 
 // ---------------------------------------------------------------------------
 // Folder levels: Can view, Can edit, Can manage (#6449 item 6, Paul's pick of
-// 2026-11-28; `spec/behavior/chapter-docs.md` § Folder levels)
+// 2026-11-28; `spec/behavior/chapter-docs.md` § Folder levels). What each
+// level may do is `document-actions.ts` in `@repo/validation`, which the
+// file's menu reads too.
 // ---------------------------------------------------------------------------
-
-/** What a member may do in a folder they see, lowest first. */
-export const FOLDER_LEVELS = ['view', 'edit', 'manage'] as const;
-export type FolderLevel = (typeof FOLDER_LEVELS)[number];
-
-const LEVEL_ORDER: Record<FolderLevel, number> = {
-  view: 1,
-  edit: 2,
-  manage: 3,
-};
-
-/** Whether `level` is `least` or higher; no level (a folder not seen) never is. */
-export function levelAtLeast(
-  level: FolderLevel | null,
-  least: FolderLevel,
-): boolean {
-  return level !== null && LEVEL_ORDER[level] >= LEVEL_ORDER[least];
-}
 
 /**
  * The two chapter-wide Documents permissions a member holds. They decided
@@ -488,15 +449,15 @@ export function loweredOutranking(
   after: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
   outranking: readonly string[],
 ): string[] {
-  const order = (
+  const levelIn = (
     lists: Pick<ChapterDocumentFolderAccess, 'can_edit' | 'can_manage'>,
     entry: string,
-  ) => {
-    if (lists.can_manage.includes(entry)) return LEVEL_ORDER.manage;
-    if (lists.can_edit.includes(entry)) return LEVEL_ORDER.edit;
-    return LEVEL_ORDER.view;
+  ): FolderLevel => {
+    if (lists.can_manage.includes(entry)) return 'manage';
+    if (lists.can_edit.includes(entry)) return 'edit';
+    return 'view';
   };
   return outranking.filter(
-    (entry) => order(after, entry) < order(before, entry),
+    (entry) => !levelAtLeast(levelIn(after, entry), levelIn(before, entry)),
   );
 }

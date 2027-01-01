@@ -1,11 +1,18 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACTIVE_ROLE_SYSTEM_KEY,
+  DOCUMENT_ACTION_RULES,
   DOCUMENT_FOLDER_NAME_MAX,
   DOCUMENT_FOLDER_PATH_SEPARATOR,
+  documentActionBlock,
   isAllowedUploadMime,
   isModuleEnabled,
+  isOwnUpload,
+  levelAtLeast,
   normalizeChannelAccessList,
+  uploaderMay,
+  type DocumentAction,
+  type FolderLevel,
 } from '@repo/validation';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
@@ -22,9 +29,6 @@ import {
   eventIdsOf,
   folderListsByName,
   followsFolder,
-  isDriveFolderCopy,
-  isOwnUpload,
-  levelAtLeast,
   levelOfSeer,
   listsInPlay,
   loweredOutranking,
@@ -34,7 +38,6 @@ import {
   tiersAListKeeps,
   type DocumentPermissionsHeld,
   type DocumentViewer,
-  type FolderLevel,
   type SeenEvents,
 } from '#domain/utils/document-access';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
@@ -1151,13 +1154,14 @@ export class ChapterDocumentService {
     // lets in (#7889); a set reaches more of them through its added readers
     // (`also_seen_by`), never through a list of its own. Clearing one a
     // deleted folder left on the row is still allowed.
-    if (document.meeting_id !== null && whoCanSee !== null) {
+    const block = documentActionBlock('access', document);
+    if (block === 'minutes' && whoCanSee !== null) {
       throw new ConflictError(
         'Minutes are read by those the meeting invites whom their folder lets in. Add readers to these minutes, or change the folder.',
       );
     }
     // An event's file is opened by whoever the event invites (#7974).
-    if (document.event_id !== null && whoCanSee !== null) {
+    if (block === 'event' && whoCanSee !== null) {
       throw new ConflictError(
         'This file was added to an event, so whoever the event invites can open it. Add readers to the file, or change who the event invites.',
       );
@@ -1166,7 +1170,7 @@ export class ChapterDocumentService {
       [document],
       chapterId,
       userId,
-      'manage',
+      'access',
       'change who sees it',
     );
     const list = (await this.checkedList(chapterId, userId, whoCanSee)) ?? null;
@@ -1237,12 +1241,13 @@ export class ChapterDocumentService {
       // space Drive had before its extension, and sending it back unchanged
       // isn't a rename.
       if (title !== document.title.trim()) {
-        if (document.meeting_id !== null) {
+        const block = documentActionBlock('rename', document);
+        if (block === 'minutes') {
           throw new ConflictError(
             "Minutes take their meeting's name. Rename the meeting, and Documents follows.",
           );
         }
-        if (document.drive_link_status !== null) {
+        if (block === 'drive') {
           throw new ConflictError(
             'This file keeps its name from Google Drive. Rename it in Drive, and Documents follows.',
           );
@@ -1283,7 +1288,7 @@ export class ChapterDocumentService {
       [document],
       chapterId,
       userId,
-      'manage',
+      'readers',
       'add readers to it',
     );
     let next: string[] | null = null;
@@ -1389,7 +1394,7 @@ export class ChapterDocumentService {
     chapterId: string,
     userId: string,
   ): Promise<{ held: DocumentPermissionsHeld; ownsAll: boolean }> {
-    if (documents.some(isDriveFolderCopy)) {
+    if (documents.some((doc) => documentActionBlock('move', doc) !== null)) {
       throw new ConflictError(
         "This file comes from the chapter's Google Drive folder. Rename or move it in Google Drive, and Documents follows.",
       );
@@ -1398,7 +1403,7 @@ export class ChapterDocumentService {
       documents,
       chapterId,
       userId,
-      'edit',
+      'move',
       'rename or move it',
     );
     return {
@@ -1408,33 +1413,29 @@ export class ChapterDocumentService {
   }
 
   /**
-   * Who may change a file (#6449): its uploader, or someone whose level in
-   * its folder is at least `least` (Can edit for its name, its place and
-   * deleting it; Can manage for who sees it and its pin).
-   * `chapter_docs:manage` is Can manage wherever its holder sees
-   * (`levelsOver`). A Drive copy's uploader is whoever connected the folder,
-   * which makes them no more its owner than anyone else (`isOwnUpload`).
-   * With `uploaderToo` false the uploader gets no pass of their own: deleting
-   * and pinning were never theirs.
+   * Who may change a file (#6449), by the rule its menu offers the action by
+   * (`DOCUMENT_ACTION_RULES`): its uploader where the action is theirs, or
+   * someone whose level in its folder reaches it. `chapter_docs:manage` is
+   * Can manage wherever its holder sees (`levelsOver`).
    */
   private async assertOwnOrLevel(
     documents: ChapterDocument[],
     chapterId: string,
     userId: string,
-    least: FolderLevel,
+    action: DocumentAction,
     doing: string,
-    uploaderToo = true,
   ): Promise<DocumentPermissionsHeld> {
     const held = await this.held(chapterId, userId);
     const own = (doc: ChapterDocument) =>
-      uploaderToo && isOwnUpload(doc, userId);
+      uploaderMay(action, doc, { userId, uploads: held.upload });
     if (documents.every(own)) return held;
     const levelOf = await this.levelsOver(documents, chapterId, userId, held);
+    const { level, uploader } = DOCUMENT_ACTION_RULES[action];
     if (
-      !documents.every((doc) => own(doc) || levelAtLeast(levelOf(doc), least))
+      !documents.every((doc) => own(doc) || levelAtLeast(levelOf(doc), level))
     ) {
       throw new NotAllowedError(
-        `Only ${uploaderToo ? 'whoever uploaded a file, or ' : ''}someone who can ${least === 'manage' ? 'manage' : 'edit'} its folder${uploaderToo ? ',' : ''} can ${doing}`,
+        `Only ${uploader ? 'whoever uploaded a file, or ' : ''}someone who can ${level} its folder${uploader ? ',' : ''} can ${doing}`,
       );
     }
     return held;
@@ -1841,24 +1842,17 @@ export class ChapterDocumentService {
   ): Promise<ChapterDocumentFile> {
     const document = await this.visibleDocument(id, chapterId, userId);
     // Asked before what the file is, as the routes' permission was.
-    const held = await this.held(chapterId, userId);
-    if (!(held.upload && isOwnUpload(document, userId))) {
-      const levelOf = await this.levelsOver(
-        [document],
-        chapterId,
-        userId,
-        held,
-      );
-      if (!levelAtLeast(levelOf(document), 'edit')) {
-        throw new NotAllowedError(
-          'Only whoever uploaded a file, or someone who can edit its folder, can upload a new version',
-        );
-      }
-    }
+    await this.assertOwnOrLevel(
+      [document],
+      chapterId,
+      userId,
+      'new-version',
+      'upload a new version',
+    );
     if (!isDocumentFile(document)) {
       throw new ConflictError(MINUTES_ARE_THE_MEETINGS);
     }
-    if (document.drive_file_id !== null) {
+    if (documentActionBlock('new-version', document) !== null) {
       throw new ConflictError(
         'This file comes from Google Drive. Change it in Google Drive, and Documents follows.',
       );
@@ -1946,15 +1940,14 @@ export class ChapterDocumentService {
       [document],
       chapterId,
       userId,
-      'edit',
+      'delete',
       'delete it',
-      false,
     );
     // Drive owns a folder copy: deleting it here would only bring it back on
     // the next sync (`spec/behavior/chapter-docs.md` § Google Drive folder).
     // A file added by its own link is the chapter's to drop: deleting it
     // unlinks it (its link row goes with it), and Drive is untouched.
-    if (isDriveFolderCopy(document)) {
+    if (documentActionBlock('delete', document) === 'drive') {
       throw new ConflictError(
         "This file comes from the chapter's Google Drive folder. Remove it in Google Drive.",
       );
@@ -2496,9 +2489,8 @@ export class ChapterDocumentService {
       [document],
       chapterId,
       userId,
-      'manage',
+      'pin',
       pinned ? 'pin it' : 'unpin it',
-      false,
     );
     if ((document.pinned_at !== null) === pinned) return document;
     const updated = await this.documentRepo.setPinnedAt(

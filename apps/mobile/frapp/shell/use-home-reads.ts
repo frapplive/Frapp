@@ -1,6 +1,6 @@
 import { useShellLook } from "@repo/hooks/shell-look";
 import { channelsHomeReads } from "@repo/validation";
-import { useServesChapterFeatures } from "@/lib/tenant-kind";
+import { useServesChapterFeatures } from "@repo/hooks/tenant-kind";
 
 /**
  * What the sections over the channel list may read (`channelsHomeReads`, one

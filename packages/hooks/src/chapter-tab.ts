@@ -87,43 +87,18 @@ export type ChapterProfileSaveBody = {
 };
 
 /**
- * What the profile's Save sends: only the fields the officer changed,
- * trimmed, so a name or university stored before the API's rule
- * (`ChapterNameRules`, the onboarding wizard's 3 to 200 characters) never
- * refuses an edit of the donation link.
- *
- * A cleared name or university is sent as typed, so the API's refusal names
- * the minimum; it used to be dropped, and the save said "saved" while the old
- * name stayed. A cleared donation link is still left out, because the API
- * reads an empty one as an invalid URL and has no way to clear it.
- */
-export function chapterProfileSaveBody(
-  stored: ChapterProfileFields,
-  draft: ChapterProfileFields,
-): ChapterProfileSaveBody {
-  const body: ChapterProfileSaveBody = {};
-  const name = draft.name.trim();
-  if (name !== stored.name.trim()) body.name = name;
-  const university = draft.university.trim();
-  if (university !== stored.university.trim()) body.university = university;
-  const donation = draft.donation_url.trim();
-  if (donation && donation !== stored.donation_url.trim()) {
-    body.donation_url = donation;
-  }
-  return body;
-}
-
-/**
- * One profile field's save, typed in place and saved on its own (#6033): the
- * body `chapterProfileSaveBody` builds when only that field changed, so it
- * sends nothing for a field typed back to what is stored.
+ * One profile field's save (#6033): its key alone, trimmed, so a name stored
+ * before the API's rule (`ChapterNameRules`) never refuses an edit of the
+ * donation link. A cleared university is sent as typed, so the API's refusal
+ * names the minimum. `useSavedText` weighs what was typed against what is
+ * stored; comparing again here would read the page's older copy, and drop
+ * the old text typed back while the change was still saving.
  */
 export function chapterProfileFieldBody(
-  stored: ChapterProfileFields,
   field: keyof ChapterProfileFields,
   next: string,
 ): ChapterProfileSaveBody {
-  return chapterProfileSaveBody(stored, { ...stored, [field]: next });
+  return { [field]: next.trim() };
 }
 
 // ── Chapter mark ────────────────────────────────────────────────────────
@@ -151,15 +126,12 @@ export function chapterMarkDraftOf(
  */
 export function chapterMarkShortNameDiff(
   next: string,
-  stored: ChapterTabBranding,
   lettersHidden: boolean,
 ): ChapterTabBranding {
-  const diff: ChapterTabBranding = lettersHidden
-    ? { show_greek_letters: false }
-    : {};
-  const trimmed = next.trim();
-  if (trimmed || stored.short_name) diff.short_name = trimmed;
-  return diff;
+  return {
+    ...(lettersHidden ? { show_greek_letters: false } : {}),
+    short_name: next.trim(),
+  };
 }
 
 /** The Show Greek letters switch's save: its key alone. */
@@ -215,41 +187,16 @@ export function chapterIdentityDraftOf(
 }
 
 /**
- * The founded year as typed, checked by the rule the chapter wizards apply,
- * so a year either one stores never blocks this form's save.
- *
- * Empty is fine for a chapter with no year stored, but not as a way to remove
- * one (`cleared`): the config PATCH deep-merges, so an omitted year keeps the
- * stored value, and `null` would store something the branding schema refuses
- * on read. Saying so beats a save that reports success and keeps the year.
- */
-export function checkFoundedYear(
-  draft: string,
-  stored: number | undefined,
-): { valid: boolean; cleared: boolean; year: number | undefined } {
-  const trimmed = draft.trim();
-  const year = parseFoundedYear(trimmed);
-  const cleared = trimmed === "" && stored != null;
-  const valid = (trimmed === "" && !cleared) || year !== undefined;
-  return { valid, cleared, year };
-}
-
-/**
  * One Identity & founding field's save (#6033): that field's key alone, so a
  * page's cached config never re-sends (and undoes) another officer's newer
- * save. A field emptied by the officer is sent as "" so the clear reaches the
- * server (the PATCH deep-merges); one never set sends nothing. Call only once
- * `foundedYearProblem` has nothing to say.
+ * save. A cleared field is sent as "", so the clear reaches the server (the
+ * PATCH deep-merges). Call only once `foundedYearProblem` has nothing to say.
  */
 export function chapterIdentityFieldDiff(
-  stored: ChapterTabBranding,
   field: keyof ChapterIdentityDraft,
   next: string,
 ): ChapterTabBranding {
-  if (field === "foundedYear") {
-    const { year } = checkFoundedYear(next, stored.founded_at);
-    return year === undefined ? {} : { founded_at: year };
-  }
+  if (field === "foundedYear") return { founded_at: parseFoundedYear(next) };
   const key = (
     {
       greekLetters: "greek_letters",
@@ -257,20 +204,27 @@ export function chapterIdentityFieldDiff(
       schoolShort: "school_short",
     } as const
   )[field];
-  const trimmed = next.trim();
-  return trimmed || stored[key] ? { [key]: trimmed } : {};
+  return { [key]: next.trim() };
 }
 
 /**
- * What the founded year field says under itself when `checkFoundedYear`
- * refuses what was typed, or `null` when it can be saved. Both apps' words.
+ * What the founded year field says under itself, or `null` when what was
+ * typed can be saved, by the rule the chapter wizards apply, so a year
+ * either one stores never blocks this field. Both apps' words.
+ *
+ * Empty is fine over nothing, but is no way to remove a year: the config
+ * PATCH deep-merges, so an omitted year keeps the stored one, and `null`
+ * would store something the branding schema refuses on read. Saying so beats
+ * a save that reports success and keeps the year.
  */
 export function foundedYearProblem(
   draft: string,
-  stored: number | undefined,
+  stored: string,
 ): string | null {
-  const { valid, cleared } = checkFoundedYear(draft, stored);
-  if (valid) return null;
+  const typed = draft.trim();
+  const cleared = !typed && stored !== "";
+  if (!typed && !cleared) return null;
+  if (parseFoundedYear(typed) !== undefined) return null;
   return `${cleared ? "A founded year can't be removed once saved. " : ""}Enter a year between ${FOUNDED_YEAR_MIN} and ${latestFoundedYear()}.`;
 }
 

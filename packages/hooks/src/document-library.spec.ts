@@ -9,11 +9,7 @@ import {
   classifyFile,
   fileKind,
   isMarkFiltering,
-  isDriveFolderCopy,
-  mayMoveDocument,
-  mayRefileDocument,
-  mayRenameDocument,
-  mayUploadNewVersion,
+  mayLeaveFolder,
   moveAccessNote,
 } from "./document-library";
 
@@ -554,116 +550,17 @@ describe("the Pinned and Starred filters (#4290)", () => {
   });
 });
 
-// #6055: who gets "Upload a new version", as the API's routes decide.
-describe("mayUploadNewVersion", () => {
-  const upload = { uploaded_by: "me", drive_file_id: null, meeting_id: null };
-  const uploads = { uploads: true, manages: false };
-  const manages = { uploads: false, manages: true };
-  const neither = { uploads: false, manages: false };
+describe("mayLeaveFolder (#5563)", () => {
+  const folders = [{ name: "Exec" }, { name: "Rush" }];
 
-  it("offers it to the uploader who can upload and to whoever manages documents", () => {
-    expect(mayUploadNewVersion(upload, "me", uploads)).toBe(true);
-    expect(mayUploadNewVersion(upload, "someone", manages)).toBe(true);
-  });
-
-  it("withholds it from anyone else", () => {
-    expect(mayUploadNewVersion(upload, "someone", uploads)).toBe(false);
-    expect(mayUploadNewVersion(upload, null, uploads)).toBe(false);
-  });
-
-  it("withholds it from an uploader who has lost upload", () => {
-    expect(mayUploadNewVersion(upload, "me", neither)).toBe(false);
-  });
-
-  it("never offers it on a Drive file or a meeting's minutes", () => {
-    expect(
-      mayUploadNewVersion(
-        { ...upload, drive_file_id: "drive-1" },
-        "me",
-        manages,
-      ),
-    ).toBe(false);
-    expect(
-      mayUploadNewVersion(
-        { uploaded_by: null, drive_file_id: null, meeting_id: "mtg-1" },
-        "me",
-        manages,
-      ),
-    ).toBe(false);
-  });
-});
-
-describe("rename and move (#5563)", () => {
-  const upload = {
-    uploaded_by: "me",
-    drive_file_id: null,
-    drive_link_status: null,
-    meeting_id: null,
-  };
-  const folderCopy = { ...upload, drive_file_id: "drive-1" };
-  const linked = { ...folderCopy, drive_link_status: "active" };
-  const minutes = { ...upload, meeting_id: "mtg-1" };
-  const member = { manages: false };
-  const manager = { manages: true };
-
-  it("tells a Drive folder copy from a file added by its link", () => {
-    expect(isDriveFolderCopy(folderCopy)).toBe(true);
-    expect(isDriveFolderCopy(linked)).toBe(false);
-    expect(isDriveFolderCopy(upload)).toBe(false);
-  });
-
-  it("lets the uploader and whoever manages documents move a file", () => {
-    expect(mayRefileDocument(upload, "me", member)).toBe(true);
-    expect(mayRefileDocument(upload, "someone", manager)).toBe(true);
-    expect(mayRefileDocument(upload, "someone", member)).toBe(false);
-    expect(mayRefileDocument(upload, null, member)).toBe(false);
-  });
-
-  it("moves a linked file and minutes, never a Drive folder copy", () => {
-    expect(mayRefileDocument(linked, "me", member)).toBe(true);
-    expect(mayRefileDocument(minutes, "me", member)).toBe(true);
-    expect(mayRefileDocument(folderCopy, "someone", manager)).toBe(false);
-  });
-
-  it("moves only once folders load, and only out of a folder in sight", () => {
-    const filed = { ...upload, folder: "Exec" };
-    const seen = [{ name: "Exec" }, { name: "Rush" }];
-    expect(
-      mayMoveDocument(filed, "me", { manages: false, folders: seen }),
-    ).toBe(true);
-    expect(
-      mayMoveDocument({ ...upload, folder: null }, "me", {
-        manages: false,
-        folders: [],
-      }),
-    ).toBe(true);
-    // Folders not loaded yet: no Move to offer a pick from.
-    expect(mayMoveDocument(filed, "me", { manages: true, folders: null })).toBe(
-      false,
-    );
+  it("holds a move until the folders load, and to a folder in sight", () => {
+    expect(mayLeaveFolder({ folder: "Exec" }, folders)).toBe(true);
+    expect(mayLeaveFolder({ folder: null }, [])).toBe(true);
+    // Not loaded yet: no Move to offer a pick from.
+    expect(mayLeaveFolder({ folder: "Exec" }, null)).toBe(false);
     // An uploader left off Exec's list still sees their file there, but the
     // server refuses moving it out.
-    expect(
-      mayMoveDocument(filed, "me", {
-        manages: false,
-        folders: [{ name: "Rush" }],
-      }),
-    ).toBe(false);
-    expect(
-      mayMoveDocument({ ...folderCopy, folder: "Exec" }, "me", {
-        manages: true,
-        folders: seen,
-      }),
-    ).toBe(false);
-  });
-
-  it("renames only a file that keeps its own name", () => {
-    expect(mayRenameDocument(upload, "me", member)).toBe(true);
-    expect(mayRenameDocument(upload, "someone", manager)).toBe(true);
-    expect(mayRenameDocument(upload, "someone", member)).toBe(false);
-    expect(mayRenameDocument(linked, "me", manager)).toBe(false);
-    expect(mayRenameDocument(folderCopy, "me", manager)).toBe(false);
-    expect(mayRenameDocument(minutes, "me", manager)).toBe(false);
+    expect(mayLeaveFolder({ folder: "Exec" }, [{ name: "Rush" }])).toBe(false);
   });
 });
 

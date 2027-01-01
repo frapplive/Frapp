@@ -6,7 +6,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT, MINUTES_AUTOSAVE_MS } from "@repo/validation";
-import { useMinutesEditor, type MinutesEditorRead } from "./minutes-editor";
+import {
+  useMinutesFailureToast,
+  useMinutesEditor,
+  type MinutesEditorRead,
+} from "./minutes-editor";
 
 type Meeting = Record<string, unknown> & { updated_at: string };
 
@@ -217,6 +221,55 @@ describe("useMinutesEditor", () => {
       createTasks: true,
       sendMessages: true,
     });
+  });
+
+  it("says once why a post failed, in the app's toast", async () => {
+    state.post = vi.fn(async () => {
+      throw { status: 429 };
+    });
+    const errorToast = vi.fn(() => 1);
+    const { result, rerender } = renderHook(() => {
+      const editor = useMinutesEditor("m1");
+      useMinutesFailureToast(
+        errorToast,
+        editor.status === "ready" ? editor : null,
+      );
+      return editor;
+    });
+    await act(async () => {
+      await ready(result).post();
+    });
+    rerender();
+    expect(errorToast).toHaveBeenCalledTimes(1);
+    expect(errorToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn.t post.*Too many/),
+      }),
+    );
+    // Said, so the same failure again is said again.
+    expect(ready(result).failure).toBeNull();
+  });
+
+  it("says a failed autosave once and waits for the next keystroke, keeping Not saved", async () => {
+    state.update = vi.fn(async () => {
+      throw { status: 500 };
+    });
+    const errorToast = vi.fn(() => 1);
+    const { result } = renderHook(() => {
+      const editor = useMinutesEditor("m1");
+      useMinutesFailureToast(
+        errorToast,
+        editor.status === "ready" ? editor : null,
+      );
+      return editor;
+    });
+    act(() => ready(result).edit({ tldr: "Formal moves" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS * 5);
+    });
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(errorToast).toHaveBeenCalledTimes(1);
+    expect(ready(result).failure?.kind).toBe("save");
   });
 
   it("reports a failed post and keeps every word", async () => {

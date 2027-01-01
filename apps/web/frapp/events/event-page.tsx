@@ -19,6 +19,7 @@ import { useEventHeadEdit } from "@repo/hooks/event-head-edit";
 import { countOpensPeople, eventOver } from "@repo/hooks/event-over";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import { MINUTES_BAR_WORDS } from "@repo/hooks/meeting-capture";
+import { useMinutesFailureToast } from "@repo/hooks/minutes-editor";
 import { minutesPageRows } from "@repo/hooks/minutes-page";
 import { useEventRecordingNow } from "@repo/hooks/use-meetings";
 import { useNow } from "@repo/hooks/use-now";
@@ -49,7 +50,6 @@ import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
 import { MinutesBars } from "../minutes/minutes-bars";
-import { useMinutesFailureToast } from "../minutes/minutes-editor";
 import { MinutesRead, MinutesRows } from "../minutes/minutes-read";
 import { MinutesFoot, MinutesProperties } from "../minutes/minutes-readers";
 import { MinutesWriting } from "../minutes/minutes-writing";
@@ -73,6 +73,7 @@ import {
   type SuggestionOpening,
 } from "./suggested-task-card";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
+import { errorToast } from "@repo/ui/web/toast";
 import { useRouter } from "@repo/ui/web/page-move";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
@@ -203,7 +204,7 @@ export function EventPage({
     leave: guard.attempt,
     dropTyping: draft?.editor.revert,
   });
-  useMinutesFailureToast(draft?.editor.failure ?? null);
+  useMinutesFailureToast(errorToast, draft?.editor ?? null);
   // A draft saves itself as typing rests; leaving the tab within that pause
   // asks first, as the editor does.
   useLeaveWarning(!!draft?.editor.dirty);

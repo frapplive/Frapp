@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import {
   useMinutesEditor,
+  useMinutesFailureToast,
   type MinutesEditor,
-  type MinutesEditorFailure,
 } from "@repo/hooks/minutes-editor";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { minutesOpeningWebHref } from "@repo/hooks/resources-minutes";
 import {
   MEETING_COPY,
-  MINUTES_EDITOR_COPY,
   MINUTES_PAGE_EDITOR_COPY,
   WEB_ADDRESS_PARAMS,
   eventWebHref,
@@ -90,7 +89,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   const guard = useUnsavedGuard({ changed: atRisk });
   useLeaveWarning(!!ready?.dirty);
 
-  useMinutesFailureToast(ready?.failure ?? null);
+  useMinutesFailureToast(errorToast, ready);
 
   // The minutes' ⋯ (#7897 row 11): Edit details, Mark who was there, Copy
   // link, Open event, then Delete minutes. Edit minutes is this page.
@@ -188,26 +187,6 @@ export function StaleMinutes({
       onRetry={() => void editor.loadTheirs()}
     />
   ) : null;
-}
-
-/**
- * Each failure the editor reports, said once as a toast: here, and on the
- * event page that holds a draft (3B7).
- */
-export function useMinutesFailureToast(failure: MinutesEditorFailure | null) {
-  const said = useRef<MinutesEditorFailure | null>(null);
-  useEffect(() => {
-    if (!failure || failure === said.current) return;
-    said.current = failure;
-    errorToast({
-      line:
-        failure.kind === "save"
-          ? MINUTES_EDITOR_COPY.saveFailedTitle
-          : failure.kind === "post"
-            ? MEETING_COPY.postFailed
-            : MINUTES_EDITOR_COPY.loadFailed,
-    });
-  }, [failure]);
 }
 
 /** A draft: Post minutes. Posted minutes: Cancel and Save. */

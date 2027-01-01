@@ -1,17 +1,13 @@
 "use client";
 
+import { useId, type KeyboardEvent, type ReactNode } from "react";
 import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
-import { CHAPTER_PROFILE_WORDS as WORDS } from "@repo/hooks";
+  CHAPTER_PROFILE_WORDS as WORDS,
+  useSavedText,
+  type SavedTextOptions,
+} from "@repo/hooks";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { InPlaceField } from "../ui/in-place";
 import { LockedValue, useLock } from "@repo/ui/web/locked";
@@ -21,135 +17,9 @@ import { PLATE_INK_CLASSES, useOnPlate } from "@repo/ui/web/stands-on";
 import { PaperField } from "@repo/ui/web/paper-field";
 import { Row, type RowSize } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "@repo/ui/web/toast";
+import { dismissToast, errorToast } from "@repo/ui/web/toast";
 
-const NOT_SAVED = "saved-field: not saved";
-
-type SavedTextOptions = {
-  /** What is stored. The control follows it until something is typed. */
-  value: string;
-  /** Resolves `true` once stored, or the words of the failure. */
-  onSave: (next: string) => Promise<true | string>;
-  /** What is wrong with what was typed, or `null` when it can be sent. */
-  check?: (next: string) => string | null;
-  /** A blank control is never sent: leaving it blank puts the stored text back. */
-  required?: boolean;
-};
-
-/**
- * The saving every control on a settings page that saves on its own shares
- * (`SavedField`, `SavedNumberRow`; #7573 moved it out of `SavedField` so the
- * two can't fork): what is shown, what went wrong, the quiet check once it
- * landed, and the commit and revert the control's keys call.
- */
-function useSavedText<Box extends HTMLElement = HTMLInputElement>({
-  value,
-  onSave,
-  check,
-  required = false,
-}: SavedTextOptions) {
-  // `null` follows what is stored; a string is what was typed. The ref is
-  // what a save's answer reads, since the answer comes after renders.
-  const [draft, setDraftState] = useState<string | null>(null);
-  const draftRef = useRef<string | null>(null);
-  const setDraft = (next: string | null) => {
-    draftRef.current = next;
-    setDraftState(next);
-  };
-  // A save that landed before the page read it back: shown until `value`
-  // moves off what it was when the save went out.
-  const [landed, setLanded] = useState<{ text: string; over: string } | null>(
-    null,
-  );
-  const [problem, setProblemState] = useState<string | null>(null);
-  const problemRef = useRef<string | null>(null);
-  const setProblem = (next: string | null) => {
-    problemRef.current = next;
-    setProblemState(next);
-  };
-  const [failure, setFailure] = useState<string | null>(null);
-  useFailureToast(failure, { track: NOT_SAVED });
-  const [saved, setSaved] = useState(false);
-  const saving = useRef(false);
-  const input = useRef<Box | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const live = useRef(true);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-      if (timer.current) clearTimeout(timer.current);
-      // Closed on what couldn't be sent: its reason goes with the control.
-      if (problemRef.current) {
-        errorToast({ line: problemRef.current, track: NOT_SAVED });
-      }
-    };
-  }, []);
-
-  const stored = landed && landed.over === value ? landed.text : value;
-  const shown = draft ?? stored;
-
-  const commit = async (): Promise<void> => {
-    const typed = draftRef.current;
-    if (typed === null || saving.current) return;
-    const next = typed.trim();
-    if (next === stored || (required && !next)) {
-      setDraft(null);
-      setProblem(null);
-      return;
-    }
-    const found = check?.(next) ?? null;
-    if (found) {
-      setProblem(found);
-      return;
-    }
-    saving.current = true;
-    setProblem(null);
-    setFailure(null);
-    const over = value;
-    const result = await onSave(next);
-    saving.current = false;
-    if (!live.current) {
-      if (result !== true) errorToast({ line: result, track: NOT_SAVED });
-      return;
-    }
-    // Whatever was typed while the save was out is kept.
-    const untouched = draftRef.current === typed;
-    if (result === true) {
-      setLanded({ text: next, over });
-      if (untouched || draftRef.current === next) setDraft(null);
-      setSaved(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setSaved(false), 2000);
-      // Left while the save was out: what was typed since goes now.
-      if (!untouched && document.activeElement !== input.current) {
-        void commit();
-      }
-    } else {
-      if (untouched) setDraft(null);
-      setFailure(result);
-    }
-  };
-
-  return {
-    input,
-    shown,
-    problem,
-    saved,
-    change: (next: string) => {
-      setSaved(false);
-      setDraft(next);
-    },
-    commit: () => void commit(),
-    /** Escape: puts the stored text back. `false` when nothing was typed. */
-    revert: (): boolean => {
-      if (draftRef.current === null) return false;
-      setDraft(null);
-      setProblem(null);
-      return true;
-    },
-  };
-}
+const TOASTS = { errorToast, dismissToast };
 
 /** The quiet check a control shows once its save landed. */
 function SavedMark({ className }: { className?: string }) {
@@ -171,19 +41,10 @@ function SavedMark({ className }: { className?: string }) {
 
 /**
  * The one text field on a settings page that saves on its own (#6033),
- * used by Chapter profile,
- * Roles and permissions, and Members and invites alike: it saves on Enter
- * or on leaving it, once (a second Enter, or the blur after one, while a
- * save is out sends nothing more), with a quiet check at its end once it is
- * stored, and no Save button. Escape puts the stored text back.
- *
- * What is sent is trimmed, and text typed back to what is stored sends
- * nothing. A problem `check` finds is said under the field before anything
- * is sent, and what was typed stays so it can be fixed. A save that fails
- * puts the stored text back and says why in an error toast, also when the
- * field has closed since, as a popover's does. Text typed while
- * a save is out is kept, and saved too: at once when the field has already
- * been left, else on the next Enter or leave.
+ * used by Chapter profile, Roles and permissions, and Members and invites
+ * alike, by the rules of `useSavedText`: Enter or leaving it saves, with a
+ * quiet check at its end once it is stored, and no Save button. Escape puts
+ * the stored text back.
  *
  * A number is a `SavedNumberRow` instead (#7573), which saves the same way.
  *
@@ -221,8 +82,14 @@ export function SavedField({
   /** The field's width, when it isn't the pane's. */
   className?: string;
 }) {
-  const { input, shown, problem, saved, change, commit, revert } = useSavedText(
-    { value, onSave, check, required },
+  const { shown, problem, saved, change, commit, revert } = useSavedText(
+    TOASTS,
+    {
+      value,
+      onSave,
+      check,
+      required,
+    },
   );
 
   const lock = useLock(locked);
@@ -252,7 +119,6 @@ export function SavedField({
       <div className={cn("fr:relative fr:flex fr:items-center", className)}>
         <div className="fr:min-w-0 fr:flex-1 fr:[&_input]:pr-10">
           <TextField
-            ref={input}
             value={shown}
             type={type}
             inputMode={inputMode}
@@ -303,8 +169,11 @@ export function SavedOnPlate({
   maxLength?: number;
   inputMode?: "url" | "text";
 }) {
-  const { input, shown, saved, change, commit, revert } =
-    useSavedText<HTMLTextAreaElement>({ value, onSave, required });
+  const { shown, saved, change, commit, revert } = useSavedText(TOASTS, {
+    value,
+    onSave,
+    required,
+  });
   const on = useOnPlate() === "day" ? "end" : "ticket";
   const lock = useLock(locked);
   if (lock) {
@@ -332,7 +201,6 @@ export function SavedOnPlate({
         )}
       >
         <PaperField
-          ref={input}
           at={atClass}
           on={on}
           label={label}
@@ -407,8 +275,14 @@ export function SavedNumberRow({
   /** The Settings entry the row draws (`Row`'s `setting`, #7900). */
   setting?: string;
 }) {
-  const { input, shown, problem, saved, change, commit, revert } = useSavedText(
-    { value, onSave, check, required },
+  const { shown, problem, saved, change, commit, revert } = useSavedText(
+    TOASTS,
+    {
+      value,
+      onSave,
+      check,
+      required,
+    },
   );
   const errorId = useId();
   const lock = useLock(locked);
@@ -457,7 +331,6 @@ export function SavedNumberRow({
         <>
           {saved ? <SavedMark /> : null}
           <NumberField
-            ref={input}
             label={title}
             size={size === "compact" ? "chip" : "small"}
             value={shown}

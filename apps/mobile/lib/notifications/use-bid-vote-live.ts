@@ -14,7 +14,7 @@ import { useCurrentChapter } from "@repo/hooks";
 import { attachTopicChannel } from "@repo/chat-core/topic-attach";
 import { isModuleEnabled } from "@repo/validation";
 import { getSupabaseClient } from "@/lib/supabase";
-import { resolveTenantKind } from "@/lib/tenant-kind";
+import { resolveTenantKind } from "@repo/hooks/tenant-kind";
 import { useIsApiAuthenticated } from "@/lib/use-is-api-authenticated";
 
 export const attachBidVote: RushBidVoteAttach = (topic, configure, options) => {

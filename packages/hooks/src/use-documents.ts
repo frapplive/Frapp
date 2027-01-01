@@ -418,8 +418,8 @@ export function useSetDocumentAccess() {
 /**
  * Rename a file, move it to another folder, or both (#5563): `PATCH
  * /v1/documents/{id}` with a new `title`, a `folder` (`null` for no folder),
- * or both. Who may is `mayRefileDocument` and `mayRenameDocument`
- * (`document-library.ts`); the server answers a refusal in a member's words.
+ * or both. Who may is `mayDoToDocument`
+ * (`document-actions.ts` in `@repo/validation`); the server answers a refusal in a member's words.
  */
 export function useUpdateDocument() {
   const client = useFrappClient();

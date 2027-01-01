@@ -3,6 +3,7 @@
 import { failureLine } from "./error-copy";
 import { useState } from "react";
 import { statusOf } from "@repo/api-sdk";
+import type { FolderLevel } from "@repo/validation";
 import {
   channelAccessChapterReach,
   channelAccessReach,
@@ -10,7 +11,6 @@ import {
   type ChannelAccessOption,
 } from "./channel-access";
 import type { useSetFolderLevels } from "./use-documents";
-import type { FolderLevel } from "./resource-menu";
 import { useCountsAsUnsaved } from "./unsaved-guard";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 

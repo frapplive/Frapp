@@ -102,6 +102,11 @@ export interface NotificationCategory {
    * a member never sees a switch for something they are never sent.
    */
   audience?: readonly (readonly string[])[];
+  /**
+   * A council sends it too. The rest are about what only a chapter has
+   * (events, points, tasks, service hours, dues, the weekly recap; #5933).
+   */
+  council?: true;
 }
 
 export const NOTIFICATION_CATEGORIES = [
@@ -140,6 +145,7 @@ export const NOTIFICATION_CATEGORIES = [
     key: "members",
     defaultEnabled: true,
     audience: MEMBER_JOINED_AUDIENCE,
+    council: true,
   },
   {
     // "<Name> reacted 👍 to your message" (#7559), to the message's author
@@ -149,6 +155,7 @@ export const NOTIFICATION_CATEGORIES = [
     // (`ChatReactionNotifyService`).
     key: "reactions",
     defaultEnabled: true,
+    council: true,
   },
   {
     // Sunday morning's push of last week's figures (#4985), the line
@@ -203,8 +210,10 @@ const CATEGORY_KEYS: ReadonlySet<string> = new Set(
  */
 export function shownNotificationCategories(
   permissions?: readonly string[] | null,
+  { council = false }: { council?: boolean } = {},
 ): readonly (typeof NOTIFICATION_CATEGORIES)[number][] {
   return NOTIFICATION_CATEGORIES.filter((category) => {
+    if (council && !("council" in category)) return false;
     if (category.key === "billing" && isBetaOffModule("dues")) return false;
     const audience: NotificationCategory["audience"] =
       "audience" in category ? category.audience : undefined;

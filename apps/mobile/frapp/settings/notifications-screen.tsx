@@ -16,13 +16,13 @@ import {
 } from "@repo/hooks";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import { settingId, settingTestId } from "@repo/hooks/settings-search";
+import { useIsCouncil } from "@repo/hooks/tenant-kind";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import {
   CHAT_CHAPTER_LEVEL_OPTIONS,
   chatChapterLevelLabel,
   type ChatChapterLevel,
   timeZoneCity,
-  type NotificationCategoryKey,
 } from "@repo/validation";
 import { acceptPrimer } from "@/lib/notifications/primer";
 import {
@@ -36,10 +36,6 @@ import {
   readPushState,
 } from "@/lib/notifications/push-state";
 import { usePushState } from "@/lib/notifications/use-push-state";
-import {
-  COUNCIL_NOTIFICATION_CATEGORIES,
-  useIsCouncil,
-} from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import {
   deviceTimeZone,
@@ -89,12 +85,7 @@ export function NotificationsScreen() {
   const setLevel = useSetChapterChatLevel();
   const conversations = useChangedConversations();
 
-  const rows = notificationCategoryRows(permissions, {
-    only: council
-      ? (COUNCIL_NOTIFICATION_CATEGORIES as ReadonlySet<NotificationCategoryKey>)
-      : undefined,
-    words,
-  });
+  const rows = notificationCategoryRows(permissions, { council, words });
   // A change that didn't save says so in the error toast, as web's does.
   const sync = useNotificationPreferencesSync({
     onSaving: () => clearFailure(SAVE_FAILED),
@@ -272,12 +263,15 @@ export function NotificationsScreen() {
         ) : null}
 
         <View testID={settingTestId("chapter-alerts")}>
-          <SectionHeader title={chapterName} />
-          {sync.chapterId ? (
-            <Group>{groups.chapter.map(switchRow)}</Group>
-          ) : (
-            <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />
+          {/* A council member who can't invite has no switch here. */}
+          {sync.chapterId && groups.chapter.length === 0 ? null : (
+            <SectionHeader title={chapterName} />
           )}
+          {!sync.chapterId ? (
+            <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />
+          ) : groups.chapter.length > 0 ? (
+            <Group>{groups.chapter.map(switchRow)}</Group>
+          ) : null}
           {note ? (
             <GroupNote tone={noteIsBad ? "bad" : "muted"}>{note}</GroupNote>
           ) : null}
