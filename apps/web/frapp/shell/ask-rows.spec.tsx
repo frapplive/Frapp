@@ -156,7 +156,6 @@ describe("AskRows", () => {
 
   it.each<[string, ShellPanelView | null, string[]]>([
     ["nothing while the panel is closed", null, []],
-    ["nothing while New shows", { kind: "new" }, []],
     [
       "the thread that shows",
       { kind: "thread", key: "key-c2" },

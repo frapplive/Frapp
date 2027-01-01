@@ -51,8 +51,6 @@ export const SHELL_WORDS = {
   more: "More",
   switchChapter: "Switch chapter",
   new: "New",
-  /** New, for a member who can start none of its things. */
-  nothingToStart: "Nothing to start",
   search: "Search",
   notifications: "Notifications",
   profile: "Profile",

@@ -4,9 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Pane } from "../ui/pane";
 
-interface PaneProps {
+interface AskPanelProps {
+  view: object;
+  panel: { close: () => void };
   back: { to: string } | null;
-  onClose: () => void;
 }
 
 const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
@@ -46,19 +47,14 @@ vi.mock("../ask/ask-host", () => ({
   useAskHost: () => ({ access: ask.access }),
 }));
 vi.mock("../ask/ask-panel", () => ({
-  AskPanel: ({ view, back }: Pick<PaneProps, "back"> & { view: object }) => (
-    <section
+  AskPanel: ({ view, panel, back }: AskPanelProps) => (
+    <Pane
       aria-label="Frapp Intelligence"
       data-view={JSON.stringify(view)}
       data-back={back?.to ?? ""}
-    />
-  ),
-}));
-vi.mock("./new-pane", () => ({
-  NewPane: ({ back, onClose }: PaneProps) => (
-    <Pane aria-label="New" data-back={back?.to ?? ""}>
-      <button type="button" onClick={onClose}>
-        Close New
+    >
+      <button type="button" onClick={panel.close}>
+        Close the thread
       </button>
     </Pane>
   ),
@@ -86,19 +82,8 @@ vi.mock("./whats-new-host", () => ({
 vi.mock("./away-host", () => ({ AwayHostProvider: pass }));
 vi.mock("./shell-live", () => ({ ShellLive: pass }));
 vi.mock("./sidebar", () => ({
-  Sidebar: ({
-    onNew,
-    newOpen,
-    onSearch,
-  }: {
-    onNew: () => void;
-    newOpen: boolean;
-    onSearch: () => void;
-  }) => (
+  Sidebar: ({ onSearch }: { onSearch: () => void }) => (
     <nav aria-label="Sidebar">
-      <button type="button" aria-pressed={newOpen} onClick={onNew}>
-        New
-      </button>
       <button type="button" onClick={onSearch}>
         Search
       </button>
@@ -146,7 +131,6 @@ const page = () =>
   screen.getByRole("region", { name: "The page", hidden: true });
 const press = (name: string) =>
   act(() => screen.getByRole("button", { name, hidden: true }).click());
-const newPane = () => screen.queryByRole("region", { name: "New" });
 const askPane = () =>
   screen.queryByRole("region", { name: "Frapp Intelligence" });
 
@@ -231,20 +215,21 @@ describe("FrappShell", () => {
       address.path = "/messages";
     });
 
-    it("docks New beside the page, told it is there, and New closes it", () => {
+    it("docks a thread beside the page, told it is there, until it is closed", () => {
       render(shell());
       expect(page().dataset.beside).toBe("false");
-      press("New");
-      expect(newPane()?.dataset.back).toBe("");
+      press("Ask");
+      expect(JSON.parse(askPane()?.dataset.view ?? "")).toEqual({
+        kind: "thread",
+        key: "k1",
+      });
+      expect(askPane()?.dataset.back).toBe("");
       expect(page()).toBeVisible();
       expect(page().dataset.beside).toBe("true");
-      expect(newPane()?.closest("main")).toBe(page().closest("main"));
-      expect(screen.getByRole("button", { name: "New" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      press("New");
-      expect(newPane()).toBeNull();
+      expect(askPane()?.closest("main")).toBe(page().closest("main"));
+      press("Close the thread");
+      expect(askPane()).toBeNull();
+      expect(page().dataset.beside).toBe("false");
     });
 
     it("gives the focus back to what opened it, and leaves it where the member put it", async () => {
@@ -254,40 +239,17 @@ describe("FrappShell", () => {
         act(() => button.focus());
         return button;
       };
-      const opener = at("New");
-      press("New");
-      at("Close New");
-      press("Close New");
-      expect(newPane()).toBeNull();
+      const opener = at("Ask");
+      press("Ask");
+      at("Close the thread");
+      press("Close the thread");
+      expect(askPane()).toBeNull();
       await waitFor(() => expect(opener).toHaveFocus());
 
-      press("New");
-      const ask = at("Ask");
-      press("Close New");
-      expect(ask).toHaveFocus();
-    });
-
-    it("opens New for a member without Frapp Intelligence too", () => {
-      ask.access = "no";
-      render(shell());
-      press("New");
-      expect(newPane()).toBeInTheDocument();
-    });
-
-    it("draws one view at a time: New takes a thread's place", () => {
-      render(shell());
       press("Ask");
-      expect(JSON.parse(askPane()?.dataset.view ?? "")).toEqual({
-        kind: "thread",
-        key: "k1",
-      });
-      expect(screen.getByRole("button", { name: "New" })).toHaveAttribute(
-        "aria-pressed",
-        "false",
-      );
-      press("New");
-      expect(newPane()).toBeInTheDocument();
-      expect(askPane()).toBeNull();
+      const search = at("Search");
+      press("Close the thread");
+      expect(search).toHaveFocus();
     });
 
     it("stays while the page beside it changes", () => {

@@ -34,7 +34,7 @@ export function useAskPageOpened(): AskThreadFrom | null {
 }
 
 interface AskPanelProps {
-  view: Exclude<ShellPanelView, { kind: "new" }>;
+  view: ShellPanelView;
   panel: ShellPanel;
   /** In a window too narrow for both: back to the page, in place of close. */
   back: { to: string; onBack: () => void } | null;

@@ -3,7 +3,7 @@ import type { KeyboardEvent } from "react";
 /**
  * Escape in a pane beside the page: does what the pane's leftmost way out
  * does, once nothing inside it (a menu, an edit) has used the key. A
- * thread's, New's and Frapp Intelligence's panes share it.
+ * thread's and Frapp Intelligence's panes share it.
  */
 export function paneEscape(
   leave: () => void,
