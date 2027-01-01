@@ -169,14 +169,6 @@ const IMAGE = {
   byteSize: 3,
 };
 
-// The clock is held: a day in the year being read is said without its year.
-beforeEach(() => {
-  vi.setSystemTime(new Date(2026, 11, 29, 12));
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 beforeEach(() => {
   state.documentsOn = true;
   vi.clearAllMocks();

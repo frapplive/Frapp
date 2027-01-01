@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { minutesTicketOf } from "./minutes-ticket";
 import type { MeetingMinutes } from "./use-meetings";
 
@@ -21,14 +21,6 @@ const timed = {
   event_start_date: null,
   event_end_date: null,
 };
-
-// The clock is held: a day in the year being read is said without its year.
-beforeEach(() => {
-  vi.setSystemTime(new Date(2026, 11, 29, 12));
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe("minutesTicketOf", () => {
   it("is its event's ticket: the color, the day and when it was", () => {

@@ -117,14 +117,6 @@ const pdf = (name = "room-layout.pdf", size = 3) =>
 const fileBox = (container: HTMLElement) =>
   container.querySelector<HTMLInputElement>('input[type="file"]')!;
 
-// The clock is held: a day in the year being read is said without its year.
-beforeEach(() => {
-  vi.setSystemTime(new Date(2026, 11, 29, 12));
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 beforeEach(() => {
   state.documentsOn = true;
   state.resolved = new Map(ATTACHED_ANSWERS);

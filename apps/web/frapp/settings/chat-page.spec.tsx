@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { BETWEEN_WORDS, EMPTY_PLACES } from "@repo/validation";
 
@@ -132,14 +132,6 @@ import { findableStates, findableSwitches } from "@repo/hooks/findable-states";
 import { CHAT_PAGE_WORDS } from "@repo/hooks/settings-notifications";
 import { contentIsLoading } from "@repo/ui/web/hold-content";
 import { ChatPage } from "./chat-page";
-
-// The clock is held: a day in the year being read is said without its year.
-beforeEach(() => {
-  vi.setSystemTime(new Date(2026, 11, 29, 12));
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 /** Settings › Chat in the new look (3F2, #7444; R12You). */
 describe("Chat", () => {

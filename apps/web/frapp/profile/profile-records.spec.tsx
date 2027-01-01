@@ -148,14 +148,6 @@ function open() {
   return render(<ProfilePane dir={dir()} onClose={vi.fn()} />);
 }
 
-// The clock is held: a day in the year being read is said without its year.
-beforeEach(() => {
-  vi.setSystemTime(new Date(2026, 11, 29, 12));
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 beforeEach(() => {
   plan.chatOnly = false;
 });
