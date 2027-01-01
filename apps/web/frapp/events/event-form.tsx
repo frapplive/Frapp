@@ -87,6 +87,7 @@ import { TextArea, TextField } from "@repo/ui/web/field";
 import { goThenKeepFocus } from "@repo/ui/web/focus";
 import { NumberField } from "@repo/ui/web/number-field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import type { OwnPanePlace } from "../ui/pane-frame";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
@@ -142,7 +143,7 @@ export function NewEventPane({
   onClose,
   onCreated,
   back,
-  width,
+  place,
   seed,
   seedIn = "card",
 }: {
@@ -171,7 +172,7 @@ export function NewEventPane({
    */
   onCreated?: (eventId: string | null, name: string) => void;
   back?: { to: string; onBack: () => void };
-  width?: "side" | "fill";
+  place?: OwnPanePlace;
 }) {
   const ownViewerId = useViewerUserId();
   const viewerId = givenViewerId !== undefined ? givenViewerId : ownViewerId;
@@ -205,6 +206,7 @@ export function NewEventPane({
         onBackToEvent={() => setFinding(false)}
         onClose={onClose}
         back={back}
+        place={place}
       />
     );
   }
@@ -225,7 +227,7 @@ export function NewEventPane({
       onAction={form.submit}
       onClose={form.close}
       back={back}
-      width={width}
+      place={place}
       inCard={fromCard}
       restored={form.restored}
       onDiscard={form.discard}
@@ -264,11 +266,7 @@ export function EditEventPane({
   if (!edit.ready || !edit.target) {
     return (
       <Pane aria-label={EVENT_FORM_LABELS.editTitle}>
-        <PaneHeader
-          title={EVENT_FORM_LABELS.editTitle}
-          onClose={onClose}
-          compact
-        />
+        <PaneHeader title={EVENT_FORM_LABELS.editTitle} compact />
         <PaneBody>
           {edit.failed ? (
             <ErrorCard
@@ -333,7 +331,6 @@ function EditEventForm({
         onDiscard={form.discard}
         failure={form.failure}
         changed={form.changed}
-        width="fill"
       />
       <SeriesQuestion
         open={form.asking}
@@ -359,7 +356,7 @@ function EventFormFrame({
   onAction,
   onClose,
   back,
-  width,
+  place,
   restored,
   onDiscard,
   failure,
@@ -383,7 +380,7 @@ function EventFormFrame({
   onAction: () => void;
   onClose: () => void;
   back?: { to: string; onBack: () => void };
-  width?: "side" | "fill";
+  place?: OwnPanePlace;
   restored: boolean;
   onDiscard: () => void;
   failure: ActionFailure | null;
@@ -435,7 +432,7 @@ function EventFormFrame({
       onAction={onAction}
       onClose={onClose}
       back={back}
-      width={width}
+      place={place}
       inCard={inCard}
       restored={restored}
       onDiscard={onDiscard}

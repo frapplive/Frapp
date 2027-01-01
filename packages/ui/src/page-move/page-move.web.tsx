@@ -1,7 +1,11 @@
 "use client";
 
 import NextLink from "next/link";
-import { useRouter as useNextRouter } from "next/navigation";
+import {
+  usePathname as useNextPathname,
+  useRouter as useNextRouter,
+  useSearchParams as useNextSearchParams,
+} from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -23,13 +27,50 @@ import {
 export type PageMoves = {
   /** Whether the shell draws this address itself. */
   covers: (href: string) => boolean;
-  /** Goes there without the server. `false`: it didn't, so Next should. */
-  go: (href: string, mode: "push" | "replace") => boolean;
+  /**
+   * Goes there without the server. `false`: it didn't, so Next should.
+   * `place` shows the page whole and as it was left, whatever is open.
+   */
+  go: (
+    href: string,
+    mode: "push" | "replace",
+    at?: OpensAt | "place",
+  ) => boolean;
   /** Fetches the page's code ahead of the move. */
   warm: (href: string) => void;
 };
 
 export const PageMovesContext = createContext<PageMoves | null>(null);
+
+/**
+ * Where a press puts what it opens, for one that can go either way: a
+ * conversation is checked at the side from someone's card, and read in the
+ * middle from a search.
+ */
+export type OpensAt = "side" | "middle";
+
+/** The address one of the shell's panes is at, which needn't be the browser's. */
+export type PageAddress = {
+  pathname: string;
+  search: ReturnType<typeof useNextSearchParams>;
+};
+
+export const PageAddressContext = createContext<PageAddress | null>(null);
+
+/**
+ * The path and the query of the page this is drawn in. The shell can show two
+ * pages at once and the browser names one of them, so a page in the shell
+ * never asks the browser. Outside the shell they are Next's own.
+ */
+export function usePathname(): ReturnType<typeof useNextPathname> {
+  const next = useNextPathname();
+  return useContext(PageAddressContext)?.pathname ?? next;
+}
+
+export function useSearchParams(): ReturnType<typeof useNextSearchParams> {
+  const next = useNextSearchParams();
+  return useContext(PageAddressContext)?.search ?? next;
+}
 
 /** Next's `Link`, which moves within the shell when the shell can. */
 export function Link({
@@ -79,6 +120,21 @@ export function useRouter(): ReturnType<typeof useNextRouter> {
             },
           }
         : router,
+    [router, moves],
+  );
+}
+
+/**
+ * Opens an address where the press says it should go: `side` beside the page
+ * this is in, `middle` in its place with the page at the side.
+ */
+export function useOpen(): (href: string, at: OpensAt) => void {
+  const router = useNextRouter();
+  const moves = useContext(PageMovesContext);
+  return useCallback(
+    (href, at) => {
+      if (!moves?.go(href, "push", at)) router.push(href);
+    },
     [router, moves],
   );
 }

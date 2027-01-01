@@ -1,0 +1,441 @@
+"use client";
+
+import {
+  usePathname as useNextPathname,
+  useSearchParams as useNextSearchParams,
+} from "next/navigation";
+import {
+  memo,
+  startTransition,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
+import {
+  PageAddressContext,
+  PageMovesContext,
+  type PageMoves,
+} from "@repo/ui/web/page-move";
+import { useWholeWindowForm } from "@repo/ui/web/window-form";
+import {
+  currentAddress,
+  heldPage,
+  keepOwnPagesOnBack,
+} from "@/lib/address/address";
+import { PaneFrameContext, type PaneFrame } from "../ui/pane-frame";
+import { landsAt } from "./moved-addresses";
+import { noteMoved } from "./opening";
+import { ReadsNotices } from "./reads-notices";
+import { partsOf } from "./opens-as";
+import { PageBoundary } from "./page-boundary";
+import { warmQuietly } from "./page-code";
+import { drawnAt, isOwnPage, type Drawn } from "./page-views";
+import { shellPageFor } from "./pages";
+import {
+  landsAs,
+  paneKeyOf,
+  panesOf,
+  underWindow,
+  type Screen,
+  type ShownPane,
+} from "./screen";
+import {
+  arriveAt,
+  followHistory,
+  followNames,
+  followScreen,
+  forgetName,
+  leave,
+  moveTo,
+  nameOf,
+  nameScreen,
+  readScreen,
+  resize,
+  sameScreen,
+  screenMayHaveMoved,
+  setSingle,
+  showPlace,
+} from "./screen-history";
+import { FrappLoading } from "./system-pages";
+import { PaneKeyContext, ScreenContext } from "./use-address";
+import { PanelBesideContext } from "./use-window-form";
+
+/**
+ * The shell's pages, one in the middle and, where there is room, one at its
+ * side (`spec/ui/web-dashboard/README.md` § What opens where). `screen.ts`
+ * says which two and `screen-history.ts` keeps them in the browser's history;
+ * here they are drawn.
+ *
+ * Each pane gives its page an address of its own and moves of its own, so a
+ * page reads and opens things the same way wherever it stands, and a frame
+ * (`ui/pane-frame.ts`) its header draws the ways out from.
+ */
+
+/** Where a link or a move ends up, when the shell draws that itself. */
+function ownAddress(href: string): { page: Drawn; address: string } | null {
+  if (!URL.canParse(href, window.location.href)) return null;
+  const url = new URL(href, window.location.href);
+  if (url.origin !== window.location.origin) return null;
+  const to = landsAt(url);
+  const address = to.pathname + to.search + to.hash;
+  const page = drawnAt(landsAs(address));
+  return page && { page, address };
+}
+
+/** The moves of the pane `key`, or of what stands in no pane (the sidebar). */
+function movesFrom(key: string | null): PageMoves {
+  return {
+    covers: (href) =>
+      typeof window !== "undefined" && ownAddress(href) !== null,
+    go: (href, mode, at) => {
+      const to = ownAddress(href);
+      // From a page Next drew (a dead address), only Next can leave it.
+      if (!to || !isOwnPage(window.location.pathname)) return false;
+      warmQuietly(to.page.warm);
+      const from = currentAddress();
+      if (at === "place") showPlace(to.address);
+      else moveTo(to.address, { key, mode, at });
+      if (currentAddress() !== from) noteMoved();
+      return true;
+    },
+    warm: (href) => {
+      const to = ownAddress(href);
+      if (to) warmQuietly(to.page.warm);
+    },
+  };
+}
+
+const MOVES = movesFrom(null);
+
+/** What the window shows, for everything in the shell, and its moves. */
+export function ScreenProvider({ children }: { children: ReactNode }) {
+  // The server draws the app's empty frame, which shows no page.
+  const [screen, setScreen] = useState(() =>
+    typeof window === "undefined" ? null : readScreen(),
+  );
+  const pathname = useNextPathname();
+  const search = useNextSearchParams();
+
+  const held = useRef<unknown>(undefined);
+  useEffect(() => {
+    held.current = heldPage();
+    screenMayHaveMoved();
+  }, [pathname, search]);
+  useEffect(() => keepOwnPagesOnBack(isOwnPage, () => held.current), []);
+  useEffect(() => {
+    const stop = followHistory();
+    const unfollow = followScreen(() =>
+      // The page that is open stays until the next one's code is here.
+      startTransition(() => setScreen(readScreen())),
+    );
+    return () => {
+      stop();
+      unfollow();
+    };
+  }, []);
+
+  return (
+    <PageMovesContext value={MOVES}>
+      <ScreenContext value={screen}>{children}</ScreenContext>
+    </PageMovesContext>
+  );
+}
+
+/** What the window shows. Inside the shell only. */
+export function useScreen(): Screen {
+  const screen = useContext(ScreenContext);
+  if (!screen) throw new Error("There is no screen outside the shell.");
+  return screen;
+}
+
+/** What an arrow back to what is open says. */
+export function useScreenName(): string {
+  return useNameOf(useScreen());
+}
+
+/**
+ * The pages on screen; `children`, which Next drew for the address, where the
+ * shell has none for it (a dead address).
+ */
+export function ScreenPanes({
+  panel,
+  children,
+}: {
+  /** Frapp Intelligence, at the side of the page or over it. */
+  panel: "beside" | "over" | null;
+  children: ReactNode;
+}) {
+  const screen = useScreen();
+  const form = useWholeWindowForm();
+  const single = form !== "wide" || panel !== null;
+  useLayoutEffect(() => setSingle(single), [single]);
+  /** The pane whose page has a pane of its own open beside it. */
+  const [ownPane, setOwnPane] = useState<string | null>(null);
+  const arriving = useOldAddressArrival();
+  useTitleFollowsAddress(screen);
+  if (arriving) return <FrappLoading />;
+  if (!drawnAt(screen)) return children;
+  const front = underWindow(screen);
+  const placed = panesOf(screen, single);
+  const middle = placed.find((pane) => pane.spot === "middle")!;
+  // A page's own pane beside it has the side, so the page it is over waits.
+  const panes = placed.map((pane) =>
+    pane.spot === "side" && pane.screen !== front && ownPane === middle.key
+      ? { ...pane, spot: "hidden" as const }
+      : pane,
+  );
+  const two =
+    ownPane === middle.key || panes.some((pane) => pane.spot === "side");
+  return (
+    <>
+      <PanelBesideContext value={two || panel === "beside"}>
+        {panes.map((pane) => (
+          <PaneHost
+            key={pane.key}
+            paneKey={pane.key}
+            screen={pane.screen}
+            spot={pane.spot}
+            front={pane.screen === front}
+            taken={
+              pane === middle &&
+              panes.some(
+                (other) => other.spot === "side" && other.screen === front,
+              )
+            }
+            room={!single}
+            setOwnPane={setOwnPane}
+            escapes={pane.screen === screen && panel !== "over"}
+            // Full width folds the sidebar, which a narrower window has already.
+            fills={form !== "rail"}
+          />
+        ))}
+      </PanelBesideContext>
+      {front === screen ? null : <WindowHost screen={screen} />}
+    </>
+  );
+}
+
+const SPOT_CLASSES = {
+  middle: "fr:order-1 fr:flex fr:min-w-0 fr:flex-1 fr:gap-pane-gap",
+  side: "fr:order-2 fr:flex fr:w-side-pane fr:shrink-0",
+  hidden: "fr:hidden",
+} as const;
+
+type Standing = {
+  paneKey: string;
+  screen: Screen;
+  spot: ShownPane["spot"];
+  /** Its page was opened last, over the other. */
+  front: boolean;
+  /** What was opened from its page stands at its side. */
+  taken: boolean;
+  /** There is room for a second pane. */
+  room: boolean;
+  setOwnPane: Dispatch<SetStateAction<string | null>>;
+  /** Escape leaves it: nothing of the shell's is open over it. */
+  escapes: boolean;
+  /** The window has a sidebar to fold for it. */
+  fills: boolean;
+};
+
+/**
+ * One pane. It stays the same element wherever it stands: the two trade
+ * places by `order`, never by moving in the document, so a page keeps where
+ * it was scrolled, and a file isn't loaded again.
+ */
+const PaneHost = memo(
+  function PaneHost(standing: Standing) {
+    return (
+      <div className={SPOT_CLASSES[standing.spot]}>
+        <PageHost
+          paneKey={standing.paneKey}
+          screen={standing.screen}
+          shown={standing.spot !== "hidden"}
+        >
+          <Framed {...standing} />
+        </PageHost>
+      </div>
+    );
+  },
+  // The browser hands back a copy of the screen each time.
+  ({ screen, ...was }, { screen: next, ...is }) =>
+    sameScreen(screen, next) &&
+    (Object.keys(is) as (keyof typeof is)[]).every(
+      (name) => is[name] === was[name],
+    ),
+);
+
+/** A page with an address and moves of its own. */
+function PageHost({
+  paneKey,
+  screen: { address },
+  shown = true,
+  children,
+}: {
+  paneKey: string;
+  screen: Screen;
+  shown?: boolean;
+  children: ReactNode;
+}) {
+  const at = useMemo(() => {
+    const { pathname, query } = partsOf(address);
+    return {
+      pathname,
+      search: query as ReturnType<typeof useNextSearchParams>,
+    };
+  }, [address]);
+  const moves = useMemo(() => movesFrom(paneKey), [paneKey]);
+  useEffect(() => () => forgetName(paneKey), [paneKey]);
+  return (
+    <PaneKeyContext value={paneKey}>
+      <PageAddressContext value={at}>
+        <PageMovesContext value={moves}>
+          <PageBoundary pathname={at.pathname}>{children}</PageBoundary>
+          {shown ? <ReadsNotices /> : null}
+        </PageMovesContext>
+      </PageAddressContext>
+    </PaneKeyContext>
+  );
+}
+
+/** What an arrow back to `screen` says, kept current. */
+const useNameOf = (screen: Screen | null): string =>
+  useSyncExternalStore(
+    followNames,
+    () => (screen ? nameOf(screen) : ""),
+    () => "",
+  );
+
+/** The page a pane draws, and the ways out its header draws. */
+function Framed({
+  paneKey,
+  screen,
+  spot,
+  front,
+  taken,
+  room,
+  setOwnPane,
+  escapes,
+  fills,
+}: Standing) {
+  const from = screen.from ?? screen.over;
+  const to = useNameOf(from);
+  const aside = spot === "side" && !front;
+  // Its own page is beside it, so only the record it took the pane from is
+  // somewhere to go back to.
+  const goesBack = Boolean(spot === "side" ? !aside && screen.from : from);
+  const opened = screen.over !== null;
+  const { size } = screen;
+  const frame = useMemo<PaneFrame>(() => {
+    const larger = (next: Parameters<typeof resize>[0]) => ({
+      to: "larger" as const,
+      onResize: () => resize(next),
+    });
+    const sizes = (): PaneFrame["resize"] => {
+      if (aside) return larger({ size: "side" });
+      if (spot === "side") return larger({ size: "middle" });
+      if (!front || !opened || !fills) return null;
+      return size === "full"
+        ? { to: "smaller", onResize: () => resize({ size: "middle" }) }
+        : larger({ size: "full" });
+    };
+    return {
+      spot,
+      aside,
+      taken,
+      room,
+      back: goesBack ? { to, onBack: () => leave(paneKey) } : null,
+      onClose:
+        spot !== "side"
+          ? null
+          : aside
+            ? () => resize({ size: "middle", alone: true })
+            : () => leave(paneKey, "page"),
+      resize: sizes(),
+      top: escapes && opened,
+      onNamed: (name) => nameScreen(paneKey, name),
+      onOwnPane: (open) =>
+        setOwnPane((was) => (open ? paneKey : was === paneKey ? null : was)),
+      onClearSide: () => leave(null, "page"),
+    };
+  }, [
+    paneKey,
+    spot,
+    aside,
+    front,
+    taken,
+    room,
+    setOwnPane,
+    escapes,
+    fills,
+    goesBack,
+    opened,
+    size,
+    to,
+  ]);
+  const { pathname } = partsOf(screen.address);
+  const drawn = useMemo(
+    () => drawnAt(screen),
+    // Which page it is, not where that page's address has moved to since.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [paneKey, pathname],
+  );
+  return <PaneFrameContext value={frame}>{drawn?.draw()}</PaneFrameContext>;
+}
+
+/** A window over the page (Settings), which draws its own way out. */
+function WindowHost({ screen }: { screen: Screen }) {
+  return (
+    <PageHost paneKey={paneKeyOf(screen)} screen={screen}>
+      <PaneFrameContext value={null}>
+        {drawnAt(screen)?.draw()}
+      </PaneFrameContext>
+    </PageHost>
+  );
+}
+
+/**
+ * An old address the app was opened at goes on to its page, as the route's
+ * own redirect would send it if Next drew the page. Says whether it still
+ * has to.
+ */
+function useOldAddressArrival(): boolean {
+  const [to, setTo] = useState(() => {
+    const at = new URL(window.location.href);
+    const end = landsAt(at);
+    return end.href === at.href ? null : end.pathname + end.search + end.hash;
+  });
+  useEffect(() => {
+    if (to === null) return;
+    arriveAt(to);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- once, as the address has moved
+    setTo(null);
+  }, [to]);
+  return to !== null;
+}
+
+/**
+ * Keeps the tab's title on the page that was opened last: a move here doesn't
+ * run the route's metadata. Only the name is swapped, so the product name
+ * stays spelled once, in the root layout's template.
+ */
+function useTitleFollowsAddress(screen: Screen) {
+  const page = (at: Screen | null): string | undefined =>
+    at
+      ? (shellPageFor(partsOf(at.address).pathname)?.title ?? page(at.over))
+      : undefined;
+  // A dead address keeps the title its own page has.
+  const name = drawnAt(screen) ? page(screen) : undefined;
+  useEffect(() => {
+    if (!name) return;
+    const at = document.title.lastIndexOf(" · ");
+    document.title = at === -1 ? name : name + document.title.slice(at);
+  }, [name, screen.address]);
+}

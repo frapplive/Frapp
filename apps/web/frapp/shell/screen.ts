@@ -1,0 +1,291 @@
+import type { OpensAt } from "@repo/ui/web/page-move";
+import { opensInPlaceOf, partsOf, recordAt, type OpenRecord } from "./opens-as";
+
+/**
+ * What the window shows: one page, or a record over the page it was pressed
+ * on (`spec/ui/web-dashboard/README.md` § What opens where). It is a value:
+ * everything here says what the next one is, and `screen-history.ts` keeps it
+ * on the browser's entry.
+ *
+ * The browser's address names only what was opened last. The page under it is
+ * `over`, whole, with its own `over`, so closing puts back what was there.
+ */
+export type Screen = {
+  /** The address of what was opened last. */
+  address: string;
+  /**
+   * Where it stands: at the side of the page it is over, in the middle with
+   * that page at its side, with the whole window, or in a window over it.
+   */
+  size: "side" | "middle" | "full" | "window";
+  /** The page it was opened over. `null` for a place, over nothing. */
+  over: Screen | null;
+  /** In the middle alone: the page at its side was closed. */
+  alone?: boolean;
+  /**
+   * What its arrow goes back to, when that isn't the page it is over: the
+   * record it took the pane from, or Settings.
+   */
+  from?: Screen;
+  /** What it was called when something opened over it, for that one's arrow. */
+  title?: string;
+};
+
+/** A place, over nothing. */
+const placeAt = (address: string): Screen => ({
+  address,
+  size: "middle",
+  over: null,
+});
+
+const pathOf = (address: string) => partsOf(address).pathname;
+
+/**
+ * The pane a screen's page is drawn in. It stays the same while the page
+ * does, whichever of the two panes it is in, so moving from one to the other
+ * keeps what is typed and where it was scrolled.
+ */
+export const paneKeyOf = (screen: Screen): string =>
+  keyAt(screen, screen.address);
+
+/** The pane `screen`'s page would be in at another address. */
+function keyAt(screen: Screen, address: string): string {
+  const record = recordAt(address);
+  // A place draws its own levels, a folder or an album, over nothing.
+  return record && (screen.over || !record.level)
+    ? record.key
+    : pathOf(address);
+}
+
+/** How an address opens from outside: a link, the address bar, a new tab. */
+export function landsAs(address: string): Screen {
+  const record = recordAt(address);
+  if (!record || record.level) return placeAt(address);
+  const over = landsAs(record.home);
+  const opener = over.over && recordAt(over.address);
+  if (opener && opensInPlaceOf(opener.kind, record.kind)) {
+    return { ...over, address, from: over };
+  }
+  switch (record.at) {
+    case "side":
+      return { address, size: "side", over };
+    case "window":
+      return { address, size: "window", over };
+    default:
+      // A link opens the thing itself, in its own place: nothing at its side.
+      return { address, size: "middle", over, alone: true };
+  }
+}
+
+/** The page at the bottom, whose sidebar row is lit. */
+export function rootOf(screen: Screen): Screen {
+  return screen.over ? rootOf(screen.over) : screen;
+}
+
+/** What stands under a window; the screen itself with none open. */
+export function underWindow(screen: Screen): Screen {
+  return screen.size === "window" && screen.over
+    ? underWindow(screen.over)
+    : screen;
+}
+
+/** The screen whose page is in the pane `key`, from the top down. */
+export function screenIn(screen: Screen, key: string): Screen | null {
+  if (paneKeyOf(screen) === key) return screen;
+  return screen.over ? screenIn(screen.over, key) : null;
+}
+
+/** `screen` with the page in the pane `key` taken out from under what is over it. */
+export function without(screen: Screen, key: string): Screen {
+  if (!screen.over) return screen;
+  return paneKeyOf(screen.over) === key && screen.over.over
+    ? { ...screen, over: screen.over.over }
+    : { ...screen, over: without(screen.over, key) };
+}
+
+/** `screen` and what it is over, each with what it is called written on it. */
+export function withNames(
+  screen: Screen,
+  nameOf: (screen: Screen) => string | undefined,
+): Screen {
+  const title = nameOf(screen) ?? screen.title;
+  const over = screen.over && withNames(screen.over, nameOf);
+  return { ...screen, over, ...(title ? { title } : {}) };
+}
+
+/** One pane on screen, and the screen whose page it draws. */
+export type ShownPane = {
+  key: string;
+  screen: Screen;
+  spot: "middle" | "side" | "hidden";
+};
+
+/**
+ * The panes of a screen, the page first and what is over it last. The page
+ * stays drawn while it has no room, so it is there again as it was. `single`:
+ * there is room for one (a narrow window, or Frapp Intelligence at the side).
+ */
+export function panesOf(screen: Screen, single: boolean): ShownPane[] {
+  const shown = underWindow(screen);
+  const pane = (of: Screen, spot: ShownPane["spot"]): ShownPane => ({
+    key: paneKeyOf(of),
+    screen: of,
+    spot,
+  });
+  if (!shown.over) return [pane(shown, "middle")];
+  if (single || shown.size === "full" || shown.alone) {
+    return [pane(shown.over, "hidden"), pane(shown, "middle")];
+  }
+  return shown.size === "side"
+    ? [pane(shown.over, "middle"), pane(shown, "side")]
+    : [pane(shown.over, "side"), pane(shown, "middle")];
+}
+
+/** `screen` with the page in the pane `key` at another address. */
+export function withAddressIn(
+  screen: Screen,
+  key: string,
+  address: string,
+): Screen {
+  if (paneKeyOf(screen) === key) return { ...screen, address };
+  return screen.over
+    ? { ...screen, over: withAddressIn(screen.over, key, address) }
+    : screen;
+}
+
+/**
+ * How many pages deep an arrow leads back. Past it the place at the bottom
+ * is kept, so the way back always ends at a place.
+ */
+const DEEPEST = 8;
+
+function trimmed(screen: Screen, left = DEEPEST): Screen {
+  if (!screen.over) return screen;
+  const over = left === 0 ? rootOf(screen) : trimmed(screen.over, left - 1);
+  const { from, ...rest } = screen;
+  return {
+    ...rest,
+    over,
+    ...(from && left > 0 ? { from: trimmed(from, left - 1) } : {}),
+  };
+}
+
+const sizeFor = (
+  record: OpenRecord,
+  at: OpensAt | undefined,
+): Pick<Screen, "size" | "alone"> => {
+  const where = at ?? record.at ?? "middle";
+  return where === "alone"
+    ? { size: "middle", alone: true }
+    : { size: where, alone: undefined };
+};
+
+/** Where a move comes from and how it joins the browser's history. */
+export type Move = {
+  to: Screen;
+  /** A press that opens adds a step to Back; one that swaps doesn't. */
+  mode: "push" | "replace";
+};
+
+/** A place, whole: a sidebar row, and any link to a place. */
+export function toPlace(now: Screen, address: string): Move | null {
+  return now.over === null && now.address === address
+    ? null
+    : { to: placeAt(address), mode: "push" };
+}
+
+/**
+ * What pressing a link to `address` in the pane `key` shows; `null` for
+ * nothing new. `key` is `null` in the sidebar, Find and the bell, which are in
+ * no pane. `at` is the press's own word on where it goes, and `single` whether
+ * there is room for one pane only.
+ *
+ * The pane the press was in stays on screen. Another record of the page at
+ * the side, or of the page a record is beside, takes the place of the one
+ * open, so Back still goes to that page.
+ */
+export function opened(
+  now: Screen,
+  key: string | null,
+  address: string,
+  { at, single = false }: { at?: OpensAt; single?: boolean } = {},
+): Move | null {
+  const shown = underWindow(now);
+  const pressedIn = key === null ? null : screenIn(now, key);
+  const record = recordAt(address);
+  /** Whether `address` is the page `screen` has open, or a part of it. */
+  const same = (screen: Screen) =>
+    at && record?.level
+      ? recordAt(screen.address)?.key === record.key
+      : keyAt(screen, address) === paneKeyOf(screen);
+  const moved = (screen: Screen): Move | null =>
+    screen.address === address
+      ? null
+      : {
+          to: withAddressIn(now, paneKeyOf(screen), address),
+          mode: "push",
+        };
+
+  if (pressedIn && same(pressedIn)) return moved(pressedIn);
+  if (!record || (record.at === null && !at)) return toPlace(now, address);
+
+  // On screen already. Out of sight, it comes back with what hid it closed.
+  const seen = panesOf(now, single);
+  const there = [now, shown, shown.over].find((each) => each && same(each));
+  if (there) {
+    const hidden = seen.some(
+      (pane) => pane.screen === there && pane.spot === "hidden",
+    );
+    return hidden ? { to: { ...there, address }, mode: "push" } : moved(there);
+  }
+
+  const over = (to: Screen, rest: Partial<Screen> = {}): Screen =>
+    trimmed({ address, ...sizeFor(record, at), over: to, ...rest });
+  if (record.at === "window") return { to: over(now), mode: "push" };
+  // From Settings: over the page under it, and its arrow goes to Settings.
+  if (now !== shown && pressedIn === now) {
+    return { to: over(shown, { from: now }), mode: "push" };
+  }
+  if (pressedIn && pressedIn === shown.over) {
+    // The page at the side stays there, and this opens in the middle too.
+    const kept =
+      shown.size === "side" ? {} : { size: shown.size, alone: shown.alone };
+    return { to: over(pressedIn, kept), mode: "replace" };
+  }
+  if (pressedIn === shown) {
+    const opener = shown.over ? recordAt(shown.address) : null;
+    return opener && !at && opensInPlaceOf(opener.kind, record.kind)
+      ? { to: trimmed({ ...shown, address, from: shown }), mode: "push" }
+      : { to: over(shown), mode: "push" };
+  }
+  // From the sidebar: the page in the middle stays.
+  return {
+    to: over(shown.over && shown.size === "side" ? shown.over : shown),
+    mode: "push",
+  };
+}
+
+/**
+ * What `address` in place of the page in the pane `key` shows: an event just
+ * made for its form, minutes that turned out to be a draft, the next meeting
+ * of a series. What was under it stays under it.
+ */
+export function stepped(
+  now: Screen,
+  key: string | null,
+  address: string,
+  at?: OpensAt,
+): Screen {
+  const moving = (key === null ? null : screenIn(now, key)) ?? now;
+  const record = recordAt(address);
+  if (keyAt(moving, address) === paneKeyOf(moving) || moving !== now) {
+    return withAddressIn(now, paneKeyOf(moving), address);
+  }
+  if (!record || (record.at === null && !at)) return placeAt(address);
+  const size = sizeFor(record, at);
+  if (!moving.over) return { address, ...size, over: moving };
+  // The next of the same sort stays the size the last one was made.
+  const keeps =
+    !at && (now.size === "full" || recordAt(now.address)?.kind === record.kind);
+  return { ...now, address, ...(keeps ? {} : size) };
+}

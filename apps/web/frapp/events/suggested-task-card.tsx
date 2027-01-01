@@ -40,6 +40,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Choice } from "@repo/ui/web/segments";
 import { Symbol } from "@repo/ui/web/symbol";
+import { useOwnPane, type OwnPanePlace } from "../ui/pane-frame";
 import { ActionItemWhoChip } from "./action-item-who";
 import { NewEventPane } from "./event-form";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -77,7 +78,7 @@ function say(
 }
 
 /**
- * What a card opens in the page's place: New task's form on the suggestion
+ * What a card opens beside its page: New task's form on the suggestion
  * (Change before creating), or New event filled in from it (Create event,
  * #8159), whose `onCreated` records the event on the suggestion.
  */
@@ -89,16 +90,34 @@ export type SuggestionOpening =
       onCreated: (eventId: string | null, name: string) => void;
     };
 
+/** What a page holds to draw the form its card opened. */
+export function useSuggestionForm(): {
+  opening: SuggestionOpening | null;
+  place: OwnPanePlace;
+  open: (opening: SuggestionOpening) => void;
+  close: () => void;
+} {
+  const [opening, setOpening] = useState<SuggestionOpening | null>(null);
+  return {
+    opening,
+    place: useOwnPane(opening && opening.kind),
+    open: setOpening,
+    close: () => setOpening(null),
+  };
+}
+
 /**
- * The form a card opened, in the page's place (as Ask's Edit docks New
- * event): Back and Cancel come back to the minutes. The page draws it.
+ * The form a card opened, beside the minutes or, with no room there, over
+ * them with an arrow back. The page draws it (`useOwnPane`).
  */
 export function SuggestionFormPane({
   opening,
+  place,
   back,
   onClose,
 }: {
   opening: SuggestionOpening;
+  place: OwnPanePlace;
   back: { to: string; onBack: () => void };
   onClose: () => void;
 }) {
@@ -106,6 +125,7 @@ export function SuggestionFormPane({
     return (
       <SuggestionTaskPane
         seed={opening.seed}
+        place={place}
         back={back}
         onClose={onClose}
         onCreated={onClose}
@@ -116,6 +136,7 @@ export function SuggestionFormPane({
     <NewEventPane
       seed={opening.seed}
       seedIn="pane"
+      place={place}
       back={back}
       onClose={onClose}
       onCreated={(eventId, name) => {

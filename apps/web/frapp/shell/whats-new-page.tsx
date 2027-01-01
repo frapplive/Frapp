@@ -20,10 +20,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
 import { ReleaseLine } from "@repo/ui/web/release-line";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { CHAT_PATH } from "./pages";
-import { useReturnTo } from "./place-address";
 import { usePageSeen } from "../new-version/use-page-seen";
-import { useRouter } from "@repo/ui/web/page-move";
 
 /**
  * What's new as a page (3H, #7693; board P3HWhatsNew, Paul's yes of
@@ -41,8 +38,6 @@ import { useRouter } from "@repo/ui/web/page-move";
  * change. The day and the area say the same.
  */
 export function WhatsNewPage() {
-  const router = useRouter();
-  const returnTo = useReturnTo();
   const [typed, setTyped] = useState("");
   const query = useDeferredValue(typed);
   const fresh = useFreshReleaseLines();
@@ -67,7 +62,6 @@ export function WhatsNewPage() {
           onChange: setTyped,
           placeholder: WHATS_NEW_PAGE_WORDS.search(all.length),
         }}
-        onClose={() => router.push(returnTo(CHAT_PATH))}
       />
       <PaneBody>
         {marked.size > 0 ? (

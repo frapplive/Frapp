@@ -44,17 +44,14 @@ type Meeting = Pick<MeetingMinutes, "id" | "status">;
 export function MinutesProperties({
   meeting,
   saveReaders,
-  leave = (go) => go(),
 }: {
   meeting: Meeting;
   saveReaders?: (list: string[] | null) => Promise<boolean>;
-  /** Leaving the page for the folder's, through the unsaved guard. */
-  leave?: (go: () => void) => void;
 }) {
   const picker = useMinutesReadersPicker(meeting, saveReaders);
   return (
     <div className="fr:flex fr:flex-wrap fr:gap-2">
-      <ReadersPill picker={picker} leave={leave} />
+      <ReadersPill picker={picker} />
       <FiledIn picker={picker} />
     </div>
   );
@@ -103,13 +100,7 @@ const PILL_CLASS =
   "fr:flex fr:max-w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed fr:data-[state=open]:opacity-pressed";
 
 /** The Readers pill and the list it opens. */
-function ReadersPill({
-  picker,
-  leave,
-}: {
-  picker: MinutesReadersPicker;
-  leave: (go: () => void) => void;
-}) {
+function ReadersPill({ picker }: { picker: MinutesReadersPicker }) {
   const { view, status } = picker;
   const [open, setOpen] = useState(false);
   return (
@@ -126,19 +117,13 @@ function ReadersPill({
         />
       }
     >
-      <ReadersList picker={picker} leave={leave} />
+      <ReadersList picker={picker} />
     </Popover>
   );
 }
 
 /** The list under the pill: the heading, a row a group, the folder's list. */
-function ReadersList({
-  picker,
-  leave,
-}: {
-  picker: MinutesReadersPicker;
-  leave: (go: () => void) => void;
-}) {
+function ReadersList({ picker }: { picker: MinutesReadersPicker }) {
   const router = useRouter();
   const view = picker.view;
   if (picker.status === "error" || (!view && picker.error)) {
@@ -198,9 +183,7 @@ function ReadersList({
             <LinkButton
               label={C.editFolder}
               size="meta"
-              onClick={() =>
-                leave(() => router.push(accessPath(folder.id, folder.name)))
-              }
+              onClick={() => router.push(accessPath(folder.id, folder.name))}
             />
           </div>
         ) : null}

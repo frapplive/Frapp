@@ -1,0 +1,122 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+} from "react";
+import { isTextEntry } from "@repo/ui/web/text-entry";
+
+/**
+ * Where a page stands in the window and the ways out of it
+ * (`spec/ui/web-dashboard/README.md` § What opens where). The shell gives
+ * each of its panes one (`shell/screen-panes.tsx`), and the page's own header
+ * draws it, so no page decides for itself where its arrow, its X and its
+ * expand go. `null` outside the shell, and in a pane a page opens beside its
+ * own (a thread, the members of a channel).
+ */
+export type PaneFrame = {
+  /** `hidden`: there is no room for it now, and it is kept as it is. */
+  spot: "middle" | "side" | "hidden";
+  /**
+   * The page something was opened over, now at that one's side: its header
+   * draws its name alone, so the two never show two sets of controls.
+   */
+  aside: boolean;
+  /** Something opened from the page stands at its side. */
+  taken: boolean;
+  /** The window has room for a second pane. */
+  room: boolean;
+  /** Back to where the member was, named for it. */
+  back: { to: string; onBack: () => void } | null;
+  /** Only a pane at the side closes. */
+  onClose: (() => void) | null;
+  resize: { to: "larger" | "smaller"; onResize: () => void } | null;
+  /** It was opened last, over a page, so Escape leaves it. */
+  top: boolean;
+  /** Tells the shell what the page is called, for the arrow of what opens over it. */
+  onNamed: (name: string) => void;
+  /** The page has a pane of its own beside it, which takes the side. */
+  onOwnPane: (open: boolean) => void;
+  /** Closes what stands at the page's side. */
+  onClearSide: () => void;
+};
+
+export const PaneFrameContext = createContext<PaneFrame | null>(null);
+
+export function usePaneFrame(): PaneFrame | null {
+  return useContext(PaneFrameContext);
+}
+
+/**
+ * Where a page's own pane goes: `beside` it with an X, `over` it with an
+ * arrow back where there is no room, or `hidden` while something opened from
+ * the page stands there.
+ */
+export type OwnPanePlace = "beside" | "over" | "hidden";
+
+/**
+ * Where a page puts a pane of its own that opens beside it: a thread, the
+ * form of a suggested task. It takes the side from whatever is there, so
+ * there are never three. `open` names the one that is open, `null` for none.
+ */
+export function useOwnPane(open: string | null): OwnPanePlace {
+  const frame = usePaneFrame();
+  const place: OwnPanePlace =
+    !frame || (frame.spot === "middle" && frame.room)
+      ? frame?.taken
+        ? "hidden"
+        : "beside"
+      : "over";
+  const onOwnPane = frame?.onOwnPane;
+  const takesSide = open !== null && place === "beside";
+  useLayoutEffect(() => {
+    if (!takesSide) return;
+    onOwnPane?.(true);
+    return () => onOwnPane?.(false);
+  }, [takesSide, onOwnPane]);
+  // Opened after what is at the side, it takes that one's place.
+  const onOpened = useEffectEvent(() => {
+    if (place === "hidden") frame?.onClearSide();
+  });
+  useEffect(() => {
+    if (open !== null) onOpened();
+  }, [open]);
+  return place;
+}
+
+/**
+ * Whether a menu, a dialog or a toast is open over the page: it keeps its
+ * keys, so Escape closes it and not the pane.
+ */
+export function somethingOver(): boolean {
+  return (
+    document.querySelector(
+      '[role="menu"], [role="dialog"], [role="alertdialog"], [role="status"][data-state="open"]',
+    ) !== null
+  );
+}
+
+/**
+ * Escape does what the pane's leftmost way out does, from anywhere but a
+ * field, once nothing open over the page has used the key. `null` for a pane
+ * Escape leaves alone.
+ */
+export function useEscapeOut(leave: (() => void) | null): void {
+  const onEscape = useEffectEvent(() => leave?.());
+  const leaves = leave !== null;
+  useEffect(() => {
+    if (!leaves) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.isComposing) return;
+      if (isTextEntry(event.target) || somethingOver()) return;
+      event.preventDefault();
+      onEscape();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [leaves]);
+}

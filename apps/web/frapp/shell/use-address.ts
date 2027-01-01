@@ -1,0 +1,168 @@
+"use client";
+
+import { createContext, useContext, useMemo, useState } from "react";
+import { usePathname } from "@repo/ui/web/page-move";
+import { addressWith, type AddressChanges } from "@/lib/address/address";
+import {
+  partsOf,
+  recordAt,
+  type OpenRecord,
+  type RecordKind,
+} from "./opens-as";
+import { rootOf, underWindow, type Screen } from "./screen";
+import {
+  addressIn,
+  closeAt,
+  closeIn,
+  finish,
+  leave,
+  moveTo,
+  takeMiddle,
+  wasCameBackTo,
+} from "./screen-history";
+
+/** The pane a page is drawn in, `null` outside the shell's panes. */
+export const PaneKeyContext = createContext<string | null>(null);
+
+/** What the window shows, for what reads the whole of it. `null` outside the shell. */
+export const ScreenContext = createContext<Screen | null>(null);
+
+/**
+ * Moves the address of the page this is called in
+ * (`spec/ui/web-dashboard/README.md` § History rules). The page reads it with
+ * `usePathname` and `useSearchParams` from `@repo/ui/web/page-move`; an
+ * address of another page is opened with that module's `Link`, `useRouter`
+ * and `useOpen`.
+ */
+export type PageAddressMoves = {
+  /** The address now, as an event is handled. */
+  now: () => string;
+  /** Opens something: merges `changes` in and adds a step to Back. */
+  push: (changes: AddressChanges) => void;
+  /** Moves through something in place: a day, a sort, a dead id dropped. */
+  replace: (changes: AddressChanges) => void;
+  /**
+   * Closes something: the address without `names`, going Back to it when
+   * this tab opened it from there, so Forward opens it again.
+   */
+  close: (names: readonly string[]) => void;
+  /**
+   * The same, to the address `href` of a level above (a folder's parent), or
+   * to the last one it was at that `or` picks.
+   */
+  closeTo: (href: string, or?: (address: string) => boolean) => void;
+  /**
+   * Takes a one-shot mark (`&message=`, `?setting=`) off once it has been
+   * acted on. With `expected`, only while it still holds that value, so a
+   * newer mark isn't lost.
+   */
+  consume: (name: string, expected?: string) => void;
+  /**
+   * Leaves the page as its arrow does: to where it was opened from. Does
+   * nothing for a place, which was opened from nowhere.
+   */
+  leave: () => void;
+  /**
+   * The page is done with: its form is saved, or what it shows is deleted.
+   * Leaves as `leave` does, unless something was opened over it since.
+   * `opener`: a record of that kind it was opened from is done with too.
+   */
+  finish: (also?: { opener?: RecordKind }) => void;
+  /**
+   * The page takes the middle, and what it was beside moves to its side: it
+   * was opened to check, and now it is written in.
+   */
+  takeMiddle: () => void;
+};
+
+function movesOf(key: string | null): PageAddressMoves {
+  const now = () => addressIn(key);
+  const to = (changes: AddressChanges) => addressWith(now(), changes);
+  const replace = (changes: AddressChanges) =>
+    moveTo(to(changes), { key, mode: "replace" });
+  return {
+    now,
+    push: (changes) => moveTo(to(changes), { key, mode: "push" }),
+    replace,
+    close: (names) =>
+      closeIn(key, Object.fromEntries(names.map((name) => [name, null]))),
+    closeTo: (href, or) => closeAt(key, addressWith(href, {}), or),
+    consume: (name, expected) => {
+      const value = new URL(now(), window.location.href).searchParams.get(name);
+      if (value === null) return;
+      if (expected !== undefined && value !== expected) return;
+      replace({ [name]: null });
+    },
+    leave: () => leave(key),
+    finish: (also) => finish(key, also),
+    takeMiddle: () => takeMiddle(key),
+  };
+}
+
+export function useAddress(): PageAddressMoves {
+  const key = useContext(PaneKeyContext);
+  return useMemo(() => movesOf(key), [key]);
+}
+
+/**
+ * The record open over the page, which a list holds lit as the row it came
+ * from, and how to show another in its place (Up and Down through the list).
+ * `null` with none open.
+ */
+export function useOpenRecord(): OpenRecord | null {
+  const screen = useContext(ScreenContext);
+  const shown = screen && underWindow(screen);
+  const address = shown?.over ? shown.address : null;
+  return useMemo(
+    () => (address === null ? null : recordAt(address)),
+    [address],
+  );
+}
+
+/** The record a form changes, where that is what is open. */
+const CHANGED_BY: Partial<Record<RecordKind, RecordKind>> = {
+  "edit-event": "event",
+  "edit-task": "task",
+  "edit-posting": "posting",
+  "edit-minutes": "minutes",
+};
+
+/**
+ * The id of the record open over the page when it is one of `kinds`, or the
+ * form that changes it: the row a list holds lit. `null` for any other.
+ */
+export function useOpenId(...kinds: readonly RecordKind[]): string | null {
+  const open = useOpenRecord();
+  return open && kinds.includes(CHANGED_BY[open.kind] ?? open.kind)
+    ? open.id
+    : null;
+}
+
+/** Shows `href` in place of the record that is open. */
+export function showInstead(href: string): void {
+  moveTo(href, { key: null, mode: "replace" });
+}
+
+/**
+ * The address of the place the window is at, whatever is open over it: the
+ * one whose row is lit. Outside the shell, the page's own.
+ */
+export function usePlaceAddress(): string {
+  const screen = useContext(ScreenContext);
+  const pathname = usePathname() ?? "/";
+  return screen ? rootOf(screen).address : pathname;
+}
+
+export const usePlacePathname = (): string =>
+  partsOf(usePlaceAddress()).pathname;
+
+/**
+ * Whether the page was come back to, and so opens as it was left: what its
+ * address asks for (`?view=tasks`, a day) was answered the first time, so
+ * someone who opened a task from Month comes back to Month. Otherwise a link
+ * opened it, and its ask wins.
+ */
+export function useCameBack(): boolean {
+  const [cameBack] = useState(wasCameBackTo);
+  return cameBack;
+}

@@ -20,6 +20,7 @@ import {
   moreControlsLabel,
   moreLabel,
   newThingLabel,
+  resizeLabel,
 } from "@repo/validation";
 import { Button, type ButtonProps } from "@repo/ui/web/button";
 import { cn } from "./cn";
@@ -34,6 +35,7 @@ import {
   type PaneHeaderFold,
 } from "@repo/ui/web/pane-fold";
 import { usePaneWidth } from "./pane";
+import { useEscapeOut, usePaneFrame } from "./pane-frame";
 import { Popover } from "@repo/ui/web/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -43,7 +45,7 @@ import { Symbol } from "@repo/ui/web/symbol";
  * controls under it. In reading order:
  *
  * back or title · the view switch · search · Filter · the panes it opens
- * beside it · the one main action · More · close.
+ * beside it · the one main action · expand · More · close.
  *
  * (The issue lists More before the main action; every board draws the main
  * action first, then "..." and the X together at the edge: R2Month, R3Task,
@@ -81,7 +83,11 @@ import { Symbol } from "@repo/ui/web/symbol";
  *
  * A page under another shows where it came from: `back` draws the crumb in
  * place of the big title, and the page's own name is its content's first
- * line, drawn by the page (R3Task).
+ * line, drawn by the page (R3Task). The way back to where the page was opened
+ * from, its expand and its X are the shell's (`PaneFrame`): a page passes
+ * `back` only for a level of its own, and `onClose` only in a pane it opened
+ * beside itself. The shell's arrow is the crumb for a page that draws its own
+ * name (`titleHidden`), and stands before the title of any other (R4File).
  *
  * A conversation's header says a little more about it (R6Chat, R6DMs):
  * `meta` is a quiet line beside the title ("47 members"), and `lead` a face
@@ -262,30 +268,21 @@ function useFold<T extends HTMLElement>() {
   };
 }
 
-export function PaneHeader({
-  title,
-  titleMark,
-  meta,
-  metaLinks = [],
-  lead,
-  back,
-  path,
-  word,
-  views,
-  search,
-  filter,
-  panes,
-  more,
-  moreIsSettings,
-  action: pageAction,
-  onClose,
-  compact = false,
-  stacked = false,
-  titleHidden = false,
-  className,
-}: {
+/** A way out of a page, which its guard may ask about first. */
+export type Leaving = (go: () => void, way: "back" | "close") => void;
+
+const goAtOnce: Leaving = (go) => go();
+
+type PaneHeaderProps = {
   /** The page's name: the header's `h1`, and what Close and More are named for. */
   title: string;
+  /** What an arrow back to the page says, when that isn't its title. */
+  name?: string;
+  /**
+   * Asks before the page is left by a way out of the shell's, where leaving
+   * loses something (`useUnsavedGuard`). Left out, it leaves at once.
+   */
+  onLeave?: Leaving;
   /**
    * The title drawn as its own mark, in place of its words: Frapp
    * Intelligence's (`IntelligenceMark`), or a name that opens whose it is.
@@ -345,7 +342,7 @@ export function PaneHeader({
    * thing. An empty page draws its own instead (`EmptyPlace`).
    */
   action?: ReactNode;
-  /** Every page beside chat can close. */
+  /** For a pane a page opened beside its own: a thread, a form in chat. */
   onClose?: () => void;
   /** The 56 header over a file or a thread, with a row-sized title. */
   compact?: boolean;
@@ -358,7 +355,70 @@ export function PaneHeader({
    */
   titleHidden?: boolean;
   className?: string;
-}) {
+};
+
+/**
+ * What a page shows of its header at the side of something opened over it:
+ * its name. Its search stays only while it is narrowing what is under it.
+ */
+const besideIt = ({
+  title,
+  titleMark,
+  name,
+  search,
+}: PaneHeaderProps): PaneHeaderProps => ({
+  title,
+  titleMark,
+  name,
+  search: search?.value ? search : undefined,
+  compact: true,
+});
+
+export function PaneHeader(given: PaneHeaderProps) {
+  const frame = usePaneFrame();
+  const {
+    title,
+    name = title,
+    onLeave = goAtOnce,
+    titleMark,
+    meta,
+    metaLinks = [],
+    lead,
+    back: ownBack,
+    path,
+    word,
+    views,
+    search,
+    filter,
+    panes,
+    more,
+    moreIsSettings,
+    action: pageAction,
+    onClose: ownClose,
+    compact: wantsCompact = false,
+    stacked = false,
+    titleHidden = false,
+    className,
+  } = frame?.aside ? besideIt(given) : given;
+  const compact = wantsCompact || frame?.spot === "side";
+  const framed = frame?.back;
+  const out =
+    framed && !ownBack && !path
+      ? { to: framed.to, onBack: () => onLeave(framed.onBack, "back") }
+      : undefined;
+  // A page that draws its own name has the arrow say where it goes. Any other
+  // keeps its name, and the arrow before it says so on hover.
+  const back = ownBack ?? (titleHidden ? out : undefined);
+  const arrow = titleHidden ? undefined : out;
+  const framedClose = frame?.onClose;
+  const onClose =
+    ownClose ?? (framedClose ? () => onLeave(framedClose, "close") : undefined);
+  const resize = frame?.resize;
+  useEscapeOut(
+    frame?.top ? ((back ?? arrow ?? path)?.onBack ?? onClose ?? null) : null,
+  );
+  const onNamed = frame?.onNamed;
+  useLayoutEffect(() => onNamed?.(name), [onNamed, name]);
   const { ref, fold: byWidth, width, side, fills } = useFold<HTMLElement>();
   const tight = byWidth === "tight";
   // An empty page's own button is the one main action while it shows. The
@@ -487,6 +547,7 @@ export function PaneHeader({
           </>
         ) : (
           <>
+            {arrow ? <PaneBack {...arrow} /> : null}
             {back ? (
               <>
                 <PaneBack {...back} />
@@ -712,6 +773,18 @@ export function PaneHeader({
                 {action}
               </div>
             </PaneHeaderFoldContext>
+            {resize ? (
+              <IconButton
+                symbol={resize.to === "larger" ? "expandPane" : "collapsePane"}
+                label={resizeLabel(resize.to, name)}
+                word={
+                  resize.to === "larger"
+                    ? CONTROL_WORDS.expand
+                    : CONTROL_WORDS.shrink
+                }
+                onClick={resize.onResize}
+              />
+            ) : null}
             {trayed ? (
               <MoreTray label={moreControlsLabel(title)}>
                 {trayFolded.has("views") ? views : null}

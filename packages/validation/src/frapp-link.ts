@@ -419,18 +419,21 @@ export const MINUTES_EDITOR_PARAM = "minutes";
 export function minutesEditorWebHref(meetingId: string): string {
   return `${EVENT_LINK_PATH}?${MINUTES_EDITOR_PARAM}=${encodeURIComponent(meetingId)}`;
 }
-/** Posted minutes with no event open on their own page in Calendar's place (#7809). */
+/**
+ * `/events?meeting=<id>`, an old address of posted minutes with no event: the
+ * web sends it on to `/meetings/<id>` (`flip-map.js`), and the phone opens it.
+ */
 export const MEETING_MINUTES_PARAM = "meeting";
-/** `/events?meeting=<id>`: posted minutes with no event, read on their own page. */
-export function meetingMinutesWebHref(meetingId: string): string {
-  return `${EVENT_LINK_PATH}?${MEETING_MINUTES_PARAM}=${encodeURIComponent(meetingId)}`;
-}
 /** `/meetings/<id>` is that meeting's minutes on the web. */
 export const MINUTES_LINK_PATH_PREFIX = "/meetings/";
 
 /** A meeting's minutes on the web: `/meetings/<id>`. */
 export function minutesWebHref(meetingId: string): string {
   return `${MINUTES_LINK_PATH_PREFIX}${encodeURIComponent(meetingId)}`;
+}
+/** `/meetings/<id>/transcript`: what was said in it, beside its minutes. */
+export function minutesTranscriptWebHref(meetingId: string): string {
+  return `${minutesWebHref(meetingId)}/transcript`;
 }
 
 /**

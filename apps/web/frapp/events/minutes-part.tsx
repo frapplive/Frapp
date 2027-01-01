@@ -1,11 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
-import {
-  minutesOpening,
-  minutesOpeningWebHref,
-  useMemberDisplayNames,
-} from "@repo/hooks";
+import { Fragment, useState, type ReactNode } from "react";
+import { useMemberDisplayNames } from "@repo/hooks";
 import {
   isMinutesOwnPart,
   useEventMinutes,
@@ -34,9 +30,8 @@ import {
   type MinutesTopic,
   type TranscriptTurn,
 } from "@repo/validation";
-import { closeAddress } from "@/lib/address/address";
 import { MinutesTasks } from "../minutes/minutes-tasks";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useAddress } from "../shell/use-address";
 import { ActionItemTaskPane } from "../tasks/task-form";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
@@ -45,6 +40,8 @@ import { SearchField } from "@repo/ui/web/field";
 import { PageName } from "../ui/page-name";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
+import { useOwnPane } from "../ui/pane-frame";
+import { meetingAt } from "../shell/opens-as";
 import { LitMark } from "@repo/ui/web/lit";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -54,18 +51,18 @@ import { AgendaTabPanel, useEventAgendaHere } from "./event-agenda";
 import { EventPeople } from "./event-people";
 import { MinutesPeople } from "./minutes-people";
 import { AttendanceMarking } from "./take-attendance";
-import { useRouter } from "@repo/ui/web/page-move";
+import { usePathname } from "@repo/ui/web/page-move";
 
 const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 
 /**
  * One part of a meeting on its own page (#7287): its Tasks, Announcements,
  * Discussion by topic, a chapter's officer reports or business, the
- * transcript with its find, and its event's agenda and People. At
- * `/events?event=<id>&part=<part>` (or `?meeting=<id>&part=` for minutes
- * with no event, #7809), pushed from its row, so the back arrow and Back go
- * to the meeting. The phone's `apps/mobile/frapp/events/minutes-part.tsx`
- * mirrors it.
+ * transcript with its find, and its event's agenda and People. `&part=<part>`
+ * on the meeting's address, in the meeting's own pane, so the back arrow and
+ * Back go to it; the transcript has an address of its own
+ * (`/meetings/<id>/transcript`), to be read beside the minutes. The phone's
+ * `apps/mobile/frapp/events/minutes-part.tsx` mirrors it.
  */
 export function MinutesPartPage(
   props: { part: MinutesPart } & (
@@ -157,11 +154,7 @@ function PeoplePart({ page }: { page: ReadyEvent }) {
   );
 }
 
-/**
- * Minutes with no event (#7809): `/events?meeting=<id>&part=<part>`.
- * Minutes that have an event now, or are a draft, take the part on to
- * where they open, as their page does.
- */
+/** A part of minutes with no event (#7809). */
 function MeetingPart({
   meetingId,
   part,
@@ -184,44 +177,35 @@ function LoosePart({
   meetingId: string;
   part: MinutesOwnPart;
 }) {
-  const router = useRouter();
-  const { page, elsewhere } = useMeetingMinutesPart(meetingId, part);
-  useEffect(() => {
-    if (!elsewhere) return;
-    const opening = minutesOpening(elsewhere.id, elsewhere);
-    const href = minutesOpeningWebHref(opening);
-    router.replace(
-      opening.kind === "event"
-        ? `${href}&${new URLSearchParams({ [PART_PARAM]: part }).toString()}`
-        : href,
-    );
-  }, [router, elsewhere, part]);
-  return <MinutesPartPane page={page} />;
+  return <MinutesPartPane page={useMeetingMinutesPart(meetingId, part).page} />;
 }
 
-const back = () => closeAddress([PART_PARAM]);
-
 function MinutesPartPane({ page }: { page: MinutesPartData }) {
-  // Make a task (#6062): New task's form on the item, in the list's place.
+  // Make a task (#6062): New task's form on the item, beside the list.
   const [making, setMaking] = useState<MinutesTaskRow | null>(null);
   const ready = page.status === "ready" ? page : null;
-  if (making && ready) {
-    const done = () => setMaking(null);
-    return (
-      <ActionItemTaskPane
-        meetingId={ready.meetingId}
-        row={making}
-        back={{ to: ready.title, onBack: done }}
-        onClose={done}
-        onCreated={done}
-      />
-    );
-  }
+  const form = ready ? making : null;
+  const place = useOwnPane(form ? `task:${form.index}` : null);
+  const done = () => setMaking(null);
   return (
     <PartPane
       title={ready?.title ?? null}
       from={ready?.eventName ?? null}
       line={ready?.subtitle ?? null}
+      covered={form !== null && place === "over"}
+      beside={
+        ready && form ? (
+          <ActionItemTaskPane
+            key={form.index}
+            meetingId={ready.meetingId}
+            row={form}
+            place={place}
+            back={{ to: ready.title, onBack: done }}
+            onClose={done}
+            onCreated={done}
+          />
+        ) : null
+      }
     >
       {ready ? (
         <PartRead page={ready} onMakeTask={setMaking} />
@@ -246,28 +230,44 @@ function PartPane({
   title,
   from,
   line,
+  covered = false,
+  beside,
   children,
 }: {
   title: string | null;
   /** The meeting it is of. */
   from: string | null;
   line: string | null;
+  /** `beside` has its room. */
+  covered?: boolean;
+  beside?: ReactNode;
   children: ReactNode;
 }) {
-  const router = useRouter();
-  const calendar = shellPage(PLACE_PATHS.calendar);
+  const { close } = useAddress();
+  // At an address of its own, its way back is the shell's.
+  const own = meetingAt(usePathname() ?? "")?.part === "transcript";
   return (
-    <Pane>
-      <PaneHeader
-        title={title ?? calendar.title}
-        back={{ to: from ?? calendar.title, onBack: back }}
-        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
-      />
-      <PaneBody>
-        {title && line ? <PageName title={title} line={line} /> : null}
-        {children}
-      </PaneBody>
-    </Pane>
+    <>
+      <Pane hidden={covered}>
+        <PaneHeader
+          title={title ?? MINUTES_PAGE_COPY.title}
+          titleHidden
+          back={
+            own
+              ? undefined
+              : {
+                  to: from ?? MINUTES_PAGE_COPY.title,
+                  onBack: () => close([PART_PARAM]),
+                }
+          }
+        />
+        <PaneBody>
+          {title && line ? <PageName title={title} line={line} /> : null}
+          {children}
+        </PaneBody>
+      </Pane>
+      {beside}
+    </>
   );
 }
 

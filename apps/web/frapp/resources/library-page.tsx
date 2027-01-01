@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useState } from "react";
 import {
   MINUTES_LIST_WORDS,
@@ -77,7 +76,7 @@ import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
 import { ResourcesTopView, TopBackwork } from "./resources-top";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
 const HEADER_ICONS: Record<ResourcesHeaderAction, SymbolName> = {

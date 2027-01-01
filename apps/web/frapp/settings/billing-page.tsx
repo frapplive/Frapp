@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   CHECKOUT_RETURN_WORDS,
@@ -33,7 +32,11 @@ import {
   OFFLINE_WORD,
   type BillingInterval,
 } from "@repo/validation";
-import { useRouter } from "@repo/ui/web/page-move";
+import {
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "@repo/ui/web/page-move";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "@repo/ui/web/button";

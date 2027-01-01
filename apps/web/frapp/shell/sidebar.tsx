@@ -43,7 +43,7 @@ import {
   SIDEBAR_HEAD_CLASS,
 } from "./sidebar-look";
 import { PLACE_PATHS, type ShellRowId } from "./pages";
-import { useGoToPlace, usePlaceLink } from "./place-address";
+import { usePlaceLink } from "./kept-places";
 import { Link, usePrefetchPages } from "@repo/ui/web/page-move";
 
 /**
@@ -54,7 +54,7 @@ function PlaceLink({
   href,
   current,
   ...props
-}: Omit<ComponentProps<typeof Link>, "href" | "onClick"> & {
+}: Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> & {
   href: string;
   /** The place is the one open: the row is lit, and leads to its top. */
   current: boolean;
@@ -78,7 +78,7 @@ function PlaceLink({
  * A place the member doesn't have is not drawn (`shellPlaces` in
  * `@repo/validation`, the rule the phone's chapter page reads too), and
  * More is not drawn when it would hold nothing. A row opens its place as it
- * was left, its folder, record or tab with it (#8644).
+ * was left, its folder or tab with it (#8644).
  *
  * In a window too narrow for it the sidebar folds to a rail of symbols
  * (`form="rail"`): the same controls in the same order, each named on
@@ -89,6 +89,7 @@ export const Sidebar = memo(function Sidebar({
   currentRow,
   onOpenChannel,
   onNavigate,
+  onOpenPlace,
   onSearch,
   bell,
 }: {
@@ -98,6 +99,8 @@ export const Sidebar = memo(function Sidebar({
   onOpenChannel: (channelId: string) => void;
   /** Opens a page by its address. */
   onNavigate: (path: string) => void;
+  /** Opens a place as it was left. */
+  onOpenPlace: (path: string) => void;
   onSearch: () => void;
   /** The bell, with its panel. */
   bell: ReactNode;
@@ -119,7 +122,6 @@ export const Sidebar = memo(function Sidebar({
   const channelsPopover = useClosesForPanel();
   const moreState = currentRow === "more" ? "current" : "rest";
 
-  const goToPlace = useGoToPlace();
   const prefetch = usePrefetchPages();
   const moreEntries = more.map((place) => {
     const icon = PLACES[place].icon;
@@ -127,7 +129,7 @@ export const Sidebar = memo(function Sidebar({
       label: SHELL_PLACE_NAMES[place],
       icon,
       warms: PLACES[place].href,
-      onSelect: () => onNavigate(goToPlace(PLACES[place].href)),
+      onSelect: () => onOpenPlace(PLACES[place].href),
     };
   });
 

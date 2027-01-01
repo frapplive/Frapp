@@ -148,11 +148,16 @@ export const WEB_FLIP_MAP = Object.freeze({
   // The import is gone (#8715); a bookmark or an old notice opens Chat's page.
   "/discord-import": redirect("/settings/chapter/chat?tab=chat"),
   "/documents": HOME,
-  // The old hour grid opens Month with its day beside it, and Google Calendar's
-  // sign-in return goes to Linked apps, which spends it (#7713).
+  // The old hour grid opens Month with its day beside it, Google Calendar's
+  // sign-in return goes to Linked apps, which spends it (#7713), and minutes
+  // with no event are at the address every other minutes are.
   "/events": {
     kind: "home",
-    by: { hours: "/events?day=:hours", gcal: PREFERENCES_RETURNS.apps },
+    by: {
+      hours: "/events?day=:hours",
+      gcal: PREFERENCES_RETURNS.apps,
+      meeting: "/meetings/:meeting",
+    },
   },
   // Study zones went with #8758; who managed them manages study hours.
   "/geofences": redirect(STUDY_HOURS),
@@ -279,10 +284,7 @@ const PREVIEW_PREFIX_REDIRECTS = [
  * addresses. `/` stays the proxy's.
  */
 export function flipRedirects() {
-  return [
-    ...flipMapRedirects(),
-    ...PREVIEW_PREFIX_REDIRECTS,
-  ];
+  return [...flipMapRedirects(), ...PREVIEW_PREFIX_REDIRECTS];
 }
 
 function flipMapRedirects() {

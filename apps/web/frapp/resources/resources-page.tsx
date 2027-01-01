@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { backworkViewer, resourcesViews } from "@repo/hooks";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import { useShellLook } from "@repo/hooks/shell-look";
@@ -16,7 +15,7 @@ import {
   BACKWORK_VIEW_PATH,
 } from "./backwork/backwork-paths";
 import { LibraryPage } from "./library-page";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * Resources (`/documents`), the phone's `resources/resources-screen.tsx`:

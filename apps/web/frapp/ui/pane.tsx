@@ -9,6 +9,7 @@ import {
 } from "react";
 import { MainActionPlace } from "@repo/hooks/main-action";
 import { cn } from "./cn";
+import { PaneFrameContext, usePaneFrame } from "./pane-frame";
 import { useFocusBack } from "./use-focus-back";
 import { useKeptScroll } from "./use-kept-scroll";
 
@@ -73,8 +74,14 @@ export function usePaneEdge(): string {
   return PANE_EDGE_CLASSES[usePaneWidth()];
 }
 
+/**
+ * `width` is left out for a page's own pane: it takes the room of the pane of
+ * the shell it is in, a side pane's where it stands at the side. A pane given
+ * one is a page's own list, or what it opened beside itself (a thread), and
+ * that one's header draws its own ways out, not the page's.
+ */
 export function Pane({
-  width = "fill",
+  width: own,
   hidden = false,
   className,
   ref,
@@ -85,7 +92,9 @@ export function Pane({
   const box = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => box.current!, []);
   useFocusBack(box);
-  return (
+  const frame = usePaneFrame();
+  const width = own ?? (frame?.spot === "side" ? "side" : "fill");
+  const pane = (
     <PaneWidthContext value={width}>
       <MainActionPlace>
         <section
@@ -104,6 +113,11 @@ export function Pane({
         />
       </MainActionPlace>
     </PaneWidthContext>
+  );
+  return own === undefined || own === "fill" ? (
+    pane
+  ) : (
+    <PaneFrameContext value={null}>{pane}</PaneFrameContext>
   );
 }
 

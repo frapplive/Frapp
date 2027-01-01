@@ -3,7 +3,6 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { useContext, useEffect, useMemo } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import {
   channelPreviewLine,
   conversationReadStatus,
@@ -119,6 +118,7 @@ import {
   useListFocus,
 } from "./requests-pane";
 import { withMessage, withThread } from "./side-pane";
+import { useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * Chat (R6Chat): the channel the address names, `/chat?channel=<id>`, so

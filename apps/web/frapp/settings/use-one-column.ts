@@ -2,16 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  isSettingsPath,
   settingsAddress,
   type SettingsArea,
   type SettingsPage,
 } from "@repo/hooks";
-import {
-  backToAddress,
-  goWithinPage,
-  pushAddressHref,
-} from "@/lib/address/address";
+import { useAddress } from "../shell/use-address";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 
@@ -50,6 +45,7 @@ export function useOneColumn({
   /** Whether the list has every page it will have. */
   ready: boolean;
 }) {
+  const { closeTo } = useAddress();
   const oneColumn = useWholeWindowForm() === "rail";
   const showsPage = !oneColumn || (picked && !searching);
   const showsList = !oneColumn || !showsPage;
@@ -100,28 +96,7 @@ export function useOneColumn({
     keepListPlace: () => {
       if (oneColumn && !searching) top.current = list.current?.scrollTop;
     },
-    /**
-     * Opens an address in place, and says whether it is one of Settings'.
-     * Over the list alone it is marked as opened from it, so the arrow can
-     * go Back there and Forward opens the page again.
-     */
-    openInPlace: (href: string): boolean => {
-      const { pathname } = new URL(href, window.location.href);
-      if (
-        !oneColumn ||
-        !isSettingsList(window.location.href) ||
-        !isSettingsPath(pathname)
-      ) {
-        return goWithinPage(href, "push", isSettingsPath);
-      }
-      pushAddressHref(href);
-      return true;
-    },
     /** The arrow: Back to the list, or the list in the page's place. */
-    backToList: () => {
-      if (!backToAddress(isSettingsList)) {
-        goWithinPage(LISTS[area], "replace", isSettingsPath);
-      }
-    },
+    backToList: () => closeTo(LISTS[area], isSettingsList),
   };
 }

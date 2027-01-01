@@ -1,18 +1,11 @@
 "use client";
 
-import { Suspense, type ReactNode } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
-import {
-  useMarkNotificationScreensSeen,
-  useMyChatTimeout,
-  useReportQueueFollowsNotices,
-} from "@repo/hooks";
+import type { ReactNode } from "react";
+import { useMyChatTimeout, useReportQueueFollowsNotices } from "@repo/hooks";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import { isModuleEnabled } from "@repo/validation";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
-import { notificationScreensAt } from "./seen-screens";
 import { useBidVoteLive } from "./use-bid-vote-live";
-import { usePageVisible } from "./use-page-visible";
 import { useShellAccess } from "./use-shell-access";
 import { RecorderHost } from "./recorder-host";
 import { ChatProvider } from "@/lib/chat/chat-provider";
@@ -43,9 +36,6 @@ import { ToastBridge } from "../root/toast-bridge";
  *   written offline, and the first screenful kept for a fast open. Today's
  *   app keeps chat mounted on every page; so does this, so a message queued
  *   offline sends from whichever page the member is on.
- * - **Reading what is on screen**: a page that shows what a notification is
- *   about reads that notification while it is open and the tab is showing
- *   (`seen-screens.ts`; `spec/behavior/notifications.md` § The in-app list).
  * - **The member's own timeout and mutes** (`useMyChatTimeout`), which
  *   hold a channel's composer (#8299).
  * - **The meeting recorder** (`RecorderHost`, #8011), for whoever may record
@@ -89,22 +79,8 @@ function LiveBindings() {
   );
   return (
     <>
-      {/* Its own boundary, since it reads the query. */}
-      <Suspense fallback={null}>
-        <ReadsNotices enabled={Boolean(userId)} />
-      </Suspense>
       <RecorderHost />
       <ToastBridge />
     </>
   );
-}
-
-/** Reads the notices about what is on screen, while the tab is showing. */
-function ReadsNotices({ enabled }: { enabled: boolean }) {
-  const visible = usePageVisible();
-  useMarkNotificationScreensSeen(
-    notificationScreensAt(usePathname(), useSearchParams()),
-    { enabled: enabled && visible },
-  );
-  return null;
 }

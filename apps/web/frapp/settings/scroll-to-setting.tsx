@@ -1,10 +1,10 @@
 "use client";
 
 import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
-import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { consumeAddressParam } from "@/lib/address/address";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
+import { useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * Scrolls a Settings page to the row its address names (`?setting=`), where a

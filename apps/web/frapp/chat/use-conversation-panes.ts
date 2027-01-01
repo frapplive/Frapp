@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import type { FindTimeSchedule } from "@repo/chat-core/find-time-schedule";
 import { MAKE_FIND_TIME_EVENT_FAILED } from "@repo/chat-core/find-times";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -31,6 +30,7 @@ import {
   type OpenForm,
   type SidePane,
 } from "./side-pane";
+import { useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * What closing a thread takes off the address: `thread=`, and the

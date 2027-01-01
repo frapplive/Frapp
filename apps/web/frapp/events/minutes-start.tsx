@@ -11,7 +11,7 @@ import { MEETING_TRANSCRIPT_COPY, MEETING_NOTES_COPY } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { errorToast, toast } from "@repo/ui/web/toast";
-import { openMinutesEditor } from "./minutes-not-yet";
+import { useOpenMinutesEditor } from "../minutes/open-minutes-editor";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useTranscriptPicker } from "./transcript-upload";
 
@@ -43,6 +43,7 @@ export function useMinutesStartButton(
 } {
   const bar = useMinutesBar(page);
   const minutes = useStartMinutes();
+  const openEditor = useOpenMinutesEditor();
   const [starting, setStarting] = useState(false);
   const transcript = useSendMeetingTranscript();
   // A transcript is drafted from, so it is offered where drafting is on: the
@@ -114,7 +115,7 @@ export function useMinutesStartButton(
       icon: "edit",
       onSelect: () =>
         void minutesId().then((id) => {
-          if (id) openMinutesEditor(id);
+          if (id) openEditor(id);
         }),
     },
     ...(drafts

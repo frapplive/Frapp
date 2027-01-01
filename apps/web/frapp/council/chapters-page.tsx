@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   chapterListingLine,
@@ -72,7 +71,7 @@ import { tellAs } from "@repo/ui/web/toast";
 import { ChapterPage } from "./chapter-page";
 import { ChapterEmailDialog } from "./chapter-email-dialog";
 import { CouncilOfficers } from "./council-officers";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const tell = tellAs("chapters-page: line");
 

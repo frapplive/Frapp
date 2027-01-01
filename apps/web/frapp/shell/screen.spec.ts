@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import {
+  landsAs,
+  opened,
+  paneKeyOf,
+  panesOf,
+  rootOf,
+  stepped,
+  type Screen,
+} from "./screen";
+
+const EVENT = "/events?event=e1";
+const EVENT_2 = "/events?event=e2";
+const TASK = "/events?task=t1";
+const MINUTES = "/meetings/m1";
+const place = (address: string): Screen => ({
+  address,
+  size: "middle",
+  over: null,
+});
+const chat = place("/chat?channel=c1");
+
+/** The screen after each press in turn, each in the pane opened last. */
+const after = (...presses: string[]): Screen =>
+  presses.reduce(
+    (now, address) => opened(now, paneKeyOf(now), address)?.to ?? now,
+    chat,
+  );
+
+/** "middle | side": what stands where. */
+const seen = (screen: Screen, single = false) => {
+  const panes = panesOf(screen, single);
+  const at = (spot: string) =>
+    panes.find((pane) => pane.spot === spot)?.screen.address ?? "-";
+  return `${at("middle")} | ${at("side")}`;
+};
+
+describe("a link from outside", () => {
+  it("opens an event beside its Calendar, and minutes by themselves", () => {
+    expect(seen(landsAs(EVENT))).toBe(`/events | ${EVENT}`);
+    expect(seen(landsAs(MINUTES))).toBe(`${MINUTES} | -`);
+    expect(rootOf(landsAs(MINUTES)).address).toBe("/documents?type=minutes");
+  });
+
+  it("opens an edit over what it changes", () => {
+    const form = landsAs("/events?event=e1&edit=1");
+    expect(seen(form)).toBe("/events?event=e1&edit=1 | -");
+    expect(form.over?.address).toBe(EVENT);
+    expect(rootOf(form).address).toBe("/events");
+  });
+
+  it("opens Settings over chat", () => {
+    const settings = landsAs("/settings/roles");
+    expect(settings.size).toBe("window");
+    expect(seen(settings)).toBe("/chat | -");
+  });
+});
+
+describe("a press", () => {
+  it("in the sidebar leaves the page in the middle", () => {
+    expect(seen(opened(after(EVENT), null, TASK)!.to)).toBe(
+      `${chat.address} | ${TASK}`,
+    );
+    expect(seen(opened(after(MINUTES), null, TASK)!.to)).toBe(
+      `${MINUTES} | ${TASK}`,
+    );
+  });
+
+  it("on a place leaves everything that was open", () => {
+    expect(after(EVENT, "/documents")).toEqual(place("/documents"));
+  });
+
+  it("on what is on screen already changes nothing", () => {
+    const now = after(EVENT);
+    expect(opened(now, paneKeyOf(chat), EVENT)).toBeNull();
+    expect(opened(chat, paneKeyOf(chat), chat.address)).toBeNull();
+  });
+
+  it("on what is open but out of sight brings it back", () => {
+    const alone = { ...after(MINUTES), over: after(EVENT), alone: true };
+    expect(seen(alone)).toBe(`${MINUTES} | -`);
+    expect(seen(opened(alone, paneKeyOf(alone), EVENT)!.to)).toBe(
+      `${chat.address} | ${EVENT}`,
+    );
+  });
+
+  it("on another item of the page at the side opens it in the middle", () => {
+    const now = after(MINUTES);
+    const next = opened(now, paneKeyOf(chat), "/meetings/m2")!;
+    expect(seen(next.to)).toBe(`/meetings/m2 | ${chat.address}`);
+    expect(next.mode).toBe("replace");
+  });
+
+  it("in Settings closes its window, and the arrow goes back to it", () => {
+    const settings = after("/settings/roles");
+    const next = opened(settings, paneKeyOf(settings), EVENT)!.to;
+    expect(seen(next)).toBe(`${chat.address} | ${EVENT}`);
+    expect(next.from).toEqual(settings);
+  });
+
+  it("on the next event keeps the pane, its size and the way back", () => {
+    const large: Screen = { ...after(EVENT), size: "full" };
+    const next = opened(large, paneKeyOf(large), EVENT_2)!.to;
+    expect(next.size).toBe("full");
+    expect(next.from?.address).toBe(EVENT);
+    expect(next.over).toBe(chat);
+  });
+
+  it("always leads back to a place, however many were opened", () => {
+    const many = Array.from({ length: 30 }, (_, at) =>
+      at % 2 ? `/meetings/m${at}` : `/events?task=t${at}`,
+    );
+    const screen = after(...many);
+    expect(rootOf(screen)).toEqual(chat);
+    expect(JSON.stringify(screen).length).toBeLessThan(2_000);
+  });
+});
+
+describe("one in place of another", () => {
+  it("puts what a form made where the form was, at the size it opens at", () => {
+    const form = after("/events?new=event");
+    expect(seen(form)).toBe(`/events?new=event | ${chat.address}`);
+    expect(seen(stepped(form, paneKeyOf(form), EVENT))).toBe(
+      `${chat.address} | ${EVENT}`,
+    );
+  });
+
+  it("keeps the next of the same sort the size the last was made", () => {
+    const large: Screen = { ...after(TASK), size: "middle" };
+    const next = stepped(large, null, "/events?task=t2");
+    expect(seen(next)).toBe(`/events?task=t2 | ${chat.address}`);
+  });
+
+  it("moves the page at the side without touching what is open", () => {
+    const now = after(MINUTES);
+    const next = stepped(now, paneKeyOf(chat), "/chat?channel=c2");
+    expect(seen(next)).toBe(`${MINUTES} | /chat?channel=c2`);
+  });
+});
+
+describe("with room for one", () => {
+  it("shows what was opened last", () => {
+    expect(seen(after(EVENT), true)).toBe(`${EVENT} | -`);
+    expect(seen(after(MINUTES), true)).toBe(`${MINUTES} | -`);
+  });
+});

@@ -2,7 +2,6 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { matchWords } from "@repo/hooks/lit-words";
-import { usePathname, useSearchParams } from "next/navigation";
 import {
   Fragment,
   useCallback,
@@ -52,8 +51,7 @@ import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { LitWords } from "@repo/ui/web/lit";
 import { PageBoundary } from "../shell/page-boundary";
 import { warmQuietly } from "../shell/page-code";
-import { CHAT_PATH } from "../shell/pages";
-import { useOpenedOver, useReturnTo } from "../shell/place-address";
+import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
 import { TwoColumns } from "../ui/two-columns";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
@@ -72,7 +70,11 @@ import { PageLock } from "./page-lock";
 import { BUILT_PAGE_VIEWS, settingsPageCode } from "./settings-page-views";
 import { useOneColumn } from "./use-one-column";
 import { VersionLine } from "./version-line";
-import { useRouter, usePrefetchPages } from "@repo/ui/web/page-move";
+import {
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "@repo/ui/web/page-move";
 
 /**
  * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
@@ -241,13 +243,7 @@ export function SettingsWindow(props: {
     else places.current.length = under + 1;
     column.current?.scrollTo?.({ top: places.current.at(-1)!.top });
   }, [shown, opening, at]);
-  // The page the window was opened over (#8644).
-  const over = useOpenedOver();
-  const returnTo = useReturnTo();
-  const close = () => router.push(returnTo(CHAT_PATH));
-  // The page under the window, got ready so closing waits on nothing (#7605).
-  const prefetch = usePrefetchPages();
-  useEffect(() => prefetch([over ?? CHAT_PATH]), [prefetch, over]);
+  const { leave: close } = useAddress();
   const found = useMemo(
     () => (typed ? searchSettingsPages(typed, list.context) : null),
     [typed, list.context],
@@ -267,7 +263,6 @@ export function SettingsWindow(props: {
     list: listColumn,
     arrow,
     keepListPlace,
-    openInPlace,
     backToList,
   } = useOneColumn({
     area,
@@ -276,10 +271,6 @@ export function SettingsWindow(props: {
     page: coming,
     ready: list.context.permissions !== undefined,
   });
-  /** Opens an address: in place within the window, else through the router. */
-  const open = (href: string) => {
-    if (!openInPlace(href)) router.push(href);
-  };
   const title = found
     ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
     : (coming ?? settingsPageBySlug(area, slug))?.title;
@@ -300,7 +291,7 @@ export function SettingsWindow(props: {
         // A match on the page already open would otherwise leave its
         // results up: the address doesn't change.
         setTyped("");
-        open(href);
+        router.push(href);
       }}
     />
   ) : null;
@@ -380,7 +371,7 @@ export function SettingsWindow(props: {
                       onOpen={(next) => {
                         setTyped("");
                         setOpening((count) => count + 1);
-                        open(settingsPagePath(next));
+                        router.push(settingsPagePath(next));
                       }}
                     />
                   )}

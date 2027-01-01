@@ -86,8 +86,8 @@ export const WEB_ADDRESS_PARAMS = {
     // Minutes open in the one-page editor in Calendar's place
     // (`?minutes=<id>`), #7288.
     minutes: MINUTES_EDITOR_PARAM,
-    // Posted minutes with no event, read on their own page
-    // (`?meeting=<id>`), #7809.
+    // An old address of posted minutes with no event (`?meeting=<id>`),
+    // which the web sends on to `/meetings/<id>`.
     meeting: MEETING_MINUTES_PARAM,
     // A task's page (#7007), and the Tasks page (`view=tasks`, #9143).
     task: "task",
@@ -106,9 +106,6 @@ export const WEB_ADDRESS_PARAMS = {
     // A task's Reassign (#8003): its Edit with the people picker open,
     // `?task=<id>&edit=1&who=1`.
     who: "who",
-    // A task's page on its own, not beside Calendar's list (#8003):
-    // `?task=<id>&full=1`.
-    full: "full",
     // An event of the chapter's council, beside Calendar's list (#8909):
     // `?council=<id>`.
     council: COUNCIL_VISIT_PARAM,

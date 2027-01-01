@@ -35,8 +35,8 @@ export const MINUTES_PAGE_COPY = {
   cantLoad: "Couldn't load the minutes",
   /** Minutes with no event that are gone, or not this reader's (#7809). */
   gone: "These minutes aren't here.",
-  /** Their page's back arrow: Calendar, where minutes are found (#7809). */
-  back: "Calendar",
+  /** What a page of them is called until they are read. */
+  title: "Minutes",
   /** A part's address that names nothing these minutes hold. */
   partGone: "This part of the minutes isn't here.",
   /** The Tasks part. */

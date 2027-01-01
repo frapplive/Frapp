@@ -54,6 +54,7 @@ export function ScheduledNewEventPane({
         }
       }}
       back={back}
+      place={back ? "over" : "beside"}
     />
   );
 }

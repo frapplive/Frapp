@@ -9,6 +9,7 @@ import {
   type ActionFailure,
 } from "@repo/ui/web/failure-toast";
 import { Pane, PaneBody } from "./pane";
+import { usePaneFrame, type OwnPanePlace } from "./pane-frame";
 import { PaneHeader } from "./pane-header";
 import { Group } from "@repo/ui/web/group";
 import {
@@ -116,6 +117,11 @@ export function PropertyRow({
 /**
  * The frame every form shares. `children` are its rows, in one group;
  * `after` sits under the group (details, More options).
+ *
+ * In a pane of the shell's, its arrow, Back and Escape leave at once, as what
+ * was typed is kept; its X asks first, then lets it go (`PaneFrame`).
+ * `onClose` is the X of a form beside the conversation it posts in, and the
+ * Cancel of one in a card.
  */
 export function FormPane({
   heading,
@@ -133,7 +139,7 @@ export function FormPane({
   children,
   after,
   guard,
-  width,
+  place,
   inCard = false,
 }: {
   heading: string;
@@ -148,7 +154,7 @@ export function FormPane({
   unmet: string | null;
   pending: boolean;
   onAction: () => void;
-  onClose: () => void;
+  onClose?: () => void;
   back?: { to: string; onBack: () => void };
   restored: boolean;
   onDiscard: () => void;
@@ -159,8 +165,12 @@ export function FormPane({
   children?: ReactNode;
   after?: ReactNode;
   guard: ReturnType<typeof useUnsavedGuard>;
-  /** Beside a conversation it is the side pane; in Calendar, the page. */
-  width?: "side" | "fill";
+  /**
+   * Where a page that opens it itself puts it (`useOwnPane`): beside the
+   * conversation it posts in, or over the page with `back`. Left out, it is
+   * the page of a pane of the shell's.
+   */
+  place?: OwnPanePlace;
   /**
    * Grown in place inside a card (an Ask card's Edit, R15Ask "Editing a
    * card in place"): no pane and no X. The heading is a quiet word over the
@@ -170,6 +180,7 @@ export function FormPane({
   inCard?: boolean;
 }) {
   const reasonId = useId();
+  const frame = usePaneFrame();
   useFailureToast(failure, {
     track: `${track}: failed`,
     retry: () => {
@@ -196,7 +207,7 @@ export function FormPane({
           />
           <Button
             label={CONTROL_WORDS.cancel}
-            onClick={() => guard.attempt(onClose)}
+            onClick={() => guard.attempt(() => onClose?.())}
           />
         </div>
         <span id={reasonId} hidden>
@@ -206,11 +217,18 @@ export function FormPane({
       </section>
     );
   }
+  const beside = place !== undefined && place !== "over";
   return (
-    <Pane width={width ?? (back ? "fill" : "side")} aria-label={heading}>
+    <Pane
+      width={beside ? "side" : undefined}
+      hidden={place === "hidden"}
+      aria-label={heading}
+    >
       <PaneHeader
         title={heading}
-        back={back}
+        // In the middle its first field is its name, large.
+        titleHidden={!beside && frame?.spot === "middle"}
+        back={beside ? undefined : back}
         action={
           <Button
             label={actionLabel}
@@ -223,7 +241,17 @@ export function FormPane({
             onClick={onAction}
           />
         }
-        onClose={() => guard.attempt(onClose)}
+        onClose={
+          beside && onClose ? () => guard.attempt(() => onClose()) : undefined
+        }
+        onLeave={(go, way) => {
+          if (way === "back") go();
+          else
+            guard.attempt(() => {
+              onDiscard();
+              go();
+            });
+        }}
         compact
       />
       <PaneBody className="fr:gap-4">

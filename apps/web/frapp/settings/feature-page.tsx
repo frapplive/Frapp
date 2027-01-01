@@ -1,7 +1,6 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   FEATURE_PAGE_WORDS,
@@ -17,7 +16,11 @@ import {
 } from "@repo/hooks";
 import type { ModuleSettings } from "@repo/hooks/module-settings";
 import { moduleSettingId, settingMark } from "@repo/hooks/settings-search";
-import { useRouter } from "@repo/ui/web/page-move";
+import {
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "@repo/ui/web/page-move";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";

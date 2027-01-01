@@ -62,7 +62,6 @@ const FORM_PARAMS: readonly string[] = [
  * is not left at one: its row opens the list the record was read from.
  */
 const COVER_PARAMS: readonly string[] = [
-  events.full,
   events.part,
   events.meeting,
   events.minutes,
@@ -140,9 +139,7 @@ function recordAt(
   pathname: string,
   params: URLSearchParams,
 ): OpenRecord | null {
-  const cover = COVER_PARAMS.find(
-    (name) => name !== events.full && params.has(name),
-  );
+  const cover = COVER_PARAMS.find((name) => params.has(name));
   const name = cover ?? BESIDE_PARAMS.find((beside) => params.has(beside));
   if (name) {
     return { key: `opener:${name}=${params.get(name)}`, cover: cover ?? null };

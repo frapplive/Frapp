@@ -185,7 +185,7 @@ export function useMinutesEditor(meetingId: string): MinutesEditorRead {
       opens: !ownDraft
         ? null
         : meeting.event_id
-          ? { kind: "event", eventId: meeting.event_id }
+          ? { kind: "event", eventId: meeting.event_id, meetingId }
           : { kind: "meeting", meetingId },
     };
   }

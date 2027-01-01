@@ -31,7 +31,6 @@ import {
   useVisitPeople,
 } from "@repo/hooks/use-council-visits";
 import { useNowDate } from "@repo/hooks/use-now";
-import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 import { WhoFinder } from "../calendar/who-finder";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
@@ -54,22 +53,13 @@ type Actions = ReturnType<typeof useCouncilVisitActions>;
 
 /**
  * A council's event in a chapter's own Frapp (#8909; boards he-1 to he-3),
- * beside Calendar's list as the chapter's own events open: how many of them
+ * which opens as the chapter's own events do: how many of them
  * have to be there, who the chapter picked to go or who fills each role, and
  * who came. What a chapter plans here only the chapter sees; the council
  * reads who checked in.
  */
-export function CouncilVisitPage({
-  eventId,
-  narrow,
-}: {
-  eventId: string;
-  /** The page takes the list's place instead of sitting beside it. */
-  narrow: boolean;
-}) {
+export function CouncilVisitPage({ eventId }: { eventId: string }) {
   const read = useCouncilVisit(eventId);
-  const panelBack = usePanelBack();
-  const docked = !narrow;
   const visit = read.data;
 
   let body: ReactNode;
@@ -91,21 +81,15 @@ export function CouncilVisitPage({
   }
 
   return (
-    <Pane
-      width={docked ? "side" : "fill"}
-      aria-label={visit?.name ?? WORDS.eyebrow}
-      {...{ [PANEL_MARK]: "" }}
-    >
+    <Pane aria-label={visit?.name ?? WORDS.eyebrow}>
       <PaneHeader
-        compact={docked}
         lead={
           visit ? (
             <ChapterMark {...markOf(visit.council)} size="wide" />
           ) : undefined
         }
         title={visit?.council.name ?? WORDS.eyebrow}
-        back={docked ? undefined : panelBack}
-        onClose={docked ? panelBack.onBack : undefined}
+        name={visit?.name}
       />
       <PaneBody>{body}</PaneBody>
     </Pane>

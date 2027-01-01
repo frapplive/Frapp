@@ -20,6 +20,7 @@ import { FIND_TIME_ENDINGS } from "@repo/validation";
 import { DateField } from "@repo/ui/web/date-field";
 import { TextArea } from "@repo/ui/web/field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import type { OwnPanePlace } from "../ui/pane-frame";
 import { FormTitle } from "@repo/ui/web/form-title";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "@repo/ui/web/picker";
@@ -41,6 +42,7 @@ export function FindTimePane({
   onBackToEvent,
   onClose,
   back,
+  place,
 }: {
   channelId: string;
   viewerId: string | null;
@@ -49,6 +51,7 @@ export function FindTimePane({
   onBackToEvent?: () => void;
   onClose: () => void;
   back?: { to: string; onBack: () => void };
+  place?: OwnPanePlace;
 }) {
   const {
     kept,
@@ -84,6 +87,7 @@ export function FindTimePane({
         onClose();
       }}
       back={back}
+      place={place}
       restored={kept.restored}
       onDiscard={kept.discard}
       failure={kept.failure}

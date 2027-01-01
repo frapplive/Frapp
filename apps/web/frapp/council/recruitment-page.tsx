@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { exportFileName, rowsToCsv } from "@repo/formatting";
 import {
@@ -61,7 +60,7 @@ import {
   ChapterTable,
   JoinedByChapter,
 } from "./recruitment-tables";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const PARAMS = WEB_ADDRESS_PARAMS.councilRecruitment;
 

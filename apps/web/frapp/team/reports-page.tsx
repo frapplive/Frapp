@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
 import { codeOf } from "@repo/api-sdk";
 import { useNowDate, useTeamReports } from "@repo/hooks";
 import { chatReportCopy } from "@repo/hooks/chat-report-copy";
@@ -18,6 +17,7 @@ import { replaceAddress } from "@/lib/address/address";
 import { FrappNotFound } from "../shell/system-pages";
 import { Window } from "../ui/window";
 import { ReportCard, ReportCardsLoading } from "./report-card";
+import { useSearchParams } from "@repo/ui/web/page-move";
 
 const VIEW_PARAM = "view";
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { localIsoDate } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
@@ -18,58 +17,40 @@ import {
   canAll,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import {
-  CHAT_PATH,
-  newIntentPath,
-  PLACE_PATHS,
-  shellPage,
-} from "../shell/pages";
-import { useCameBack, useSettleHere } from "../shell/place-address";
+import { useListSteps } from "../shell/list-steps";
+import { newIntentPath, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
+import { useAddress, useCameBack } from "../shell/use-address";
 import { TaskMenuHost } from "../tasks/task-menu";
 import { CALENDAR_TASKS_PATH, newEventOnPath } from "../tasks/task-paths";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
+import { Button } from "@repo/ui/web/button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { DayBars } from "./calendar-bars";
 import { CalendarColumns, useWallBeside } from "./calendar-columns";
 import { CalendarDays, WaitingOnYou } from "./calendar-days";
-import { useCalendarMoves } from "./calendar-moves";
-import {
-  calendarDayAddress,
-  openFromList,
-  PANEL_LIST_MARK,
-  validDayParam,
-} from "./calendar-panel";
+import { CALENDAR_STEPS, validDayParam } from "./calendar-address";
 import { ShownMenu } from "./shown-menu";
 import { WallCalendar } from "./wall-calendar";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * Calendar on web (#9143), at `/events`, the phone's
  * `calendar/calendar-screen.tsx`: the calendar on the wall and what waits on
  * an officer, with what is on from the day picked beside them, or under them
  * where there is no room. Whose it shows and what is on it are the word
- * beside its name. Tasks have a page of their own (`TasksPage`), which that
- * word's list and the notes here open.
+ * beside its name. Tasks have a page of their own (`TasksPage`), which its
+ * header and the notes here open.
  *
- * `?day=` is the day picked. An event opens beside it (`?event=`, 3A6 #7005),
- * and New event its form (`?new=1`, 3A9 #7008), drawn only for who may make
- * one (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's plan holds
+ * `?day=` is the day picked. An event opens beside it (3A6 #7005), and New
+ * event its form (3A9 #7008), drawn only for who may make one
+ * (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's plan holds
  * writes. It starts on the day picked.
  */
-export function CalendarPage({
-  hidden = false,
-}: {
-  /**
-   * Under what is open in its place, a form or, in a narrow window, a task
-   * (#8003): kept mounted, so closing it finds the list as it was, and the
-   * focus the button that opened it (#8888).
-   */
-  hidden?: boolean;
-} = {}) {
+export function CalendarPage() {
   const router = useRouter();
-  const go = useCalendarMoves();
+  const { replace } = useAddress();
   const params = useSearchParams();
   const page = shellPage(PLACE_PATHS.calendar);
   const now = new Date(useNow());
@@ -79,7 +60,7 @@ export function CalendarPage({
   const cameBack = useCameBack();
   const wall = useWallPage(
     day,
-    (next) => go.step(calendarDayAddress(params, next)),
+    (next) => replace({ [WEB_ADDRESS_PARAMS.events.day]: next }),
     now,
     // Come back to, it is on the page it was left on.
     { asked: picked !== undefined && !cameBack },
@@ -90,16 +71,16 @@ export function CalendarPage({
   // As this browser last saw them until the live ones land (#8691), so New
   // doesn't arrive late. The form it opens checks the live ones.
   const { permissions } = useShellLook().access;
-  const settle = useSettleHere();
   const hold = usePaidWriteHold();
   const room = useWallBeside();
   const { beside } = room;
   const showsWaiting = beside || day === today;
+  const steps = useListSteps(CALENDAR_STEPS);
 
   const newEvent =
     canAll(EVENT_CREATE_PERMISSIONS, permissions) && !hold.chatOnly
       ? () =>
-          go.open(
+          router.push(
             picked
               ? newEventOnPath(picked)
               : newIntentPath(PLACE_PATHS.calendar),
@@ -138,18 +119,15 @@ export function CalendarPage({
   }
 
   return (
-    <Pane
-      hidden={hidden}
-      onClickCapture={(event) => {
-        settle();
-        openFromList(event);
-      }}
-      {...{ [PANEL_LIST_MARK]: "" }}
-    >
+    <Pane {...steps}>
       <PaneHeader
         title={page.title}
-        word={
-          <ShownMenu data={data} onTasks={() => go.open(CALENDAR_TASKS_PATH)} />
+        word={<ShownMenu data={data} />}
+        panes={
+          <Button
+            label={CALENDAR_WORDS.tasks}
+            onClick={() => router.push(CALENDAR_TASKS_PATH)}
+          />
         }
         action={
           newEvent ? (
@@ -160,7 +138,6 @@ export function CalendarPage({
             />
           ) : undefined
         }
-        onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody keep={`calendar:${day}`}>
         <ReadOnlyRow />

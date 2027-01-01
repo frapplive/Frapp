@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { COUNCIL_EVENT_WORDS as WORDS } from "@repo/hooks/council-events";
 import {
@@ -35,7 +34,7 @@ import {
   CouncilEventPane,
   CouncilEventSkeleton,
 } from "./event-page";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const PARAMS = WEB_ADDRESS_PARAMS.councilEvents;
 

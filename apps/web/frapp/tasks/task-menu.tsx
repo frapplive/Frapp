@@ -12,7 +12,6 @@ import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { useTaskRowMenuModel } from "@repo/hooks/use-task-row-menu";
 import { moreLabel } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { type MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
@@ -58,7 +57,7 @@ const ICONS: Record<TaskActionKey, SymbolName> = {
  * `dialogs` once beside them.
  *
  * `onGone` runs once the task leaves the viewer (deleted, given back): the
- * page goes back to Calendar, a row has nothing to do.
+ * page is done with, a row has nothing to do.
  */
 export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   entryFor: (
@@ -69,7 +68,6 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   dialogs: ReactNode;
 } {
   const router = useRouter();
-  const { open } = useCalendarMoves();
   const menu = useTaskMenuRows({
     hold: usePaidWriteHold().hold,
     toast,
@@ -79,10 +77,10 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     tellMoved: TELL_MOVED,
     copy: COPY,
     go: {
-      task: (id) => open(taskPagePath(id)),
-      edit: (id) => open(taskEditPath(id)),
+      task: (id) => router.push(taskPagePath(id)),
+      edit: (id) => router.push(taskEditPath(id)),
       // Edit, opened on who it's for.
-      reassign: (id) => open(taskReassignPath(id)),
+      reassign: (id) => router.push(taskReassignPath(id)),
       duplicate: (id) => router.push(duplicateTaskPath(id)),
     },
     onGone,

@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   SETTINGS_WINDOW_WORDS,
@@ -57,7 +56,7 @@ import { tellAs } from "@repo/ui/web/toast";
 import { useFeatureViewBack } from "./feature-page";
 import { ViewHead } from "./roles-parts";
 import { StudyHoursForm } from "./study-hours-form";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * Settings › Chapter › Points and hours › Study hours (#8758), for whoever

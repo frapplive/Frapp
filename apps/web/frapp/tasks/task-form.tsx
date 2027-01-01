@@ -59,6 +59,7 @@ import { DateField } from "@repo/ui/web/date-field";
 import { NumberField } from "@repo/ui/web/number-field";
 import { Face } from "@repo/ui/web/face";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import type { OwnPanePlace } from "../ui/pane-frame";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PaperField } from "@repo/ui/web/paper-field";
 import { Picker } from "@repo/ui/web/picker";
@@ -92,7 +93,7 @@ function useTaskFormKit(): TaskFormKit {
  */
 export function NewTaskPane({
   back,
-  width,
+  place,
   ...options
 }: {
   chat?: TaskFormChat;
@@ -103,10 +104,10 @@ export function NewTaskPane({
   viewerId?: string | null;
   onClose: () => void;
   back?: { to: string; onBack: () => void };
-  width?: "side" | "fill";
+  place?: OwnPanePlace;
 }) {
   const form = useNewTaskForm(useTaskFormKit(), options);
-  return <TaskFormFrame form={form} back={back} width={width} />;
+  return <TaskFormFrame form={form} back={back} place={place} />;
 }
 
 /** A suggested task as Change before creating opens it. */
@@ -122,11 +123,13 @@ export function SuggestionTaskPane({
   onClose,
   onCreated,
   back,
+  place,
 }: {
   seed: SuggestionFormSeed;
   onClose: () => void;
   onCreated: () => void;
   back?: { to: string; onBack: () => void };
+  place?: OwnPanePlace;
 }) {
   const accept = useAcceptAiSuggestion();
   const form = useSuggestionTaskForm(useTaskFormKit(), {
@@ -140,7 +143,7 @@ export function SuggestionTaskPane({
     onClose,
     onCreated,
   });
-  return <TaskFormFrame form={form} back={back} width="fill" />;
+  return <TaskFormFrame form={form} back={back} place={place} />;
 }
 
 /**
@@ -172,6 +175,7 @@ export function AskTaskPane({
 /** Make a task from posted minutes' Not tasks yet row (`useActionItemTaskForm`). */
 export function ActionItemTaskPane({
   back,
+  place,
   ...options
 }: {
   meetingId: string;
@@ -179,9 +183,10 @@ export function ActionItemTaskPane({
   onClose: () => void;
   onCreated: () => void;
   back?: { to: string; onBack: () => void };
+  place?: OwnPanePlace;
 }) {
   const form = useActionItemTaskForm(useTaskFormKit(), options);
-  return <TaskFormFrame form={form} back={back} width="fill" />;
+  return <TaskFormFrame form={form} back={back} place={place} />;
 }
 
 /**
@@ -192,14 +197,11 @@ export function EditTaskPane({
   task,
   onClose,
   openWho = false,
-  width = "fill",
 }: {
   task: TaskRowModel;
   onClose: () => void;
   /** Reassign (#8003): opens with the people picker open. */
   openWho?: boolean;
-  /** Beside Calendar's list (#8003), or the page. */
-  width?: "side" | "fill";
 }) {
   const { form, question } = useEditTaskForm(useTaskFormKit(), {
     task,
@@ -207,7 +209,7 @@ export function EditTaskPane({
   });
   return (
     <>
-      <TaskFormFrame form={form} width={width} openWho={openWho} />
+      <TaskFormFrame form={form} openWho={openWho} />
       <SeriesQuestion {...question} />
     </>
   );
@@ -220,14 +222,12 @@ export function EditTaskPane({
 export function EditPostingPane({
   posting,
   onClose,
-  width = "fill",
 }: {
   posting: OpenTask;
   onClose: () => void;
-  width?: "side" | "fill";
 }) {
   const form = useEditPostingForm(useTaskFormKit(), { posting, onClose });
-  return <TaskFormFrame form={form} width={width} />;
+  return <TaskFormFrame form={form} />;
 }
 
 /**
@@ -238,7 +238,7 @@ export function EditPostingPane({
 function TaskFormFrame({
   form,
   back,
-  width,
+  place,
   inCard,
   openWho = false,
 }: {
@@ -246,7 +246,7 @@ function TaskFormFrame({
   /** In a card's place (`FormPane`'s `inCard`). */
   inCard?: boolean;
   back?: { to: string; onBack: () => void };
-  width?: "side" | "fill";
+  place?: OwnPanePlace;
   /** The people picker starts open: a task's Reassign (#8003). */
   openWho?: boolean;
 }) {
@@ -282,7 +282,7 @@ function TaskFormFrame({
       onAction={written.act}
       onClose={form.onClose}
       back={back}
-      width={width}
+      place={place}
       inCard={inCard}
       restored={form.restored}
       onDiscard={form.onDiscard}

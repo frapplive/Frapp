@@ -6,13 +6,11 @@ import { useCouncilCalendarData } from "@repo/hooks/council-calendar";
 import { COUNCIL_EVENT_WORDS as WORDS } from "@repo/hooks/council-events";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { useNowDate } from "@repo/hooks/use-now";
-import { pushAddressHref } from "@/lib/address/address";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { DayBars } from "../calendar/calendar-bars";
 import { CalendarColumns, useWallBeside } from "../calendar/calendar-columns";
 import { CalendarDays } from "../calendar/calendar-days";
-import { pressedLink } from "../calendar/calendar-panel";
 import { WallCalendar } from "../calendar/wall-calendar";
 import { PAGE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
@@ -51,15 +49,7 @@ export function CouncilCalendarPane({
   const newEvent = onNew && (() => onNew(picked ?? undefined));
 
   return (
-    <Pane
-      onClickCapture={(event) => {
-        const link = pressedLink(event);
-        if (!link) return;
-        // The link's own handler leaves a prevented press alone.
-        event.preventDefault();
-        pushAddressHref(link.href);
-      }}
-    >
+    <Pane>
       <PaneHeader
         title={shellPage(PAGE_PATHS.councilCalendar).title}
         action={

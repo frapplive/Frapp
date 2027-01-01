@@ -2,7 +2,6 @@
 
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { RecruitmentBars } from "./recruitment-bars";
-import { useSearchParams } from "next/navigation";
 import {
   closeAddress,
   pushAddress,
@@ -77,7 +76,7 @@ import { PROSPECT_WIDTH_CLASS, ProspectPane } from "./prospect-pane";
 import { RecruitmentSignups } from "./signups";
 import { RecruitmentSummary } from "./summary";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const PROSPECT_PARAM = WEB_ADDRESS_PARAMS.rush.prospect;
 const VIEW_PARAM = WEB_ADDRESS_PARAMS.rush.view;

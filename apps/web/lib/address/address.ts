@@ -75,7 +75,7 @@ function pushedOver(state: Record<string, unknown>): string[] {
 }
 
 /** The current entry's own state, without Next's marks (see the header). */
-function ownState(): Record<string, unknown> {
+export function ownState(): Record<string, unknown> {
   const state = window.history.state as Record<string, unknown> | null;
   const own: Record<string, unknown> = { ...state };
   delete own.__NA;

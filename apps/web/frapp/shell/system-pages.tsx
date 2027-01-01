@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { LOADING_WORDS, NOT_FOUND_WORDS } from "@repo/validation";
 import { HOME_PATH } from "../routes";
 import { Pane, PaneBody } from "../ui/pane";
@@ -11,7 +10,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
 import { PAGE_FRAMES } from "./page-frames";
 import { shellPageFor } from "./pages";
-import { useRouter } from "@repo/ui/web/page-move";
+import { usePathname, useRouter } from "@repo/ui/web/page-move";
 
 /**
  * The new Frapp's system pages inside the shell (3H, #7693; boards
