@@ -241,7 +241,7 @@ export function RecruitmentBounties({
                     meta={rushCheckLine(claim)}
                     value={rushPoints(claim.points)}
                     wrap
-                    track="bounties: claim to check"
+                    track="rush-bounty: claim to check"
                   />
                   {claim.can_decide ? (
                     <div className="fr:flex fr:gap-2">
@@ -283,7 +283,7 @@ export function RecruitmentBounties({
                 key={row.member_id}
                 title={`${row.place}. ${row.display_name}`}
                 value={rushPoints(row.earned)}
-                track="bounties: standing"
+                track="rush-bounty: standing"
               />
             ))
           )}
@@ -309,7 +309,7 @@ export function RecruitmentBounties({
                       : undefined
                   }
                   value={rushPoints(claim.points)}
-                  track="bounties: my quest"
+                  track="rush-bounty: my quest"
                 />
               ))}
             </section>
@@ -341,7 +341,7 @@ export function RecruitmentBounties({
         />
       ) : null}
       <Dialog
-        track="bounties: take down"
+        track="rush-bounty: take down"
         open={ending !== null}
         onOpenChange={(next) => {
           if (!next && !end.isPending) setEnding(null);
@@ -417,6 +417,7 @@ function PostBountyDialog({
 
   return (
     <Dialog
+      track="rush-bounty: post or edit"
       open
       onOpenChange={(next) => {
         if (!next && !pending) onClose();
@@ -538,6 +539,7 @@ function TurnInDialog({
 
   return (
     <Dialog
+      track="rush-bounty: turn in"
       open
       onOpenChange={(next) => {
         if (!next && !turnIn.isPending) onClose();
@@ -613,6 +615,7 @@ function SendBackDialog({
 
   return (
     <Dialog
+      track="rush-bounty: send back"
       open
       onOpenChange={(next) => {
         if (!next && !sendBack.isPending) onClose();

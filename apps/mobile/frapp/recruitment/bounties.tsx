@@ -138,7 +138,7 @@ export function RecruitmentBounties({
                   meta={rushCheckLine(claim)}
                   value={rushPoints(claim.points)}
                   wrap
-                  track="bounties: claim to check"
+                  track="rush-bounty: claim to check"
                 />
               </Group>
               {claim.can_decide ? (
@@ -233,7 +233,7 @@ export function RecruitmentBounties({
                   <MoreMenu
                     size="small"
                     label={moreLabel(bounty.title)}
-                    track="bounties: more"
+                    track="rush-bounty: more"
                     entries={[
                       {
                         label: RUSH_BOUNTY_WORDS.edit,
@@ -273,7 +273,7 @@ export function RecruitmentBounties({
                 key={row.member_id}
                 title={`${row.place}. ${row.display_name}`}
                 value={rushPoints(row.earned)}
-                track="bounties: standing"
+                track="rush-bounty: standing"
               />
             ))}
           </Group>
@@ -301,7 +301,7 @@ export function RecruitmentBounties({
                       : undefined
                   }
                   value={rushPoints(claim.points)}
-                  track="bounties: my quest"
+                  track="rush-bounty: my quest"
                 />
               ))}
             </Group>
@@ -334,7 +334,7 @@ export function RecruitmentBounties({
       ) : null}
       <Dialog
         open={ending !== null}
-        track="bounties: take down"
+        track="rush-bounty: take down"
         title={RUSH_BOUNTY_WORDS.endTitle}
         line={RUSH_BOUNTY_WORDS.endLine}
         onClose={() => {
@@ -404,6 +404,7 @@ function PostBountySheet({
 
   return (
     <Sheet
+      track="rush-bounty: post or edit"
       open
       onClose={() => {
         if (!pending) onClose();
@@ -511,6 +512,7 @@ function TurnInSheet({
 
   return (
     <Sheet
+      track="rush-bounty: turn in"
       open
       onClose={() => {
         if (!turnIn.isPending) onClose();
@@ -573,6 +575,7 @@ function SendBackSheet({
 
   return (
     <Sheet
+      track="rush-bounty: send back"
       open
       onClose={() => {
         if (!sendBack.isPending) onClose();
