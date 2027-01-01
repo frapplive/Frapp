@@ -52,7 +52,8 @@ export function useFailedRead(
  * shape while it is on its way (`"loading"`), or nothing (`null`): it failed,
  * or it isn't this member's to read. `failed` is the error card, which stands
  * alone, or over what was read before. It keeps its place, its Try again
- * busy, until the read answers.
+ * busy, until the read answers. A screen opened while a read that failed
+ * elsewhere is tried again has no card to keep, so it draws the shape.
  */
 export function useScreenRead(
   read: Pick<
@@ -61,20 +62,31 @@ export function useScreenRead(
     | "error"
     | "errorUpdateCount"
     | "fetchStatus"
+    | "isEnabled"
     | "isFetching"
     | "refetch"
   >,
   /** What the card says didn't load. */
   title: string,
-) {
+): {
+  shows: "read" | "loading" | null;
+  failed: {
+    title: string;
+    error: unknown;
+    onRetry: () => void;
+    retrying: boolean;
+  } | null;
+} {
   const lost = useFailedRead(read);
-  const has = read.data !== undefined;
+  // Read before the role that let this member read it was taken away.
+  if (!read.isEnabled) return { shows: null, failed: null };
   const error = lost ? lost.error : read.error;
-  const shows: "read" | "loading" | null = has
-    ? "read"
-    : lost || read.fetchStatus === "idle"
-      ? null
-      : "loading";
+  const shows =
+    read.data !== undefined
+      ? "read"
+      : error || read.fetchStatus === "idle"
+        ? null
+        : "loading";
   return {
     shows,
     failed: error

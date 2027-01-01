@@ -34,12 +34,11 @@ export function StatusDialog({
 function StatusForm({ onClose }: { onClose: () => void }) {
   const own = useOwnStatus();
   const form = useCustomStatusForm({ own, onClose, errorToast });
-  const { current, pending, problem } = form;
+  const { current, endsAt, pending, problem } = form;
   useFailureToast(form.failure, {
     track: "custom status: not saved",
     retry: form.retry,
   });
-  const endsAt = own.own?.lineEndsAt ?? null;
 
   return (
     <Dialog

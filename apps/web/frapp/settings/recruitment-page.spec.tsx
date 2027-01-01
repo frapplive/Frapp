@@ -13,6 +13,10 @@ const state = vi.hoisted(() => ({
   pipelineFailed: false,
   pipelineComing: false,
   pipelineAgain: false,
+  formFailed: false,
+  /** A failed read is a refresh: what was read before is still there. */
+  refresh: false,
+  replacing: false,
   refetch: vi.fn(),
   settingsSave: vi.fn(),
   formUpdate: vi.fn(),
@@ -20,6 +24,7 @@ const state = vi.hoisted(() => ({
   createTag: vi.fn(),
   deleteTag: vi.fn(),
   removeLabel: vi.fn(),
+  replaceForm: vi.fn(),
   form: null as unknown,
   voting: {} as Record<string, unknown>,
   search: "",
@@ -83,7 +88,8 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 
 const DOWN = new TypeError("Failed to fetch");
 const query = (data: unknown, failed = false) => ({
-  data: failed ? undefined : data,
+  data: failed && !state.refresh ? undefined : data,
+  isEnabled: true,
   isPending: false,
   isError: failed,
   isSuccess: !failed,
@@ -187,11 +193,14 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useInterestFormSettings: () => query(state.form),
+  useInterestFormSettings: () => query(state.form, state.formFailed),
   useUpdateInterestForm: () => mutation(state.formUpdate),
   useAddInterestFormLabel: () => mutation(vi.fn()),
   useRemoveInterestFormLabel: () => mutation(state.removeLabel),
-  useReplaceInterestForm: () => mutation(vi.fn()),
+  useReplaceInterestForm: () => ({
+    ...mutation(state.replaceForm),
+    isPending: state.replacing,
+  }),
 }));
 vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -246,6 +255,9 @@ describe("Settings › Chapter › Recruitment", () => {
     state.pipelineFailed = false;
     state.pipelineComing = false;
     state.pipelineAgain = false;
+    state.formFailed = false;
+    state.refresh = false;
+    state.replacing = false;
     state.form = FORM;
     state.voting = {};
     for (const fn of [
@@ -254,6 +266,7 @@ describe("Settings › Chapter › Recruitment", () => {
       state.stagesSave,
       state.createTag,
       state.deleteTag,
+      state.replaceForm,
       state.refetch,
     ]) {
       fn.mockReset();
@@ -381,6 +394,80 @@ describe("Settings › Chapter › Recruitment", () => {
     page.rerender(<RecruitmentPage view="stages" />);
     expect(screen.getByText(loadFailed)).toBeInTheDocument();
     expect(screen.queryByLabelText(loading)).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+  });
+
+  const READS = [
+    ["stages", undefined, RECRUITMENT_WORDS.stages, () => "Coffee"],
+    ["tags", undefined, RECRUITMENT_WORDS.tags, () => "legacy"],
+    ["interest-form", undefined, RECRUITMENT_WORDS.form, () => "Tabling quad"],
+    [
+      "interest-form",
+      "q1",
+      RECRUITMENT_WORDS.form,
+      () => RECRUITMENT_WORDS.deleteQuestion,
+    ],
+  ] as const;
+
+  it.each(READS)(
+    "says %s (%s) didn't load, with Try again",
+    async (view, item, words, drawn) => {
+      state.pipelineFailed = state.formFailed = true;
+      render(<RecruitmentPage view={view} item={item} />);
+      expect(screen.getByText(words.loadFailed)).toBeInTheDocument();
+      expect(screen.queryByText(drawn())).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(state.refetch).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(READS)(
+    "keeps %s (%s) under the card when a refresh fails",
+    (view, item, words, drawn) => {
+      state.pipelineFailed = state.formFailed = state.refresh = true;
+      render(<RecruitmentPage view={view} item={item} />);
+      expect(screen.getByText(words.loadFailed)).toBeInTheDocument();
+      expect(screen.getByText(drawn())).toBeInTheDocument();
+    },
+  );
+
+  it("keeps Replace's question until the form is replaced, and when it couldn't be", async () => {
+    const { replaceTitle, form } = RECRUITMENT_WORDS;
+    const page = render(<RecruitmentPage view="interest-form" />);
+    await userEvent.click(screen.getByRole("button", { name: form.replace }));
+    const asked = { name: replaceTitle };
+    const press = (name: string) =>
+      userEvent.click(
+        within(screen.getByRole("dialog", asked)).getByRole("button", { name }),
+      );
+    state.replaceForm.mockRejectedValueOnce(new Error("boom"));
+    await press(form.replace);
+    expect(toast).toHaveBeenCalled();
+    expect(screen.getByRole("dialog", asked)).toBeInTheDocument();
+
+    state.replacing = true;
+    page.rerender(<RecruitmentPage view="interest-form" />);
+    await press("Cancel");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", asked)).toBeInTheDocument();
+
+    state.replacing = false;
+    page.rerender(<RecruitmentPage view="interest-form" />);
+    await press(form.replace);
+    expect(screen.queryByRole("dialog", asked)).toBeNull();
+  });
+
+  it("asks before a name being typed is thrown away", async () => {
+    render(<RecruitmentPage view="stages" />);
+    await userEvent.click(screen.getByRole("button", { name: "New stage" }));
+    await userEvent.type(screen.getByRole("textbox"), "Dinner");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByText("Discard your changes?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("dialog", { name: "New stage" })).toBeNull();
   });
 
   it("keeps a tag's question open until it is deleted, and when it couldn't be", async () => {

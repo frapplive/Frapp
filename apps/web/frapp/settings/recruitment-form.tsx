@@ -19,7 +19,6 @@ import {
 } from "@repo/hooks/recruitment-form-model";
 import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import {
-  CONTROL_WORDS,
   FORM_OPTION_LABEL_MAX_LENGTH,
   FORM_QUESTION_TITLE_MAX_LENGTH,
   INTEREST_FORM_BLURB_MAX_LENGTH,
@@ -33,7 +32,6 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
 import { TwoColumns } from "../ui/two-columns";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "@repo/ui/web/field";
@@ -163,16 +161,21 @@ export function InterestFormView({ item }: { item?: string }) {
   ) : null;
   if (!editor.settings) return failed;
   const form = editor.form;
-  if (!form) return <EmptyLine line={WORDS.form.nphc} />;
-
-  if (step) {
+  if (!form || step) {
     return (
-      <QuestionStep
-        key={step}
-        item={step}
-        editor={editor}
-        onBack={() => setStep(null)}
-      />
+      <div className={VIEW_CLASS}>
+        {failed}
+        {form && step ? (
+          <QuestionStep
+            key={step}
+            item={step}
+            editor={editor}
+            onBack={() => setStep(null)}
+          />
+        ) : (
+          <EmptyLine line={WORDS.form.nphc} />
+        )}
+      </div>
     );
   }
 
@@ -351,28 +354,21 @@ export function InterestFormView({ item }: { item?: string }) {
           void editor.removeCode(removing.id);
         }}
       />
-      <Dialog
+      <ConfirmDelete
         open={replacing}
+        track="recruitment-form: replace form"
+        words={{
+          title: WORDS.replaceTitle,
+          body: WORDS.form.replaceConfirm,
+          action: WORDS.form.replace,
+        }}
+        unmet={isOffline ? OFFLINE_WORD : null}
+        pending={editor.replacing}
         onOpenChange={setReplacing}
-        title={WORDS.replaceTitle}
-        line={WORDS.form.replaceConfirm}
-        actions={
-          <>
-            <Button
-              label={CONTROL_WORDS.cancel}
-              variant="quiet"
-              onClick={() => setReplacing(false)}
-            />
-            <Button
-              label={WORDS.form.replace}
-              variant="danger"
-              pending={editor.replacing}
-              unmet={isOffline ? OFFLINE_WORD : null}
-              onClick={() =>
-                void editor.replaceForm().then(() => setReplacing(false))
-              }
-            />
-          </>
+        onConfirm={() =>
+          void editor.replaceForm().then((replaced) => {
+            if (replaced) setReplacing(false);
+          })
         }
       />
     </div>
@@ -534,30 +530,21 @@ function QuestionStep({
           />
         </div>
       ) : null}
-      <Dialog
+      <ConfirmDelete
         open={deleting}
+        track="recruitment-form: delete question"
+        words={{
+          title: WORDS.deleteQuestionTitle,
+          body: WORDS.deleteQuestionLine,
+          action: WORDS.deleteQuestion,
+        }}
+        unmet={isOffline ? OFFLINE_WORD : null}
+        pending={editor.pending}
         onOpenChange={setDeleting}
-        title={WORDS.deleteQuestionTitle}
-        line={WORDS.deleteQuestionLine}
-        actions={
-          <>
-            <Button
-              label={CONTROL_WORDS.cancel}
-              variant="quiet"
-              onClick={() => setDeleting(false)}
-            />
-            <Button
-              label={WORDS.deleteQuestion}
-              variant="danger"
-              pending={editor.pending}
-              onClick={() =>
-                void editor.deleteQuestion(draft.id).then((done) => {
-                  setDeleting(false);
-                  if (done) onBack();
-                })
-              }
-            />
-          </>
+        onConfirm={() =>
+          void editor.deleteQuestion(draft.id).then((gone) => {
+            if (gone) onBack();
+          })
         }
       />
     </div>

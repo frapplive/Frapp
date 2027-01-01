@@ -10,7 +10,6 @@ import {
 } from "@repo/hooks/recruitment-lists-model";
 import { RECRUITMENT_WORDS as WORDS } from "@repo/hooks/recruitment-settings";
 import {
-  CONTROL_WORDS,
   RUSH_STAGE_LABEL_MAX,
   RUSH_TAG_LABEL_MAX,
   type RushStageCategory,
@@ -18,7 +17,7 @@ import {
 import { KindBar } from "@repo/ui/web/kind-mark";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "@repo/ui/web/dialog";
+import { Dialog, DialogCancel, useDialogChanged } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -138,12 +137,7 @@ type NewStageProps = {
 function NewStage({ places, onClose, onAdd }: NewStageProps) {
   const { after, setAfter, onSave } = useNewStageForm({ onAdd, onClose });
   return (
-    <NameForm
-      value=""
-      maxLength={RUSH_STAGE_LABEL_MAX}
-      onClose={onClose}
-      onSave={onSave}
-    >
+    <NameForm value="" maxLength={RUSH_STAGE_LABEL_MAX} onSave={onSave}>
       <Group>
         <Row
           title={WORDS.stages.goesAfter}
@@ -233,12 +227,7 @@ function NameDialog({
       title={title}
     >
       {open ? (
-        <NameForm
-          value={value}
-          maxLength={maxLength}
-          onClose={onClose}
-          onSave={onSave}
-        />
+        <NameForm value={value} maxLength={maxLength} onSave={onSave} />
       ) : null}
     </Dialog>
   );
@@ -247,18 +236,20 @@ function NameDialog({
 function NameForm({
   value,
   maxLength,
-  onClose,
   onSave,
   children,
 }: {
   value: string;
   maxLength: number;
-  onClose: () => void;
   onSave: (name: string) => void;
   /** What else there is to say of it, under its name. */
   children?: ReactNode;
 }) {
-  const { name, setName, unmet, save } = useNameForm({ value, onSave });
+  const { name, setName, changed, unmet, save } = useNameForm({
+    value,
+    onSave,
+  });
+  useDialogChanged(changed);
   return (
     <form
       className="fr:flex fr:flex-col fr:gap-4"
@@ -278,11 +269,7 @@ function NameForm({
       </Field>
       {children}
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button
-          label={CONTROL_WORDS.cancel}
-          variant="quiet"
-          onClick={onClose}
-        />
+        <DialogCancel />
         <Button label={WORDS.save} type="submit" variant="main" unmet={unmet} />
       </div>
     </form>

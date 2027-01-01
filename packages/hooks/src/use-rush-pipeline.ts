@@ -108,21 +108,51 @@ export function useAddRushProspect() {
   });
 }
 
-/** Save the whole stage list, in order (`rush:manage`). */
-export function useSaveRushStages() {
+/**
+ * A change to the chapter's own stages or tags (`rush:manage`). What the
+ * server answered goes into the cached pipeline at once, so the lists are
+ * right even when the read after it fails: a stage just added has its id for
+ * the next save, and a deleted tag is gone. The write is through once it
+ * answers, without waiting for that read.
+ */
+function useListWrite<Input, Saved>(
+  key: string,
+  write: (
+    client: ReturnType<typeof useFrappClient>,
+    input: Input,
+  ) => Promise<Saved>,
+  apply: (pipeline: RushPipeline, saved: Saved, input: Input) => RushPipeline,
+) {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
   const invalidate = useRushInvalidate();
   return useMutation({
-    mutationKey: ["rush", "save-stages"],
-    mutationFn: async (stages: RushStageInput[]) => {
+    mutationKey: ["rush", key],
+    mutationFn: (input: Input) => write(client, input),
+    onSuccess: (saved, input) => {
+      queryClient.setQueryData<RushPipeline>(
+        rushPipelineKeys.pipeline(chapterId),
+        (pipeline) => pipeline && apply(pipeline, saved, input),
+      );
+    },
+    onSettled: () => void invalidate(),
+  });
+}
+
+/** Save the whole stage list, in order (`rush:manage`). */
+export function useSaveRushStages() {
+  return useListWrite(
+    "save-stages",
+    async (client, stages: RushStageInput[]) => {
       const { data, error } = await client.PUT("/v1/rush/stages", {
         body: { stages },
       });
       if (error) throw error;
       return data;
     },
-    onSettled: invalidate,
-  });
+    (pipeline, stages) => ({ ...pipeline, stages }),
+  );
 }
 
 /** A prospect's follow-up, cleared. */
@@ -311,28 +341,27 @@ export function useRateRushCandidate() {
 
 /** Add a tag to the chapter's list (`rush:manage`). */
 export function useCreateRushTag() {
-  const client = useFrappClient();
-  const invalidate = useRushInvalidate();
-  return useMutation({
-    mutationKey: ["rush", "create-tag"],
-    mutationFn: async (label: string) => {
+  return useListWrite(
+    "create-tag",
+    async (client, label: string) => {
       const { data, error } = await client.POST("/v1/rush/tags", {
         body: { label },
       });
       if (error) throw error;
       return data;
     },
-    onSettled: invalidate,
-  });
+    (pipeline, tag) => ({
+      ...pipeline,
+      tags: [...pipeline.tags.filter(({ id }) => id !== tag.id), tag],
+    }),
+  );
 }
 
 /** Rename a tag (`rush:manage`). */
 export function useRenameRushTag() {
-  const client = useFrappClient();
-  const invalidate = useRushInvalidate();
-  return useMutation({
-    mutationKey: ["rush", "rename-tag"],
-    mutationFn: async (input: { tagId: string; label: string }) => {
+  return useListWrite(
+    "rename-tag",
+    async (client, input: { tagId: string; label: string }) => {
       const { data, error } = await client.PATCH("/v1/rush/tags/{tagId}", {
         params: { path: { tagId: input.tagId } },
         body: { label: input.label },
@@ -340,24 +369,36 @@ export function useRenameRushTag() {
       if (error) throw error;
       return data;
     },
-    onSettled: invalidate,
-  });
+    (pipeline, tag) => ({
+      ...pipeline,
+      tags: pipeline.tags.map((each) => (each.id === tag.id ? tag : each)),
+    }),
+  );
 }
 
 /** Delete a tag, taking it off every prospect (`rush:manage`). */
 export function useDeleteRushTag() {
-  const client = useFrappClient();
-  const invalidate = useRushInvalidate();
-  return useMutation({
-    mutationKey: ["rush", "delete-tag"],
-    mutationFn: async (tagId: string) => {
+  return useListWrite(
+    "delete-tag",
+    async (client, tagId: string) => {
       const { error } = await client.DELETE("/v1/rush/tags/{tagId}", {
         params: { path: { tagId } },
       });
       if (error) throw error;
     },
-    onSettled: invalidate,
-  });
+    (pipeline, _gone, tagId) => ({
+      ...pipeline,
+      tags: pipeline.tags.filter(({ id }) => id !== tagId),
+      candidates: pipeline.candidates.map((candidate) =>
+        candidate.tag_ids.includes(tagId)
+          ? {
+              ...candidate,
+              tag_ids: candidate.tag_ids.filter((id) => id !== tagId),
+            }
+          : candidate,
+      ),
+    }),
+  );
 }
 
 /**

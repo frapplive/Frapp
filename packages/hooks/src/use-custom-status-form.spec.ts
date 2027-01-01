@@ -39,6 +39,26 @@ beforeEach(() => {
 });
 
 describe("useCustomStatusForm", () => {
+  it("holds what it opened on while a save shows its line early", () => {
+    setLine.mockReturnValue(new Promise(() => undefined));
+    const own = (line: string | null, lineEndsAt: number | null) =>
+      ({
+        own: { status: "online", statusEndsAt: null, line, lineEndsAt },
+        setLine,
+      }) as never;
+    const { result, rerender } = renderHook(
+      (props: { own: never }) =>
+        useCustomStatusForm({ ...props, onClose, errorToast }),
+      { initialProps: { own: own(null, null) } },
+    );
+    act(() => result.current.setText("Studying"));
+    act(() => result.current.save());
+    rerender({ own: own("Studying", 5) });
+    expect(result.current.pending).toBe(true);
+    expect(result.current.current).toBeNull();
+    expect(result.current.endsAt).toBeNull();
+  });
+
   it("writes once however fast Done is pressed, and closes when it is in", async () => {
     const { write, answer } = held();
     setLine.mockReturnValue(write);

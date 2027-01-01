@@ -639,11 +639,11 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
       return false;
     }
   };
-  const settings = query.data;
   const { shows, failed: loadFailed } = useScreenRead(
     query,
     RECRUITMENT_WORDS.form.loadFailed,
   );
+  const settings = shows === "read" ? query.data : undefined;
   const form = settings?.offered ? settings.form : null;
   const questions = (form?.questions ?? []) as InterestFormQuestion[];
   return {
@@ -689,6 +689,7 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
       return run(() => addLabel.mutateAsync(label));
     },
     removeCode: (id: string) => run(() => removeLabel.mutateAsync(id)),
+    /** A new link and codes in place of the old, which stop working. */
     replaceForm: () => run(() => replace.mutateAsync()),
   };
 }

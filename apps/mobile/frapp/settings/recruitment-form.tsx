@@ -19,7 +19,6 @@ import {
   useInterestQuestionDraft,
 } from "@repo/hooks/recruitment-form-model";
 import {
-  CONTROL_WORDS,
   FORM_OPTION_LABEL_MAX_LENGTH,
   FORM_QUESTION_TITLE_MAX_LENGTH,
   INTEREST_FORM_BLURB_MAX_LENGTH,
@@ -37,7 +36,6 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { Dialog } from "@repo/ui/phone/dialog";
 import { ConfirmDelete } from "./roles-parts";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
@@ -148,7 +146,12 @@ function FormScreen() {
   } else if (!editor.settings) {
     body = failed;
   } else if (!form) {
-    body = <EmptyLine line={WORDS.form.nphc} />;
+    body = (
+      <AtInset style={styles.stack}>
+        {failed}
+        <EmptyLine line={WORDS.form.nphc} />
+      </AtInset>
+    );
   } else {
     const manage = editor.access.manage;
     const locked = isOffline;
@@ -338,28 +341,21 @@ function FormScreen() {
           void editor.removeCode(removing.id);
         }}
       />
-      <Dialog
+      <ConfirmDelete
         open={replacing}
-        title={WORDS.replaceTitle}
-        line={WORDS.form.replaceConfirm}
+        track="recruitment-form: replace form"
+        words={{
+          title: WORDS.replaceTitle,
+          body: WORDS.form.replaceConfirm,
+          action: WORDS.form.replace,
+        }}
+        unmet={isOffline ? OFFLINE_WORD : null}
+        pending={editor.replacing}
         onClose={() => setReplacing(false)}
-        actions={
-          <>
-            <Button
-              variant="quiet"
-              label={CONTROL_WORDS.cancel}
-              onPress={() => setReplacing(false)}
-            />
-            <Button
-              variant="danger"
-              label={WORDS.form.replace}
-              pending={editor.replacing}
-              unmet={isOffline ? OFFLINE_WORD : null}
-              onPress={() =>
-                void editor.replaceForm().then(() => setReplacing(false))
-              }
-            />
-          </>
+        onConfirm={() =>
+          void editor.replaceForm().then((replaced) => {
+            if (replaced) setReplacing(false);
+          })
         }
       />
     </Screen>
@@ -397,11 +393,12 @@ function QuestionScreen({ item }: { item: string }) {
     <Screen {...top}>
       {editor.shows === "loading" ? (
         <ToolLoading label={WORDS.form.loading} />
-      ) : editor.shows ? (
-        <QuestionBody item={item} editor={editor} />
-      ) : editor.loadFailed ? (
-        <ErrorCard {...editor.loadFailed} />
-      ) : null}
+      ) : (
+        <AtInset style={styles.stack}>
+          {editor.loadFailed ? <ErrorCard {...editor.loadFailed} /> : null}
+          {editor.shows ? <QuestionBody item={item} editor={editor} /> : null}
+        </AtInset>
+      )}
     </Screen>
   );
 }
@@ -419,7 +416,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
   const [deleting, setDeleting] = useState(false);
   if (!draft || !editor.form) return <EmptyLine line={WORDS.questionGone} />;
   return (
-    <AtInset style={styles.stack}>
+    <>
       {role ? <ReadOnlyLine why={role} /> : null}
       <Field label={WORDS.questionTitle} error={question.problem}>
         {role ? (
@@ -534,33 +531,24 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
           onPress={() => setDeleting(true)}
         />
       ) : null}
-      <Dialog
+      <ConfirmDelete
         open={deleting}
-        title={WORDS.deleteQuestionTitle}
-        line={WORDS.deleteQuestionLine}
+        track="recruitment-form: delete question"
+        words={{
+          title: WORDS.deleteQuestionTitle,
+          body: WORDS.deleteQuestionLine,
+          action: WORDS.deleteQuestion,
+        }}
+        unmet={isOffline ? OFFLINE_WORD : null}
+        pending={editor.pending}
         onClose={() => setDeleting(false)}
-        actions={
-          <>
-            <Button
-              variant="quiet"
-              label={CONTROL_WORDS.cancel}
-              onPress={() => setDeleting(false)}
-            />
-            <Button
-              variant="danger"
-              label={WORDS.deleteQuestion}
-              pending={editor.pending}
-              onPress={() =>
-                void editor.deleteQuestion(draft.id).then((done) => {
-                  setDeleting(false);
-                  if (done) router.back();
-                })
-              }
-            />
-          </>
+        onConfirm={() =>
+          void editor.deleteQuestion(draft.id).then((gone) => {
+            if (gone) router.back();
+          })
         }
       />
-    </AtInset>
+    </>
   );
 }
 

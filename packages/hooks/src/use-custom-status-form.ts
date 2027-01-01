@@ -47,10 +47,14 @@ export function useCustomStatusForm({
   onClose: () => void;
   errorToast: SaysToasts["errorToast"];
 }) {
-  const current = own.own?.line ?? null;
+  // As it stood when the form opened: a save shows its line everywhere before
+  // the server answers, and what Cancel and Clear status offer must not swap
+  // under the press while it is out.
+  const [opened] = useState(own.own);
+  const current = opened?.line ?? null;
   const [text, setText] = useState(current ?? "");
   const [clearAfter, setClearAfter] = useState<ClearAfter>(
-    () => initialLineDuration(own.own) ?? NEVER,
+    () => initialLineDuration(opened) ?? NEVER,
   );
   // Done writes the pick only once it is touched: an unchanged Done just
   // closes, and never rewrites the stored end time.
@@ -94,8 +98,9 @@ export function useCustomStatusForm({
   const clear = () => write("clear", null, null);
 
   return {
-    /** The line as it is stored, or `null`. */
+    /** The line as it was when this opened, or `null`, and when it clears. */
     current,
+    endsAt: opened?.lineEndsAt ?? null,
     text,
     setText,
     /** How much of the line is used: "12/80". */

@@ -12,6 +12,9 @@ const state = vi.hoisted(() => ({
   pipelineFailed: false,
   pipelineComing: false,
   pipelineAgain: false,
+  formFailed: false,
+  /** A failed read is a refresh: what was read before is still there. */
+  refresh: false,
   /** Not read at all: a role that can't see it. */
   unread: false,
   refetch: vi.fn(),
@@ -23,6 +26,7 @@ const state = vi.hoisted(() => ({
   stagesSave: vi.fn(),
   createTag: vi.fn(),
   deleteTag: vi.fn(),
+  replaceForm: vi.fn(),
   nav: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
@@ -92,7 +96,8 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 
 const DOWN = new TypeError("Failed to fetch");
 const query = (data: unknown, failed = false) => ({
-  data: failed || state.unread ? undefined : data,
+  data: failed && !state.refresh ? undefined : data,
+  isEnabled: !state.unread,
   isPending: false,
   isError: failed,
   isSuccess: !failed,
@@ -196,31 +201,34 @@ vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
   useInterestFormSettings: () =>
     state.pipelineComing
       ? reading()
-      : query({
-          offered: true,
-          labels: [],
-          form: {
-            id: "f1",
-            slug: "abc",
-            path: "/f/abc",
-            is_open: true,
-            blurb: null,
-            ask_referrer: false,
-            updated_at: "",
-            questions: [
-              {
-                id: "q1",
-                type: "short_answer",
-                title: "Major",
-                required: false,
-              },
-            ],
+      : query(
+          {
+            offered: true,
+            labels: [],
+            form: {
+              id: "f1",
+              slug: "abc",
+              path: "/f/abc",
+              is_open: true,
+              blurb: null,
+              ask_referrer: false,
+              updated_at: "",
+              questions: [
+                {
+                  id: "q1",
+                  type: "short_answer",
+                  title: "Major",
+                  required: false,
+                },
+              ],
+            },
           },
-        }),
+          state.formFailed,
+        ),
   useUpdateInterestForm: () => mutation(state.formUpdate),
   useAddInterestFormLabel: () => mutation(vi.fn()),
   useRemoveInterestFormLabel: () => mutation(vi.fn()),
-  useReplaceInterestForm: () => mutation(vi.fn()),
+  useReplaceInterestForm: () => mutation(state.replaceForm),
 }));
 vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -271,6 +279,8 @@ describe("the phone's Chapter › Recruitment", () => {
     state.pipelineFailed = false;
     state.pipelineComing = false;
     state.pipelineAgain = false;
+    state.formFailed = false;
+    state.refresh = false;
     state.unread = false;
     state.rolesRead = true;
     state.fontScale = 1;
@@ -280,6 +290,7 @@ describe("the phone's Chapter › Recruitment", () => {
       state.formUpdate,
       state.createTag,
       state.deleteTag,
+      state.replaceForm,
     ]) {
       fn.mockResolvedValue({});
     }
@@ -582,13 +593,19 @@ describe("the phone's Chapter › Recruitment", () => {
 
   describe("Stages, Tags and the sign-up form, until they are read", () => {
     const SCREENS = [
-      ["Stages", () => <StagesScreen />, RECRUITMENT_WORDS.stages],
-      ["Tags", () => <TagsScreen />, RECRUITMENT_WORDS.tags],
-      ["Sign-up form", () => <InterestFormScreen />, RECRUITMENT_WORDS.form],
+      ["Stages", () => <StagesScreen />, RECRUITMENT_WORDS.stages, "Coffee"],
+      ["Tags", () => <TagsScreen />, RECRUITMENT_WORDS.tags, "legacy"],
+      [
+        "Sign-up form",
+        () => <InterestFormScreen />,
+        RECRUITMENT_WORDS.form,
+        "Major",
+      ],
       [
         "Question",
         () => <InterestFormScreen item="q1" />,
         RECRUITMENT_WORDS.form,
+        RECRUITMENT_WORDS.deleteQuestion,
       ],
     ] as const;
     const loads = (label: string) =>
@@ -609,12 +626,35 @@ describe("the phone's Chapter › Recruitment", () => {
     );
 
     it.each(SCREENS)(
-      "%s loads nothing for a role that can't see it",
-      async (_, screen, words) => {
+      "%s draws nothing for a role that can't see it, read before or not",
+      async (_, screen, words, drawn) => {
         state.permissions = ["members:view"];
         state.unread = true;
         await draw(screen());
         expect(loads(words.loading)).toBe(false);
+        expect(screenText(tree!)).not.toContain(drawn);
+      },
+    );
+
+    it.each(SCREENS)(
+      "%s says it didn't load, with Try again",
+      async (_, screen, words, drawn) => {
+        state.pipelineFailed = state.formFailed = true;
+        await draw(screen());
+        expect(screenText(tree!)).toContain(words.loadFailed);
+        expect(screenText(tree!)).not.toContain(drawn);
+        await pressByLabel(() => tree!).press("Try again");
+        expect(state.refetch).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each(SCREENS)(
+      "%s stays under the card when a refresh fails",
+      async (_, screen, words, drawn) => {
+        state.pipelineFailed = state.formFailed = state.refresh = true;
+        await draw(screen());
+        expect(screenText(tree!)).toContain(words.loadFailed);
+        expect(screenText(tree!)).toContain(drawn);
       },
     );
 
@@ -666,6 +706,23 @@ describe("the phone's Chapter › Recruitment", () => {
     expect(screenText(tree!)).toContain(asked);
     await press(RECRUITMENT_WORDS.tags.deleteAction);
     expect(screenText(tree!)).not.toContain(asked);
+  });
+
+  it("keeps Replace's question when the form couldn't be replaced", async () => {
+    const { replaceTitle, form } = RECRUITMENT_WORDS;
+    const { find, press } = pressByLabel(() => tree!);
+    // The question's own Replace, over the one that opened it.
+    const replace = () =>
+      act(async () => find(form.replace).at(-1)!.props.onPress());
+    await draw(<InterestFormScreen />);
+    await press(form.replace);
+    state.replaceForm.mockRejectedValueOnce(new Error("boom"));
+    await replace();
+    expect(toast).toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(replaceTitle);
+    await replace();
+    expect(state.replaceForm).toHaveBeenCalledTimes(2);
+    expect(screenText(tree!)).not.toContain(replaceTitle);
   });
 
   it("opens the stages as their own screen", async () => {

@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { createHookWrapper } from "./test-utils";
+import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import { onFirstTry, readsState, useScreenRead } from "./first-try";
 
 const out = {
@@ -46,9 +46,13 @@ describe("onFirstTry", () => {
 });
 
 describe("useScreenRead", () => {
-  const draw = (queryFn: () => Promise<unknown>, enabled = true) =>
+  const draw = (
+    queryFn: () => Promise<unknown>,
+    enabled = true,
+    queryClient = createTestQueryClient(),
+  ) =>
     renderHook(
-      () => {
+      ({ enabled }) => {
         const query = useQuery({
           queryKey: ["screen"],
           queryFn,
@@ -57,7 +61,10 @@ describe("useScreenRead", () => {
         });
         return { ...useScreenRead(query, "Couldn't load it."), query };
       },
-      { wrapper: createHookWrapper({ client: {} }) },
+      {
+        initialProps: { enabled },
+        wrapper: createHookWrapper({ client: {}, queryClient }),
+      },
     );
 
   it("draws the shape of what is coming, then what came", async () => {
@@ -70,6 +77,29 @@ describe("useScreenRead", () => {
   it("draws nothing for a read this member doesn't get", () => {
     const { result } = draw(async () => ["a"], false);
     expect(result.current.shows).toBeNull();
+    expect(result.current.failed).toBeNull();
+  });
+
+  it("draws nothing once this member's role no longer reads it", async () => {
+    const { result, rerender } = draw(async () => ["a"]);
+    await waitFor(() => expect(result.current.shows).toBe("read"));
+    rerender({ enabled: false });
+    expect(result.current.query.data).toEqual(["a"]);
+    expect(result.current.shows).toBeNull();
+  });
+
+  it("draws the shape when it opens on a failed read being tried again", async () => {
+    const queryClient = createTestQueryClient();
+    const read = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockReturnValueOnce(new Promise(() => undefined));
+    const first = draw(read, true, queryClient);
+    await waitFor(() => expect(first.result.current.failed).not.toBeNull());
+    first.unmount();
+    const { result } = draw(read, true, queryClient);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(result.current.shows).toBe("loading");
     expect(result.current.failed).toBeNull();
   });
 
