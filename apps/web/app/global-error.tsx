@@ -99,9 +99,8 @@ export default function GlobalError({
               A hand copy of `Button variant="secondary" size="sm"`, because
               this boundary replaces the root layout and may not import the
               component tree. A last-resort screen disagreeing with the button
-              everywhere else is the drift the cutover rule forbids. So
-              `components/shared/elevation-call-sites.spec.ts` holds this copy
-              to exactly the classes that button renders, less its icon
+              everywhere else is the drift the cutover rule forbids, so it takes
+              exactly the classes that button renders, less its icon
               (`[&_svg]:*`) and disabled (`disabled:*`) classes, since this one
               has neither, plus `mt-1`, its placement here. The hover is the
               neutral `--card-hover`, never the accent tint: an error

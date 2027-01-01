@@ -25,11 +25,7 @@ import { localDateIn } from '#domain/utils/zoned-time';
  * and a zone label, so a guessed time is never presented as theirs.
  */
 
-/**
- * The zone used when neither the recipient nor anyone else reported one.
- * `api_morning_work_due` (`20261202204747_wake_api_for_morning_reminders.sql`) falls
- * back to it too; change both together.
- */
+/** The zone used when neither the recipient nor anyone else reported one. */
 export const DEFAULT_PUSH_TIME_ZONE = 'America/New_York';
 
 /** Separates the facts in a push body: "Required · Monday, November 9, 8–9 PM". */

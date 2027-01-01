@@ -45,7 +45,7 @@ import { accessHold } from "@repo/hooks/access-hold";
 import { announceTyping } from "@repo/hooks/announce-typing";
 import { useConversationPeople } from "@repo/hooks/conversation-people";
 import { isSharedChannel } from "@repo/hooks/shared-conversations-cache";
-import { useToast } from "@/lib/hooks/use-toast";
+import { chatToast } from "./chat-toast";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import {
   chatMessagesKey,
@@ -100,7 +100,6 @@ import {
   type ScheduleFindTimeArgs,
   sendMessage,
   unreact as unreactAction,
-  type ToastFn,
 } from "@repo/chat-core/chat-client";
 import {
   browserKeyValueStore,
@@ -114,10 +113,7 @@ import {
 import { trackNewestRead } from "@repo/chat-core/newest-read";
 import {
   dispatchSlashCommand,
-  postHours,
   postEvent,
-  postPointsAdjustment,
-  linkTask,
   postFindTime,
   postPoll,
   postTask,
@@ -126,8 +122,6 @@ import {
   type DispatchResult,
   type EventCardTrack,
   type EventInput,
-  type HoursInput,
-  type PointsAdjustmentInput,
   type CardNote,
   type ResolveMember,
   type TaskInput,
@@ -358,31 +352,13 @@ export interface UseChatChannelResult {
     input: EventInput,
   ) => Promise<DispatchResult>;
   /**
-   * The + menu's Task, Service hours and Points forms (#3865): the same
-   * writes `/task`, `/hours log` and `/points` make, posting the card into
-   * `targetChannelId` with the same placeholder, recorded-row and (for
-   * points) unconfirmed-retry bookkeeping. Never reject; read the result as
-   * `notifyDispatchOutcome` does.
+   * The + menu's Task form (#3865): the write `/task` makes, posting the card
+   * into `targetChannelId` with the same placeholder and recorded row. Never
+   * rejects; read the result as `notifyDispatchOutcome` does.
    */
   postTask: (
     targetChannelId: string,
     input: TaskInput,
-  ) => Promise<DispatchResult>;
-  /**
-   * The + menu's Task row (#5772): posts an existing task's card into
-   * `targetChannelId`. `linkTask` in `@repo/chat-core/dispatch`.
-   */
-  linkTask: (
-    targetChannelId: string,
-    task: { id: string; title: string },
-  ) => Promise<DispatchResult>;
-  postHours: (
-    targetChannelId: string,
-    input: HoursInput,
-  ) => Promise<DispatchResult>;
-  postPointsAdjustment: (
-    targetChannelId: string,
-    input: PointsAdjustmentInput,
   ) => Promise<DispatchResult>;
   /** Card action invoker (Vote, RSVP, …). Goes through the NestJS chat actions endpoint. */
   act: (
@@ -445,19 +421,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   useEffect(() => {
     viewerRef.current = userId;
   }, [userId]);
-  const { toast: rawToast } = useToast();
   const track = useContext(AnalyticsContext);
   const supabase = useMemo(() => getRealtimeClient(), []);
-
-  const toast: ToastFn = useCallback(
-    (input) =>
-      rawToast({
-        title: input.title,
-        description: input.description,
-        variant: input.variant,
-      }),
-    [rawToast],
-  );
 
   /*
     Whose queue this channel reads and writes (#2226). The store is bound to the
@@ -476,13 +441,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       supabase,
       holdDirectWrite: accessHold,
       userId,
-      toast,
+      toast: chatToast,
       track: track ?? undefined,
       onHeld: () => record("message-held", {}),
       outbox,
       kv: browserKeyValueStore,
     }),
-    [queryClient, apiClient, supabase, userId, toast, track, outbox],
+    [queryClient, apiClient, supabase, userId, track, outbox],
   );
 
   /*
@@ -1087,26 +1052,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       ),
     [ctx, queryClient],
   );
-  const linkTaskCb = useCallback(
-    (targetChannelId: string, task: { id: string; title: string }) =>
-      linkTask(ctx, targetChannelId, task),
-    [ctx],
-  );
-  const postHoursCb = useCallback(
-    (targetChannelId: string, input: HoursInput) =>
-      withChatRecordRefresh(queryClient, "hours", () =>
-        postHours(ctx, targetChannelId, input),
-      ),
-    [ctx, queryClient],
-  );
-  const postPointsCb = useCallback(
-    (targetChannelId: string, input: PointsAdjustmentInput) =>
-      withChatRecordRefresh(queryClient, "points", () =>
-        postPointsAdjustment(ctx, targetChannelId, input),
-      ),
-    [ctx, queryClient],
-  );
-
   // Best-effort flush whenever the connection comes live for this channel.
   useEffect(() => {
     if (connection !== "live") return;
@@ -1171,9 +1116,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     trackEventCard: trackEventCardCb,
     postEvent: postEventCb,
     postTask: postTaskCb,
-    linkTask: linkTaskCb,
-    postHours: postHoursCb,
-    postPointsAdjustment: postPointsCb,
     act,
   };
 }

@@ -18,10 +18,10 @@ import {
   MINUTES_TASKS_SHOWN,
   eventWebHref,
   type ActionItemWho,
+  toastLine,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ActionItemWhoChip } from "../events/action-item-who";
-import { toastLine } from "../root/toast-bridge";
 import { taskPagePath } from "../tasks/task-paths";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";

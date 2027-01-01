@@ -33,9 +33,7 @@ import { FOCUS_RING } from "./focus";
  *
  * The guards measure **the token the recipe actually ships**, parsed out of
  * the exported class string, rather than a hard-coded role name. A guard that
- * restated the token would go green against a constant that no longer ships —
- * which is the whole failure mode `shared/elevation-contrast.spec.ts` was
- * written against.
+ * restated the token would go green against a constant that no longer ships.
  */
 
 /**

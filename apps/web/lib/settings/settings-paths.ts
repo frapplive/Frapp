@@ -1,49 +1,5 @@
 /**
- * Where the officer tools live on web: inside Chapter settings, on the page
- * of the module each belongs to (#3837).
- *
- * Chat admin and Reports each had a full-width route of their own, and
- * opening one from Chapter settings dropped the rail and brought chat back
- * beside it (Paul, 2026-11-12: "I DO NOT WANT" that, "phase those out"). Their old routes only redirect here now, so anything
- * that links to a tool links to one of these instead of bouncing through the
- * redirect.
+ * The chapter's points ledger (#5950), a page of the Points module in Chapter
+ * settings (`?page=`, #6030).
  */
-
-/**
- * A module's page in Chapter settings, or a page one of its rows opens
- * (`?page=`, #6030): a tool, a goal, a rule's own page or one permission's
- * Who can.
- */
-function moduleSettingsHref(
-  moduleKey: string,
-  page: string | null = null,
-): string {
-  const base = `/settings?tab=${encodeURIComponent(moduleKey)}`;
-  return page ? `${base}&page=${encodeURIComponent(page)}` : base;
-}
-
-/**
- * Chat admin, opened from the Chat page's row: channels and categories, the
- * chat background and the report queue.
- */
-export const CHAT_SETTINGS_PATH = moduleSettingsHref("chat", "chat-admin");
-
-/**
- * The pages Chat admin's own rows open (#6031): the chapter's chat
- * background and the whole report queue.
- */
-export type ChatSettingsPage = "background" | "reports";
-
-/** One of Chat admin's own pages. */
-export function chatSettingsPagePath(page: ChatSettingsPage): string {
-  return moduleSettingsHref("chat", page);
-}
-
-/** The export form, opened from the Reports page's row. */
-export const REPORTS_SETTINGS_PATH = moduleSettingsHref("reports", "reports");
-
-/** The chapter's points ledger (#5950), opened from the Points page's row. */
-export const POINTS_SETTINGS_PATH = moduleSettingsHref(
-  "points",
-  "points-ledger",
-);
+export const POINTS_SETTINGS_PATH = "/settings?tab=points&page=points-ledger";

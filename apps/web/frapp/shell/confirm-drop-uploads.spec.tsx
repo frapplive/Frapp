@@ -37,15 +37,18 @@ describe("dropping unsaved uploads", () => {
   });
 
   it("asks, and goes on only on the member's yes", async () => {
-    state.notice = "Bulk upload has 2 documents that aren't uploaded yet. Signing out drops them.";
+    state.notice =
+      "2 backwork documents aren't uploaded yet. Signing out drops them.";
     render(<Host />);
     let answer: Promise<boolean> | undefined;
     act(() => {
       answer = confirm("sign-out");
     });
-    expect(screen.getByRole("dialog", { name: "Drop documents that aren't uploaded?" })).toHaveTextContent(
-      "Signing out drops them.",
-    );
+    expect(
+      screen.getByRole("dialog", {
+        name: "Drop documents that aren't uploaded?",
+      }),
+    ).toHaveTextContent("Signing out drops them.");
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await expect(answer).resolves.toBe(true);
 

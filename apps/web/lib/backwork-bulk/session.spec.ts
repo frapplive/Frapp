@@ -14,8 +14,9 @@ import {
  * chapter or account it was made under. pdf.js, storage and toasts are
  * stubbed; the queue and finish step are the real ones.
  */
-const toast = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/hooks/use-toast", () => ({ toast }));
+const errorToast = vi.hoisted(() => vi.fn());
+const dismissToast = vi.hoisted(() => vi.fn());
+vi.mock("@repo/ui/web/toast", () => ({ dismissToast, errorToast }));
 const auth = vi.hoisted(() => ({ userId: "u1" as string | null }));
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({
@@ -28,9 +29,13 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 vi.mock("@repo/hooks", () => ({ putSignedUpload: async () => undefined }));
 // The real hash, with a hook a test can use to hold one call back.
-const hashGate = vi.hoisted(() => ({ hold: null as null | ((call: number) => Promise<void> | undefined), calls: 0 }));
+const hashGate = vi.hoisted(() => ({
+  hold: null as null | ((call: number) => Promise<void> | undefined),
+  calls: 0,
+}));
 vi.mock("@/lib/bulk-upload/hash", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/bulk-upload/hash")>();
+  const actual =
+    await importOriginal<typeof import("@/lib/bulk-upload/hash")>();
   return {
     ...actual,
     sha256Hex: async (bytes: Uint8Array) => {
@@ -44,14 +49,22 @@ const flattenGate = vi.hoisted(() => ({
   run: async (): Promise<Uint8Array> => new TextEncoder().encode("%PDF flat"),
 }));
 vi.mock("./pdf", () => ({
-  loadPdf: async () => ({ numPages: 1, loadingTask: { destroy: async () => undefined } }),
-  renderPagePreview: async () => ({ url: "blob:preview", width: 10, height: 10 }),
+  loadPdf: async () => ({
+    numPages: 1,
+    loadingTask: { destroy: async () => undefined },
+  }),
+  renderPagePreview: async () => ({
+    url: "blob:preview",
+    width: 10,
+    height: 10,
+  }),
   flattenPdf: () => flattenGate.run(),
   destroyPdf: async () => undefined,
 }));
 
 const flush = async () => {
-  for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+  for (let i = 0; i < 5; i += 1)
+    await new Promise((resolve) => setTimeout(resolve, 0));
 };
 const spies: { mockRestore: () => void }[] = [];
 // Hashing and the stubbed load go through real async work, which a busy
@@ -106,7 +119,7 @@ beforeEach(() => {
   hashGate.calls = 0;
   auth.userId = "u1";
   useChapterStore.setState({ activeChapterId: "c1" });
-  toast.mockClear();
+  errorToast.mockClear();
 });
 
 afterEach(() => {
@@ -142,16 +155,22 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
     const session = getBulkSession("u1", "c1");
     const confirm = bindMutations(session);
     session.queue.add([pdf("a.pdf")]);
-    await vi.waitFor(() => expect(statusOf(session, "a.pdf")).toBe("ready"), WAIT);
-    session.queue.submit(idOf(session, "a.pdf"), { fields, boxes: {}, flatten: false });
+    await vi.waitFor(
+      () => expect(statusOf(session, "a.pdf")).toBe("ready"),
+      WAIT,
+    );
+    session.queue.submit(idOf(session, "a.pdf"), {
+      fields,
+      boxes: {},
+      flatten: false,
+    });
     endBulkSessions();
     await flush();
     expect(confirm).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledTimes(1);
-    expect(toast).toHaveBeenCalledWith(
+    expect(errorToast).toHaveBeenCalledTimes(1);
+    expect(errorToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Bulk upload stopped",
-        description: expect.stringContaining("1 document that wasn't uploaded was dropped"),
+        line: "Backwork upload stopped. You switched chapters or accounts, so 1 document that wasn't uploaded was dropped.",
       }),
     );
   });
@@ -159,23 +178,54 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
   it("ends an empty or fully uploaded batch without a word", () => {
     getBulkSession("u1", "c1");
     useChapterStore.setState({ activeChapterId: "c2" });
-    expect(toast).not.toHaveBeenCalled();
+    expect(errorToast).not.toHaveBeenCalled();
   });
 
   it("uploads in the background and toasts a failure while the page is closed", async () => {
     const session = getBulkSession("u1", "c1");
     const confirm = bindMutations(session);
     session.queue.add([pdf("a.pdf"), pdf("b.pdf")]);
-    await vi.waitFor(() => expect(session.queue.getSnapshot().items.map((it) => `${it.status}:${it.error ?? ""}`)).toEqual(["ready:", "ready:"]), WAIT);
-    session.queue.submit(idOf(session, "a.pdf"), { fields, boxes: {}, flatten: false });
-    await vi.waitFor(() => expect(statusOf(session, "a.pdf")).toBe("done"), WAIT);
+    await vi.waitFor(
+      () =>
+        expect(
+          session.queue
+            .getSnapshot()
+            .items.map((it) => `${it.status}:${it.error ?? ""}`),
+        ).toEqual(["ready:", "ready:"]),
+      WAIT,
+    );
+    session.queue.submit(idOf(session, "a.pdf"), {
+      fields,
+      boxes: {},
+      flatten: false,
+    });
+    await vi.waitFor(
+      () => expect(statusOf(session, "a.pdf")).toBe("done"),
+      WAIT,
+    );
     expect(confirm).toHaveBeenCalledTimes(1);
-    expect(toast).not.toHaveBeenCalled();
+    expect(errorToast).not.toHaveBeenCalled();
 
+    errorToast.mockReturnValueOnce(7);
     confirm.mockRejectedValueOnce(new Error("Server error"));
-    session.queue.submit(idOf(session, "b.pdf"), { fields, boxes: {}, flatten: false });
-    await vi.waitFor(() => expect(statusOf(session, "b.pdf")).toBe("failed"), WAIT);
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "A backwork upload failed" }));
+    session.queue.submit(idOf(session, "b.pdf"), {
+      fields,
+      boxes: {},
+      flatten: false,
+    });
+    await vi.waitFor(
+      () => expect(statusOf(session, "b.pdf")).toBe("failed"),
+      WAIT,
+    );
+    // Lasting: the batch's next document going through must not take it down.
+    expect(errorToast).toHaveBeenCalledWith({
+      line: "A backwork upload failed. Open Upload backwork to see which one and retry it.",
+      lasting: true,
+    });
+    expect(dismissToast).not.toHaveBeenCalled();
+    // The list says which one failed, so the page opening takes it down.
+    session.setOnScreen(true);
+    expect(dismissToast).toHaveBeenCalledExactlyOnceWith(7);
   });
 
   // Staging, 2026-11-17: an upload read "Uploading" for 20 minutes with no
@@ -184,7 +234,10 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
     const session = getBulkSession("u1", "c1");
     bindMutations(session);
     session.queue.add([pdf("a.pdf")]);
-    await vi.waitFor(() => expect(statusOf(session, "a.pdf")).toBe("ready"), WAIT);
+    await vi.waitFor(
+      () => expect(statusOf(session, "a.pdf")).toBe("ready"),
+      WAIT,
+    );
     flattenGate.run = () => new Promise<Uint8Array>(() => undefined);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
@@ -194,7 +247,11 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
         flatten: true,
       });
       // One page: a minute plus twenty seconds.
-      for (let i = 0; i < 20 && statusOf(session, "a.pdf") !== "failed"; i += 1) {
+      for (
+        let i = 0;
+        i < 20 && statusOf(session, "a.pdf") !== "failed";
+        i += 1
+      ) {
         await vi.advanceTimersByTimeAsync(10_000);
       }
     } finally {
@@ -209,12 +266,18 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
   it("refuses a second copy of a file while the first is in the batch", async () => {
     const session = getBulkSession("u1", "c1");
     session.queue.add([pdf("a.pdf", "same"), pdf("copy.pdf", "same")]);
-    await vi.waitFor(() => expect(statusOf(session, "copy.pdf")).toBe("failed"), WAIT);
+    await vi.waitFor(
+      () => expect(statusOf(session, "copy.pdf")).toBe("failed"),
+      WAIT,
+    );
     expect(statusOf(session, "a.pdf")).toBe("ready");
 
     session.queue.remove(idOf(session, "a.pdf"));
     session.queue.retry(idOf(session, "copy.pdf"));
-    await vi.waitFor(() => expect(statusOf(session, "copy.pdf")).toBe("ready"), WAIT);
+    await vi.waitFor(
+      () => expect(statusOf(session, "copy.pdf")).toBe("ready"),
+      WAIT,
+    );
   });
 
   it("refuses the later copy even when the earlier copy's hash finishes last (#3665)", async () => {
@@ -232,8 +295,14 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
     expect(statusOf(session, "copy.pdf")).toBe("preparing");
 
     releaseFirst();
-    await vi.waitFor(() => expect(statusOf(session, "copy.pdf")).toBe("failed"), WAIT);
-    await vi.waitFor(() => expect(statusOf(session, "a.pdf")).toBe("ready"), WAIT);
+    await vi.waitFor(
+      () => expect(statusOf(session, "copy.pdf")).toBe("failed"),
+      WAIT,
+    );
+    await vi.waitFor(
+      () => expect(statusOf(session, "a.pdf")).toBe("ready"),
+      WAIT,
+    );
   });
 
   it("refuses the later copy when its hash finishes last, too (#3665)", async () => {
@@ -244,11 +313,17 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
     hashGate.hold = (call) => (call === 2 ? secondHeld : undefined);
     const session = getBulkSession("u1", "c1");
     session.queue.add([pdf("a.pdf", "same"), pdf("copy.pdf", "same")]);
-    await vi.waitFor(() => expect(statusOf(session, "a.pdf")).toBe("ready"), WAIT);
+    await vi.waitFor(
+      () => expect(statusOf(session, "a.pdf")).toBe("ready"),
+      WAIT,
+    );
     expect(statusOf(session, "copy.pdf")).toBe("preparing");
 
     releaseSecond();
-    await vi.waitFor(() => expect(statusOf(session, "copy.pdf")).toBe("failed"), WAIT);
+    await vi.waitFor(
+      () => expect(statusOf(session, "copy.pdf")).toBe("failed"),
+      WAIT,
+    );
     expect(statusOf(session, "a.pdf")).toBe("ready");
   });
 
@@ -268,10 +343,20 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
     const session = getBulkSession("u1", "c1");
     const confirm = bindMutations(session);
     session.queue.add([pdf("a.pdf")]);
-    await vi.waitFor(() => expect(statusOf(session, "a.pdf")).toBe("ready"), WAIT);
+    await vi.waitFor(
+      () => expect(statusOf(session, "a.pdf")).toBe("ready"),
+      WAIT,
+    );
     auth.userId = "u2";
-    session.queue.submit(idOf(session, "a.pdf"), { fields, boxes: {}, flatten: false });
-    await vi.waitFor(() => expect(statusOf(session, "a.pdf")).toBe("failed"), WAIT);
+    session.queue.submit(idOf(session, "a.pdf"), {
+      fields,
+      boxes: {},
+      flatten: false,
+    });
+    await vi.waitFor(
+      () => expect(statusOf(session, "a.pdf")).toBe("failed"),
+      WAIT,
+    );
     expect(confirm).not.toHaveBeenCalled();
   });
 
@@ -279,16 +364,20 @@ describe("bulk upload session", { timeout: TEST_TIMEOUT }, () => {
     expect(bulkDropNotice("switch")).toBeNull();
     getBulkSession("u1", "c1").queue.add([pdf("a.pdf"), pdf("b.pdf")]);
     expect(bulkDropNotice("switch")).toBe(
-      "Bulk upload has 2 documents that aren't uploaded yet. Switching chapters drops them.",
+      "2 backwork documents aren't uploaded yet. Switching chapters drops them.",
     );
     expect(bulkDropNotice("sign-out")).toContain("Signing out drops them.");
-    expect(bulkDropNotice("delete-account")).toContain("Deleting your account drops them.");
+    expect(bulkDropNotice("delete-account")).toContain(
+      "Deleting your account drops them.",
+    );
   });
 });
 
 describe("trimPrepared (#3540)", () => {
   it("revokes a submitted document's page previews and keeps what finishing needs", async () => {
-    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const revoke = vi
+      .spyOn(URL, "revokeObjectURL")
+      .mockImplementation(() => undefined);
     const bytes = new Uint8Array([1, 2, 3]);
     const doc = { numPages: 2 } as never;
     const previews = new Map([
@@ -296,40 +385,60 @@ describe("trimPrepared (#3540)", () => {
       [2, Promise.resolve({ url: "blob:two", width: 1, height: 1 })],
     ]);
 
-    const trimmed = trimPrepared({ bytes, hash: "h", doc, pageCount: 2, previews });
+    const trimmed = trimPrepared({
+      bytes,
+      hash: "h",
+      doc,
+      pageCount: 2,
+      previews,
+    });
     await Promise.resolve();
     await Promise.resolve();
 
     expect(trimmed.previews.size).toBe(0);
     expect(trimmed.bytes).toBe(bytes);
     expect(trimmed.doc).toBe(doc);
-    expect(revoke.mock.calls.map(([url]) => url).sort()).toEqual(["blob:one", "blob:two"]);
+    expect(revoke.mock.calls.map(([url]) => url).sort()).toEqual([
+      "blob:one",
+      "blob:two",
+    ]);
     revoke.mockRestore();
   });
 
-  it("is what backwork's queue trims a submitted document with", { timeout: TEST_TIMEOUT }, async () => {
-    expect(BACKWORK_MAX_HELD_BYTES).toBe(200 * 1024 * 1024);
-    const session = getBulkSession("u1", "c1");
-    bindMutations(session);
-    session.queue.add([pdf("a.pdf")]);
-    await vi.waitFor(() => expect(statusOf(session, "a.pdf")).toBe("ready"), WAIT);
-    const before = session.queue.getSnapshot().items[0]!.prepared!;
-    expect(before.previews.size).toBe(1);
-    // Hold the upload so the submitted item can be looked at while it waits.
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const requestSpy = vi.fn(async () => {
-      await held;
-      return {};
-    });
-    session.bind({
-      requestUpload: { mutateAsync: requestSpy },
-      confirmUpload: { mutateAsync: vi.fn() },
-    } as never);
-    session.queue.submit(idOf(session, "a.pdf"), { fields, boxes: {}, flatten: false });
-    const waiting = session.queue.getSnapshot().items[0]!;
-    expect(waiting.prepared!.previews.size).toBe(0);
-    expect(waiting.prepared!.bytes).toBe(before.bytes);
-    release();
-  });
+  it(
+    "is what backwork's queue trims a submitted document with",
+    { timeout: TEST_TIMEOUT },
+    async () => {
+      expect(BACKWORK_MAX_HELD_BYTES).toBe(200 * 1024 * 1024);
+      const session = getBulkSession("u1", "c1");
+      bindMutations(session);
+      session.queue.add([pdf("a.pdf")]);
+      await vi.waitFor(
+        () => expect(statusOf(session, "a.pdf")).toBe("ready"),
+        WAIT,
+      );
+      const before = session.queue.getSnapshot().items[0]!.prepared!;
+      expect(before.previews.size).toBe(1);
+      // Hold the upload so the submitted item can be looked at while it waits.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const requestSpy = vi.fn(async () => {
+        await held;
+        return {};
+      });
+      session.bind({
+        requestUpload: { mutateAsync: requestSpy },
+        confirmUpload: { mutateAsync: vi.fn() },
+      } as never);
+      session.queue.submit(idOf(session, "a.pdf"), {
+        fields,
+        boxes: {},
+        flatten: false,
+      });
+      const waiting = session.queue.getSnapshot().items[0]!;
+      expect(waiting.prepared!.previews.size).toBe(0);
+      expect(waiting.prepared!.bytes).toBe(before.bytes);
+      release();
+    },
+  );
 });

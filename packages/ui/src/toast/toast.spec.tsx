@@ -1,4 +1,4 @@
-import { act } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   draw,
@@ -57,6 +57,16 @@ describe.each(Object.entries(toastStates))(
     });
   },
 );
+
+it("is still showing, once, when the root that drew it is drawn again", () => {
+  errorToast({ line: "Couldn't react" });
+  let first!: ReactTestRenderer;
+  act(() => void (first = create(<WebToaster />)));
+  const said = words(first.root);
+  expect(said).toContain("Couldn't react");
+  act(() => first.unmount());
+  expect(words(draw(WebToaster, {}))).toEqual(said);
+});
 
 it("narrows with the window, and breaks its line before what can be done", () => {
   expect(toastLook.parts.box.base.flexShrink).toBe(1);

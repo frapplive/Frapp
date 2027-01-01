@@ -38,7 +38,7 @@ The Activity page is gone: since 2026-12-17 its addresses open the Tasks page on
 
 ## Recap
 - The client sends where the week begins and ends, because a week with a clock change isn't seven times 24 hours.
-- The Sunday recap push still goes out, though no screen draws the recap now. It is sent between 9 AM and noon in each member's own zone. That window is written twice, in the push service and in the SQL that wakes the API (`morning_work_pending`), and the two must change together.
+- The Sunday recap push still goes out, though no screen draws the recap now. It is sent between 9 AM and noon in each member's own zone.
 - A claim row per chapter, member and week is what stops a second push, because every API replica runs the sweep.
 
 ## Goals

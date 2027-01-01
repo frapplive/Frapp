@@ -46,9 +46,6 @@ vi.mock("@/lib/auth/use-frapp-user", () => ({
 }));
 vi.mock("./chat-scope", () => ({ useChatOutboundScope: () => null }));
 vi.mock("./offline-queue", () => ({ getOutboxStore: () => ({}) }));
-vi.mock("@/lib/hooks/use-toast", () => ({
-  useToast: () => ({ toast: vi.fn() }),
-}));
 vi.mock("@/lib/realtime/supabase-realtime", () => ({
   getRealtimeClient: () => ({}),
 }));
@@ -65,6 +62,8 @@ vi.mock("@repo/chat-core/adapters", () => ({
 }));
 
 const { ChatProvider } = await import("./chat-provider");
+const { flushOutbox } = await import("@repo/chat-core/chat-client");
+const { chatToast } = await import("./chat-toast");
 const { chatRealtime } = await import("@repo/chat-core/realtime-manager");
 const { useChatViewerId } = await import("./viewer-id");
 const { CachedBlockFloorContext } = await import("./use-thread-block-list");
@@ -147,6 +146,17 @@ describe("ChatProvider publishes the persisted block-list floor (#2688)", () => 
 
     expect(screen.getByTestId("floor").textContent).toBe("none");
   });
+});
+
+it("says what a resend from the outbox could not do", () => {
+  vi.mocked(flushOutbox).mockClear();
+  liveViewerId.current = "user-live";
+
+  renderProvider();
+
+  expect(flushOutbox).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ toast: chatToast }),
+  );
 });
 
 describe("ChatProvider leaves the realtime manager to the shell (#3745)", () => {

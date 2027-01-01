@@ -102,8 +102,7 @@ export type ChapterPaletteBuild = {
  *
  * **Both key sets, added here and nowhere else.** The engine returns the
  * `--accent-*` keys. Phone builds already in the stores read the same roles
- * under `--signet-accent-*` (`apps/mobile/lib/chapter-branding.ts`), so the
- * map written is `withLegacyPaletteKeys(...)`: every key twice, with equal
+ * under `--signet-accent-*`, so the map written is `withLegacyPaletteKeys(...)`: every key twice, with equal
  * values. Every path that stores or returns a palette takes it from this
  * build, so none maps keys itself. The legacy keys go when every build in
  * `apps/mobile/store/shipped-builds.json` reads the new ones. The contract

@@ -8,7 +8,6 @@ import { signetDarkTokens } from "@repo/theme/signet";
 import { fontFaces } from "@/frapp/font-faces";
 import {
   FIGTREE_FACES,
-  fieldTypeRole,
   FrappThemeProvider,
   tint,
   typeRole,
@@ -31,19 +30,6 @@ describe("FrappThemeProvider", () => {
     expect(() => renderHook(() => useFrappTheme())).toThrow(
       /within FrappThemeProvider/,
     );
-  });
-});
-
-describe("fieldTypeRole", () => {
-  it("is typeRole without the lineHeight that sits single-line field text low on iOS", () => {
-    for (const role of Object.values(signetDarkTokens.typography.role)) {
-      const full = typeRole(role);
-      expect(fieldTypeRole(role)).toEqual({
-        fontSize: full.fontSize,
-        fontFamily: full.fontFamily,
-      });
-      expect(fieldTypeRole(role)).not.toHaveProperty("lineHeight");
-    }
   });
 });
 

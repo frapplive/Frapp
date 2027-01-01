@@ -129,7 +129,7 @@ function createStyles(tokens: SignetTokens) {
       padding: tokens.spacing.lg,
       gap: tokens.spacing.sm,
       alignItems: "center",
-      // One step above the page (`lib/surfaces.ts`).
+      // One step above the page.
       backgroundColor: tokens.color.surface.surface1,
     },
     tile: {

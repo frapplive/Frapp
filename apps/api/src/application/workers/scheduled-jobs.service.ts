@@ -107,21 +107,10 @@ const POLL_EXPIRY_LOOKBACK_HOURS = 24;
  * `fetchAllPages` and reports it to Sentry — that is the alertable signal. A
  * worker that never ran logs nothing, and neither does a healthy tick with no
  * upcoming events, so `{sent: 0}` on its own distinguishes nothing.
- *
- * The database's wake check (`api_work_due`,
- * `20261127210946_wake_api_when_reminders_due.sql`) copies this window plus
- * 5 minutes, so a sleeping API is up when the window opens. Change
- * both together.
  */
 const EVENT_REMINDER_LEAD_MINUTES = 30;
 
-/**
- * Reminder lead time. `spec/behavior/tasks.md` fixes this at 1 day for tasks.
- *
- * `morning_work_pending` (`20261202204747_wake_api_for_morning_reminders.sql`) copies it, and
- * {@link OVERDUE_LOOKBACK_DAYS}, to wake a sleeping API before the
- * morning reminders; change both together.
- */
+/** Reminder lead time. `spec/behavior/tasks.md` fixes this at 1 day for tasks. */
 const DUE_SOON_LEAD_DAYS = 1;
 
 /**
@@ -135,9 +124,6 @@ const DUE_SOON_LEAD_DAYS = 1;
  * It is the window's width, not the delivery offset: a five-minute tick
  * first sees a task 55 to 60 minutes out, and one made inside its own window
  * is closer still, so the body says the time actually left (`dueInPhrase`).
- *
- * `api_work_due` (`20261127210946_wake_api_when_reminders_due.sql`) copies it
- * plus 5 minutes to wake a sleeping API; change both together.
  */
 const TIMED_TASK_DUE_SOON_LEAD_MINUTES = 60;
 
@@ -162,9 +148,6 @@ const OVERDUE_LOOKBACK_DAYS = 7;
  * the reminder that morning, and a zone on a half-hour offset still gets a
  * tick inside it. Gmail's and Todoist's daily digests work the same way: a
  * fixed morning hour in the reader's own zone, not the server's.
- *
- * `api_morning_work_due` (`20261202204747_wake_api_for_morning_reminders.sql`) wakes a
- * sleeping API before each of these hours; change both together.
  */
 const DAILY_REMINDER_FROM_HOUR = 9;
 const DAILY_REMINDER_UNTIL_HOUR = 12;
@@ -324,12 +307,7 @@ export class ScheduledJobsService {
     await this.sweepExpiredPolls(new Date());
   }
 
-  /**
-   * Five-minutely, like the poll sweep (#9181). `api_work_due`
-   * (`20261225215802_find_time_endings.sql`) wakes a sleeping API for a card
-   * whose closing time comes; one everyone has answered needs no waking,
-   * since the last answer came through this API minutes ago.
-   */
+  /** Five-minutely, like the poll sweep (#9181). */
   @ReportedCron(CronExpression.EVERY_5_MINUTES)
   async handleFindTimeEndingSweep(): Promise<void> {
     await this.sweepFindTimes(new Date());
