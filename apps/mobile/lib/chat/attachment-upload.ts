@@ -879,6 +879,7 @@ async function uploadPickedImageUntracked(
     );
     return { status: "uploaded", image: uploaded };
   } catch (err) {
+    recordUploadFailure(err);
     const retryable = canRetryUpload(err);
     // A PUT the bucket will never take says why; any other failed one reads
     // as this upload's own sentence.
@@ -893,49 +894,44 @@ async function uploadPickedImageUntracked(
   }
 }
 
-/** One try of {@link uploadPickedImage}, recorded when it fails. */
+/** One try of {@link uploadPickedImage}. */
 async function putPickedImage(
   image: PickedImage,
   requestUploadUrl: RequestSignedUpload,
   { previewUri = null, onProgress, signal }: UploadPickedImageOptions,
 ): Promise<UploadedImage> {
-  try {
-    const ticket = await requestUploadUrl(signedUploadBody(image, previewUri));
-    const { signedUrl, storagePath } = readSignedUpload(ticket);
-    const previewTicket = previewUri ? readPreviewUpload(ticket) : null;
+  const ticket = await requestUploadUrl(signedUploadBody(image, previewUri));
+  const { signedUrl, storagePath } = readSignedUpload(ticket);
+  const previewTicket = previewUri ? readPreviewUpload(ticket) : null;
 
-    // Both PUTs at once: the preview is a fraction of the original's bytes,
-    // so it adds next to nothing to the wait.
-    const [, previewOk] = await Promise.all([
-      recordUpload(() =>
-        putFile(signedUrl, image.uri, image.contentType, {
-          onProgress,
+  // Both PUTs at once: the preview is a fraction of the original's bytes,
+  // so it adds next to nothing to the wait.
+  const [, previewOk] = await Promise.all([
+    recordUpload(() =>
+      putFile(signedUrl, image.uri, image.contentType, {
+        onProgress,
+        signal,
+      }),
+    ),
+    previewTicket && previewUri
+      ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg", {
           signal,
-        }),
-      ),
-      previewTicket && previewUri
-        ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg", {
-            signal,
-          }).then(
-            () => true,
-            () => false,
-          )
-        : false,
-    ]);
+        }).then(
+          () => true,
+          () => false,
+        )
+      : false,
+  ]);
 
-    return {
-      storagePath,
-      filename: image.filename,
-      contentType: image.contentType,
-      byteSize: image.byteSize,
-      ...(previewOk && previewTicket
-        ? { previewStoragePath: previewTicket.storagePath }
-        : {}),
-    };
-  } catch (err) {
-    recordUploadFailure(err);
-    throw err;
-  }
+  return {
+    storagePath,
+    filename: image.filename,
+    contentType: image.contentType,
+    byteSize: image.byteSize,
+    ...(previewOk && previewTicket
+      ? { previewStoragePath: previewTicket.storagePath }
+      : {}),
+  };
 }
 
 /**
@@ -948,28 +944,42 @@ export function uploadPickedImage(
   return trackUpload(() => uploadPickedImageUntracked(...args));
 }
 
+/** Storage's signed upload links last two hours. */
+const LINK_GOOD_FOR_MS = 90 * 60_000;
+
+/**
+ * The links one file of a batch PUTs to, for {@link uploadPickedImage}, which
+ * asks again for a second try: the one asked for with the rest (`batch`) the
+ * first time, unless the file waited so long for its turn that it has lapsed,
+ * then ones asked for alone (`own`).
+ */
+export function batchLink(
+  batch: Promise<unknown>,
+  own: RequestSignedUpload,
+): RequestSignedUpload {
+  const lapses = batch.then(() => Date.now() + LINK_GOOD_FOR_MS);
+  // Heard only once the file's turn comes; one removed first never listens,
+  // so its failure is not left unhandled.
+  lapses.catch(() => undefined);
+  let spent = false;
+  return async (body) => {
+    if (!spent) {
+      spent = true;
+      if ((await lapses) > Date.now()) return batch;
+    }
+    return own(body);
+  };
+}
+
 /** How much of an upload has gone up, from 0 to 1. */
 export type UploadProgress = (sent: number) => void;
 
-/**
- * The phone's uploader heard nothing back: the connection went, or the app was
- * left. `failure` says so as a video's does (`ResumableUploadError`), since
- * each platform's uploader names it with a code of its own, kept in `code`.
- */
-class UnansweredUploadError extends Error {
-  readonly failure = "network";
-  readonly code: string | null;
-  constructor(cause?: unknown) {
-    super("The upload got no answer.");
-    this.name = "UnansweredUploadError";
-    this.code = codeOf(cause);
+/** The phone's copy of the file went before it was sent. */
+class UploadFileGoneError extends Error {
+  constructor() {
+    super("The file to upload has gone.");
+    this.name = "UploadFileGoneError";
   }
-}
-
-/** Whether the file at `uri` is still there to send. */
-async function isOnDisk(uri: string): Promise<boolean> {
-  const info = await FileSystem.getInfoAsync(uri).catch(() => null);
-  return info?.exists === true;
 }
 
 /**
@@ -1018,11 +1028,12 @@ async function putFile(
       if (signal?.aborted) throw error;
       // A file that has gone fails with the same code as a lost connection,
       // and that is a fault of ours to hear of.
-      throw (await isOnDisk(uri)) ? new UnansweredUploadError(error) : error;
+      const file = await FileSystem.getInfoAsync(uri).catch(() => null);
+      throw file?.exists === false ? new UploadFileGoneError() : error;
     })
     .finally(() => signal?.removeEventListener("abort", stop));
   // No answer at all is a failure with no status.
-  if (!response) throw new UnansweredUploadError();
+  if (!response) throw new Error("The upload got no answer.");
   if (response.status < 200 || response.status >= 300) {
     throw new SignedUploadError(
       storageRefusalStatus(response.status, response.body),
@@ -1318,28 +1329,13 @@ function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
   return signedUploadBody(prepared.image, prepared.described.previewUri);
 }
 
-/** A link asked for one photo on its own, as a list of one. */
-function ownChatLink(
-  channelId: string,
-  prepared: PreparedChatPhoto,
-  requestUploadUrls: RequestUploadUrls,
-  options?: { forThread?: boolean; signal?: AbortSignal },
-): Promise<unknown> {
-  return chatUploadLink(
-    requestUploadUrls,
-    channelId,
-    chatPhotoUploadBody(prepared),
-    options,
-  );
-}
-
 /**
  * PUT a prepared photo with the link `ticket` brings, returning the claim a
  * send carries. Never throws: every failure is a sentence for its tile.
  */
 async function sendChatPhoto(
   prepared: PreparedChatPhoto,
-  ticket: () => Promise<unknown>,
+  ticket: RequestSignedUpload,
   /** Told how much of the photo has gone up, 0 to 1, for its ring. */
   onProgress?: UploadProgress,
   signal?: AbortSignal,
@@ -1385,7 +1381,7 @@ export async function uploadChatPhoto(
   if (prepared.status !== "ready") return prepared;
   return sendChatPhoto(
     prepared,
-    () => ownChatLink(channelId, prepared, requestUploadUrls, options),
+    (body) => chatUploadLink(requestUploadUrls, channelId, body, options),
     onProgress,
     options?.signal,
   );
@@ -1445,9 +1441,12 @@ export function uploadChatPick(
       pick.drop(index);
       return null;
     });
-    // Heard only once the photo's turn comes; a photo removed first never
-    // listens, so its failure is not left unhandled.
-    ticket.catch(() => undefined);
+    const link = batchLink(ticket, (body) =>
+      chatUploadLink(requestUploadUrls, channelId, body, {
+        forThread,
+        signal: options?.removed?.[index],
+      }),
+    );
     let first = true;
     return async (onProgress, signal) => {
       if (!first) {
@@ -1465,20 +1464,9 @@ export function uploadChatPick(
       first = false;
       const ready = await prepared;
       if (ready.status !== "ready") return ready;
-      let asked = false;
       return sendChatPhoto(
         ready,
-        () => {
-          // The pick's link once, then one of its own, as a retry's.
-          if (asked) {
-            return ownChatLink(channelId, ready, requestUploadUrls, {
-              forThread,
-              signal,
-            });
-          }
-          asked = true;
-          return abortable(ticket, signal);
-        },
+        (body) => abortable(link(body), signal),
         onProgress,
         signal,
       );

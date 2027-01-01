@@ -24,9 +24,10 @@
  *   same as when iOS ends a suspended app.
  *
  * It never reloads while {@link ResumeUpdatesDeps.busy} says something can't be
- * interrupted (a meeting recording running in the background), and never in
- * development, Expo Go or an emergency launch, where expo-updates is off or the
- * last update already failed to start.
+ * interrupted (a meeting recording running in the background, or an upload
+ * that starts over on return), and never in development, Expo Go or an
+ * emergency launch, where expo-updates is off or the last update already
+ * failed to start.
  *
  * Pure apart from the injected ports, so the rule is tested without a phone
  * (`resume-updates.spec.ts`); `use-resume-updates.ts` binds it to expo-updates

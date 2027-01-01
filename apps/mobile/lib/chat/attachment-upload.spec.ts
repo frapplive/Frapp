@@ -17,6 +17,7 @@ import {
   takeImage,
   CAMERA_COPY,
   pickUploadAndConfirmImage,
+  batchLink,
   uploadPickedImage,
   uploadChatPhoto,
   uploadChatPick,
@@ -1697,9 +1698,10 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
  * and emailed an alert meant for refusals and crashes.
  */
 describe("an upload cut off by leaving the app", () => {
-  const LOST = { code: "ERR_FILESYSTEM_CANNOT_UPLOAD" };
   const lost = () =>
-    Object.assign(new Error("Unable to upload the file: 'lost'"), LOST);
+    Object.assign(new Error("Unable to upload the file: 'lost'"), {
+      code: "ERR_FILESYSTEM_CANNOT_UPLOAD",
+    });
   const photo = {
     uri: "file:///cache/a.jpg",
     filename: "a.jpg",
@@ -1770,6 +1772,16 @@ describe("an upload cut off by leaving the app", () => {
     // The ring starts over with it.
     expect(onProgress).toHaveBeenCalledWith(0);
     expect(uploadsInFlight()).toBe(0);
+    expect(captureUiEvent).not.toHaveBeenCalled();
+  });
+
+  it("starts over one whose turn came with the app already left", async () => {
+    move("background");
+    fs.uploadAsync.mockImplementationOnce(cutOffAfter() as never);
+    const upload = uploadPickedImage(photo, async () => TICKET);
+    expect(await settled(upload)).toBe(false);
+    move("active");
+    expect((await upload).status).toBe("uploaded");
   });
 
   it("starts over at once when the failure is heard after the member is back", async () => {
@@ -1880,26 +1892,38 @@ describe("an upload cut off by leaving the app", () => {
     ).toEqual([2, 2]);
   });
 
-  it("records a lost connection as one on either platform, and a file that has gone as an error", async () => {
-    const recorded = async (code: string) => {
+  it("asks for a photo's own link when the pick's lapsed before its turn came", async () => {
+    const own = vi.fn(async () => "own");
+    const link = batchLink(Promise.resolve("batch"), own);
+    const body = { filename: "a.jpg", content_type: "image/jpeg" } as never;
+    await Promise.resolve();
+    // Two hours on, when Storage no longer takes it.
+    const now = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.now() + 2 * 3_600_000);
+    expect(await link(body)).toBe("own");
+    now.mockRestore();
+    const fresh = batchLink(Promise.resolve("batch"), own);
+    expect([await fresh(body), await fresh(body)]).toEqual(["batch", "own"]);
+  });
+
+  it("records a lost connection as one, and a file that has gone or a crash of our own as an error", async () => {
+    const recorded = async (error: Error) => {
       vi.mocked(captureUiEvent).mockClear();
-      fs.uploadAsync.mockRejectedValueOnce(
-        Object.assign(new Error("Unable to upload"), { code }) as never,
-      );
+      fs.uploadAsync.mockRejectedValueOnce(error as never);
       await uploadPickedImage(photo, async () => TICKET);
       return vi.mocked(captureUiEvent).mock.calls.map(([, facts]) => facts);
     };
-    expect(await recorded("ERR_FILESYSTEM_CANNOT_UPLOAD")).toEqual([
+    expect(await recorded(lost())).toEqual([
       { kind: "network", status: "none", code: "ERR_FILESYSTEM_CANNOT_UPLOAD" },
     ]);
-    // Android's uploader names its module, whatever went wrong.
-    expect(await recorded("FileSystemLegacyModule")).toEqual([
-      { kind: "network", status: "none", code: "FileSystemLegacyModule" },
-    ]);
+    expect(
+      await recorded(new TypeError("uploadAsync is not a function")),
+    ).toEqual([{ kind: "error", status: "none", code: "TypeError" }]);
 
     fs.getInfoAsync.mockResolvedValue({ exists: false } as never);
-    expect(await recorded("ERR_FILESYSTEM_CANNOT_UPLOAD")).toEqual([
-      { kind: "error", status: "none", code: "ERR_FILESYSTEM_CANNOT_UPLOAD" },
+    expect(await recorded(lost())).toEqual([
+      { kind: "error", status: "none", code: "UploadFileGoneError" },
     ]);
   });
 });

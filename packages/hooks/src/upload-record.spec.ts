@@ -51,13 +51,18 @@ describe("recordUploadFailure", () => {
       { kind: "network", status: "none", code: "ERR_UNABLE_TO_UPLOAD" },
     ],
     [
-      // `UnansweredUploadError`, which the phone's photo and file uploads throw.
-      "a photo whose phone lost its connection, by the platform's own code",
-      Object.assign(new Error("The upload got no answer."), {
-        failure: "network",
+      "a photo whose iPhone lost its connection (2027-01-01)",
+      Object.assign(new Error("Unable to upload the file"), {
         code: "ERR_FILESYSTEM_CANNOT_UPLOAD",
       }),
       { kind: "network", status: "none", code: "ERR_FILESYSTEM_CANNOT_UPLOAD" },
+    ],
+    [
+      "a photo whose Android phone lost its connection",
+      Object.assign(new Error("Software caused connection abort"), {
+        code: "FileSystemLegacyModule",
+      }),
+      { kind: "network", status: "none", code: "FileSystemLegacyModule" },
     ],
   ])("records %s", (_what, error, properties) => {
     recordUploadFailure(error);

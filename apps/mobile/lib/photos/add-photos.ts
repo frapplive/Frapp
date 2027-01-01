@@ -1,11 +1,14 @@
-import type {
-  AddAlbumPhotosInput,
-  AlbumUploadFile,
-  AlbumUploadTicket,
+import {
+  canRetryUpload,
+  type AddAlbumPhotosInput,
+  type AlbumUploadFile,
+  type AlbumUploadTicket,
 } from "@repo/hooks";
+import { againOnReturn } from "@/lib/return-from-background";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import { ALBUM_ADD_MAX, PHOTOS_COPY } from "@repo/validation";
 import {
+  batchLink,
   pickImages,
   takeImage,
   uploadPickedImage,
@@ -145,29 +148,29 @@ async function sendAlbumPhotosUntracked(
   );
   const tickets =
     images.length > 0
-      ? await deps.requestTickets(
-          images.map((image, at) => ({
-            filename: image.filename,
-            content_type: image.contentType,
-            size_bytes: image.byteSize,
-            ...(described[at]!.previewUri ? { with_preview: true } : {}),
-          })),
+      ? await againOnReturn(
+          () =>
+            deps.requestTickets(
+              images.map((image, at) => ({
+                filename: image.filename,
+                content_type: image.contentType,
+                size_bytes: image.byteSize,
+                ...(described[at]!.previewUri ? { with_preview: true } : {}),
+              })),
+            ),
+          { worthAnother: canRetryUpload },
         )
       : [];
+  const links = images.map((_, at) =>
+    batchLink(
+      Promise.resolve(tickets[at]),
+      async (body) => (await deps.requestTickets([body]))[0],
+    ),
+  );
 
-  const uploaded = await inPool(images, UPLOADS_AT_ONCE, (image, at) => {
-    // The link asked for with the rest once, then one of the photo's own.
-    let asked = false;
-    return upload(
-      image,
-      async (body) => {
-        if (asked) return (await deps.requestTickets([body]))[0];
-        asked = true;
-        return tickets[at];
-      },
-      { previewUri: described[at]!.previewUri },
-    );
-  });
+  const uploaded = await inPool(images, UPLOADS_AT_ONCE, (image, at) =>
+    upload(image, links[at]!, { previewUri: described[at]!.previewUri }),
+  );
 
   const uploads: NonNullable<AddAlbumPhotosInput["uploads"]> = [];
   const failed: PickedImage[] = [];

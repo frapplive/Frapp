@@ -46,7 +46,7 @@ export async function againOnReturn<T>(
     try {
       return await attempt();
     } catch (error) {
-      if (!left || signal?.aborted || !worthAnother(error)) throw error;
+      if (!left || !worthAnother(error)) throw error;
     } finally {
       leaving.remove();
     }
