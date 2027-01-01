@@ -196,17 +196,15 @@ export function chapterIdentityFieldDiff(
   field: keyof ChapterIdentityDraft,
   next: string,
 ): ChapterTabBranding {
-  const typed = next.trim();
-  switch (field) {
-    case "greekLetters":
-      return { greek_letters: typed };
-    case "designation":
-      return { designation: typed };
-    case "schoolShort":
-      return { school_short: typed };
-    case "foundedYear":
-      return { founded_at: parseFoundedYear(typed) };
-  }
+  if (field === "foundedYear") return { founded_at: parseFoundedYear(next) };
+  const key = (
+    {
+      greekLetters: "greek_letters",
+      designation: "designation",
+      schoolShort: "school_short",
+    } as const
+  )[field];
+  return { [key]: next.trim() };
 }
 
 /**
