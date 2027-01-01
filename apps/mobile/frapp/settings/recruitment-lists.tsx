@@ -1,25 +1,15 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
-  NEW_STAGE_AFTER,
-  stageListEdits,
-  renameStageLabel,
-  stagePlaces,
-  stageRows,
-  tagMenuEntries,
-  useStageRename,
-  useTagEditing,
+  useNameForm,
+  useNewStageForm,
+  useStagesList,
+  useTagsList,
   type NameEditorProps,
 } from "@repo/hooks/recruitment-lists-model";
+import { RECRUITMENT_WORDS as WORDS } from "@repo/hooks/recruitment-settings";
 import {
-  RECRUITMENT_WORDS as WORDS,
-  useRecruitmentStages,
-  useRecruitmentTags,
-} from "@repo/hooks/recruitment-settings";
-import {
-  CONTROL_WORDS,
-  OFFLINE_WORD,
   RUSH_STAGE_LABEL_MAX,
   RUSH_TAG_LABEL_MAX,
   type RushStageCategory,
@@ -27,9 +17,7 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
 import { KindBar } from "@repo/ui/phone/kind-mark";
-import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { Dialog } from "@repo/ui/phone/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
@@ -41,9 +29,11 @@ import { Sheet } from "@repo/ui/phone/sheet";
 import { AddLine } from "@repo/ui/phone/add-line";
 import { Sortable } from "@repo/ui/phone/sortable";
 import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "@repo/ui/phone/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
+import { ConfirmDelete } from "./roles-parts";
 
 /**
  * Settings › Chapter › Recruitment's Stages and Tags on the phone (3F9,
@@ -58,115 +48,106 @@ export const RECRUITMENT_TITLE = featurePage("recruitment").title;
 
 const tell = tellAs("recruitment-lists: line");
 
+/** The rows of one of Recruitment's tools while they are read. */
+function ToolLoading({ label }: { label: string }) {
+  return (
+    <Skeleton label={label}>
+      <Group>
+        <SkeletonRow lead="none" size="base" />
+        <SkeletonRow lead="none" size="base" />
+        <SkeletonRow lead="none" size="base" />
+      </Group>
+    </Skeleton>
+  );
+}
+
 export function StagesScreen() {
   const { isOffline } = useConnection();
-  const stages = useRecruitmentStages({ tell });
-  const edits = stageListEdits(stages.drafts, stages.change, tell);
-  const { setRenaming, nameEditor } = useStageRename(edits.replace);
-  const [adding, setAdding] = useState(false);
-  const loaded = !stages.pipeline.isPending && !stages.pipeline.isError;
-  const manage = stages.access.manage && !isOffline;
-  const rows = stageRows(stages.drafts);
-
-  let body = null;
-  if (stages.pipeline.isError) {
-    body = (
-      <ErrorCard
-        title={WORDS.stages.loadFailed}
-        error={stages.pipeline.error}
-        onRetry={() => void stages.pipeline.refetch()}
-      />
-    );
-  } else if (loaded) {
-    body = (
+  const stages = useStagesList({ tell, isOffline });
+  const { shows, failed, newStage } = stages;
+  return (
+    <Screen
+      bar={{
+        backTo: RECRUITMENT_TITLE,
+        main:
+          shows === "read" && stages.canManage
+            ? {
+                label: WORDS.stages.newStage,
+                symbol: "plus",
+                unmet: newStage.unmet,
+                onPress: () => newStage.setOpen(true),
+              }
+            : undefined,
+      }}
+      header={<Header title={WORDS.stages.title} />}
+    >
       <View style={styles.stack}>
-        {stages.access.manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
-        <Sortable
-          label={WORDS.stages.title}
-          movable={manage && rows.some(({ row }) => !row.fixed)}
-          onMove={edits.move}
-          rows={rows.map(({ draft, colour, row }) => ({
-            ...row,
-            lead: <KindBar color={colour} />,
-            trailing: manage ? (
-              <View style={styles.stageTools}>
-                <IconButton
-                  track="recruitment-lists: rename stage label"
-                  size="small"
-                  symbol="edit"
-                  label={renameStageLabel(draft.label)}
-                  onPress={() => setRenaming(draft)}
-                />
-                <Switch
-                  track="recruitment-lists: show"
-                  label={WORDS.stages.show(draft.label)}
-                  checked={!draft.hidden}
-                  onCheckedChange={(shown) =>
-                    edits.replace(draft.rowKey, { hidden: !shown })
-                  }
-                />
-              </View>
-            ) : undefined,
-          }))}
-        />
+        {failed ? <ErrorCard {...failed} /> : null}
+        {shows === "loading" ? (
+          <ToolLoading label={WORDS.stages.loading} />
+        ) : shows ? (
+          <>
+            {stages.canManage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
+            <Sortable
+              label={WORDS.stages.title}
+              movable={stages.movable}
+              onMove={stages.move}
+              rows={stages.rows.map(({ colour, row, rename, shown }) => ({
+                ...row,
+                lead: <KindBar color={colour} />,
+                trailing: stages.editable ? (
+                  <View style={styles.stageTools}>
+                    <IconButton
+                      track="recruitment-lists: rename stage label"
+                      size="small"
+                      symbol="edit"
+                      label={rename.label}
+                      onPress={rename.open}
+                    />
+                    <Switch
+                      track="recruitment-lists: show"
+                      label={shown.label}
+                      checked={shown.checked}
+                      onCheckedChange={shown.change}
+                    />
+                  </View>
+                ) : undefined,
+              }))}
+            />
+          </>
+        ) : null}
         {stages.problem ? (
           <GroupNote tone="bad" alert>
             {stages.problem}
           </GroupNote>
         ) : null}
       </View>
-    );
-  }
-  return (
-    <Screen
-      bar={{
-        backTo: RECRUITMENT_TITLE,
-        main:
-          loaded && stages.access.manage
-            ? {
-                label: WORDS.stages.newStage,
-                symbol: "plus",
-                unmet: isOffline ? OFFLINE_WORD : null,
-                onPress: () => setAdding(true),
-              }
-            : undefined,
-      }}
-      header={<Header title={WORDS.stages.title} />}
-    >
-      {body}
-      <NameSheet {...nameEditor} />
-      {adding ? (
+      <NameSheet {...stages.nameEditor} />
+      {newStage.open ? (
         <NewStage
-          places={stagePlaces(stages.drafts)}
-          onClose={() => setAdding(false)}
-          onAdd={edits.add}
+          places={newStage.places}
+          onClose={() => newStage.setOpen(false)}
+          onAdd={newStage.add}
         />
       ) : null}
     </Screen>
   );
 }
 
+type NewStageProps = {
+  places: ReturnType<typeof useStagesList>["newStage"]["places"];
+} & Parameters<typeof useNewStageForm>[0];
+
 /** A new stage: its name, and the one it goes after. */
-function NewStage({
-  places,
-  onClose,
-  onAdd,
-}: {
-  places: ReturnType<typeof stagePlaces>;
-  onClose: () => void;
-  onAdd: (category: RushStageCategory, name: string) => void;
-}) {
-  const [after, setAfter] = useState(NEW_STAGE_AFTER);
+function NewStage({ places, onClose, onAdd }: NewStageProps) {
+  const { after, setAfter, onSave } = useNewStageForm({ onAdd, onClose });
   return (
     <NameForm
       title={WORDS.stages.newStage}
       value=""
       maxLength={RUSH_STAGE_LABEL_MAX}
       onClose={onClose}
-      onSave={(name) => {
-        onAdd(after, name);
-        onClose();
-      }}
+      onSave={onSave}
     >
       <Group>
         <Row
@@ -189,103 +170,53 @@ function NewStage({
 
 export function TagsScreen() {
   const { isOffline } = useConnection();
-  const tags = useRecruitmentTags({ tell });
-  const { setRenaming, nameEditor, deleting, setDeleting, confirmDelete } =
-    useTagEditing(tags);
-  // The empty list's button puts the line to type the first tag in its place.
-  const [adding, setAdding] = useState(false);
-  const manage = tags.access.manage;
-  const none = tags.tags.length === 0 && !adding;
-
-  let body = null;
-  if (tags.pipeline.isError) {
-    body = (
-      <ErrorCard
-        title={WORDS.tags.loadFailed}
-        error={tags.pipeline.error}
-        onRetry={() => void tags.pipeline.refetch()}
-      />
-    );
-  } else if (!tags.pipeline.isPending) {
-    body = (
-      <View style={styles.stack}>
-        {manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
-        {none ? (
-          <Group>
-            <EmptyPlace
-              place="tags"
-              onAdd={manage ? () => setAdding(true) : undefined}
-              unmet={isOffline ? OFFLINE_WORD : null}
-            />
-          </Group>
-        ) : (
-          <Group>
-            {tags.tags.map((tag) => (
-              <Row
-                key={tag.id}
-                size="base"
-                title={tag.label}
-                menu={
-                  manage
-                    ? tagMenuEntries(tag, {
-                        offline: isOffline,
-                        icons: {
-                          rename: "edit" as const,
-                          delete: "delete" as const,
-                        },
-                        onRename: setRenaming,
-                        onDelete: setDeleting,
-                      })
-                    : undefined
-                }
-              />
-            ))}
-            {manage && !tags.full ? (
-              <AddLine
-                autoFocus={adding}
-                label={WORDS.tags.add}
-                placeholder={WORDS.tags.add}
-                maxLength={RUSH_TAG_LABEL_MAX}
-                disabled={isOffline}
-                ruled={false}
-                onAdd={tags.add}
-              />
-            ) : null}
-          </Group>
-        )}
-        {manage && tags.full ? <GroupNote>{WORDS.tagsFull}</GroupNote> : null}
-      </View>
-    );
-  }
+  const list = useTagsList({ tell, isOffline });
+  const { shows, failed, deletion } = list;
   return (
     <Screen
       bar={{ backTo: RECRUITMENT_TITLE }}
       header={<Header title={WORDS.tags.title} />}
     >
-      {body}
-      <NameSheet {...nameEditor} />
-      <Dialog
-        track="recruitment-lists: delete title"
-        open={deleting !== null}
-        title={deleting ? WORDS.tags.deleteTitle(deleting.label) : ""}
-        line={WORDS.tags.deleteBody}
-        onClose={() => setDeleting(null)}
-        actions={
+      <View style={styles.stack}>
+        {failed ? <ErrorCard {...failed} /> : null}
+        {shows === "loading" ? (
+          <ToolLoading label={WORDS.tags.loading} />
+        ) : shows ? (
           <>
-            <Button
-              variant="quiet"
-              label={CONTROL_WORDS.cancel}
-              onPress={() => setDeleting(null)}
-            />
-            <Button
-              variant="danger"
-              label={WORDS.tags.deleteAction}
-              pending={tags.pending}
-              unmet={isOffline ? OFFLINE_WORD : null}
-              onPress={confirmDelete}
-            />
+            {list.canManage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
+            <Group>
+              {list.empty ? <EmptyPlace place="tags" {...list.empty} /> : null}
+              {list.tags.map((tag) => (
+                <Row
+                  key={tag.id}
+                  size="base"
+                  title={tag.label}
+                  menu={list.canManage ? list.menuOf(tag) : undefined}
+                />
+              ))}
+              {list.addLine ? (
+                <AddLine
+                  label={WORDS.tags.add}
+                  placeholder={WORDS.tags.add}
+                  maxLength={RUSH_TAG_LABEL_MAX}
+                  ruled={false}
+                  {...list.addLine}
+                />
+              ) : null}
+            </Group>
+            {list.full ? <GroupNote>{WORDS.tagsFull}</GroupNote> : null}
           </>
-        }
+        ) : null}
+      </View>
+      <NameSheet {...list.nameEditor} />
+      <ConfirmDelete
+        track="recruitment-lists: delete title"
+        open={deletion.open}
+        onClose={deletion.cancel}
+        words={deletion.words}
+        unmet={deletion.unmet}
+        pending={deletion.pending}
+        onConfirm={deletion.confirm}
       />
     </Screen>
   );
@@ -310,21 +241,20 @@ function NameForm({
   /** What else there is to say of it, under its name. */
   children?: ReactNode;
 }) {
-  const [name, setName] = useState(value);
-  const trimmed = name.trim();
-  const save = () => {
-    if (trimmed) onSave(trimmed);
-  };
+  const { name, setName, changed, unmet, save } = useNameForm({
+    value,
+    onSave,
+  });
   return (
     <Sheet
       track="recruitment-lists: title"
       open
       onClose={onClose}
       title={title}
-      changed={name !== value}
+      changed={changed}
       commit={{
         label: WORDS.save,
-        unmet: trimmed ? null : WORDS.nameMissing,
+        unmet,
         onPress: save,
       }}
     >

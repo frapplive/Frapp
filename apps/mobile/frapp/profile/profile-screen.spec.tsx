@@ -715,6 +715,27 @@ describe("a custom status's Clear after on the phone", () => {
     expect(() => field("Set a custom status")).toThrow();
   });
 
+  it("holds the sheet while a line saves, and sends it once", async () => {
+    state.settingsData = { status: "online" };
+    let saved!: () => void;
+    state.settings.mockReturnValueOnce(
+      new Promise<void>((resolve) => (saved = resolve)),
+    );
+    await draw(<ProfileScreen />);
+    await press("Status, Online");
+    await act(async () =>
+      field("Set a custom status").props.onChangeText("At the library"),
+    );
+    await pressDone();
+    await pressDone();
+    await press("Cancel");
+    expect(text()).not.toContain("Discard your changes?");
+    expect(field("Set a custom status").props.value).toBe("At the library");
+    expect(state.settings).toHaveBeenCalledTimes(1);
+    await act(async () => saved());
+    expect(() => field("Set a custom status")).toThrow();
+  });
+
   it("a changed Clear after alone is written", async () => {
     state.settingsData = NEVER_CLEARS;
     await draw(<ProfileScreen />);
