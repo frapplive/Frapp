@@ -75,7 +75,10 @@ export interface IRushBountyRepository {
     chapterId: string,
     bountyIds: readonly string[],
   ): Promise<RushBountyClaim[]>;
-  findClaim(chapterId: string, claimId: string): Promise<RushBountyClaim | null>;
+  findClaim(
+    chapterId: string,
+    claimId: string,
+  ): Promise<RushBountyClaim | null>;
 
   /** Starts a claim under a lock on the bounty (`take_rush_bounty`). */
   take(

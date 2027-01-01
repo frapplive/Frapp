@@ -77,12 +77,24 @@ function setUp(keys: Record<string, string[]> = {}) {
     endBounty: jest.fn().mockResolvedValue(bounty()),
     listClaims: jest.fn().mockResolvedValue([]),
     findClaim: jest.fn().mockResolvedValue(claim()),
-    take: jest.fn(async (_chapter, _bounty, member, status, proof, candidate) => ({
-      ok: true as const,
-      claim: claim({ member_id: member, status, proof_note: proof, candidate_id: candidate }),
-    })),
+    take: jest.fn(
+      async (_chapter, _bounty, member, status, proof, candidate) => ({
+        ok: true as const,
+        claim: claim({
+          member_id: member,
+          status,
+          proof_note: proof,
+          candidate_id: candidate,
+        }),
+      }),
+    ),
     turnIn: jest.fn(async (_chapter, id, member, proof, candidate) =>
-      claim({ id, member_id: member, proof_note: proof, candidate_id: candidate }),
+      claim({
+        id,
+        member_id: member,
+        proof_note: proof,
+        candidate_id: candidate,
+      }),
     ),
     giveBack: jest.fn().mockResolvedValue(claim({ status: 'given_back' })),
     sendBack: jest.fn().mockResolvedValue(claim({ status: 'sent_back' })),
@@ -141,8 +153,12 @@ describe('RushBountyService', () => {
     it('says a bounty taken down can’t be changed', async () => {
       const { service, repo } = setUp();
       repo.updateBounty.mockResolvedValueOnce(null);
-      repo.findBounty.mockResolvedValueOnce(bounty({ ended_at: '2027-01-02T00:00:00Z' }));
-      await expect(service.change(CHAPTER, 'b-1', { points: 5 })).rejects.toMatchObject({
+      repo.findBounty.mockResolvedValueOnce(
+        bounty({ ended_at: '2027-01-02T00:00:00Z' }),
+      );
+      await expect(
+        service.change(CHAPTER, 'b-1', { points: 5 }),
+      ).rejects.toMatchObject({
         body: { code: 'rush_bounty.ended' },
       });
     });
@@ -170,7 +186,12 @@ describe('RushBountyService', () => {
       const { service, repo } = setUp();
       repo.findBounty.mockResolvedValue(bounty({ seats: 3 }));
       repo.listClaims.mockResolvedValueOnce([
-        claim({ id: 'c-9', status: 'working', proof_note: null, turned_in_at: null }),
+        claim({
+          id: 'c-9',
+          status: 'working',
+          proof_note: null,
+          turned_in_at: null,
+        }),
       ]);
       await service.turnIn(CHAPTER, MEMBER, 'b-1', {
         proof_note: 'Two hours at the table',
@@ -201,7 +222,10 @@ describe('RushBountyService', () => {
       const { service, repo } = setUp();
       repo.findBounty.mockResolvedValue(bounty({ needs_prospect: true }));
       await expect(
-        service.turnIn(CHAPTER, MEMBER, 'b-1', { proof_note: 'Met', candidate_id: null }),
+        service.turnIn(CHAPTER, MEMBER, 'b-1', {
+          proof_note: 'Met',
+          candidate_id: null,
+        }),
       ).rejects.toMatchObject({ body: { code: 'rush_bounty.needs_prospect' } });
     });
 
@@ -239,19 +263,21 @@ describe('RushBountyService', () => {
       const { service, repo } = setUp();
       repo.giveBack.mockResolvedValueOnce(null);
       repo.findClaim.mockResolvedValueOnce(claim({ member_id: OTHER }));
-      await expect(service.giveBack(CHAPTER, MEMBER, 'c-1')).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+      await expect(
+        service.giveBack(CHAPTER, MEMBER, 'c-1'),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
   describe('checking', () => {
     it('never lets a member confirm their own claim, whatever its state', async () => {
       const { service, repo } = setUp();
-      repo.findClaim.mockResolvedValueOnce(claim({ member_id: CHAIR, status: 'confirmed' }));
-      await expect(service.confirm(CHAPTER, CHAIR, 'c-1')).rejects.toBeInstanceOf(
-        NotAllowedError,
+      repo.findClaim.mockResolvedValueOnce(
+        claim({ member_id: CHAIR, status: 'confirmed' }),
       );
+      await expect(
+        service.confirm(CHAPTER, CHAIR, 'c-1'),
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.confirm).not.toHaveBeenCalled();
     });
 
@@ -274,9 +300,9 @@ describe('RushBountyService', () => {
     it('says a claim another key holder decided first has moved', async () => {
       const { service, repo } = setUp();
       repo.confirm.mockResolvedValueOnce(null);
-      await expect(service.confirm(CHAPTER, CHAIR, 'c-1')).rejects.toBeInstanceOf(
-        ConflictError,
-      );
+      await expect(
+        service.confirm(CHAPTER, CHAIR, 'c-1'),
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('keeps the send-back reason out of the push', async () => {
@@ -289,7 +315,9 @@ describe('RushBountyService', () => {
     it('keeps the decision when the push fails', async () => {
       const { service, notifications } = setUp();
       notifications.notifyUser.mockRejectedValueOnce(new Error('push down'));
-      await expect(service.confirm(CHAPTER, CHAIR, 'c-1')).resolves.toMatchObject({
+      await expect(
+        service.confirm(CHAPTER, CHAIR, 'c-1'),
+      ).resolves.toMatchObject({
         status: 'confirmed',
       });
     });
@@ -312,7 +340,12 @@ describe('RushBountyService', () => {
       repo.listBounties.mockResolvedValueOnce([bounty({ seats: 2 })]);
       repo.listClaims.mockResolvedValueOnce([
         claim({ id: 'c-1', member_id: OTHER, status: 'turned_in' }),
-        claim({ id: 'c-2', member_id: MEMBER, status: 'working', proof_note: null }),
+        claim({
+          id: 'c-2',
+          member_id: MEMBER,
+          status: 'working',
+          proof_note: null,
+        }),
         claim({ id: 'c-3', member_id: 'member-3', status: 'given_back' }),
       ]);
       repo.earnedInSeason.mockResolvedValueOnce([
@@ -333,14 +366,20 @@ describe('RushBountyService', () => {
     });
 
     it('shows a key holder what waits, with proof, and never their own to decide', async () => {
-      const { service, repo } = setUp({ [CHAIR]: ['rush:bounties', 'rush:add'] });
+      const { service, repo } = setUp({
+        [CHAIR]: ['rush:bounties', 'rush:add'],
+      });
       repo.listClaims.mockResolvedValueOnce([
         claim({ id: 'c-1', member_id: MEMBER }),
         claim({ id: 'c-2', member_id: CHAIR }),
       ]);
       const board = await service.board(CHAPTER, CHAIR);
       expect(board.to_check).toEqual([
-        expect.objectContaining({ id: 'c-1', proof_note: 'Brought Sam', can_decide: true }),
+        expect.objectContaining({
+          id: 'c-1',
+          proof_note: 'Brought Sam',
+          can_decide: true,
+        }),
         expect.objectContaining({ id: 'c-2', can_decide: false }),
       ]);
     });

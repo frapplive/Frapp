@@ -65,7 +65,10 @@ export class PostRushBountyDto {
   @MaxLength(RUSH_BOUNTY_DETAILS_MAX)
   details?: string | null;
 
-  @ApiProperty({ minimum: RUSH_BOUNTY_POINTS_MIN, maximum: RUSH_BOUNTY_POINTS_MAX })
+  @ApiProperty({
+    minimum: RUSH_BOUNTY_POINTS_MIN,
+    maximum: RUSH_BOUNTY_POINTS_MAX,
+  })
   @IsInt()
   @Min(RUSH_BOUNTY_POINTS_MIN)
   @Max(RUSH_BOUNTY_POINTS_MAX)
@@ -76,7 +79,8 @@ export class PostRushBountyDto {
     nullable: true,
     minimum: 1,
     maximum: RUSH_BOUNTY_PER_MEMBER_MAX,
-    description: 'Times one member can be paid for it. Null or left out: every time.',
+    description:
+      'Times one member can be paid for it. Null or left out: every time.',
   })
   @IsOptional()
   @IsInt()
@@ -164,7 +168,8 @@ export class TurnInRushBountyDto {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'The prospect it was for. Needed when the bounty asks for one.',
+    description:
+      'The prospect it was for. Needed when the bounty asks for one.',
   })
   @IsOptional()
   @IsUUID()
@@ -292,7 +297,11 @@ export class RushBountyViewDto implements RushBountyView {
   @ApiProperty({ type: Number, nullable: true })
   seats: number | null;
 
-  @ApiProperty({ type: Number, nullable: true, description: 'Null when it has no seats.' })
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Null when it has no seats.',
+  })
   seats_left: number | null;
 
   @ApiProperty()
@@ -304,7 +313,9 @@ export class RushBountyViewDto implements RushBountyView {
   @ApiProperty({ description: 'Still taking claims.' })
   open: boolean;
 
-  @ApiProperty({ description: 'Times the caller was paid for it or has it in play.' })
+  @ApiProperty({
+    description: 'Times the caller was paid for it or has it in play.',
+  })
   mine: number;
 
   @ApiProperty({ description: 'The caller can start a claim on it now.' })
@@ -339,7 +350,8 @@ export class RushBountyClaimViewDto implements RushBountyClaimView {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Null for a caller who is neither its member nor runs bounties.',
+    description:
+      'Null for a caller who is neither its member nor runs bounties.',
   })
   proof_note: string | null;
 

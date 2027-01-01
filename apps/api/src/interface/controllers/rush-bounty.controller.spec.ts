@@ -11,9 +11,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 const RUNNER_ROUTES = ['post', 'change', 'end', 'confirm', 'sendBack'] as const;
 const EARNER_ROUTES = ['take', 'turnIn', 'giveBack'] as const;
 type Route =
-  | (typeof RUNNER_ROUTES)[number]
-  | (typeof EARNER_ROUTES)[number]
-  | 'board';
+  (typeof RUNNER_ROUTES)[number] | (typeof EARNER_ROUTES)[number] | 'board';
 
 const guardFor = (permissions: readonly string[]) => {
   const from = (table: string) => {
@@ -63,9 +61,9 @@ describe('RushBountyController permissions', () => {
   it.each(RUNNER_ROUTES)('%s takes rush:bounties', async (route) => {
     const member = [SystemPermissions.MEMBERS_VIEW, ...RUSH_MEMBER_PERMISSIONS];
     expect(member).not.toContain(SystemPermissions.RUSH_BOUNTIES);
-    await expect(guardFor(member).canActivate(contextFor(route))).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      guardFor(member).canActivate(contextFor(route)),
+    ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
       guardFor([
         SystemPermissions.MEMBERS_VIEW,
@@ -91,9 +89,14 @@ describe('RushBountyController permissions', () => {
 
   it('opens the board to either key, and to neither refuses it', async () => {
     await expect(
-      guardFor([SystemPermissions.MEMBERS_VIEW]).canActivate(contextFor('board')),
+      guardFor([SystemPermissions.MEMBERS_VIEW]).canActivate(
+        contextFor('board'),
+      ),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    for (const key of [SystemPermissions.RUSH_ADD, SystemPermissions.RUSH_BOUNTIES]) {
+    for (const key of [
+      SystemPermissions.RUSH_ADD,
+      SystemPermissions.RUSH_BOUNTIES,
+    ]) {
       await expect(
         guardFor([SystemPermissions.MEMBERS_VIEW, key]).canActivate(
           contextFor('board'),

@@ -469,8 +469,10 @@ export class RushBountyService {
       }
       return null;
     }
-    const [prospect]: RushBountyProspect[] =
-      await this.bounties.findProspects(chapterId, [candidateId]);
+    const [prospect]: RushBountyProspect[] = await this.bounties.findProspects(
+      chapterId,
+      [candidateId],
+    );
     if (!prospect) throw new NotFoundError('Prospect not found');
     if (prospect.user_id === userId) {
       throw new NotAllowedError('You can’t turn in a bounty for yourself');
@@ -505,7 +507,8 @@ export class RushBountyService {
   private async todayFor(userId: string): Promise<string> {
     let zone: string | null = null;
     try {
-      zone = (await this.notifications.timeZonesFor([userId])).get(userId) ?? null;
+      zone =
+        (await this.notifications.timeZonesFor([userId])).get(userId) ?? null;
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'warning',
@@ -559,7 +562,8 @@ function cleanText(text: string | null): string | null {
 
 function isOpen(bounty: RushBounty, today: string): boolean {
   return (
-    bounty.ended_at === null && (bounty.ends_on === null || bounty.ends_on >= today)
+    bounty.ended_at === null &&
+    (bounty.ends_on === null || bounty.ends_on >= today)
   );
 }
 
@@ -596,7 +600,8 @@ function bountyView(
     bounty.seats === null ? null : Math.max(0, bounty.seats - live.length);
   const open = isOpen(bounty, today);
   const inPlay = mine.some((claim) => OPEN_STATUSES.has(claim.status));
-  const underLimit = bounty.per_member === null || mine.length < bounty.per_member;
+  const underLimit =
+    bounty.per_member === null || mine.length < bounty.per_member;
   return {
     id: bounty.id,
     title: bounty.title,
@@ -610,7 +615,11 @@ function bountyView(
     open,
     mine: mine.length,
     can_start:
-      canEarn && open && !inPlay && underLimit && (seatsLeft === null || seatsLeft > 0),
+      canEarn &&
+      open &&
+      !inPlay &&
+      underLimit &&
+      (seatsLeft === null || seatsLeft > 0),
     posted_by_name: memberLabel(names.get(bounty.posted_by), bounty.posted_by),
   };
 }

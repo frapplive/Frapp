@@ -92,7 +92,9 @@ describe('SupabaseRushBountyRepository — tenant scope', () => {
 
   it('finds only the caller chapter’s open season', async () => {
     await expect(
-      harness.expectTenantScoped(CHAPTER_B, () => repo.findOpenSeason(CHAPTER_B)),
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findOpenSeason(CHAPTER_B),
+      ),
     ).resolves.toMatchObject({ id: SEASON_B });
   });
 
@@ -102,7 +104,9 @@ describe('SupabaseRushBountyRepository — tenant scope', () => {
     );
     expect(listed.map((row) => row.id)).toEqual([BOUNTY_B]);
     await expect(
-      harness.expectTenantScoped(CHAPTER_B, () => repo.findBounty(CHAPTER_B, BOUNTY_A)),
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findBounty(CHAPTER_B, BOUNTY_A),
+      ),
     ).resolves.toBeNull();
   });
 
@@ -113,10 +117,14 @@ describe('SupabaseRushBountyRepository — tenant scope', () => {
       ),
     ).resolves.toBeNull();
     await expect(
-      harness.expectTenantScoped(CHAPTER_B, () => repo.endBounty(CHAPTER_B, BOUNTY_A)),
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.endBounty(CHAPTER_B, BOUNTY_A),
+      ),
     ).resolves.toBeNull();
     await expect(
-      harness.expectTenantScoped(CHAPTER_B, () => repo.endBounty(CHAPTER_B, BOUNTY_B)),
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.endBounty(CHAPTER_B, BOUNTY_B),
+      ),
     ).resolves.toMatchObject({ id: BOUNTY_B });
   });
 
@@ -142,7 +150,9 @@ describe('SupabaseRushBountyRepository — tenant scope', () => {
     );
     expect(listed.map((row) => row.id)).toEqual([CLAIM_B]);
     await expect(
-      harness.expectTenantScoped(CHAPTER_B, () => repo.findClaim(CHAPTER_B, CLAIM_A)),
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findClaim(CHAPTER_B, CLAIM_A),
+      ),
     ).resolves.toBeNull();
   });
 
@@ -165,12 +175,16 @@ describe('SupabaseRushBountyRepository — tenant scope', () => {
   });
 
   it('never lets the claim’s member send it back', async () => {
-    await expect(repo.sendBack(CHAPTER_B, CLAIM_B, USER_SHARED, 'No')).resolves.toBeNull();
+    await expect(
+      repo.sendBack(CHAPTER_B, CLAIM_B, USER_SHARED, 'No'),
+    ).resolves.toBeNull();
   });
 
   it('sums rush points within the chapter and season', async () => {
     await expect(
-      harness.expectTenantScoped(CHAPTER_B, () => repo.earnedInSeason(CHAPTER_B, SEASON_B)),
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.earnedInSeason(CHAPTER_B, SEASON_B),
+      ),
     ).resolves.toEqual([{ member_id: USER_SHARED, earned: 100 }]);
   });
 
@@ -179,7 +193,9 @@ describe('SupabaseRushBountyRepository — tenant scope', () => {
       harness.expectTenantScoped(CHAPTER_B, () =>
         repo.findProspects(CHAPTER_B, [CAND_A, CAND_B]),
       ),
-    ).resolves.toEqual([expect.objectContaining({ id: CAND_B, display_name: 'Sam' })]);
+    ).resolves.toEqual([
+      expect.objectContaining({ id: CAND_B, display_name: 'Sam' }),
+    ]);
   });
 
   it('takes and confirms through functions that take the chapter', async () => {

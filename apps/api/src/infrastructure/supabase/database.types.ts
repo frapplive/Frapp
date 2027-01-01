@@ -1273,7 +1273,11 @@ export interface Database {
        * claim isn't turned in or the decider is its member. Service role only.
        */
       confirm_rush_bounty_claim: {
-        Args: { p_claim_id: string; p_chapter_id: string; p_decided_by: string };
+        Args: {
+          p_claim_id: string;
+          p_chapter_id: string;
+          p_decided_by: string;
+        };
         Returns: RushBountyClaim[];
       };
       /**

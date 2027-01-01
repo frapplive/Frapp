@@ -202,7 +202,9 @@ export class RushBountyController {
   @Post('claims/:claimId/give-back')
   @HttpCode(200)
   @RequirePermissions(SystemPermissions.RUSH_ADD)
-  @ApiOperation({ summary: 'Give back the caller’s own claim before it is paid' })
+  @ApiOperation({
+    summary: 'Give back the caller’s own claim before it is paid',
+  })
   @ApiOkResponse({ type: RushBountyClaimDto })
   @ApiConflictResponse({ description: '`code: rush_bounty.claim_moved`' })
   @FeatureEvent('rush-bounty-given-back')
@@ -236,7 +238,8 @@ export class RushBountyController {
   @HttpCode(200)
   @RequirePermissions(SystemPermissions.RUSH_BOUNTIES)
   @ApiOperation({
-    summary: 'Send a turned-in claim back with a reason (403 on your own claim)',
+    summary:
+      'Send a turned-in claim back with a reason (403 on your own claim)',
   })
   @ApiOkResponse({ type: RushBountyClaimDto })
   @ApiConflictResponse({ description: '`code: rush_bounty.claim_moved`' })

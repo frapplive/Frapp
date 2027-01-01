@@ -310,7 +310,10 @@ export class SupabaseRushBountyRepository implements IRushBountyRepository {
       (from, to, withCount) =>
         this.supabase
           .from('rush_point_entries')
-          .select('member_id, amount', withCount ? { count: 'exact' } : undefined)
+          .select(
+            'member_id, amount',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .eq('chapter_id', chapterId)
           .eq('season_id', seasonId)
           .order('id', { ascending: true })
