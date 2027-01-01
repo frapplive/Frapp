@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SEARCH_WORDS } from "@repo/validation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const announcements = { id: "ch1", name: "announcements", type: "text" };
 const state = vi.hoisted(() => ({
@@ -183,6 +183,14 @@ function draw() {
 
 /** Search (R10Find, R10FindTyped, R15Shell's empty search), as drawn. */
 describe("the search dialog", () => {
+  // A date is said without its year only in that year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     state.permissions = ["members:view"];
     state.askAccess = "no";

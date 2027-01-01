@@ -152,6 +152,14 @@ import { SkeletonRow } from "@repo/ui/phone/skeleton";
 
 /** Settings › Chat on the phone (3F2, #7444; R12Phones). */
 describe("the phone's Chat settings", () => {
+  // A date is said without its year only in that year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const router = vi.mocked(useRouter)();
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
