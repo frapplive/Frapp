@@ -26,7 +26,7 @@ vi.mock("../shell/away-host", () => ({
 vi.mock("@/lib/role-preview-store", () => ({
   useRolePreview: () => data.previewing,
 }));
-vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => false }));
+vi.mock("@repo/hooks/tenant-kind", () => ({ useIsCouncil: () => false }));
 vi.mock("@/lib/use-latest-track", () => ({ useLatestTrack: () => vi.fn() }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
-import { resolveTenantKind, useIsCouncil } from "./tenant-kind";
+import { resolveTenantKind, tenantRowBody, useIsCouncil } from "./tenant-kind";
+import type { ChapterMembershipSummary } from "./use-chapters";
 import { createHookWrapper } from "./test-utils";
 import { useAiChapterSettings } from "./use-ai";
 import { useEventTypes } from "./use-event-types";
@@ -135,5 +136,60 @@ describe("the reads only a chapter has (#9215)", () => {
   it("go out when the space's own read fails", async () => {
     const { asked } = open(failed);
     await waitFor(() => expect(asked()).toEqual(CHAPTER_ONLY));
+  });
+});
+
+function membership(
+  overrides: Omit<Partial<ChapterMembershipSummary>, "chapter"> & {
+    chapter?: Partial<ChapterMembershipSummary["chapter"]>;
+  },
+): ChapterMembershipSummary {
+  return {
+    chapter_id: "t",
+    member_id: "m",
+    role_ids: [],
+    has_completed_onboarding: true,
+    ...overrides,
+    chapter: {
+      id: "t",
+      name: "Tenant",
+      university: "Rensselaer Polytechnic Institute",
+      subscription_status: "active",
+      past_due_since: null,
+      accent_color: null,
+      logo_path: null,
+      donation_url: null,
+      created_at: "",
+      updated_at: "",
+      ...overrides.chapter,
+    },
+  } as ChapterMembershipSummary;
+}
+
+describe("tenantRowBody", () => {
+  it("is a chapter's school", () => {
+    expect(tenantRowBody(membership({ kind: "chapter" }))).toBe(
+      "Rensselaer Polytechnic Institute",
+    );
+  });
+
+  it("names a council's type before its school", () => {
+    expect(
+      tenantRowBody(
+        membership({ kind: "council", chapter: { council_type: "ifc" } }),
+      ),
+    ).toBe("Interfraternity Council · Rensselaer Polytechnic Institute");
+  });
+
+  it("falls back to the school for a type it doesn't know", () => {
+    expect(
+      tenantRowBody(
+        membership({
+          kind: "council",
+          // A type from a newer API than this build knows.
+          chapter: { council_type: "pta" as never },
+        }),
+      ),
+    ).toBe("Rensselaer Polytechnic Institute");
   });
 });

@@ -19,15 +19,16 @@ import {
 } from 'class-validator';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { POSITION_MAX } from '#domain/constants/field-limits';
-import { FOLDER_LEVELS, type FolderLevel } from '#domain/utils/document-access';
 import {
   CHANNEL_ACCESS_ENTRY_PATTERN,
   CHANNEL_ACCESS_LIST_MAX,
   DOCUMENT_FOLDER_NAME_MAX,
   DOCUMENT_TITLE_MAX_LENGTH,
   DOCUMENT_TYPE_NAME_MAX_LENGTH,
+  FOLDER_LEVELS,
   MAX_UPLOAD_BYTES,
   MEETING_TYPES,
+  type FolderLevel,
   type MeetingType,
 } from '@repo/validation';
 import {

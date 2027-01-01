@@ -3,7 +3,7 @@ import { useListChapters } from "@repo/hooks";
 import { SHELL_WORDS, SWITCH_CHAPTER_FAILED } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useSelectChapter } from "@/lib/select-chapter";
-import { tenantRowBody } from "@/lib/tenant-kind";
+import { tenantRowBody } from "@repo/hooks/tenant-kind";
 import { color } from "@repo/theme/phone";
 import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { Group } from "@repo/ui/phone/group";

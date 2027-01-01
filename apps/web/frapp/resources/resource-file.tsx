@@ -11,7 +11,7 @@ import {
   type ResourcesData,
   type ResourcesIndex,
 } from "@repo/hooks";
-import { driveLink, isDriveCopy } from "@repo/hooks/document-library";
+import { driveLink } from "@repo/hooks/document-library";
 import { useFileLink } from "@repo/hooks/file-link";
 import { useLinkRecord, type FileFrom } from "@repo/hooks/file-opened";
 import {
@@ -21,6 +21,7 @@ import {
   closeLabel,
   moreLabel,
   fileExtension,
+  isDriveCopy,
 } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import {

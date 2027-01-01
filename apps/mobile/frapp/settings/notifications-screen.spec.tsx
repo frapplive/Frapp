@@ -129,8 +129,7 @@ vi.mock("@/lib/use-notification-preferences-sync", () => ({
     };
   },
 }));
-vi.mock("@/lib/tenant-kind", () => ({
-  COUNCIL_NOTIFICATION_CATEGORIES: new Set(["members"]),
+vi.mock("@repo/hooks/tenant-kind", () => ({
   useIsCouncil: () => state.council,
   useServesChapterFeatures: () => !state.council,
 }));
@@ -304,7 +303,7 @@ describe("the phone's Notifications", () => {
     );
   });
 
-  it("gives a council only the switch it has (#5933)", async () => {
+  it("gives a council only the switches it has (#5933)", async () => {
     state.council = true;
     await draw(<NotificationsScreen />);
     const said = screenText(tree!);

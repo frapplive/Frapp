@@ -18,7 +18,7 @@ import {
 import { Picture } from "@repo/ui/phone/drawing";
 import type { PictureName } from "@repo/theme/pictures";
 import { size, space } from "@repo/theme/phone";
-import { tenantRowBody } from "@/lib/tenant-kind";
+import { tenantRowBody } from "@repo/hooks/tenant-kind";
 import { CouncilNotice } from "../council/council-notice";
 import { CouncilNextTicket } from "../council/next-ticket";
 import { ChapterMark } from "@repo/ui/phone/chapter-mark";

@@ -25,6 +25,7 @@ import {
   type UserSettings,
 } from "@repo/hooks";
 import { settingId, settingMark } from "@repo/hooks/settings-search";
+import { useIsCouncil } from "@repo/hooks/tenant-kind";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import {
   CHAT_CHAPTER_LEVEL_OPTIONS,
@@ -280,6 +281,7 @@ function Overview({
   const chapterName = useCurrentChapter().data?.name ?? "";
   const permissions = usePermissionList();
   const words = usePointWords();
+  const council = useIsCouncil();
   const preferences = useNotificationPreferences(chapterId ?? "");
   const updatePreference = useUpdateNotificationPreference();
   const level = useChapterChatLevel();
@@ -302,7 +304,7 @@ function Overview({
   }
 
   const categories = rowsToNotificationCategoryState(preferences.data);
-  const rows = notificationCategoryRows(permissions, { words });
+  const rows = notificationCategoryRows(permissions, { council, words });
   // While a pick is in flight it shows as picked; a failure drops back.
   const shownLevel: ChatChapterLevel | null =
     (setLevel.isPending ? setLevel.variables : level.data) ?? null;

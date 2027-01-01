@@ -288,6 +288,35 @@ describe("fileMenu, by level (R4Levels)", () => {
     ]);
   });
 
+  it("a file added by its Drive link belongs to whoever added it, who says who sees it", () => {
+    const folder = folderRow("Rush");
+    const linked = documentRow("Budget sheet", {
+      folder: "Rush",
+      uploaded_by: UPLOADER.userId,
+      drive_file_id: "drive-1",
+      drive_link_status: "active",
+    });
+    const rows = (doc: typeof linked) =>
+      labels(fileMenu(doc, { folder, folders: [folder], viewer: UPLOADER }));
+    expect(rows(linked)).toContain("Who can see");
+    // A copy from the connected folder is filed under whoever connected it.
+    expect(rows({ ...linked, drive_link_status: null })).not.toContain(
+      "Who can see",
+    );
+  });
+
+  it("a file added to an event offers no Who can see: the event's invite says who", () => {
+    const folder = folderRow("Event files", { my_level: "manage" });
+    const filed = { ...upload, event_id: "event-1" };
+    for (const viewer of [UPLOADER, OFFICER]) {
+      const rows = labels(
+        fileMenu(filed, { folder, folders: [folder], viewer }),
+      );
+      expect(rows).not.toContain("Who can see");
+      expect(rows).toContain("Rename");
+    }
+  });
+
   it("minutes open as minutes: no file to download, rename, share or delete", () => {
     const folder = folderRow("Minutes", {
       my_level: "manage",

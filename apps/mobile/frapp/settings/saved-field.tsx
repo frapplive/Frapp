@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   StyleSheet,
@@ -13,10 +7,13 @@ import {
   type TextStyle,
 } from "react-native";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
+import {
+  useSavedText,
+  type SavedTextOptions,
+} from "@repo/hooks/use-saved-text";
 import { LOCKED_WORDS } from "@repo/validation";
 import { color, opacity, size, space } from "@repo/theme/phone";
 import { useOwnInset } from "@repo/ui/phone/edge";
-import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField, type TextFieldProps } from "@repo/ui/phone/field";
 import { LockedValue, useLock } from "@repo/ui/phone/locked";
 import { LockMark } from "@repo/ui/phone/word-mark";
@@ -25,134 +22,9 @@ import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
 import { PaperField } from "@repo/ui/phone/paper-field";
 import { Row, type RowSize } from "@repo/ui/phone/row";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "@repo/ui/phone/toast";
+import { dismissToast, errorToast } from "@repo/ui/phone/toast";
 
-const NOT_SAVED = "saved-field: not saved";
-
-type SavedTextOptions = {
-  /** What is stored. The control follows it until something is typed. */
-  value: string;
-  /** Resolves `true` once stored, or the words of the failure. */
-  onSave: (next: string) => Promise<true | string>;
-  /** What is wrong with what was typed, or `null` when it can be sent. */
-  check?: (next: string) => string | null;
-  /** A name: blank puts the stored one back, and what is sent is trimmed. */
-  required?: boolean;
-};
-
-/**
- * The saving every control on a phone Settings page that saves on its own
- * shares (`SavedField`, `SavedNumberRow`; #7573 moved it out of `SavedField`
- * so the two can't fork), as web's `useSavedText` does.
- */
-function useSavedText({
-  value,
-  onSave,
-  check,
-  required = false,
-}: SavedTextOptions) {
-  // `null` follows what is stored; a string is what was typed.
-  const [draft, setDraftState] = useState<string | null>(null);
-  // What this field stored, shown until `value` moves on from `over`.
-  const [landed, setLanded] = useState<{ text: string; over: string } | null>(
-    null,
-  );
-  const [problem, setProblemState] = useState<string | null>(null);
-  const problemRef = useRef<string | null>(null);
-  const setProblem = (next: string | null) => {
-    problemRef.current = next;
-    setProblemState(next);
-  };
-  const [failure, setFailure] = useState<string | null>(null);
-  useFailureToast(failure, { track: NOT_SAVED });
-  const [saved, setSaved] = useState(false);
-  const stored = landed && landed.over === value ? landed.text : value;
-  // Read after a save's await, when this render's values may be old.
-  const draftRef = useRef<string | null>(null);
-  const valueRef = useRef(value);
-  useEffect(() => {
-    valueRef.current = value;
-  }, [value]);
-  const sending = useRef(false);
-  const again = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      if (timer.current) clearTimeout(timer.current);
-      // Closed on what couldn't be sent: its reason goes with the control.
-      if (problemRef.current) {
-        errorToast({ line: problemRef.current, track: NOT_SAVED });
-      }
-    };
-  }, []);
-
-  const setDraft = (next: string | null) => {
-    draftRef.current = next;
-    setDraftState(next);
-  };
-
-  // `base` is what is stored as far as this call knows.
-  const commit = async (base: string = stored): Promise<void> => {
-    const typed = draftRef.current;
-    if (typed === null) return;
-    if (sending.current) {
-      // Sent when the save that is out lands.
-      again.current = true;
-      return;
-    }
-    const next = required ? typed.trim() : typed;
-    if (next === base || (required && !next)) {
-      setDraft(null);
-      setProblem(null);
-      return;
-    }
-    const found = check?.(next) ?? null;
-    if (found) {
-      setProblem(found);
-      return;
-    }
-    setProblem(null);
-    setFailure(null);
-    setSaved(false);
-    sending.current = true;
-    const result = await onSave(next);
-    sending.current = false;
-    if (!mounted.current) {
-      if (result !== true) errorToast({ line: result, track: NOT_SAVED });
-      return;
-    }
-    const untouched = draftRef.current === typed;
-    if (result === true) {
-      const over = valueRef.current;
-      setLanded(next === over ? null : { text: next, over });
-      if (untouched) setDraft(null);
-      setSaved(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setSaved(false), 2000);
-    } else {
-      setFailure(result);
-      if (untouched) setDraft(null);
-    }
-    if (again.current) {
-      again.current = false;
-      if (!untouched) void commit(result === true ? next : base);
-    }
-  };
-
-  return {
-    shown: draft ?? stored,
-    problem,
-    saved,
-    change: (next: string) => {
-      setSaved(false);
-      setDraft(next);
-    },
-    commit: () => void commit(),
-  };
-}
+const TOASTS = { errorToast, dismissToast };
 
 /** The quiet check a control shows once its save landed. */
 function SavedMark() {
@@ -171,17 +43,8 @@ function SavedMark() {
  * `SavedNumberRow` (below), which saves the same way (#7573).
  * Web's is `apps/web/frapp/settings/saved-field.tsx`.
  *
- * - Done on the keyboard or leaving the field saves it, once: the press of
- *   Done also blurs the field, and the second call finds nothing new.
- * - Once it is stored, a quiet check says Saved beside it.
- * - A save that fails says why in an error toast, also when the field has
- *   closed since, as a sheet's does, and puts the stored text back. A problem `check` finds is said before anything is sent, and what
- *   was typed stays to be corrected.
- * - What is typed while a save is out is kept, and sent when it lands, so
- *   nothing typed is wiped or lost.
- * - With `required`, a blank puts the stored text back, and what is sent
- *   is trimmed.
- * - A change saved elsewhere shows while nothing is typed.
+ * - Done on the keyboard or leaving the field saves it, by the rules of
+ *   `useSavedText`; once it is stored, a quiet check says Saved beside it.
  * - With `locked`, the viewer can't change it: it is a fact, the value in
  *   words with a lock whose word says why, never a greyed field (Paul,
  *   2026-12-14).
@@ -213,7 +76,7 @@ export function SavedField({
   /** Whether a keystroke's text may stand. */
   accept?: (next: string) => boolean;
 }) {
-  const saving = useSavedText({ value, onSave, check, required });
+  const saving = useSavedText(TOASTS, { value, onSave, check, required });
   const edge = { paddingHorizontal: useOwnInset(size.screenInset) };
   const lock = useLock(locked);
   if (lock) {
@@ -286,7 +149,7 @@ export function SavedOnPlate({
   maxLength?: number;
   keyboardType?: TextFieldProps["keyboardType"];
 }) {
-  const saving = useSavedText({ value, onSave, required });
+  const saving = useSavedText(TOASTS, { value, onSave, required });
   const day = useOnPlate() === "day";
   const lock = useLock(locked);
   if (lock) {
@@ -372,7 +235,7 @@ export function SavedNumberRow({
   /** The Settings entry the row draws (`Row`'s `setting`, #7900). */
   setting?: string;
 }) {
-  const saving = useSavedText({ value, onSave, check, required });
+  const saving = useSavedText(TOASTS, { value, onSave, check, required });
   const announced = useRef<string | null>(null);
   useEffect(() => {
     // iOS has no live region: the error is said once as it appears, as a

@@ -14,7 +14,7 @@ const calls = vi.hoisted(() => ({
   actions: [] as unknown[],
 }));
 const tenant = vi.hoisted(() => ({ council: false }));
-vi.mock("@/lib/tenant-kind", () => ({
+vi.mock("@repo/hooks/tenant-kind", () => ({
   useIsCouncil: () => tenant.council,
 }));
 vi.mock("@repo/hooks", () => ({

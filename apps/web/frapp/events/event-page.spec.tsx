@@ -183,7 +183,6 @@ vi.mock("../minutes/minutes-writing", () => ({
 }));
 vi.mock("../minutes/minutes-editor", () => ({
   MinutesStaleBanner: () => null,
-  useMinutesFailureToast: () => undefined,
 }));
 vi.mock("../shell/open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../shell/open-channel")>()),

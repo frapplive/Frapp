@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[],
   council: false,
+  chapters: [] as object[],
   prefetch: vi.fn(),
   push: vi.fn(),
 }));
@@ -35,7 +36,7 @@ vi.mock("@repo/hooks", async () => {
   return {
     chapterSettingsPages: pages.chapterSettingsPages,
     settingsPagesFor: pages.settingsPagesFor,
-    useAccessibleChapters: () => ({ data: [] }),
+    useAccessibleChapters: () => ({ data: state.chapters }),
     useCurrentChapter: () => ({
       data: {
         id: "c1",
@@ -70,6 +71,7 @@ describe("the chapter's name", () => {
   beforeEach(() => {
     state.permissions = ["members:view"];
     state.council = false;
+    state.chapters = [];
     state.push.mockClear();
   });
 
@@ -117,6 +119,27 @@ describe("the chapter's name", () => {
       await screen.findByRole("menuitem", { name: /Council settings/ }),
     );
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a council's type before its school in Switch chapter", async () => {
+    state.chapters = [
+      {
+        chapter_id: "c2",
+        kind: "council",
+        chapter: { name: "IFC", university: "Northfield", council_type: "ifc" },
+      },
+    ];
+    render(<ChapterButton form="full" onOpenSettings={vi.fn()} />);
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Northfield, chapter menu" }),
+    );
+    await user.hover(
+      await screen.findByRole("menuitem", { name: /Switch chapter/ }),
+    );
+    expect(
+      await screen.findByText("Interfraternity Council · Northfield"),
+    ).toBeInTheDocument();
   });
 
   it("opens the window at Chapter", () => {

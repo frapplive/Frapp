@@ -1,12 +1,15 @@
 import {
+  isOwnUpload,
+  levelAtLeast,
+  mayDoToDocument,
+  type DocumentAction,
+  type FolderLevel,
+} from "@repo/validation";
+import {
   RENAME_IN_DRIVE_LABEL,
-  canSetDocumentAccess,
   driveLink,
-  isDriveFolderCopy,
   isMinutesDocument,
-  mayMoveDocument,
-  mayRenameDocument,
-  mayUploadNewVersion,
+  mayLeaveFolder,
 } from "./document-library";
 
 /**
@@ -55,9 +58,6 @@ export type ResourceMenuRow = {
   destructive?: true;
 };
 
-/** A member's level in a folder, as `my_level` says it. */
-export type FolderLevel = "view" | "edit" | "manage";
-
 /** What the member holds chapter-wide, from their permissions. */
 export type ResourceViewer = {
   userId: string | null;
@@ -88,6 +88,7 @@ export type ResourceMenuDocument = {
   folder?: string | null;
   pinned_at?: string | null;
   meeting_id?: string | null;
+  event_id?: string | null;
   drive_file_id?: string | null;
   drive_link_status?: string | null;
   drive_url?: string | null;
@@ -219,7 +220,7 @@ export function fileLevel(
  * A file's menu. `folder` is the row of the folder the file is in, null at
  * the top level or when the member can't see it; `folders` is every folder
  * the member has, null until they load (no Move until then,
- * `mayMoveDocument`).
+ * `mayLeaveFolder`).
  *
  * Minutes are no file: they open as minutes and are changed, shared and
  * deleted from there, so their row offers Open and Copy link, and, to
@@ -255,9 +256,12 @@ export function fileMenu(
   },
 ): ResourceMenuRow[] {
   const level = fileLevel(folder, viewer);
-  // Can edit covers anyone's file in the folder, as `chapter_docs:manage`
-  // did chapter-wide: the shared rules take either as `manages`.
-  const edits = level !== "view";
+  const may = (action: DocumentAction) =>
+    mayDoToDocument(action, doc, {
+      userId: viewer.userId,
+      level,
+      uploads: viewer.uploads,
+    });
   const minutes = isMinutesDocument({ meeting_id: doc.meeting_id });
   const phone = platform === "phone";
   const rows: ResourceMenuRow[] = phone ? [] : [row("open")];
@@ -279,21 +283,10 @@ export function fileMenu(
   // own page, as minutes.
   if (!minutes) rows.push(row("send-in-chat"));
   if (!minutes) rows.push(row("details"));
-  // Delete takes Can edit and is never the uploader's own; a copy from the
-  // connected Drive folder is deleted in Drive. A file added by its Drive
-  // link is deleted here, which unlinks it (§ Google Drive file by link).
-  const deletes = edits && !minutes && !isDriveFolderCopy(doc);
   if (viewer.readOnly) return rows;
 
-  if (
-    mayUploadNewVersion(doc, viewer.userId, {
-      uploads: viewer.uploads,
-      manages: edits,
-    })
-  ) {
-    rows.push(row("new-version"));
-  }
-  if (mayRenameDocument(doc, viewer.userId, { manages: edits })) {
+  if (may("new-version")) rows.push(row("new-version"));
+  if (may("rename")) {
     rows.push(row("rename"));
   } else if (!minutes && driveLink(doc)) {
     rows.push(row("rename-in-drive"));
@@ -302,31 +295,24 @@ export function fileMenu(
   // be able to add a file where it lands (`checkedMove` in the API): the
   // top level and a new folder take Upload documents, another folder takes
   // Can edit there. Its uploader and `chapter_docs:manage` need neither.
-  const own = !!viewer.userId && doc.uploaded_by === viewer.userId;
   const somewhereToPut =
     viewer.manages ||
-    own ||
+    isOwnUpload(doc, viewer.userId) ||
     viewer.uploads ||
     (folders ?? []).some(
       (other) => other.name !== doc.folder && other.my_can_add === true,
     );
-  if (
-    somewhereToPut &&
-    mayMoveDocument(doc, viewer.userId, { manages: edits, folders })
-  ) {
+  if (somewhereToPut && mayLeaveFolder(doc, folders) && may("move")) {
     rows.push(row("move"));
   }
   if (starred !== undefined) rows.push(row(starred ? "unstar" : "star"));
-  if (level === "manage") rows.push(row(doc.pinned_at ? "unpin" : "pin"));
-  if (
-    canSetDocumentAccess(doc, viewer.userId, {
-      manages: level === "manage",
-      uploads: viewer.uploads,
-    })
-  ) {
+  if (may("pin")) rows.push(row(doc.pinned_at ? "unpin" : "pin"));
+  // The question's choices are read with Upload documents, so an uploader who
+  // has lost it isn't asked what couldn't load.
+  if (may("access") && (viewer.uploads || levelAtLeast(level, "manage"))) {
     rows.push(row("access"));
   }
-  if (deletes) rows.push(row("delete"));
+  if (may("delete")) rows.push(row("delete"));
   return rows;
 }
 
