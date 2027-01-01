@@ -15,8 +15,8 @@ import { ConnectDriveDialog } from "./drive-status";
 /**
  * Resources with nothing in it yet: its empty place, with Upload for whoever
  * may add files, and Connect Google Drive beside it for whoever runs the
- * documents, where this server offers it (`driveFolderShown`). New folder
- * stays in the header.
+ * documents, where this server offers it (`driveFolderShown`). New folder is
+ * in the plus beside Files, over it.
  */
 export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
   const [connecting, setConnecting] = useState(false);

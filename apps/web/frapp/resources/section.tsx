@@ -6,11 +6,13 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 export function Section({
   title,
   count,
+  add,
   action,
   children,
 }: {
   title: string;
   count?: number;
+  add?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -20,6 +22,7 @@ export function Section({
         size="title"
         title={title}
         count={count?.toLocaleString("en-US")}
+        add={add}
         action={action}
       />
       {children}

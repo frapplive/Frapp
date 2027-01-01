@@ -57,7 +57,11 @@ vi.mock("@/lib/launch/kept-shell-provider", () => ({
 }));
 vi.mock("@/frapp/shell/use-shell-access", () => ({
   useShellAccess: () => ({
-    access: { permissions: state.permissions, enabledModules: {} },
+    access: {
+      permissions: state.permissions,
+      enabledModules: {},
+      chatOnly: state.chatOnly,
+    },
     // New's list (`useNewActionKeys`) reads these.
     chapter: null,
     permissions: state.permissions,
@@ -352,16 +356,14 @@ describe("the phone's Resources", () => {
     expect(screenText(tree!)).not.toContain("Resources");
   });
 
-  it("has Upload from the first draw, by what the member held last time", async () => {
+  it("has the plus beside Files from the first draw, by what the member held last time", async () => {
     const viewer = { userId: "u", manages: false, uploads: false, still: true };
     state.data = keptLibrary({
       viewer,
       buttonsFor: { ...viewer, uploads: true },
     });
     await draw();
-    expect(tree!.root.findByType(Screen).props.bar.main?.label).toBe(
-      RESOURCES_WORDS.upload,
-    );
+    expect(named(RESOURCES_WORDS.addFiles)).toBeDefined();
   });
 
   it("searches only once the library is here, or says it isn't coming", async () => {
@@ -595,7 +597,7 @@ describe("the phone's Resources", () => {
     state.data = resources({ folders: [], documents: [] });
     await draw();
     expect(named("Connect")).toBeDefined();
-    expect(named("New folder")).toBeDefined();
+    expect(named("Add files")).toBeDefined();
   });
 
   it("says it didn't load, with Try again", async () => {
@@ -658,19 +660,37 @@ describe("the phone's Resources", () => {
     );
   });
 
-  it("gives a manager New folder as its own button, never a menu of one (#7900)", async () => {
+  it("adds to each kind from the plus beside its heading, and has nothing in the bar", async () => {
+    state.permissions = ["backwork:upload", "meetings:record"];
     await draw();
-    expect(named("More for Resources")).toBeUndefined();
-    await press("New folder");
-    expect(screenText(tree!)).toContain("New folder");
+    expect(tree!.root.findByType(Screen).props.bar.main).toBeNull();
+    await press("Upload backwork");
+    expect(router.push).toHaveBeenLastCalledWith("/backwork-upload");
+    await press("New minutes");
+    expect(router.push).toHaveBeenLastCalledWith("/minutes-new");
+    await press("Add files");
+    await press("Upload files");
+    expect(router.push).toHaveBeenLastCalledWith("/resource-upload");
   });
 
-  it("offers no New minutes, which the phone can't start yet, so New folder stays one button (#7900)", async () => {
-    state.permissions = ["meetings:record"];
+  it("has a plus only where a member may add", async () => {
+    state.permissions = ["backwork:upload"];
+    state.data = resources(library(), false);
     await draw();
-    expect(named("More for Resources")).toBeUndefined();
+    expect(named("Upload backwork")).toBeDefined();
+    expect(named("Add files")).toBeUndefined();
     expect(named("New minutes")).toBeUndefined();
-    expect(named("New folder")).toBeDefined();
+    // A folder's own list says who may add to it, so the role doesn't.
+    expect(named("Upload to House")).toBeDefined();
+    expect(named("Upload to Committees")).toBeUndefined();
+  });
+
+  it("uploads to a folder from the plus beside its name", async () => {
+    await draw();
+    await press("Upload to House");
+    expect(router.push).toHaveBeenLastCalledWith(
+      "/resource-upload?folder=House",
+    );
   });
 
   // A PDF opens in the viewer only on a build with the WebView (3C8); the
@@ -719,11 +739,24 @@ describe("the phone's Resources", () => {
     expect(router.push).toHaveBeenCalledWith("/resources?folder=folder-1");
   });
 
-  it("opens on Read only, with no New folder, while the chapter is chat only (#8877)", async () => {
+  it("opens on Read only, with nothing to add, while the chapter is chat only (#8877)", async () => {
+    state.permissions = ["backwork:upload", "meetings:record"];
     state.chatOnly = true;
+    const readOnly = {
+      userId: "u",
+      manages: true,
+      uploads: true,
+      readOnly: true,
+    };
+    state.data = resources(library(), true, {
+      viewer: readOnly,
+      buttonsFor: readOnly,
+    });
     await draw();
     expect(screenText(tree!)).toContain("Read only");
-    expect(named("New folder")).toBeUndefined();
+    for (const name of ["Add files", "Upload backwork", "New minutes"]) {
+      expect(named(name)).toBeUndefined();
+    }
   });
 
   it("offers Upload in the bar, over the place it stands in (3C6)", async () => {
@@ -766,6 +799,7 @@ describe("the phone's Resources", () => {
 
   it("opens a new top-level folder's Who can see and edit straight away (#7891)", async () => {
     await draw();
+    await press("Add files");
     await press("New folder");
     await makeFolder("Rush", {
       id: "folder-new",
@@ -781,6 +815,7 @@ describe("the phone's Resources", () => {
 
   it("opens no access editor for a top-level folder its maker doesn't manage (#7891)", async () => {
     await draw();
+    await press("Add files");
     await press("New folder");
     await makeFolder("Rush", {
       id: "folder-new",
@@ -907,6 +942,32 @@ describe("the phone's Resources", () => {
       await longPress("Midterm 2");
       const del = named("Delete");
       expect(del?.props.accessibilityState).toMatchObject({ disabled: true });
+    });
+
+    it("uploads from the bar, into the class it stands in, for whoever may", async () => {
+      await drawBackwork();
+      await press("Upload");
+      expect(router.push).toHaveBeenLastCalledWith("/backwork-upload");
+      act(() => tree?.unmount());
+      await drawBackwork("MATH 1010");
+      await press("Upload");
+      expect(router.push).toHaveBeenLastCalledWith(
+        "/backwork-upload?department=MATH&number=1010",
+      );
+      act(() => tree?.unmount());
+      state.permissions = ["backwork:admin"];
+      await drawBackwork("MATH 1010");
+      expect(screenText(tree!)).toContain("MATH 1010");
+      expect(named("Upload")).toBeUndefined();
+    });
+
+    it("greys Upload on a lapsed chapter", async () => {
+      state.hold = "Read only";
+      await drawBackwork();
+      expect(tree!.root.findByType(Screen).props.bar.main).toMatchObject({
+        label: "Upload",
+        unmet: "Read only",
+      });
     });
 
     it("says drafts wait on the web", async () => {

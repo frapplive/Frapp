@@ -59,6 +59,9 @@ export const MODULE_REFUSAL_COPY = {
   /** s21's two writes, under `@RequireModule('documents')` (#3399). */
   document:
     "Documents are turned off for your chapter right now, so new documents can't be uploaded. An officer can turn documents back on.",
+  /** Backwork's two writes, under `@RequireModule('backwork')`. */
+  backwork:
+    "Backwork is turned off for your chapter right now, so it can't be uploaded. An officer can turn Backwork back on.",
   /** A meeting's uploaded minutes (#6313), under `@RequireModule('meetings')`. */
   minutesFile:
     "Meetings are turned off for your chapter right now, so minutes can't be uploaded. An officer can turn meetings back on.",

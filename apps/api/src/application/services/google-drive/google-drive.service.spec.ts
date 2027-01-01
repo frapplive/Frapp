@@ -647,8 +647,12 @@ describe('GoogleDriveService', () => {
     await expect(service.connect('ch-1', 'user-1', FOLDER_ID)).rejects.toThrow(
       UnavailableError,
     );
-    await expect(service.status('ch-1')).resolves.toMatchObject({
+    repo.findLive.mockResolvedValue(live());
+    await expect(
+      service.status('ch-1', new Date('2026-12-20T00:00:00.000Z')),
+    ).resolves.toMatchObject({
       available: false,
+      connection: { status: 'active', syncing: false },
     });
   });
 

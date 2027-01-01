@@ -5,10 +5,7 @@
  * exactly) returns `undefined` so the caller can leave the previous value in
  * place. The empty check is explicit because `Number("")` is `0`, not `NaN`.
  *
- * Its own module, which imports nothing, so bulk upload's logic
- * (`backwork-bulk/finish.ts`) reads it without `utils.ts` (#7305).
- *
- * This is the guard for `apps/web`'s integer inputs (`spec/engineering.md`
+ * This is the guard for an integer typed into a text field (`spec/engineering.md`
  * § Input handling): `min` on an `<input>` never stops `onChange` from handing
  * over `-3` or `1.5`. A `type="number"` input reports text it can't parse
  * (`abc`, `1e999`, a lone `-`) as `""`, so those reach a caller as a cleared

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
   BACKWORK_SHOWN,
+  BACKWORK_UPLOAD_WORDS,
   BACKWORK_WORDS as WORDS,
   CLASSES_SHOWN,
   RESOURCES_WORDS,
@@ -29,10 +30,11 @@ import {
 } from "@repo/ui/phone/class-card";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { backworkPath } from "../shell/places";
+import { backworkPath, backworkUploadPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips } from "@repo/ui/phone/active-filter-chips";
+import type { BarMain } from "@repo/ui/phone/bar-main";
 import type { BarSearch } from "@repo/ui/phone/bar-middle";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
@@ -54,7 +56,8 @@ import { Section } from "./section";
 /**
  * Backwork on the phone (`/resources?view=backwork`): its classes as cards,
  * then the files added last. A search or a filter lists the files it finds
- * instead. The officer's tidying and bulk upload are on the web alone.
+ * instead. Upload, here and in a class, adds one file; the officer's tidying
+ * and uploading many at once are on the web alone.
  */
 export function BackworkScreen({
   title,
@@ -65,11 +68,20 @@ export function BackworkScreen({
   classKey: string | null;
 }) {
   const { access } = useShellAccess();
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const viewer = backworkViewer(access.permissions);
   const library = useBackworkLibrary(true);
   const classes = useBackworkClasses(library.rows);
   const menu = useBackworkMenu(viewer, library.coursesReady, hold);
+  const upload = (course: BackworkClass["course"]) =>
+    viewer.uploads && !chatOnly
+      ? {
+          label: BACKWORK_UPLOAD_WORDS.upload,
+          symbol: "upload" as const,
+          unmet: hold,
+          onPress: () => router.push(asRoute(backworkUploadPath(course))),
+        }
+      : null;
   if (classKey !== null) {
     return (
       <ClassScreen
@@ -77,6 +89,7 @@ export function BackworkScreen({
         library={library}
         classes={classes}
         menu={menu}
+        upload={upload}
       />
     );
   }
@@ -86,6 +99,7 @@ export function BackworkScreen({
       library={library}
       classes={classes}
       menu={menu}
+      upload={upload}
       uploads={viewer.uploads}
     />
   );
@@ -95,6 +109,10 @@ type Backwork = {
   library: BackworkLibrary;
   classes: readonly BackworkClass[];
   menu: ReturnType<typeof useBackworkMenu>;
+  /** The bar's Upload, into a class or to none, for whoever may. */
+  upload: (
+    course: BackworkClass["course"],
+  ) => (BarMain & { onPress: () => void }) | null;
 };
 
 const openClass = (key: string) => router.push(asRoute(backworkPath(key)));
@@ -104,8 +122,10 @@ function ClassesScreen({
   library,
   classes,
   menu,
+  upload,
   uploads,
 }: Backwork & { title: string; uploads: boolean }) {
+  const add = upload(null);
   const drafts = useBackworkDraftCount(uploads);
   const [typed, setTyped] = useKeptView("backwork:search", "");
   const query = useDeferredValue(typed);
@@ -117,8 +137,9 @@ function ClassesScreen({
   if (!library.rows) {
     body = <NotRead library={library} />;
   } else if (!has) {
-    // Uploading is on the web alone, so nothing is offered here.
-    body = <EmptyPlace place="backwork" />;
+    body = (
+      <EmptyPlace place="backwork" onAdd={add?.onPress} unmet={add?.unmet} />
+    );
   } else if (search.narrowed) {
     const { results } = search;
     const shown = search.all ? results : results.slice(0, BACKWORK_SHOWN);
@@ -190,7 +211,7 @@ function ClassesScreen({
     <Screen
       refreshable
       keep="backwork"
-      bar={{ search: field }}
+      bar={{ search: field, main: add }}
       header={
         <Header
           title={title}
@@ -229,6 +250,7 @@ function ClassScreen({
   library,
   classes,
   menu,
+  upload,
 }: Backwork & { classKey: string }) {
   const [typed, setTyped] = useKeptView(`backwork:${classKey}:search`, "");
   const query = useDeferredValue(typed);
@@ -246,6 +268,7 @@ function ClassScreen({
               placeholder: RESOURCES_WORDS.searchClass(entry.code),
             }
           : null,
+        main: entry ? upload(entry.course) : null,
       }}
     >
       <View style={styles.page}>

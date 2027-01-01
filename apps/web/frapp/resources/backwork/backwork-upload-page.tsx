@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -9,6 +10,8 @@ import {
 } from "react";
 import {
   BACKWORK_UPLOAD_WORDS as W,
+  backworkCourseKey,
+  backworkUploadCourse,
   backworkViewer,
   draftNeedsCopy,
   draftRowMeta,
@@ -16,6 +19,7 @@ import {
   publishUnmet,
   queueRowState,
   useMyPermissions,
+  type BackworkCourseFields,
   type BackworkDraft,
 } from "@repo/hooks";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
@@ -58,7 +62,11 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
+import {
+  BACKWORK_UPLOAD_PATH,
+  BACKWORK_VIEW_PATH,
+  backworkClassPath,
+} from "./backwork-paths";
 import { BoxEditor } from "./box-editor";
 import { useOtherFiles, type OtherFile } from "./other-files";
 import { DocumentFieldsForm, DraftFieldsForm } from "./upload-fields";
@@ -100,7 +108,14 @@ export function BackworkUploadPage() {
   const viewer = backworkViewer(access.permissions);
   const router = useRouter();
   const page = shellPage(BACKWORK_UPLOAD_PATH);
-  const back = () => router.push(BACKWORK_VIEW_PATH);
+  const params = useSearchParams();
+  // The class it was opened from: filled in for what is added, and where Back
+  // goes.
+  const course = backworkUploadCourse((name) => params.get(name));
+  const classKey = backworkCourseKey(course);
+  const back = () =>
+    router.push(classKey ? backworkClassPath(classKey) : BACKWORK_VIEW_PATH);
+  const backTo = classKey ?? W.back;
 
   let body: ReactNode = null;
   if (!chapterId) body = <EmptyLine line={W.noChapter} />;
@@ -125,17 +140,18 @@ export function BackworkUploadPage() {
   if (body || !chapterId || !userId) {
     return (
       <Pane>
-        <PaneHeader title={page.title} back={{ to: W.back, onBack: back }} />
+        <PaneHeader title={page.title} back={{ to: backTo, onBack: back }} />
         <PaneBody>{body}</PaneBody>
       </Pane>
     );
   }
   return (
     <UploadWorkspace
-      key={`${userId}:${chapterId}`}
+      key={`${userId}:${chapterId}:${classKey ?? ""}`}
       userId={userId}
       chapterId={chapterId}
-      onBack={back}
+      course={course}
+      back={{ to: backTo, onBack: back }}
     />
   );
 }
@@ -143,17 +159,20 @@ export function BackworkUploadPage() {
 function UploadWorkspace({
   userId,
   chapterId,
-  onBack,
+  course,
+  back,
 }: {
   userId: string;
   chapterId: string;
-  onBack: () => void;
+  /** The class it was opened from, or null. */
+  course: BackworkCourseFields | null;
+  back: { to: string; onBack: () => void };
 }) {
   const { hold } = usePaidWriteHold();
-  const ws = useBulkWorkspace({ userId, chapterId, allowed: !hold });
+  const ws = useBulkWorkspace({ userId, chapterId, allowed: !hold, course });
   const review = useDraftsReview(!hold);
   // Files that aren't PDFs, saved as they are (#7835).
-  const others = useOtherFiles({ allowed: !hold, userId, chapterId });
+  const others = useOtherFiles({ allowed: !hold, userId, chapterId, course });
   const add = (collected: Parameters<Workspace["addCollected"]>[0]) => {
     const pdfs = others.split(collected);
     // Only other files: they show as rows of their own, and the PDF queue's
@@ -278,7 +297,7 @@ function UploadWorkspace({
     >
       <PaneHeader
         title={W.title}
-        back={{ to: W.back, onBack }}
+        back={back}
         action={
           <Button
             label={

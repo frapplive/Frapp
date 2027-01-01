@@ -314,15 +314,15 @@ type MoreMenuProps = {
   label: string;
   entries: readonly MenuEntry[];
   /** `glass` over a photo or the first screens, `paper` and `card` on a card. */
-  surface?: "glass" | "plain" | "paper" | "card";
+  surface?: "glass" | "plain" | "filled" | "paper" | "card";
   /** `large` (44) on its own; `small` (32) at the end of a row. */
   size?: PhoneControlSize;
   /**
    * The button's symbol: "..." unless the menu is a page's settings, whose
    * button is the gear (your Profile, Paul 2026-12-14: "That should be a
-   * settings icon instead of a ... icon").
+   * settings icon instead of a ... icon"), or the plus of an `AddButton`.
    */
-  symbol?: Extract<SymbolName, "more" | "settings">;
+  symbol?: Extract<SymbolName, "more" | "settings" | "plus">;
   /** Its recorded name (#8313); "More" unless the page names it. */
   track?: string;
   /** `above` stands the menu on the dots, for a "..." low on the screen. */

@@ -5,8 +5,11 @@ import {
   SEMESTERS,
   YEAR_MAX,
 } from "@repo/validation";
-import type { BackworkDraft, BackworkDraftFields } from "@repo/hooks";
-import { BACKWORK_YEAR_MIN } from "./finish";
+import {
+  BACKWORK_YEAR_MIN,
+  type BackworkDraft,
+  type BackworkDraftFields,
+} from "@repo/hooks";
 
 /**
  * The review table's columns (#5208): what a person checks on every

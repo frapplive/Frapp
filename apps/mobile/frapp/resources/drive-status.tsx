@@ -40,8 +40,12 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const [open, setOpen] = useState(false);
   const go = useShellNav();
   const connection = status.data?.connection ?? null;
-  if (!enabled || !status.data?.available || !connection) return null;
-  const state = driveSyncState(connection, sync.isPending);
+  if (!enabled || !status.data || !connection) return null;
+  const { available } = status.data;
+  const state = driveSyncState(connection, {
+    available,
+    asked: sync.isPending,
+  });
   const shortfall = driveShortfallNote(connection);
 
   const ask = () =>
@@ -83,7 +87,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
           </Text>
           {shortfall ? <Text style={styles.line}>{shortfall}</Text> : null}
           <View style={styles.actions}>
-            {state !== "lost" && !chatOnly ? (
+            {state !== "lost" && available && !chatOnly ? (
               <Button
                 variant="main"
                 label={DRIVE_STATUS_WORDS.checkAgain}

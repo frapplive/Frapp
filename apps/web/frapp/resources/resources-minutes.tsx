@@ -49,7 +49,6 @@ export function ResourcesMinutes({
   reads,
   reread,
   onNew,
-  onUpload,
 }: {
   place: ResourcesPlace;
   list: MinutesList;
@@ -65,8 +64,6 @@ export function ResourcesMinutes({
   reread: () => void;
   /** New minutes, for someone who may start some. */
   onNew?: () => void;
-  /** Upload into this folder, for someone who may. */
-  onUpload?: () => void;
 }) {
   const now = useNowDate();
   const router = useRouter();
@@ -130,16 +127,7 @@ export function ResourcesMinutes({
     ) : reads === "failed" ? (
       <ErrorCard title={WORDS.cantLoad} onRetry={reread} />
     ) : (
-      <EmptyPlace
-        place="minutes"
-        onAdd={onNew}
-        also={
-          // New minutes takes the header's place, where Upload was.
-          onNew && onUpload ? (
-            <Button label={RESOURCES_WORDS.upload} onClick={onUpload} />
-          ) : undefined
-        }
-      />
+      <EmptyPlace place="minutes" onAdd={onNew} />
     );
   }
 

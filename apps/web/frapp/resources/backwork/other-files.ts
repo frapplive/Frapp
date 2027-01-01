@@ -3,9 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   BACKWORK_UPLOAD_WORDS as W,
+  EMPTY_BACKWORK_FIELDS,
+  confirmBackworkFields,
   putSignedUpload,
   useConfirmBackworkUpload,
   useRequestBackworkUploadUrl,
+  type BackworkCourseFields,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
@@ -13,8 +16,7 @@ import {
   MAX_BACKWORK_UPLOAD_LABEL,
   inspectUploadFile,
 } from "@repo/validation";
-import { EMPTY_FIELDS } from "@/lib/backwork-bulk/fields";
-import { confirmFields, storeFile } from "@/lib/backwork-bulk/finish";
+import { storeFile } from "@/lib/backwork-bulk/finish";
 import { batchGuard, holdOtherFile } from "@/lib/backwork-bulk/session";
 import {
   isPdfFile,
@@ -40,7 +42,7 @@ let nextId = 0;
  * Backwork's files that aren't PDFs (#7835): a Word file or a photo of an
  * exam. Only a PDF can be boxed and flattened in the browser, so these are
  * saved as they are, straight away, each as a draft only the uploader sees
- * with no details yet. The draft then joins the list like any other, is
+ * with no details yet but the class Upload was opened from. The draft then joins the list like any other, is
  * described in its pane, and can't be a Student copy (an unredacted
  * Student copy is refused, `isUnredactedStudentCopy`). Today's one-file
  * upload sheet filed them the same way, as it is (`is_redacted: false`).
@@ -61,10 +63,12 @@ export function useOtherFiles({
   allowed,
   userId,
   chapterId,
+  course,
 }: {
   allowed: boolean;
   userId: string;
   chapterId: string;
+  course: BackworkCourseFields | null;
 }) {
   const requestUpload = useRequestBackworkUploadUrl();
   const confirmUpload = useConfirmBackworkUpload();
@@ -135,7 +139,10 @@ export function useOtherFiles({
         // No copy picked: bulk upload's default, Student copy, is only ever
         // a flattened PDF, and the API refuses one saved as it is. The
         // draft waits for its copy before it can be published.
-        ...confirmFields({ ...EMPTY_FIELDS, document_variant: "" }, file.name),
+        ...confirmBackworkFields(
+          { ...EMPTY_BACKWORK_FIELDS, ...course },
+          file.name,
+        ),
         is_redacted: false,
         draft: true,
       });

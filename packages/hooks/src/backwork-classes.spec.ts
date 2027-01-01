@@ -101,6 +101,15 @@ describe("backworkClasses", () => {
     });
   });
 
+  it("fills its own department and number in on a file added to it", () => {
+    expect(classes().map(({ course }) => course)).toEqual([
+      { department_code: "MATH", course_number: "210" },
+      { department_code: "MATH", course_number: "2010" },
+      { department_code: "PHYS", course_number: "1100" },
+      null,
+    ]);
+  });
+
   it("keeps a class whole when its number was typed two ways", () => {
     const honors = backworkClasses(
       toLibraryRows(

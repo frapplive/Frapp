@@ -115,7 +115,7 @@ export class GoogleDriveService {
             app_id: picker.appId,
           }
         : null,
-      connection: live ? toStatus(live, now) : null,
+      connection: live ? toStatus(live, now, available) : null,
     };
   }
 
@@ -579,6 +579,7 @@ function isUniqueViolationOrConflict(error: unknown): boolean {
 function toStatus(
   live: ChapterDriveConnection,
   now: Date,
+  available: boolean,
 ): NonNullable<GoogleDriveStatus['connection']> {
   return {
     folder_id: live.folder_id,
@@ -591,7 +592,9 @@ function toStatus(
     folders_left_out: live.folders_left_out,
     who_can_see: live.who_can_see,
     // Due already (just connected, Sync now, or more to copy) or mid-pass.
+    // With no Drive to read from, what is due never starts.
     syncing:
+      available &&
       live.status === 'active' &&
       (Date.parse(live.sync_due_at) <= now.getTime() ||
         (live.sync_lease_until !== null &&

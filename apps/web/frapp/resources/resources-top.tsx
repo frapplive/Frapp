@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import {
+  BACKWORK_UPLOAD_WORDS,
   FIRST_FILES_SHOWN,
   GROUPS_SHOWN,
   MINUTES_LIST_WORDS,
@@ -19,7 +20,12 @@ import {
   type ResourcesTopRow,
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
-import { EMPTY_PLACES } from "@repo/validation";
+import {
+  folderAdds,
+  type ResourcesAdds,
+} from "@repo/hooks/resources-page-model";
+import { EMPTY_PLACES, NEW_ACTION_LABELS } from "@repo/validation";
+import { AddButton } from "@repo/ui/web/add-button";
 import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -57,14 +63,17 @@ export function ResourcesTopView({
   data,
   menu,
   backwork,
+  adds,
 }: {
   index: ResourcesIndex;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
   /** Null for a member with no Backwork. */
   backwork: BackworkLibrary | null;
+  adds: ResourcesAdds;
 }) {
   const now = useNowDate();
+  const startsMinutes = adds.minutes.length > 0;
   const last = useLastMeetingPlace(
     useLastMeeting(index, now, { still: !data.index }),
     useKeepLastMeeting(),
@@ -78,19 +87,29 @@ export function ResourcesTopView({
     if (height) tell(height);
   });
   if (last.holds) return <ResourcesTopBars />;
-  const files = isResourcesDayOne(index) ? (
-    <ResourcesEmpty viewer={data.viewer} />
-  ) : (
-    <Files index={index} data={data} menu={menu} meetingsApart={last.shown} />
+  const files = (
+    <Files
+      index={index}
+      data={data}
+      menu={menu}
+      meetingsApart={last.shown}
+      adds={adds.files}
+    />
   );
-  if (!last.shown && !backwork) return files;
+  if (!last.shown && !startsMinutes && !backwork) return files;
   return (
     <div className="fr:@container fr:shrink-0">
       <div className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-7 fr:@two-up:grid-cols-2">
         <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-7">
-          {last.shown ? (
+          {last.shown || startsMinutes ? (
             <Section
               title={MINUTES_LIST_WORDS.lastMeeting}
+              add={
+                <AddButton
+                  label={NEW_ACTION_LABELS.newMinutes}
+                  adds={adds.minutes}
+                />
+              }
               action={
                 last.all ? (
                   <SectionLink href={placePath(last.all)}>
@@ -105,12 +124,16 @@ export function ResourcesTopView({
                     <MeetingTicket row={meeting} index={index} menu={menu} />
                   </MeetingStack>
                 </div>
-              ) : (
+              ) : last.shown ? (
                 <SkeletonTicket meeting height={place ?? undefined} />
+              ) : (
+                <EmptyLine line={EMPTY_PLACES.minutes.line} />
               )}
             </Section>
           ) : null}
-          {backwork ? <TopBackwork backwork={backwork} /> : null}
+          {backwork ? (
+            <TopBackwork backwork={backwork} adds={adds.backwork} />
+          ) : null}
         </div>
         {files}
       </div>
@@ -119,13 +142,24 @@ export function ResourcesTopView({
 }
 
 /** The classes someone added to last, and the way to all of them. */
-export function TopBackwork({ backwork }: { backwork: BackworkLibrary }) {
+export function TopBackwork({
+  backwork,
+  adds,
+}: {
+  backwork: BackworkLibrary;
+  adds: ResourcesAdds["backwork"];
+}) {
   const classes = useBackworkClasses(backwork.rows);
   return (
     <Section
       title={WORDS.backwork}
+      add={<AddButton label={BACKWORK_UPLOAD_WORDS.title} adds={adds} />}
       action={
-        <SectionLink href={BACKWORK_VIEW_PATH}>{WORDS.allClasses}</SectionLink>
+        classes.length > 0 || !backwork.rows ? (
+          <SectionLink href={BACKWORK_VIEW_PATH}>
+            {WORDS.allClasses}
+          </SectionLink>
+        ) : undefined
       }
     >
       {backwork.failed ? (
@@ -150,12 +184,14 @@ function Files({
   data,
   menu,
   meetingsApart,
+  adds,
 }: {
   index: ResourcesIndex;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
   /** The last meeting is on the page, with the way to all of them. */
   meetingsApart: boolean;
+  adds: ResourcesAdds["files"];
 }) {
   const top = useResourcesTop(index, { still: !data.index, meetingsApart });
   const [allFirst, setAllFirst] = useKeptView("resources:first", false);
@@ -183,12 +219,18 @@ function Files({
       />
     );
   const starred = top.starred.length + top.starredComing;
-  if (first.length + starred + groups.length === 0) return null;
+  const nothing = first.length + starred + groups.length === 0;
+  const headed = first.length + groups.length + adds.length > 0;
+  if (nothing && !headed && !isResourcesDayOne(index)) return null;
   // With nothing pinned or loose the first folder is right under the word.
   return (
     <div className="fr:flex fr:min-w-0 fr:shrink-0 fr:flex-col fr:gap-3">
-      {first.length + groups.length > 0 ? (
-        <Section title={WORDS.files} count={top.count || undefined}>
+      {headed ? (
+        <Section
+          title={WORDS.files}
+          count={top.count || undefined}
+          add={<AddButton label={WORDS.addFiles} adds={adds} />}
+        >
           {first.length > 0 ? (
             <Group>
               {first.map(rowOf)}
@@ -203,6 +245,7 @@ function Files({
           ) : null}
         </Section>
       ) : null}
+      {nothing ? <ResourcesEmpty viewer={data.viewer} /> : null}
       {starred > 0 ? (
         <Section title={WORDS.starred} count={starred}>
           <Group>
@@ -218,6 +261,7 @@ function Files({
             audience={data.audience}
             pinned={pinned}
             entries={menu.folderEntries(place)}
+            add={folderAdds(place, data, menu.uploadTo)}
           />
           {files.length > 0 ? (
             <Group>

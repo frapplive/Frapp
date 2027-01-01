@@ -77,7 +77,12 @@ const done = () => mocks.toast.mock.calls.map(([said]) => said.line);
 describe("adding files", () => {
   const workspace = () =>
     renderHook(() =>
-      useBulkWorkspace({ userId: "u1", chapterId: "c1", allowed: true }),
+      useBulkWorkspace({
+        userId: "u1",
+        chapterId: "c1",
+        allowed: true,
+        course: null,
+      }),
     );
 
   it("waits to be read when some were refused, and counts one as one", () => {

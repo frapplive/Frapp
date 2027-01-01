@@ -14,6 +14,8 @@ export const sectionHeaderStates: Record<
     symbols?: string[];
     /** The words of its action, which each app draws as its own link. */
     action?: string;
+    /** What its plus adds, which each app draws as its own `AddButton`. */
+    add?: string;
   }
 > = {
   "a part of a page": {
@@ -45,6 +47,12 @@ export const sectionHeaderStates: Record<
     props: { title: "Members", size: "label", count: 12 },
     draws: ["frame", "name", "title", "count"],
     action: "Message all",
+  },
+  "with a plus to add one": {
+    props: { title: "Files", size: "title", count: 7 },
+    draws: ["frame", "name", "title", "count"],
+    symbols: ["plus"],
+    add: "Upload files",
   },
   "open, and folds": {
     props: { title: "House", size: "label", ...folds },

@@ -1,9 +1,8 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BackworkDraft } from "@repo/hooks";
+import { EMPTY_BACKWORK_FIELDS, type BackworkDraft } from "@repo/hooks";
 import { MemberFacingError } from "@repo/hooks/error-copy";
-import { EMPTY_FIELDS } from "@/lib/backwork-bulk/fields";
 import { BackworkUploadPage } from "./backwork-upload-page";
 
 /**
@@ -15,6 +14,7 @@ import { BackworkUploadPage } from "./backwork-upload-page";
  */
 
 const state = vi.hoisted(() => ({
+  params: new URLSearchParams(),
   permissions: ["backwork:upload"] as string[] | undefined,
   hold: null as string | null,
   items: [] as unknown[],
@@ -58,6 +58,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: vi.fn() }),
+  useSearchParams: () => state.params,
 }));
 vi.mock("@/lib/stores/chapter-store", () => ({
   useChapterStore: (pick: (s: { activeChapterId: string }) => unknown) =>
@@ -99,7 +100,11 @@ vi.mock("@/lib/backwork-bulk/use-bulk-workspace", () => ({
       queue: { remove: state.remove, retry: state.retry },
       snapshot: { items: state.items, currentId: state.currentId },
       current,
-      fields: { ...EMPTY_FIELDS, title: "CHEM 101 exam 3" },
+      fields: {
+        ...EMPTY_BACKWORK_FIELDS,
+        document_variant: "Student Copy",
+        title: "CHEM 101 exam 3",
+      },
       setFields: vi.fn(),
       boxes: {},
       setBoxes: vi.fn(),

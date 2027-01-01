@@ -5,13 +5,13 @@ import { statusOf } from "@repo/api-sdk";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   putSignedUpload,
+  type BackworkFields,
   type useConfirmBackworkUpload,
   type useRequestBackworkUploadUrl,
 } from "@repo/hooks";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { dismissToast, errorToast } from "@repo/ui/web/toast";
-import type { BulkFields } from "@/lib/backwork-bulk/fields";
 import { finishUpload } from "@/lib/backwork-bulk/finish";
 import { within } from "@/lib/bulk-upload/stall";
 import { SESSION_READ_TIMEOUT_MS } from "@/lib/auth/request-token";
@@ -53,7 +53,7 @@ export type Prepared = {
 };
 
 export type Submission = {
-  fields: BulkFields;
+  fields: BackworkFields;
   boxes: BoxesByPage;
   flatten: boolean;
   /** Saved by "Save the rest", unseen: waits for its page check (#5252). */

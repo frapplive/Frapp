@@ -66,24 +66,40 @@ export function countOf(value: number, noun: string): string {
 
 /**
  * The Drive symbol in Resources' header (cutover 3C11, #7303; board
- * R4Sync), for whoever manages the connection: up to date, copying, or
- * can't reach the folder. Its words open on tap or hover, as every status
- * symbol's do.
+ * R4Sync), for whoever manages the connection: up to date, copying, can't
+ * reach the folder, or not syncing at all. Its words open on tap or hover, as
+ * every status symbol's do.
  */
-export type DriveSyncState = "current" | "copying" | "lost";
+export type DriveSyncState = "current" | "copying" | "lost" | "stopped";
 
+/** A folder is read every 15 minutes, so a day without a pass is a stop. */
+const DRIVE_STOPPED_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * `available` is false where the server has no Google Drive to sync with: the
+ * connection is still there, and nothing of it has moved since.
+ */
 export function driveSyncState(
-  connection: Pick<DriveConnection, "status" | "syncing">,
-  asked = false,
+  connection: Pick<DriveConnection, "status" | "syncing" | "last_synced_at">,
+  {
+    available,
+    asked = false,
+    now = new Date(),
+  }: { available: boolean; asked?: boolean; now?: Date },
 ): DriveSyncState {
+  if (!available) return "stopped";
   if (connection.status === "no_access") return "lost";
-  return connection.syncing || asked ? "copying" : "current";
+  if (connection.syncing || asked) return "copying";
+  const last = connection.last_synced_at;
+  return last && now.getTime() - Date.parse(last) > DRIVE_STOPPED_AFTER_MS
+    ? "stopped"
+    : "current";
 }
 
 /**
  * The small mark on the Drive symbol's corner, so the states differ by shape
  * as well as colour (#8631, Paul 2026-12-24): a check, a clock, an exclamation
- * mark, each cut out of a filled circle. In the symbol's own units, 24 across.
+ * mark, two bars, each cut out of a filled circle. In the symbol's own units, 24 across.
  */
 export const DRIVE_STATE_MARK = {
   /** The symbol's side, and the mark's drawing: larger, since a phone cuts
@@ -99,6 +115,7 @@ export const DRIVE_STATE_MARK = {
     current: "M17.4 18.7l1.8 1.8 3.4-3.7",
     copying: "M20 15.4v3.2l1.9 1.3",
     lost: "M20 15.3v3.4M20 21.4v.1",
+    stopped: "M18.4 16.3v4.4M21.6 16.3v4.4",
   } satisfies Record<DriveSyncState, string>,
 } as const;
 
@@ -108,6 +125,7 @@ export const DRIVE_STATUS_WORDS = {
     current: "Drive up to date",
     copying: "Copying from Drive",
     lost: "Drive folder unreachable",
+    stopped: "Drive stopped syncing",
   } satisfies Record<DriveSyncState, string>,
   lostLine: (email: string | null) =>
     email

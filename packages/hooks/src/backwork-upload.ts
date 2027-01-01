@@ -147,6 +147,16 @@ export const BACKWORK_UPLOAD_WORDS = {
   nothingToPublish: "No saved documents",
   checkFirst: "Drafts not checked",
   pickCopyFirst: "Copy not picked",
+  /** The phone's one file: it has no page to cover a name on. */
+  upload: "Upload",
+  chooseFile: "Choose a file",
+  choosePhoto: "Choose a photo",
+  removeFile: "Remove file",
+  pickFileFirst: "No file picked",
+  studentCopyOnWeb: "Student copies need web",
+  studentCopyOnWebLine:
+    "Student copies upload on web, where you cover the names.",
+  uploaded: (title: string) => `Uploaded ${title}`,
   draftsOnlyYou: (count: number) =>
     `${count.toLocaleString("en-US")} ${count === 1 ? "draft" : "drafts"}. Only you can see ${count === 1 ? "it" : "them"} until you publish.`,
   aiConsent:

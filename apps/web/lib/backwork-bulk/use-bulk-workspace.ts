@@ -8,8 +8,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  EMPTY_BACKWORK_FIELDS,
+  nextDocumentFields,
   useConfirmBackworkUpload,
   useRequestBackworkUploadUrl,
+  type BackworkCourseFields,
+  type BackworkFields,
 } from "@repo/hooks";
 import {
   MAX_BACKWORK_UPLOAD_BYTES,
@@ -20,11 +24,19 @@ import {
 import { errorToast, toast } from "@repo/ui/web/toast";
 import type { CollectedFiles } from "@/lib/bulk-upload/collect-files";
 import type { ItemStatus } from "@/lib/bulk-upload/queue";
-import { EMPTY_FIELDS, nextDocumentFields, type BulkFields } from "./fields";
 import type { BoxesByPage } from "./geometry";
 import { mustFlatten } from "./finish";
 import { getBulkSession } from "./session";
 import { useSuggestedBoxes } from "./use-suggested-boxes";
+
+/**
+ * What a batch starts with. A Student copy is the common one in a backlog,
+ * and the safe one: it is always flattened.
+ */
+const FIRST_FIELDS: BackworkFields = {
+  ...EMPTY_BACKWORK_FIELDS,
+  document_variant: "Student Copy",
+};
 
 /**
  * Backwork bulk upload's workspace (#3499), as both trees draw it: the
@@ -35,16 +47,19 @@ import { useSuggestedBoxes } from "./use-suggested-boxes";
  * look's (3C13, #7305) draw it, so one batch reads the same in both.
  *
  * `allowed` is whether a paid write may be made now (the chapter's plan, the
- * connection): nothing is submitted while it isn't.
+ * connection): nothing is submitted while it isn't. `course` is the class
+ * Upload was opened from, which the batch starts with.
  */
 export function useBulkWorkspace({
   userId,
   chapterId,
   allowed,
+  course,
 }: {
   userId: string;
   chapterId: string;
   allowed: boolean;
+  course: BackworkCourseFields | null;
 }) {
   const requestUpload = useRequestBackworkUploadUrl();
   const confirmUpload = useConfirmBackworkUpload();
@@ -83,8 +98,11 @@ export function useBulkWorkspace({
   const current =
     snapshot.items.find((it) => it.id === snapshot.currentId) ?? null;
 
-  const [sticky, setSticky] = useState<BulkFields>(EMPTY_FIELDS);
-  const [fields, setFields] = useState<BulkFields>(EMPTY_FIELDS);
+  const [sticky, setSticky] = useState<BackworkFields>(() => ({
+    ...FIRST_FIELDS,
+    ...course,
+  }));
+  const [fields, setFields] = useState(sticky);
   const [boxes, setBoxes] = useState<BoxesByPage>({});
   const [formFor, setFormFor] = useState<string | null>(null);
   if (current && formFor !== current.id) {

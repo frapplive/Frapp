@@ -62,8 +62,12 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const [open, setOpen] = useState(false);
   const settingsHref = useDriveSettingsHref();
   const connection = status.data?.connection ?? null;
-  if (!enabled || !status.data?.available || !connection) return null;
-  const state = driveSyncState(connection, sync.isPending);
+  if (!enabled || !status.data || !connection) return null;
+  const { available } = status.data;
+  const state = driveSyncState(connection, {
+    available,
+    asked: sync.isPending,
+  });
   const shortfall = driveShortfallNote(connection);
 
   const ask = () =>
@@ -105,7 +109,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
           ) : null}
         </div>
         <div className="fr:flex fr:flex-wrap fr:gap-2">
-          {state !== "lost" && !chatOnly ? (
+          {state !== "lost" && available && !chatOnly ? (
             <Button
               label={DRIVE_STATUS_WORDS.checkAgain}
               size="small"

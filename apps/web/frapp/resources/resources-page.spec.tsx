@@ -130,6 +130,7 @@ vi.mock("../shell/use-shell-access", () => ({
     access: {
       permissions: state.permissions,
       enabledModules: state.enabledModules,
+      chatOnly: state.chatOnly,
     },
     places: new Set(),
   }),
@@ -342,15 +343,21 @@ function officerLibrary() {
 function resources({
   manages = true,
   uploads = true,
+  readOnly,
   ...rows
 }: {
   folders: ResourceFolderRow[];
   documents: ResourceDocumentRow[];
   manages?: boolean;
   uploads?: boolean;
+  /** The chapter is chat only. */
+  readOnly?: boolean;
   over?: Partial<ResourcesData>;
 }): ResourcesData {
-  return resourcesDataFixture({ ...rows, viewer: { manages, uploads } });
+  return resourcesDataFixture({
+    ...rows,
+    viewer: { manages, uploads, readOnly },
+  });
 }
 
 beforeEach(() => {
@@ -521,7 +528,7 @@ describe("Resources from the names this device kept", () => {
     expect(section("Starred")).toBeInTheDocument();
   });
 
-  it("has Upload from the first draw, by what the member held last time", () => {
+  it("has the plus beside Files from the first draw, by what the member held last time", () => {
     state.data = keptLibrary({
       viewer: {
         userId: "user-me",
@@ -538,7 +545,7 @@ describe("Resources from the names this device kept", () => {
     });
     draw();
     expect(
-      screen.getByRole("button", { name: RESOURCES_WORDS.upload }),
+      screen.getByRole("button", { name: RESOURCES_WORDS.addFiles }),
     ).toBeInTheDocument();
   });
 
@@ -702,21 +709,43 @@ describe("Resources' own page", () => {
     expect(screen.queryByRole("link", { name: "All classes" })).toBeNull();
   });
 
-  it("opens on Read only, with no New folder, while the chapter is chat only (#8877)", () => {
+  it("adds to each kind from the plus beside its heading, and has no Upload on top", async () => {
+    state.permissions = ["backwork:upload", "meetings:record"];
     render(<ResourcesPage />);
-    const only = screen.getByRole("button", { name: "New folder" });
-    expect(only.querySelector("svg")).not.toBeNull();
-    expect(only).toHaveTextContent("");
-    cleanup();
-    state.chatOnly = true;
-    render(<ResourcesPage />);
-    expect(screen.getByText("Read only")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+    await userEvent.click(
+      within(section("Backwork")).getByRole("button", {
+        name: "Upload backwork",
+      }),
+    );
+    expect(state.push).toHaveBeenLastCalledWith("/backwork/upload");
+    await userEvent.click(
+      within(section("Last meeting")).getByRole("button", {
+        name: "New minutes",
+      }),
+    );
+    expect(state.push).toHaveBeenLastCalledWith(
+      "/documents?type=minutes&new=minutes",
+    );
+    await userEvent.click(
+      within(section("Files")).getByRole("button", { name: "Add files" }),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Upload files", "New folder"]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Upload files" }),
+    );
+    expect(state.push).toHaveBeenLastCalledWith("/documents?panel=upload");
   });
 
-  it("offers Upload to whoever may add a file, and not to a member", () => {
+  it("uploads from the plus at one press for who only uploads, and shows a member none", async () => {
+    state.data = resources({ ...officerLibrary(), manages: false });
     render(<ResourcesPage />);
-    expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
+    await userEvent.click(
+      within(section("Files")).getByRole("button", { name: "Add files" }),
+    );
+    expect(state.push).toHaveBeenLastCalledWith("/documents?panel=upload");
     cleanup();
     state.data = resources({
       ...officerLibrary(),
@@ -724,7 +753,18 @@ describe("Resources' own page", () => {
       uploads: false,
     });
     render(<ResourcesPage />);
-    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add files" })).toBeNull();
+  });
+
+  it("opens on Read only, with nothing to add, while the chapter is chat only (#8877)", () => {
+    state.permissions = ["backwork:upload", "meetings:record"];
+    state.chatOnly = true;
+    state.data = resources({ ...officerLibrary(), readOnly: true });
+    render(<ResourcesPage />);
+    expect(screen.getByText("Read only")).toBeInTheDocument();
+    for (const name of ["Add files", "Upload backwork", "New minutes"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
   });
 });
 
@@ -964,7 +1004,7 @@ describe("day one (R4Empty, R4Phones3)", () => {
     state.data = resources({ folders: [], documents: [] });
     render(<ResourcesPage />);
     expect(screen.getByText(EMPTY_PLACES.documents.line)).toBeInTheDocument();
-    for (const name of ["Connect Google Drive", "Upload"]) {
+    for (const name of ["Connect Google Drive", "Add files"]) {
       expect(screen.getAllByRole("button", { name })).toHaveLength(1);
     }
   });
@@ -1316,7 +1356,8 @@ describe("the one menu (R4Menus)", () => {
       onSuccess(folderRow("Rush", { id: "f-rush", my_level: "manage" })),
     );
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "New folder" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add files" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "New folder" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByRole("textbox"), "Rush");
     await userEvent.click(
@@ -1352,7 +1393,8 @@ describe("the one menu (R4Menus)", () => {
       onSuccess(folderRow("Rush", { id: "f-rush", my_level: "edit" })),
     );
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "New folder" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add files" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "New folder" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByRole("textbox"), "Rush");
     await userEvent.click(
@@ -2197,37 +2239,6 @@ describe("the meetings", () => {
     expect(field.value).toBe("");
   });
 
-  it('puts New folder and New minutes in the header\'s "..." for an exec who may do both (#7900)', async () => {
-    state.permissions = ["meetings:record"];
-    state.params = new URLSearchParams();
-    state.data = resources(officerLibrary());
-    render(<ResourcesPage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "More for Resources" }),
-    );
-    expect(
-      screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["New folder", "New minutes"]);
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "New minutes" }),
-    );
-    expect(state.push).toHaveBeenCalledWith(
-      "/documents?type=minutes&new=minutes",
-    );
-  });
-
-  it("gives a manager who doesn't record minutes New folder as its own button", () => {
-    state.params = new URLSearchParams();
-    state.data = resources(officerLibrary());
-    render(<ResourcesPage />);
-    expect(
-      screen.queryByRole("button", { name: "More for Resources" }),
-    ).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "New folder" }),
-    ).toBeInTheDocument();
-  });
-
   // New minutes (#7713): New's row, today's `/meetings?new=1` and the
   // Minutes folder's "..." all open `type=minutes&new=minutes`.
   it("opens New minutes from `new=minutes`, and Back replaces the mark", async () => {
@@ -2250,15 +2261,11 @@ describe("the meetings", () => {
     expect(state.replace).not.toHaveBeenCalled();
   });
 
-  it("offers New minutes in the Minutes folder as its own button to whoever records them", async () => {
+  it("has New minutes as the Meetings page's one button for whoever records them", async () => {
     state.permissions = ["meetings:record"];
     state.params = new URLSearchParams("type=minutes");
     render(<ResourcesPage />);
-    // New minutes is the Minutes folder's one header action: its own
-    // button, never a menu holding one row (#7900).
-    expect(
-      screen.queryByRole("button", { name: "More for Resources" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /New minutes/ }));
     expect(state.push).toHaveBeenCalledWith(
       "/documents?type=minutes&new=minutes",
@@ -2301,9 +2308,11 @@ describe("the meetings", () => {
     expect(screen.getByText("Minutes didn't load")).toBeInTheDocument();
   });
 
-  it("keeps Upload beside New minutes in an empty folder (#9088)", () => {
+  it("has Upload in an empty Meetings page for who adds files and doesn't record (#9088)", () => {
     state.data = resources({
-      folders: [folderRow("Minutes", { minutes_series_key: "root" })],
+      folders: [
+        folderRow("Minutes", { minutes_series_key: "root", my_can_add: true }),
+      ],
       documents: [],
     });
     state.meetings = [];

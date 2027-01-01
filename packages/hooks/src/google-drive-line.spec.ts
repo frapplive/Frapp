@@ -4,6 +4,7 @@ import {
   driveFolderLine,
   driveFolderUrl,
   driveShortfallNote,
+  driveSyncState,
 } from "./google-drive-line";
 
 const NOW = new Date(2026, 10, 25, 21, 0);
@@ -57,6 +58,28 @@ describe("driveFolderLine", () => {
   it("links a synced folder in Drive", () => {
     expect(driveFolderUrl("a/b")).toBe(
       "https://drive.google.com/drive/folders/a%2Fb",
+    );
+  });
+});
+
+describe("driveSyncState", () => {
+  const at = { available: true, now: NOW };
+
+  it("is the last pass's, while passes come", () => {
+    expect(driveSyncState(base, at)).toBe("current");
+    expect(driveSyncState({ ...base, last_synced_at: null }, at)).toBe(
+      "current",
+    );
+    expect(driveSyncState({ ...base, syncing: true }, at)).toBe("copying");
+    expect(driveSyncState(base, { ...at, asked: true })).toBe("copying");
+    expect(driveSyncState({ ...base, status: "no_access" }, at)).toBe("lost");
+  });
+
+  it("never reads up to date once passes have stopped", () => {
+    expect(driveSyncState(base, { ...at, available: false })).toBe("stopped");
+    const daysAgo = new Date(2026, 10, 23).toISOString();
+    expect(driveSyncState({ ...base, last_synced_at: daysAgo }, at)).toBe(
+      "stopped",
     );
   });
 });

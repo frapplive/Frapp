@@ -47,6 +47,7 @@ import {
   BACKWORK_CLEANUP_PATH,
   BACKWORK_UPLOAD_PATH,
   BACKWORK_VIEW_PATH,
+  backworkUploadPath,
 } from "./backwork-paths";
 import {
   BackworkZip,
@@ -68,7 +69,8 @@ type Backwork = {
  * `resources/backwork-screen.tsx`: its classes as cards, then the files
  * added last, and one class on a page of its own (`&class=`). A search or a
  * filter lists the files it finds instead. An uploader has bulk upload in
- * the header, and an admin the clean-up list.
+ * the header, which a class fills in as its own, and an admin the clean-up
+ * list.
  */
 export function BackworkPage({
   viewer,
@@ -93,9 +95,10 @@ export function BackworkPage({
   const menu = useBackworkMenu(library, viewer, hold);
   const zip = useBackworkZip();
   const backwork = { library, classes, menu, zip };
+  const course = classes.find(({ key }) => key === classKey)?.course;
   const upload =
     viewer.uploads && !chatOnly
-      ? () => router.push(BACKWORK_UPLOAD_PATH)
+      ? () => router.push(backworkUploadPath(course))
       : undefined;
   return (
     <Pane>
