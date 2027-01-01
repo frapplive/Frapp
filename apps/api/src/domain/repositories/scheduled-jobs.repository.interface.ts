@@ -12,6 +12,8 @@ export interface SweepEventRow {
   id: string;
   chapter_id: string;
   end_time: string;
+  /** The chapter has Events off, so nobody could check in to this. */
+  events_off: boolean;
 }
 
 /**
@@ -141,7 +143,7 @@ export interface StalePaletteRow {
 }
 
 /**
- * Data access for the scheduled sweeps (`ScheduledJobsService`).
+ * Data access for the scheduled sweeps (`ScheduledJobsModule`).
  *
  * These reads are cross-chapter: a sweep runs across every chapter at once.
  * Rather than add a cross-chapter variant to separate chapter-scoped
@@ -253,13 +255,12 @@ export interface IScheduledJobsRepository {
   /** Every open candidate with an owner, across chapters. */
   findOwnedOpenRushCandidates(): Promise<SweepRushOwnedRow[]>;
   /**
-   * Per chapter: whether the `rush` module is on, and its stale days (no
-   * entry for a chapter with no settings row). Throws on a database error.
+   * Each chapter's stale days; no entry for one with no settings row. Throws
+   * on a database error.
    */
-  findRushChapters(chapterIds: readonly string[]): Promise<{
-    enabledModules: Map<string, Record<string, boolean> | null>;
-    staleDays: Map<string, number>;
-  }>;
+  findRushStaleDays(
+    chapterIds: readonly string[],
+  ): Promise<Map<string, number>>;
   /**
    * Watched recordings whose last beat is before `seenBefore` and after
    * `seenAfter`, not yet told, on minutes still in draft, across chapters

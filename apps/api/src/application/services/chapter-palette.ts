@@ -169,7 +169,7 @@ export function disclosedContrastChecks(
  * The columns a palette write sets, always together (#1165).
  *
  * `theme_palette_engine_version` is how a stored palette says which engine
- * wrote it, and the hourly sweep (`ScheduledJobsService.sweepStalePalettes`)
+ * wrote it, and the hourly sweep (`StalePaletteSweepService`)
  * recomputes any row that is behind the running engine. A palette written
  * without its stamp therefore reads as stale and gets recomputed on the next
  * tick, which is harmless. A stamp written without its palette would mark a

@@ -108,7 +108,7 @@ export class TaskNoticeService {
    * points are awarded (spec/behavior/tasks.md), so the task's creator is
    * notified rather than every `tasks:manage` holder in the chapter — the
    * same "notify the creator, not a fan-out" rule the OVERDUE sweep already
-   * uses (`scheduled-jobs.service.ts`'s `notifyTaskOverdue`), so completing
+   * uses (`task-reminder-sweep.service.ts`'s `notifyTaskOverdue`), so completing
    * one task never turns into a broadcast to every officer. A followed task
    * (#5473) also tells its following tier, role or group, which its creator
    * chose and is in; that is the widest it goes.

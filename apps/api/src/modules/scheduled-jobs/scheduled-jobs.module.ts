@@ -1,5 +1,15 @@
 import { Module } from '@nestjs/common';
-import { ScheduledJobsService } from '../../application/workers/scheduled-jobs.service';
+import { ChatReportEvidenceSweepService } from '../../application/workers/chat-report-evidence-sweep.service';
+import { EventSweepService } from '../../application/workers/event-sweep.service';
+import { FindTimeSweepService } from '../../application/workers/find-time-sweep.service';
+import { PollExpirySweepService } from '../../application/workers/poll-expiry-sweep.service';
+import { PushReceiptSweepService } from '../../application/workers/push-receipt-sweep.service';
+import { ReminderDispatchService } from '../../application/workers/reminder-dispatch.service';
+import { ReportRetentionSweepService } from '../../application/workers/report-retention-sweep.service';
+import { RushFollowUpSweepService } from '../../application/workers/rush-follow-up-sweep.service';
+import { SilentRecordingSweepService } from '../../application/workers/silent-recording-sweep.service';
+import { StalePaletteSweepService } from '../../application/workers/stale-palette-sweep.service';
+import { TaskReminderSweepService } from '../../application/workers/task-reminder-sweep.service';
 import { SupabaseScheduledJobsRepository } from '../../infrastructure/supabase/repositories/supabase-scheduled-jobs.repository';
 import { SCHEDULED_JOBS_REPOSITORY } from '#domain/repositories/scheduled-jobs.repository.interface';
 import { AttendanceModule } from '../attendance/attendance.module';
@@ -24,6 +34,10 @@ import { EventModule } from '../event/event.module';
  * `scheduled_notification_dispatches` claim for the reminder sweeps, and a
  * compare-and-set write for the stale-palette sweep — see
  * `frapp-internal/services/scheduled-jobs.mdx`.
+ *
+ * One worker per feature, each in its own file, over one repository of
+ * cross-chapter reads. `ReminderDispatchService` is the claim-then-send step
+ * the event, task and recruitment reminders share.
  *
  * Imports `AttendanceModule` to reuse `markAutoAbsent` rather than restate its
  * eligibility rules, `NotificationModule` for the preference- and
@@ -52,7 +66,17 @@ import { EventModule } from '../event/event.module';
     EventModule,
   ],
   providers: [
-    ScheduledJobsService,
+    ChatReportEvidenceSweepService,
+    EventSweepService,
+    FindTimeSweepService,
+    PollExpirySweepService,
+    PushReceiptSweepService,
+    ReminderDispatchService,
+    ReportRetentionSweepService,
+    RushFollowUpSweepService,
+    SilentRecordingSweepService,
+    StalePaletteSweepService,
+    TaskReminderSweepService,
     {
       provide: SCHEDULED_JOBS_REPOSITORY,
       useClass: SupabaseScheduledJobsRepository,
