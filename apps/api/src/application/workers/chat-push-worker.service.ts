@@ -168,8 +168,8 @@ export const CHAT_PUSH_CLAIM_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 /**
  * How far back the catch-up reads on each `SUBSCRIBED` (#6123). It covers a
- * cold start (the message whose insert woke the API was written before this
- * process could subscribe) and a subscription that dropped and rejoined. A
+ * restart (messages written before this process could subscribe) and a
+ * subscription that dropped and rejoined. A
  * message older than this is left unpushed: a push that late is noise, and the
  * member sees the message, unread, when they open the app. Well inside
  * {@link CHAT_PUSH_CLAIM_RETENTION_MS}, so a message claimed and fanned out
@@ -494,7 +494,7 @@ export class ChatPushWorkerService
           },
         ),
       // Realtime never delivers an insert made while no subscription was
-      // open: before this process booted (the message that woke it, #6123),
+      // open: before this process booted (#6123),
       // or while the subscription was down (#5938). Read those back.
       onSubscribed: () => {
         void this.catchUp(new Date());
@@ -727,7 +727,7 @@ export class ChatPushWorkerService
           op: 'chat.push',
           forceTransaction: true,
           // A caught-up message (#6123) starts now: its wait was the API
-          // asleep or the subscription down, not fan-out work, and counting
+          // restarting or the subscription down, not fan-out work, and counting
           // it would push the p99 past the one-second limit for no load.
           startTime: caughtUp
             ? new Date()
