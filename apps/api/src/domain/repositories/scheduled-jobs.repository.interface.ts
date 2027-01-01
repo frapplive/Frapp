@@ -12,6 +12,8 @@ export interface SweepEventRow {
   id: string;
   chapter_id: string;
   end_time: string;
+  /** The chapter has Events off, so nobody could check in to this. */
+  events_off: boolean;
 }
 
 /**

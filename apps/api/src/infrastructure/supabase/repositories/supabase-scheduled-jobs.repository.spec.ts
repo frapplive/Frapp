@@ -405,6 +405,7 @@ describe('SupabaseScheduledJobsRepository', () => {
               end_time: '2026-08-05T10:00:00Z',
               is_mandatory: true,
               required_role_ids: null,
+              chapters: { enabled_modules: null },
             },
             {
               id: 'evt-targeted',
@@ -412,6 +413,7 @@ describe('SupabaseScheduledJobsRepository', () => {
               end_time: '2026-08-05T10:00:00Z',
               is_mandatory: false,
               required_role_ids: ['role-1'],
+              chapters: { enabled_modules: { events: false } },
             },
             {
               // Cleared multi-select: stored as [], not null, so the
@@ -439,13 +441,15 @@ describe('SupabaseScheduledJobsRepository', () => {
       // Nobody is held to an event that takes no attendance (#6098).
       expect(supabase.builder.eq).toHaveBeenCalledWith('calendar_only', false);
       expect(supabase.builder.neq).toHaveBeenCalledWith('timing', 'time_tbd');
-      // The service only needs these three fields; the filter columns stay in
-      // the repository.
+      // The service only needs these fields; the filter columns stay in the
+      // repository.
       expect(result[0]).toEqual({
         id: 'evt-mandatory',
         chapter_id: 'chap-1',
         end_time: '2026-08-05T10:00:00Z',
+        events_off: false,
       });
+      expect(result[1]?.events_off).toBe(true);
     });
   });
 

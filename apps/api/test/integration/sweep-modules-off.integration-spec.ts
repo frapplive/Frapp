@@ -132,14 +132,6 @@ describeIntegration('Sweeps skip a module that is off', () => {
 
   it.each<[string, () => Promise<{ chapter_id: string }[]>]>([
     [
-      'events to mark absent',
-      () =>
-        sweeps.findEventsPendingAutoAbsent(
-          new Date(at('10:30')),
-          new Date(at('11:30')),
-        ),
-    ],
-    [
       'events to remind about',
       () =>
         sweeps.findEventsStartingBetween(
@@ -175,5 +167,41 @@ describeIntegration('Sweeps skip a module that is off', () => {
     );
     // The join adds nothing to the row.
     for (const row of found) expect(row).not.toHaveProperty('chapters');
+  });
+
+  it('reads an event to close with whether its chapter has Events off', async () => {
+    const found = await sweeps.findEventsPendingAutoAbsent(
+      new Date(at('10:30')),
+      new Date(at('11:30')),
+    );
+    const offs = found
+      .filter((row) => ids.includes(row.chapter_id))
+      .map((row) => [row.chapter_id, row.events_off]);
+    expect(Object.fromEntries(offs)).toEqual({
+      [chapters.neverSet]: false,
+      [chapters.on]: false,
+      [chapters.off]: true,
+    });
+  });
+
+  it('gives other chapters their copies however long one that is off has been waiting', async () => {
+    // Long past, so nothing else in the database is due before these.
+    const first = (chapter: string, time: string) =>
+      supabase
+        .from('task_series')
+        .update({ latest_due_at: `1961-03-02T${time}:00.000Z` } as never)
+        .eq('chapter_id', chapter);
+    assertOk('off waits longest', (await first(chapters.off, '10:00')).error);
+    assertOk('never set', (await first(chapters.neverSet, '11:00')).error);
+    assertOk('on', (await first(chapters.on, '12:00')).error);
+    // As many as the run takes: the one that is off must not use a place.
+    const found = await sweeps.findDueTaskSeries(
+      new Date('1961-03-02T13:00:00.000Z'),
+      2,
+    );
+    expect(found.map((row) => row.chapter_id)).toEqual([
+      chapters.neverSet,
+      chapters.on,
+    ]);
   });
 });

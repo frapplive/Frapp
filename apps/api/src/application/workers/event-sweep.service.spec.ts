@@ -162,6 +162,31 @@ describe('EventSweepService', () => {
       expect(remindPending).not.toHaveBeenCalled();
     });
 
+    it('closes an event for good when Events was off, and marks nobody', async () => {
+      findEventsPendingAutoAbsent.mockResolvedValue([
+        {
+          id: 'evt-1',
+          chapter_id: 'chap-1',
+          end_time: '2026-08-05T10:00:00Z',
+          events_off: true,
+        },
+      ]);
+
+      expect(await service.sweepAutoAbsent(NOW)).toEqual({ events: 0 });
+
+      // Claimed and kept, so switching Events on again doesn't mark it.
+      expect(claimDispatch).toHaveBeenCalledWith(
+        'chap-1',
+        'EVENT',
+        'evt-1',
+        'AUTO_ABSENT',
+        '2026-08-05',
+      );
+      expect(releaseDispatch).not.toHaveBeenCalled();
+      expect(markAutoAbsent).not.toHaveBeenCalled();
+      expect(remindPending).not.toHaveBeenCalled();
+    });
+
     it('releases the claim when marking fails, so the next tick retries', async () => {
       findEventsPendingAutoAbsent.mockResolvedValue([
         {

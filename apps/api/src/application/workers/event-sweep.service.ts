@@ -53,7 +53,8 @@ const EVENT_REMINDER_LEAD_MINUTES = 30;
 /**
  * What an event does on the clock: reminds the members it requires shortly
  * before it starts, and marks the ones who never came absent once check-in
- * closes. Neither runs for a chapter with Events off.
+ * closes. A chapter with Events off gets neither, and an event that closes
+ * while it is off marks nobody absent later either.
  *
  * Each sweep takes `now`, so its tests hold the clock. One event's bad data
  * never stops the rest: every step for one event is caught and reported.
@@ -124,6 +125,9 @@ export class EventSweepService {
           endedOn,
         );
         if (!claimed) continue;
+        // Nobody could check in. The claim stays, so the event is closed for
+        // good: Events coming back on the next day marks nobody absent for it.
+        if (event.events_off) continue;
 
         try {
           await this.attendanceService.markAutoAbsent(

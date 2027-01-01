@@ -21,6 +21,7 @@ import { chunkIds } from '#domain/utils/chunk-ids';
 import {
   eventRequiresAnyone,
   isBetaOffModule,
+  isModuleEnabled,
   type EventAttendanceStatus,
 } from '@repo/validation';
 import type { Task, TaskSeries } from '#domain/entities';
@@ -76,6 +77,7 @@ interface EventCandidateRow {
   others_invited: boolean | null;
   no_base_role?: EventAttendanceStatus | null;
   base_role_ids?: string[] | null;
+  chapters: { enabled_modules: Record<string, boolean> | null } | null;
 }
 
 interface FindTimeCandidateRow {
@@ -111,8 +113,8 @@ function stalePaletteFilter(engineVersion: number): string {
 
 /**
  * The filter that keeps a sweep to chapters with `key` on: a chapter that
- * turned the module off gets none of its reminders and none of its work, and
- * what it stopped picks up when the module comes back on. `isModuleEnabled`'s
+ * turned the module off gets none of its reminders and none of its work.
+ * `isModuleEnabled`'s
  * rule, for a query: on unless the chapter says `false`, and a beta-off module
  * is off everywhere. Goes with `chapters!inner()` in the select, a join that
  * adds nothing to the row. In the query rather than after it, so a chapter
@@ -150,6 +152,9 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
    * `required_role_ids` is `[]` is stored as a non-null empty array, which
    * `not.is.null` would match even though `markAutoAbsent` treats it as
    * untargeted and returns immediately.
+   *
+   * A chapter with Events off is read too, and marked `events_off`: nobody
+   * could check in, so the sweep closes its events without marking anyone.
    */
   async findEventsPendingAutoAbsent(
     endedAfter: Date,
@@ -162,10 +167,9 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('events')
           .select(
-            'id, chapter_id, end_time, is_mandatory, required_role_ids, required_user_ids, others_invited, no_base_role, base_role_ids, chapters!inner()',
+            'id, chapter_id, end_time, is_mandatory, required_role_ids, required_user_ids, others_invited, no_base_role, base_role_ids, chapters!inner(enabled_modules)',
             withCount ? { count: 'exact' } : undefined,
           )
-          .or(moduleOn('events'), IN_CHAPTER)
           .gte('end_time', endedAfter.toISOString())
           .lte('end_time', endedBefore.toISOString())
           .or(
@@ -181,12 +185,19 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
           // worse — skipped entirely.
           .order('end_time', { ascending: true })
           .order('id', { ascending: true })
-          .range(from, to),
+          .range(from, to) as unknown as PromiseLike<
+          PagedQueryResult<EventCandidateRow>
+        >,
     );
 
     return rows
       .filter(eventRequiresAnyone)
-      .map(({ id, chapter_id, end_time }) => ({ id, chapter_id, end_time }));
+      .map(({ id, chapter_id, end_time, chapters }) => ({
+        id,
+        chapter_id,
+        end_time,
+        events_off: !isModuleEnabled(chapters?.enabled_modules, 'events'),
+      }));
   }
 
   /**
