@@ -2050,6 +2050,11 @@ export function useReorderChannels() {
         queryKey: CHANNEL_LIST_KEY,
         exact: true,
       });
+      // Read with it, so no channel names a category this list doesn't have.
+      void queryClient.invalidateQueries({
+        queryKey: CATEGORY_LIST_KEY,
+        exact: true,
+      });
       // A drag into another section changes the channel's category, so
       // which channels follow a category (#7906).
       invalidateCategoryFollowers(queryClient);
